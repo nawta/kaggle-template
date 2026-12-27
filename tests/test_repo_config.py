@@ -4,6 +4,7 @@
 といった、放っておくと静かに腐る部分を機械で確かめる。
 """
 
+import importlib.util
 import json
 import os
 import re
@@ -103,6 +104,50 @@ def test_settings_json_registers_existing_hooks_only():
     assert all(rule.startswith("Bash(") for rule in settings["permissions"]["ask"])
 
 
+def test_every_way_of_sending_something_out_asks_first():
+    """外へ送る make ターゲット（名前の末尾が -execute）は、設定の ask とフックの両方で確認が入る。"""
+    makefile = (ROOT / "Makefile").read_text()
+    senders = set(re.findall(r"^([a-z][\w-]*-execute):", makefile, re.M))
+    assert senders == {"submit-execute", "push-code-execute", "push-kernel-execute", "upload-model-execute"}
+    ask = json.loads((ROOT / ".claude/settings.json").read_text())["permissions"]["ask"]
+    spec = importlib.util.spec_from_file_location("guard_bash", ROOT / ".claude/hooks/guard_bash.py")
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    for target in senders:
+        assert any(rule.startswith(f"Bash(make {target}") for rule in ask), target
+        assert guard.decide(f"make {target} FILE=a MSG=b", root=ROOT) is not None, target
+        dry = target.removesuffix("-execute")
+        # 対になる dry-run のターゲットがあり、ARGS で実行に変えられない
+        body = makefile.split(f"\n{dry}:", 1)[1].split("\n\n", 1)[0]
+        assert f"$(call no_execute,{dry})" in body, dry
+    # --execute を受け取るツールは、フックが名前を知っている
+    for tool in (ROOT / "tools").glob("*.py"):
+        if '"--execute"' in tool.read_text(encoding="utf-8"):
+            assert guard.decide(f"python -m tools.{tool.stem} x --execute", root=ROOT) is not None, tool.name
+
+
+def test_dry_run_make_targets_refuse_the_execute_flag(tmp_path):
+    env = os.environ | {"RUNNER": ""}
+    for target, extra in (
+        ("submit", ["FILE=x.csv", "MSG=m"]),
+        ("push-code", []),
+        ("push-kernel", []),
+        ("upload-model", ["DIR=x", "TITLE=t"]),
+    ):
+        for args in ("--execute", '--exe""cute', "--new --execute"):
+            done = subprocess.run(
+                ["make", "RUNNER=false", target, *extra, f"ARGS={args}"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            # RUNNER=false なので、検査をすり抜けてツールの行まで進むと終了コードは 1 になる
+            assert done.returncode == 2 and "--execute は渡せません" in done.stderr, (target, args, done.stderr)
+    missing = subprocess.run(["make", "RUNNER=false", "submit"], cwd=ROOT, capture_output=True, text=True, env=env)
+    assert missing.returncode == 2 and "FILE=... を指定してください" in missing.stderr
+
+
 def test_personal_settings_are_left_in_place():
     local = json.loads((ROOT / ".claude/settings.local.json").read_text())
     assert "permissions" in local  # 個人設定は残す方針（消したり書き換えたりしない）
@@ -123,12 +168,25 @@ def test_env_example_contains_no_values_for_secrets():
 
 def test_gitignore_tracks_the_lock_and_ignores_generated_files():
     def ignored(path: str) -> bool:
-        return subprocess.run(["git", "check-ignore", "-q", path], cwd=ROOT).returncode == 0
+        # --no-index: 追跡済みかどうかに関係なく、.gitignore の規則だけで判定する
+        return subprocess.run(["git", "check-ignore", "-q", "--no-index", path], cwd=ROOT).returncode == 0
 
     if subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ROOT, capture_output=True).returncode != 0:
         pytest.skip("git リポジトリではありません")
     assert not ignored("uv.lock") and not ignored(".nstack/config.toml") and not ignored("docs/results.tsv")
+    assert not ignored("docs/submissions.csv") and not ignored("competition/evaluator.lock.json")
     for path in ("logs/runs/x.pid", ".nstack/install-manifest.json", ".agents/skills/nstack/SKILL.md", ".env"):
+        assert ignored(path), path
+    for path in (  # 認証情報と、実験フォルダの中にできる実行時の記録
+        "kaggle.json",
+        "experiments/exp001_x/kaggle.json",
+        "access_token",
+        "experiments/exp001_x/wandb/run-1/config.yaml",
+        "experiments/exp001_x/outputs/2027-01-01/x.log",
+        "docs/submissions.csv.tmp",
+        "input/demo/train.csv",
+        "output/folds/default.csv",
+    ):
         assert ignored(path), path
     for path in (".claude/skills/nstack/SKILL.md", ".claude/skills/rstack-research-hillclimb/SKILL.md"):
         assert ignored(path), path
@@ -298,13 +356,15 @@ def test_kernel_template_is_valid_json_but_cannot_be_pushed_as_is(tmp_path):
     assert any("ユーザー名/ノートブック名" in e for e in errors) and any("雛形" in e for e in errors)
 
 
-def test_inference_script_runs_locally_with_the_sample_experiment(tmp_path):
+def test_inference_script_runs_locally_with_the_sample_experiment(tmp_path, real_rmse_metric):
     done = subprocess.run(
         [
             sys.executable,
             "kernel/inference.py",
             "--exp",
             "exp000_sample",
+            "--run",
+            "001",
             "--code-dir",
             ".",
             "--output-dir",
@@ -394,10 +454,34 @@ def test_make_targets_mentioned_in_docs_exist():
     makefile = (ROOT / "Makefile").read_text()
     targets = set(re.findall(r"^([a-zA-Z][\w-]*):", makefile, re.M))
     for doc in DOCS:
-        for target in re.findall(r"\bmake (?:UV= )?([a-z][\w-]*)", doc.read_text(encoding="utf-8")):
+        text = doc.read_text(encoding="utf-8")
+        for target in re.findall(r"\bmake (?:RUNNER= )?([a-z][\w-]*)", text):
             assert target in targets, f"{doc.relative_to(ROOT)}: make {target} は Makefile にありません"
+        # 以前の変数名。uv が環境変数 UV を設定するので RUNNER に変えた
+        assert "make UV=" not in text, f"{doc.relative_to(ROOT)}: make UV= は make RUNNER= に変わりました"
     documented = set(re.findall(r"^([a-zA-Z][\w-]*):.*## ", makefile, re.M))
     assert targets - documented == {"default"}, "説明（##）のないターゲットがあります"
+    phony = set(re.search(r"^\.PHONY:((?:.*\\\n)*.*)$", makefile, re.M).group(1).replace("\\", " ").split())
+    assert targets <= phony, f".PHONY に無いターゲット: {sorted(targets - phony)}"
+    assert "$(UV)" not in makefile and "RUNNER ?= uv run" in makefile
+
+
+def test_test_files_named_in_code_and_docs_exist():
+    """モジュールの冒頭に書いた「関連: tests/test_xxx.py」が、実在するテストを指している。"""
+    sources = [
+        p
+        for pattern in ("utils/*.py", "tools/*", "competition/*.py", "kernel/*", "experiments/*/*.py")
+        for p in ROOT.glob(pattern)
+    ]
+    sources += [*ROOT.glob(".claude/hooks/*.py"), *ROOT.glob(".claude/skills/*/scripts/*.sh"), *DOCS]
+    seen = set()
+    for path in sources:
+        if not path.is_file():
+            continue
+        for name in re.findall(r"tests/(test_\w+\.py)", path.read_text(encoding="utf-8")):
+            seen.add(name)
+            assert (ROOT / "tests" / name).is_file(), f"{path.relative_to(ROOT)}: tests/{name} がありません"
+    assert len(seen) >= 12
 
 
 def test_skills_mentioned_in_docs_exist():

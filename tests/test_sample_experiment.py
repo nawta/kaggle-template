@@ -49,7 +49,7 @@ def test_pipeline_writes_all_artifacts_and_learns_something(exp, tmp_path):
     train, test, sample = make_sample_data(300, 80, 10, seed=0)
 
     oof = A.load_oof(out)
-    assert oof["id"].tolist() == train["id"].tolist() and oof["pred"].notna().all()
+    assert oof["id"].tolist() == [str(i) for i in train["id"]] and oof["pred"].notna().all()
     assert metric.score(oof["target"], oof["pred"]) == pytest.approx(cv.cv_score)
     baseline = metric.score(train["target"], np.full(len(train), train["target"].mean()))
     assert metric.is_improvement(cv.cv_score, baseline), "平均を返すだけの予測に負けている"
@@ -115,7 +115,7 @@ def test_two_samples_share_folds_and_can_be_ensembled_and_collected(tmp_path, mo
 
 
 @pytest.mark.parametrize("exp", SAMPLES)
-def test_hydra_entry_point_runs_end_to_end(exp, tmp_path):
+def test_hydra_entry_point_runs_end_to_end(exp, tmp_path, real_rmse_metric):
     """Hydra と wandb が入っている環境でだけ動く結合テスト（入口の run.py まで通す）。"""
     pytest.importorskip("hydra")
     pytest.importorskip("wandb")
@@ -132,7 +132,10 @@ def test_hydra_entry_point_runs_end_to_end(exp, tmp_path):
     ]
     done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
-    out = tmp_path / "experiments" / exp / "000"
+    # 上書きした項目と debug は出力先の名前に入る（同じ番号の本番の結果を上書きしないため）
+    name = "000_n_test=30_n_train=120_debug"
+    out = tmp_path / "experiments" / exp / name
     assert (out / "config.yaml").exists() and (out / "submission.csv").exists()
+    assert not (tmp_path / "experiments" / exp / "000").exists()
     record = A.load_results(out)
-    assert record["exp_name"] == f"{exp}/000" and record["debug"] is True and record["comparable"] is False
+    assert record["exp_name"] == f"{exp}/{name}" and record["debug"] is True and record["comparable"] is False

@@ -1,7 +1,7 @@
 """乱数シードの固定。
 
 設計ドキュメント: docs/agentic_kaggle.md（「再現性」）
-関連: utils/runner.py（実験の入口で必ず呼ぶ）
+関連: experiments/<exp>/pipeline.py（実験の最初に呼ぶ）, utils/cv.py（各 fold の学習の直前に呼ぶ）
 """
 
 from __future__ import annotations

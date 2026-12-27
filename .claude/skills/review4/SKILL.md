@@ -19,6 +19,8 @@ allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/scripts/review4.sh" *) Read mcp__d
 ## 実行手順
 
 1. 次のコマンドで5レビュアー（Claude×2 / Codex×2 / CodeRabbit）の結果を取得する。数分〜数十分かかる。
+   Bash ツールの既定の制限時間（2分）では足りないので、バックグラウンド実行（`run_in_background`）にして完了を待つ。
+   途中で切れた出力を、レビュー全体の結果として扱わない。
 
 ```
 bash "${CLAUDE_SKILL_DIR}/scripts/review4.sh" $ARGUMENTS

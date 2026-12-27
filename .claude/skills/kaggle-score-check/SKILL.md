@@ -11,7 +11,7 @@ agent: score-skeptic
 対象: $ARGUMENTS
 
 1つ目が候補、2つ目が比較の基準です。基準が書かれていなければ、`docs/results.tsv` の中で
-候補より前に記録された、比較可能（comparable=yes、status が crash/discard でない、評価器の世代が同じ）な実験のうち CV が最良のものを基準にします。
+候補より前に記録された、比較可能（comparable=yes、status が crash/discard でない、eval_state が changed でない、候補と同じ系列 series）な実験のうち CV が最良のものを基準にします。
 
 成果物は `output/experiments/<exp>/<run>/`（`results.json`、`oof.csv`、`test_pred.csv`）、
 実行ログは `logs/runs/`、台帳は `docs/results.tsv`、指標は `competition/metric.py` にあります。

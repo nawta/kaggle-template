@@ -1,7 +1,7 @@
 """共有 fold 表を作る CLI。
 
 設計ドキュメント: docs/agentic_kaggle.md（「共有 fold」）
-関連: utils/folds.py（本体）, utils/evaluator.py（作った表は凍結対象になる）
+関連: utils/folds.py（本体）, utils/evaluator.py（作った表は凍結対象になる）, tests/test_tools_misc.py
 
 使い方（リポジトリのルートで）:
   python -m tools.make_folds --train input/<slug>/train.csv --id-col id \
@@ -59,8 +59,14 @@ def main(
     if frozen:
         click.echo("警告: 凍結中の fold 表を作り直します。終わったら `make refreeze REASON=...` が必要です", err=True)
 
-    cols = [c for c in (id_col, target_col, group_col) if c]
-    frame = pd.read_csv(train_path, usecols=cols) if train_path.suffix == ".csv" else pd.read_parquet(train_path)[cols]
+    cols = list(dict.fromkeys(c for c in (id_col, target_col, group_col) if c))
+    if train_path.suffix == ".parquet":
+        frame = pd.read_parquet(train_path)[cols]
+    else:
+        # id は文字列のまま読む（"001" を 1 に、"NA" を欠損にしない）。fold 表は id を文字列で持つので、
+        # 実験側でも同じ表記で読めていれば一致する。目的変数と group は通常どおり読む
+        frame = pd.read_csv(train_path, usecols=cols)
+        frame[id_col] = pd.read_csv(train_path, usecols=[id_col], dtype=str, keep_default_na=False)[id_col].to_numpy()
     try:
         folds = F.make_folds(
             frame[id_col],

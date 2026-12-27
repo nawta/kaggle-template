@@ -15,8 +15,8 @@ argument-hint: "[混ぜたい実験（exp/run）の一覧。省略時は台帳�
 
 `docs/results.tsv` から、次をすべて満たす実験だけを候補にする。
 
-- `comparable` が yes（全 fold・非 debug）、`status` が crash / discard でない
-- 評価器の世代（`eval_gen`）と fold の fingerprint が同じ
+- `comparable` が yes（全 fold・非 debug・行を絞っていない）、`status` が crash / discard でない
+- 系列（`series`）が同じ。系列は、指標・評価器のコード・fold 表・正解・学習範囲がすべて同じ実験のまとまり
 - `test_pred.csv` がある（提出まで作る場合）
 
 discard にした実験でも、単体では弱いが他と誤差の出方が違うモデルは混ぜると効くことがある。候補から機械的に外さず、OOF の相関を見て決める。
@@ -28,7 +28,9 @@ make ensemble NAME=<名前> RUNS="output/experiments/<exp1>/<run> output/experim
 ```
 
 - fold・id・正解が一致しない OOF が混ざっていると、ツールがエラーで止める（fold が違う OOF を混ぜるとリークで良く見える）。止まったら、その実験を共有 fold で回し直すか候補から外す。
-- 出力は `output/experiments/ensemble/<名前>/`。`results.json` に重み・単体スコア・2種類の CV が入り、`make results` で台帳に載る。
+- 出力は `output/experiments/ensemble/<名前>/`。`results.json` に重み・単体スコア・2種類の CV が入り、`make results` で台帳に載る（メンバーと同じ系列に並ぶ）。
+- 比較対象外の実験や `results.json` の無い実験を混ぜると、アンサンブルも比較対象外として記録される。その旨が表示されたら、台帳のベストとは比べない。
+- 指標が計算できない（NaN）組み合わせがあると、ツールはエラーで止まる。正解や予測の欠損を確かめる。
 - 提出する値が予測値そのもの（回帰値・確率）のコンペなら、`ARGS="--blend-submissions"` で `submission.csv` も同じ重みで平均できる。ラベルや順位を提出するコンペでは、`test_pred.csv` のブレンドから実験側の `make_submission` で作り直す。
 - 重みを OOF の偶然に合わせすぎないよう、`ARGS="--min-delta <値>"` に fold のばらつき程度の値を入れる。
 

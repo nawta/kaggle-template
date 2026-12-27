@@ -6,8 +6,8 @@ Claude Code / Codex との協働を前提とした Kaggle コンペティショ�
 ## 特徴
 
 - **動く最小パイプライン**: 合成データのサンプル実験が、fold 作成 → CV → OOF・テスト予測 → 提出ファイルの検査まで通る
-- **共有 fold と評価器の凍結**: 指標・CV ループ・fold をハッシュで固定し、スコアのために評価側を書き換える事故を防ぐ
-- **機械可読の実験台帳**: 実行ごとに `results.json` と OOF を保存し、`docs/experiments.md` の表を自動生成。捨てた実験・落ちた実験も残す
+- **共有 fold と評価器の凍結**: 指標・CV ループ・fold・結果の記録をハッシュで固定し、スコアのために評価側を書き換える事故を防ぐ
+- **機械可読の実験台帳**: 実行ごとに `results.json` と OOF を保存し、`docs/experiments.md` の表を自動生成。捨てた実験・落ちた実験も残す。指標・評価器・fold・正解が違う実験は別の系列に分け、比べてよい実験どうしだけでベストを選ぶ
 - **提出とアップロードは dry-run が既定**: 形式・提出枠・CV の出どころを検査してから、人が承認して実行
 - **Claude Code のガードレール**: `input/` と凍結中の評価器への編集を拒否、提出コマンドの前に確認、セッション開始時に現在の状態を表示
 - **手順のスキル化**: コンペの立ち上げ、調査、実験、検証、誤差分析、アンサンブル、提出、振り返り
@@ -44,7 +44,7 @@ make sample       # サンプル実験2本 → アンサンブル → 台帳の�
 ## 日々の流れ
 
 ```sh
-make debug EXP=exp001_baseline                 # 1 fold だけ通す
+make debug EXP=exp001_baseline                 # 1 fold だけ通す（出力先は 001_debug。本番の結果を上書きしない）
 make train EXP=exp001_baseline NUM=001         # 全 fold をバックグラウンドで実行
 make jobs                                      # running / done / failed / died
 make results                                   # 台帳と docs/experiments.md を更新
@@ -53,6 +53,8 @@ make submit FILE=output/experiments/exp001_baseline/001/submission.csv MSG="base
 make submit-execute FILE=... MSG="..."         # 実際に提出（人が確認してから）
 make lb                                        # LB を台帳に書き戻す
 ```
+
+外へ送るコマンドは、名前の末尾が `-execute` のターゲットだけです（`submit-execute`、`push-code-execute`、`push-kernel-execute`、`upload-model-execute`）。それ以外は、`ARGS=--execute` を渡しても何も送りません。
 
 Claude Code では、同じ流れをスキルで進めます: `/kaggle-experiment`、`/kaggle-score-check`、`/kaggle-leak-audit`、`/kaggle-error-analysis`、`/kaggle-ensemble`、`/kaggle-submit`、`/kaggle-retro`、`/review4`。一覧は `AGENTS.md` の「作業の手順」。
 
@@ -161,7 +163,7 @@ make bash
 make jupyter
 
 # CPUで起動する場合はCPU=1やCPU=True などをつける
-# コンテナの中では uv を使わないので、make UV= test のように UV を空にする
+# コンテナの中では uv を使わないので、make RUNNER= test のように RUNNER を空にする
 ```
 
 ### Kaggle の認証
@@ -173,8 +175,9 @@ make jupyter
 ```sh
 # python -m experiments.{major_version_name}.run exp={minor_version_name}
 
-python -m experiments.exp000_sample.run exp.debug=true   # 1 fold だけ・wandb 無効
-python -m experiments.exp000_sample.run exp=001          # 全 fold
+python -m experiments.exp000_sample.run exp=001 exp.debug=true   # 1 fold だけ・wandb 無効（出力先は 001_debug）
+python -m experiments.exp000_sample.run exp=001                  # 全 fold（出力先は 001）
+python -m experiments.exp000_sample.run exp=001 exp.seed=1       # 設定を上書き（出力先は 001_seed=1）
 ```
 
 ※ `python -m` を使用することで、カレントディレクトリがPythonパスに追加され、`utils` モジュールを正しくインポートできます。ツールも同じ形で実行します（`python -m tools.collect_results` など）。

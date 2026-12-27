@@ -78,8 +78,17 @@ cmd_kaggle_skills() {
 }
 
 cmd_nstack() {
+  local dry_run=0 arg
+  for arg in "$@"; do
+    if [[ "$arg" == "--dry-run" ]]; then dry_run=1; fi
+  done
   if [[ ! -x "$NSTACK_DIR/bin/nstack" ]]; then
     echo "clone: $NSTACK_REPO -> $NSTACK_DIR"
+    if [[ "$dry_run" == "1" ]]; then
+      # --dry-run では何も変更しない。clone していないと install.sh の dry-run も実行できないので、ここで終わる
+      echo "dry-run: clone していません。--dry-run を外すと、clone してからこのプロジェクトにスキルを入れます"
+      return 0
+    fi
     mkdir -p "$(dirname "$NSTACK_DIR")"
     git clone "$NSTACK_REPO" "$NSTACK_DIR"
   fi

@@ -82,7 +82,11 @@ def test_evaluator_is_editable_until_frozen_then_denied(project):
     # 人が直すときの抜け道（明示的な環境変数）
     assert run_hook("protect_paths.py", edit(target), project, KAGGLE_ALLOW_EVALUATOR_EDIT="1")[1] is None
     # 凍結対象でないファイルは変わらず編集できる
-    assert run_hook("protect_paths.py", edit(project / "utils/artifacts.py"), project)[1] is None
+    assert run_hook("protect_paths.py", edit(project / "utils/submission.py"), project)[1] is None
+    # 結果を記録する側（比較してよい実験かを決めるコード）も凍結の対象
+    assert (
+        run_hook("protect_paths.py", edit(project / "utils/artifacts.py"), project)[1]["permissionDecision"] == "deny"
+    )
 
 
 def test_lock_file_itself_cannot_be_edited_even_with_the_override(project):
@@ -92,11 +96,55 @@ def test_lock_file_itself_cannot_be_edited_even_with_the_override(project):
 
 
 @pytest.mark.parametrize(
-    "rel", ["competition/competition.toml", ".claude/settings.json", ".claude/hooks/guard_bash.py"]
+    "rel",
+    [
+        "competition/competition.toml",
+        ".claude/settings.json",
+        ".claude/settings.local.json",  # 個人の許可リスト。エージェントが自分で許可を足せないようにする
+        ".claude/hooks/guard_bash.py",
+    ],
 )
 def test_facts_and_guardrails_ask_for_confirmation(project, rel):
     out = run_hook("protect_paths.py", edit(project / rel), project)[1]
     assert out["permissionDecision"] == "ask"
+
+
+def test_raw_data_behind_a_symlink_is_still_read_only(tmp_path):
+    # input/ を容量のあるディスクへのリンクにしている環境。リンク越しでも、実体を直接指しても止める
+    project = tmp_path / "project"
+    disk = tmp_path / "disk" / "kaggle_input"
+    (disk / "demo").mkdir(parents=True)
+    (disk / "demo" / "train.csv").write_text("id\n1\n")
+    project.mkdir()
+    (project / "input").symlink_to(disk, target_is_directory=True)
+    for target in (
+        project / "input/demo/train.csv",
+        disk / "demo/train.csv",
+        disk / "demo/new_file.csv",  # まだ無いファイルを作る場合
+        project / "input/new_dir/x.csv",
+    ):
+        out = run_hook("protect_paths.py", edit(target), project)[1]
+        assert out is not None and out["permissionDecision"] == "deny", target
+    assert run_hook("protect_paths.py", edit(tmp_path / "disk" / "other.csv"), project)[1] is None
+
+
+def test_frozen_file_reached_through_a_symlink_is_denied(project, tmp_path_factory):
+    E.freeze(project)
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    (elsewhere / "shortcut").symlink_to(project / "utils", target_is_directory=True)
+    out = run_hook("protect_paths.py", edit(elsewhere / "shortcut" / "cv.py"), project)[1]
+    assert out is not None and out["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize("hook", ["protect_paths.py", "guard_bash.py"])
+def test_decisions_are_still_delivered_when_the_locale_cannot_print_japanese(project, hook):
+    # 出力先が ASCII しか書けない環境で落ちると、フックが無効になって操作がそのまま通ってしまう
+    payload = (
+        edit(project / "input/a.csv") if hook == "protect_paths.py" else {"tool_input": {"command": "rm -rf input"}}
+    )
+    code, out, raw = run_hook(hook, payload, project, PYTHONIOENCODING="ascii", LC_ALL="C")
+    assert code == 0 and out is not None and raw.isascii()
+    assert "input/" in out["permissionDecisionReason"] and "読み取り専用" in out["permissionDecisionReason"]
 
 
 def test_broken_input_never_blocks_editing(project):
@@ -113,45 +161,123 @@ def test_broken_input_never_blocks_editing(project):
 # ---- guard_bash ---------------------------------------------------------------
 
 ASK = [
+    # 提出
     "kaggle competitions submit demo -f submission.csv -m 'x'",
     "uv run kaggle c submit demo -f s.csv -m x",
+    "kaggle -W competitions submit demo -f s.csv -m x",
+    "kaggle competitions \\\n  submit demo -f s.csv -m x",  # 行継続
+    "/usr/local/bin/kaggle competitions submit demo -f s.csv -m x",
+    'bash -c "kaggle competitions submit demo -f s.csv -m x"',
+    "echo ok && kaggle competitions submit demo -f s.csv -m x",
+    "X=1 timeout 60 kaggle competitions submit demo -f s.csv -m x",
+    'echo "$(kaggle competitions submit demo -f s.csv -m x)"',
+    "python -c \"import subprocess; subprocess.run('kaggle competitions submit demo -f s.csv -m x', shell=True)\"",
+    "python -c \"from kaggle import api; api.competition_submit('s.csv', 'm', 'demo')\"",
     "make submit-execute FILE=a.csv MSG=x",
-    "make UV= submit-execute FILE=a.csv MSG=x",
+    "make RUNNER= submit-execute FILE=a.csv MSG=x",
+    "make -C . submit-execute FILE=a.csv MSG=x",
+    "make submit FILE=a.csv MSG=x ARGS=--execute",  # dry-run のターゲットを実行に変える
+    'make submit FILE=a.csv MSG=x ARGS="--allow-partial --execute"',
     "uv run python -m tools.submit out/submission.csv -m 'v3' --execute",
     "python -m tools.submit out/submission.csv --execute -m v3",
+    "python tools/submit.py out/submission.csv -m v3 --execute",  # モジュール名でなくパスで起動
+    # アップロードと、Kaggle 上のものの変更・削除
     "kaggle datasets version -p tmp/x -m update -r zip",
     "kaggle datasets create -p tmp/x",
+    "kaggle d version -p tmp/x -m u",
+    "kaggle datasets delete me/x",
+    "kaggle datasets metadata --update -p x me/x",
     "kaggle kernels push -p kernel",
+    "kaggle kernels update -p kernel",
+    "kaggle kernels delete me/k",
     "kaggle models instances create -p model",
+    "kaggle files upload x.csv",
     "python -m tools.push_kaggle code --exp exp001_x --execute",
-    "python -m tools.upload_model --dir output/experiments/exp001_x --title t --new",
+    "python -m tools.push_kaggle kernel --execute",
+    'make push-kernel ARGS="--execute"',
+    "make push-code-execute EXP=exp001_x",
+    "make push-kernel-execute",
+    "python -m tools.upload_model --dir output/experiments/exp001_x --title t --new --execute",
+    "python -m tools.upload_model --dir x --title t --execute && python -m tools.upload_model --dir y --dry-run",
+    "make upload-model-execute DIR=output/experiments/exp001_x TITLE=t",
+    # 評価器
     "make refreeze REASON='指標のバグ修正'",
     "python -m tools.evaluator_lock refreeze --reason x",
     "python -m tools.make_folds --train input/demo/train.csv --id-col id --strategy kfold --force",
+    'make folds ARGS="--train input/demo/train.csv --id-col id --strategy kfold --force"',
+    # 生データ
     "rm -rf input/demo",
+    "rm -rf input",
+    "rm -rf ./input",
+    "rm -rf in*",
+    "rm -rf *",
+    'rm -rf "$PWD/input"',
+    "mv input input_old",
     "mv input/demo/train.csv /tmp/",
+    "cp x.csv input/",
+    "cp -t input/demo x.csv",
+    "echo x | tee input/demo/train.csv",
     "sed -i 's/a/b/' input/demo/train.csv",
+    "sed -E -i 's/a/b/' input/demo/train.csv",
+    "perl -pi -e 's/a/b/' input/demo/train.csv",
     "python clean.py > input/demo/train_clean.csv",
+    "cd input/demo && rm train.csv",
+    "(cd input/demo; rm train.csv)",
+    "find input -delete",
+    'find input -name "*.csv" -exec rm {} +',
+    "find . -type f -delete",
+    "truncate -s 0 input/demo/train.csv",
+    "git clean -fdx",
+    "python -c \"open('input/demo/train.csv', 'w').write('x')\"",
 ]
 PASS = [
     "python -m tools.submit out/submission.csv -m 'v3'",
+    "python tools/submit.py out/submission.csv -m v3",
     "make submit FILE=a.csv MSG=x",
     "python -m tools.push_kaggle code --exp exp001_x",
     "python -m tools.push_kaggle kernel",
+    "make push-code EXP=exp001_x",
+    "make push-kernel",
+    "python -m tools.upload_model --dir output/experiments/exp001_x --title t",  # 既定は dry-run
     "python -m tools.upload_model --dir output/experiments/exp001_x --title t --dry-run",
     "kaggle competitions submissions demo",
+    "kaggle competitions submission 12345",
     "kaggle competitions submission-limits demo --json",
     "kaggle competitions download demo -p input/demo",
+    "kaggle competitions pages list demo --page-name rules --content",
+    "kaggle kernels status me/k",
+    "kaggle kernels logs me/k --follow",
+    "kaggle kernels pull me/k -p /tmp/k",
+    "kaggle datasets init -p tmp/x",
+    "kaggle datasets download me/x -p input/ext",
+    "kaggle --version",
     "unzip input/demo.zip -d input/demo",
     "cp input/demo/train.csv /tmp/train.csv",
+    "cp -r input/demo /tmp/demo_copy",
     "head -3 input/demo/train.csv",
+    "wc -l input/demo/*.csv",
+    "sed 's/a/b/' input/demo/train.csv",
+    "tar czf /tmp/input.tgz input",
+    'find input -name "*.csv"',
+    'find . -name "__pycache__" -exec rm -rf {} +',
+    'find . -name "*.pyc" -delete',
+    "python -c \"import pandas as pd; print(pd.read_csv('input/demo/train.csv').shape)\"",
     "python -m tools.evaluator_lock verify",
     "make freeze REASON='CV 設計を確定'",
     "python -m tools.make_folds --train input/demo/train.csv --id-col id --strategy kfold",
     "make train EXP=exp001_x NUM=001",
+    "tools/run_bg.sh start exp001 -- python -m experiments.exp001_x.run exp=001",
     "git status && git diff",
+    "git checkout -b feature/x",
+    "git clean -fd",
     "rm -rf output/experiments/exp001_x/000",
+    "rm input.txt",
+    "rm -rf my_input/ data/input_old.csv",
+    "cd experiments && rm -rf __pycache__",
+    "docker compose run --rm kaggle bash",
     "python -m pytest tests/test_submit.py",
+    "python -m pytest -q > /tmp/out.txt 2>&1",
+    "echo memo >> logs/Log_2027-01-10.md",
 ]
 
 
@@ -172,21 +298,79 @@ def test_read_only_and_dry_run_commands_pass(project, command):
 
 
 def test_shell_writes_to_frozen_evaluator_files_ask(project):
+    fold = project / "output/folds/default.csv"
+    fold.parent.mkdir(parents=True)
+    fold.write_text("id,fold\n1,0\n")
     writes = [
         "sed -i 's/RMSE/MAE/' competition/metric.py",
         "cat new.py > utils/cv.py",
+        "echo x >> utils/cv.py",
         "cp /tmp/metric.py competition/metric.py",
+        "cp /tmp/cv.py utils/",  # フォルダを宛先にした上書き
+        "mv /tmp/cv.py utils/cv.py",
+        "rm utils/cv.py",
+        "rm -rf utils",
+        "rm utils/*.py",
+        "tee utils/folds.py < /tmp/x",
+        "cd utils && sed -i s/a/b/ cv.py",
+        "git checkout HEAD~3 -- utils/cv.py",
+        "git restore utils/cv.py",
+        "rm output/folds/default.csv",
+        "find output -type f -delete",
+        "python -c \"from pathlib import Path; Path('utils/cv.py').write_text('x')\"",
     ]
     for command in writes:  # 凍結前は対象外
-        assert run_hook("guard_bash.py", {"tool_input": {"command": command}}, project)[1] is None
+        assert run_hook("guard_bash.py", {"tool_input": {"command": command}}, project)[1] is None, command
     E.freeze(project)
     for command in writes:
         out = run_hook("guard_bash.py", {"tool_input": {"command": command}}, project)[1]
+        assert out is not None, command
         assert out["permissionDecision"] == "ask" and "凍結中の評価器" in out["permissionDecisionReason"]
-    reads = ["cat competition/metric.py", "python -m pytest tests/test_metric.py", "git diff -- utils/cv.py"]
+    # 読むだけの操作と、関係のない記号（リダイレクト、--rm）では止めない
+    reads = [
+        "cat competition/metric.py",
+        "cat utils/cv.py > /tmp/cv_copy.py",
+        "cp utils/cv.py /tmp/cv_backup.py",
+        "python -m pytest tests/test_metric.py",
+        "python -m pytest tests/test_cv.py 2>/dev/null",
+        "docker run --rm -v $PWD:/w img python -m pytest tests/test_cv.py",
+        "git diff -- utils/cv.py",
+        "git add utils/cv.py competition/metric.py",
+        "git commit -m 'utils/cv.py の説明を直す'",
+        "sed -n 1,20p utils/cv.py",
+        "cd utils && cat cv.py",
+    ]
     for command in reads:
-        assert run_hook("guard_bash.py", {"tool_input": {"command": command}}, project)[1] is None
+        assert run_hook("guard_bash.py", {"tool_input": {"command": command}}, project)[1] is None, command
     assert run_hook("guard_bash.py", {"tool_input": {"command": f"echo x > {E.LOCK_FILE}"}}, project)[1] is not None
+
+
+def test_bash_guard_resolves_paths_from_the_working_directory(project, tmp_path_factory):
+    (project / "input" / "demo").mkdir()
+    payload = {"tool_input": {"command": "rm train.csv"}, "cwd": str(project / "input" / "demo")}
+    assert run_hook("guard_bash.py", payload, project)[1]["permissionDecision"] == "ask"
+    payload = {"tool_input": {"command": "rm train.csv"}, "cwd": str(project / "experiments")}
+    assert run_hook("guard_bash.py", payload, project)[1] is None
+    # input/ がリンクのときは、実体のパスで消そうとしても確認する
+    linked = tmp_path_factory.mktemp("linked")
+    disk = tmp_path_factory.mktemp("disk")
+    (disk / "demo").mkdir()
+    (linked / "input").symlink_to(disk, target_is_directory=True)
+    out = run_hook("guard_bash.py", {"tool_input": {"command": f"rm -rf {disk}/demo"}}, linked)[1]
+    assert out is not None and "input/" in out["permissionDecisionReason"]
+
+
+def test_bash_guard_tokenizer_keeps_quotes_and_operators_apart():
+    module = load("guard_bash")
+    commands = module.simple_commands("echo 'a; rm -rf input' && cat x > out.txt 2>&1 | wc -l\nls")
+    assert commands == [
+        (["echo", "a; rm -rf input"], []),
+        (["cat", "x"], ["out.txt", "1"]),
+        (["wc", "-l"], []),
+        (["ls"], []),
+    ]
+    assert module.simple_commands('echo "unterminated') == [(["echo", "unterminated"], [])]  # 例外を出さない
+    assert module.decide("echo 'kaggle datasets create は確認が入る'", root="/tmp/none") is None
 
 
 def test_bash_guard_never_fails_on_odd_input(project):
@@ -225,11 +409,20 @@ def test_formatter_skips_non_python_data_dirs_and_missing_files(project):
 
 def results_row(exp, cv, **override):
     row = {col: "" for col in collect_results.COLUMNS}
-    row |= {"exp": exp, "run": "001", "cv": cv, "comparable": "yes", "eval_gen": "1"}
+    row |= {"exp": exp, "run": "001", "cv": cv, "comparable": "yes", "eval_gen": "1", "series": "s1"}
     return row | override
 
 
-def test_session_card_summarises_existing_files(project):
+@pytest.fixture
+def wrapper_process():
+    """tools/run_bg.sh が起動する包みのシェルと同じ見た目（引数に run_bg を持つ）の、生きているプロセス。"""
+    proc = subprocess.Popen(["bash", "-c", "sleep 60; true", "run_bg"])
+    yield proc
+    proc.terminate()
+    proc.wait(timeout=10)
+
+
+def test_session_card_summarises_existing_files(project, wrapper_process):
     (project / "competition/metric.py").write_text('METRIC_NAME = "auc"\nGREATER_IS_BETTER = True\n')
     (project / "competition/competition.toml").write_text(
         'slug = "demo"\n[schedule]\nfinal_submission_deadline = "2027-03-01"\n[submission]\ndaily_limit = 3\n'
@@ -244,43 +437,86 @@ def test_session_card_summarises_existing_files(project):
     )
     runs = project / "logs" / "runs"
     runs.mkdir(parents=True)
-    for name, code in (("20270101-000000_ok", "0"), ("20270101-000001_oom", "137")):
+    finished = (
+        ("20270101-000000_ok", "0"),
+        ("20270101-000001_oom", "137"),
+        ("20270101-000004_retry", "1"),  # 失敗したあと、同じ名前で流し直して成功したジョブ
+        ("20270101-000005_retry", "0"),
+    )
+    for name, code in finished:
         (runs / f"{name}.cmd").write_text("x\n")
         (runs / f"{name}.exit").write_text(code + "\n")
     (runs / "20270101-000002_dead.cmd").write_text("x\n")
     (runs / "20270101-000002_dead.pid").write_text("999999999\n")
     (runs / "20270101-000003_live.cmd").write_text("x\n")
-    (runs / "20270101-000003_live.pid").write_text(f"{os.getpid()}\n")
+    (runs / "20270101-000003_live.pid").write_text(f"{wrapper_process.pid}\n")
+    (runs / "20270101-000006_reused.cmd").write_text("x\n")  # 記録の PID が、別のプロセスに使い回されている
+    (runs / "20270101-000006_reused.pid").write_text(f"{os.getpid()}\n")
 
     text = load("session_context").build(project, today=date(2027, 2, 27))
     assert "コンペ: demo" in text and "締切まで 2 日" in text and "今日の提出 0/3" in text
     assert "指標: auc（大きいほど良い" in text
     assert "評価器: 未凍結" in text
     assert "ベスト CV: 0.900000（exp002_b/001）" in text
-    assert "実行中のジョブ: 20270101-000003_live" in text
+    assert "実行中のジョブ: 20270101-000003_live（" in text
     assert "20270101-000001_oom (EXIT=137)" in text and "20270101-000002_dead (EXIT なしで終了)" in text
-    assert "20270101-000000_ok" not in text
+    assert "20270101-000006_reused (EXIT なしで終了)" in text
+    assert "20270101-000000_ok" not in text and "retry" not in text
+    assert "系列が" not in text
     assert len(text.splitlines()) <= 15
+
+
+def test_session_card_handles_toml_dates_overdue_deadlines_and_mixed_series(project):
+    module = load("session_context")
+    (project / "competition/metric.py").write_text('METRIC_NAME = "rmse"\nGREATER_IS_BETTER = False\n')
+    # 引用符なしの日付は TOML の日付型で届く。文字列と同じように読めること
+    (project / "competition/competition.toml").write_text(
+        'slug = "demo"\n[schedule]\nfinal_submission_deadline = 2027-03-01\n'
+    )
+    assert "締切まで 2 日" in module.build(project, today=date(2027, 2, 27))
+    assert "締切を 3 日過ぎています" in module.build(project, today=date(2027, 3, 4))
+    collect_results.write_tsv(
+        project / "docs/results.tsv",
+        [
+            results_row("exp001_a", "0.100000", series="old", created="2027-01-01T00:00:00+00:00"),
+            results_row("exp002_b", "0.800000", series="new", created="2027-01-05T00:00:00+00:00"),
+            results_row("exp003_c", "nan", series="new", created="2027-01-06T00:00:00+00:00"),
+        ],
+    )
+    text = module.build(project, today=date(2027, 2, 27))
+    assert "ベスト CV: 0.800000（exp002_b/001）" in text  # 古い系列の 0.1 とは比べない
+    assert "系列が 2 個ある" in text
 
 
 def test_session_card_reports_evaluator_state(project):
     module = load("session_context")
+    fold = project / "output/folds/default.csv"
+    fold.parent.mkdir(parents=True)
+    fold.write_text("id,fold\n1,0\n")
     E.freeze(project)
     assert "評価器: 凍結中（世代 1）" in module.build(project)
+    fold.unlink()  # 別の環境に clone した直後と同じ状態。書き換えとして騒がない
+    assert "凍結中（世代 1。fold 表 1 個は未生成" in module.build(project)
     (project / "utils/cv.py").write_text("# changed\n")
     assert "⚠ 凍結後に変更あり" in module.build(project) and "utils/cv.py" in module.build(project)
 
 
 def test_session_card_best_matches_the_ledger_tool(project):
     rows = [
-        results_row("exp001_a", "0.50"),
-        results_row("exp002_b", "0.10", status="discard"),
-        results_row("exp003_c", "0.20", eval_gen="0"),
-        results_row("exp004_d", "0.30"),
+        results_row("exp001_a", "0.50", created="2027-01-01T00:00:00+00:00"),
+        results_row("exp002_b", "0.10", status="discard", created="2027-01-02T00:00:00+00:00"),
+        results_row("exp003_c", "0.20", eval_state="changed", created="2027-01-03T00:00:00+00:00"),
+        results_row("exp004_d", "0.30", created="2027-01-04T00:00:00+00:00"),
+        results_row("exp005_e", "nan", created="2027-01-05T00:00:00+00:00"),
+        results_row("exp006_f", "0.01", series="s0", created="2026-12-01T00:00:00+00:00"),  # 古い系列
+        results_row("exp007_g", "0.02", comparable="no", created="2027-01-06T00:00:00+00:00"),
     ]
     module = load("session_context")
     for greater in (True, False):
-        assert module.best_row(rows, greater) == collect_results.best_row(rows, greater)
+        mine, theirs = module.best_row(rows, greater), collect_results.best_row(rows, greater)
+        assert mine == theirs and mine["exp"] in ("exp001_a", "exp004_d")
+    assert module.comparable_rows(rows) == collect_results.comparable_rows(rows)
+    assert module.series_count(rows) == len(collect_results.best_by_series(rows, False)) == 2
 
 
 def test_session_hook_prints_plain_text_and_survives_an_empty_project(project, tmp_path_factory):

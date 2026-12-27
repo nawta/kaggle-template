@@ -1,7 +1,7 @@
 """評価コードの凍結 CLI。
 
 設計ドキュメント: docs/agentic_kaggle.md（「評価コードの凍結」）
-関連: utils/evaluator.py（本体）, .claude/hooks/protect_paths.py（凍結中の編集をブロック）
+関連: utils/evaluator.py（本体）, .claude/hooks/protect_paths.py（凍結中の編集をブロック）, tests/test_tools_misc.py
 
 使い方（リポジトリのルートで）:
   python -m tools.evaluator_lock status
@@ -23,7 +23,7 @@ from utils import evaluator as E
 
 @click.group()
 def cli() -> None:
-    """指標・CV ループ・fold を「評価器」として固定する。"""
+    """指標・CV ループ・fold・結果の記録を「評価器」として固定する。"""
 
 
 def _print_state(state: dict) -> None:
@@ -31,6 +31,8 @@ def _print_state(state: dict) -> None:
     click.echo(f"評価器: {label} / 世代 {state['generation']}")
     for rel in state["changed"]:
         click.echo(f"  変更: {rel}")
+    for rel in state.get("missing", []):
+        click.echo(f"  未生成: {rel}（Git 管理外の生成物。次の実行で作り直され、内容が違えば「変更あり」になる）")
 
 
 @cli.command()

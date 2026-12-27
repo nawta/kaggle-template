@@ -22,8 +22,16 @@ from pathlib import Path
 
 LOCK_FILE = "competition/evaluator.lock.json"
 SPEC_FILE = "competition/experiment.toml"
-DEFAULT_FILES = ("competition/metric.py", "utils/cv.py", "utils/folds.py")
+# 指標・CV ループ・fold の作り方に加えて、「比較してよい実験か」を決める記録側のコードも対象にする
+DEFAULT_FILES = (
+    "competition/metric.py",
+    "utils/cv.py",
+    "utils/folds.py",
+    "utils/artifacts.py",
+    "utils/runner.py",
+)
 FOLD_GLOB = "output/folds/*.csv"
+GENERATED_PREFIX = "output/"  # Git 管理外の生成物。別の環境では、最初の実行で作り直される
 
 # CLI の終了コード（nstack と揃える）
 EXIT_OK = 0
@@ -51,21 +59,47 @@ def _git_commit(root: Path) -> str | None:
     return out.stdout.strip() if out.returncode == 0 else None
 
 
+def _checked_relative(rel: str, root: Path) -> str:
+    """凍結対象のパスを、ルートからの相対パス（/ 区切り）に揃える。ルートの外は受け付けない。"""
+    path = Path(rel)
+    resolved = (path if path.is_absolute() else root / path).resolve()
+    try:
+        return resolved.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        raise EvaluatorError(f"凍結対象はプロジェクトの中のファイルにしてください: {rel}") from None
+
+
 def evaluator_files(root: Path | None = None) -> list[str]:
     """凍結対象のファイル（プロジェクトルートからの相対パス）を返す。
 
     competition/experiment.toml に `[evaluator] files` があればそれを使い（nstack と共用）、
-    無ければ既定の3ファイルと、作成済みの fold 表を対象にする。
+    無ければ既定のファイルを使う。どちらの場合も、作成済みの fold 表は必ず対象に加える
+    （一覧に書き忘れただけで fold 表が凍結から外れるのを防ぐ）。
     """
     root = root or project_root()
+    files = list(DEFAULT_FILES)
     spec = root / SPEC_FILE
     if spec.exists():
         listed = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {}).get("files") or []
         if listed:
-            return [str(Path(f).as_posix()) for f in listed]
-    files = list(DEFAULT_FILES)
-    files += sorted(p.relative_to(root).as_posix() for p in root.glob(FOLD_GLOB))
-    return files
+            files = [_checked_relative(str(f), root) for f in listed]
+    tables = sorted(p.relative_to(root).as_posix() for p in root.glob(FOLD_GLOB))
+    return files + [t for t in tables if t not in files]
+
+
+def code_digest(root: Path | None = None) -> str:
+    """評価器のコード（fold 表を除く）の内容を表す短いハッシュ。
+
+    凍結しているかどうかに関係なく、評価器の中身が同じ実験どうしだけを比べるために
+    results.json に記録する（fold 表の違いは fold の fingerprint で別に見る）。
+    """
+    root = root or project_root()
+    digest = hashlib.sha256()
+    for rel in sorted(f for f in evaluator_files(root) if not f.startswith(GENERATED_PREFIX)):
+        path = root / rel
+        digest.update(rel.encode())
+        digest.update(_sha256(path).encode() if path.is_file() else b"missing")
+    return digest.hexdigest()[:12]
 
 
 def read_lock(root: Path | None = None) -> dict | None:
@@ -111,20 +145,26 @@ def verify(root: Path | None = None) -> dict:
       unfrozen  まだ凍結していない
       frozen    凍結済みで、記録したハッシュと一致している
       changed   凍結後に書き換えられた（changed に該当ファイル）
+    missing には、凍結時にはあったが今は無い生成物（Git 管理外の fold 表）が入る。
+    別の環境に clone した直後はこの状態で、最初の実行で同じ内容が作り直される
+    （作り直した内容が違えば changed になる）。
     """
     root = root or project_root()
     lock = read_lock(root)
     if lock is None:
-        return {"status": "unfrozen", "generation": 0, "changed": []}
-    changed = []
+        return {"status": "unfrozen", "generation": 0, "changed": [], "missing": []}
+    changed, missing = [], []
     for rel, expected in lock.get("files", {}).items():
         path = root / rel
-        if not path.is_file() or _sha256(path) != expected:
+        if not path.is_file():
+            (missing if rel.startswith(GENERATED_PREFIX) else changed).append(rel)
+        elif _sha256(path) != expected:
             changed.append(rel)
     return {
         "status": "changed" if changed else "frozen",
         "generation": lock.get("generation", 1),
         "changed": changed,
+        "missing": missing,
     }
 
 

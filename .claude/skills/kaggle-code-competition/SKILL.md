@@ -21,10 +21,11 @@ argument-hint: "[使う実験フォルダ名]"
 ## 1. ローカルで推論を通す
 
 ```
-python kernel/inference.py --exp <実験フォルダ> --code-dir . --output-dir tmp/kaggle_out
+python kernel/inference.py --exp <実験フォルダ> --run <設定の番号> --code-dir . --output-dir tmp/kaggle_out
 ```
 
-- 前処理・特徴量・モデルは `experiments/<exp>/pipeline.py` から import する。推論側に書き写さない。
+- `inference.py` の先頭にある `COMPETITION`・`EXP`・`RUN`・`CODE_DATASET` を、提出に使う実験と設定に合わせる。
+- 雛形は `experiments/<exp>/pipeline.py` の `run` をそのまま呼び、設定は `exp/<番号>.yaml`、fold は共有 fold 表を使う。前処理・特徴量・モデルを推論側に書き写さない。
 - 重いモデルは、学習済みの重みを読んで予測だけ行う形に `inference.py` を書き換える（`kernel/README.md` の「重いモデルの場合」）。
 - できた `submission.csv` が形式検査を通ることを確かめる。ローカルの CV と、推論スクリプトが出す予測が一致するか（同じ行で数件）も見る。
 
@@ -39,18 +40,20 @@ python kernel/inference.py --exp <実験フォルダ> --code-dir . --output-dir 
 ## 3. 重みとコードを Dataset にする（dry-run → 承認 → 実行）
 
 ```
-python -m tools.upload_model --dir output/experiments/<exp> --title <slug>-<exp> --dry-run
+python -m tools.upload_model --dir output/experiments/<exp> --title <slug>-<exp>
 python -m tools.push_kaggle code --exp <exp>
 ```
 
-表示された「送るファイルの一覧」を人に見せる。承認を得たら:
+どちらも `--execute` を付けなければ何も送らない。表示された「送るファイルの一覧」を人に見せる。承認を得たら:
 
 ```
-python -m tools.upload_model --dir output/experiments/<exp> --title <slug>-<exp> --new      # 2回目以降は --new なし
-python -m tools.push_kaggle code --exp <exp> --new --execute                                # 2回目以降は --new なし
+python -m tools.upload_model --dir output/experiments/<exp> --title <slug>-<exp> --new --execute   # 2回目以降は --new なし
+python -m tools.push_kaggle code --exp <exp> --new --execute                                        # 2回目以降は --new なし
 ```
 
 - Dataset は非公開で作られる。公開設定に変えない。
+- コードの Dataset には、ソースのほかに `competition/competition.toml` と共有 fold 表（`output/folds/`）が入る。「送らない（認証情報らしい名前）」と表示されたファイルが、本当に不要なものかを確かめる。
+- ツールが終了コード 3（成功を確認できない）で終わったら、Kaggle の画面で反映されたかを人に確かめてもらう。確かめずに送り直さない。
 - pip で入れる必要があるライブラリは、インターネット不可のコンペでは wheel を Dataset にして持ち込む。
 
 ## 4. 推論スクリプトを push する
@@ -62,7 +65,7 @@ kaggle kernels status <user>/<slug>-inference
 kaggle kernels logs <user>/<slug>-inference --follow
 ```
 
-検査で止まる例: `enable_internet` が true のまま、`competition_sources` にコンペが無い、雛形の `<your-username>` が残っている。
+検査で止まる例: `enable_internet` が true のまま（書いていない場合も true として扱われる）、`competition_sources` にコンペが無い、雛形の `<your-username>` が残っている。
 
 ## 5. 出力を提出する
 

@@ -19,6 +19,9 @@
 - [ ] `~/.claude/skills/review4` が残っていれば消すか別名にする（personal 側が優先されるため。`tools/setup_agent_skills.sh status`）
 - [ ] GitHub Actions の CI が通ること（push 後）
 - [ ] 実コンペで: `kaggle competitions submission-limits`・`submissions --format json`・`submit` の出力を `tools/submit.py` と `tools/check_submission.py` が読めること
+- [ ] 実コンペで: `submissions --page-size 100` が通ること（通らなければ既定の件数で取り直す作りにしてある）、Dataset / ノートブック送信時の成功の文言が `tools/_kaggle.py` の `push_outcome()` と合っていること
+- [ ] macOS で: `tools/run_bg.sh stop` が子プロセスごと止めること（`setsid` が無い経路。Linux で `setsid` を隠して試しただけ）
+- [ ] Codex と CodeRabbit を含めた `/review4` でのレビュー（実装時は Claude の2モデルでしかレビューできていない）
 
 ### 見送り・未着手
 
@@ -38,7 +41,7 @@
 - [x] P3: レビュアーのモデルと推論の深さを `reviewers.env` の1か所に。標準エラーを `logs/review4/` に保存。Codex は名前が通らなければ既定モデルへ切り替え（スキル名は `review4` のまま）
 - [x] P4: `kaggle`・`kagglehub` を依存に追加。`tools/check_submission.py` を CLI の JSON 出力を読む形に書き直し。`compose.cpu.yaml` の `--config` を削除。Jupyter のポートを 127.0.0.1 に束縛
 - [x] P5: イメージのタグを `KAGGLE_IMAGE_TAG`（既定 v174）で1か所管理。`.python-version` を 3.13 に
-- [x] P6: ruff のルール選択、pytest（296 件）、GitHub Actions、編集後の整形フック。`uv.lock` を ignore から外した（生成は未実施）
+- [x] P6: ruff のルール選択、pytest（495 件）、GitHub Actions、編集後の整形フック。`uv.lock` を ignore から外した（生成は未実施）
 - [x] P7: 共通ルールを `AGENTS.md` に、Claude Code 固有を `CLAUDE.md`（`@AGENTS.md` を読み込む）に分離。命名規則と構成は `AGENTS.md` の1か所に
 - [x] P8: サンプル実験を動く最小パイプラインに（seed、共有 fold、指標、OOF、テスト予測、提出ファイルの検査）。共通の流れは `utils/runner.py`
 - [x] P9: `results.json` と OOF を実行ごとに保存。`make results` が `docs/results.tsv` と `docs/experiments.md` の表を生成（CV・LB・Gap）
@@ -49,6 +52,7 @@
 - [x] P14: `/kaggle-autoloop`（上限つき、評価器は凍結、全試行を台帳に）。人とエージェントの分担を `KAGGLE_DIRECTION.md` に明記
 - [x] 評価器の凍結（`make freeze` / `verify` / `refreeze`）、hill climbing アンサンブル、読み取り専用の監査エージェント（`leak-auditor`、`score-skeptic`）
 - [x] 設計ドキュメント `docs/agentic_kaggle.md`
+- [x] レビュー1回目の指摘（Critical 10 件、Warning 22 件）の修正と再発防止テスト。内容は `logs/Log_2026-12-28.md` の「レビュー（1回目）と修正」
 
 ### 以前の実装
 

@@ -27,6 +27,11 @@ from tools import _kaggle as K
 from tools.submit import LEDGER_FILE, read_ledger, write_ledger
 from utils import competition as C
 
+PAGE_SIZE = 100  # 既定の 20 件だと、少し前の提出が台帳と突き合わせられない
+MATCH_WINDOW_SEC = 1800  # ref が無い行をメッセージで対応づけるときに許す時刻のずれ
+MAX_WAIT_SEC = 12 * 60 * 60  # 採点待ちの上限（ノートブックの最長実行時間）
+MAX_FETCH_FAILURES = 5  # 採点待ちの間に許す、連続した問い合わせ失敗の回数
+
 
 def normalize_submission(record: dict) -> dict:
     """CLI/API の1件分を、表記の揺れを吸収した dict にする。"""
@@ -42,7 +47,12 @@ def normalize_submission(record: dict) -> dict:
 
 
 def fetch_submissions(slug: str) -> list[dict]:
-    out = K.run_kaggle(["competitions", "submissions", slug, "--format", "json"], timeout=120)
+    """提出一覧を新しい順に取得する。"""
+    base = ["competitions", "submissions", slug, "--format", "json"]
+    out = K.run_kaggle([*base, "--page-size", str(PAGE_SIZE)], timeout=120)
+    if out.returncode != 0:
+        # --page-size が使えない版や、件数の上限に掛かったときは既定の件数で取り直す
+        out = K.run_kaggle(base, timeout=120)
     if out.returncode != 0:
         raise K.KaggleCliError(f"提出一覧を取得できません: {out.stderr.strip() or out.stdout.strip()}")
     if "No submissions found" in out.stdout:
@@ -64,7 +74,9 @@ def _parse_time(text: str) -> datetime | None:
 def update_ledger_rows(rows: list[dict], submissions: list[dict], competition: str) -> int:
     """台帳の行に状態とスコアを書き戻す。更新した行数を返す。
 
-    ref が一致する提出を優先し、ref が空の行は「メッセージが同じで時刻が最も近い」提出に対応づける。
+    ref が一致する提出を優先する。ref が空の行は「メッセージが同じで、提出時刻の差が
+    MATCH_WINDOW_SEC 以内」の提出のうち最も近いものに対応づける（同じメッセージで別の日に
+    出した提出のスコアを、取り違えて書き込まないため）。
     """
     by_ref = {s["ref"]: s for s in submissions if s["ref"]}
     claimed = {r["ref"] for r in rows if r.get("ref")}
@@ -74,12 +86,17 @@ def update_ledger_rows(rows: list[dict], submissions: list[dict], competition: s
             continue
         match = by_ref.get(row.get("ref", ""))
         if match is None and not row.get("ref"):
-            same = [s for s in submissions if s["description"] == row.get("message") and s["ref"] not in claimed]
             row_time = _parse_time(row.get("submitted_at", ""))
-            if same and row_time is not None:
-                same.sort(key=lambda s: abs(((_parse_time(s["date"]) or row_time) - row_time).total_seconds()))
-            if same:
-                match = same[0]
+            near: list[tuple[float, dict]] = []
+            for sub in submissions:
+                when = _parse_time(sub["date"])
+                if row_time is None or when is None or sub["ref"] in claimed:
+                    continue
+                gap = abs((when - row_time).total_seconds())
+                if sub["description"] == row.get("message") and gap <= MATCH_WINDOW_SEC:
+                    near.append((gap, sub))
+            if near:
+                match = min(near, key=lambda item: item[0])[1]
                 claimed.add(match["ref"])
         if match is None:
             continue
@@ -93,6 +110,50 @@ def update_ledger_rows(rows: list[dict], submissions: list[dict], competition: s
             row.update(new)
             updated += 1
     return updated
+
+
+def find_submission(submissions: list[dict], ref: str) -> dict | None:
+    """ref の提出を返す。ref が空なら最新の提出。"""
+    if not ref:
+        return submissions[0] if submissions else None
+    return next((s for s in submissions if s["ref"] == str(ref)), None)
+
+
+def wait_for_score(
+    slug: str,
+    ref: str,
+    *,
+    timeout: float,
+    interval: float = 60,
+    sleep=time.sleep,
+    clock=time.monotonic,
+) -> tuple[dict | None, list[dict]]:
+    """提出（ref が空なら最新の提出）の採点が終わるまで待つ。
+
+    戻り値は (採点が終わった提出、時間切れなら None, 最後に取得した提出一覧)。
+    待っている間の一時的な問い合わせ失敗は MAX_FETCH_FAILURES 回まで続けて許す。
+    """
+    started = clock()
+    failures = 0
+    submissions: list[dict] = []
+    while True:
+        try:
+            submissions = fetch_submissions(slug)
+            failures = 0
+        except (K.KaggleCliError, subprocess.SubprocessError, OSError):
+            failures += 1
+            if failures >= MAX_FETCH_FAILURES:
+                raise
+        current = find_submission(submissions, ref)
+        if current is not None and current["status"] != "pending":
+            return current, submissions
+        if not ref and not submissions and failures == 0:
+            return None, submissions  # 提出が1件も無い。待っても変わらない
+        waited = clock() - started
+        if waited >= timeout:
+            return None, submissions
+        click.echo(f"採点中… {int(waited / 60)} 分経過")
+        sleep(min(max(interval, 5), max(timeout - waited, 1)))
 
 
 def _show(submissions: list[dict], limit: int) -> None:
@@ -114,20 +175,17 @@ def main(competition: str | None, watch: bool, interval: int, limit: int, no_upd
         click.echo("エラー: コンペの slug を引数か competition/competition.toml で指定してください", err=True)
         sys.exit(2)
 
-    started = time.time()
-    while True:
-        try:
+    try:
+        if watch:
+            _, submissions = wait_for_score(slug, "", timeout=MAX_WAIT_SEC, interval=interval)
+        else:
             submissions = fetch_submissions(slug)
-        except (K.KaggleCliError, subprocess.SubprocessError, OSError) as exc:
-            click.echo(f"エラー: {exc}", err=True)
-            sys.exit(1)
-        if not submissions:
-            click.echo("提出がまだありません")
-            return
-        if not watch or submissions[0]["status"] != "pending":
-            break
-        click.echo(f"採点中… {int((time.time() - started) / 60)} 分経過")
-        time.sleep(max(interval, 5))
+    except (K.KaggleCliError, subprocess.SubprocessError, OSError) as exc:
+        click.echo(f"エラー: {exc}", err=True)
+        sys.exit(1)
+    if not submissions:
+        click.echo("提出がまだありません")
+        return
 
     _show(submissions, limit)
     if no_update:

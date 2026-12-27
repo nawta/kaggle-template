@@ -26,6 +26,7 @@ from sklearn.preprocessing import StandardScaler
 from utils.cv import CVResult
 from utils.runner import ExperimentData, run_experiment
 from utils.sample_data import ID_COL, TARGET_COL, make_sample_data
+from utils.seed import seed_everything
 
 
 @dataclass
@@ -83,6 +84,7 @@ def make_submission(test_ids, test_pred) -> pd.DataFrame:
 
 def run(cfg, *, exp_name: str, output_dir, input_dir, folds_dir, config: dict | None = None, logger=None) -> CVResult:
     """実験を1回実行する。cfg は ExpConfig でも Hydra の DictConfig でもよい。"""
+    seed_everything(cfg.seed)  # データの読み込みや特徴量で乱数を使っても再現するよう、最初に固定する
     train, test, sample_submission = load_data(cfg, input_dir)
     if config is None and is_dataclass(cfg):
         config = asdict(cfg)

@@ -5,14 +5,20 @@
 
 提出枠は1日あたり数回しかない。形式エラーで枠を捨てないよう、sample_submission と
 突き合わせて「列名・行数・id の集合と並び・欠損・無限大」を提出前に確認する。
+
+sample_submission 自体に id の重複や欠損がある形式（1つの id に複数行、空欄のままの列など）では、
+重複や欠損そのものは誤りとせず、sample と同じになっているかだけを見る。
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from utils.artifacts import read_id_csv
 
 
 def validate_submission(
@@ -45,12 +51,15 @@ def validate_submission(
 
     sub_ids = sub[id_col].astype(str)
     sample_ids = sample[id_col].astype(str)
-    if sub_ids.duplicated().any():
+    repeated_in_sample = bool(sample_ids.duplicated().any())
+    if not repeated_in_sample and sub_ids.duplicated().any():
         problems.append(f"id が重複しています（例: {sub_ids[sub_ids.duplicated()].head(3).tolist()}）")
     if set(sub_ids) != set(sample_ids):
         lacking = sorted(set(sample_ids) - set(sub_ids))[:3]
         unknown = sorted(set(sub_ids) - set(sample_ids))[:3]
         problems.append(f"id の集合が違います: 足りない例 {lacking} / 余分な例 {unknown}")
+    elif repeated_in_sample and Counter(sub_ids) != Counter(sample_ids):
+        problems.append("id ごとの行数が sample_submission と違います")
     elif check_order and len(sub) == len(sample) and not (sub_ids.to_numpy() == sample_ids.to_numpy()).all():
         problems.append("id の並びが sample_submission と違います")
 
@@ -58,25 +67,36 @@ def validate_submission(
         if col == id_col:
             continue
         values = sub[col]
-        if values.isna().any():
+        empty_in_sample = col in sample.columns and bool(sample[col].isna().any())
+        if values.isna().any() and not empty_in_sample:
             problems.append(f"列 {col!r} に欠損が {int(values.isna().sum())} 個あります")
         if pd.api.types.is_numeric_dtype(values) and np.isinf(values.to_numpy(dtype=float, na_value=np.nan)).any():
             problems.append(f"列 {col!r} に無限大があります")
-        if col in sample.columns:
+        if col in sample.columns and not sample[col].isna().all():
             want_numeric = pd.api.types.is_numeric_dtype(sample[col])
             if want_numeric != pd.api.types.is_numeric_dtype(values):
                 problems.append(f"列 {col!r} の型が違います: 提出 {values.dtype} / sample {sample[col].dtype}")
     return problems
 
 
-def check_submission_file(sub_path, sample_path, **kwargs) -> list[str]:
-    """ファイルを読んで `validate_submission` を呼ぶ。"""
+def check_submission_file(sub_path, sample_path, *, id_col: str | None = None, **kwargs) -> list[str]:
+    """ファイルを読んで `validate_submission` を呼ぶ。
+
+    id 列は文字列のまま読んで比べる。"001" と 1 のように、数値として読むと同じに見える
+    id の表記の違い（Kaggle 側では別の id として扱われる）を見逃さないため。
+    """
     sub_path, sample_path = Path(sub_path), Path(sample_path)
     if not sub_path.exists():
         return [f"提出ファイルがありません: {sub_path}"]
     if not sample_path.exists():
         return [f"sample_submission がありません: {sample_path}"]
-    return validate_submission(pd.read_csv(sub_path), pd.read_csv(sample_path), **kwargs)
+    sample = read_id_csv(sample_path, id_col)
+    id_col = id_col or sample.columns[0]
+    try:
+        sub = read_id_csv(sub_path, id_col)
+    except ValueError as exc:  # id 列が無い、空のファイルなど
+        return [f"提出ファイルを読めません: {exc}"]
+    return validate_submission(sub, sample, id_col=id_col, **kwargs)
 
 
 def assert_valid_submission(sub: pd.DataFrame, sample: pd.DataFrame, **kwargs) -> None:

@@ -59,7 +59,8 @@ def main() -> int:
         for args in (["check", "--select", "I", "--fix", "--quiet"], ["format", "--quiet"]):
             subprocess.run([ruff, *args, str(path)], cwd=root, capture_output=True, timeout=30)
     except Exception as exc:  # 整形の失敗で編集を止めない
-        print(f"format_python: 整形をスキップしました（{exc}）", file=sys.stderr)
+        # ロケールが C でも落ちないよう、メッセージは ASCII にしてある
+        sys.stderr.write(f"format_python: skipped ({type(exc).__name__})\n")
     return 0
 
 

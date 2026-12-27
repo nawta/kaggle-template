@@ -117,8 +117,22 @@ def test_deadline_is_checked(project):
 
 
 def test_kernel_submission_skips_local_file_checks(project):
-    errors, _, info = check(project, file=project[0] / "submission.csv", kernel="nawta/infer")
+    file = project[0] / "submission.csv"
+    errors, _, info = check(project, file=file, kernel="nawta/infer", kernel_version=3)
     assert errors == [] and info["kernel"] == "nawta/infer"
+    # kaggle CLI は片方だけだと提出を受け付けない。事前検査の段階で知らせる
+    assert any("--kernel と --kernel-version" in e for e in check(project, file=file, kernel="nawta/infer")[0])
+    assert any("--kernel と --kernel-version" in e for e in check(project, kernel_version=3)[0])
+
+
+def test_id_spelling_is_compared_as_text(project):
+    # sample の id が "001" で提出が 1 だと、数値として読めば同じに見えるが、Kaggle 側では一致しない
+    root, run, _ = project
+    (root / "input/demo/sample_submission.csv").write_text("id,target\n001,0.0\n002,0.0\n003,0.0\n")
+    (run / "submission.csv").write_text("id,target\n1,0.1\n2,0.2\n3,0.3\n")
+    assert any("形式" in e and "id の集合" in e for e in check(project)[0])
+    (run / "submission.csv").write_text("id,target\n001,0.1\n002,0.2\n003,0.3\n")
+    assert check(project)[0] == []
 
 
 def test_command_and_message_are_built_as_documented(project):
@@ -127,14 +141,12 @@ def test_command_and_message_are_built_as_documented(project):
     )
     assert T.compose_message("手動", {"exp": "", "run": "", "cv": ""}) == "手動"
     assert T.build_command("demo", "sub.csv", "m") == ["competitions", "submit", "demo", "-f", "sub.csv", "-m", "m"]
-    assert T.build_command("demo", "submission.csv", "m", kernel="u/k", kernel_version=3, wait=0)[-5:] == [
+    assert T.build_command("demo", "submission.csv", "m", kernel="u/k", kernel_version=3)[-4:] == [
         "-k",
         "u/k",
         "-v",
         "3",
-        "--wait",
     ]
-    assert T.build_command("demo", "s.csv", "m", wait=600)[-2:] == ["--wait", "600"]
     assert T.parse_submission_ref("Successfully submitted\nSubmission ref: 12345678\n") == "12345678"
     assert T.parse_submission_ref("no ref here") == ""
 
@@ -152,6 +164,21 @@ def test_ledger_roundtrip(tmp_path):
     rows = T.read_ledger(path)
     assert [r["message"] for r in rows] == ["a,b", ""] and rows[1]["ref"] == "9"
     assert list(rows[0]) == T.LEDGER_COLUMNS
+    assert [p.name for p in path.parent.iterdir()] == ["submissions.csv"]  # 書きかけの一時ファイルを残さない
+
+
+def test_ledger_edited_in_a_spreadsheet_keeps_working(tmp_path):
+    # 表計算ソフトで開いて保存すると先頭に BOM が付き、人が列を足すこともある
+    path = tmp_path / "submissions.csv"
+    header = ",".join([*T.LEDGER_COLUMNS, "memo"])
+    values = ",".join(["2027-01-10T00:00:00+00:00", "demo", "exp001_x", "000", *[""] * 9, "最終候補"])
+    path.write_bytes(("\ufeff" + header + "\n" + values + "\n").encode("utf-8"))
+    rows = T.read_ledger(path)
+    assert rows[0]["submitted_at"] == "2027-01-10T00:00:00+00:00" and rows[0]["memo"] == "最終候補"
+    assert T.submissions_today(rows, "demo", NOW) == 1  # BOM のせいで今日の提出数が 0 件に見えたりしない
+    T.append_ledger(path, {"submitted_at": "2027-01-10T01:00:00+00:00", "competition": "demo"})
+    again = T.read_ledger(path)
+    assert [r["memo"] for r in again] == ["最終候補", ""] and len(again) == 2
 
 
 def test_cli_dry_run_sends_nothing_and_writes_no_ledger(project, monkeypatch):
@@ -202,3 +229,80 @@ def test_failed_upload_is_not_recorded(project, monkeypatch):
     monkeypatch.setattr(T, "_run_streaming", lambda args: (1, "403 Forbidden"))
     result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute"])
     assert result.exit_code == 1 and not (root / T.LEDGER_FILE).exists()
+
+
+@pytest.fixture
+def cli(project, monkeypatch):
+    """提出の実行部分だけを差し替えた CLI。返り値は (実行関数, 呼ばれた kaggle の引数の記録)。"""
+    root, run, comp = project
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
+    calls = []
+
+    def invoke(*extra, code=0, output="Submission ref: 777\n"):
+        monkeypatch.setattr(T, "_run_streaming", lambda args: (calls.append(args), (code, output))[1])
+        return CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute", *extra])
+
+    return invoke, calls, root
+
+
+def test_accepted_submission_is_recorded_even_when_the_cli_exits_non_zero(cli):
+    # 提出が受け付けられたあとで CLI が失敗しても、提出枠は消費されている。台帳に残さないと数が合わなくなる
+    invoke, _, root = cli
+    result = invoke(code=1, output="Submission ref: 888\nSubmission failed scoring\n")
+    assert result.exit_code == 0, result.output
+    row = T.read_ledger(root / T.LEDGER_FILE)[0]
+    assert (row["ref"], row["status"]) == ("888", "pending") and "終了コード 1" in row["note"]
+    assert "提出は受け付けられています" in result.output
+
+
+def test_waiting_is_done_by_this_tool_after_the_ledger_is_written(cli, monkeypatch):
+    invoke, calls, root = cli
+    seen = {}
+
+    def wait_for_score(slug, ref, *, timeout, interval):
+        seen.update(slug=slug, ref=ref, timeout=timeout, interval=interval)
+        seen["ledger_rows_when_waiting"] = len(T.read_ledger(root / T.LEDGER_FILE))
+        done = {"ref": "777", "status": "complete", "public": 0.512, "private": None, "description": "", "date": ""}
+        return done, [done]
+
+    monkeypatch.setattr("tools.check_submission.wait_for_score", wait_for_score)
+    result = invoke("--wait", "600", "--interval", "30")
+    assert result.exit_code == 0, result.output
+    assert "--wait" not in calls[0]  # kaggle CLI の --wait は使わない
+    assert seen == {"slug": "demo", "ref": "777", "timeout": 600, "interval": 30, "ledger_rows_when_waiting": 1}
+    row = T.read_ledger(root / T.LEDGER_FILE)[0]
+    assert (row["status"], row["public_lb"]) == ("complete", "0.512") and "0.51200" in result.output
+
+
+@pytest.mark.parametrize(
+    ("final", "exit_code", "status"),
+    [
+        ({"ref": "777", "status": "error", "public": None, "private": None, "description": "", "date": ""}, 3, "error"),
+        (None, 124, "pending"),  # 時間切れ。提出そのものは済んでいる
+    ],
+)
+def test_scoring_error_and_timeout_keep_the_ledger_row(cli, monkeypatch, final, exit_code, status):
+    invoke, _, root = cli
+    monkeypatch.setattr(
+        "tools.check_submission.wait_for_score", lambda slug, ref, **kw: (final, [final] if final else [])
+    )
+    result = invoke("--wait", "0")
+    assert result.exit_code == exit_code, result.output
+    rows = T.read_ledger(root / T.LEDGER_FILE)
+    assert len(rows) == 1 and (rows[0]["ref"], rows[0]["status"]) == ("777", status)
+
+
+def test_wait_survives_a_failing_status_query(cli, monkeypatch):
+    from tools import _kaggle as K
+
+    invoke, _, root = cli
+
+    def unreachable(slug, ref, **kwargs):
+        raise K.KaggleCliError("提出一覧を取得できません: timeout")
+
+    monkeypatch.setattr("tools.check_submission.wait_for_score", unreachable)
+    result = invoke("--wait", "60")
+    assert result.exit_code == 124 and "台帳に記録済み" in result.output
+    assert T.read_ledger(root / T.LEDGER_FILE)[0]["ref"] == "777"

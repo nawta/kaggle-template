@@ -105,12 +105,89 @@ def test_save_and_load_roundtrip_with_meta(tmp_path):
 def test_load_or_make_reuses_the_saved_table(tmp_path):
     path = tmp_path / "default.csv"
     ids = np.arange(50)
-    first, fp1 = F.load_or_make_folds(path, ids, n_splits=5, seed=0)
+    first = F.load_or_make_folds(path, ids, n_splits=5, seed=0)
     # 行を並べ替えて読み直しても、同じ id には同じ fold が返る
     order = np.random.default_rng(1).permutation(50)
-    second, fp2 = F.load_or_make_folds(path, ids[order], n_splits=5, seed=0)
-    assert fp1 == fp2
-    assert (first[order] == second).all()
+    second = F.load_or_make_folds(path, ids[order], n_splits=5, seed=0)
+    assert first.fingerprint == second.fingerprint
+    assert (first.folds[order] == second.folds).all()
+    assert (first.created, second.created) == (True, False)
+    assert first.n_table == second.n_table == 50
+
+
+def test_groups_with_a_non_group_strategy_are_rejected_instead_of_ignored(tmp_path):
+    # groups を渡したのに kfold で分割すると、同じ group が学習側と検証側に分かれる
+    groups = np.repeat(np.arange(10), 5)
+    with pytest.raises(F.FoldError, match="group を見ません"):
+        F.make_folds(np.arange(50), groups=groups, n_splits=5)
+    path = tmp_path / "default.csv"
+    with pytest.raises(F.FoldError, match="group を見ません"):
+        F.load_or_make_folds(path, np.arange(50), groups=groups, n_splits=5)
+    assert not path.exists()
+    # 既にある kfold の表を、groups 付きで使い回すのも止める
+    F.load_or_make_folds(path, np.arange(50), n_splits=5)
+    with pytest.raises(F.FoldError, match="group を見ません"):
+        F.load_or_make_folds(path, np.arange(50), groups=groups, n_splits=5)
+
+
+def test_missing_group_values_are_rejected():
+    groups = np.array(["a", "a", None, "b", "b", "c"], dtype=object)
+    with pytest.raises(F.FoldError, match="欠損"):
+        F.make_folds(np.arange(6), groups=groups, n_splits=2, strategy="group")
+
+
+def test_reused_group_table_is_checked_against_the_groups_passed_now(tmp_path):
+    path = tmp_path / "g.csv"
+    groups = np.repeat(np.arange(10), 5)
+    F.load_or_make_folds(path, np.arange(50), groups=groups, n_splits=5, strategy="group")
+    F.load_or_make_folds(path, np.arange(50), groups=groups, n_splits=5, strategy="group")  # 同じ group なら通る
+    shifted = np.roll(groups, 1)  # group の定義が変わった（列を取り違えた、など）
+    with pytest.raises(F.FoldError, match="複数 fold"):
+        F.load_or_make_folds(path, np.arange(50), groups=shifted, n_splits=5, strategy="group")
+
+
+@pytest.mark.parametrize("ids", [["001", "002", "010", "100", "NA", "null"], [1.5, 2.0, 3.25, 4.0, 5.0, 6.0]])
+def test_ids_survive_the_csv_roundtrip_unchanged(tmp_path, ids):
+    # "001" が 1 に、"NA" が欠損に変わると、2回目の実行で「fold 表に無い id」になる
+    path = tmp_path / "default.csv"
+    first = F.load_or_make_folds(path, ids, n_splits=2, seed=0)
+    second = F.load_or_make_folds(path, ids, n_splits=2, seed=0)
+    assert (first.folds == second.folds).all() and first.fingerprint == second.fingerprint
+    assert F.load_folds(path)["id"].tolist() == [str(i) for i in ids]
+
+
+def test_ids_that_collide_as_text_are_rejected(tmp_path):
+    table = pd.DataFrame({"id": np.array([1, "1", 2], dtype=object), "fold": [0, 1, 0]})
+    with pytest.raises(F.FoldError, match="重複"):
+        F.save_folds(table, tmp_path / "x.csv")
+
+
+def test_rows_dropped_before_cv_are_reported_unless_allowed(tmp_path):
+    # 前処理で行が落ちたまま CV を回すと、少ない行で採点したスコアが他の実験と並んでしまう
+    path = tmp_path / "default.csv"
+    F.load_or_make_folds(path, np.arange(50), n_splits=5, seed=0)
+    with pytest.raises(F.FoldError, match="50 行のうち 10 行"):
+        F.load_or_make_folds(path, np.arange(40), n_splits=5, seed=0)
+    subset = F.load_or_make_folds(path, np.arange(40), n_splits=5, seed=0, allow_subset=True)
+    assert len(subset.folds) == 40 and subset.n_table == 50
+
+
+def test_table_edited_after_creation_is_rejected(tmp_path):
+    path = tmp_path / "default.csv"
+    F.load_or_make_folds(path, np.arange(20), n_splits=4, seed=0)
+    table = F.load_folds(path)
+    table.loc[0, "fold"] = (table.loc[0, "fold"] + 1) % 4  # 1行だけ別の fold に動かす
+    table.to_csv(path, index=False)
+    with pytest.raises(F.FoldError, match="書き換えられています"):
+        F.load_or_make_folds(path, np.arange(20), n_splits=4, seed=0)
+
+
+def test_stratify_bins_is_part_of_the_creation_conditions(tmp_path):
+    path = tmp_path / "default.csv"
+    y = np.random.default_rng(0).normal(size=60)
+    F.load_or_make_folds(path, np.arange(60), y=y, n_splits=3, strategy="stratified", stratify_bins=5)
+    with pytest.raises(F.FoldError, match="stratify_bins"):
+        F.load_or_make_folds(path, np.arange(60), y=y, n_splits=3, strategy="stratified", stratify_bins=10)
 
 
 def test_load_or_make_refuses_silent_resplit(tmp_path):
@@ -133,3 +210,9 @@ def test_fold_summary_reports_size_and_target_mean():
     out = F.fold_summary([0, 0, 1, 1], y=[1.0, 3.0, 5.0, 7.0])
     assert out["n"].tolist() == [2, 2]
     assert out["y_mean"].tolist() == [2.0, 6.0]
+
+
+def test_fold_summary_counts_classes_for_text_labels():
+    out = F.fold_summary([0, 0, 1, 1], y=["cat", "dog", "cat", "cat"])
+    assert out["n"].tolist() == [2, 2]
+    assert out["cat"].tolist() == [1, 2] and out["dog"].tolist() == [1, 0]

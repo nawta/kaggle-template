@@ -21,6 +21,7 @@ from omegaconf import OmegaConf
 
 from utils.env import EnvConfig
 from utils.logger import get_logger
+from utils.runner import run_name
 from utils.timing import trace
 
 # 相対 import にしてある。フォルダをコピーしたとき、コピー元の pipeline を読んでしまう事故を防ぐため
@@ -52,7 +53,10 @@ cs.store(name="default", group="exp", node=ExpConfig)
 def main(
     cfg: Config,
 ) -> None:  # Duck typing: cfgは実際にはDictConfigだが、Configクラスのように扱える
-    exp_name = f"{Path(sys.argv[0]).parent.name}/{HydraConfig.get().runtime.choices.exp}"  # e.g. exp000_sample/default
+    # 出力先は <実験フォルダ>/<設定番号（+ 上書きした項目）>。例: exp000_sample/001、exp000_sample/001_seed=1、
+    # exp000_sample/001_debug。上書きや debug の実行が、同じ番号の本番の結果を上書きしないようにしている
+    hydra_cfg = HydraConfig.get()
+    exp_name = f"{Path(sys.argv[0]).parent.name}/{run_name(hydra_cfg.runtime.choices.exp, hydra_cfg.overrides.task)}"
     output_dir = Path(cfg.env.exp_output_dir) / exp_name
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -67,7 +71,7 @@ def main(
     wandb_run = wandb.init(
         project=WANDB_PROJECT_NAME,
         name=exp_name,
-        notes=", ".join(HydraConfig.get().overrides.task),  # オーバーライドの内容
+        notes=", ".join(hydra_cfg.overrides.task),  # オーバーライドの内容
         config=exp_config,
         # debug 以外は指定しない。環境変数 WANDB_MODE（offline / disabled）が効くようにするため
         mode="disabled" if cfg.exp.debug else None,
@@ -92,8 +96,10 @@ def main(
                 "cv/is_partial": cv.is_partial,
             }
         )
-    finally:
-        wandb_run.finish()
+    except BaseException:
+        wandb_run.finish(exit_code=1)  # 落ちた実行が wandb 上で成功に見えないようにする
+        raise
+    wandb_run.finish()
 
 
 if __name__ == "__main__":

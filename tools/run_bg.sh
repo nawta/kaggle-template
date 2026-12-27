@@ -2,7 +2,7 @@
 # 長時間ジョブをバックグラウンドで実行し、ログと終了コードを必ず残す。
 #
 # 設計ドキュメント: docs/agentic_kaggle.md（「長時間ジョブ」）
-# 関連: .claude/skills/kaggle-long-job/SKILL.md, .claude/hooks/session_context.py
+# 関連: .claude/skills/kaggle-long-job/SKILL.md, .claude/hooks/session_context.py, tests/test_tools_misc.py
 #
 # 使い方（リポジトリのルートで）:
 #   tools/run_bg.sh start <name> -- <command...>   開始してすぐ戻る
@@ -28,15 +28,34 @@ check_name() {
   [[ "${1:-}" =~ ^[A-Za-z0-9._-]+$ ]] || die "ジョブ名は英数字と . _ - だけにしてください: '${1:-}'"
 }
 
-# 同じ名前で一番新しいジョブのパス（拡張子なし）。無ければ空文字
+# 記録ファイルの名前は <日付8桁>-<時刻6桁>_<ジョブ名>。時刻の部分は桁数を決めて照合する
+# （`*_baseline` のような後ろ一致だと、baseline が exp001_baseline の記録まで拾ってしまう）
+STAMP_GLOB='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]'
+
+# 同じ名前で一番新しいジョブのパス（拡張子なし）。無ければ空文字。
+# 展開結果は名前順 = 時刻順なので、最後の1件が最新
 latest() {
   local newest=""
   local f
-  for f in "$RUN_DIR"/*_"$1".cmd; do
+  for f in "$RUN_DIR"/${STAMP_GLOB}_"$1".cmd; do
     [[ -e "$f" ]] || continue
-    if [[ -z "$newest" || "$f" -nt "$newest" ]]; then newest="$f"; fi
+    newest="$f"
   done
   echo "${newest%.cmd}"
+}
+
+# このスクリプトが始めた包みのシェルが生きているか。
+# ゾンビと、再起動などで別のプロセスに使い回された PID は「生きていない」として扱う
+alive() {
+  local pid="$1"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  local stat args
+  stat="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+  if [[ "$stat" == Z* ]]; then return 1; fi
+  args="$(ps -ww -o args= -p "$pid" 2>/dev/null || true)"
+  if [[ -n "$args" && "$args" != *RUN_BG_BASE* && "$args" != *run_bg* ]]; then return 1; fi
+  return 0
 }
 
 state_of() {
@@ -45,7 +64,7 @@ state_of() {
     local code
     code="$(cat "$base.exit")"
     if [[ "$code" == "0" ]]; then echo "done"; else echo "failed($code)"; fi
-  elif [[ -f "$base.pid" ]] && kill -0 "$(cat "$base.pid")" 2>/dev/null; then
+  elif [[ -f "$base.pid" ]] && alive "$(cat "$base.pid")"; then
     echo "running"
   else
     echo "died"
@@ -67,6 +86,11 @@ cmd_start() {
 
   local base
   base="$RUN_DIR/$(date +%Y%m%d-%H%M%S)_$name"
+  while [[ -e "$base.cmd" ]]; do # 同じ秒に同じ名前で始めたときは、前の記録を上書きしないよう1秒ずらす
+    sleep 1
+    base="$RUN_DIR/$(date +%Y%m%d-%H%M%S)_$name"
+  done
+  rm -f "$base.pid" "$base.exit"
   printf '%q ' "$@" >"$base.cmd"
   echo >>"$base.cmd"
   {
@@ -75,16 +99,24 @@ cmd_start() {
     echo "# command: $(cat "$base.cmd")"
   } >"$base.log"
 
+  # ジョブを専用のプロセスグループに入れる（stop で子・孫プロセスごと止めるため）。
+  # setsid が無い環境（macOS）では、ジョブ制御を有効にして同じ状態を作る
   local launcher=(nohup)
-  if command -v setsid >/dev/null 2>&1; then launcher=(setsid nohup); fi
+  if command -v setsid >/dev/null 2>&1; then launcher=(setsid nohup); else set -m; fi
 
-  # 包みのシェルが自分の PID を書き、コマンドの終了コードをログと .exit に必ず残す
+  # 包みのシェルが自分の PID を書き、コマンドの終了コードをログと .exit に必ず残す。
+  # stop（TERM）で止められたときも EXIT=143 を残す
   RUN_BG_BASE="$base" "${launcher[@]}" bash -c '
     echo $$ >"$RUN_BG_BASE.pid"
+    finish() {
+      echo "EXIT=$1" >>"$RUN_BG_BASE.log"
+      echo "$1" >"$RUN_BG_BASE.exit"
+      exit "$1"
+    }
+    trap "finish 143" TERM
+    trap "finish 130" INT
     "$@"
-    code=$?
-    echo "EXIT=$code" >>"$RUN_BG_BASE.log"
-    echo "$code" >"$RUN_BG_BASE.exit"
+    finish $?
   ' run_bg "$@" >>"$base.log" 2>&1 </dev/null &
   disown 2>/dev/null || true
 
@@ -121,14 +153,17 @@ need_job() {
 cmd_tail() {
   local base
   base="$(need_job "${1:-}")"
+  local lines="${2:-40}"
+  [[ "$lines" =~ ^[0-9]+$ ]] || die "行数は整数にしてください: '$lines'"
   echo "[$(state_of "$base")] $(basename "$base")"
-  tail -n "${2:-40}" "$base.log"
+  tail -n "$lines" "$base.log"
 }
 
 cmd_wait() {
   local base
   base="$(need_job "${1:-}")"
   local timeout="${2:-0}"
+  [[ "$timeout" =~ ^[0-9]+$ ]] || die "待つ秒数は 0 以上の整数にしてください: '$timeout'"
   local waited=0
   while [[ "$(state_of "$base")" == "running" ]]; do
     if [[ "$timeout" != "0" && "$waited" -ge "$timeout" ]]; then
@@ -188,7 +223,7 @@ case "${1:-}" in
     cmd_stop "$@"
     ;;
   *)
-    sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
     exit 2
     ;;
 esac

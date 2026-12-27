@@ -89,3 +89,74 @@ def test_partial_or_debug_runs_are_marked_not_comparable(tmp_path, use_folds, de
     _, _, cv = make_cv(use_folds)
     rec = json.loads(A.save_results(tmp_path, exp_name="x/000", cv=cv, debug=debug, root=tmp_path).read_text())
     assert rec["comparable"] is False
+
+
+def test_ids_are_read_back_as_text(tmp_path):
+    # "001" が 1 に、"NA" が欠損に変わると、id での突き合わせと提出ファイルの id が壊れる
+    path = tmp_path / "x.csv"
+    path.write_text("id,value\n001,0.5\nNA,\n1e3,nan\n")
+    frame = A.read_id_csv(path)
+    assert frame["id"].tolist() == ["001", "NA", "1e3"]
+    assert frame["value"].isna().tolist() == [False, True, True]  # 値の列は通常どおり欠損として読む
+    assert A.read_id_csv(path, "id")["id"].tolist() == ["001", "NA", "1e3"]
+    with pytest.raises(A.ArtifactError, match="id 列"):
+        A.read_id_csv(path, "row_id")
+
+
+def test_oof_ids_keep_leading_zeros(tmp_path):
+    A.save_oof(tmp_path, ["001", "002", "010"], [0.0, 1.0, 2.0], [0.1, 0.9, 2.1], [0, 1, 0])
+    assert A.load_oof(tmp_path)["id"].tolist() == ["001", "002", "010"]
+
+
+def test_an_id_column_named_like_a_value_column_is_not_counted_as_one(tmp_path):
+    A.save_oof(tmp_path, [1, 2], [0.0, 1.0], [0.1, 0.9], [0, 1], id_col="target_id")
+    frame = A.load_oof(tmp_path)
+    assert A.target_columns(frame) == ["target"] and A.pred_columns(frame) == ["pred"]
+
+
+def test_target_fingerprint_identifies_the_labels_not_their_storage(tmp_path):
+    ids = np.arange(6)
+    y = np.array([0.1, 1.5, 2.25, 3.0, 4.75, 5.5])
+    base = A.target_fingerprint(ids, y)
+    order = np.array([3, 0, 5, 1, 4, 2])
+    assert A.target_fingerprint(ids[order], y[order]) == base  # 行の順番
+    assert A.target_fingerprint(ids, y.astype(np.float32)) == base  # float32 で読んだ実験
+    assert A.target_fingerprint(ids, y.reshape(-1, 1)) == base  # (n, 1)
+    assert A.target_fingerprint(ids.astype(str), y) == base  # id の型
+    assert A.target_fingerprint(ids, np.array([0, 1, 2, 3, 4, 5])) == A.target_fingerprint(ids, np.arange(6.0))
+    assert A.target_fingerprint(ids, np.log1p(y)) != base  # 変換した目的変数は別物
+    assert A.target_fingerprint(ids, y[::-1]) != base  # 行と正解の対応が違う
+    assert A.target_fingerprint(ids, np.array(list("aabbcc"))) != A.target_fingerprint(ids, np.array(list("ababcc")))
+    # oof.csv から読み直した正解でも同じ値になる（アンサンブルがメンバーと同じ系列に並ぶ）
+    A.save_oof(tmp_path, ids, y.astype(np.float32), np.zeros(6), [0, 1, 0, 1, 0, 1])
+    frame = A.load_oof(tmp_path)
+    assert A.target_fingerprint(frame["id"], frame["target"].to_numpy()) == base
+
+
+def test_results_json_explains_why_a_run_is_not_comparable(tmp_path):
+    _, _, cv = make_cv()
+
+    def save(**kwargs):
+        return json.loads(A.save_results(tmp_path, exp_name="x/000", cv=cv, root=tmp_path, **kwargs).read_text())
+
+    ok = save(n_fold_table=12, target_fp="t", fold_fingerprint="f")
+    assert ok["comparable"] is True and ok["not_comparable_reasons"] == []
+    assert ok["folds"] == {"fingerprint": "f", "n_table": 12} and ok["target"] == {"fingerprint": "t"}
+    assert len(ok["evaluator"]["digest"]) == 12
+
+    changed = save(evaluator_state={"status": "changed", "generation": 1, "changed": ["utils/cv.py"], "missing": []})
+    assert changed["comparable"] is False and "評価器" in changed["not_comparable_reasons"][0]
+    subset = save(n_fold_table=20)  # fold 表は 20 行あるのに、12 行だけで CV を回した
+    assert subset["comparable"] is False and "一部の行" in subset["not_comparable_reasons"][0]
+    told = save(not_comparable=["メンバー a/000 が比較対象外"])
+    assert told["comparable"] is False and told["not_comparable_reasons"] == ["メンバー a/000 が比較対象外"]
+
+
+def test_state_captured_at_the_start_is_recorded_as_given(tmp_path):
+    # 学習中のコミットや編集が、結果の記録に混ざらないようにする
+    _, _, cv = make_cv()
+    git = {"commit": "a" * 40, "branch": "exp", "dirty": False}
+    state = {"status": "frozen", "generation": 3, "changed": [], "missing": [], "digest": "d" * 12}
+    path = A.save_results(tmp_path, exp_name="x/000", cv=cv, git=git, evaluator_state=state, root=tmp_path)
+    rec = json.loads(path.read_text())
+    assert rec["git"] == git and rec["evaluator"] == state

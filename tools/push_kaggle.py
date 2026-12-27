@@ -2,7 +2,7 @@
 
 設計ドキュメント: docs/agentic_kaggle.md（「コードコンペの経路」）
 関連: kernel/README.md（推論側の作り）, tools/upload_model.py（モデルの重み）,
-      tools/submit.py（ノートブックの出力を提出）, tests/test_push_kaggle.py
+      tools/submit.py（ノートブックの出力を提出）, tests/test_tools_misc.py
 
 使い方（リポジトリのルートで）:
   python -m tools.push_kaggle code --exp exp003_x            # 送るファイルを表示（dry-run）
@@ -12,11 +12,14 @@
 
 流れ: 学習（ローカル）→ 重みを upload_model → コードを push_kaggle code →
       推論ノートブックを push_kaggle kernel → 出力を tools.submit --kernel で提出
+
+終了コード: 0 正常 / 1 送信に失敗 / 2 検査で不合格 / 3 成功を確認できない
 """
 
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -26,26 +29,74 @@ import click
 from tools import _kaggle as K
 from utils import competition as C
 
-CODE_GLOBS = ("utils/**/*.py", "competition/**/*.py", "experiments/__init__.py")
+# 推論側が学習と同じ設定・同じ fold で動くよう、コンペの設定と共有 fold 表も一緒に送る
+CODE_GLOBS = (
+    "utils/**/*.py",
+    "competition/**/*.py",
+    "competition/*.toml",
+    "experiments/__init__.py",
+    "output/folds/*.csv",
+    "output/folds/*.csv.meta.json",
+)
 EXP_SUFFIXES = (".py", ".yaml", ".yml", ".json", ".toml")
+# 実験フォルダの中にあっても送らないもの（認証情報と、実行時にできる記録）
+SKIP_DIRS = ("__pycache__", "wandb", "outputs", "multirun")
+SKIP_NAMES = ("kaggle.json",)
+# 名前の一部（. _ - で区切った単語）がこれに当たるファイルは、認証情報とみなして送らない。
+# tokenizer.py や special_tokens_map.json のような名前は当たらない
+SECRET_WORD = re.compile(r"(^|[._-])(secrets?|token|credentials?|api[_-]?keys?|passwords?)([._-]|$)", re.IGNORECASE)
 REQUIRED_KERNEL_KEYS = ("id", "title", "code_file", "language", "kernel_type")
+EXP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
-def collect_code_files(root: Path, exps: list[str]) -> list[Path]:
-    """Dataset に入れるソースファイル（ルートからの相対パス）を集める。"""
+def _in_skipped_dir(rel: Path) -> bool:
+    """実行時にできる記録（wandb など）と隠しフォルダの中身は送らない。"""
+    return any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts[:-1])
+
+
+def looks_secret(rel: Path) -> bool:
+    """認証情報らしい名前のファイル（kaggle.json、.env、access_token など）。"""
+    name = rel.name
+    return name.startswith(".") or name in SKIP_NAMES or bool(SECRET_WORD.search(name))
+
+
+def _candidates(root: Path, exps: list[str]) -> list[Path]:
     files: set[Path] = set()
     for pattern in CODE_GLOBS:
         files.update(p.relative_to(root) for p in root.glob(pattern) if p.is_file())
     for exp in exps:
+        if not EXP_NAME.match(exp) or ".." in exp:
+            raise click.ClickException(f"--exp は experiments/ 直下のフォルダ名にしてください: {exp!r}")
         exp_dir = root / "experiments" / exp
         if not exp_dir.is_dir():
             raise click.ClickException(f"実験フォルダがありません: experiments/{exp}")
         files.update(p.relative_to(root) for p in exp_dir.rglob("*") if p.is_file() and p.suffix in EXP_SUFFIXES)
-    return sorted(p for p in files if "__pycache__" not in p.parts)
+    return sorted(p for p in files if not _in_skipped_dir(p))
+
+
+def collect_code_files(root: Path, exps: list[str]) -> list[Path]:
+    """Dataset に入れるファイル（ルートからの相対パス）を集める。"""
+    return [p for p in _candidates(root, exps) if not looks_secret(p)]
+
+
+def withheld_files(root: Path, exps: list[str]) -> list[Path]:
+    """拡張子は対象だが、認証情報らしい名前なので送らないファイル。dry-run で見せる。"""
+    return [p for p in _candidates(root, exps) if looks_secret(p)]
 
 
 def _truthy(value) -> bool:
     return str(value).strip().lower() == "true"
+
+
+def _finish(out) -> None:
+    """kaggle CLI の結果を表示し、成功を確認できなければ非ゼロで終了する。"""
+    click.echo(out.stdout.strip())
+    state, reason = K.push_outcome(out)
+    if state != "ok":
+        if out.stderr.strip():
+            click.echo(out.stderr.strip(), err=True)
+        click.echo(f"エラー: {reason}", err=True)
+        sys.exit(1 if state == "failed" else 3)
 
 
 def validate_kernel_metadata(meta: dict, kernel_dir: Path, comp: dict) -> tuple[list[str], list[str]]:
@@ -69,8 +120,13 @@ def validate_kernel_metadata(meta: dict, kernel_dir: Path, comp: dict) -> tuple[
     if slug and slug not in meta.get("competition_sources", []):
         errors.append(f"competition_sources に {slug} がありません")
     code = comp.get("code_competition", {})
-    if comp.get("is_code_competition") and not code.get("internet", False) and _truthy(meta.get("enable_internet")):
-        errors.append("このコンペはインターネット不可です。enable_internet を false にしてください")
+    # kaggle CLI は enable_internet が無いと true として送る（ドキュメントの記載は false）。
+    # 書き忘れでインターネット有効のノートブックにならないよう、未指定は true と同じに扱う
+    internet = _truthy(meta.get("enable_internet", "true"))
+    if "enable_internet" not in meta:
+        warnings.append("enable_internet が未指定です。kaggle CLI は未指定を true として扱うので、明示してください")
+    if comp.get("is_code_competition") and not code.get("internet", False) and internet:
+        errors.append('このコンペはインターネット不可です。enable_internet を "false" と明示してください')
     if not _truthy(meta.get("is_private", "true")):
         warnings.append("is_private が false です。コンペ期間中のコード公開はルール違反になることがあります")
     return errors, warnings
@@ -98,9 +154,11 @@ def code(exps: tuple[str, ...], title: str | None, user: str | None, new: bool, 
     user = user or K.kaggle_username()
     files = collect_code_files(root, list(exps))
 
-    click.echo(f"Dataset: {user}/{title}（{'新規' if new else '新しいバージョン'}） {len(files)} ファイル")
+    click.echo(f"Dataset: {user}/{title}（{'新規' if new else '新しいバージョン'}・非公開） {len(files)} ファイル")
     for path in files:
         click.echo(f"  {path}")
+    for path in withheld_files(root, list(exps)):
+        click.echo(f"  送らない（認証情報らしい名前）: {path}")
     stage = root / "tmp" / "kaggle_code"
     args = ["datasets", "create", "-p", str(stage), "-r", "zip"]
     if not new:
@@ -119,13 +177,13 @@ def code(exps: tuple[str, ...], title: str | None, user: str | None, new: bool, 
             shutil.copy2(root / rel, dest)
         meta = {"id": f"{user}/{title}", "title": title, "licenses": [{"name": "CC0-1.0"}]}
         (stage / "dataset-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-        out = K.run_kaggle(args)
-        click.echo(out.stdout.strip())
-        if out.returncode != 0:
-            click.echo(out.stderr.strip(), err=True)
-            sys.exit(1)
+        try:
+            out = K.run_kaggle(args)
+        except K.KaggleCliError as exc:
+            raise click.ClickException(str(exc)) from exc
     finally:
         shutil.rmtree(stage, ignore_errors=True)
+    _finish(out)
 
 
 @cli.command()
@@ -144,7 +202,7 @@ def kernel(kernel_dir: Path, execute: bool) -> None:
     errors, warnings = validate_kernel_metadata(meta, kernel_dir, C.load_competition(root))
     click.echo(f"ノートブック: {meta.get('id')}（{meta.get('kernel_type')} / {meta.get('code_file')}）")
     click.echo(
-        f"インターネット: {meta.get('enable_internet', 'false')} / GPU: {meta.get('enable_gpu', 'false')} "
+        f"インターネット: {meta.get('enable_internet', 'true（未指定）')} / GPU: {meta.get('enable_gpu', 'false')} "
         f"/ 非公開: {meta.get('is_private', 'true')}"
     )
     for key in ("competition_sources", "dataset_sources", "model_sources", "kernel_sources"):
@@ -161,11 +219,11 @@ def kernel(kernel_dir: Path, execute: bool) -> None:
     if not execute:
         click.echo("dry-run: 何も送っていません（--execute で push）")
         return
-    out = K.run_kaggle(args)
-    click.echo(out.stdout.strip())
-    if out.returncode != 0:
-        click.echo(out.stderr.strip(), err=True)
-        sys.exit(1)
+    try:
+        out = K.run_kaggle(args)
+    except K.KaggleCliError as exc:
+        raise click.ClickException(str(exc)) from exc
+    _finish(out)
     click.echo(
         f"実行状況: kaggle kernels status {meta.get('id')} / ログ: kaggle kernels logs {meta.get('id')} --follow"
     )

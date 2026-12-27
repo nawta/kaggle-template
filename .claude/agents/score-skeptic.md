@@ -14,7 +14,7 @@ effort: high
 ## 確かめること（上から順に。1つでも満たさなければ「採用しない」）
 
 1. **本当に走り切ったか**: 実行ログの最終行が `EXIT=0` か（`tools/run_bg.sh status`）。例外・警告・`nan` がログに無いか。`results.json` の作成時刻が実行より後か。
-2. **同じ土俵か**: 両方の `results.json` で、`comparable` が true、`evaluator.generation` と `folds.fingerprint` が同じ、`metric.name` が同じ、`cv.used_folds` が全 fold。1つでも違えば比較できない。
+2. **同じ土俵か**: 両方の `results.json` で、`comparable` が true（false なら `not_comparable_reasons` を引用する）、`cv.used_folds` が全 fold。さらに `metric.name`、`evaluator.digest`（評価器のコード）、`folds.fingerprint`（fold 表）、`target.fingerprint`（正解）、`cv.train_on`（学習範囲）が両方で同じ。台帳（`docs/results.tsv`）の `series` が同じなら、この5つは一致している。1つでも違えば比較できない。
 3. **数字は再現するか**: `oof.csv` を読み、`competition.metric.score` で CV を計算し直す。`results.json` の値と一致するか。OOF の行数は学習データと同じか、欠損は無いか。
 4. **ノイズより大きいか**: 改善幅を、fold ごとのスコア差（同じ fold 同士の差の平均とばらつき）と比べる。全 fold で同じ向きに動いているか、1つの fold だけが引っ張っていないか。差が fold のばらつきより小さいなら、seed を変えた実行を2本以上求める。
 5. **何が変わった結果か**: 2つの実験の設定とコードの差分を確認する（`results.json` の `config`、`git diff <commit1> <commit2> -- experiments/`）。変更が1つだけか。複数の変更が混ざっていれば、どれが効いたかは言えない。

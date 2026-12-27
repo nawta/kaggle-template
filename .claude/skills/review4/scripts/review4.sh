@@ -19,6 +19,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+# 以降の git コマンドはリポジトリのルートで実行する。サブディレクトリから呼ばれると、
+# `git diff -- .` がそのディレクトリ以下の変更しか拾わず、差分が空に見えるため
+cd "$ROOT"
 
 # --- 設定の読み込み（環境変数 > reviewers.env > このファイルの既定値） ---
 CONFIG_FILE="${REVIEW4_CONFIG:-$SCRIPT_DIR/../reviewers.env}"
@@ -33,6 +36,10 @@ if [ -f "$CONFIG_FILE" ]; then
     value="${line#*=}"
     key="$(printf '%s' "$key" | tr -d '[:space:]')"
     value="$(printf '%s' "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+    case "$value" in # KEY="value" や KEY='value' と書かれていたら、引用符を外す
+      \"*\") value="${value#\"}" && value="${value%\"}" ;;
+      \'*\') value="${value#\'}" && value="${value%\'}" ;;
+    esac
     case "$key" in
       "" | *[!A-Z0-9_]*) continue ;;
     esac
@@ -95,17 +102,25 @@ has_unstaged_diff() { [ -n "$(git diff --name-only 2>/dev/null)" ] || [ -n "$(gi
 has_commit() { git rev-parse --verify HEAD >/dev/null 2>&1; }
 branch_base() { git merge-base HEAD "$REVIEW_BASE" 2>/dev/null || git merge-base HEAD "origin/$REVIEW_BASE" 2>/dev/null; }
 
-# 未追跡の新規ファイル（git diff には出ない）を、差分と同じ形で出す
+# HEAD のコミットそのものの差分（マージコミットは第1親との差分）。
+# `git log -1 -- <パス>` だと「そのパスに触れた直近のコミット」になり、HEAD とは限らない
+show_head() {
+  git show --diff-merges=first-parent "$@" HEAD -- . "${EXCLUDES[@]}" 2>/dev/null ||
+    git show -m --first-parent "$@" HEAD -- . "${EXCLUDES[@]}"
+}
+
+# 未追跡の新規ファイル（git diff には出ない）を、差分と同じ形で出す。
+# 日本語などのファイル名が "\343\201…" の形に変換されないよう、NUL 区切りで受け取る
 untracked_diff() {
   local f size
-  git ls-files --others --exclude-standard | while IFS= read -r f; do
+  git -c core.quotePath=false ls-files -z --others --exclude-standard | while IFS= read -r -d '' f; do
     [ -f "$f" ] || continue
     size=$(wc -c <"$f")
     if [ "$size" -gt "$UNTRACKED_MAX_BYTES" ] || ! grep -Iq . "$f" 2>/dev/null; then
       echo "# (未追跡ファイル $f は大きいかバイナリのため省略: ${size} bytes)"
       continue
     fi
-    git diff --no-index -- /dev/null "$f" || true
+    git -c core.quotePath=false diff --no-index -- /dev/null "$f" || true
   done
 }
 
@@ -168,7 +183,7 @@ fi
     last-commit)
       echo "# Last Commit ($(git log -1 --format='%h %s' 2>/dev/null))"
       echo '```diff'
-      git log -1 -p --format=fuller -- . "${EXCLUDES[@]}"
+      show_head --format=fuller -p
       echo '```'
       ;;
     branch)
@@ -188,7 +203,7 @@ case "$EFFECTIVE_SCOPE" in
   staged) has_content=$(has_staged_diff && echo 1 || echo 0) ;;
   unstaged) has_content=$(has_unstaged_diff && echo 1 || echo 0) ;;
   all) has_content=$({ has_staged_diff || has_unstaged_diff; } && echo 1 || echo 0) ;;
-  last-commit) has_content=$(has_commit && echo 1 || echo 0) ;;
+  last-commit) has_content=$(has_commit && [ -n "$(show_head --format= --name-only)" ] && echo 1 || echo 0) ;;
   branch) has_content=$([ -n "$(git diff --name-only "$BASE_COMMIT" HEAD)" ] && echo 1 || echo 0) ;;
 esac
 
@@ -201,7 +216,8 @@ fi
 DIFF_SIZE=$(wc -c <"$CONTEXT_FILE")
 TRUNCATED=""
 if [ "$DIFF_SIZE" -gt "$REVIEW_MAX_BYTES" ]; then
-  head -c "$REVIEW_MAX_BYTES" "$CONTEXT_FILE" >"$CONTEXT_FILE.cut"
+  # 切った位置が行（や文字）の途中になるので、最後の不完全な1行は捨てる
+  head -c "$REVIEW_MAX_BYTES" "$CONTEXT_FILE" | sed '$d' >"$CONTEXT_FILE.cut"
   mv "$CONTEXT_FILE.cut" "$CONTEXT_FILE"
   printf '\n```\n\n(差分が %s bytes あり、%s bytes で切りました。スコープを分けて再実行してください)\n' "$DIFF_SIZE" "$REVIEW_MAX_BYTES" >>"$CONTEXT_FILE"
   TRUNCATED="yes"
@@ -251,7 +267,19 @@ REVIEW_PROMPT
 } >"$INPUT_FILE"
 
 # --- 実行の共通部品 ---
-# run_with_timeout <秒> <stdout> <stderr> <command...>  標準入力は INPUT_FILE。タイムアウトは 124 を返す
+KILL_GRACE="${REVIEW4_KILL_GRACE:-10}" # TERM を送ってから KILL するまで待つ秒数
+
+# プロセスと、その子・孫プロセスにシグナルを送る（CLI が起動した子プロセスを残さないため）
+kill_tree() {
+  local pid="$1" sig="$2" child
+  for child in $(pgrep -P "$pid" 2>/dev/null || true); do
+    kill_tree "$child" "$sig"
+  done
+  kill "-$sig" "$pid" 2>/dev/null || true
+}
+
+# run_with_timeout <秒> <stdout> <stderr> <command...>  標準入力は INPUT_FILE。タイムアウトは 124 を返す。
+# TERM を無視する CLI でも戻ってこられるよう、猶予のあと KILL する
 run_with_timeout() {
   local limit="$1" out="$2" err="$3"
   shift 3
@@ -260,7 +288,13 @@ run_with_timeout() {
   local waited=0
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$waited" -ge "$limit" ]; then
-      kill "$pid" 2>/dev/null || true
+      kill_tree "$pid" TERM
+      local grace=0
+      while kill -0 "$pid" 2>/dev/null && [ "$grace" -lt "$KILL_GRACE" ]; do
+        sleep 1
+        grace=$((grace + 1))
+      done
+      kill_tree "$pid" KILL
       wait "$pid" 2>/dev/null || true
       return 124
     fi
@@ -298,7 +332,10 @@ run_claude() {
   fi
   local code=0
   run_with_timeout "$CLAUDE_TIMEOUT" "$out" "$err" "${cmd[@]}" || code=$?
-  if [ "$code" -ne 0 ] || [ ! -s "$out" ]; then
+  if [ "$code" -eq 124 ]; then
+    log "$label timed out (${CLAUDE_TIMEOUT}s)"
+    write_failure "$out" "$label" "${CLAUDE_TIMEOUT} 秒でタイムアウト" "$err"
+  elif [ "$code" -ne 0 ] || [ ! -s "$out" ]; then
     log "$label failed (exit=$code)"
     write_failure "$out" "$label" "exit=$code" "$err"
   else
@@ -372,6 +409,12 @@ run_codex() {
       if [ "$attempt" -gt 1 ]; then
         printf '\n\n_注: %s は指定どおりの設定では実行できず、「%s」で実行しました。reviewers.env を確認してください。_\n' "$label" "$how" >>"$out"
       fi
+      return 0
+    fi
+    if [ "$code" -eq 124 ]; then
+      # 時間切れは設定を変えて試し直しても同じだけ待つことになるので、ここで打ち切る
+      log "$label timed out (${CODEX_TIMEOUT}s, attempt $attempt)"
+      write_failure "$out" "$label" "${CODEX_TIMEOUT} 秒でタイムアウト" "$err"
       return 0
     fi
     log "$label failed (exit=$code, attempt $attempt/$CODEX_MAX_RETRIES)"

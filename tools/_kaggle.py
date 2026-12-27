@@ -1,7 +1,8 @@
 """kaggle CLI を呼ぶための共通部品。
 
 設計ドキュメント: docs/agentic_kaggle.md（「提出の手順」）
-関連: tools/submit.py, tools/check_submission.py, tools/push_kaggle.py, tools/upload_model.py
+関連: tools/submit.py, tools/check_submission.py, tools/push_kaggle.py, tools/upload_model.py,
+      tests/test_tools_misc.py, tests/test_check_submission.py
 
 Python API のオブジェクトは版によって属性名が変わる（publicScore → public_score など）ので、
 ここでは CLI を subprocess で呼び、JSON/CSV 出力を「どちらの書き方でも読める」ようにしている。
@@ -67,16 +68,52 @@ def pick(record: dict, *names: str, default=None):
 
 
 def parse_json_output(text: str):
-    """CLI の標準出力から JSON 部分を取り出す（前後に案内文が混ざっていても読む）。"""
+    """CLI の標準出力から JSON 部分を取り出す（前後に案内文が混ざっていても読む）。
+
+    案内文の中の `[x]` のような括弧や、オブジェクトの内側の配列だけを拾わないよう、
+    「[ か { から始まって JSON として読める部分」のうち最も長いものを返す。
+    """
     text = text.strip()
-    for opener, closer in (("[", "]"), ("{", "}")):
-        start, end = text.find(opener), text.rfind(closer)
-        if start != -1 and end > start:
+    try:
+        return json.loads(text)  # 案内文が無いときはこれで済む
+    except ValueError:
+        pass
+    decoder = json.JSONDecoder()
+    best: tuple[int, object] | None = None
+    i = 0
+    while i < len(text):
+        if text[i] in "[{":
             try:
-                return json.loads(text[start : end + 1])
+                value, stop = decoder.raw_decode(text, i)
             except ValueError:
+                i += 1
                 continue
-    raise KaggleCliError(f"kaggle CLI の出力を JSON として読めません: {text[:200]!r}")
+            if best is None or stop - i > best[0]:
+                best = (stop - i, value)
+            i = stop
+        else:
+            i += 1
+    if best is None:
+        raise KaggleCliError(f"kaggle CLI の出力を JSON として読めません: {text[:200]!r}")
+    return best[1]
+
+
+def push_outcome(out: subprocess.CompletedProcess) -> tuple[str, str]:
+    """`datasets create` / `datasets version` / `kernels push` の結果を判定する。
+
+    戻り値は (状態, 説明)。状態は ok / failed / unknown。
+    kaggle CLI は、失敗しても終了コード 0 のまま「… error: see previous output」とだけ
+    出力することがある（2.2.6 の datasets version と kernels push）。終了コードだけでは成功と
+    判断せず、成功の文言を確認できなければ unknown として呼び出し側に知らせる。
+    """
+    text = f"{out.stdout or ''}\n{out.stderr or ''}".strip()
+    if out.returncode != 0:
+        return "failed", f"kaggle CLI が終了コード {out.returncode} で終わりました"
+    if re.search(r"(creation|push) error", text, re.IGNORECASE):
+        return "failed", "kaggle CLI がエラーを報告しました（終了コードは 0）"
+    if re.search(r"is being created|successfully", text, re.IGNORECASE):
+        return "ok", ""
+    return "unknown", "成功を示す出力を確認できませんでした。Kaggle の画面で反映されたか確かめてください"
 
 
 def normalize_status(value) -> str:

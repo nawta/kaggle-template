@@ -9,6 +9,7 @@
   - 一部の fold だけ回した結果を全体として報告 → is_partial を立て、集計側で別扱いにする
   - 実験ごとに違う指標で評価する              → 既定で competition/metric.py を使う
   - 行を絞ったあと fold と行がずれる           → fold は id で突き合わせてから渡す（utils/folds.py）
+  - 正解の欠損や計算不能な指標で NaN が出る     → スコアが有限でなければ止める
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from utils.folds import TRAIN_ONLY
+from utils.seed import seed_everything
 
 
 class CVError(RuntimeError):
@@ -42,6 +44,7 @@ class CVResult:
     greater_is_better: bool
     elapsed_sec: float
     fold_elapsed_sec: dict[int, float] = field(default_factory=dict)
+    train_on: str = "rest"
 
     @property
     def is_partial(self) -> bool:
@@ -67,6 +70,7 @@ class CVResult:
             "is_partial": self.is_partial,
             "n_rows": self.n_rows,
             "n_scored": self.n_scored,
+            "train_on": self.train_on,
         }
 
 
@@ -86,6 +90,7 @@ def run_cv(
     greater_is_better: bool | None = None,
     use_folds=None,
     train_on: str = "rest",
+    seed: int | None = None,
     logger=None,
 ) -> CVResult:
     """fold ごとに `fit_predict` を呼び、OOF とスコアをまとめて返す。
@@ -99,6 +104,8 @@ def run_cv(
         use_folds: 回す fold の番号（デバッグ用）。省略時は全 fold。
         train_on: "rest" は検証 fold 以外の全行で学習。"past" は番号の小さい fold と
             fold=-1 の行だけで学習する（fold を時間順に振った時系列用）。
+        seed: 指定すると、fold k の学習の直前に乱数を `seed + k` で固定する。
+            1つの fold だけ回した結果が、全 fold を回したときの同じ fold の結果と一致する。
 
     スコアは fold スコアの平均ではなく、検証済みの全行の OOF をまとめて計算する。
     """
@@ -115,6 +122,7 @@ def run_cv(
     y = np.asarray(y)
     folds = np.asarray(folds)
     n = len(y)
+    y_is_numeric = np.issubdtype(y.dtype, np.number) or np.issubdtype(y.dtype, np.bool_)
     if folds.shape != (n,):
         raise CVError(f"folds の shape {folds.shape} が y の行数 {n} と合いません")
     if not np.issubdtype(folds.dtype, np.integer):
@@ -128,6 +136,13 @@ def run_cv(
         raise CVError(f"use_folds に存在しない fold があります: {sorted(unknown)}（存在: {all_folds}）")
     if not used:
         raise CVError("use_folds が空です")
+
+    scored = np.isin(folds, used)
+    if y_is_numeric and not np.isfinite(y[scored].astype(float)).all():
+        raise CVError(
+            f"正解に NaN/inf が {int((~np.isfinite(y[scored].astype(float))).sum())} 個あります。"
+            "欠損のある行をどう扱うかを決めてから渡してください"
+        )
 
     started = time.time()
     oof: np.ndarray | None = None
@@ -148,6 +163,8 @@ def run_cv(
                 f"fold {fold} の学習データが0行です。train_on='past' のときは最初のブロックを fold=-1 にしてください"
             )
 
+        if seed is not None:
+            seed_everything(int(seed) + int(fold))
         out = fit_predict(train_idx, valid_idx, fold)
         valid_pred, test_pred = out if isinstance(out, tuple) else (out, None)
         valid_pred = np.asarray(valid_pred, dtype=float)
@@ -158,6 +175,11 @@ def run_cv(
             )
         if not np.isfinite(valid_pred).all():
             raise CVError(f"fold {fold}: 予測に NaN/inf が {int((~np.isfinite(valid_pred)).sum())} 個あります")
+        if y.ndim == 1 and valid_pred.ndim == 2 and valid_pred.shape[1] == 1:
+            raise CVError(
+                f"fold {fold}: 正解は1次元ですが、予測の shape が {valid_pred.shape} です。"
+                "予測を1次元（ravel）にして返してください（形の違いは、指標によっては黙って誤ったスコアになります）"
+            )
 
         if oof is None:
             oof = np.full((n, *valid_pred.shape[1:]), np.nan, dtype=float)
@@ -176,6 +198,11 @@ def run_cv(
             raise CVError(f"fold {fold}: 他の fold はテスト予測を返しましたが、この fold は返していません")
 
         fold_scores[fold] = float(metric_fn(y[valid_idx], valid_pred))
+        if not np.isfinite(fold_scores[fold]):
+            raise CVError(
+                f"fold {fold}: スコアが {fold_scores[fold]} です。この fold の正解の分布"
+                "（片方のクラスしか無いなど）と指標の計算を確認してください"
+            )
         fold_elapsed[fold] = time.time() - fold_started
         if logger is not None:
             logger.info(
@@ -184,7 +211,6 @@ def run_cv(
             )
 
     assert oof is not None
-    scored = np.isin(folds, used)
     row_done = np.isfinite(oof.reshape(n, -1)).all(axis=1)
     if not row_done[scored].all():
         raise CVError(f"OOF に未予測の行が {int((~row_done[scored]).sum())} 行あります")
@@ -194,6 +220,8 @@ def run_cv(
         raise CVError("テスト予測を返した fold と返していない fold が混ざっています")
 
     cv_score = float(metric_fn(y[scored], oof[scored]))
+    if not np.isfinite(cv_score):
+        raise CVError(f"CV スコアが {cv_score} です（正解の欠損や指標の計算を確認してください）")
     result = CVResult(
         oof=oof,
         test_pred=np.mean(test_preds, axis=0) if test_preds else None,
@@ -207,6 +235,7 @@ def run_cv(
         greater_is_better=bool(greater_is_better),
         elapsed_sec=time.time() - started,
         fold_elapsed_sec=fold_elapsed,
+        train_on=train_on,
     )
     if logger is not None:
         tag = "（一部の fold のみ・比較不可）" if result.is_partial else ""

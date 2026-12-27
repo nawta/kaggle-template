@@ -20,6 +20,7 @@ import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -32,6 +33,15 @@ STRATEGIES = ("kfold", "stratified", "group", "stratified_group")
 
 class FoldError(ValueError):
     """fold の作成・突き合わせで不整合が見つかったときのエラー。"""
+
+
+class FoldAssignment(NamedTuple):
+    """`load_or_make_folds` の戻り値。"""
+
+    folds: np.ndarray  # 渡した ids の並びに合わせた fold 番号
+    fingerprint: str  # fold 表の内容を表す短いハッシュ
+    created: bool  # 今回の呼び出しで表を新しく作ったか
+    n_table: int  # fold 表の行数（渡した ids がその一部だけなら、これより少ない）
 
 
 def make_folds(
@@ -66,6 +76,12 @@ def make_folds(
     if n_splits < 2 or n_splits > n:
         raise FoldError(f"n_splits は 2 以上 {n} 以下にしてください: {n_splits}")
 
+    if groups is not None and strategy not in ("group", "stratified_group"):
+        raise FoldError(
+            f"groups を渡していますが、strategy={strategy} は group を見ません（同じ group が学習側と検証側に分かれます）。"
+            "strategy を group か stratified_group にするか、groups を渡さないでください"
+        )
+
     y_arr = None
     if strategy in ("stratified", "stratified_group"):
         if y is None:
@@ -82,6 +98,8 @@ def make_folds(
         g_arr = np.asarray(groups)
         if len(g_arr) != n:
             raise FoldError(f"groups の長さ({len(g_arr)})が ids({n})と一致しません")
+        if pd.isna(pd.Series(g_arr)).any():
+            raise FoldError("groups に欠損があります。欠損を埋めてから渡してください")
 
     dummy = np.zeros(n)
     if strategy == "kfold":
@@ -111,8 +129,6 @@ def _group_kfold_splits(groups: np.ndarray, n_splits: int, seed: int):
     （shuffle 引数は scikit-learn の版によって無いため使わない）。
     """
     series = pd.Series(groups)
-    if series.isna().any():
-        raise FoldError("groups に欠損があります。欠損を埋めてから渡してください")
     codes, uniq = pd.factorize(series)
     if len(uniq) < n_splits:
         raise FoldError(f"group の種類({len(uniq)})が n_splits({n_splits})より少ないです")
@@ -158,10 +174,13 @@ def save_folds(folds: pd.DataFrame, path, *, meta: dict | None = None) -> Path:
     """fold 表を CSV に保存し、隣に作成条件（meta）を残す。"""
     path = Path(path)
     id_col = _id_column(folds)
-    if folds[id_col].duplicated().any():
+    # id は文字列として書き、読むときも文字列として読む（"001" が 1 に化けるのを防ぐ）。
+    # 改行は固定する（OS によってハッシュが変わらないようにするため）
+    table = pd.DataFrame({id_col: folds[id_col].astype(str), FOLD_COL: folds[FOLD_COL].astype(int)})
+    if table[id_col].duplicated().any():  # 1 と "1" のように、文字列にすると同じになる id も重複として扱う
         raise FoldError("fold 表の id が重複しています")
     path.parent.mkdir(parents=True, exist_ok=True)
-    folds[[id_col, FOLD_COL]].to_csv(path, index=False)
+    table.to_csv(path, index=False, lineterminator="\n")
     info = {
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "id_col": id_col,
@@ -175,10 +194,10 @@ def save_folds(folds: pd.DataFrame, path, *, meta: dict | None = None) -> Path:
 
 
 def load_folds(path) -> pd.DataFrame:
+    """fold 表を読む。id 列は文字列のまま読む（"001" や "NA" を数値や欠損に変換しない）。"""
     path = Path(path)
-    folds = pd.read_csv(path)
-    _id_column(folds)
-    return folds
+    id_col = _id_column(pd.read_csv(path, nrows=0))
+    return pd.read_csv(path, dtype={id_col: str, FOLD_COL: int}, keep_default_na=False)
 
 
 def load_folds_meta(path) -> dict:
@@ -204,7 +223,8 @@ def align_folds(folds: pd.DataFrame, ids, *, id_col: str | None = None) -> np.nd
         examples = ids[missing.to_numpy()].head(5).tolist()
         raise FoldError(
             f"fold 表に無い id が {int(missing.sum())} 件あります（例: {examples}）。"
-            "データを増やした・id の型が変わった可能性があります。fold を作り直すなら凍結を解除してからにしてください"
+            "データが増えたか、id の表記が fold 表と違います（fold 表は id を文字列で持つので、"
+            "先頭に 0 が付く id は dtype=str で読んでください）。fold 表を作り直すと過去の実験と比較できなくなります"
         )
     return aligned.to_numpy().astype(int)
 
@@ -213,8 +233,14 @@ def fold_summary(fold, y=None) -> pd.DataFrame:
     """fold ごとの行数（と y の平均）を返す。分割の偏りを目で確認するためのもの。"""
     frame = pd.DataFrame({"fold": np.asarray(fold)})
     if y is not None and np.asarray(y).ndim == 1:
-        frame["y"] = np.asarray(y, dtype=float)
-        return frame.groupby("fold")["y"].agg(n="size", y_mean="mean", y_std="std").reset_index()
+        values = pd.Series(np.asarray(y))
+        if pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(values):
+            frame["y"] = values.astype(float)
+            return frame.groupby("fold")["y"].agg(n="size", y_mean="mean", y_std="std").reset_index()
+        # 文字列などのラベルは、fold ごとのクラス別件数を返す
+        table = pd.crosstab(frame["fold"], values.astype(str).to_numpy())
+        table.insert(0, "n", table.sum(axis=1))
+        return table.reset_index()
     return frame.groupby("fold").size().rename("n").reset_index()
 
 
@@ -229,25 +255,19 @@ def load_or_make_folds(
     strategy: str = "kfold",
     stratify_bins: int | None = None,
     id_col: str = "id",
-) -> tuple[np.ndarray, str]:
+    allow_subset: bool = False,
+) -> FoldAssignment:
     """共有 fold 表があれば読み、無ければ作って保存する。
 
-    戻り値は (ids の並びに合わせた fold 番号, fingerprint)。
-    既存の表と引数（strategy / n_splits / seed）が食い違うときはエラーにする。
-    黙って作り直すと、過去の実験の OOF と比較できなくなるため。
+    次の場合はエラーにする（どれも、黙って通すと過去の実験と比べられない CV ができる）:
+      - 既存の表の作成条件（strategy / n_splits / seed / stratify_bins）が引数と違う
+      - 既存の表が作成後に書き換えられている（meta の fingerprint と合わない）
+      - 渡した ids が fold 表の一部しか含まない（前処理で行が落ちている）。意図して絞るなら allow_subset=True
+      - groups を渡したのに、同じ group が複数の fold にまたがっている
     """
     path = Path(path)
-    if path.exists():
-        folds = load_folds(path)
-        meta = load_folds_meta(path)
-        wanted = {"strategy": strategy, "n_splits": n_splits, "seed": seed}
-        diff = {k: (meta[k], v) for k, v in wanted.items() if k in meta and meta[k] != v}
-        if diff:
-            raise FoldError(
-                f"既存の fold 表 {path} の作成条件が引数と違います: {diff}（既存, 引数）。"
-                "別名で保存するか、過去の実験と比較できなくなることを承知のうえで作り直してください"
-            )
-    else:
+    created = not path.exists()
+    if created:
         folds = make_folds(
             ids,
             y=y,
@@ -263,4 +283,36 @@ def load_or_make_folds(
             path,
             meta={"strategy": strategy, "n_splits": n_splits, "seed": seed, "stratify_bins": stratify_bins},
         )
-    return align_folds(folds, ids), fold_fingerprint(folds)
+        folds = load_folds(path)  # 以後の実行と同じ経路（ファイルから読む）で確かめる
+    else:
+        if groups is not None and strategy not in ("group", "stratified_group"):
+            raise FoldError(
+                f"groups を渡していますが、strategy={strategy} は group を見ません。"
+                "group を守る fold 表（strategy=group / stratified_group）を使ってください"
+            )
+        folds = load_folds(path)
+        meta = load_folds_meta(path)
+        wanted = {"strategy": strategy, "n_splits": n_splits, "seed": seed, "stratify_bins": stratify_bins}
+        diff = {k: (meta[k], v) for k, v in wanted.items() if k in meta and meta[k] != v}
+        if diff:
+            raise FoldError(
+                f"既存の fold 表 {path} の作成条件が引数と違います: {diff}（既存, 引数）。"
+                "別名で保存するか、過去の実験と比較できなくなることを承知のうえで作り直してください"
+            )
+        if meta.get("fingerprint") and meta["fingerprint"] != fold_fingerprint(folds):
+            raise FoldError(
+                f"fold 表 {path} が作成後に書き換えられています（meta の fingerprint と一致しません）。"
+                "意図した変更なら save_folds で保存し直してください"
+            )
+
+    aligned = align_folds(folds, ids)
+    if len(aligned) != len(folds) and not allow_subset:
+        raise FoldError(
+            f"fold 表の {len(folds)} 行のうち {len(folds) - len(aligned)} 行が、渡された学習データにありません。"
+            "前処理で行が落ちていないか確認してください（意図して絞る場合は allow_subset=True。その結果は比較対象外になります）"
+        )
+    if groups is not None:
+        if len(np.asarray(groups)) != len(aligned):
+            raise FoldError(f"groups の長さ({len(np.asarray(groups))})が ids({len(aligned)})と一致しません")
+        assert_no_group_overlap(aligned, groups)
+    return FoldAssignment(aligned, fold_fingerprint(folds), created, len(folds))

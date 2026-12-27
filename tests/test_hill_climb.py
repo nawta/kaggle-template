@@ -1,9 +1,13 @@
 import numpy as np
+import pandas as pd
 import pytest
 from click.testing import CliRunner
 
+from tools import collect_results
 from tools import hill_climb as T
 from utils import artifacts as A
+from utils.cv import CVResult
+from utils.folds import fold_fingerprint
 
 
 def rmse(y_true, y_pred):
@@ -29,12 +33,49 @@ def problem():
     return y[:, None], np.arange(n) % 4, preds
 
 
-def save_run(root, name, y, folds, pred, *, ids=None, with_test=True):
+UNFROZEN = {"status": "unfrozen", "generation": 0, "changed": [], "missing": [], "digest": "digest000000"}
+
+
+@pytest.fixture(autouse=True)
+def fixed_project_state(monkeypatch):
+    """リポジトリの状態（凍結しているか）にテストの結果が左右されないようにする。"""
+    monkeypatch.setattr(A.evaluator, "verify", lambda root=None: dict(UNFROZEN))
+    monkeypatch.setattr(A.evaluator, "code_digest", lambda root=None: "digest000000")
+
+
+def save_run(root, name, y, folds, pred, *, ids=None, with_test=True, results=True, debug=False, test_ids=None):
+    """実験1本ぶんの成果物（oof.csv / test_pred.csv / results.json）を、本物の実行と同じ形で置く。"""
     run = root / "output" / "experiments" / name
     ids = np.arange(len(folds)) if ids is None else ids
     A.save_oof(run, ids, y[:, 0], pred[:, 0], folds)
     if with_test:
-        A.save_test_pred(run, np.arange(7), np.full(7, float(len(name))))
+        A.save_test_pred(run, np.arange(7) if test_ids is None else test_ids, np.full(7, float(len(name))))
+    if results:
+        used = sorted(int(f) for f in np.unique(folds) if f >= 0)
+        cv = CVResult(
+            oof=pred[:, 0],
+            test_pred=None,
+            fold_scores=dict.fromkeys(used, 0.5),
+            cv_score=rmse(y[:, 0], pred[:, 0]),
+            used_folds=used,
+            all_folds=used,
+            n_rows=len(folds),
+            n_scored=len(folds),
+            metric_name="rmse",
+            greater_is_better=False,
+            elapsed_sec=0.0,
+        )
+        A.save_results(
+            run,
+            exp_name=name,
+            cv=cv,
+            fold_fingerprint=fold_fingerprint(pd.DataFrame({"id": ids, "fold": folds})),
+            target_fp=A.target_fingerprint(ids, y[:, 0]),
+            n_fold_table=len(folds),
+            debug=debug,
+            git={"commit": "c0", "branch": "main", "dirty": False},
+            root=root,
+        )
     return run
 
 
@@ -99,6 +140,52 @@ def test_nested_estimate_uses_weights_chosen_without_the_scored_fold(problem):
     assert rmse(y, nested) < min(rmse(y, v) for v in preds.values())
 
 
+def leaky_nested_oof(y, folds, preds, metric_fn, greater_is_better, **kwargs):
+    """わざと誤った実装: 採点する fold の行も使って重みを選ぶ（下のテストが検出できることの確認用）。"""
+    out = np.full_like(next(iter(preds.values())), np.nan)
+    weights, _, _ = T.hill_climb(y, preds, metric_fn, greater_is_better, **kwargs)
+    for fold in np.unique(folds):
+        mask = folds == fold
+        out[mask] = T.blend({k: v[mask] for k, v in preds.items()}, weights)
+    return out
+
+
+def test_nested_weights_never_see_the_rows_they_are_scored_on():
+    """fold 0 の行でだけ正解を知っているモデルは、fold 0 のブレンドには入らない。
+
+    fold 0 の重みは fold 0 以外の行で選ぶ。そこではこのモデルは honest より少し悪いだけなので、
+    重みは付かない。重み選びに fold 0 の行が混ざると、正解を知っているぶん大きな重みが付く。
+    """
+    rng = np.random.default_rng(0)
+    n = 300
+    y = rng.normal(size=n)
+    folds = np.arange(n) % 3
+    honest = y + rng.normal(scale=0.3, size=n)
+    cheat = honest + rng.normal(scale=0.1, size=n)
+    cheat[folds == 0] = y[folds == 0]  # fold 0 の行でだけ正解そのもの
+    preds = {"cheat": cheat[:, None], "honest": honest[:, None]}
+    args = {"min_delta": 0.01}  # 誤差の範囲の改善では混ぜない
+
+    nested = T.nested_oof(y[:, None], folds, preds, rmse, greater_is_better=False, **args)
+    np.testing.assert_allclose(nested[folds == 0, 0], honest[folds == 0])
+
+    # このテストが見張りとして働いていること: 漏れのある実装では、同じ確認が成り立たない
+    leaked = leaky_nested_oof(y[:, None], folds, preds, rmse, greater_is_better=False, **args)
+    assert not np.allclose(leaked[folds == 0, 0], honest[folds == 0])
+    assert rmse(y[folds == 0], leaked[folds == 0, 0]) < rmse(y[folds == 0], nested[folds == 0, 0])
+
+
+def test_a_metric_that_cannot_be_computed_stops_the_search(problem):
+    # NaN は大小比較がすべて偽になるので、黙って「改善なし」として扱われてしまう
+    y, _, preds = problem
+
+    def broken(y_true, y_pred):
+        return float("nan")
+
+    with pytest.raises(T.EnsembleError, match="有限ではありません"):
+        T.hill_climb(y, preds, broken, greater_is_better=False)
+
+
 def test_runs_are_aligned_by_id_even_when_rows_are_shuffled(tmp_path, problem):
     y, folds, preds = problem
     a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
@@ -107,7 +194,16 @@ def test_runs_are_aligned_by_id_even_when_rows_are_shuffled(tmp_path, problem):
     base, loaded = T.load_runs([a, b])
     assert list(loaded) == ["exp001_a/000", "exp002_b/000"]
     np.testing.assert_allclose(loaded["exp002_b/000"], preds["b"])
-    assert base["id"].tolist() == list(range(len(folds)))
+    assert base["id"].tolist() == [str(i) for i in range(len(folds))]
+
+
+def test_text_labels_are_refused_with_an_explanation(tmp_path, problem):
+    y, folds, preds = problem
+    labels = np.where(y[:, 0] > 0, "pos", "neg")
+    for name in ("exp001_a/000", "exp002_b/000"):
+        A.save_oof(tmp_path / name, np.arange(len(folds)), labels, preds["a"][:, 0], folds)
+    with pytest.raises(T.EnsembleError, match="数値でない列"):
+        T.load_runs([tmp_path / "exp001_a/000", tmp_path / "exp002_b/000"])
 
 
 def test_mismatched_runs_are_rejected(tmp_path, problem):
@@ -144,6 +240,9 @@ def test_cli_writes_an_ensemble_run_that_looks_like_any_other_experiment(tmp_pat
     out = tmp_path / "output" / "experiments" / "ensemble" / "v1"
     record = A.load_results(out)
     assert record["exp_name"] == "ensemble/v1" and record["comparable"] is True
+    # fold 表・正解・学習範囲がメンバーと同じ形で記録され、台帳でメンバーと同じ系列に並ぶ
+    assert collect_results.series_id(record) == collect_results.series_id(A.load_results(a))
+    assert record["folds"]["fingerprint"] == A.load_results(a)["folds"]["fingerprint"]
     assert record["cv"]["score"] == pytest.approx(record["extra"]["cv_nested"])
     assert record["extra"]["cv_nested"] >= record["extra"]["cv_optimistic"] - 1e-9
     assert sum(record["extra"]["weights"].values()) == pytest.approx(1.0)
@@ -152,6 +251,47 @@ def test_cli_writes_an_ensemble_run_that_looks_like_any_other_experiment(tmp_pat
     assert len(test_pred) == 8  # ヘッダー + 7行
     # 両モデルの名前は同じ長さ（12文字）なので、どんな重みでもブレンド結果は 12.0
     assert float(test_pred[1].split(",")[1]) == pytest.approx(12.0)
+
+
+def test_ensemble_of_runs_that_must_not_be_compared_is_marked_the_same_way(tmp_path, problem, monkeypatch):
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    debug = save_run(tmp_path, "exp002_b/000_debug", y, folds, preds["b"], debug=True)
+    unknown = save_run(tmp_path, "exp003_c/000", y, folds, preds["b"], results=False)
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+
+    result = CliRunner().invoke(T.main, [str(a), str(debug), str(unknown), "--name", "mixed"])
+    assert result.exit_code == 0, result.output
+    record = A.load_results(tmp_path / "output/experiments/ensemble/mixed")
+    assert record["comparable"] is False
+    reasons = " / ".join(record["not_comparable_reasons"])
+    assert "exp002_b/000_debug が比較対象外（debug 実行）" in reasons
+    assert "exp003_c/000 に results.json が無い" in reasons
+    assert "比較対象外として記録します" in result.output
+
+
+def test_test_predictions_keep_their_ids_as_written(tmp_path, problem, monkeypatch):
+    y, folds, preds = problem
+    test_ids = [f"{i:03d}" for i in range(7)]  # 先頭に 0 が付く id
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"], test_ids=test_ids)
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"], test_ids=test_ids)
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    assert CliRunner().invoke(T.main, [str(a), str(b), "--name", "ids"]).exit_code == 0
+    lines = (tmp_path / "output/experiments/ensemble/ids/test_pred.csv").read_text().splitlines()
+    assert [line.split(",")[0] for line in lines[1:]] == test_ids
+
+
+def test_cli_stops_when_the_metric_cannot_be_computed(tmp_path, problem, monkeypatch):
+    from competition import metric
+
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(metric, "score", lambda y_true, y_pred: float("nan"))
+    result = CliRunner().invoke(T.main, [str(a), str(b), "--name", "nan"])
+    assert result.exit_code == 2 and "有限ではありません" in result.output
+    assert not (tmp_path / "output/experiments/ensemble/nan/results.json").exists()
 
 
 def test_cli_reports_mismatch_with_exit_code_2(tmp_path, problem, monkeypatch):
@@ -168,10 +308,11 @@ def test_submission_files_can_be_blended_with_the_same_weights(tmp_path, problem
     a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
     b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
     ids = "id,target\n"
-    (a / "submission.csv").write_text(ids + "1,10.0\n2,20.0\n")
-    (b / "submission.csv").write_text(ids + "1,30.0\n2,40.0\n")
+    (a / "submission.csv").write_text(ids + "001,10.0\n002,20.0\n")
+    (b / "submission.csv").write_text(ids + "001,30.0\n002,40.0\n")
     out = T.blend_submission_files([a, b], ["a", "b"], {"a": 0.25, "b": 0.75})
-    assert out["id"].tolist() == [1, 2] and out["target"].tolist() == [25.0, 35.0]
+    # id は読んだとおりの表記で書き戻す（"001" を 1 にすると、提出先で id が一致しなくなる）
+    assert out["id"].tolist() == ["001", "002"] and out["target"].tolist() == [25.0, 35.0]
 
     monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
     result = CliRunner().invoke(T.main, [str(a), str(b), "--name", "sub", "--blend-submissions"])
@@ -187,6 +328,10 @@ def test_label_submissions_and_mismatched_ids_are_not_blended(tmp_path, problem)
     (a / "submission.csv").write_text("id,label\n1,cat\n2,dog\n")
     (b / "submission.csv").write_text("id,label\n1,dog\n2,dog\n")
     with pytest.raises(T.EnsembleError, match="数値でない列"):
+        T.blend_submission_files([a, b], ["a", "b"], {"a": 0.5, "b": 0.5})
+    (a / "submission.csv").write_text("id,label\n1,0\n2,3\n")  # クラス番号や順位
+    (b / "submission.csv").write_text("id,label\n1,2\n2,3\n")
+    with pytest.raises(T.EnsembleError, match="整数だけ"):
         T.blend_submission_files([a, b], ["a", "b"], {"a": 0.5, "b": 0.5})
     (a / "submission.csv").write_text("id,target\n1,1.0\n2,2.0\n")
     (b / "submission.csv").write_text("id,target\n2,1.0\n1,2.0\n")

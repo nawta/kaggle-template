@@ -6,28 +6,31 @@
 ## 流れ
 
 ```
-ローカルで学習 ──▶ 重みを Dataset に      python -m tools.upload_model --dir output/experiments/<exp> --title <slug>-<exp> --new
+ローカルで学習 ──▶ 重みを Dataset に      python -m tools.upload_model --dir output/experiments/<exp> --title <slug>-<exp> --new --execute
                   コードを Dataset に      python -m tools.push_kaggle code --exp <exp> --new --execute
                   推論スクリプトを push    python -m tools.push_kaggle kernel --execute
                   出力を提出              python -m tools.submit submission.csv -m "..." --kernel <user>/<slug>-inference --kernel-version <N> --execute
 ```
 
-どのコマンドも、`--execute`（`upload_model` は `--dry-run` なし）を付けるまでは何も送りません。
+どのコマンドも、`--execute` を付けるまでは何も送らず、送る内容を表示します。
 エージェントは dry-run までを行い、送信は人が確認してから実行します。
+`make` を使う場合、送るのは `make upload-model-execute`・`make push-code-execute`・`make push-kernel-execute`・`make submit-execute` だけです。
+
+コードの Dataset には、`utils/`・`competition/`・指定した実験フォルダのソースに加えて、`competition/competition.toml` と共有 fold 表（`output/folds/`）が入ります。推論側が、学習と同じ設定・同じ fold で動くようにするためです。認証情報らしい名前のファイルは入りません（dry-run の表示で確認できます）。
 
 ## 最初にやること
 
 1. `competition/competition.toml` の `is_code_competition = true` と `[code_competition]` を埋める（インターネットの可否、実行時間の上限）。
 2. `kernel-metadata.template.json` を `kernel-metadata.json` にコピーし、`<your-username>` と `<slug>` を置き換える。
-3. `inference.py` の `EXP` と `CODE_DATASET` を書き換える。
-4. `python kernel/inference.py --exp <exp> --code-dir . --output-dir tmp/kaggle_out` でローカル実行し、`submission.csv` ができることを確かめる。
+3. `inference.py` の `COMPETITION`・`EXP`・`RUN`・`CODE_DATASET` を書き換える。`RUN` は提出に使う設定の番号（`experiments/<exp>/exp/<RUN>.yaml`）。
+4. `python kernel/inference.py --exp <exp> --run <番号> --code-dir . --output-dir tmp/kaggle_out` でローカル実行し、`submission.csv` ができることを確かめる。
 5. `python -m tools.push_kaggle kernel` で設定の検査結果を見る（インターネット設定、`competition_sources`、雛形の消し忘れ）。
 
 ## 決まりごと
 
-- **前処理・特徴量・モデルは `experiments/<exp>/pipeline.py` から import する。** 推論側に書き写すと、学習と推論で処理がずれる。
+- **処理・設定・fold を学習と共有する。** 雛形は `experiments/<exp>/pipeline.py` の `run` をそのまま呼び、設定は `exp/<番号>.yaml`、fold はコードの Dataset に入っている共有 fold 表を使う。推論側に前処理やモデルを書き写すと、学習と推論で処理がずれる。
 - **パスは引数で受ける。** ローカルと Kaggle で同じコードを動かす。入力フォルダは `find_input()` で探し、場所を決め打ちしない。
-- **インターネット不可のコンペでは `enable_internet` を `"false"` にする。** `true` のままだと提出に使えない。pip が必要なライブラリは wheel を Dataset にして持ち込む。
+- **インターネット不可のコンペでは `enable_internet` を `"false"` と明示する。** 書かないと kaggle CLI は true として送るので、検査で止まる。pip が必要なライブラリは wheel を Dataset にして持ち込む。
 - **`is_private` は `"true"` のままにする。** コンペ期間中にコードを公開すると、ルール違反（プライベートシェアリング）になることがある。
 - **実行時間を測る。** 隠しテストは公開テストより大きいことが多い。ローカルの所要時間から、上限（`[code_competition]` の `*_runtime_hours`）に対して余裕があるかを見積もる。
 - **wandb はオフラインにする。** `inference.py` は `WANDB_MODE=offline` を既定にしている。
@@ -42,5 +45,6 @@
 
 ## 確認できていないこと
 
-- Dataset にフォルダを送るときは zip にまとめています（`kaggle datasets ... -r zip`）。Kaggle 側で展開されたあとのパスは、初回に `ls /kaggle/input/<dataset>` で確かめてください。
-- `kernel-metadata.json` の `machine_shape`（アクセラレータの種類）は空にしてあります。指定する値は `kaggle kernels push --help` と公式ドキュメントで確認してください。
+- Dataset にフォルダを送るときは、コードは zip、モデルは tar にまとめています（`kaggle datasets ... -r zip` / `-r tar`）。Kaggle 側で展開されたあとのパスは、初回に `ls /kaggle/input/<dataset>` で確かめてください。
+- kaggle CLI は送信に失敗しても終了コード 0 で終わることがあります。ツールは出力の文言で成否を判定し、成功を確認できなければ終了コード 3 で終わります。そのときは Kaggle の画面で反映されたかを確かめてください。
+- `kernel-metadata.json` の `machine_shape`（アクセラレータの種類）は空にしてあります。kaggle CLI のドキュメントには `NvidiaTeslaT4`（T4 ×2）や `NvidiaL4` が例として載っていますが、コンペで使える種類は公式ページで確認してください。GPU を使うときは `enable_gpu` も `"true"` にします。

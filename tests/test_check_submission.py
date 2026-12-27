@@ -174,3 +174,92 @@ def test_second_update_with_the_same_data_changes_nothing():
     subs[0].update(status="complete", public=0.25)
     assert T.update_ledger_rows(rows, subs, "demo") == 1
     assert T.update_ledger_rows(rows, subs, "demo") == 0
+
+
+def test_same_message_on_another_day_is_not_matched():
+    # 同じメッセージで別の日に出した提出のスコアを、ref の無い行に書き込まない
+    row = {
+        "competition": "demo",
+        "ref": "",
+        "message": "baseline",
+        "submitted_at": "2027-01-10T10:00:00+00:00",
+        "status": "pending",
+        "public_lb": "",
+        "private_lb": "",
+    }
+    far = [sub("5", "baseline", "2027-01-08T10:00:00Z", public=0.99)]
+    assert T.update_ledger_rows([row], far, "demo") == 0 and row["public_lb"] == ""
+    undated = [sub("6", "baseline", "", public=0.99)]  # 時刻が分からない提出とは対応づけない
+    assert T.update_ledger_rows([row], undated, "demo") == 0
+    near = [sub("7", "baseline", "2027-01-10 10:20:00", public=0.7)]  # 30 分以内
+    assert T.update_ledger_rows([row], near, "demo") == 1 and (row["ref"], row["public_lb"]) == ("7", "0.7")
+
+
+def test_fetch_asks_for_more_rows_and_falls_back_when_that_is_refused(monkeypatch):
+    calls = []
+
+    def fake(args, timeout=None):
+        calls.append(args)
+        if "--page-size" in args:
+            return SimpleNamespace(returncode=2, stdout="", stderr="unrecognized arguments: --page-size")
+        return SimpleNamespace(returncode=0, stdout='[{"ref": 5, "status": "complete"}]', stderr="")
+
+    monkeypatch.setattr(K, "run_kaggle", fake)
+    assert [s["ref"] for s in T.fetch_submissions("demo")] == ["5"]
+    assert "--page-size" in calls[0] and "--page-size" not in calls[1]
+
+
+def make_clock():
+    now = {"t": 0.0}
+
+    def sleep(seconds):
+        now["t"] += seconds
+
+    return (lambda: now["t"]), sleep
+
+
+def test_wait_returns_when_the_named_submission_is_scored(monkeypatch):
+    clock, sleep = make_clock()
+    answers = [
+        [sub("9", "newer", "2027-01-10", status="complete")],  # まだ一覧に出ていない
+        [sub("10", "mine", "2027-01-10", status="pending", public=None), sub("9", "newer", "2027-01-10")],
+        [sub("10", "mine", "2027-01-10", status="complete", public=0.6)],
+    ]
+    monkeypatch.setattr(T, "fetch_submissions", lambda slug: answers.pop(0))
+    final, listed = T.wait_for_score("demo", "10", timeout=600, interval=30, sleep=sleep, clock=clock)
+    assert final["ref"] == "10" and final["public"] == 0.6 and listed[0]["ref"] == "10"
+    assert clock() == 60 and answers == []
+
+
+def test_wait_gives_up_at_the_timeout_and_tolerates_brief_outages(monkeypatch):
+    clock, sleep = make_clock()
+    monkeypatch.setattr(T, "fetch_submissions", lambda slug: [sub("10", "mine", "", status="pending", public=None)])
+    final, listed = T.wait_for_score("demo", "10", timeout=100, interval=30, sleep=sleep, clock=clock)
+    assert final is None and listed[0]["status"] == "pending" and clock() >= 100
+
+    clock, sleep = make_clock()
+    script = [K.KaggleCliError("一時的な失敗"), K.KaggleCliError("一時的な失敗"), [sub("10", "mine", "", public=0.4)]]
+
+    def flaky(slug):
+        item = script.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    monkeypatch.setattr(T, "fetch_submissions", flaky)
+    final, _ = T.wait_for_score("demo", "10", timeout=600, interval=30, sleep=sleep, clock=clock)
+    assert final["public"] == 0.4
+
+    def down(slug):
+        raise K.KaggleCliError("ずっと失敗")
+
+    monkeypatch.setattr(T, "fetch_submissions", down)
+    with pytest.raises(K.KaggleCliError):
+        T.wait_for_score("demo", "10", timeout=10_000, interval=30, sleep=sleep, clock=clock)
+
+
+def test_watch_without_any_submission_returns_at_once(monkeypatch):
+    clock, sleep = make_clock()
+    monkeypatch.setattr(T, "fetch_submissions", lambda slug: [])
+    assert T.wait_for_score("demo", "", timeout=600, sleep=sleep, clock=clock) == (None, [])
+    assert clock() == 0

@@ -3,6 +3,7 @@
 import os
 import stat
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,7 @@ case "${STUB_CODEX_MODE:-ok}" in
   bad-model) case "$args" in *" -m "*) echo "model not found" >&2; exit 3 ;; esac ;;
   always-fail) echo "codex: not logged in" >&2; exit 4 ;;
   slow) sleep 30 ;;
+  stubborn) trap "" TERM; sleep 30 & wait ;;  # TERM を無視し、子プロセスも持つ CLI
 esac
 echo "CODEX args=$args"
 """
@@ -140,9 +142,89 @@ def test_failures_are_reported_with_the_reason_and_logs_are_kept(repo):
     assert (work / "logs/review4/t/claude2.stderr.log").read_text().strip() == "claude: overloaded"
 
 
-def test_slow_reviewer_is_stopped_at_the_timeout(repo):
-    done = review(repo, "last-commit", STUB_CODEX_MODE="slow", CODEX_TIMEOUT="2", CODEX_MAX_RETRIES="1")
-    assert done.returncode == 0 and "Codex-1 はレビューを返せませんでした（1 回試して失敗）" in done.stdout
+def test_slow_reviewer_is_stopped_at_the_timeout_and_not_retried(repo):
+    work = repo[0]
+    done = review(repo, "last-commit", STUB_CODEX_MODE="slow", CODEX_TIMEOUT="2", CODEX_MAX_RETRIES="3")
+    assert done.returncode == 0 and "Codex-1 はレビューを返せませんでした（2 秒でタイムアウト）" in done.stdout
+    # 時間切れのあとに設定を変えて試し直すと、同じだけ待つことになる。1回で打ち切る
+    logs = sorted(p.name for p in (work / "logs/review4/t").iterdir())
+    assert "codex1.attempt1.stderr.log" in logs and "codex1.attempt2.stderr.log" not in logs
+
+
+def test_reviewer_that_ignores_sigterm_is_killed_with_its_children(repo):
+    started = time.time()
+    done = review(
+        repo,
+        "last-commit",
+        STUB_CODEX_MODE="stubborn",
+        CODEX_TIMEOUT="2",
+        REVIEW4_KILL_GRACE="1",
+        CODEX_MAX_RETRIES="1",
+    )
+    assert done.returncode == 0 and "2 秒でタイムアウト" in done.stdout
+    assert time.time() - started < 25, "TERM を無視する CLI を待ち続けている"
+    assert "CLAUDE model=opus" in done.stdout  # 他のレビュアーの結果は返る
+
+
+def test_running_from_a_subdirectory_reviews_the_whole_repository(repo):
+    work, bin_dir, git = repo
+    (bin_dir / "claude").write_text("#!/usr/bin/env bash\ncat\n")
+    (work / "sub").mkdir()
+    (work / "a.py").write_text("x = 'changed at the top level'\n")
+    git("add", "a.py")
+    keep = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE_", "CODEX_", "REVIEW"))}
+    path = f"{bin_dir}:/usr/bin:/bin:{Path(subprocess.check_output(['which', 'git'], text=True).strip()).parent}"
+    env = keep | {"PATH": path, "REVIEW4_LOG_DIR": str(work / "logs" / "review4" / "t")}
+    done = subprocess.run(
+        ["bash", str(SCRIPT), "staged"], cwd=work / "sub", capture_output=True, text=True, env=env, timeout=120
+    )
+    assert "(effective: staged)" in done.stdout and "changed at the top level" in done.stdout
+
+
+def test_untracked_files_with_non_ascii_names_are_included(repo):
+    work, bin_dir, _ = repo
+    (bin_dir / "claude").write_text("#!/usr/bin/env bash\ncat\n")
+    (work / "実験メモ.py").write_text("NOTE = 'japanese file name'\n")
+    done = review(repo, "unstaged")
+    assert "NOTE = 'japanese file name'" in done.stdout and "実験メモ.py" in done.stdout
+
+
+def test_last_commit_means_head_even_when_head_only_touches_excluded_files(repo):
+    work, bin_dir, git = repo
+    (bin_dir / "claude").write_text("#!/usr/bin/env bash\ncat\n")
+    (work / "b.py").write_text("y = 'earlier commit'\n")
+    git("add", "b.py")
+    git("commit", "-q", "-m", "earlier commit")
+    (work / "uv.lock").write_text("version = 1\n")
+    git("add", "uv.lock")
+    git("commit", "-q", "-m", "lock only")
+    done = review(repo, "last-commit")
+    # 直近のコミットは uv.lock だけ。1つ前のコミットの差分を「直近のコミット」として見せない
+    assert "earlier commit" not in done.stdout.split("Git Status")[-1]
+    assert "No changes detected" in done.stdout
+
+
+def test_merge_commit_is_reviewed_against_its_first_parent(repo):
+    work, bin_dir, git = repo
+    (bin_dir / "claude").write_text("#!/usr/bin/env bash\ncat\n")
+    git("checkout", "-q", "-b", "feature")
+    (work / "feature.py").write_text("f = 'from the feature branch'\n")
+    git("add", "feature.py")
+    git("commit", "-q", "-m", "feature work")
+    git("checkout", "-q", "main")
+    (work / "main.py").write_text("m = 1\n")
+    git("add", "main.py")
+    git("commit", "-q", "-m", "main work")
+    git("merge", "-q", "--no-ff", "-m", "merge feature", "feature")
+    done = review(repo, "last-commit")
+    assert "from the feature branch" in done.stdout and "(effective: last-commit)" in done.stdout
+
+
+def test_quoted_values_in_the_config_file_are_unquoted(repo, tmp_path):
+    config = tmp_path / "reviewers.env"
+    config.write_text("CLAUDE_MODEL_1=\"fable\"  # 引用符つき\nCLAUDE_MODEL_2='haiku'\nCLAUDE_EFFORT=high\n")
+    done = review(repo, "last-commit", REVIEW4_CONFIG=str(config))
+    assert "CLAUDE model=fable effort=high" in done.stdout and "CLAUDE model=haiku effort=high" in done.stdout
 
 
 def test_branch_scope_reviews_everything_since_the_base(repo):
@@ -159,11 +241,17 @@ def test_branch_scope_reviews_everything_since_the_base(repo):
 
 
 def test_large_diffs_are_truncated_with_a_notice(repo):
-    work, _, git = repo
-    (work / "big.py").write_text("\n".join(f"x{i} = {i}" for i in range(5000)))
+    work, bin_dir, git = repo
+    (bin_dir / "claude").write_text("#!/usr/bin/env bash\ncat\n")
+    (work / "big.py").write_text("\n".join(f"変数{i} = {i}" for i in range(5000)))
     git("add", "big.py")
-    done = review(repo, REVIEW_MAX_BYTES="2000")
+    done = review(repo, REVIEW_MAX_BYTES="2001")
     assert "差分が大きいため途中で切っています" in done.stdout
+    # 切った位置が文字の途中でも、壊れた文字や行の切れ端をレビュアーに渡さない
+    assert "\ufffd" not in done.stdout
+    body = done.stdout.split("# Staged Changes")[1].split("(差分が")[0]
+    lines = [line for line in body.splitlines() if line.startswith("+変数")]
+    assert lines and all(line.split(" = ")[0][3:] == line.split(" = ")[1] for line in lines)
 
 
 def test_unknown_scope_and_empty_repo_states(repo):

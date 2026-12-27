@@ -42,7 +42,7 @@ argument-hint: "[試す仮説（docs/hypotheses.md の ID でもよい）]"
 make debug EXP=<フォルダ> NUM=<番号>
 ```
 
-1 fold だけ回して、例外・形式エラー・明らかにおかしいスコアを先に潰す。debug の結果は台帳で「比較不可」になる。
+1 fold だけ回して、例外・形式エラー・明らかにおかしいスコアを先に潰す。debug の結果は `output/experiments/<フォルダ>/<番号>_debug/` に出て、台帳で「比較不可」になる（本番の結果は上書きしない）。
 
 ## 4. 全 fold を回す
 

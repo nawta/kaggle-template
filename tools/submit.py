@@ -13,14 +13,20 @@
   python -m tools.submit submission.csv -m "v3" --kernel nawta/my-inference --kernel-version 3 --execute
 
 提出枠は1日数回しかなく、取り消せない。エージェントは dry-run までを行い、
-`--execute` は人間の承認を得てから実行する（.claude/settings.json の ask ルールでも確認が入る）。
+`--execute` は人間の承認を得てから実行する（Claude Code では .claude/hooks/guard_bash.py が
+`--execute` 付きの実行の前に確認を挟む）。
 
-終了コード: 0 正常 / 1 提出に失敗 / 2 事前検査で不合格
+提出が受け付けられたら（kaggle CLI が `Submission ref:` を出したら）、その時点で台帳に記録する。
+採点待ち（--wait）は kaggle CLI に任せず、台帳に記録したあとでこのツールが状態を問い合わせる
+（CLI の --wait は採点エラーや時間切れで非ゼロ終了するので、提出済みなのに記録が残らない事故になる）。
+
+終了コード: 0 正常 / 1 提出に失敗 / 2 事前検査で不合格 / 3 提出済みだが採点がエラー / 124 採点待ちが時間切れ
 """
 
 from __future__ import annotations
 
 import csv
+import os
 import re
 import subprocess
 import sys
@@ -55,19 +61,32 @@ LEDGER_COLUMNS = [
 
 
 def read_ledger(path: Path) -> list[dict]:
+    """提出台帳を読む。表計算ソフトが付けた BOM は外し、人が足した列はそのまま保つ。"""
     if not path.exists():
         return []
-    with path.open(newline="", encoding="utf-8") as handle:
-        return [{col: row.get(col, "") or "" for col in LEDGER_COLUMNS} for row in csv.DictReader(handle)]
+    rows = []
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        for raw in csv.DictReader(handle):
+            row = {col: "" for col in LEDGER_COLUMNS}
+            row.update({key: value or "" for key, value in raw.items() if isinstance(key, str)})
+            rows.append(row)
+    return rows
 
 
 def write_ledger(path: Path, rows: list[dict]) -> None:
+    """提出台帳を書く。途中で落ちても台帳が壊れないよう、別名で書いてから置き換える。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=LEDGER_COLUMNS, lineterminator="\n")
+    extras: list[str] = []
+    for row in rows:
+        extras += [col for col in row if col not in LEDGER_COLUMNS and col not in extras]
+    columns = [*LEDGER_COLUMNS, *extras]
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns, lineterminator="\n")
         writer.writeheader()
         for row in rows:
-            writer.writerow({col: row.get(col, "") for col in LEDGER_COLUMNS})
+            writer.writerow({col: row.get(col, "") for col in columns})
+    os.replace(tmp, path)
 
 
 def append_ledger(path: Path, row: dict) -> None:
@@ -122,6 +141,7 @@ def preflight(
     message: str,
     sample: Path | None = None,
     kernel: str | None = None,
+    kernel_version: int | None = None,
     allow_partial: bool = False,
     skip_validation: bool = False,
     remaining: int | None = None,
@@ -139,6 +159,8 @@ def preflight(
         errors.append("コンペの slug が未設定です（competition/competition.toml か --competition）")
     if not message.strip():
         errors.append("提出メッセージ（-m）は必須です。何を変えた提出かを書いてください")
+    if bool(kernel) != (kernel_version is not None):
+        errors.append("コードコンペの提出には --kernel と --kernel-version の両方が必要です")
 
     results = None
     if kernel:
@@ -228,15 +250,13 @@ def build_command(
     *,
     kernel: str | None = None,
     kernel_version: int | None = None,
-    wait: int | None = None,
 ) -> list[str]:
+    """kaggle CLI に渡す引数。採点待ち（--wait）は渡さない（このファイルの冒頭を参照）。"""
     cmd = ["competitions", "submit", slug, "-f", str(file), "-m", message]
     if kernel:
         cmd += ["-k", kernel]
         if kernel_version is not None:
             cmd += ["-v", str(kernel_version)]
-    if wait is not None:
-        cmd += ["--wait"] + ([str(wait)] if wait > 0 else [])
     return cmd
 
 
@@ -262,7 +282,10 @@ def _run_streaming(args: list[str]) -> tuple[int, str]:
 @click.option("--sample", type=click.Path(path_type=Path), default=None, help="sample_submission のパス")
 @click.option("--kernel", default=None, help="コードコンペ: 提出するノートブック（user/slug）")
 @click.option("--kernel-version", type=int, default=None, help="コードコンペ: ノートブックの版")
-@click.option("--wait", type=int, default=None, help="採点完了まで待つ秒数（0 は上限まで）")
+@click.option(
+    "--wait", type=click.IntRange(min=0), default=None, help="提出後、採点完了まで待つ秒数（0 は 12 時間まで）"
+)
+@click.option("--interval", default=60, show_default=True, help="--wait の確認間隔（秒）")
 @click.option("--allow-partial", is_flag=True, help="debug / 一部 fold の結果でも提出する")
 @click.option("--skip-validation", is_flag=True, help="sample_submission との形式検査を省く")
 @click.option("--execute", is_flag=True, help="実際に提出する（付けなければ dry-run）")
@@ -274,6 +297,7 @@ def main(
     kernel: str | None,
     kernel_version: int | None,
     wait: int | None,
+    interval: int,
     allow_partial: bool,
     skip_validation: bool,
     execute: bool,
@@ -292,12 +316,13 @@ def main(
         message=message,
         sample=sample,
         kernel=kernel,
+        kernel_version=kernel_version,
         allow_partial=allow_partial,
         skip_validation=skip_validation,
         remaining=remaining,
     )
     full_message = compose_message(message, info)
-    command = build_command(slug, file, full_message, kernel=kernel, kernel_version=kernel_version, wait=wait)
+    command = build_command(slug, file, full_message, kernel=kernel, kernel_version=kernel_version)
 
     click.echo(f"コンペ      : {slug or '(未設定)'}")
     click.echo(f"ファイル    : {file}")
@@ -326,11 +351,18 @@ def main(
     except K.KaggleCliError as exc:
         click.echo(f"エラー: {exc}", err=True)
         sys.exit(1)
-    if code != 0:
-        click.echo(f"提出に失敗しました（終了コード {code}）。台帳には記録していません", err=True)
+    ref = parse_submission_ref(output)
+    if code != 0 and not ref:
+        click.echo(
+            f"提出に失敗しました（終了コード {code}）。台帳には記録していません。"
+            f"受け付けられたか分からないときは `kaggle competitions submissions {slug}` で確認してください",
+            err=True,
+        )
         sys.exit(1)
+    # ここから先は「提出枠を1つ使った」状態。何があっても先に台帳へ残す
+    ledger = root / LEDGER_FILE
     append_ledger(
-        root / LEDGER_FILE,
+        ledger,
         {
             "submitted_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "competition": slug,
@@ -340,12 +372,43 @@ def main(
             "message": full_message,
             "cv": info["cv"],
             "status": "pending",
-            "ref": parse_submission_ref(output),
+            "ref": ref,
             "kernel": f"{kernel}/{kernel_version}" if kernel and kernel_version is not None else (kernel or ""),
+            "note": "" if code == 0 else f"kaggle CLI の終了コード {code}",
         },
     )
     click.echo(f"台帳に記録しました: {LEDGER_FILE}")
-    click.echo("スコアの取得: python -m tools.check_submission （台帳と docs/experiments.md を更新）")
+    if code != 0:
+        click.echo(
+            f"警告: kaggle CLI は終了コード {code} を返しましたが、提出は受け付けられています（ref {ref}）", err=True
+        )
+    if wait is None:
+        click.echo("スコアの取得: python -m tools.check_submission （台帳と docs/experiments.md を更新）")
+        return
+
+    from tools import check_submission as check  # 循環 import を避けるため、使うときに読む
+
+    try:
+        final, submissions = check.wait_for_score(slug, ref, timeout=wait or check.MAX_WAIT_SEC, interval=interval)
+    except (K.KaggleCliError, subprocess.SubprocessError, OSError) as exc:
+        click.echo(
+            f"採点状況を取得できません: {exc}（提出は台帳に記録済み。あとで tools.check_submission を実行）", err=True
+        )
+        sys.exit(124)
+    rows = read_ledger(ledger)
+    if check.update_ledger_rows(rows, submissions, slug):
+        write_ledger(ledger, rows)
+    if final is None:
+        click.echo("採点がまだ終わっていません（提出は台帳に記録済み。あとで tools.check_submission を実行）", err=True)
+        sys.exit(124)
+    if final["status"] == "error":
+        click.echo(
+            "採点がエラーで終わりました（提出枠は消費されています）。Kaggle の提出一覧で理由を確認してください",
+            err=True,
+        )
+        sys.exit(3)
+    score = "-" if final["public"] is None else f"{final['public']:.5f}"
+    click.echo(f"採点完了: public LB {score}。`make results` で docs/experiments.md に反映できます")
 
 
 if __name__ == "__main__":

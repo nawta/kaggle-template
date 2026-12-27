@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from datetime import UTC, datetime
@@ -29,7 +30,7 @@ from utils.folds import FOLD_COL
 RESULTS_FILE = "results.json"
 OOF_FILE = "oof.csv"
 TEST_PRED_FILE = "test_pred.csv"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class ArtifactError(ValueError):
@@ -98,23 +99,71 @@ def save_test_pred(output_dir, ids, test_pred, *, id_col: str = "id") -> Path:
     return path
 
 
+def _value_columns(frame: pd.DataFrame, prefix: str) -> list[str]:
+    # 先頭列は id。id 列の名前が target_id や pred_id でも、値の列として数えない
+    return [c for c in frame.columns[1:] if c == prefix or c.startswith(f"{prefix}_")]
+
+
 def pred_columns(frame: pd.DataFrame) -> list[str]:
-    return [c for c in frame.columns if c == "pred" or c.startswith("pred_")]
+    """予測の列（pred または pred_0, pred_1, ...）。先頭の id 列は含めない。"""
+    return _value_columns(frame, "pred")
 
 
 def target_columns(frame: pd.DataFrame) -> list[str]:
-    return [c for c in frame.columns if c == "target" or c.startswith("target_")]
+    """正解の列（target または target_0, ...）。先頭の id 列は含めない。"""
+    return _value_columns(frame, "target")
+
+
+def read_id_csv(path, id_col: str | None = None) -> pd.DataFrame:
+    """CSV を、id 列（既定は先頭の列）だけ文字列のまま読む。
+
+    pandas の既定の読み方だと "001" が 1 に、"NA" が欠損に変わり、id での突き合わせや
+    提出ファイルの id が壊れる。値の列は通常どおり読む（空欄や "nan" は欠損になる）。
+    """
+    path = Path(path)
+    columns = list(pd.read_csv(path, nrows=0).columns)
+    if not columns:
+        raise ArtifactError(f"{path} に列がありません")
+    id_col = id_col or columns[0]
+    if id_col not in columns:
+        raise ArtifactError(f"{path} に id 列 {id_col!r} がありません（列: {columns}）")
+    frame = pd.read_csv(path)
+    ids = pd.read_csv(path, usecols=[id_col], dtype=str, keep_default_na=False)[id_col]
+    frame[id_col] = ids.to_numpy()
+    return frame
 
 
 def load_oof(path) -> pd.DataFrame:
-    """oof.csv を読む。ディレクトリを渡したらその中の oof.csv を読む。"""
+    """oof.csv を読む。ディレクトリを渡したらその中の oof.csv を読む。id は文字列のまま読む。"""
     path = Path(path)
     if path.is_dir():
         path = path / OOF_FILE
-    frame = pd.read_csv(path)
+    frame = read_id_csv(path)
     if FOLD_COL not in frame.columns or not pred_columns(frame) or not target_columns(frame):
         raise ArtifactError(f"{path} は oof.csv の形式（id, fold, target*, pred*）ではありません")
     return frame
+
+
+def target_fingerprint(ids, y) -> str:
+    """正解ラベルの内容を表す短いハッシュ（行の順番には依存しない）。
+
+    目的変数を変換したまま採点した実験（log を取ったままなど）は、指標の値が別物になる。
+    正解が同じ実験どうしだけを比べられるよう、results.json に記録する。
+    数値は float32 に丸めてから比べる。同じ正解を float32 で読んだ実験と float64 で読んだ実験、
+    メモリ上の値と oof.csv から読み直した値が、別の正解として扱われないようにするため。
+    """
+    order = np.argsort(np.asarray(ids).astype(str), kind="stable")
+    values = np.asarray(y)[order]
+    if values.ndim == 2 and values.shape[1] == 1:
+        values = values[:, 0]  # (n, 1) と (n,) は同じ正解として扱う
+    digest = hashlib.sha256(str(values.shape[1:]).encode())
+    if np.issubdtype(values.dtype, np.number) or np.issubdtype(values.dtype, np.bool_):
+        canonical = np.ascontiguousarray(values, dtype=np.float32) + np.float32(0.0)  # -0.0 は 0.0 に揃える
+        canonical[np.isnan(canonical)] = np.nan  # NaN のビット表現を1つに揃える
+        digest.update(canonical.tobytes())
+    else:
+        digest.update("\x1f".join(str(v) for v in values.ravel()).encode())
+    return digest.hexdigest()[:12]
 
 
 def _jsonable(value):
@@ -131,6 +180,22 @@ def _jsonable(value):
     return value
 
 
+def not_comparable_reasons(
+    cv: CVResult, *, debug: bool, evaluator_state: dict, row_subset: bool, extra: list[str] | None = None
+) -> list[str]:
+    """この実行を他の実験と比べてはいけない理由の一覧（空なら比較可能）。"""
+    reasons = list(extra or [])
+    if debug:
+        reasons.append("debug 実行")
+    if cv.is_partial:
+        reasons.append("一部の fold だけ")
+    if evaluator_state.get("status") == "changed":
+        reasons.append("評価器が凍結後に変更されている")
+    if row_subset:
+        reasons.append("学習データの一部の行だけ")
+    return reasons
+
+
 def save_results(
     output_dir,
     *,
@@ -139,30 +204,46 @@ def save_results(
     config: dict | None = None,
     seed: int | None = None,
     fold_fingerprint: str | None = None,
+    target_fp: str | None = None,
+    n_fold_table: int | None = None,
     debug: bool = False,
+    git: dict | None = None,
+    evaluator_state: dict | None = None,
+    not_comparable: list[str] | None = None,
     extra: dict | None = None,
     root: Path | None = None,
 ) -> Path:
     """results.json を書く。集計（tools/collect_results.py）はこのファイルだけを読む。
 
-    debug 実行や一部 fold だけの実行は `comparable: false` になり、ベスト更新の対象外になる。
+    git と evaluator_state は、学習を始める時点の状態を渡す（省略すると今の状態を使う。
+    学習中のコミットや編集が、結果の記録に混ざらないようにするため）。
+    debug 実行・一部 fold だけの実行・評価器が変更された状態での実行・行を絞った実行は
+    `comparable: false` になり、ベスト更新の対象外になる。呼び出し側が知っている理由
+    （比較不可の実験を混ぜたアンサンブルなど）は not_comparable で足す。
     """
     root = root or evaluator.project_root()
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    frozen = evaluator.verify(root)
+    state = dict(evaluator_state) if evaluator_state is not None else evaluator.verify(root)
+    state.setdefault("digest", evaluator.code_digest(root))
+    row_subset = n_fold_table is not None and cv.n_rows != n_fold_table
+    reasons = not_comparable_reasons(
+        cv, debug=debug, evaluator_state=state, row_subset=row_subset, extra=not_comparable
+    )
     record = {
         "schema_version": SCHEMA_VERSION,
         "exp_name": exp_name,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "metric": {"name": cv.metric_name, "greater_is_better": cv.greater_is_better},
         "cv": cv.to_dict(),
-        "comparable": not (debug or cv.is_partial),
+        "comparable": not reasons,
+        "not_comparable_reasons": reasons,
         "debug": bool(debug),
         "seed": seed,
-        "folds": {"fingerprint": fold_fingerprint},
-        "git": git_info(root),
-        "evaluator": frozen,
+        "folds": {"fingerprint": fold_fingerprint, "n_table": n_fold_table},
+        "target": {"fingerprint": target_fp},
+        "git": git if git is not None else git_info(root),
+        "evaluator": state,
         "elapsed_sec": round(cv.elapsed_sec, 3),
         "artifacts": {
             name: name for name in (OOF_FILE, TEST_PRED_FILE, "submission.csv") if (output_dir / name).exists()

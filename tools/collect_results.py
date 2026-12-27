@@ -14,12 +14,16 @@
   - 自動で埋まる列（CV など）と、人が書く列（status / note / 手入力の LB）を分ける。
     再集計しても人が書いた列は消えない
   - debug 実行や一部 fold だけの実行は「比較不可」としてベストの対象から外す
+  - 指標・評価器のコード・fold 表・正解・学習範囲のどれかが違う実験は「系列」が別になる。
+    ベストは系列の中でだけ選び、系列をまたいで CV を比べない
 """
 
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -36,12 +40,14 @@ STATUSES = ("keep", "discard", "crash", "")
 COLUMNS = [
     "exp",
     "run",
-    "date",
+    "created",
     "metric",
     "cv",
     "fold_std",
     "folds",
+    "rows",
     "comparable",
+    "series",
     "lb_public",
     "gap",
     "seed",
@@ -78,21 +84,52 @@ def _fmt(value, digits: int = 6) -> str:
         return ""
 
 
+def _number(value) -> float | None:
+    """有限の数値なら float、それ以外（空・nan・inf・文字列）は None。"""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def series_id(record: dict) -> str:
+    """比べてよい実験のまとまり（系列）を表す短い ID。
+
+    指標の名前、評価器のコードの内容、fold 表、正解ラベル、学習範囲（train_on）が
+    すべて同じ実験どうしが同じ系列になる。
+    """
+    cv = record.get("cv", {}) or {}
+    key = "|".join(
+        [
+            str((record.get("metric") or {}).get("name", "")),
+            str((record.get("evaluator") or {}).get("digest", "")),
+            str((record.get("folds") or {}).get("fingerprint") or ""),
+            str((record.get("target") or {}).get("fingerprint") or ""),
+            str(cv.get("train_on", "rest")),
+        ]
+    )
+    return hashlib.sha256(key.encode()).hexdigest()[:6]
+
+
 def row_from_results(record: dict) -> dict:
     """results.json 1件から、自動で埋まる列を作る。"""
     exp, _, run = str(record.get("exp_name", "")).partition("/")
     cv = record.get("cv", {})
     git = record.get("git", {}) or {}
     evaluator = record.get("evaluator", {}) or {}
+    rows = f"{cv['n_scored']}/{cv['n_rows']}" if "n_scored" in cv and "n_rows" in cv else ""
     return {
         "exp": exp,
         "run": run,
-        "date": str(record.get("created_at", ""))[:10],
+        "created": str(record.get("created_at", "")),
         "metric": record.get("metric", {}).get("name", ""),
         "cv": _fmt(cv.get("score")),
         "fold_std": _fmt(cv.get("fold_std")),
         "folds": f"{len(cv.get('used_folds', []))}/{len(cv.get('all_folds', []))}",
+        "rows": rows,
         "comparable": "yes" if record.get("comparable", False) else "no",
+        "series": series_id(record),
         "seed": "" if record.get("seed") is None else str(record.get("seed")),
         "eval_gen": str(evaluator.get("generation", "")),
         "eval_state": str(evaluator.get("status", "")),
@@ -115,82 +152,143 @@ def scan_results(exp_root: Path) -> list[dict]:
     return rows
 
 
-def latest_lb(ledger_rows: list[dict]) -> dict[tuple[str, str], str]:
-    """提出台帳から、実験ごとの最新の public LB を取り出す。"""
-    scores: dict[tuple[str, str], str] = {}
+def latest_lb(ledger_rows: list[dict]) -> dict[tuple[str, str], tuple[str, str]]:
+    """提出台帳から、実験ごとの最新の (public LB, 提出時の CV) を取り出す。"""
+    scores: dict[tuple[str, str], tuple[str, str]] = {}
     for row in sorted(ledger_rows, key=lambda r: r.get("submitted_at", "")):
         if row.get("exp") and row.get("public_lb"):
-            scores[(row["exp"], row["run"])] = row["public_lb"]
+            scores[(row["exp"], row["run"])] = (row["public_lb"], row.get("cv", ""))
     return scores
 
 
-def merge(existing: list[dict], scanned: list[dict], lb: dict[tuple[str, str], str]) -> list[dict]:
-    """既存の台帳に、スキャン結果と LB を重ねる。人が書いた列と、消えた実験の行は残す。"""
+def _same_cv(a, b) -> bool:
+    x, y = _number(a), _number(b)
+    return x is not None and y is not None and math.isclose(x, y, rel_tol=1e-9, abs_tol=1e-9)
+
+
+def merge(
+    existing: list[dict],
+    scanned: list[dict],
+    lb: dict[tuple[str, str], tuple[str, str]],
+    notes: list[str] | None = None,
+) -> list[dict]:
+    """既存の台帳に、スキャン結果と LB を重ねる。人が書いた列と、消えた実験の行は残す。
+
+    LB は「その CV のモデル」を提出したときの値だけを載せる。提出後に同じ run を学習し直して
+    CV が変わった場合、古いモデルの LB と新しい CV から Gap を計算しない。
+    LB を外したときは、その旨を notes に足す（呼び出し側が表示する）。
+    """
+    notes = notes if notes is not None else []
     table = {(r["exp"], r["run"]): dict(r) for r in existing}
     for row in scanned:
         key = (row["exp"], row["run"])
         old = table.get(key, {})
         merged = {col: "" for col in COLUMNS}
-        merged.update({col: old.get(col, "") for col in (*MANUAL_COLUMNS, "lb_public")})
+        merged.update({col: old.get(col, "") for col in MANUAL_COLUMNS})
+        if old.get("lb_public") and _same_cv(old.get("cv"), row["cv"]):
+            merged["lb_public"] = old["lb_public"]  # 手入力した LB は、CV が同じ間だけ引き継ぐ
+        elif old.get("lb_public"):
+            notes.append(
+                f"{row['exp']}/{row['run']}: CV が {old.get('cv') or '-'} から {row['cv']} に変わったので、"
+                f"以前の LB（{old['lb_public']}）を表から外しました（別のモデルのスコアです）"
+            )
+        if merged["status"] == "crash" and not old.get("cv"):
+            merged["status"] = ""  # 結果が無かった（落ちた）実験が完走したら、crash の印は外す
         merged.update(row)
         table[key] = merged
     for key, row in table.items():
         if key in lb:
-            row["lb_public"] = _fmt(lb[key])
-        row["gap"] = _fmt(float(row["lb_public"]) - float(row["cv"])) if row.get("lb_public") and row.get("cv") else ""
+            public, cv_at_submit = lb[key]
+            if not cv_at_submit or _same_cv(cv_at_submit, row.get("cv")):
+                row["lb_public"] = _fmt(public)
+        has_both = _number(row.get("lb_public")) is not None and _number(row.get("cv")) is not None
+        row["gap"] = _fmt(float(row["lb_public"]) - float(row["cv"])) if has_both else ""
     return sorted(table.values(), key=lambda r: (r["exp"], r["run"]))
 
 
 def comparable_rows(rows: list[dict]) -> list[dict]:
-    """ベストの比較対象になる行（全 fold・非 debug・crash/discard でない・CV がある）。"""
-    return [r for r in rows if r["comparable"] == "yes" and r["cv"] and r["status"] not in ("crash", "discard")]
+    """ベストの比較対象になる行。
+
+    全 fold・非 debug（comparable）、CV が有限の数値、crash/discard でない、
+    評価器が凍結後に変更されていない、のすべてを満たすもの。
+    """
+    return [
+        r
+        for r in rows
+        if r.get("comparable") == "yes"
+        and _number(r.get("cv")) is not None
+        and r.get("status") not in ("crash", "discard")
+        and r.get("eval_state") != "changed"
+    ]
 
 
-def best_row(rows: list[dict], greater_is_better: bool) -> dict | None:
-    """評価器の最新世代の中でのベスト。世代が違う CV は比較しない。"""
+def best_by_series(rows: list[dict], greater_is_better: bool) -> dict[str, dict]:
+    """系列ごとのベスト。系列が違う実験の CV は比べない。"""
+    pick = max if greater_is_better else min
+    groups: dict[str, list[dict]] = {}
+    for row in comparable_rows(rows):
+        groups.setdefault(row.get("series", ""), []).append(row)
+    return {series: pick(group, key=lambda r: float(r["cv"])) for series, group in groups.items()}
+
+
+def current_series(rows: list[dict]) -> str | None:
+    """いま進めている系列（比較可能な実験のうち、最も新しいものが属する系列）。"""
     pool = comparable_rows(rows)
     if not pool:
         return None
-    latest = max((int(r["eval_gen"]) for r in pool if r["eval_gen"].isdigit()), default=None)
-    if latest is not None:
-        pool = [r for r in pool if r["eval_gen"] == str(latest)]
-    pick = max if greater_is_better else min
-    return pick(pool, key=lambda r: float(r["cv"]))
+    return max(pool, key=lambda r: (r.get("created", ""), r["exp"], r["run"])).get("series", "")
+
+
+def best_row(rows: list[dict], greater_is_better: bool) -> dict | None:
+    """いまの系列の中でのベスト。"""
+    series = current_series(rows)
+    return None if series is None else best_by_series(rows, greater_is_better)[series]
 
 
 def render_markdown(rows: list[dict], greater_is_better: bool) -> str:
     best = best_row(rows, greater_is_better)
+    bests = best_by_series(rows, greater_is_better)
     direction = "大きいほど良い" if greater_is_better else "小さいほど良い"
-    lines = [BEGIN, "", f"`make results` で自動生成（手で編集しない）。指標は{direction}。", ""]
+    lines = [BEGIN, "", f"`make results` で自動生成（手で編集しない）。指標は{direction}。Gap は LB − CV。", ""]
     if best:
+        lines += [f"**ベスト CV: {best['cv']}**（{best['exp']}/{best['run']}、系列 {best['series'] or '-'}）", ""]
+    if len(bests) > 1:
+        others = "、".join(
+            f"{series or '-'}: {row['cv']}（{row['exp']}/{row['run']}）" for series, row in sorted(bests.items())
+        )
         lines += [
-            f"**ベスト CV: {best['cv']}**（{best['exp']}/{best['run']}、評価器 世代 {best['eval_gen'] or '-'}）",
+            f"系列が {len(bests)} 個あります。指標・評価器のコード・fold 表・正解・学習範囲のどれかが違う実験どうしは、"
+            f"CV を比べられません。系列ごとのベスト: {others}",
             "",
         ]
     lines += [
-        "| 実験 | run | 日付 | CV | fold std | LB | Gap | folds | seed | commit | 評価器 | 状態 | メモ |",
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "| 実験 | run | 日付 | CV | fold std | LB | Gap | folds | 行 | 系列 | seed | commit | 評価器 | 状態 | メモ |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
+    ranked = {(r["exp"], r["run"]) for r in comparable_rows(rows)}
+    current = current_series(rows)
 
     def order(row: dict):
-        ranked = row["comparable"] == "yes" and row["cv"] and row["status"] != "crash"
-        value = float(row["cv"]) if row["cv"] else 0.0
-        return (0 if ranked else 1, -value if greater_is_better else value, row["exp"], row["run"])
+        key = (row["exp"], row["run"])
+        value = _number(row["cv"]) or 0.0
+        group = 2 if key not in ranked else (0 if row.get("series") == current else 1)
+        return (group, row.get("series", ""), -value if greater_is_better else value, row["exp"], row["run"])
 
     for row in sorted(rows, key=order):
         cv = row["cv"] or "-"
-        if best and (row["exp"], row["run"]) == (best["exp"], best["run"]):
+        if any((row["exp"], row["run"]) == (b["exp"], b["run"]) for b in bests.values()):
             cv = f"**{cv}**"
-        if row["comparable"] != "yes" and row["cv"]:
+        if (row["exp"], row["run"]) not in ranked and row["cv"]:
             cv += "（比較不可）"
         evaluator = f"g{row['eval_gen']}" if row["eval_gen"] not in ("", "0") else "未凍結"
         if row["eval_state"] == "changed":
             evaluator += " ⚠変更あり"
         note = row["note"].replace("|", "/")
         lines.append(
-            f"| {row['exp']} | {row['run']} | {row['date']} | {cv} | {row['fold_std'] or '-'} | "
-            f"{row['lb_public'] or '-'} | {row['gap'] or '-'} | {row['folds']} | {row['seed'] or '-'} | "
-            f"{row['commit'] or '-'}{row['dirty']} | {evaluator} | {row['status'] or '-'} | {note} |"
+            f"| {row['exp']} | {row['run']} | {row['created'][:10]} | {cv} | {row['fold_std'] or '-'} | "
+            f"{row['lb_public'] or '-'} | {row['gap'] or '-'} | {row['folds']} | {row['rows'] or '-'} | "
+            f"{row['series'] or '-'} | {row['seed'] or '-'} | {row['commit'] or '-'}{row['dirty']} | {evaluator} | "
+            f"{row['status'] or '-'} | {note} |"
         )
     lines += ["", END]
     return "\n".join(lines)
@@ -221,9 +319,15 @@ def _direction() -> bool:
 def main(mark: str | None, status: str | None, note: str | None, lb: float | None) -> None:
     root = C.project_root()
     tsv = root / RESULTS_TSV
+    notes: list[str] = []
     rows = merge(
-        read_tsv(tsv), scan_results(root / "output" / "experiments"), latest_lb(read_ledger(root / LEDGER_FILE))
+        read_tsv(tsv),
+        scan_results(root / "output" / "experiments"),
+        latest_lb(read_ledger(root / LEDGER_FILE)),
+        notes,
     )
+    for text in notes:
+        click.echo(f"注意: {text}", err=True)
 
     if mark:
         exp, _, run = mark.partition("/")
@@ -245,7 +349,7 @@ def main(mark: str | None, status: str | None, note: str | None, lb: float | Non
             target["note"] = note
         if lb is not None:
             target["lb_public"] = _fmt(lb)
-            target["gap"] = _fmt(lb - float(target["cv"])) if target["cv"] else ""
+            target["gap"] = _fmt(lb - float(target["cv"])) if _number(target["cv"]) is not None else ""
         rows.sort(key=lambda r: (r["exp"], r["run"]))
 
     write_tsv(tsv, rows)
@@ -254,7 +358,12 @@ def main(mark: str | None, status: str | None, note: str | None, lb: float | Non
     best = best_row(rows, greater)
     click.echo(f"{len(rows)} 件を {RESULTS_TSV} に書き出し、{EXPERIMENTS_MD} の表を更新しました")
     if best:
-        click.echo(f"ベスト CV: {best['cv']}（{best['exp']}/{best['run']}）")
+        click.echo(f"ベスト CV: {best['cv']}（{best['exp']}/{best['run']}、系列 {best['series'] or '-'}）")
+    series_count = len(best_by_series(rows, greater))
+    if series_count > 1:
+        click.echo(
+            f"注意: 系列が {series_count} 個あります。系列が違う実験の CV は比べられません（{EXPERIMENTS_MD} を参照）"
+        )
 
 
 if __name__ == "__main__":

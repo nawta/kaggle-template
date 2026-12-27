@@ -32,6 +32,8 @@ def score(y_true, y_pred) -> float:
         raise ValueError("空の配列は評価できません")
     if not np.isfinite(pred).all():
         raise ValueError("y_pred に NaN または inf が含まれています")
+    if not np.isfinite(true).all():
+        raise ValueError("y_true に NaN または inf が含まれています")
     return float(np.sqrt(np.mean((true - pred) ** 2)))
 
 

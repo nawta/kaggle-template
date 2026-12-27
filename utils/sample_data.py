@@ -31,7 +31,8 @@ def make_sample_data(
     n = n_train + n_test
     features = rng.normal(size=(n, n_features))
     coef = rng.normal(size=n_features)
-    signal = features @ coef + 2.0 * features[:, 0] * features[:, 1]
+    # 交互作用の強さは、線形モデルと木のモデルがほぼ互角になり、混ぜると良くなる程度にしてある
+    signal = features @ coef + 1.0 * features[:, 0] * features[:, 1]
     target = signal + rng.normal(scale=noise, size=n)
 
     frame = pd.DataFrame(features, columns=[f"f{i}" for i in range(n_features)])

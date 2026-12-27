@@ -55,12 +55,12 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 
 コンペのコードのバグは、落ちずに「信用できないスコア」を黙って作ります。次は例外なく守ります。
 
-1. **評価器を書き換えない。** 指標（`competition/metric.py`）・CV ループ（`utils/cv.py`）・fold（`utils/folds.py` と `output/folds/`）は、凍結後はスコア改善のために触らない。バグを見つけたら編集せず、根拠を人に報告する。
+1. **評価器を書き換えない。** 指標（`competition/metric.py`）・CV ループ（`utils/cv.py`）・fold（`utils/folds.py` と `output/folds/`）・結果の記録（`utils/artifacts.py`、`utils/runner.py`）は、凍結後はスコア改善のために触らない。バグを見つけたら編集せず、根拠を人に報告する。
 2. **fold は全実験で共有し、id で突き合わせる。** 実験ごとに分割を作り直さない。モデルの seed と fold の seed は別。
 3. **学習データに fit する処理は fold の中で行う。** 標準化、エンコーディング、補完、特徴選択、early stopping の止め時。
 4. **行を黙って落とさない。** OOF は全学習行ぶん揃える。落とすなら理由と件数を記録する。
 5. **テストデータの中身をコードに埋め込まない。** 推論時に手に入らない情報を特徴に使わない。
-6. **壊れた実行を成功と報告しない。** ログの `EXIT=0` を確認するまで成功と言わない。debug や一部 fold の結果を全体の結果として扱わない。
+6. **壊れた実行を成功と報告しない。** ログの `EXIT=0` を確認するまで成功と言わない。debug や一部 fold の結果を全体の結果として扱わない。指標・評価器・fold・正解が違う実験（台帳の「系列」が違う実験）の CV を比べない。
 7. **全実験を台帳に残す。** 捨てた実験（discard）と落ちた実験（crash）も `docs/results.tsv` に1行残す。
 8. **提出・アップロードは dry-run まで。** 実行は人が内容を確認してから。提出枠の最後の1回は残す。
 9. **何を試すかの方向は人が決める。** エージェントは仮説を提案し、承認されたものを実行・測定・記録する。
@@ -72,14 +72,17 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 
 | ルール | 守っている仕組み |
 |---|---|
-| 評価器を書き換えない | `make freeze` のハッシュ、`.claude/hooks/protect_paths.py`（編集を拒否）、`make verify`、`results.json` の `evaluator` |
+| 評価器を書き換えない | `make freeze` のハッシュ、`.claude/hooks/protect_paths.py`（編集を拒否）、`.claude/hooks/guard_bash.py`（シェルからの書き換えに確認）、`make verify`、`results.json` の `evaluator` |
 | `input/` は読み取り専用 | `.claude/hooks/protect_paths.py`、`.claude/hooks/guard_bash.py` |
-| fold を共有する | `utils/folds.py`（条件が違う作り直しを拒否）、`results.json` の fingerprint、`tools/hill_climb.py`（fold が違う OOF を拒否） |
-| 行を落とさない・NaN を出さない | `utils/cv.py` の検査、`utils/artifacts.py` |
-| 一部 fold の結果を比較に使わない | `results.json` の `comparable`、`tools/collect_results.py`、`tools/submit.py` |
+| fold を共有する | `utils/folds.py`（条件が違う作り直し・書き換えられた表・group を無視した分割を拒否）、`results.json` の fingerprint、`tools/hill_climb.py`（fold が違う OOF を拒否） |
+| 行を落とさない・NaN を出さない | `utils/folds.py`（fold 表より少ない学習データを拒否）、`utils/cv.py` の検査、`utils/artifacts.py` |
+| 一部 fold の結果を比較に使わない | `results.json` の `comparable` と理由、`tools/collect_results.py`、`tools/submit.py` |
+| 土台が違う実験を比べない | `tools/collect_results.py` の系列（指標・評価器のコード・fold 表・正解・学習範囲）、セッション開始時の状態表示 |
 | 指標は1か所 | `utils/cv.py` の既定、`tests/test_metric.py`（手計算との一致） |
-| 提出・アップロードの前に確認 | ツールの dry-run 既定、`.claude/hooks/guard_bash.py`、`.claude/settings.json` の ask |
-| 提出形式の誤りで枠を捨てない | `utils/submission.py`、`tools/submit.py` の事前検査 |
+| 提出・アップロードの前に確認 | ツールの dry-run 既定、`Makefile`（送るのは `-execute` のターゲットだけ）、`.claude/hooks/guard_bash.py`、`.claude/settings.json` の ask |
+| 提出形式の誤りで枠を捨てない | `utils/submission.py`（id は文字列で比較）、`tools/submit.py` の事前検査 |
+| 使った提出枠を記録から落とさない | `tools/submit.py`（受け付けられた時点で台帳に記録）、`tools/check_submission.py` |
+| 学習と推論を一致させる | `kernel/inference.py`（`pipeline.run`・`exp/<番号>.yaml`・共有 fold 表を使う）、`tools/push_kaggle.py` |
 | 落ちたジョブを成功扱いしない | `tools/run_bg.sh` の `EXIT=` 行、セッション開始時の状態表示 |
 | 整形と import 順 | `.claude/hooks/format_python.py`、`make lint`、CI |
 | レビュー観点を揃える | 下の「Code Review Rules」を `/review4` と Codex が共用 |
@@ -103,6 +106,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 - **人間用**: `experiments/exp{NNN}_{実験名}/`（NNN: 3桁数字）
 - **Claude用**: `experiments/exp{A-Z}{NN}_{実験名}/`（アルファベットは方針変更時にインクリメント）
 - 設定だけを変えるときは同じフォルダに `exp/{番号}.yaml` を足す。終わった実験のコードと設定は書き換えない
+- 出力先は `output/experiments/{実験フォルダ}/{番号}`。コマンドラインで上書きした項目と debug は名前に足される（`001_seed=1`、`001_debug`）
 
 ### SESSION_NOTES.md 必須ルール
 - 新しい実験フォルダを作成する際は、必ず `SESSION_NOTES.md` を配置する
@@ -157,7 +161,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 | 振り返ってルールと仕組みを直す | `kaggle-retro` |
 | コードレビュー | `review4` |
 
-よく使うコマンド: `make check`（lint・テスト・評価器の検証）、`make debug EXP=...`、`make train EXP=...`、`make jobs`、`make results`、`make submit FILE=... MSG=...`（事前検査のみ）。
+よく使うコマンド: `make check`（lint・テスト・評価器の検証）、`make debug EXP=...`、`make train EXP=...`、`make jobs`、`make results`、`make submit FILE=... MSG=...`（事前検査のみ）。外へ送るのは、名前の末尾が `-execute` のターゲットだけ（人が確認してから）。
 
 ## Code Review Rules
 
@@ -168,7 +172,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 - **学習と推論の一致**: 前処理、特徴の順序と型、欠損とカテゴリの扱いが学習と推論で同じか。推論側（`kernel/`）に処理を書き写していないか。
 - **テストデータ**: テストの値・統計・行数をコードに埋め込んでいないか。推論時に存在しない列を使っていないか。
 - **スタッキングとアンサンブル**: 2段目が OOF 予測だけで学習しているか。fold が違う予測を混ぜていないか。重みを選んだデータで同じ重みを評価していないか。
-- **評価器**: `competition/metric.py`・`utils/cv.py`・`utils/folds.py`・fold 表への変更が、スコアを良く見せるためのものでないか。変更があれば理由と再凍結の記録があるか。
+- **評価器**: `competition/metric.py`・`utils/cv.py`・`utils/folds.py`・`utils/artifacts.py`・`utils/runner.py`・fold 表への変更が、スコアを良く見せるためのものでないか。変更があれば理由と再凍結の記録があるか。
 - **再現性**: seed が固定されているか。モデルの seed と fold の seed が混ざっていないか。設定・コミット・成果物（`results.json`・`oof.csv`）が保存されるか。
 - **失敗の扱い**: 例外を握りつぶして処理を続けていないか。NaN・空の結果・途中で落ちた実行が成功に見える経路がないか。debug や一部 fold の結果が比較や提出に使われないか。
 - **提出と外部への書き込み**: 提出・アップロードが dry-run 既定になっているか。提出ファイルが sample_submission と突き合わせて検査されるか。秘密情報（トークン、`.env`）がコードやログに出ていないか。

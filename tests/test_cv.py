@@ -167,3 +167,64 @@ def test_custom_metric_requires_a_direction(data):
     y, folds = data
     with pytest.raises(CVError, match="greater_is_better"):
         run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=rmse)
+
+
+def test_missing_target_in_scored_rows_is_an_error_not_a_nan_score():
+    y = np.arange(12, dtype=float)
+    y[5] = np.nan
+    folds = np.arange(12) % 3
+    with pytest.raises(CVError, match="正解に NaN"):
+        run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=rmse, greater_is_better=False)
+
+
+def test_missing_target_in_train_only_rows_is_allowed():
+    y = np.arange(12, dtype=float)
+    y[0] = np.nan  # 検証に使わない行（fold=-1）の正解は採点に使わない
+    folds = np.array([-1] * 4 + [0] * 4 + [1] * 4)
+    res = run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=rmse, greater_is_better=False)
+    assert np.isfinite(res.cv_score)
+
+
+def test_metric_that_cannot_be_computed_stops_the_run(data):
+    y, folds = data
+
+    def nan_on_fold_1(y_true, y_pred):
+        return float("nan") if len(y_true) == 20 and y_true[0] == y[folds == 1][0] else rmse(y_true, y_pred)
+
+    with pytest.raises(CVError, match="fold 1: スコアが nan"):
+        run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=nan_on_fold_1, greater_is_better=False)
+
+    def nan_on_pooled(y_true, y_pred):
+        return float("inf") if len(y_true) == 60 else rmse(y_true, y_pred)
+
+    with pytest.raises(CVError, match="CV スコアが inf"):
+        run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=nan_on_pooled, greater_is_better=False)
+
+
+def test_column_vector_prediction_for_a_flat_target_is_rejected(data):
+    # y が (n,) で予測が (n, 1) だと、引き算が (n, n) に広がって別のスコアになる指標がある
+    y, folds = data
+    with pytest.raises(CVError, match="1次元"):
+        run_cv(y, folds, lambda tr, va, k: np.zeros((len(va), 1)), metric_fn=rmse, greater_is_better=False)
+
+
+def test_each_fold_is_seeded_so_a_single_fold_rerun_matches_the_full_run(data):
+    y, folds = data
+
+    def noisy(train_idx, valid_idx, fold):
+        return np.random.rand(len(valid_idx))  # モデルの乱数の代わり
+
+    full = run_cv(y, folds, noisy, metric_fn=rmse, greater_is_better=False, seed=5)
+    again = run_cv(y, folds, noisy, metric_fn=rmse, greater_is_better=False, seed=5)
+    only_1 = run_cv(y, folds, noisy, metric_fn=rmse, greater_is_better=False, seed=5, use_folds=[1])
+    other = run_cv(y, folds, noisy, metric_fn=rmse, greater_is_better=False, seed=6)
+    np.testing.assert_array_equal(full.oof, again.oof)
+    np.testing.assert_array_equal(full.oof[folds == 1], only_1.oof[folds == 1])
+    assert not np.array_equal(full.oof, other.oof)
+    assert not np.array_equal(full.oof[folds == 0], full.oof[folds == 1])  # fold ごとに違う乱数
+
+
+def test_training_scope_is_recorded(data):
+    y, folds = data
+    res = run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=rmse, greater_is_better=False)
+    assert res.train_on == "rest" and res.to_dict()["train_on"] == "rest"
