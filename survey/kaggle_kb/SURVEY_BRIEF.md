@@ -18,21 +18,25 @@ One file per assigned competition: `survey/kaggle_kb/competitions/<slug>.json`, 
 These steps were measured in this environment. Bash network commands (`curl`, `wget`, `git clone`) are denied here, so do not try them. Use `WebFetch` and `WebSearch` (load them with ToolSearch if they are deferred).
 
 1. **Kaggle pages render with JavaScript, so fetch them through the reader proxy.** `WebFetch` on `https://r.jina.ai/<full kaggle URL>` returns the page text. A plain `WebFetch` on a kaggle.com URL returns only the title.
-2. **Leaderboard first.** Fetch `https://r.jina.ai/https://www.kaggle.com/competitions/<slug>/leaderboard` and ask for the top 50 rows with rank, team, score, the write-up URL attached to each row, the medal shown, and the total number of teams. This gives you the ranks, the medal zones, and most write-up links.
-3. **More links.** The row for your competition in `survey/kaggle_kb/queue/index.jsonl` (if present) lists `solution_ranks`, the ranks that have a known write-up. To get those URLs, fetch `https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml` with `offset` set to the row's `yml_offset` and ask for the full entry of your competition. A `WebSearch` for `<competition title> kaggle Nth place solution` finds the rest, including GitHub repositories, papers, and blog posts.
+2. **Leaderboard first.** Fetch `https://r.jina.ai/https://www.kaggle.com/competitions/<slug>/leaderboard` and ask for the top 50 rows with rank, team, score, the write-up URL attached to each row, and the medal shown. Expect gaps: the extract stops near rank 49, drops some rows without saying so (often the rows that carry write-up links), and usually gives no team total. Fetch `https://r.jina.ai/https://www.kaggle.com/competitions/<slug>/overview` for the metric and the team count.
+3. **More links.** Use all three, because each misses some write-ups:
+   - The row for your competition in `survey/kaggle_kb/queue/index.jsonl` lists `solution_ranks`, the ranks that have a known write-up. To get those URLs, fetch `https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml` with `offset` set to the row's `yml_offset` and ask for the full entry of your competition.
+   - The discussion list: `https://r.jina.ai/https://www.kaggle.com/competitions/<slug>/discussion?sort=published`. Ask for every thread title with its URL.
+   - `WebSearch`: `<competition title> kaggle Nth place solution` for the top, and `"<competition title>" kaggle solution "silver medal" OR "bronze medal" OR "top N%"` for the contrast. Search also for third-party recaps (blog posts, slide decks, Zenn or Qiita articles). They are often the best source for public ranks, shake-up, and what the field did.
 4. **Read each write-up through the proxy.** `WebFetch` answers your prompt with a small model and will not return the page verbatim, so ask for extraction. A prompt that works:
 
-   > Extract from this Kaggle solution write-up, in detail and keeping every number: (1) team name and final rank; (2) the pipeline: data used including external data, validation scheme, models and backbones, losses, training recipe, augmentation, pseudo labeling or distillation, ensembling, post-processing, inference tricks; (3) every statement about what gave the largest improvement, with CV, public, and private scores and any ablation table; (4) everything listed as not working; (5) any statement about what other teams or public notebooks did, about shake-up, or about trusting CV versus the leaderboard; (6) links to code, papers, or other write-ups; (7) five short verbatim quotes, each under 120 characters, that state the key ideas.
+   > Extract from this Kaggle solution write-up, in detail and keeping every number: (0) the final URL of this page; (1) team name and final rank; (2) the pipeline: data used including external data, validation scheme, models and backbones, losses, training recipe, augmentation, pseudo labeling or distillation, ensembling, post-processing, inference tricks; (3) every statement about what gave the largest improvement, with CV, public, and private scores and any ablation table; (4) everything listed as not working; (5) any statement about what other teams or public notebooks did, about shake-up, or about trusting CV versus the leaderboard; (6) links to code, papers, or other write-ups; (7) five short verbatim quotes, each under 120 characters, that state the key ideas.
 
-   The small model limits each quote to about 125 characters. A page longer than 100,000 characters needs a second call with `offset`.
-5. **Other sources.** Fetch GitHub READMEs through `https://raw.githubusercontent.com/<owner>/<repo>/<branch>/README.md`, and papers and blogs directly.
+   For optimization and simulation competitions, also ask for the per-instance or per-opponent score table. The small model limits each quote to about 125 characters and may alter punctuation, so keep quotes short. A page longer than 100,000 characters needs a second call with `offset`.
+   Old URLs of the form `/c/<slug>/discussion/<id>` and `/competitions/<slug>/discussion/<id>` work through the proxy and redirect to `/competitions/<slug>/writeups/<name>`. Record the final URL that the page reports, so that the same page is not listed twice.
+5. **Other sources.** For a GitHub repository, fetch the `https://github.com/<owner>/<repo>` page, which shows the README. Guessed raw README paths often return 404. Fetch papers and blogs directly.
 6. **When the proxy fails** (rate limit, timeout, empty body): wait 30 to 60 seconds (`sleep` in Bash) and retry, up to three times. Then fall back to `WebSearch` restricted to `kaggle.com` with the team name and distinctive words from the title, and record that source with `"access": "search_summary"`.
 
 ## Which sources to read
 
 - **Top.** Ranks 1, 2, and 3 where write-ups exist, plus two or three more from the top 10 whose approach differs.
 - **Contrast.** At least two write-ups from clearly lower ranks (silver or bronze zone, or below the medals) where they exist. Posts titled "what I missed" or "lessons learned" count. Also establish the public baseline: what the popular public notebooks did, or what the top teams say the default approach was.
-- **Budget.** About 8 to 12 fetches per competition. Stop when new write-ups repeat what you have.
+- **Budget.** About 12 to 16 fetches per competition, link finding included. Stop when new write-ups repeat what you have.
 - If a competition has no accessible write-up at all, write the record from what search summaries and third-party sources give you, label the evidence honestly, and say so in `survey.limitations`. If nothing can be established, report the slug as `BLOCKED` and write no file.
 
 ## Fields
@@ -43,21 +47,21 @@ Competition level:
 |---|---|
 | `slug`, `title`, `url`, `year`, `kind` | Identity. `year` is the year the competition ended. `url` is `https://www.kaggle.com/competitions/<slug>`. |
 | `domains`, `task_types`, `traits` | Facets from `taxonomy.json`. Agents use these to find competitions that resemble a new one, so be complete with `traits`. |
-| `metric`, `n_teams` | The metric as the competition names it, and the number of teams. |
+| `metric`, `n_teams` | The metric as the competition names it, and the number of teams. The overview or leaderboard page wins over the index row when they disagree. For competitions scored on live data after the deadline, use the number of teams on the final leaderboard. |
 | `summary` | What the task was and what made it hard, in two or three sentences. |
 | `baseline` | What the common approach was (public notebooks, host baseline) and roughly where it placed. |
 | `what_separated_top` | The headline answer in one to three sentences: what the top teams did that the field did not. |
 | `leaderboard_note` | Optional. Scores at rank 1, the gold cutoff, and the bronze cutoff. Shake-up between public and private if known. |
 | `sources` | Competition-level sources: the leaderboard, overview threads, third-party summaries. |
-| `survey` | `date` (from `date +%F`), `model` (your model name), `sources_fetched` (count of sources with `access: fetched`), `limitations` (what you could not read or establish). |
+| `survey` | `date` (from `date +%F` when you write the record), `model` (your model name), `sources_fetched` (count of sources with `access: fetched`), `limitations` (what you could not read or establish). |
 
 Each entry of `solutions` is one team's solution that you read, top and contrast alike:
 
 | field | meaning |
 |---|---|
-| `id` | `<slug>/r<rank>`. Merge several posts by one team into one solution with several `sources`. Use `<slug>/u1`, `u2` with `"rank": null` when the rank is unknown. |
-| `rank`, `team`, `medal`, `score` | From the leaderboard. `medal` is `unknown` when the leaderboard shows none. `score` is optional text. |
-| `sources` | Each with `url`, `kind`, and `access`: `fetched` if you read the page text this session, `search_summary` if you only saw a search summary, `not_accessed` if you only know the URL. |
+| `id` | `<slug>/r<rank>`. Merge several posts by one team into one solution with several `sources`. Use `<slug>/u1`, `u2` with `"rank": null` when the final rank is unknown, for example for a post written before the final leaderboard. |
+| `rank`, `team`, `medal`, `score` | From the final leaderboard. The leaderboard rank wins over a rank in a write-up title, which can predate disqualifications. When the leaderboard extract does not show the medal, derive it from the rank and team count with Kaggle's medal rule for competitions that award medals, and otherwise use `unknown`. `score` is optional text. |
+| `sources` | Each with `url`, `kind`, and `access`: `fetched` if you read the page text this session, `search_summary` if you only saw a search summary, `not_accessed` if you only know the URL. A team member's comments in another thread count as a source of kind `kaggle_discussion`. |
 | `summary` | The solution in two to four sentences. |
 | `key_points` | Three to seven points, most important first, with numbers where the source gives them. |
 | `what_didnt_work` | Negative results the team reports. These are as valuable as the positives. |
@@ -72,7 +76,7 @@ Each entry of `insights` is one difference between the top and the field. Write 
 | `category`, `gap_type` | From `taxonomy.json`. `gap_type` says how the gap arose: a new idea, better execution of a known idea, sounder validation, and so on. |
 | `winners_did` | What the top teams did, naming the ranks. |
 | `field_did` | What the others did instead. This is the half that makes the record useful, so do not leave it generic. |
-| `contrast_basis` | How you know what the field did. Use `inferred` when it is your judgment. Do not present a guess as a sourced fact. |
+| `contrast_basis` | How you know what the field did. `lower_rank_writeup` needs a team at least one medal tier lower, or a team that names the idea as its own miss. A difference between two gold teams is not a gap against the field. With `ablation`, `field_did` describes the configuration without the idea and says whether any source shows the field used it. Use `inferred` when it is your judgment. Do not present a guess as a sourced fact. |
 | `why_it_mattered` | The mechanism: why this choice moved the score in this competition. |
 | `impact` | Numbers from the source, for example `CV 0.812 to 0.826` or `+0.004 private`. Use `null` when the source gives none. Never invent a number. |
 | `transfer` | When a future competitor should try this, as a condition and an action: "When the test set comes from a different recording device, do X". |
