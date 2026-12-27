@@ -440,3 +440,12 @@ def test_example_record_in_the_survey_brief_is_valid(root, kb):
     write_json(root / "competitions" / f"{example['slug']}.json", example)
     code, out = kb("validate")
     assert code == 0, out
+
+
+def test_example_pattern_in_the_pattern_brief_is_valid(root, kb):
+    brief = (REAL_ROOT / "PATTERN_BRIEF.md").read_text()
+    example = json.loads(brief.split("```json\n")[1].split("\n```")[0])
+    example["supporting_insights"] = []
+    write_json(root / "patterns" / f"{example['id']}.json", example)
+    code, out = kb("validate")
+    assert code == 0, out
