@@ -1,43 +1,146 @@
-import datetime
+"""提出の採点状況を確認し、提出台帳（docs/submissions.csv）にスコアを書き戻す。
+
+設計ドキュメント: docs/agentic_kaggle.md（「提出の手順」）
+関連: tools/submit.py（台帳に pending で記録する）, tools/collect_results.py（CV と LB を並べる）,
+      tests/test_check_submission.py
+
+使い方（リポジトリのルートで）:
+  python -m tools.check_submission                 # 最新の提出を表示し、台帳を更新
+  python -m tools.check_submission --watch         # 採点が終わるまで待つ
+  python -m tools.check_submission titanic         # コンペを指定
+
+以前の版は Python API のオブジェクト属性（publicScore など）を直接読んでいたが、
+SDK の更新で属性名と状態の型が変わったため、CLI の JSON 出力を読む形に書き直した。
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
 import time
-from datetime import timezone
+from datetime import UTC, datetime
+from pathlib import Path
 
 import click
-from kaggle.api.kaggle_api_extended import KaggleApi
+
+from tools import _kaggle as K
+from tools.submit import LEDGER_FILE, read_ledger, write_ledger
+from utils import competition as C
+
+
+def normalize_submission(record: dict) -> dict:
+    """CLI/API の1件分を、表記の揺れを吸収した dict にする。"""
+    return {
+        "ref": str(K.pick(record, "ref", "id", default="")),
+        "file": str(K.pick(record, "fileName", "file_name", default="")),
+        "date": str(K.pick(record, "date", "submittedAt", "submitted_at", default="")),
+        "description": str(K.pick(record, "description", "message", default="")),
+        "status": K.normalize_status(K.pick(record, "status", default="")),
+        "public": K.to_float(K.pick(record, "publicScore", "public_score")),
+        "private": K.to_float(K.pick(record, "privateScore", "private_score")),
+    }
+
+
+def fetch_submissions(slug: str) -> list[dict]:
+    out = K.run_kaggle(["competitions", "submissions", slug, "--format", "json"], timeout=120)
+    if out.returncode != 0:
+        raise K.KaggleCliError(f"提出一覧を取得できません: {out.stderr.strip() or out.stdout.strip()}")
+    if "No submissions found" in out.stdout:
+        return []
+    payload = K.parse_json_output(out.stdout)
+    if isinstance(payload, dict):
+        payload = payload.get("submissions", [])
+    return [normalize_submission(item) for item in payload if isinstance(item, dict)]
+
+
+def _parse_time(text: str) -> datetime | None:
+    try:
+        stamp = datetime.fromisoformat(str(text).replace("Z", "+00:00").replace(" ", "T"))
+    except ValueError:
+        return None
+    return stamp if stamp.tzinfo else stamp.replace(tzinfo=UTC)
+
+
+def update_ledger_rows(rows: list[dict], submissions: list[dict], competition: str) -> int:
+    """台帳の行に状態とスコアを書き戻す。更新した行数を返す。
+
+    ref が一致する提出を優先し、ref が空の行は「メッセージが同じで時刻が最も近い」提出に対応づける。
+    """
+    by_ref = {s["ref"]: s for s in submissions if s["ref"]}
+    claimed = {r["ref"] for r in rows if r.get("ref")}
+    updated = 0
+    for row in rows:
+        if row.get("competition") != competition:
+            continue
+        match = by_ref.get(row.get("ref", ""))
+        if match is None and not row.get("ref"):
+            same = [s for s in submissions if s["description"] == row.get("message") and s["ref"] not in claimed]
+            row_time = _parse_time(row.get("submitted_at", ""))
+            if same and row_time is not None:
+                same.sort(key=lambda s: abs(((_parse_time(s["date"]) or row_time) - row_time).total_seconds()))
+            if same:
+                match = same[0]
+                claimed.add(match["ref"])
+        if match is None:
+            continue
+        new = {
+            "ref": match["ref"],
+            "status": match["status"],
+            "public_lb": "" if match["public"] is None else repr(match["public"]),
+            "private_lb": "" if match["private"] is None else repr(match["private"]),
+        }
+        if any(str(row.get(key, "")) != value for key, value in new.items()):
+            row.update(new)
+            updated += 1
+    return updated
+
+
+def _show(submissions: list[dict], limit: int) -> None:
+    for sub in submissions[:limit]:
+        score = "-" if sub["public"] is None else f"{sub['public']:.5f}"
+        click.echo(f"{sub['date'][:19]:19}  {sub['status']:8}  LB {score:>9}  {sub['description'][:70]}")
 
 
 @click.command()
-@click.argument("competition")
-@click.option("--interval", "-i", default=60, help="Polling interval in seconds")
-def main(competition: str, interval: int) -> None:
-    """Check the status of the latest submission for a Kaggle competition.
+@click.argument("competition", required=False)
+@click.option("--watch", is_flag=True, help="最新の提出の採点が終わるまで待つ")
+@click.option("--interval", "-i", default=60, show_default=True, help="--watch の確認間隔（秒）")
+@click.option("--limit", default=5, show_default=True, help="表示する件数")
+@click.option("--no-update", is_flag=True, help="台帳を更新しない")
+def main(competition: str | None, watch: bool, interval: int, limit: int, no_update: bool) -> None:
+    root: Path = C.project_root()
+    slug = competition or C.load_competition(root).get("slug") or ""
+    if not slug:
+        click.echo("エラー: コンペの slug を引数か competition/competition.toml で指定してください", err=True)
+        sys.exit(2)
 
-    COMPETITION: The Kaggle competition name (e.g., 'titanic')
-    """
-    api = KaggleApi()
-    api.authenticate()
+    started = time.time()
+    while True:
+        try:
+            submissions = fetch_submissions(slug)
+        except (K.KaggleCliError, subprocess.SubprocessError, OSError) as exc:
+            click.echo(f"エラー: {exc}", err=True)
+            sys.exit(1)
+        if not submissions:
+            click.echo("提出がまだありません")
+            return
+        if not watch or submissions[0]["status"] != "pending":
+            break
+        click.echo(f"採点中… {int((time.time() - started) / 60)} 分経過")
+        time.sleep(max(interval, 5))
 
-    result_ = api.competition_submissions(competition)[0]
-    latest_ref = str(result_)  # 最新のサブミット番号
-    print(result_.url)
-    submit_time = result_.date
-
-    status = ""
-
-    while status != "complete":
-        list_of_submission = api.competition_submissions(competition)
-        for result in list_of_submission:
-            if str(result.ref) == latest_ref:
-                break
-        status = result.status
-
-        now = datetime.datetime.now(timezone.utc).replace(tzinfo=None)
-        elapsed_time = int((now - submit_time).seconds / 60) + 1
-        if status == "complete":
-            print("\r", f"run-time: {elapsed_time} min, LB: {result.publicScore}")
-        else:
-            print("\r", f"elapsed time: {elapsed_time} min", end="")
-            time.sleep(interval)
+    _show(submissions, limit)
+    if no_update:
+        return
+    ledger = root / LEDGER_FILE
+    rows = read_ledger(ledger)
+    changed = update_ledger_rows(rows, submissions, slug)
+    if changed:
+        write_ledger(ledger, rows)
+        click.echo(f"台帳を {changed} 行更新しました。`make results` で docs/experiments.md に反映できます")
+    untracked = len({s["ref"] for s in submissions} - {r["ref"] for r in rows})
+    if untracked:
+        click.echo(f"注意: 台帳に無い提出が {untracked} 件あります（tools/submit.py を通さずに提出したもの）")
 
 
 if __name__ == "__main__":

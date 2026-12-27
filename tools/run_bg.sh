@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# 長時間ジョブをバックグラウンドで実行し、ログと終了コードを必ず残す。
+#
+# 設計ドキュメント: docs/agentic_kaggle.md（「長時間ジョブ」）
+# 関連: .claude/skills/kaggle-long-job/SKILL.md, .claude/hooks/session_context.py
+#
+# 使い方（リポジトリのルートで）:
+#   tools/run_bg.sh start <name> -- <command...>   開始してすぐ戻る
+#   tools/run_bg.sh status                          一覧: running / done / failed(N) / died
+#   tools/run_bg.sh tail <name> [行数]              ログの末尾
+#   tools/run_bg.sh wait <name> [秒]                終了まで待ち、ジョブの終了コードで戻る
+#   tools/run_bg.sh stop <name>                     このスクリプトで始めたジョブを止める
+#
+# ログの最終行に `EXIT=<終了コード>` が付く。これが無いのにプロセスが居なければ
+# 「途中で死んだ（OOM など）」であり、成功ではない。ログに数字が出ていても成功扱いにしない。
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+RUN_DIR="${RUN_BG_DIR:-$ROOT/logs/runs}"
+mkdir -p "$RUN_DIR"
+
+die() {
+  echo "エラー: $*" >&2
+  exit 2
+}
+
+check_name() {
+  [[ "${1:-}" =~ ^[A-Za-z0-9._-]+$ ]] || die "ジョブ名は英数字と . _ - だけにしてください: '${1:-}'"
+}
+
+# 同じ名前で一番新しいジョブのパス（拡張子なし）。無ければ空文字
+latest() {
+  local newest=""
+  local f
+  for f in "$RUN_DIR"/*_"$1".cmd; do
+    [[ -e "$f" ]] || continue
+    if [[ -z "$newest" || "$f" -nt "$newest" ]]; then newest="$f"; fi
+  done
+  echo "${newest%.cmd}"
+}
+
+state_of() {
+  local base="$1"
+  if [[ -f "$base.exit" ]]; then
+    local code
+    code="$(cat "$base.exit")"
+    if [[ "$code" == "0" ]]; then echo "done"; else echo "failed($code)"; fi
+  elif [[ -f "$base.pid" ]] && kill -0 "$(cat "$base.pid")" 2>/dev/null; then
+    echo "running"
+  else
+    echo "died"
+  fi
+}
+
+cmd_start() {
+  local name="${1:-}"
+  check_name "$name"
+  shift
+  if [[ "${1:-}" == "--" ]]; then shift; fi
+  [[ $# -gt 0 ]] || die "実行するコマンドがありません（tools/run_bg.sh start <name> -- <command...>）"
+
+  local prev
+  prev="$(latest "$name")"
+  if [[ -n "$prev" && "$(state_of "$prev")" == "running" ]]; then
+    die "同じ名前のジョブが実行中です: $name（別名にするか、stop してから始めてください）"
+  fi
+
+  local base
+  base="$RUN_DIR/$(date +%Y%m%d-%H%M%S)_$name"
+  printf '%q ' "$@" >"$base.cmd"
+  echo >>"$base.cmd"
+  {
+    echo "# started: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "# cwd: $PWD"
+    echo "# command: $(cat "$base.cmd")"
+  } >"$base.log"
+
+  local launcher=(nohup)
+  if command -v setsid >/dev/null 2>&1; then launcher=(setsid nohup); fi
+
+  # 包みのシェルが自分の PID を書き、コマンドの終了コードをログと .exit に必ず残す
+  RUN_BG_BASE="$base" "${launcher[@]}" bash -c '
+    echo $$ >"$RUN_BG_BASE.pid"
+    "$@"
+    code=$?
+    echo "EXIT=$code" >>"$RUN_BG_BASE.log"
+    echo "$code" >"$RUN_BG_BASE.exit"
+  ' run_bg "$@" >>"$base.log" 2>&1 </dev/null &
+  disown 2>/dev/null || true
+
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    [[ -f "$base.pid" ]] && break
+    sleep 0.2
+  done
+  echo "started: $name (pid $(cat "$base.pid" 2>/dev/null || echo '?'))"
+  echo "log: ${base#"$ROOT"/}.log"
+  echo "確認: tools/run_bg.sh status / tools/run_bg.sh tail $name"
+}
+
+cmd_status() {
+  local found=0
+  local f
+  for f in "$RUN_DIR"/*.cmd; do
+    [[ -e "$f" ]] || continue
+    found=1
+    local base="${f%.cmd}"
+    printf '%-12s %s\n' "$(state_of "$base")" "$(basename "$base")"
+  done
+  if [[ "$found" == "0" ]]; then echo "ジョブはありません"; fi
+}
+
+need_job() {
+  check_name "${1:-}"
+  local base
+  base="$(latest "$1")"
+  [[ -n "$base" ]] || die "ジョブが見つかりません: $1"
+  echo "$base"
+}
+
+cmd_tail() {
+  local base
+  base="$(need_job "${1:-}")"
+  echo "[$(state_of "$base")] $(basename "$base")"
+  tail -n "${2:-40}" "$base.log"
+}
+
+cmd_wait() {
+  local base
+  base="$(need_job "${1:-}")"
+  local timeout="${2:-0}"
+  local waited=0
+  while [[ "$(state_of "$base")" == "running" ]]; do
+    if [[ "$timeout" != "0" && "$waited" -ge "$timeout" ]]; then
+      echo "まだ実行中です（${waited} 秒待ちました）: $(basename "$base")"
+      exit 124
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+  local state
+  state="$(state_of "$base")"
+  echo "[$state] $(basename "$base")"
+  tail -n 15 "$base.log"
+  case "$state" in
+    done) exit 0 ;;
+    died) exit 137 ;;
+    *) exit "$(cat "$base.exit")" ;;
+  esac
+}
+
+cmd_stop() {
+  local base
+  base="$(need_job "${1:-}")"
+  if [[ "$(state_of "$base")" != "running" ]]; then
+    echo "実行中ではありません: $(basename "$base") [$(state_of "$base")]"
+    return 0
+  fi
+  local pid
+  pid="$(cat "$base.pid")"
+  local pgid
+  pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+  if [[ -n "$pgid" && "$pgid" == "$pid" ]]; then
+    kill -TERM -- "-$pid" 2>/dev/null || true # setsid で分けた自分のプロセスグループごと止める
+  else
+    pkill -TERM -P "$pid" 2>/dev/null || true
+    kill -TERM "$pid" 2>/dev/null || true
+  fi
+  echo "停止を要求しました: $(basename "$base") (pid $pid)"
+}
+
+case "${1:-}" in
+  start)
+    shift
+    cmd_start "$@"
+    ;;
+  status) cmd_status ;;
+  tail)
+    shift
+    cmd_tail "$@"
+    ;;
+  wait)
+    shift
+    cmd_wait "$@"
+    ;;
+  stop)
+    shift
+    cmd_stop "$@"
+    ;;
+  *)
+    sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac

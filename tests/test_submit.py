@@ -1,0 +1,204 @@
+import json
+from datetime import UTC, datetime
+
+import pandas as pd
+import pytest
+from click.testing import CliRunner
+
+from tools import submit as T
+from utils import competition as C
+
+NOW = datetime(2027, 1, 10, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def project(tmp_path):
+    """sample_submission と、検査を通る提出ファイル・results.json を持つ仮のプロジェクト。"""
+    data = tmp_path / "input" / "demo"
+    data.mkdir(parents=True)
+    pd.DataFrame({"id": [1, 2, 3], "target": [0.0, 0.0, 0.0]}).to_csv(data / "sample_submission.csv", index=False)
+    run = tmp_path / "output" / "experiments" / "exp001_x" / "000"
+    run.mkdir(parents=True)
+    pd.DataFrame({"id": [1, 2, 3], "target": [0.1, 0.2, 0.3]}).to_csv(run / "submission.csv", index=False)
+    results = {
+        "exp_name": "exp001_x/000",
+        "cv": {"score": 0.4321},
+        "comparable": True,
+        "evaluator": {"status": "frozen", "generation": 1},
+        "git": {"dirty": False},
+    }
+    (run / "results.json").write_text(json.dumps(results))
+    comp = C.load_competition(tmp_path)
+    comp["slug"] = "demo"
+    comp["submission"]["sample_submission"] = "input/demo/sample_submission.csv"
+    comp["submission"]["daily_limit"] = 2
+    return tmp_path, run, comp
+
+
+def check(project, **kwargs):
+    root, run, comp = project
+    args = {"root": root, "message": "baseline", "ledger_rows": [], "now": NOW, **kwargs}
+    return T.preflight(args.pop("file", run / "submission.csv"), comp, **args)
+
+
+def test_clean_submission_passes_and_reports_experiment_and_cv(project):
+    errors, warnings, info = check(project)
+    assert errors == [] and warnings == []
+    assert (info["exp"], info["run"], info["cv"]) == ("exp001_x", "000", 0.4321)
+    assert info["remaining"] == 2 and info["remaining_source"] == "台帳"
+
+
+def test_format_problems_block_the_submission(project):
+    _, run, _ = project
+    pd.DataFrame({"id": [1, 2], "target": [0.1, 0.2]}).to_csv(run / "submission.csv", index=False)
+    errors, _, _ = check(project)
+    assert any("形式" in e and "行数" in e for e in errors)
+
+
+def test_partial_runs_are_blocked_unless_explicitly_allowed(project):
+    _, run, _ = project
+    record = json.loads((run / "results.json").read_text()) | {"comparable": False}
+    (run / "results.json").write_text(json.dumps(record))
+    assert any("全 fold" in e for e in check(project)[0])
+    assert check(project, allow_partial=True)[0] == []
+
+
+def test_daily_limit_is_counted_per_utc_day_and_competition(project):
+    rows = [
+        {"competition": "demo", "submitted_at": "2027-01-10T01:00:00+00:00"},
+        {"competition": "demo", "submitted_at": "2027-01-10T02:00:00+00:00"},
+        {"competition": "demo", "submitted_at": "2027-01-09T23:00:00+00:00"},
+        {"competition": "other", "submitted_at": "2027-01-10T03:00:00+00:00"},
+    ]
+    assert T.submissions_today(rows, "demo", NOW) == 2
+    errors, _, info = check(project, ledger_rows=rows)
+    assert info["used_today"] == 2 and any("提出枠" in e for e in errors)
+
+
+def test_kaggle_reported_allowance_wins_over_the_ledger(project):
+    errors, warnings, info = check(project, remaining=1)
+    assert errors == [] and info["remaining_source"] == "kaggle"
+    assert any("最後の1回" in w for w in warnings)
+    assert any("提出枠" in e for e in check(project, remaining=0)[0])
+
+
+def test_missing_pieces_are_errors(project):
+    root, run, comp = project
+    assert any("提出ファイルがありません" in e for e in check(project, file=run / "nope.csv")[0])
+    assert any("メッセージ" in e for e in check(project, message="  ")[0])
+    comp["slug"] = ""
+    assert any("slug" in e for e in check(project)[0])
+
+
+def test_sample_must_be_configured_unless_validation_is_skipped(project):
+    _, _, comp = project
+    comp["submission"]["sample_submission"] = ""
+    assert any("sample_submission が未設定" in e for e in check(project)[0])
+    errors, warnings, _ = check(project, skip_validation=True)
+    assert errors == [] and any("省略" in w for w in warnings)
+
+
+def test_evaluator_and_git_state_become_warnings(project):
+    _, run, _ = project
+    record = json.loads((run / "results.json").read_text())
+    record |= {"evaluator": {"status": "changed"}, "git": {"dirty": True}}
+    (run / "results.json").write_text(json.dumps(record))
+    errors, warnings, _ = check(project)
+    assert errors == []
+    assert any("書き換え" in w for w in warnings) and any("未コミット" in w for w in warnings)
+
+
+def test_deadline_is_checked(project):
+    _, _, comp = project
+    comp["schedule"]["final_submission_deadline"] = "2027-01-11"
+    assert any("締切まで 1 日" in w for w in check(project)[1])
+    comp["schedule"]["final_submission_deadline"] = "2027-01-09"
+    assert any("締切を過ぎて" in e for e in check(project)[0])
+
+
+def test_kernel_submission_skips_local_file_checks(project):
+    errors, _, info = check(project, file=project[0] / "submission.csv", kernel="nawta/infer")
+    assert errors == [] and info["kernel"] == "nawta/infer"
+
+
+def test_command_and_message_are_built_as_documented(project):
+    assert T.compose_message("lr 下げた", {"exp": "exp001_x", "run": "000", "cv": 0.4321}) == (
+        "exp001_x/000 cv=0.43210 | lr 下げた"
+    )
+    assert T.compose_message("手動", {"exp": "", "run": "", "cv": ""}) == "手動"
+    assert T.build_command("demo", "sub.csv", "m") == ["competitions", "submit", "demo", "-f", "sub.csv", "-m", "m"]
+    assert T.build_command("demo", "submission.csv", "m", kernel="u/k", kernel_version=3, wait=0)[-5:] == [
+        "-k",
+        "u/k",
+        "-v",
+        "3",
+        "--wait",
+    ]
+    assert T.build_command("demo", "s.csv", "m", wait=600)[-2:] == ["--wait", "600"]
+    assert T.parse_submission_ref("Successfully submitted\nSubmission ref: 12345678\n") == "12345678"
+    assert T.parse_submission_ref("no ref here") == ""
+
+
+def test_limits_json_is_read_in_either_key_style():
+    assert T.parse_limits({"numToday": 2, "numAllowedNow": 3}) == 3
+    assert T.parse_limits({"num_today": 2, "num_allowed_now": 0}) == 0
+    assert T.parse_limits({"unexpected": 1}) is None
+
+
+def test_ledger_roundtrip(tmp_path):
+    path = tmp_path / "docs" / "submissions.csv"
+    T.append_ledger(path, {"submitted_at": "2027-01-10T00:00:00+00:00", "competition": "demo", "message": "a,b"})
+    T.append_ledger(path, {"submitted_at": "2027-01-10T01:00:00+00:00", "competition": "demo", "ref": "9"})
+    rows = T.read_ledger(path)
+    assert [r["message"] for r in rows] == ["a,b", ""] and rows[1]["ref"] == "9"
+    assert list(rows[0]) == T.LEDGER_COLUMNS
+
+
+def test_cli_dry_run_sends_nothing_and_writes_no_ledger(project, monkeypatch):
+    root, run, comp = project
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: None)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("dry-run で kaggle CLI を呼んではいけない")
+
+    monkeypatch.setattr(T, "_run_streaming", forbidden)
+    result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline"])
+    assert result.exit_code == 0, result.output
+    assert "dry-run" in result.output and "exp001_x/000 cv=0.43210 | baseline" in result.output
+    assert not (root / T.LEDGER_FILE).exists()
+
+
+def test_cli_execute_records_the_submission(project, monkeypatch):
+    root, run, comp = project
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
+    calls = []
+    monkeypatch.setattr(T, "_run_streaming", lambda args: (calls.append(args), (0, "Submission ref: 777\n"))[1])
+    result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute"])
+    assert result.exit_code == 0, result.output
+    assert calls and calls[0][:3] == ["competitions", "submit", "demo"]
+    row = T.read_ledger(root / T.LEDGER_FILE)[0]
+    assert (row["exp"], row["run"], row["ref"], row["status"]) == ("exp001_x", "000", "777", "pending")
+
+
+def test_cli_refuses_to_execute_when_preflight_fails(project, monkeypatch):
+    root, run, comp = project
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 0)
+    monkeypatch.setattr(T, "_run_streaming", lambda args: pytest.fail("提出してはいけない"))
+    result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute"])
+    assert result.exit_code == 2 and not (root / T.LEDGER_FILE).exists()
+
+
+def test_failed_upload_is_not_recorded(project, monkeypatch):
+    root, run, comp = project
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
+    monkeypatch.setattr(T, "_run_streaming", lambda args: (1, "403 Forbidden"))
+    result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute"])
+    assert result.exit_code == 1 and not (root / T.LEDGER_FILE).exists()

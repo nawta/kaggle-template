@@ -1,0 +1,352 @@
+"""提出の事前検査と実行。既定は dry-run（何も送らない）。
+
+設計ドキュメント: docs/agentic_kaggle.md（「提出の手順」）
+関連: utils/submission.py（形式検査）, utils/competition.py（コンペ情報）,
+      tools/check_submission.py（スコアの取得と台帳の更新）, tests/test_submit.py
+
+使い方（リポジトリのルートで）:
+  # 1. 事前検査だけ（既定）。形式・残り提出枠・CV の出どころを確認する
+  python -m tools.submit output/experiments/exp001_x/000/submission.csv -m "baseline"
+  # 2. 人間が内容を確認してから、実際に提出する
+  python -m tools.submit output/experiments/exp001_x/000/submission.csv -m "baseline" --execute
+  # コードコンペ（ノートブックの出力を提出）
+  python -m tools.submit submission.csv -m "v3" --kernel nawta/my-inference --kernel-version 3 --execute
+
+提出枠は1日数回しかなく、取り消せない。エージェントは dry-run までを行い、
+`--execute` は人間の承認を得てから実行する（.claude/settings.json の ask ルールでも確認が入る）。
+
+終了コード: 0 正常 / 1 提出に失敗 / 2 事前検査で不合格
+"""
+
+from __future__ import annotations
+
+import csv
+import re
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+import click
+
+from tools import _kaggle as K
+from utils import competition as C
+from utils import submission as S
+
+LEDGER_FILE = "docs/submissions.csv"
+LEDGER_COLUMNS = [
+    "submitted_at",
+    "competition",
+    "exp",
+    "run",
+    "file",
+    "message",
+    "cv",
+    "public_lb",
+    "private_lb",
+    "status",
+    "ref",
+    "kernel",
+    "note",
+]
+
+
+# ---- 提出台帳 -----------------------------------------------------------------
+
+
+def read_ledger(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    with path.open(newline="", encoding="utf-8") as handle:
+        return [{col: row.get(col, "") or "" for col in LEDGER_COLUMNS} for row in csv.DictReader(handle)]
+
+
+def write_ledger(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=LEDGER_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({col: row.get(col, "") for col in LEDGER_COLUMNS})
+
+
+def append_ledger(path: Path, row: dict) -> None:
+    write_ledger(path, [*read_ledger(path), row])
+
+
+def submissions_today(rows: list[dict], competition: str, now: datetime | None = None) -> int:
+    """台帳から数えた今日（UTC）の提出数。Kaggle の提出枠は UTC 0時にリセットされる。"""
+    today = (now or datetime.now(UTC)).astimezone(UTC).date().isoformat()
+    return sum(1 for r in rows if r["competition"] == competition and r["submitted_at"][:10] == today)
+
+
+# ---- 事前検査 -----------------------------------------------------------------
+
+
+def find_results(file: Path) -> dict | None:
+    """提出ファイルと同じフォルダの results.json を読む（無ければ None）。"""
+    from utils.artifacts import RESULTS_FILE, load_results
+
+    path = file.parent / RESULTS_FILE
+    return load_results(path) if path.exists() else None
+
+
+def parse_limits(payload: dict) -> int | None:
+    """`kaggle competitions submission-limits --json` の出力から残り提出数を取り出す。"""
+    value = K.pick(payload, "numAllowedNow", "num_allowed_now", "remaining")
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def remaining_from_kaggle(slug: str) -> int | None:
+    """Kaggle に問い合わせた残り提出数。問い合わせできなければ None（台帳の数で代用する）。"""
+    try:
+        out = K.run_kaggle(["competitions", "submission-limits", slug, "--json"], timeout=60)
+    except (K.KaggleCliError, subprocess.SubprocessError, OSError):
+        return None
+    if out.returncode != 0:
+        return None
+    try:
+        return parse_limits(K.parse_json_output(out.stdout))
+    except K.KaggleCliError:
+        return None
+
+
+def preflight(
+    file: Path,
+    comp: dict,
+    *,
+    root: Path,
+    message: str,
+    sample: Path | None = None,
+    kernel: str | None = None,
+    allow_partial: bool = False,
+    skip_validation: bool = False,
+    remaining: int | None = None,
+    ledger_rows: list[dict] | None = None,
+    now: datetime | None = None,
+) -> tuple[list[str], list[str], dict]:
+    """提出前の検査。(エラー, 警告, 情報) を返す。エラーが1つでもあれば提出しない。"""
+    errors: list[str] = []
+    warnings: list[str] = []
+    info: dict = {"exp": "", "run": "", "cv": ""}
+    slug = comp.get("slug") or ""
+    sub_cfg = comp.get("submission", {})
+
+    if not slug:
+        errors.append("コンペの slug が未設定です（competition/competition.toml か --competition）")
+    if not message.strip():
+        errors.append("提出メッセージ（-m）は必須です。何を変えた提出かを書いてください")
+
+    results = None
+    if kernel:
+        info["kernel"] = kernel
+    else:
+        if not file.exists():
+            errors.append(f"提出ファイルがありません: {file}")
+        else:
+            results = find_results(file)
+            sample = sample or C.sample_submission_path(comp, root)
+            if skip_validation:
+                warnings.append("形式検査を省略しました（--skip-validation）")
+            elif sample is None:
+                errors.append(
+                    "sample_submission が未設定です。competition/competition.toml の [submission] sample_submission を"
+                    "設定するか --sample で指定してください（どうしても省くなら --skip-validation）"
+                )
+            else:
+                problems = S.check_submission_file(
+                    file,
+                    sample,
+                    id_col=sub_cfg.get("id_column") or None,
+                    check_order=bool(sub_cfg.get("check_row_order", True)),
+                )
+                errors.extend(f"形式: {p}" for p in problems)
+
+    if results is None and not kernel:
+        warnings.append("同じフォルダに results.json がありません。この提出の CV を追跡できません")
+    if results is not None:
+        exp_name = str(results.get("exp_name", ""))
+        info["exp"], _, info["run"] = exp_name.partition("/")
+        info["cv"] = results.get("cv", {}).get("score", "")
+        if not results.get("comparable", True) and not allow_partial:
+            errors.append(
+                "この実行は debug または一部の fold だけの結果です。全 fold で回し直してから提出してください"
+                "（意図的なら --allow-partial）"
+            )
+        state = results.get("evaluator", {}).get("status")
+        if state == "changed":
+            warnings.append("学習時点で評価器が凍結後に書き換えられていました。CV の値は他の実験と比較できません")
+        elif state == "unfrozen":
+            warnings.append("評価器が未凍結のまま学習した結果です（make freeze を検討）")
+        if results.get("git", {}).get("dirty"):
+            warnings.append("未コミットの変更がある状態で学習した結果です。再現できるようコミットを検討してください")
+
+    rows = ledger_rows if ledger_rows is not None else read_ledger(root / LEDGER_FILE)
+    used = submissions_today(rows, slug, now)
+    limit = int(sub_cfg.get("daily_limit", 5) or 0)
+    info["used_today"] = used
+    info["daily_limit"] = limit
+    info["remaining"] = remaining if remaining is not None else max(limit - used, 0)
+    info["remaining_source"] = "kaggle" if remaining is not None else "台帳"
+    if info["remaining"] <= 0:
+        errors.append(f"今日の提出枠が残っていません（{info['remaining_source']}調べ。上限 {limit} 回/日）")
+    elif info["remaining"] == 1:
+        warnings.append("今日の提出枠はこれが最後の1回です")
+
+    left = C.days_left(comp.get("schedule", {}).get("final_submission_deadline", ""), now.date() if now else None)
+    if left is not None:
+        info["days_left"] = left
+        if left < 0:
+            errors.append("最終提出の締切を過ぎています")
+        elif left <= 2:
+            warnings.append(
+                f"締切まで {left} 日です。最終提出に選ぶ {sub_cfg.get('final_selections', 2)} 本を確認してください"
+            )
+    return errors, warnings, info
+
+
+# ---- 実行 ---------------------------------------------------------------------
+
+
+def compose_message(message: str, info: dict) -> str:
+    """Kaggle の提出一覧から実験を逆引きできるよう、実験名と CV を先頭に付ける。"""
+    head = []
+    if info.get("exp"):
+        head.append(f"{info['exp']}/{info['run']}")
+    if info.get("cv") not in ("", None):
+        head.append(f"cv={float(info['cv']):.5f}")
+    return f"{' '.join(head)} | {message}" if head else message
+
+
+def build_command(
+    slug: str,
+    file: Path | str,
+    message: str,
+    *,
+    kernel: str | None = None,
+    kernel_version: int | None = None,
+    wait: int | None = None,
+) -> list[str]:
+    cmd = ["competitions", "submit", slug, "-f", str(file), "-m", message]
+    if kernel:
+        cmd += ["-k", kernel]
+        if kernel_version is not None:
+            cmd += ["-v", str(kernel_version)]
+    if wait is not None:
+        cmd += ["--wait"] + ([str(wait)] if wait > 0 else [])
+    return cmd
+
+
+def parse_submission_ref(output: str) -> str:
+    match = re.search(r"Submission ref:\s*(\d+)", output)
+    return match.group(1) if match else ""
+
+
+def _run_streaming(args: list[str]) -> tuple[int, str]:
+    lines: list[str] = []
+    with subprocess.Popen([K.kaggle_bin(), *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            click.echo(line.rstrip("\n"))
+            lines.append(line)
+    return proc.returncode, "".join(lines)
+
+
+@click.command()
+@click.argument("file", type=click.Path(path_type=Path))
+@click.option("-m", "--message", required=True, help="何を変えた提出か")
+@click.option("--competition", default=None, help="コンペの slug（省略時は competition.toml）")
+@click.option("--sample", type=click.Path(path_type=Path), default=None, help="sample_submission のパス")
+@click.option("--kernel", default=None, help="コードコンペ: 提出するノートブック（user/slug）")
+@click.option("--kernel-version", type=int, default=None, help="コードコンペ: ノートブックの版")
+@click.option("--wait", type=int, default=None, help="採点完了まで待つ秒数（0 は上限まで）")
+@click.option("--allow-partial", is_flag=True, help="debug / 一部 fold の結果でも提出する")
+@click.option("--skip-validation", is_flag=True, help="sample_submission との形式検査を省く")
+@click.option("--execute", is_flag=True, help="実際に提出する（付けなければ dry-run）")
+def main(
+    file: Path,
+    message: str,
+    competition: str | None,
+    sample: Path | None,
+    kernel: str | None,
+    kernel_version: int | None,
+    wait: int | None,
+    allow_partial: bool,
+    skip_validation: bool,
+    execute: bool,
+) -> None:
+    root = C.project_root()
+    comp = C.load_competition(root)
+    if competition:
+        comp["slug"] = competition
+    slug = comp.get("slug") or ""
+    remaining = remaining_from_kaggle(slug) if slug else None
+
+    errors, warnings, info = preflight(
+        file,
+        comp,
+        root=root,
+        message=message,
+        sample=sample,
+        kernel=kernel,
+        allow_partial=allow_partial,
+        skip_validation=skip_validation,
+        remaining=remaining,
+    )
+    full_message = compose_message(message, info)
+    command = build_command(slug, file, full_message, kernel=kernel, kernel_version=kernel_version, wait=wait)
+
+    click.echo(f"コンペ      : {slug or '(未設定)'}")
+    click.echo(f"ファイル    : {file}")
+    click.echo(f"実験 / CV   : {info['exp'] or '-'}/{info['run'] or '-'} / {info['cv'] if info['cv'] != '' else '-'}")
+    click.echo(
+        f"提出枠      : 残り {info['remaining']}（{info['remaining_source']}調べ） / "
+        f"今日の台帳 {info['used_today']} 件 / 上限 {info['daily_limit']}"
+    )
+    if "days_left" in info:
+        click.echo(f"締切まで    : {info['days_left']} 日")
+    for text in warnings:
+        click.echo(f"警告: {text}")
+    for text in errors:
+        click.echo(f"エラー: {text}", err=True)
+    if errors:
+        click.echo("事前検査で不合格のため提出しません", err=True)
+        sys.exit(2)
+
+    click.echo("コマンド    : kaggle " + " ".join(repr(a) if " " in a else a for a in command))
+    if not execute:
+        click.echo("dry-run: 何も送っていません。内容を人間が確認してから --execute を付けて実行してください")
+        return
+
+    try:
+        code, output = _run_streaming(command)
+    except K.KaggleCliError as exc:
+        click.echo(f"エラー: {exc}", err=True)
+        sys.exit(1)
+    if code != 0:
+        click.echo(f"提出に失敗しました（終了コード {code}）。台帳には記録していません", err=True)
+        sys.exit(1)
+    append_ledger(
+        root / LEDGER_FILE,
+        {
+            "submitted_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "competition": slug,
+            "exp": info["exp"],
+            "run": info["run"],
+            "file": str(file),
+            "message": full_message,
+            "cv": info["cv"],
+            "status": "pending",
+            "ref": parse_submission_ref(output),
+            "kernel": f"{kernel}/{kernel_version}" if kernel and kernel_version is not None else (kernel or ""),
+        },
+    )
+    click.echo(f"台帳に記録しました: {LEDGER_FILE}")
+    click.echo("スコアの取得: python -m tools.check_submission （台帳と docs/experiments.md を更新）")
+
+
+if __name__ == "__main__":
+    main()

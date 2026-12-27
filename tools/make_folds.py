@@ -1,0 +1,98 @@
+"""共有 fold 表を作る CLI。
+
+設計ドキュメント: docs/agentic_kaggle.md（「共有 fold」）
+関連: utils/folds.py（本体）, utils/evaluator.py（作った表は凍結対象になる）
+
+使い方（リポジトリのルートで）:
+  python -m tools.make_folds --train input/<slug>/train.csv --id-col id \
+      --strategy stratified --target-col target --n-splits 5 --seed 42
+
+出力: output/folds/<name>.csv と、作成条件を書いた <name>.csv.meta.json
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import click
+import pandas as pd
+
+from utils import evaluator as E
+from utils import folds as F
+
+
+@click.command()
+@click.option("--train", "train_path", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--id-col", required=True, help="行を一意に識別する列")
+@click.option("--strategy", type=click.Choice(F.STRATEGIES), required=True, help="分割方法（自動では選ばない）")
+@click.option("--target-col", default=None, help="stratified 系で使う目的変数の列")
+@click.option("--group-col", default=None, help="group 系で使うグループの列")
+@click.option("--n-splits", default=5, show_default=True)
+@click.option("--seed", default=42, show_default=True)
+@click.option("--stratify-bins", default=None, type=int, help="回帰の目的変数を分位ビンに切る数")
+@click.option("--name", default="default", show_default=True, help="fold 表の名前")
+@click.option("--force", is_flag=True, help="既存の表を上書きする（過去の実験と比較できなくなる）")
+def main(
+    train_path: Path,
+    id_col: str,
+    strategy: str,
+    target_col: str | None,
+    group_col: str | None,
+    n_splits: int,
+    seed: int,
+    stratify_bins: int | None,
+    name: str,
+    force: bool,
+) -> None:
+    root = E.project_root()
+    out = root / "output" / "folds" / f"{name}.csv"
+    frozen = out.resolve() in E.frozen_paths(root)
+    if out.exists() and not force:
+        hint = "この表は凍結中です。" if frozen else ""
+        click.echo(
+            f"エラー: {out} は既にあります。{hint}別の --name にするか、--force で上書きしてください"
+            "（上書きすると過去の実験の CV と比較できなくなります）",
+            err=True,
+        )
+        sys.exit(2)
+    if frozen:
+        click.echo("警告: 凍結中の fold 表を作り直します。終わったら `make refreeze REASON=...` が必要です", err=True)
+
+    cols = [c for c in (id_col, target_col, group_col) if c]
+    frame = pd.read_csv(train_path, usecols=cols) if train_path.suffix == ".csv" else pd.read_parquet(train_path)[cols]
+    try:
+        folds = F.make_folds(
+            frame[id_col],
+            y=frame[target_col] if target_col else None,
+            groups=frame[group_col] if group_col else None,
+            n_splits=n_splits,
+            seed=seed,
+            strategy=strategy,
+            stratify_bins=stratify_bins,
+            id_col=id_col,
+        )
+    except F.FoldError as exc:
+        click.echo(f"エラー: {exc}", err=True)
+        sys.exit(1)
+    F.save_folds(
+        folds,
+        out,
+        meta={
+            "strategy": strategy,
+            "n_splits": n_splits,
+            "seed": seed,
+            "stratify_bins": stratify_bins,
+            "source": str(train_path),
+            "target_col": target_col,
+            "group_col": group_col,
+        },
+    )
+    click.echo(f"保存しました: {out.relative_to(root)}（fingerprint {F.fold_fingerprint(folds)}）")
+    summary = F.fold_summary(folds[F.FOLD_COL], frame[target_col] if target_col else None)
+    click.echo(summary.to_string(index=False))
+    click.echo("分割に問題がなければ `make freeze` で評価器として固定してください")
+
+
+if __name__ == "__main__":
+    main()
