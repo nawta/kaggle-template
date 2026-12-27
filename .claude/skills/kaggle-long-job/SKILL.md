@@ -31,7 +31,7 @@ make train EXP=<フォルダ> NUM=<番号> ARGS="exp.seed=1"   # 開始してす
 make jobs                                                # 一覧: running / done / failed(N) / died
 make tail JOB=<フォルダ>-<番号>                           # ログの末尾
 make wait JOB=<フォルダ>-<番号>                           # 終わるまで待ち、ジョブの終了コードで戻る
-tools/run_bg.sh stop <フォルダ>-<番号>                    # 自分が始めたジョブを、子プロセスごと止める（failed(143) になる）
+tools/run_bg.sh stop <フォルダ>-<番号>                    # 自分が始めたジョブを、子プロセスごと止める（failed(143) になる。止まらなければ 10 秒後に強制終了して failed(137)）
 ```
 
 学習以外のコマンドも同じ形で流せる: `tools/run_bg.sh start <名前> -- <コマンド...>`
@@ -44,7 +44,7 @@ tools/run_bg.sh stop <フォルダ>-<番号>                    # 自分が始�
 |---|---|---|
 | running | 実行中 | 待つ。長いジョブは `make wait` に時間を付けず、間隔を空けて `make jobs` を見る |
 | done | `EXIT=0` で終了 | `results.json` があるか確かめ、`make results`、`/kaggle-score-check` |
-| failed(N) | 0 以外で終了 | ログ末尾を読み、原因を分類する（下の表）。143 は `stop` で止めたもの |
+| failed(N) | 0 以外で終了 | ログ末尾を読み、原因を分類する（下の表）。143 は `stop` で止めたもの、137 は `stop` で止まらず強制終了したもの |
 | died | `EXIT` を書かずに消えた | メモリ不足で強制終了された可能性が高い。成功として扱わない |
 
 ## 失敗したとき

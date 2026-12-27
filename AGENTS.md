@@ -77,13 +77,13 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 | fold を共有する | `utils/folds.py`（条件が違う作り直し・書き換えられた表・group を無視した分割を拒否）、`results.json` の fingerprint、`tools/hill_climb.py`（fold が違う OOF を拒否） |
 | 行を落とさない・NaN を出さない | `utils/folds.py`（fold 表より少ない学習データを拒否）、`utils/cv.py` の検査、`utils/artifacts.py` |
 | 一部 fold の結果を比較に使わない | `results.json` の `comparable` と理由、`tools/collect_results.py`、`tools/submit.py` |
-| 土台が違う実験を比べない | `tools/collect_results.py` の系列（指標・評価器のコード・fold 表・正解・学習範囲）、セッション開始時の状態表示 |
+| 土台が違う実験を比べない | `tools/collect_results.py` の系列（指標・評価器のコード・fold 表・正解・学習範囲）、`tools/hill_climb.py`（評価器や指標が今と違うメンバーを混ぜたら比較対象外）、セッション開始時の状態表示 |
 | 指標は1か所 | `utils/cv.py` の既定、`tests/test_metric.py`（手計算との一致） |
-| 提出・アップロードの前に確認 | ツールの dry-run 既定、`Makefile`（送るのは `-execute` のターゲットだけ）、`.claude/hooks/guard_bash.py`、`.claude/settings.json` の ask |
+| 提出・アップロードの前に確認 | ツールの dry-run 既定、`Makefile`（送るのは `-execute` のターゲットだけ。dry-run のターゲットは `KAGGLE_DRY_RUN_ONLY=1` を付け、ツールが `--execute` を断る）、`.claude/hooks/guard_bash.py`、`.claude/settings.json` の ask |
 | 提出形式の誤りで枠を捨てない | `utils/submission.py`（id は文字列で比較）、`tools/submit.py` の事前検査 |
-| 使った提出枠を記録から落とさない | `tools/submit.py`（受け付けられた時点で台帳に記録）、`tools/check_submission.py` |
-| 学習と推論を一致させる | `kernel/inference.py`（`pipeline.run`・`exp/<番号>.yaml`・共有 fold 表を使う）、`tools/push_kaggle.py` |
-| 落ちたジョブを成功扱いしない | `tools/run_bg.sh` の `EXIT=` 行、セッション開始時の状態表示 |
+| 使った提出枠を記録から落とさない | `tools/submit.py`（受け付けられた行を読んだ時点で台帳に記録。台帳はロックして読み書き）、`tools/check_submission.py` |
+| 学習と推論を一致させる | `kernel/inference.py`（`pipeline.run`・学習の記録の設定・共有 fold 表を使い、どれを使ったかを表示）、`tools/push_kaggle.py` |
+| 落ちたジョブ・落ちた実行を成功扱いしない | `tools/run_bg.sh` の `EXIT=` 行、実行中の印（`run_status.json`）と台帳の「実行中か中断」、セッション開始時の状態表示 |
 | 整形と import 順 | `.claude/hooks/format_python.py`、`make lint`、CI |
 | レビュー観点を揃える | 下の「Code Review Rules」を `/review4` と Codex が共用 |
 

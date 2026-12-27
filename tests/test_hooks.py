@@ -159,6 +159,8 @@ def test_broken_input_never_blocks_editing(project):
 
 
 # ---- guard_bash ---------------------------------------------------------------
+# ここでは、フックとして起動したとき（標準入力の JSON → ask の出力）の代表的なコマンドを確かめる。
+# 判定の細かい一覧（間接的な書き方、ディレクトリの追跡、止めすぎの防止）は tests/test_guard_bash.py。
 
 ASK = [
     # 提出
@@ -360,19 +362,6 @@ def test_bash_guard_resolves_paths_from_the_working_directory(project, tmp_path_
     assert out is not None and "input/" in out["permissionDecisionReason"]
 
 
-def test_bash_guard_tokenizer_keeps_quotes_and_operators_apart():
-    module = load("guard_bash")
-    commands = module.simple_commands("echo 'a; rm -rf input' && cat x > out.txt 2>&1 | wc -l\nls")
-    assert commands == [
-        (["echo", "a; rm -rf input"], []),
-        (["cat", "x"], ["out.txt", "1"]),
-        (["wc", "-l"], []),
-        (["ls"], []),
-    ]
-    assert module.simple_commands('echo "unterminated') == [(["echo", "unterminated"], [])]  # 例外を出さない
-    assert module.decide("echo 'kaggle datasets create は確認が入る'", root="/tmp/none") is None
-
-
 def test_bash_guard_never_fails_on_odd_input(project):
     assert run_hook("guard_bash.py", {"tool_input": {}}, project) == (0, None, "")
     done = subprocess.run([sys.executable, str(HOOKS / "guard_bash.py")], input="", capture_output=True, text=True)
@@ -415,8 +404,8 @@ def results_row(exp, cv, **override):
 
 @pytest.fixture
 def wrapper_process():
-    """tools/run_bg.sh が起動する包みのシェルと同じ見た目（引数に run_bg を持つ）の、生きているプロセス。"""
-    proc = subprocess.Popen(["bash", "-c", "sleep 60; true", "run_bg"])
+    """tools/run_bg.sh が起動する包みのシェルと同じ見た目（スクリプトに RUN_BG_BASE を含む）の、生きているプロセス。"""
+    proc = subprocess.Popen(["bash", "-c", ': "${RUN_BG_BASE:-}"; sleep 60; true', "run_bg"])
     yield proc
     proc.terminate()
     proc.wait(timeout=10)

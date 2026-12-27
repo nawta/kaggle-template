@@ -54,9 +54,11 @@ make submit-execute FILE=output/experiments/<exp>/<run>/submission.csv MSG="<何
 ```
 
 - 実行時にもう一度確認が入る（フックと設定の ask ルール）。`make submit` に `ARGS=--execute` を渡しても提出にはならない。提出するのは `make submit-execute` だけ。
-- 提出が受け付けられると（出力に `Submission ref:` が出ると）、`docs/submissions.csv` に1行記録される。メッセージの先頭に実験名と CV が自動で付く。
+- 提出が受け付けられると（出力に `Submission ref:` が出ると）、その時点で `docs/submissions.csv` に1行記録される。メッセージの先頭に実験名と CV が自動で付く。出力を `| head` などで切らない（切っても記録は残るが、採点の結果を見落とす）。
 - 終了コード 1 は「受け付けられなかった」で、台帳には記録されない。出力をそのまま人に伝え、原因が分かるまで再実行しない（同じ失敗で枠を減らさないため）。受け付けられたか分からないときは、`kaggle competitions submissions <slug>` で確かめてから判断する。
 - 採点まで待つなら `ARGS="--wait 600"`（秒。0 は 12 時間まで）。終了コード 3 は「提出済みだが採点エラー」、124 は「採点待ちの時間切れ」。どちらも提出枠は使われていて、台帳に行が残る。
+- 終了コード 4 は「提出済みだが台帳に書けなかった」。表示された ref の行を `docs/submissions.csv` に手で足してもらう（足さないと、今日の提出枠の数が合わなくなる）。
+- 「提出の番号（ref）を取得できなかったので、採点待ちはしません」と出たら、提出は済んでいる。`make lb` で採点状況を確かめる。
 - コード提出型のコンペは `/kaggle-code-competition` の手順で、`--kernel <user>/<slug> --kernel-version <N>` を両方付ける。
 
 ## 5. スコアを記録する

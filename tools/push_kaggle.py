@@ -22,6 +22,7 @@ import json
 import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import click
@@ -43,10 +44,35 @@ CODE_GLOBS = (
 EXP_SUFFIXES = (".py", ".yaml", ".yml", ".json", ".toml")
 # 実験フォルダの中にあっても送らないもの（認証情報と、実行時にできる記録）
 SKIP_DIRS = ("__pycache__", "wandb", "outputs", "multirun")
-SKIP_NAMES = ("kaggle.json",)
-# 名前の一部（. _ - で区切った単語）がこれに当たるファイルは、認証情報とみなして送らない。
-# tokenizer.py や special_tokens_map.json のような名前は当たらない
-SECRET_WORD = re.compile(r"(^|[._-])(secrets?|token|credentials?|api[_-]?keys?|passwords?)([._-]|$)", re.IGNORECASE)
+SKIP_NAMES = ("kaggle.json", "netrc", "id_rsa", "id_ed25519")
+# 名前（拡張子を除く）の最後の単語がこれに当たるファイルは、認証情報とみなして送らない
+# （access_token.json、tokens.json、service-account.json、gcp_key.json、secrets.yaml など）。
+# 単語は . _ - で区切る。special_tokens_map.json や tokenizer.json は「最後の単語」ではないので当たらない。
+# ソースコード（.py）は名前では判断しない（token.py や password_policy.py は普通のコードでありうる）
+SECRET_STEM = re.compile(
+    r"(^|[._-])(secrets?|tokens?|credentials?|passwords?|passwd|netrc|service[_-]?accounts?"
+    r"|(api[_-]?|private[_-]?)?keys?)$",
+    re.IGNORECASE,
+)
+# 中身が認証情報に見える形（名前に関係なく、小さいテキストファイルの中身を調べる）
+SECRET_CONTENT = (
+    ("Kaggle の API トークン", re.compile(r"KGAT_[A-Za-z0-9]{16,}")),
+    ("秘密鍵", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("kaggle.json の形", re.compile(r'"username"\s*:\s*"[^"]+"\s*,\s*"key"\s*:\s*"[0-9a-fA-F]{20,}"')),
+    (
+        "サービスのトークン",
+        re.compile(
+            r"\b(hf_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}|wandb_v1_\w{20,})"
+        ),
+    ),
+    (
+        "API キーやパスワードの代入",
+        re.compile(
+            r"""(?i)(api[_-]?key|secret|passw(or)?d|token)["']?\s*[:=]\s*["'][A-Za-z0-9_+=.-]{20,}["']""",
+        ),
+    ),
+)
+MAX_SCAN_BYTES = 200_000  # これより大きいファイルは中身を調べない（学習済みの重みなどは対象の拡張子に入らない）
 REQUIRED_KERNEL_KEYS = ("id", "title", "code_file", "language", "kernel_type")
 EXP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -56,10 +82,24 @@ def _in_skipped_dir(rel: Path) -> bool:
     return any(part in SKIP_DIRS or part.startswith(".") for part in rel.parts[:-1])
 
 
-def looks_secret(rel: Path) -> bool:
-    """認証情報らしい名前のファイル（kaggle.json、.env、access_token など）。"""
+def secret_reason(root: Path, rel: Path) -> str | None:
+    """認証情報らしいファイルなら、送らない理由を返す（鍵そのものは理由に含めない）。"""
     name = rel.name
-    return name.startswith(".") or name in SKIP_NAMES or bool(SECRET_WORD.search(name))
+    if name.startswith(".") or name in SKIP_NAMES:
+        return "認証情報らしい名前"
+    if rel.suffix != ".py" and SECRET_STEM.search(name[: -len(rel.suffix)] if rel.suffix else name):
+        return "認証情報らしい名前"
+    path = root / rel
+    try:
+        if path.stat().st_size > MAX_SCAN_BYTES:
+            return None
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for label, pattern in SECRET_CONTENT:
+        if pattern.search(text):
+            return f"中身が認証情報らしい: {label}"
+    return None
 
 
 def _candidates(root: Path, exps: list[str]) -> list[Path]:
@@ -79,12 +119,17 @@ def _candidates(root: Path, exps: list[str]) -> list[Path]:
 
 def collect_code_files(root: Path, exps: list[str]) -> list[Path]:
     """Dataset に入れるファイル（ルートからの相対パス）を集める。"""
-    return [p for p in _candidates(root, exps) if not looks_secret(p)]
+    return [p for p in _candidates(root, exps) if secret_reason(root, p) is None]
 
 
-def withheld_files(root: Path, exps: list[str]) -> list[Path]:
-    """拡張子は対象だが、認証情報らしい名前なので送らないファイル。dry-run で見せる。"""
-    return [p for p in _candidates(root, exps) if looks_secret(p)]
+def withheld_files(root: Path, exps: list[str]) -> list[tuple[Path, str]]:
+    """拡張子は対象だが、認証情報らしいので送らないファイルと、その理由。dry-run で見せる。"""
+    out = []
+    for path in _candidates(root, exps):
+        reason = secret_reason(root, path)
+        if reason:
+            out.append((path, reason))
+    return out
 
 
 def _truthy(value) -> bool:
@@ -149,6 +194,7 @@ def cli() -> None:
 @click.option("--execute", is_flag=True, help="実際に送る")
 def code(exps: tuple[str, ...], title: str | None, user: str | None, new: bool, message: str, execute: bool) -> None:
     """utils / competition / 指定した実験のソースを Dataset として送る。"""
+    K.refuse_execute_in_dry_run(execute)
     root = C.project_root()
     comp = C.load_competition(root)
     title = title or (f"{comp['slug']}-code" if comp.get("slug") else None)
@@ -160,19 +206,22 @@ def code(exps: tuple[str, ...], title: str | None, user: str | None, new: bool, 
     click.echo(f"Dataset: {user}/{title}（{'新規' if new else '新しいバージョン'}・非公開） {len(files)} ファイル")
     for path in files:
         click.echo(f"  {path}")
-    for path in withheld_files(root, list(exps)):
-        click.echo(f"  送らない（認証情報らしい名前）: {path}")
-    stage = root / "tmp" / "kaggle_code"
-    args = ["datasets", "create", "-p", str(stage), "-r", "zip"]
-    if not new:
-        args = ["datasets", "version", "-p", str(stage), "-m", message, "-r", "zip"]
-    click.echo("コマンド: kaggle " + " ".join(args))
+    for path, reason in withheld_files(root, list(exps)):
+        click.echo(f"  送らない（{reason}）: {path}")
+
+    def command(stage: str) -> list[str]:
+        if new:
+            return ["datasets", "create", "-p", stage, "-r", "zip"]
+        return ["datasets", "version", "-p", stage, "-m", message, "-r", "zip"]
+
+    click.echo("コマンド: kaggle " + " ".join(command("<一時フォルダ>")))
     if not execute:
         click.echo("dry-run: 何も送っていません（--execute で送信）")
         return
 
-    if stage.exists():
-        shutil.rmtree(stage)
+    # 送るファイルは、毎回べつの一時フォルダに集める（同時に実行しても混ざらず、プロジェクトの中に残らない）
+    stage = Path(tempfile.mkdtemp(prefix="kaggle_code_"))
+    args = command(str(stage))
     try:
         for rel in files:
             dest = stage / rel
@@ -194,6 +243,7 @@ def code(exps: tuple[str, ...], title: str | None, user: str | None, new: bool, 
 @click.option("--execute", is_flag=True, help="実際に push する")
 def kernel(kernel_dir: Path, execute: bool) -> None:
     """kernel/ の推論ノートブックを検査して push する。"""
+    K.refuse_execute_in_dry_run(execute)
     root = C.project_root()
     kernel_dir = kernel_dir if kernel_dir.is_absolute() else root / kernel_dir
     meta_path = kernel_dir / "kernel-metadata.json"

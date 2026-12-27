@@ -9,7 +9,7 @@
 #   tools/run_bg.sh status                          一覧: running / done / failed(N) / died
 #   tools/run_bg.sh tail <name> [行数]              ログの末尾
 #   tools/run_bg.sh wait <name> [秒]                終了まで待ち、ジョブの終了コードで戻る
-#   tools/run_bg.sh stop <name>                     このスクリプトで始めたジョブを止める
+#   tools/run_bg.sh stop <name>                     このスクリプトで始めたジョブを止める（TERM。止まらなければ KILL）
 #
 # ログの最終行に `EXIT=<終了コード>` が付く。これが無いのにプロセスが居なければ
 # 「途中で死んだ（OOM など）」であり、成功ではない。ログに数字が出ていても成功扱いにしない。
@@ -53,8 +53,10 @@ alive() {
   local stat args
   stat="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
   if [[ "$stat" == Z* ]]; then return 1; fi
+  # 包みのシェルは、コマンドラインに自分のスクリプト（RUN_BG_BASE を含む）を持つ。
+  # 名前に run_bg を含むだけの別のプロセス（`run_bg.sh wait` など）とは区別する
   args="$(ps -ww -o args= -p "$pid" 2>/dev/null || true)"
-  if [[ -n "$args" && "$args" != *RUN_BG_BASE* && "$args" != *run_bg* ]]; then return 1; fi
+  if [[ -n "$args" && "$args" != *RUN_BG_BASE* ]]; then return 1; fi
   return 0
 }
 
@@ -195,13 +197,37 @@ cmd_stop() {
   pid="$(cat "$base.pid")"
   local pgid
   pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
-  if [[ -n "$pgid" && "$pgid" == "$pid" ]]; then
-    kill -TERM -- "-$pid" 2>/dev/null || true # setsid で分けた自分のプロセスグループごと止める
-  else
-    pkill -TERM -P "$pid" 2>/dev/null || true
-    kill -TERM "$pid" 2>/dev/null || true
-  fi
+  # signal_job <シグナル>: setsid で分けた自分のプロセスグループごと送る（グループを分けられなかった場合は子と本体へ）
+  signal_job() {
+    if [[ -n "$pgid" && "$pgid" == "$pid" ]]; then
+      kill "-$1" -- "-$pid" 2>/dev/null || true
+    else
+      pkill "-$1" -P "$pid" 2>/dev/null || true
+      kill "-$1" "$pid" 2>/dev/null || true
+    fi
+  }
+  signal_job TERM
   echo "停止を要求しました: $(basename "$base") (pid $pid)"
+
+  # TERM で止まるのを少し待つ。止まらないジョブ（シグナルを無視している、応答しない）は KILL する
+  local grace="${RUN_BG_STOP_GRACE:-10}" waited=0
+  [[ "$grace" =~ ^[0-9]+$ ]] || die "RUN_BG_STOP_GRACE は 0 以上の整数にしてください: '$grace'"
+  while [[ "$(state_of "$base")" == "running" && "$waited" -lt "$grace" ]]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if [[ "$(state_of "$base")" == "running" ]]; then
+    signal_job KILL
+    sleep 0.5
+    # 包みのシェルも KILL されるので、終了の記録はここで代わりに残す（137 = 128 + KILL）
+    if [[ ! -f "$base.exit" ]]; then
+      echo "EXIT=137" >>"$base.log"
+      echo 137 >"$base.exit"
+    fi
+    echo "TERM で止まらなかったので KILL しました: $(basename "$base") [$(state_of "$base")]"
+  else
+    echo "停止しました: $(basename "$base") [$(state_of "$base")]"
+  fi
 }
 
 case "${1:-}" in

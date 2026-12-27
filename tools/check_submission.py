@@ -24,7 +24,7 @@ from pathlib import Path
 import click
 
 from tools import _kaggle as K
-from tools.submit import LEDGER_FILE, read_ledger, write_ledger
+from tools.submit import LEDGER_FILE, ledger_lock, read_ledger, write_ledger
 from utils import competition as C
 
 PAGE_SIZE = 100  # 既定の 20 件だと、少し前の提出が台帳と突き合わせられない
@@ -191,10 +191,12 @@ def main(competition: str | None, watch: bool, interval: int, limit: int, no_upd
     if no_update:
         return
     ledger = root / LEDGER_FILE
-    rows = read_ledger(ledger)
-    changed = update_ledger_rows(rows, submissions, slug)
+    with ledger_lock(ledger):  # 提出（tools.submit）と同時に走っても、互いの変更を消さない
+        rows = read_ledger(ledger)
+        changed = update_ledger_rows(rows, submissions, slug)
+        if changed:
+            write_ledger(ledger, rows)
     if changed:
-        write_ledger(ledger, rows)
         click.echo(f"台帳を {changed} 行更新しました。`make results` で docs/experiments.md に反映できます")
     untracked = len({s["ref"] for s in submissions} - {r["ref"] for r in rows})
     if untracked:

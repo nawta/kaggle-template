@@ -15,6 +15,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 # 個人テンプレートなので自分のユーザー名を既定にしている。
@@ -22,8 +23,26 @@ from pathlib import Path
 DEFAULT_KAGGLE_USER = "naotonishida"
 
 
+# Makefile の dry-run のターゲット（make submit など）が、ツールを呼ぶときに付ける環境変数
+DRY_RUN_ENV = "KAGGLE_DRY_RUN_ONLY"
+
+
 class KaggleCliError(RuntimeError):
     pass
+
+
+def refuse_execute_in_dry_run(execute: bool) -> None:
+    """dry-run 専用の入口から来たのに --execute が付いていたら、何も送らずに終了コード 2 で終わる。
+
+    `make submit FILE=--execute ARGS=…` のように変数の中身で --execute を紛れ込ませても、
+    ツールの側で止められるようにするため（Makefile の検査とフックに加えた、もう1段の守り）。
+    """
+    if execute and os.environ.get(DRY_RUN_ENV, "").strip().lower() not in ("", "0", "false"):
+        sys.stderr.write(
+            f"エラー: この入口は dry-run 専用です（{DRY_RUN_ENV} が設定されています）。--execute は受け付けません。\n"
+            "実行するときは、人が内容を確認したうえで `make <ターゲット>-execute` を使ってください\n"
+        )
+        raise SystemExit(2)
 
 
 def kaggle_username(default: str = DEFAULT_KAGGLE_USER) -> str:
@@ -105,12 +124,21 @@ def push_outcome(out: subprocess.CompletedProcess) -> tuple[str, str]:
     kaggle CLI は、失敗しても終了コード 0 のまま「… error: see previous output」とだけ
     出力することがある（2.2.6 の datasets version と kernels push）。終了コードだけでは成功と
     判断せず、成功の文言を確認できなければ unknown として呼び出し側に知らせる。
+    kernels push は、指定した Dataset などが無効でも「successfully pushed」と出す
+    （無効な入力は警告の行に出るだけ）。その場合も failed として扱う。
     """
     text = f"{out.stdout or ''}\n{out.stderr or ''}".strip()
     if out.returncode != 0:
         return "failed", f"kaggle CLI が終了コード {out.returncode} で終わりました"
     if re.search(r"(creation|push) error", text, re.IGNORECASE):
         return "failed", "kaggle CLI がエラーを報告しました（終了コードは 0）"
+    invalid = re.search(r"not valid (dataset|competition|kernel|model) sources[^\n]*", text, re.IGNORECASE)
+    if invalid:
+        # push 自体は行われるが、指定した入力が外されている。このまま実行すると入力が見つからずに落ちる
+        return "failed", (
+            "ノートブックは push されましたが、無効な入力があると報告されました"
+            f"（{invalid.group(0).strip()}）。kernel-metadata.json の sources を直して push し直してください"
+        )
     if re.search(r"is being created|successfully", text, re.IGNORECASE):
         return "ok", ""
     return "unknown", "成功を示す出力を確認できませんでした。Kaggle の画面で反映されたか確かめてください"

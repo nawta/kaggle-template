@@ -30,6 +30,7 @@ case "${STUB_CODEX_MODE:-ok}" in
   always-fail) echo "codex: not logged in" >&2; exit 4 ;;
   slow) sleep 30 ;;
   stubborn) trap "" TERM; sleep 30 & wait ;;  # TERM を無視し、子プロセスも持つ CLI
+  orphaning) (trap "" TERM; exec -a "$STUB_MARKER" sleep 30) & wait ;;  # 親は TERM で終わり、子は TERM を無視する
 esac
 echo "CODEX args=$args"
 """
@@ -164,6 +165,25 @@ def test_reviewer_that_ignores_sigterm_is_killed_with_its_children(repo):
     assert done.returncode == 0 and "2 秒でタイムアウト" in done.stdout
     assert time.time() - started < 25, "TERM を無視する CLI を待ち続けている"
     assert "CLAUDE model=opus" in done.stdout  # 他のレビュアーの結果は返る
+
+
+def test_children_that_outlive_a_terminated_reviewer_are_killed_too(repo):
+    # 再発防止: 親が TERM で先に終わると、TERM を無視する子プロセスを辿れなくなり、レビューが終わったあとも
+    # 残り続けていた（子・孫の PID を、シグナルを送る前に集めておく）
+    marker = f"review4-orphan-{os.getpid()}"
+    done = review(
+        repo,
+        "last-commit",
+        STUB_CODEX_MODE="orphaning",
+        STUB_MARKER=marker,
+        CODEX_TIMEOUT="2",
+        REVIEW4_KILL_GRACE="1",
+        CODEX_MAX_RETRIES="1",
+    )
+    assert done.returncode == 0 and "2 秒でタイムアウト" in done.stdout
+    time.sleep(0.3)
+    leftover = subprocess.run(["pgrep", "-f", marker], capture_output=True, text=True).stdout.strip()
+    assert leftover == "", "タイムアウトしたレビュアーの子プロセスが残っている"
 
 
 def test_running_from_a_subdirectory_reviews_the_whole_repository(repo):

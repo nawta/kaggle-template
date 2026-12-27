@@ -16,19 +16,20 @@
 エージェントは dry-run までを行い、送信は人が確認してから実行します。
 `make` を使う場合、送るのは `make upload-model-execute`・`make push-code-execute`・`make push-kernel-execute`・`make submit-execute` だけです。
 
-コードの Dataset には、`utils/`・`competition/`・指定した実験フォルダのソースに加えて、`competition/competition.toml` と共有 fold 表（`output/folds/`）が入ります。推論側が、学習と同じ設定・同じ fold で動くようにするためです。認証情報らしい名前のファイルは入りません（dry-run の表示で確認できます）。
+コードの Dataset には、`utils/`・`competition/`・指定した実験フォルダのソースに加えて、`competition/competition.toml`、共有 fold 表（`output/folds/`）、その実験の学習の記録（`output/experiments/<exp>/*/results.json`）が入ります。推論側が、学習と同じ設定・同じ fold で動くようにするためです。認証情報らしいファイル（名前や中身で判断）は入りません。何を送り、何を送らないかは、dry-run の表示で理由つきで確認できます。
 
 ## 最初にやること
 
 1. `competition/competition.toml` の `is_code_competition = true` と `[code_competition]` を埋める（インターネットの可否、実行時間の上限）。
 2. `kernel-metadata.template.json` を `kernel-metadata.json` にコピーし、`<your-username>` と `<slug>` を置き換える。
-3. `inference.py` の `COMPETITION`・`EXP`・`RUN`・`CODE_DATASET` を書き換える。`RUN` は提出に使う設定の番号（`experiments/<exp>/exp/<RUN>.yaml`）。
+3. `inference.py` の `COMPETITION`・`EXP`・`RUN`・`CODE_DATASET` を書き換える。`RUN` は提出に使う実行の名前で、学習の出力フォルダ（`output/experiments/<exp>/<RUN>/`）の名前と同じにする（`001`、`001_seed=1` など）。
 4. `python kernel/inference.py --exp <exp> --run <番号> --code-dir . --output-dir tmp/kaggle_out` でローカル実行し、`submission.csv` ができることを確かめる。
 5. `python -m tools.push_kaggle kernel` で設定の検査結果を見る（インターネット設定、`competition_sources`、雛形の消し忘れ）。
 
 ## 決まりごと
 
-- **処理・設定・fold を学習と共有する。** 雛形は `experiments/<exp>/pipeline.py` の `run` をそのまま呼び、設定は `exp/<番号>.yaml`、fold はコードの Dataset に入っている共有 fold 表を使う。推論側に前処理やモデルを書き写すと、学習と推論で処理がずれる。
+- **処理・設定・fold を学習と共有する。** 雛形は `experiments/<exp>/pipeline.py` の `run` をそのまま呼ぶ。設定は、学習の記録（`results.json` の `config`。学習で実際に使われた値）を使い、記録が無いときだけ `exp/<番号>.yaml` を読み直す。fold はコードの Dataset に入っている共有 fold 表を使う。どれを使ったかは実行時に「設定: …」「fold 表: …」と表示される。推論側に前処理やモデルを書き写すと、学習と推論で処理がずれる。
+- **yaml の読み直しで止まったら、学習の記録を送る。** 記録が無いときの読み直しは、Hydra と同じ結果になると言い切れる書き方（`defaults` は `default@_here_` だけ、`${…}` の補間なし、宣言された型に合う値）だけを受け付ける。止まったときは、その run をローカルで学習してから `tools.push_kaggle code --exp <exp>` で送り直す。
 - **パスは引数で受ける。** ローカルと Kaggle で同じコードを動かす。入力フォルダは `find_input()` で探し、場所を決め打ちしない。
 - **インターネット不可のコンペでは `enable_internet` を `"false"` と明示する。** 書かないと kaggle CLI は true として送るので、検査で止まる。pip が必要なライブラリは wheel を Dataset にして持ち込む。
 - **`is_private` は `"true"` のままにする。** コンペ期間中にコードを公開すると、ルール違反（プライベートシェアリング）になることがある。

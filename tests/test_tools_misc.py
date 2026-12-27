@@ -105,6 +105,20 @@ def test_json_object_with_a_nested_array_is_not_mistaken_for_the_array():
         (0, "Kernel push error: see previous output", "failed"),
         (0, "", "unknown"),
         (0, "The following are not valid tags and could not be added to the dataset: ['x']", "unknown"),
+        # 再発防止: 指定した Dataset が無効でも CLI は「successfully pushed」と出す。入力の欠けたノートブックを
+        # 成功として扱うと、実行して初めて落ちる（提出の時間を失う）
+        (
+            0,
+            "The following are not valid dataset sources and could not be added to the kernel: ['u/demo-code']\n"
+            "Kernel version 4 successfully pushed.  Please check progress at https://www.kaggle.com/code/u/k",
+            "failed",
+        ),
+        (
+            0,
+            "The following are not valid tags and could not be added to the kernel: ['x']\n"
+            "Kernel version 4 successfully pushed.  Please check progress at https://www.kaggle.com/code/u/k",
+            "ok",  # タグが無効なだけなら、実行には影響しない
+        ),
     ],
 )
 def test_push_outcome_does_not_trust_the_exit_code_alone(returncode, stdout, expected):
@@ -160,6 +174,8 @@ def test_make_folds_cli_refuses_to_overwrite_without_force(fold_project):
     assert frozen.exit_code == 2 and "凍結中" in frozen.output
     forced = CliRunner().invoke(make_folds.main, [*args, "--seed", "1", "--force"])
     assert forced.exit_code == 0 and E.verify(fold_project)["status"] == "changed"
+    # 凍結中の表を作り直したことと、再凍結が要ることを知らせる
+    assert "警告: 凍結中の fold 表を作り直します" in forced.output and "make refreeze" in forced.output
 
 
 # ---- evaluator_lock CLI -------------------------------------------------------
@@ -203,6 +219,15 @@ def code_project(tmp_path):
         "experiments/__init__.py": "",
         "experiments/exp001_x/pipeline.py": "",
         "experiments/exp001_x/tokenizer.py": "",  # 認証情報ではない
+        "experiments/exp001_x/token.py": "def count_tokens(text):\n    return len(text.split())\n",
+        "experiments/exp001_x/password_policy.py": "MIN_LENGTH = 12\n",
+        "experiments/exp001_x/settings.py": 'WANDB_API_KEY = "0123456789abcdef0123456789abcdef01234567"\n',
+        "experiments/exp001_x/tokens.json": "{}",
+        "experiments/exp001_x/service-account.json": "{}",
+        "experiments/exp001_x/gcp_key.json": "{}",
+        "experiments/exp001_x/netrc.json": "{}",
+        "experiments/exp001_x/notes.json": '{"username": "u", "key": "0123456789abcdef0123456789abcdef"}',
+        "experiments/exp001_x/special_tokens_map.json": "{}",
         "experiments/exp001_x/exp/001.yaml": "seed: 1\n",
         "experiments/exp001_x/kaggle.json": '{"username": "u", "key": "k"}',
         "experiments/exp001_x/.env": "WANDB_API_KEY=x\n",
@@ -235,6 +260,11 @@ def test_code_dataset_carries_settings_and_fold_tables_but_no_credentials(code_p
         "experiments/__init__.py",
         "experiments/exp001_x/pipeline.py",
         "experiments/exp001_x/tokenizer.py",
+        # 再発防止: 名前に token や password を含むだけのソースコードまで「認証情報」として落とし、
+        # Kaggle 上で import に失敗していた。.py は名前ではなく中身で判断する
+        "experiments/exp001_x/token.py",
+        "experiments/exp001_x/password_policy.py",
+        "experiments/exp001_x/special_tokens_map.json",
         "experiments/exp001_x/exp/001.yaml",
         "output/folds/default.csv",  # 学習と同じ fold 表
         "output/folds/default.csv.meta.json",
@@ -244,8 +274,22 @@ def test_code_dataset_carries_settings_and_fold_tables_but_no_credentials(code_p
     }
     # 拡張子は対象だが名前が認証情報らしいもの。dry-run で「送らない」と表示する
     # （.env は拡張子が対象外なので、候補にも入らない）
-    withheld = {p.as_posix() for p in push_kaggle.withheld_files(code_project, ["exp001_x"])}
-    assert withheld == {"experiments/exp001_x/kaggle.json", "experiments/exp001_x/access_token.json"}
+    withheld = {p.as_posix(): why for p, why in push_kaggle.withheld_files(code_project, ["exp001_x"])}
+    assert set(withheld) == {
+        "experiments/exp001_x/kaggle.json",
+        "experiments/exp001_x/access_token.json",
+        # 再発防止: 複数形や別の呼び名の認証情報が、名前の規則をすり抜けていた
+        "experiments/exp001_x/tokens.json",
+        "experiments/exp001_x/service-account.json",
+        "experiments/exp001_x/gcp_key.json",
+        "experiments/exp001_x/netrc.json",
+        # 名前は普通でも、中身が鍵に見えるもの
+        "experiments/exp001_x/settings.py",
+        "experiments/exp001_x/notes.json",
+    }
+    assert "名前" in withheld["experiments/exp001_x/tokens.json"]
+    assert "中身" in withheld["experiments/exp001_x/settings.py"]
+    assert "0123456789abcdef" not in "".join(withheld.values())  # 理由の表示に、鍵そのものを出さない
 
 
 @pytest.mark.parametrize("name", ["../secrets", "exp001_x/../..", "/etc", ""])
@@ -352,9 +396,34 @@ def test_code_push_stages_files_sends_them_and_cleans_up(code_project, monkeypat
     assert done.exit_code == 1 and "エラーを報告" in done.output
     assert seen["args"][:2] == ["datasets", "version"] and "dataset-metadata.json" in seen["files"]
     assert "experiments/exp001_x/kaggle.json" not in seen["files"] and "output/folds/default.csv" in seen["files"]
-    assert not (code_project / "tmp" / "kaggle_code").exists()
+    assert "experiments/exp001_x/settings.py" not in seen["files"]
+    # 送るファイルは毎回べつの一時フォルダに集め、終わったら消す（同時に2つ実行しても混ざらない）
+    assert code_project not in Path(seen["args"][seen["args"].index("-p") + 1]).parents
+    assert not Path(seen["args"][seen["args"].index("-p") + 1]).exists()
+    assert not (code_project / "tmp").exists()
     dry = CliRunner().invoke(push_kaggle.cli, ["code", "--exp", "exp001_x"])
     assert "送らない（認証情報らしい名前）: experiments/exp001_x/kaggle.json" in dry.output
+    assert "送らない（中身が認証情報らしい" in dry.output and "experiments/exp001_x/settings.py" in dry.output
+
+
+def test_dry_run_only_entry_points_refuse_to_upload(code_project, model_dir, tmp_path, monkeypatch):
+    # Makefile の dry-run のターゲットは KAGGLE_DRY_RUN_ONLY=1 を付けて呼ぶ。そこから --execute は通さない
+    monkeypatch.setattr(push_kaggle.C, "project_root", lambda: code_project)
+    monkeypatch.setattr(K, "kaggle_username", lambda default=None: "nawta")
+    monkeypatch.setattr(K, "run_kaggle", lambda *a, **k: pytest.fail("送信してはいけない"))
+    monkeypatch.setenv("KAGGLE_DRY_RUN_ONLY", "1")
+    kernel_dir = tmp_path / "kernel"
+    kernel_dir.mkdir()
+    (kernel_dir / "inference.py").write_text("print('hi')\n")
+    (kernel_dir / "kernel-metadata.json").write_text(json.dumps(kernel_meta()))
+    for tool, args in (
+        (push_kaggle.cli, ["code", "--exp", "exp001_x", "--execute"]),
+        (push_kaggle.cli, ["kernel", "--dir", str(kernel_dir), "--execute"]),
+        (upload_model.main, ["--dir", str(model_dir), "--title", "t", "--execute"]),
+    ):
+        done = CliRunner().invoke(tool, args)
+        assert done.exit_code == 2 and "dry-run 専用" in done.output, (args, done.output)
+    assert CliRunner().invoke(push_kaggle.cli, ["code", "--exp", "exp001_x"]).exit_code == 0
 
 
 def test_push_commands_are_dry_run_by_default(monkeypatch):
@@ -373,7 +442,6 @@ def model_dir(tmp_path, monkeypatch):
     run.mkdir(parents=True)
     for name in ("best_model.pt", "config.yaml", "results.json", "oof.csv"):
         (run / name).write_text("x")
-    monkeypatch.setattr(upload_model.C, "project_root", lambda: tmp_path)
     monkeypatch.setattr(K, "kaggle_username", lambda default=None: "nawta")
     return tmp_path / "models"
 
@@ -422,7 +490,8 @@ def test_upload_model_checks_what_the_cli_reported(model_dir, monkeypatch, flags
         "exp001_x/000/results.json",
     ]
     assert seen["meta"]["id"] == "nawta/t"
-    assert not (model_dir.parent / "tmp" / "upload_model").exists()
+    stage = Path(seen["args"][seen["args"].index("-p") + 1])
+    assert not stage.exists() and not (model_dir.parent / "tmp" / "upload_model").exists()
 
 
 # ---- kernel/inference.py ------------------------------------------------------
@@ -748,12 +817,41 @@ def test_run_bg_stop_records_the_exit_and_takes_child_processes_with_it(tmp_path
     assert leftover == "", "stop したあとに子プロセスが残っている"
 
 
+def test_run_bg_stop_kills_a_job_that_ignores_sigterm_and_records_it(tmp_path):
+    # TERM を無視するジョブ（学習の途中で応答しなくなったプロセスなど）は、猶予のあと KILL で止める。
+    # 包みのシェルも一緒に止まるので、終了の記録（EXIT=137）は stop が代わりに残す
+    marker = f"run-bg-stubborn-{os.getpid()}"
+    script = f'trap "" TERM; exec -a {marker} sleep 300'
+    assert run_bg(tmp_path, "start", "stubborn", "--", "bash", "-c", script).returncode == 0
+    time.sleep(0.5)
+    env = os.environ | {"RUN_BG_DIR": str(tmp_path / "runs"), "RUN_BG_STOP_GRACE": "1"}
+    started = time.time()
+    done = subprocess.run(
+        ["bash", str(ROOT / "tools/run_bg.sh"), "stop", "stubborn"], capture_output=True, text=True, env=env
+    )
+    assert done.returncode == 0 and "KILL" in done.stdout, done.stdout + done.stderr
+    assert time.time() - started < 15
+    assert "failed(137)" in run_bg(tmp_path, "status").stdout
+    assert "EXIT=137" in run_bg(tmp_path, "tail", "stubborn").stdout
+    time.sleep(0.3)
+    leftover = subprocess.run(["pgrep", "-f", marker], capture_output=True, text=True).stdout.strip()
+    assert leftover == "", "stop したあとにプロセスが残っている"
+
+
 def test_run_bg_does_not_report_an_unrelated_process_as_a_running_job(tmp_path):
     runs = tmp_path / "runs"
     runs.mkdir()
     (runs / "20270101-000000_stale.cmd").write_text("x\n")
     (runs / "20270101-000000_stale.log").write_text("# started\n")
-    # 再起動などで、記録に残った PID が別のプロセス（ここではテスト自身）に使い回された状態
+    # 再起動などで、記録に残った PID が別のプロセスに使い回された状態。コマンドラインに run_bg という
+    # 文字を含むだけのプロセス（`run_bg.sh wait` や、このテストを -k run_bg で流した pytest）も別物として扱う
+    other = subprocess.Popen(["bash", "-c", "sleep 30; true", "run_bg.sh wait x"])
+    try:
+        (runs / "20270101-000000_stale.pid").write_text(f"{other.pid}\n")
+        assert "died" in run_bg(tmp_path, "status").stdout
+    finally:
+        other.kill()
+        other.wait()
     (runs / "20270101-000000_stale.pid").write_text(f"{os.getpid()}\n")
     assert "died" in run_bg(tmp_path, "status").stdout
     assert run_bg(tmp_path, "start", "stale", "--", "true").returncode == 0  # 同名のジョブを始められる

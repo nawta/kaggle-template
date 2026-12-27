@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import shutil
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -28,7 +29,6 @@ from typing import Any
 import click
 
 from tools import _kaggle as K
-from utils import competition as C
 
 DEFAULT_PATTERNS = ("best_model.pt", "config.yaml", "results.json", ".hydra/*.yaml")
 
@@ -84,6 +84,7 @@ def main(
     """extensions に一致するファイルを dir 以下から集め、Kaggle Dataset にアップロードする。"""
     if execute and dry_run:
         raise click.ClickException("--execute と --dry-run は同時に指定できません")
+    K.refuse_execute_in_dry_run(execute)
     user_name = user_name or K.kaggle_username()
     if not source_dir.is_dir():
         raise click.ClickException(f"フォルダがありません: {source_dir}")
@@ -99,21 +100,22 @@ def main(
     if len(planned) > 30:
         click.echo(f"  … ほか {len(planned) - 30} ファイル")
 
-    tmp_dir = C.project_root() / "tmp" / "upload_model"
-    # フォルダ構造を保つために tar でまとめ、表形式のファイルを CSV に変換させない
-    if new:
-        args = ["datasets", "create", "-p", str(tmp_dir), "-r", "tar", "--keep-tabular"]
-    else:
-        message = notes or datetime.now(UTC).strftime("update %Y-%m-%d %H:%M UTC")
-        args = ["datasets", "version", "-p", str(tmp_dir), "-m", message, "-r", "tar", "--keep-tabular"]
-    click.echo("コマンド: kaggle " + " ".join(repr(a) if " " in a else a for a in args))
+    message = notes or datetime.now(UTC).strftime("update %Y-%m-%d %H:%M UTC")
+
+    def command(stage: str) -> list[str]:
+        # フォルダ構造を保つために tar でまとめ、表形式のファイルを CSV に変換させない
+        if new:
+            return ["datasets", "create", "-p", stage, "-r", "tar", "--keep-tabular"]
+        return ["datasets", "version", "-p", stage, "-m", message, "-r", "tar", "--keep-tabular"]
+
+    click.echo("コマンド: kaggle " + " ".join(repr(a) if " " in a else a for a in command("<一時フォルダ>")))
     if not execute:
         click.echo("dry-run: 何も送っていません（--execute で送信）")
         return
 
-    if tmp_dir.exists():
-        shutil.rmtree(tmp_dir)
-    tmp_dir.mkdir(parents=True)
+    # 送るファイルは、毎回べつの一時フォルダに集める（同時に実行しても混ざらず、プロジェクトの中に残らない）
+    tmp_dir = Path(tempfile.mkdtemp(prefix="kaggle_model_"))
+    args = command(str(tmp_dir))
     try:
         copy_files_with_exts(source_dir, tmp_dir, list(extensions))
         dataset_metadata: dict[str, Any] = {

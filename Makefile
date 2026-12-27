@@ -144,29 +144,35 @@ ensemble: ## OOF で hill climbing: make ensemble NAME=v1 RUNS="output/experimen
 	$(PY) -m tools.hill_climb $(RUNS) --name "$$NAME" $(ARGS)
 
 # ---- 提出 ---------------------------------------------------------------------
-# 送信するターゲットは名前の末尾が -execute。それ以外は何も送らない（ARGS に --execute を渡しても止まる）
+# 送信するターゲットは名前の末尾が -execute。それ以外は何も送らない。守りは3段:
+#   1. ARGS に --execute を渡すと止まる（no_execute）
+#   2. 人が書く値（FILE・EXP・DIR・TITLE・MSG）は環境変数として引用符の中で渡し、FILE は `--` の後ろに置く
+#      （値に空白や --execute を入れても、別のオプションとして読まれない）
+#   3. dry-run のターゲットは $(DRY) を付けてツールを呼ぶ。ツールの側でも --execute を断る
+DRY := KAGGLE_DRY_RUN_ONLY=1
+
 submit: ## 提出の事前検査（何も送らない）: make submit FILE=output/experiments/x/001/submission.csv MSG="..."
 	$(call need,FILE,make submit FILE=output/experiments/x/001/submission.csv MSG="baseline")
 	$(call no_execute,submit)
-	$(PY) -m tools.submit "$$FILE" -m "$$MSG" $(ARGS)
+	$(DRY) $(PY) -m tools.submit -m "$$MSG" $(ARGS) -- "$$FILE"
 
 submit-execute: ## 実際に提出する（人が確認してから）: make submit-execute FILE=... MSG="..."
 	$(call need,FILE,make submit-execute FILE=output/experiments/x/001/submission.csv MSG="baseline")
-	$(PY) -m tools.submit "$$FILE" -m "$$MSG" --execute $(ARGS)
+	$(PY) -m tools.submit -m "$$MSG" --execute $(ARGS) -- "$$FILE"
 
 lb: ## 提出の採点状況を確認し、台帳に LB を書き戻す
 	$(PY) -m tools.check_submission $(ARGS)
 
 push-code: ## コードコンペ: ソースを Dataset に送る内容を表示（何も送らない）: make push-code EXP=exp001_x
 	$(call no_execute,push-code)
-	$(PY) -m tools.push_kaggle code $(if $(EXP),--exp $(EXP),) $(ARGS)
+	$(DRY) $(PY) -m tools.push_kaggle code $(if $(EXP),--exp "$$EXP",) $(ARGS)
 
 push-code-execute: ## コードコンペ: ソースを実際に送る（初回は ARGS=--new）: make push-code-execute EXP=exp001_x
-	$(PY) -m tools.push_kaggle code $(if $(EXP),--exp $(EXP),) --execute $(ARGS)
+	$(PY) -m tools.push_kaggle code $(if $(EXP),--exp "$$EXP",) --execute $(ARGS)
 
 push-kernel: ## コードコンペ: kernel/ の推論スクリプトを検査（何も送らない）
 	$(call no_execute,push-kernel)
-	$(PY) -m tools.push_kaggle kernel $(ARGS)
+	$(DRY) $(PY) -m tools.push_kaggle kernel $(ARGS)
 
 push-kernel-execute: ## コードコンペ: kernel/ の推論スクリプトを実際に push する
 	$(PY) -m tools.push_kaggle kernel --execute $(ARGS)
@@ -175,7 +181,7 @@ upload-model: ## モデルを Dataset に送る内容を表示（何も送らな
 	$(call need,DIR,make upload-model DIR=output/experiments/exp001_x TITLE=demo-exp001)
 	$(call need,TITLE,make upload-model DIR=output/experiments/exp001_x TITLE=demo-exp001)
 	$(call no_execute,upload-model)
-	$(PY) -m tools.upload_model --dir "$$DIR" --title "$$TITLE" $(ARGS)
+	$(DRY) $(PY) -m tools.upload_model --dir "$$DIR" --title "$$TITLE" $(ARGS)
 
 upload-model-execute: ## モデルを実際に送る（初回は ARGS=--new）: make upload-model-execute DIR=... TITLE=...
 	$(call need,DIR,make upload-model-execute DIR=output/experiments/exp001_x TITLE=demo-exp001)

@@ -54,7 +54,7 @@ make submit-execute FILE=... MSG="..."         # 実際に提出（人が確認�
 make lb                                        # LB を台帳に書き戻す
 ```
 
-外へ送るコマンドは、名前の末尾が `-execute` のターゲットだけです（`submit-execute`、`push-code-execute`、`push-kernel-execute`、`upload-model-execute`）。それ以外は、`ARGS=--execute` を渡しても何も送りません。
+外へ送るコマンドは、名前の末尾が `-execute` のターゲットだけです（`submit-execute`、`push-code-execute`、`push-kernel-execute`、`upload-model-execute`）。それ以外は、`ARGS` や `FILE` などの変数に `--execute` を入れても何も送りません（Makefile と、呼ばれたツールの両方で止めます）。
 
 Claude Code では、同じ流れをスキルで進めます: `/kaggle-experiment`、`/kaggle-score-check`、`/kaggle-leak-audit`、`/kaggle-error-analysis`、`/kaggle-ensemble`、`/kaggle-submit`、`/kaggle-retro`、`/review4`。一覧は `AGENTS.md` の「作業の手順」。
 

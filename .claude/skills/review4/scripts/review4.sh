@@ -269,13 +269,34 @@ REVIEW_PROMPT
 # --- 実行の共通部品 ---
 KILL_GRACE="${REVIEW4_KILL_GRACE:-10}" # TERM を送ってから KILL するまで待つ秒数
 
-# プロセスと、その子・孫プロセスにシグナルを送る（CLI が起動した子プロセスを残さないため）
-kill_tree() {
-  local pid="$1" sig="$2" child
+# プロセスと、その子・孫プロセスの PID を並べる（CLI が起動した子プロセスを残さないため）。
+# 親が先に終わると子を辿れなくなるので、シグナルを送る前に呼んで結果を取っておく
+descendants() {
+  local pid="$1" child
   for child in $(pgrep -P "$pid" 2>/dev/null || true); do
-    kill_tree "$child" "$sig"
+    descendants "$child"
   done
-  kill "-$sig" "$pid" 2>/dev/null || true
+  echo "$pid"
+}
+
+# send_signal <シグナル> <PID...>
+send_signal() {
+  local sig="$1" pid
+  shift
+  for pid in "$@"; do
+    kill "-$sig" "$pid" 2>/dev/null || true
+  done
+}
+
+# どれか1つでも動いていれば 0。終了済みで回収待ちのプロセス（ゾンビ）は動いていないものとして扱う
+any_running() {
+  local pid stat
+  for pid in "$@"; do
+    kill -0 "$pid" 2>/dev/null || continue
+    stat="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    if [[ -n "$stat" && "$stat" != Z* ]]; then return 0; fi
+  done
+  return 1
 }
 
 # run_with_timeout <秒> <stdout> <stderr> <command...>  標準入力は INPUT_FILE。タイムアウトは 124 を返す。
@@ -288,13 +309,17 @@ run_with_timeout() {
   local waited=0
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$waited" -ge "$limit" ]; then
-      kill_tree "$pid" TERM
-      local grace=0
-      while kill -0 "$pid" 2>/dev/null && [ "$grace" -lt "$KILL_GRACE" ]; do
+      local pids grace=0
+      pids="$(descendants "$pid" | tr '\n' ' ')"
+      # shellcheck disable=SC2086  # PID の並びを、空白で分けて渡す
+      send_signal TERM $pids
+      # shellcheck disable=SC2086
+      while any_running $pids && [ "$grace" -lt "$KILL_GRACE" ]; do
         sleep 1
         grace=$((grace + 1))
       done
-      kill_tree "$pid" KILL
+      # shellcheck disable=SC2086
+      send_signal KILL $pids
       wait "$pid" 2>/dev/null || true
       return 124
     fi

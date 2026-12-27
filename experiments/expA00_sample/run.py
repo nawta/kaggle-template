@@ -21,7 +21,7 @@ from omegaconf import OmegaConf
 
 from utils.env import EnvConfig
 from utils.logger import get_logger
-from utils.runner import run_name
+from utils.runner import run_name, start_run
 from utils.timing import trace
 
 # 相対 import にしてある。フォルダをコピーしたとき、コピー元の pipeline を読んでしまう事故を防ぐため
@@ -59,7 +59,9 @@ def main(
     run = run_name(hydra_cfg.runtime.choices.exp, hydra_cfg.overrides.task, debug=bool(cfg.exp.debug))
     exp_name = f"{Path(sys.argv[0]).parent.name}/{run}"
     output_dir = Path(cfg.env.exp_output_dir) / exp_name
-    output_dir.mkdir(parents=True, exist_ok=True)
+    # 前回の成果物を消し、「実行中」の印を置く。このあとの準備（ログ、wandb の開始）で落ちても、
+    # 前回の結果が今回の結果のように残らない
+    start_run(output_dir, exp_name)
 
     logger = get_logger(__name__, output_dir)
     logger.info("Start %s", exp_name)

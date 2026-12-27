@@ -205,7 +205,9 @@ def test_cli_execute_records_the_submission(project, monkeypatch):
     monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
     monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
     calls = []
-    monkeypatch.setattr(T, "_run_streaming", lambda args: (calls.append(args), (0, "Submission ref: 777\n"))[1])
+    monkeypatch.setattr(
+        T, "_run_streaming", lambda args, on_line=None: (calls.append(args), (0, "Submission ref: 777\n"))[1]
+    )
     result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute"])
     assert result.exit_code == 0, result.output
     assert calls and calls[0][:3] == ["competitions", "submit", "demo"]
@@ -218,7 +220,7 @@ def test_cli_refuses_to_execute_when_preflight_fails(project, monkeypatch):
     monkeypatch.setattr(T.C, "project_root", lambda: root)
     monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
     monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 0)
-    monkeypatch.setattr(T, "_run_streaming", lambda args: pytest.fail("提出してはいけない"))
+    monkeypatch.setattr(T, "_run_streaming", lambda args, on_line=None: pytest.fail("提出してはいけない"))
     result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute"])
     assert result.exit_code == 2 and not (root / T.LEDGER_FILE).exists()
 
@@ -228,7 +230,7 @@ def test_failed_upload_is_not_recorded(project, monkeypatch):
     monkeypatch.setattr(T.C, "project_root", lambda: root)
     monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
     monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
-    monkeypatch.setattr(T, "_run_streaming", lambda args: (1, "403 Forbidden"))
+    monkeypatch.setattr(T, "_run_streaming", lambda args, on_line=None: (1, "403 Forbidden"))
     result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute"])
     assert result.exit_code == 1 and not (root / T.LEDGER_FILE).exists()
 
@@ -243,7 +245,7 @@ def cli(project, monkeypatch):
     calls = []
 
     def invoke(*extra, code=0, output="Submission ref: 777\n"):
-        monkeypatch.setattr(T, "_run_streaming", lambda args: (calls.append(args), (code, output))[1])
+        monkeypatch.setattr(T, "_run_streaming", lambda args, on_line=None: (calls.append(args), (code, output))[1])
         return CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute", *extra])
 
     return invoke, calls, root
@@ -308,3 +310,140 @@ def test_wait_survives_a_failing_status_query(cli, monkeypatch):
     result = invoke("--wait", "60")
     assert result.exit_code == 124 and "台帳に記録済み" in result.output
     assert T.read_ledger(root / T.LEDGER_FILE)[0]["ref"] == "777"
+
+
+# ---- 受け付けられた時点での記録、出力先が閉じた場合、同時書き込み -------------------------------
+
+
+@pytest.fixture
+def real_cli(project, monkeypatch, tmp_path):
+    """kaggle CLI の代わりに、渡したシェルスクリプトを本当に起動する CLI。"""
+    root, run, comp = project
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
+    monkeypatch.setenv("LEDGER", str(root / T.LEDGER_FILE))
+
+    def invoke(script, *extra):
+        stub = tmp_path / "kaggle"
+        stub.write_text("#!/bin/sh\n" + script)
+        stub.chmod(0o755)
+        monkeypatch.setattr(T.K, "kaggle_bin", lambda: str(stub))
+        return CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute", *extra])
+
+    return invoke, root
+
+
+def test_ledger_row_exists_while_the_cli_is_still_running(real_cli):
+    # 再発防止: 台帳への記録が CLI の終了後だったので、受け付けられたあとでこのプロセスが止められると
+    # （外側の timeout、`| head` で出力先が閉じる、など）、使った提出枠が台帳に残らなかった
+    invoke, root = real_cli
+    script = (
+        "echo 'Successfully submitted to demo'\n"
+        "echo 'Submission ref: 777'\n"
+        "sleep 0.4\n"
+        'grep -q ",777," "$LEDGER" && echo LEDGER_HAD_ROW || echo LEDGER_WAS_EMPTY\n'
+    )
+    result = invoke(script)
+    assert result.exit_code == 0, result.output
+    assert "LEDGER_HAD_ROW" in result.output  # CLI がまだ動いている間に、行が書かれている
+    rows = T.read_ledger(root / T.LEDGER_FILE)
+    assert len(rows) == 1 and (rows[0]["ref"], rows[0]["status"], rows[0]["note"]) == ("777", "pending", "")
+
+
+def test_non_zero_exit_after_acceptance_updates_the_same_row(real_cli):
+    invoke, root = real_cli
+    result = invoke("echo 'Submission ref: 888'\necho 'scoring failed' >&2\nexit 1\n")
+    assert result.exit_code == 0, result.output
+    rows = T.read_ledger(root / T.LEDGER_FILE)
+    assert len(rows) == 1 and rows[0]["ref"] == "888" and "終了コード 1" in rows[0]["note"]  # 行は1つのまま
+
+
+def test_closed_output_does_not_stop_the_recording(real_cli, monkeypatch):
+    # `python -m tools.submit … --execute | head -3` のように、出力先が途中で閉じられた場合
+    invoke, root = real_cli
+    real_echo = T.click.echo
+    printed = []
+
+    def closing_echo(message=None, **kwargs):
+        if len(printed) >= 9:  # 事前検査の表示のあと、CLI の出力の途中で閉じる
+            raise BrokenPipeError(32, "Broken pipe")
+        printed.append(message)
+        return real_echo(message, **kwargs)
+
+    monkeypatch.setattr(T.click, "echo", closing_echo)
+    result = invoke("echo line1\necho line2\necho line3\necho 'Submission ref: 999'\necho after\n")
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert [row["ref"] for row in T.read_ledger(root / T.LEDGER_FILE)] == ["999"]
+
+
+def test_undecodable_cli_output_is_tolerated(real_cli):
+    invoke, root = real_cli
+    result = invoke("printf 'caf\\351 \\377\\n'\necho 'Submission ref: 555'\n")
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert T.read_ledger(root / T.LEDGER_FILE)[0]["ref"] == "555"
+
+
+def test_waiting_is_skipped_when_the_submission_cannot_be_identified(cli, monkeypatch):
+    # 再発防止: 提出の番号（ref）が取れなかったときに --wait すると、「最新の提出」として
+    # ひとつ前の提出のスコアを表示し、台帳にも書いていた
+    invoke, _, root = cli
+    monkeypatch.setattr(
+        "tools.check_submission.wait_for_score", lambda *a, **k: pytest.fail("番号が無いのに採点待ちをしてはいけない")
+    )
+    result = invoke("--wait", "600", output="Successfully submitted to demo\n")
+    assert result.exit_code == 0, result.output
+    assert "採点待ちはしません" in result.output and "make lb" in result.output
+    rows = T.read_ledger(root / T.LEDGER_FILE)
+    assert len(rows) == 1 and (rows[0]["ref"], rows[0]["status"], rows[0]["public_lb"]) == ("", "pending", "")
+
+
+def test_ledger_write_failure_after_acceptance_is_reported_loudly(cli, monkeypatch):
+    invoke, _, root = cli
+
+    def broken(path, row):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(T, "append_ledger", broken)
+    result = invoke()
+    assert result.exit_code == 4, result.output
+    assert "台帳に記録できませんでした" in result.output and "777" in result.output
+
+
+def test_concurrent_appends_keep_every_row(tmp_path):
+    # 提出と `make lb`、あるいは2つの端末からの提出が重なっても、行が失われない
+    import threading
+
+    path = tmp_path / "docs" / "submissions.csv"
+    barrier = threading.Barrier(8)
+
+    def worker(index):
+        barrier.wait()
+        for step in range(10):
+            T.append_ledger(path, {"submitted_at": "2027-01-10T00:00:00+00:00", "ref": f"{index}-{step}"})
+
+    threads = [threading.Thread(target=worker, args=(index,)) for index in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    refs = [row["ref"] for row in T.read_ledger(path)]
+    assert len(refs) == 80 and len(set(refs)) == 80
+    assert [p.name for p in path.parent.iterdir()] == ["submissions.csv"]  # 一時ファイルもロック用のファイルも残さない
+
+
+def test_dry_run_only_entry_points_refuse_to_send(project, monkeypatch):
+    # 再発防止: `make submit FILE=--execute ARGS=<csv>` のように変数の中身を細工すると、dry-run の
+    # ターゲットから提出できた。Makefile の dry-run のターゲットは KAGGLE_DRY_RUN_ONLY=1 を付けて
+    # ツールを呼び、ツールの側でも --execute を断る
+    root, run, comp = project
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
+    monkeypatch.setattr(T, "_run_streaming", lambda *a, **k: pytest.fail("提出してはいけない"))
+    monkeypatch.setenv("KAGGLE_DRY_RUN_ONLY", "1")
+    result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute"])
+    assert result.exit_code == 2 and "dry-run 専用" in result.output
+    assert not (root / T.LEDGER_FILE).exists()
+    dry = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline"])
+    assert dry.exit_code == 0 and "dry-run" in dry.output  # --execute が無ければ、いつもどおり検査だけ行う

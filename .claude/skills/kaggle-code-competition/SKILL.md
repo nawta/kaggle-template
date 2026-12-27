@@ -25,7 +25,8 @@ python kernel/inference.py --exp <実験フォルダ> --run <設定の番号> --
 ```
 
 - `inference.py` の先頭にある `COMPETITION`・`EXP`・`RUN`・`CODE_DATASET` を、提出に使う実験と設定に合わせる。
-- 雛形は `experiments/<exp>/pipeline.py` の `run` をそのまま呼び、設定は `exp/<番号>.yaml`、fold は共有 fold 表を使う。前処理・特徴量・モデルを推論側に書き写さない。
+- 雛形は `experiments/<exp>/pipeline.py` の `run` をそのまま呼ぶ。設定は学習の記録（`output/experiments/<exp>/<run>/results.json`）、fold は共有 fold 表を使う。前処理・特徴量・モデルを推論側に書き写さない。
+- 実行すると「設定: …」「fold 表: …」の行が出る。設定が「学習の記録」から、fold 表が「学習と同じ表」から取られていることを確かめる。「読み直しました」「作ります」と出たら、学習と同じとは限らないので、その旨を人に伝える。
 - 重いモデルは、学習済みの重みを読んで予測だけ行う形に `inference.py` を書き換える（`kernel/README.md` の「重いモデルの場合」）。
 - できた `submission.csv` が形式検査を通ることを確かめる。ローカルの CV と、推論スクリプトが出す予測が一致するか（同じ行で数件）も見る。
 
@@ -52,7 +53,7 @@ python -m tools.push_kaggle code --exp <exp> --new --execute                    
 ```
 
 - Dataset は非公開で作られる。公開設定に変えない。
-- コードの Dataset には、ソースのほかに `competition/competition.toml` と共有 fold 表（`output/folds/`）が入る。「送らない（認証情報らしい名前）」と表示されたファイルが、本当に不要なものかを確かめる。
+- コードの Dataset には、ソースのほかに `competition/competition.toml`、共有 fold 表（`output/folds/`）、その実験の学習の記録（`results.json`）が入る。「送らない（…）」と表示されたファイルが、本当に不要なものかを確かめる（理由が「中身が認証情報らしい」のソースコードは、鍵をコードから外してから送り直す）。
 - ツールが終了コード 3（成功を確認できない）で終わったら、Kaggle の画面で反映されたかを人に確かめてもらう。確かめずに送り直さない。
 - pip で入れる必要があるライブラリは、インターネット不可のコンペでは wheel を Dataset にして持ち込む。
 

@@ -20,16 +20,22 @@
 採点待ち（--wait）は kaggle CLI に任せず、台帳に記録したあとでこのツールが状態を問い合わせる
 （CLI の --wait は採点エラーや時間切れで非ゼロ終了するので、提出済みなのに記録が残らない事故になる）。
 
-終了コード: 0 正常 / 1 提出に失敗 / 2 事前検査で不合格 / 3 提出済みだが採点がエラー / 124 採点待ちが時間切れ
+記録は、その行を読んだ瞬間に行う（CLI の終了を待たない）。受け付けられたあとでこのプロセスが
+止められても（外側の timeout、出力先のパイプが閉じる、など）、使った提出枠が台帳から漏れないようにするため。
+
+終了コード: 0 正常 / 1 提出に失敗 / 2 事前検査で不合格 / 3 提出済みだが採点がエラー /
+            4 提出済みだが台帳に記録できなかった / 124 採点待ちが時間切れ
 """
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -80,17 +86,59 @@ def write_ledger(path: Path, rows: list[dict]) -> None:
     for row in rows:
         extras += [col for col in row if col not in LEDGER_COLUMNS and col not in extras]
     columns = [*LEDGER_COLUMNS, *extras]
-    tmp = path.with_name(path.name + ".tmp")
-    with tmp.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=columns, lineterminator="\n")
-        writer.writeheader()
-        for row in rows:
-            writer.writerow({col: row.get(col, "") for col in columns})
-    os.replace(tmp, path)
+    # 一時ファイルの名前は毎回変える（同時に書く2つのプロセスが、同じ一時ファイルを取り合わないように）
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=columns, lineterminator="\n")
+            writer.writeheader()
+            for row in rows:
+                writer.writerow({col: row.get(col, "") for col in columns})
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+@contextlib.contextmanager
+def ledger_lock(path: Path):
+    """台帳の「読んで、直して、書く」を、他のプロセスと重ならないようにする。
+
+    提出（tools.submit）と採点の確認（tools.check_submission）が同時に走ると、片方の変更が
+    もう片方の書き込みで消えるため。台帳のあるフォルダをロックする（ロック用のファイルは作らない）。
+    ロックの無い環境（Windows など）では、そのまま進む。
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = None
+    try:
+        import fcntl
+
+        fd = os.open(path.parent, os.O_RDONLY)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+    except (ImportError, OSError):
+        pass
+    try:
+        yield
+    finally:
+        if fd is not None:
+            os.close(fd)  # 閉じるとロックも外れる
 
 
 def append_ledger(path: Path, row: dict) -> None:
-    write_ledger(path, [*read_ledger(path), row])
+    with ledger_lock(path):
+        write_ledger(path, [*read_ledger(path), row])
+
+
+def annotate_ledger(path: Path, ref: str, note: str) -> None:
+    """ref の提出の行にメモを足す（行が無ければ何もしない）。"""
+    with ledger_lock(path):
+        rows = read_ledger(path)
+        for row in reversed(rows):
+            if ref and row["ref"] == ref:
+                row["note"] = "; ".join(text for text in (row["note"], note) if text)
+                write_ledger(path, rows)
+                return
 
 
 def submissions_today(rows: list[dict], competition: str, now: datetime | None = None) -> int:
@@ -265,13 +313,37 @@ def parse_submission_ref(output: str) -> str:
     return match.group(1) if match else ""
 
 
-def _run_streaming(args: list[str]) -> tuple[int, str]:
+def say(text: str, *, err: bool = False) -> None:
+    """表示する。出力先が閉じられていても（`| head` で打ち切られた場合など）、処理は続ける。"""
+    try:
+        click.echo(text, err=err)
+    except OSError:
+        # 閉じられた出力先を捨て先に付け替える（終了時の書き出しでエラーを出さないため）
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), (sys.stderr if err else sys.stdout).fileno())
+
+
+def _run_streaming(args: list[str], on_line=None) -> tuple[int, str]:
+    """kaggle CLI を実行し、出力を1行ずつ表示しながら集める。(終了コード, 出力全体) を返す。
+
+    on_line は、1行読むたびに（表示より先に）呼ばれる。提出が受け付けられた行を読んだ時点で、
+    CLI の終了を待たずに台帳へ記録するために使う。表示に失敗しても、読み取りは最後まで続ける。
+    """
     lines: list[str] = []
-    with subprocess.Popen([K.kaggle_bin(), *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
+    with subprocess.Popen(
+        [K.kaggle_bin(), *args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",  # 読めないバイトが混ざっていても、提出の記録を止めない
+    ) as proc:
         assert proc.stdout is not None
         for line in proc.stdout:
-            click.echo(line.rstrip("\n"))
             lines.append(line)
+            if on_line is not None:
+                on_line(line)
+            say(line.rstrip("\n"))
     return proc.returncode, "".join(lines)
 
 
@@ -302,6 +374,7 @@ def main(
     skip_validation: bool,
     execute: bool,
 ) -> None:
+    K.refuse_execute_in_dry_run(execute)
     root = C.project_root()
     comp = C.load_competition(root)
     if competition:
@@ -346,24 +419,11 @@ def main(
         click.echo("dry-run: 何も送っていません。内容を人間が確認してから --execute を付けて実行してください")
         return
 
-    try:
-        code, output = _run_streaming(command)
-    except K.KaggleCliError as exc:
-        click.echo(f"エラー: {exc}", err=True)
-        sys.exit(1)
-    ref = parse_submission_ref(output)
-    if code != 0 and not ref:
-        click.echo(
-            f"提出に失敗しました（終了コード {code}）。台帳には記録していません。"
-            f"受け付けられたか分からないときは `kaggle competitions submissions {slug}` で確認してください",
-            err=True,
-        )
-        sys.exit(1)
-    # ここから先は「提出枠を1つ使った」状態。何があっても先に台帳へ残す
     ledger = root / LEDGER_FILE
-    append_ledger(
-        ledger,
-        {
+    recorded: dict = {}  # 台帳に書けたら {"ref": 番号}、書けなかったら {"error": 例外}
+
+    def record(ref: str) -> None:
+        row = {
             "submitted_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "competition": slug,
             "exp": info["exp"],
@@ -374,16 +434,57 @@ def main(
             "status": "pending",
             "ref": ref,
             "kernel": f"{kernel}/{kernel_version}" if kernel and kernel_version is not None else (kernel or ""),
-            "note": "" if code == 0 else f"kaggle CLI の終了コード {code}",
-        },
-    )
-    click.echo(f"台帳に記録しました: {LEDGER_FILE}")
-    if code != 0:
-        click.echo(
-            f"警告: kaggle CLI は終了コード {code} を返しましたが、提出は受け付けられています（ref {ref}）", err=True
+            "note": "",
+        }
+        try:
+            append_ledger(ledger, row)
+            recorded["ref"] = ref
+        except OSError as exc:
+            recorded["error"] = exc
+
+    def on_line(line: str) -> None:
+        # 受け付けられた時点で「提出枠を1つ使った」状態になる。CLI の終了を待たずに、すぐ台帳へ残す
+        if not recorded:
+            ref = parse_submission_ref(line)
+            if ref:
+                record(ref)
+
+    try:
+        code, output = _run_streaming(command, on_line)
+    except K.KaggleCliError as exc:
+        click.echo(f"エラー: {exc}", err=True)
+        sys.exit(1)
+    ref = recorded.get("ref") or parse_submission_ref(output)
+    if code != 0 and not ref:
+        say(
+            f"提出に失敗しました（終了コード {code}）。台帳には記録していません。"
+            f"受け付けられたか分からないときは `kaggle competitions submissions {slug}` で確認してください",
+            err=True,
         )
+        sys.exit(1)
+    if not recorded:
+        record(ref)  # 番号の行を読めなかった場合（CLI の表示が変わったなど）も、提出済みとして残す
+    if "error" in recorded:
+        say(
+            f"提出は受け付けられましたが、台帳に記録できませんでした（{recorded['error']}）。"
+            f"{LEDGER_FILE} に ref {ref or '(不明)'} の行を手で足してください（今日の提出枠の数が合わなくなります）",
+            err=True,
+        )
+        sys.exit(4)
+    say(f"台帳に記録しました: {LEDGER_FILE}")
+    if code != 0:
+        with contextlib.suppress(OSError):
+            annotate_ledger(ledger, ref, f"kaggle CLI の終了コード {code}")
+        say(f"警告: kaggle CLI は終了コード {code} を返しましたが、提出は受け付けられています（ref {ref}）", err=True)
     if wait is None:
-        click.echo("スコアの取得: python -m tools.check_submission （台帳と docs/experiments.md を更新）")
+        say("スコアの取得: python -m tools.check_submission （台帳と docs/experiments.md を更新）")
+        return
+    if not ref:
+        say(
+            "提出の番号（ref）を取得できなかったので、採点待ちはしません"
+            "（番号が無いと、ひとつ前の提出のスコアを取り違えるため）。`make lb` で確認してください",
+            err=True,
+        )
         return
 
     from tools import check_submission as check  # 循環 import を避けるため、使うときに読む
@@ -391,24 +492,23 @@ def main(
     try:
         final, submissions = check.wait_for_score(slug, ref, timeout=wait or check.MAX_WAIT_SEC, interval=interval)
     except (K.KaggleCliError, subprocess.SubprocessError, OSError) as exc:
-        click.echo(
-            f"採点状況を取得できません: {exc}（提出は台帳に記録済み。あとで tools.check_submission を実行）", err=True
-        )
+        say(f"採点状況を取得できません: {exc}（提出は台帳に記録済み。あとで tools.check_submission を実行）", err=True)
         sys.exit(124)
-    rows = read_ledger(ledger)
-    if check.update_ledger_rows(rows, submissions, slug):
-        write_ledger(ledger, rows)
+    with ledger_lock(ledger):
+        rows = read_ledger(ledger)
+        if check.update_ledger_rows(rows, submissions, slug):
+            write_ledger(ledger, rows)
     if final is None:
-        click.echo("採点がまだ終わっていません（提出は台帳に記録済み。あとで tools.check_submission を実行）", err=True)
+        say("採点がまだ終わっていません（提出は台帳に記録済み。あとで tools.check_submission を実行）", err=True)
         sys.exit(124)
     if final["status"] == "error":
-        click.echo(
+        say(
             "採点がエラーで終わりました（提出枠は消費されています）。Kaggle の提出一覧で理由を確認してください",
             err=True,
         )
         sys.exit(3)
     score = "-" if final["public"] is None else f"{final['public']:.6g}"
-    click.echo(f"採点完了: public LB {score}。`make results` で docs/experiments.md に反映できます")
+    say(f"採点完了: public LB {score}。`make results` で docs/experiments.md に反映できます")
 
 
 if __name__ == "__main__":

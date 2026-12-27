@@ -149,6 +149,48 @@ def test_dry_run_make_targets_refuse_the_execute_flag(tmp_path):
     assert missing.returncode == 2 and "FILE=... を指定してください" in missing.stderr
 
 
+def test_dry_run_make_targets_cannot_be_turned_into_sends_through_variables(tmp_path):
+    # 再発防止: `make submit FILE=--execute ARGS=<csv>` や `EXP="x --execute" make push-code` のように、
+    # ARGS 以外の変数に --execute を入れると、dry-run のターゲットから送信できた
+    stub = tmp_path / "runner.sh"
+    stub.write_text('#!/bin/sh\necho "DRY=${KAGGLE_DRY_RUN_ONLY:-}"\nfor a in "$@"; do echo "ARG=$a"; done\n')
+
+    def run(target, *assignments, env=None):
+        done = subprocess.run(
+            ["make", f"RUNNER=sh {stub}", target, *assignments],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env=os.environ | (env or {}),
+        )
+        assert done.returncode == 0, done.stderr
+        lines = done.stdout.splitlines()
+        return [line[4:] for line in lines if line.startswith("ARG=")], [
+            line for line in lines if line.startswith("DRY=")
+        ]
+
+    # FILE は `--` の後ろに置かれ、オプションとしては読まれない
+    args, dry = run("submit", "FILE=--execute", "ARGS=a.csv", "MSG=m")
+    assert dry == ["DRY=1"] and args[-2:] == ["--", "--execute"] and "--execute" not in args[:-2]
+    # EXP は1つの引数として渡る（空白で分かれて別のオプションにならない）
+    args, dry = run("push-code", env={"EXP": "x --execute"})
+    assert dry == ["DRY=1"] and "x --execute" in args and "--execute" not in args
+    args, dry = run("push-code", "EXP=x --execute")
+    assert dry == ["DRY=1"] and "x --execute" in args and "--execute" not in args
+    for target, extra in (("push-kernel", []), ("upload-model", ["DIR=x", "TITLE=t --execute"])):
+        args, dry = run(target, *extra)
+        assert dry == ["DRY=1"] and "--execute" not in args, target
+    # 送るターゲットは、dry-run 専用の印を付けずに --execute を渡す
+    for target, extra in (
+        ("submit-execute", ["FILE=a.csv", "MSG=m"]),
+        ("push-code-execute", ["EXP=exp001_x"]),
+        ("push-kernel-execute", []),
+        ("upload-model-execute", ["DIR=x", "TITLE=t"]),
+    ):
+        args, dry = run(target, *extra)
+        assert dry == ["DRY="] and "--execute" in args, target
+
+
 def test_personal_settings_are_left_in_place():
     local = json.loads((ROOT / ".claude/settings.local.json").read_text())
     assert "permissions" in local  # 個人設定は残す方針（消したり書き換えたりしない）
@@ -184,7 +226,7 @@ def test_gitignore_tracks_the_lock_and_ignores_generated_files():
         "access_token",
         "experiments/exp001_x/wandb/run-1/config.yaml",
         "experiments/exp001_x/outputs/2027-01-01/x.log",
-        "docs/submissions.csv.tmp",
+        "docs/submissions.csv.a1b2c3.tmp",
         "input/demo/train.csv",
         "output/folds/default.csv",
     ):

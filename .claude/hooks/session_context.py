@@ -160,7 +160,7 @@ def _alive(pid: int) -> bool:
             state = (proc / "stat").read_text().rsplit(")", 1)[-1].split()[0]
             if state == "Z":
                 return False
-            if b"run_bg" not in (proc / "cmdline").read_bytes():
+            if b"RUN_BG_BASE" not in (proc / "cmdline").read_bytes():  # tools/run_bg.sh の alive と同じ見分け方
                 return False
     except (OSError, IndexError):
         pass
