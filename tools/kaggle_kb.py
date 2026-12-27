@@ -201,6 +201,9 @@ QUEUE_ROW = obj(
 )
 
 
+BLOCKED_ROW = obj({"slug": text(), "date": text(10), "reason": text(10)})
+
+
 def check_competition(rec: dict, stem: str, errors: list) -> None:
     slug = rec["slug"]
     if slug != stem:
@@ -242,6 +245,7 @@ class Kb:
     verdicts: dict[str, str] = field(default_factory=dict)
     verified_slugs: set = field(default_factory=set)
     queue: list[dict] = field(default_factory=list)
+    blocked: dict[str, dict] = field(default_factory=dict)
     errors: list[tuple[Path, str]] = field(default_factory=list)
 
     def insight_ids(self) -> set:
@@ -309,23 +313,28 @@ def load(root: Path) -> Kb:
             kb.verified_slugs.add(slug)
             kb.verdicts.update((check["insight_id"], check["verdict"]) for check in verification["checks"])
 
-    queue_path = root / "queue" / "index.jsonl"
-    if queue_path.exists():
-        for line_number, line in enumerate(queue_path.read_text().splitlines(), 1):
-            if not line.strip():
-                continue
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError as exc:
-                kb.errors.append((queue_path, f"line {line_number}: not valid JSON: {exc}"))
-                continue
-            errors = []
-            QUEUE_ROW(row, f"line {line_number}", kb.vocab, errors)
-            if errors:
-                kb.errors.extend((queue_path, message) for message in errors)
-            else:
-                kb.queue.append(row)
+    kb.queue = list(read_jsonl(kb, root / "queue" / "index.jsonl", QUEUE_ROW))
+    kb.blocked = {row["slug"]: row for row in read_jsonl(kb, root / "queue" / "blocked.jsonl", BLOCKED_ROW)}
     return kb
+
+
+def read_jsonl(kb: Kb, path: Path, schema: Check) -> Iterable[dict]:
+    if not path.exists():
+        return
+    for line_number, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as exc:
+            kb.errors.append((path, f"line {line_number}: not valid JSON: {exc}"))
+            continue
+        errors: list[str] = []
+        schema(row, f"line {line_number}", kb.vocab, errors)
+        if errors:
+            kb.errors.extend((path, message) for message in errors)
+        else:
+            yield row
 
 
 def stem(word: str) -> str:
@@ -704,7 +713,8 @@ def priority(row: dict) -> tuple[bool, float]:
 
 
 def cmd_queue(kb: Kb, args: argparse.Namespace) -> int:
-    todo = [row for row in kb.queue if row["slug"] not in kb.competitions]
+    skip = set(kb.competitions) | set(kb.blocked) | set(args.exclude)
+    todo = [row for row in kb.queue if row["slug"] not in skip]
     todo.sort(key=priority, reverse=True)
     if args.per_year:
         taken: Counter = Counter()
@@ -800,7 +810,11 @@ def cmd_stats(kb: Kb, args: argparse.Namespace) -> int:
             "competitions_checked": len(kb.verified_slugs),
             "by_verdict": dict(Counter(kb.verdicts.values()).most_common()),
         },
-        "queue": {"indexed": len(indexed), "surveyed": len(indexed & set(kb.competitions))},
+        "queue": {
+            "indexed": len(indexed),
+            "surveyed": len(indexed & set(kb.competitions)),
+            "blocked": len(indexed & set(kb.blocked)),
+        },
     }
     if args.json:
         print(json.dumps(stats, indent=2))
@@ -868,6 +882,7 @@ def build_parser() -> argparse.ArgumentParser:
     queue = commands.add_parser("queue", help="list indexed competitions that have no record yet")
     queue.add_argument("--limit", type=int, default=20)
     queue.add_argument("--per-year", type=int, help="take at most this many competitions from each year")
+    queue.add_argument("--exclude", nargs="*", default=[], help="slugs to leave out, such as ones being surveyed now")
     queue.add_argument("--json", action="store_true")
     queue.set_defaults(run=cmd_queue)
 

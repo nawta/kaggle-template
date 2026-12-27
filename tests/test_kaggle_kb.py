@@ -390,6 +390,22 @@ def test_queue_per_year_caps_each_year_so_a_wave_spans_eras(root, kb):
     assert queued == ["new-rich", "old-rich"]
 
 
+def test_queue_leaves_out_blocked_and_excluded_competitions(root, kb):
+    rows = [index_row(1, "comp-a"), index_row(2, "comp-b"), index_row(3, "comp-c")]
+    (root / "queue" / "index.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    blocked = {"slug": "comp-b", "date": "2026-12-28", "reason": "No write-up could be read."}
+    (root / "queue" / "blocked.jsonl").write_text(json.dumps(blocked) + "\n")
+
+    def queued(*args):
+        return sorted(row["slug"] for row in json.loads(kb("queue", *args, "--json")[1]))
+
+    assert kb("validate")[0] == 0
+    assert queued() == ["comp-a", "comp-c"]
+    assert queued("--exclude", "comp-a") == ["comp-c"]
+    (root / "queue" / "blocked.jsonl").write_text(json.dumps({"slug": "comp-b"}) + "\n")
+    assert kb("validate")[0] == 1
+
+
 def test_index_file_is_generated_and_checked(root, kb, two_competitions):
     assert kb("index", "--check")[0] == 1
     assert kb("index")[0] == 0
