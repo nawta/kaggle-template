@@ -1,0 +1,556 @@
+{
+  "schema_version": 1,
+  "slug": "cassava-leaf-disease-classification",
+  "title": "Cassava Leaf Disease Classification",
+  "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification",
+  "year": 2021,
+  "kind": "research",
+  "domains": ["image"],
+  "task_types": ["multiclass_classification"],
+  "traits": [
+    "noisy_labels",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "class_imbalance",
+    "code_competition",
+    "no_internet",
+    "inference_time_limit",
+    "external_data_allowed",
+    "unlabeled_data_available"
+  ],
+  "metric": "Categorization Accuracy",
+  "n_teams": 3900,
+  "summary": "Classify a cassava leaf photo into four diseases or healthy, from 21,367 crowdsourced images taken by farmers in Uganda and labeled by experts. The labels are noisy, so almost every reasonable pipeline landed between 0.899 and 0.903 private accuracy, and the order inside that band was decided by a few test images. Inference ran in an offline notebook.",
+  "baseline": "Public notebooks trained EfficientNet-B4 (Noisy Student) and ResNeXt50_32x4d at 512x512 with Albumentations flips, crops and color jitter, a bi-tempered or label-smoothing loss, 5 stratified folds, and TTA. A public ResNeXt50 plus EfficientNet ensemble notebook scored 0.903 public. Teams that stayed with one or two such CNNs finished in the bronze zone at 0.897 to 0.899 private.",
+  "what_separated_top": "The two teams that finished clear of the pack (ranks 1 and 2) both used CropNet, a cassava-disease classifier from TensorFlow Hub that was pretrained on cassava images, while the field ensembled ImageNet-pretrained CNNs and ViTs. Behind them, gold against silver inside a 0.001 band came down to which submission was picked: teams that chose by CV or by a plain average kept gold-level private scores that public-leaderboard choosers left unselected.",
+  "leaderboard_note": "Private: rank 1 0.9132, rank 2 0.9043, rank 3 0.9028, rank 4 0.9020, gold cutoff (rank 17) 0.9013, rank 49 0.9005. The bronze cutoff was not established, and the rank 256 team (bronze) scored 0.8987. Shake-up was large: rank 2 was 660th on public, public 2nd finished 11th, public 3rd finished 29th, public 8th finished 28th, and public 272nd finished 37th.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/leaderboard", "kind": "leaderboard", "access": "fetched"},
+    {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/overview", "kind": "competition_page", "access": "fetched"},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched"},
+    {"url": "https://github.com/kqu7/Kaggle-Cassava-Leaf-Disease-Classification", "kind": "github", "access": "search_summary"},
+    {"url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11935765/", "kind": "paper", "access": "search_summary"},
+    {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/abhinand-45th-place-silver-medal-solution", "kind": "kaggle_writeup", "access": "not_accessed"}
+  ],
+  "solutions": [
+    {
+      "id": "cassava-leaf-disease-classification/r1",
+      "rank": 1,
+      "team": "golddiggaz",
+      "medal": "gold",
+      "score": "0.9132 private, 0.9136 public",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/golddiggaz-1st-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A mean-of-probabilities ensemble of four different model families: ResNeXt50_32x4d at 512, ViT-B/16 at 384, EfficientNet-B4 Noisy Student, and the CropNet MobileNetV3 cassava classifier from TensorFlow Hub used without fine-tuning. The team tested many architectures quickly instead of tuning one, and chose the final blend by CV over blends that scored higher on public.",
+      "key_points": [
+        "CropNet from TF Hub, pretrained on cassava disease images, was not the best single model but lifted every ensemble it joined. The team calls it the key to victory",
+        "Final ensemble public 0.9136 and private 0.9132, while single models scored 0.888 to 0.895 private (EfficientNet-B4 0.895, MobileNet 0.894, ViT about 0.888)",
+        "Selected the combination with the higher CV although other combinations scored slightly higher on the public leaderboard",
+        "Same 5-fold partition for every model, so blends could be compared on out-of-fold predictions. CV and leaderboard often agreed within 0.1%",
+        "Two-stage mean: average ViT and ResNeXt, then add EfficientNet-B4 and CropNet, then argmax",
+        "CropNet input was a center crop of the 512 image resized to 224, which worked better than a plain resize",
+        "EfficientNet-B4 TTA used four overlapping 512 patches from the 800x600 image plus two center crops"
+      ],
+      "what_didnt_work": [
+        "A gradient boosted tree stacker on model outputs with extra features such as prediction entropy did not generalize",
+        "CropNet alone did not beat the other models on the leaderboard"
+      ],
+      "stack": ["cropnet", "mobilenetv3", "tensorflow-hub", "resnext50_32x4d", "vit-base-patch16-384", "efficientnet-b4-ns", "bi-tempered-loss", "focal-loss", "label-smoothing", "tta", "mean-ensemble"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r2",
+      "rank": 2,
+      "team": "Devon Stanfield",
+      "medal": "gold",
+      "score": "0.9043 private, 0.9025 public (660th)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/devon-stanfield-2nd-place-summary-of-approach", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A single CropNet cassava classifier from TensorFlow Hub, fine-tuned on the competition TFRecords with a resize and rescale, early stopping and ReduceLROnPlateau. No ensemble, no TTA, and three submissions in total. The author calls the approach by-the-book basic and was surprised by the result.",
+      "key_points": [
+        "Fine-tuned the TF Hub cassava_disease_V1 classifier instead of an ImageNet backbone",
+        "Rose from 660th on public (0.9025) to 2nd on private (0.9043) with one model",
+        "Extended the labels from 5 to 6 classes to match the pretrained model's extra background output",
+        "Cached the TF Hub layer as a dataset so the notebook could run offline",
+        "Commenters asked whether the pretrained model had seen images like the private test set. This is speculation and was not confirmed"
+      ],
+      "what_didnt_work": [
+        "ResNet50 at the start gave poor results"
+      ],
+      "stack": ["cropnet", "tensorflow-hub", "mobilenet", "fine-tuning", "single-model"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r3",
+      "rank": 3,
+      "team": "T0m",
+      "medal": "gold",
+      "score": "0.9028 private, 0.9075 public",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/t0m-3rd-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo weighted ensemble of three ViT models on 2019 and 2020 data: vit_base_patch16_384, and two vit_base_patch16_224 models that read a 448 crop as four 224 patches whose features are pooled by a learned attention weight. The author dropped CNNs at large image sizes early because the CV gain looked like overfitting.",
+      "key_points": [
+        "ViT only. The 384 model alone scored public 0.9059 and private 0.9028, equal to the final ensemble on private",
+        "448 input handled by splitting into four 224 patches, running each through the ViT, and combining features with attention weights before a multi-dropout head",
+        "Larger images improved CV for EfficientNet and SE-ResNeXt, but the author judged it overfitting and dropped them",
+        "Kept a simple augmentation set after trying more complex ones",
+        "Models were chosen partly on public leaderboard performance, and the ensemble fell from 0.9075 public to 0.9028 private"
+      ],
+      "what_didnt_work": [
+        "EfficientNet and SE-ResNeXt at large image sizes, dropped for overfitting concerns",
+        "More complex augmentation",
+        "DeiT could not beat ViT in the time available",
+        "A second selected submission, ViT-only with label smoothing 0.2, scored 0.9005 private"
+      ],
+      "stack": ["vit-base-patch16-384", "vit-base-patch16-224", "patch-attention-pooling", "multi-dropout", "label-smoothing", "tta", "timm"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r5",
+      "rank": 5,
+      "team": "YokkaBear",
+      "medal": "gold",
+      "score": "0.9019 private, 0.9030 public",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/yokkabear-5th-place-solution-summary", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A two-model ensemble of ViT-B/16 at 384 and EfficientNet-B4 at 512 with CutMix, both trained on the 2020 data only with bi-tempered logistic loss (t1=0.8, t2=1.4). A second selection that added a DeiT and a model fine-tuned on 2019 plus 2020 scored higher on public and lower on private.",
+      "key_points": [
+        "Selection 1 (ViT plus EfficientNet-B4): private 0.9019, public 0.9030. Selection 2 (three models, weights 0.5/0.3/0.2): private 0.9002, public 0.9039",
+        "Bi-tempered logistic loss beat Taylor cross entropy and label smoothing in most runs",
+        "Training on 2020 only worked better than the merged 2019 plus 2020 set",
+        "CutMix helped the smaller EfficientNet-B4",
+        "Deleting or denoising labels with out-of-fold predictions gave the second-highest public score but did not help private"
+      ],
+      "what_didnt_work": [
+        "Merged 2019 plus 2020 training data",
+        "Taylor cross entropy and label smoothing losses",
+        "OOF-based label deletion, which helped public and not private"
+      ],
+      "stack": ["vit-base-patch16-384", "efficientnet-b4", "deit-base", "bi-tempered-loss", "cutmix", "tta"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r8",
+      "rank": 8,
+      "team": "v-origin",
+      "medal": "gold",
+      "score": "0.9017 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/v-origin-8th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A simple average of EfficientNet-B6 Noisy Student, ResNeSt50, and ViT base patch16, trained on the 2020 data with stratified 5-fold CV and 8x flip and transpose TTA. The team tried many losses and optimizers and kept label smoothing with CutMix and FMix.",
+      "key_points": [
+        "Best single model EfficientNet-B6 scored 0.903 public and 0.8946 private, so the ensemble added about 0.007 on private",
+        "Label smoothing of 0.1 or 0.2 beat focal, focal cosine, bi-tempered and class-balanced losses",
+        "CutMix combined with FMix improved CV",
+        "8x TTA with transpose and flips, simple average across three model families"
+      ],
+      "what_didnt_work": [
+        "SnapMix made training unstable"
+      ],
+      "stack": ["efficientnet-b6-ns", "resnest50", "vit-base-patch16", "label-smoothing", "cutmix", "fmix", "tta", "mean-ensemble"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r10",
+      "rank": 10,
+      "team": "Sergey Parakhin",
+      "medal": "gold",
+      "score": "0.9017 private, 0.9066 public",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/sergey-parakhin-10th-place-solution-23rd-public", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo first-time competitor averaged a DeiT-base-384 and two EfficientNet-B4 models, each 5 folds with 4x TTA. The plan was to prevent overfitting to label noise without cleaning the dataset: remove only 2 to 3% of samples flagged by confident out-of-fold predictions, use a partial OUSM loss and label smoothing of 0.2 to 0.3, and add mixup and cutmix.",
+      "key_points": [
+        "Three-model average: public 0.9066, private 0.9017. The pair with the best public score (0.9079) scored only 0.8998 private",
+        "EfficientNet-B4 on 2020 plus 2019 with mixup and cutmix had the best CV (0.906) and best private (0.9010) but the lowest public (0.9025) of the three models",
+        "Removed about 2 to 3% of samples as noise and did not relabel, assuming several kinds of noise make full cleaning risky",
+        "TTA gave a stable 0.001 to 0.002 on CV and leaderboard",
+        "Used the public leaderboard as a double-check and trusted CV at the end when results were close",
+        "2019 data used only to upsample minority classes, with duplicates removed"
+      ],
+      "what_didnt_work": [
+        "A close-up classifier to pre-crop images lowered CV slightly",
+        "Knowledge distillation was avoided for fear of leakage through soft labels made from OOF predictions",
+        "Taylor loss was not consistently better than cross entropy"
+      ],
+      "stack": ["deit-base-384", "efficientnet-b4", "ousm-loss", "label-smoothing", "mixup", "cutmix", "tta", "noise-removal", "mean-ensemble"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r11",
+      "rank": 11,
+      "team": "Overfit?",
+      "medal": "gold",
+      "score": "0.9017 private, 0.910 public (2nd)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/overfit-diversity-is-all-we-need", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "An equal-weight ensemble of four models from different members: two EfficientNet-B5 Noisy Student models (one trained in TensorFlow on TPU), a ViT-B/16-384 trained with self-distilled soft labels, and an SE-ResNeXt50. The team was 2nd on public and held gold on private, and credits model diversity for the stability.",
+      "key_points": [
+        "Out-of-fold correlation between the four models was about 0.79 to 0.82, and the equal-weight blend stayed at 0.901 to 0.902 private",
+        "Merging two pairs of models from different members moved public from 0.905 and 0.906 to 0.908, then 0.910 after tuning each model",
+        "TTA was decided per model: 8x TTA helped EfficientNet-B5 and hurt SE-ResNeXt50 on CV and public",
+        "CV of 0.905 to 0.906 did not line up with the leaderboard, and the team suspects the test split is not balanced",
+        "Removed duplicates between the 2019 and 2020 sets with two public kernels",
+        "The full ensemble took about 8 hours to run, which left no room for more TTA"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling on 2019 test data and extra images gave better CV and worse leaderboard, with leakage from averaged fold probabilities suspected",
+        "Self-knowledge distillation on two of the models: +0.003 CV, minus 0.001 to 0.002 on public, about minus 0.0015 on private",
+        "The team did not select the submission that would have beaten rank 3"
+      ],
+      "stack": ["efficientnet-b5-ns", "vit-base-patch16-384", "seresnext50", "bi-tempered-loss", "self-distillation", "tta", "mean-ensemble", "tpu"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r14",
+      "rank": 14,
+      "team": "Mean Predictors",
+      "medal": "gold",
+      "score": "0.9016 private, 0.9036 public",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/mean-predictors-14th-place-solution-code", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A LightGBM stacker over out-of-fold predictions of 35 CNN and transformer models, trained on 2020 data with 2019 labeled data and pseudo-labeled 2019 unlabeled data added. The team's public score was outside the medal zone, and it trusted CV and rose to 14th.",
+      "key_points": [
+        "35 models (33 plus two special EfficientNets), mostly ResNeXt50 and EfficientNet variants, with ViT and DeiT added for diversity",
+        "LightGBM meta-model on OOF predictions reached CV 0.9067 against 0.9040 for a majority vote and 0.8995 for the best single model",
+        "Trusted CV over the public leaderboard: public 0.9036 was outside the medals, private 0.9016 was gold",
+        "Up to 20% pseudo-labeled 2019 unlabeled images added, duplicates removed with image hashes and DBSCAN on embeddings",
+        "Label noise handled by flipping or removing up to 10% of images based on OOF predictions",
+        "Two special members: an EfficientNet fed ImageNet class predictions and a healthy-versus-sick binary model"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "stacking", "resnext50", "efficientnet", "vit", "deit", "pseudo-labeling", "taylor-loss", "ohem", "label-smoothing", "tta"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r28",
+      "rank": 28,
+      "team": "Yoshio Sugiyama",
+      "medal": "silver",
+      "score": "0.901 private, 0.908 public (8th)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/yoshio-sugiyama-private-28th-public-8th-thank-you-", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo seed-and-architecture ensemble of EfficientNet-B4 Noisy Student, SE-ResNeXt50 and ViT base with bi-tempered loss, CutMix, MixUp, and a weighted mix of TTA and non-TTA predictions. The author fell from 8th on public to 28th on private.",
+      "key_points": [
+        "Single models scored 0.890 to 0.894 private (CV 0.891 to 0.895). The ensemble reached 0.896 without TTA and 0.901 with TTA",
+        "The TTA weight was tuned on the public leaderboard, and the author notes this may overfit to public",
+        "The only ensemble CV the author had (0.9429) was computed on training data and was leaked",
+        "The author says choosing final submissions is the hardest part and that they now trust the public leaderboard more",
+        "A commenter with a nearly identical approach picked the wrong final submission and dropped about 1000 places"
+      ],
+      "what_didnt_work": [
+        "Distillation was planned and struck out"
+      ],
+      "stack": ["efficientnet-b4-ns", "seresnext50", "vit-base-patch16", "bi-tempered-loss", "cutmix", "mixup", "tta", "seed-ensemble"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r29",
+      "rank": 29,
+      "team": "High Hopes!",
+      "medal": "silver",
+      "score": "0.9010 private, public 3rd",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/high-hopes-simple-public-3rd-and-private-29th-plac", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A simple average of many PyTorch and TensorFlow models at several image sizes (NF-ResNet50, ResNeXt50, EfficientNet-B0 and B4, ViT base and large), built largely from public notebooks. The team was 3rd on public and 29th on private, and left a blend with private 0.9019 unselected because its public score was low.",
+      "key_points": [
+        "Blended every model with CV near or above 0.9 by simple average",
+        "An unselected blend scored public 0.8978 and private 0.9019, which equals the rank 5 score. It was not chosen because of its low public score",
+        "Lighter TTA and different image sizes moved the leaderboard up in some runs and down in others",
+        "The team concludes that nothing was reliably useful except the average ensemble"
+      ],
+      "what_didnt_work": [
+        "Lighter TTA and image-size changes gave inconsistent results",
+        "Final selection followed the public leaderboard and missed the best private blend"
+      ],
+      "stack": ["nf-resnet50", "resnext50", "efficientnet-b4-ns", "efficientnet-b0", "vit-base-patch16-384", "vit-large-patch16-384", "tta", "mean-ensemble", "public-notebook-blend"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r37",
+      "rank": 37,
+      "team": "1 week tea break",
+      "medal": "silver",
+      "score": "0.9008 private, 0.9014 public (272nd)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/1-week-tea-break-public-272nd-private-37th-1-week-", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Ten timm CNNs (ResNet-D, ResNeXt, ECA-ResNet, ResNeSt, RegNetY in a small and a large size) trained in one week on merged 2019 plus 2020 data and validated on 2020 only, then stacked with a 1D-CNN, a 2D-CNN and weight optimization. The author's unselected simple average scored higher on private and would have been gold.",
+      "key_points": [
+        "Stacking: public 0.9014, private 0.9008. Simple averaging of the same ten models: public 0.9018, private 0.9014, which is above the gold cutoff of 0.9013",
+        "Trained on merged 2019 plus 2020 data and validated on 2020 folds only",
+        "Cross entropy with label smoothing 0.3, 512x512, up to 10 epochs",
+        "CNN only, with no transformer and no TTA described"
+      ],
+      "what_didnt_work": [
+        "1D-CNN and 2D-CNN stacking scored below simple averaging on private, and the author names not selecting the average as the missed gold medal"
+      ],
+      "stack": ["resnet50d", "resnext50_32x4d", "ecaresnet50d", "resnest50", "regnety", "label-smoothing", "cnn-stacking", "weight-optimization", "timm"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/r256",
+      "rank": 256,
+      "team": "RQ-Wu",
+      "medal": "bronze",
+      "score": "0.8987 private",
+      "sources": [
+        {"url": "https://github.com/RQ-Wu/Kaggle-Cassava-Leaf-Disease-Classification", "kind": "github", "access": "fetched"}
+      ],
+      "summary": "A beginner's ensemble of a self-trained EfficientNet-B4 with heavy TTA and a ResNeXt taken from a public post, 5 folds each, trained with mixed precision on Kaggle GPUs. The released code scores 0.9010 private, but that version was not chosen as a final submission.",
+      "key_points": [
+        "Submitted solution scored 0.8987 private at rank 256 of 3900",
+        "The released version scores 0.9010 private, which is in the silver range, and was not selected",
+        "Two CNN families only, one of them from a public notebook",
+        "Mixed precision used to fit Kaggle GPU time"
+      ],
+      "what_didnt_work": [
+        "CutMix and SnapMix cost time and did not improve the score",
+        "The best private version was not chosen as a final submission"
+      ],
+      "stack": ["efficientnet-b4", "resnext", "amp", "tta", "public-notebook-blend"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/u1",
+      "rank": null,
+      "team": "KevinMathewT",
+      "medal": "bronze",
+      "score": "0.8978 private, 0.9009 public",
+      "sources": [
+        {"url": "https://github.com/KevinMathewT/Cassava-Disease-Detection-Kaggle", "kind": "github", "access": "fetched"}
+      ],
+      "summary": "A single SE-ResNeXt50_32x4d with a binary head and bi-tempered logistic loss at 512x512, 5 folds, trained on Kaggle and Colab GPUs. The README reports a top 10% bronze finish without the exact rank.",
+      "key_points": [
+        "Single SE-ResNeXt50 with binary head: public 0.9009, private 0.8978",
+        "The author's ResNeXt50 plus EfficientNet-B3 blend scored public 0.9007 and private 0.8967",
+        "Freezing batch norm for the first 5 epochs and a linear learning-rate warmup improved scores",
+        "No transformer model and no TTA or larger ensemble described. Compute was limited to Kaggle and Colab"
+      ],
+      "what_didnt_work": [
+        "Training on TPU gave worse CV and leaderboard scores than GPU",
+        "FMix and CutMix were implemented and left disabled in the reported configuration"
+      ],
+      "stack": ["seresnext50_32x4d", "bi-tempered-loss", "radam", "amp", "freeze-batchnorm", "warmup"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "cassava-leaf-disease-classification/i1",
+      "title": "A cassava-pretrained CropNet model from TensorFlow Hub put ranks 1 and 2 clear of a field built on ImageNet backbones",
+      "category": "pretraining_transfer",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 added the TF Hub CropNet cassava classifier (MobileNetV3, 224 input) to its ensemble without fine-tuning, and rank 2 fine-tuned the same model alone with three submissions. Rank 1 found the model through a forum post about TF Hub classifiers.",
+      "field_did": "Every other solution read here, gold to bronze (ranks 3, 5, 8, 10, 11, 14, 28, 29, 37, 256), ensembled EfficientNet, ResNeXt, ViT or DeiT with ImageNet or Noisy Student weights and did not mention CropNet. The pointer to the model was public on the forum, so the field had access to it and did not use it.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "CropNet was trained on cassava disease images outside the competition set, so its errors were different from those of ImageNet backbones fine-tuned on the same 21k noisy labels. It was not the strongest model alone on public, but it was the only member that added new data. Commenters on the rank 2 post asked whether its training data overlapped with the private test set. That was not confirmed, so the size of the gain may not repeat elsewhere.",
+      "impact": "Rank 1 ensemble with CropNet: private 0.9132, against 0.888 to 0.895 for its single models. Rank 2 single fine-tuned CropNet: private 0.9043 (public 0.9025, 660th). The best solution without it scored 0.9028 (rank 3).",
+      "transfer": "When a model pretrained on the same narrow domain exists on a model hub (TF Hub, Hugging Face, the host's earlier work), add it to the ensemble as a diversity member even if it is small and weaker alone, and check the rules and its training data for overlap with the test set.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/golddiggaz-1st-place-solution",
+          "quote": "the key to victory was the use of CropNet from Tensorflow Hub",
+          "note": "Main text. Also gives single-model and ensemble scores and credits a forum post for the pointer."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/devon-stanfield-2nd-place-summary-of-approach",
+          "quote": "my model placing 660th in the public leaderboard with a score of 0.9025",
+          "note": "Fine-tuned cropnet/classifier/cassava_disease_V1/2. Comments raise the unconfirmed test-overlap question."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/sergey-parakhin-10th-place-solution-23rd-public",
+          "note": "Rank 10 says the 1st place team built something special while many solutions at 0.899 to 0.903 were very close."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["cropnet", "tf hub", "domain pretraining", "in-domain pretrained model", "model hub", "mobilenetv3", "diversity member", "external model"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/i2",
+      "title": "Final submissions chosen by CV kept gold-level private scores that public-leaderboard choosers left unselected",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 submitted the blend with the higher CV although other blends scored higher on public. Rank 14 trusted CV while its public score (0.9036) sat outside the medal zone. Rank 10 used public only as a double-check and went with CV when results were close.",
+      "field_did": "Rank 29 (public 3rd) did not select a blend with private 0.9019 because its public score was 0.8978. Rank 28 (public 8th) tuned its TTA weight on the public leaderboard and had only a leaked CV number. The rank 256 bronze team left a 0.9010 private version unselected. Rank 3 picked its architecture partly because ViT worked best on public, does not say how it chose its final submissions, and stayed gold while dropping from 0.9075 to 0.9028, so leaning on public was not always fatal.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With noisy labels, almost all good pipelines scored within 0.004 of each other, so public rank inside that band was mostly noise. Rank 10's best public pair (0.9079) scored 0.8998 private, while the model with the worst public score of its three had the best private score. Out-of-fold accuracy on about 21k images was a less noisy estimate than the public split.",
+      "impact": "Rank 29: unselected blend private 0.9019 against the selected 0.9010, the difference between rank 5 and rank 29. Rank 14: public 0.9036 outside medals to private 0.9016 gold. Rank 256: unselected 0.9010 against submitted 0.8987.",
+      "transfer": "When labels are noisy and the top of the leaderboard is packed within a few thousandths, keep one fold split for all models, rank candidate blends on out-of-fold accuracy, and pick at least one final submission by CV even if its public score is low.",
+      "ranks": [1, 10, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/golddiggaz-1st-place-solution",
+          "quote": "We opted to turn in this combination as it achieved a higher CV score than other combinations"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/sergey-parakhin-10th-place-solution-23rd-public",
+          "quote": "Trust your CV, but use public LB as a double-check",
+          "note": "Table of three models and their pairs with CV, public and private scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/mean-predictors-14th-place-solution-code",
+          "note": "States that trusting CV over the public leaderboard moved the team up to 14th. Public 0.9036, private 0.9016."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/high-hopes-simple-public-3rd-and-private-29th-plac",
+          "note": "Unselected blend with public 0.8978 and private 0.9019, not chosen because of the low public score."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/yoshio-sugiyama-private-28th-public-8th-thank-you-",
+          "quote": "I decided TTA weight by the public LB score, So I think this may overfit to public LB."
+        },
+        {
+          "url": "https://github.com/RQ-Wu/Kaggle-Cassava-Leaf-Disease-Classification",
+          "quote": "However, it was not my best solution (Determination is the key to success...lol)."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["trust cv", "submission selection", "shake-up", "public lb overfitting", "final submission", "noisy leaderboard", "out-of-fold"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/i3",
+      "title": "Most gold ensembles mixed transformers with CNNs, but diversity alone did not separate them, since a few single models and a CNN-only average also reached 0.901 or more",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 averaged ResNeXt50, ViT-B/16, EfficientNet-B4 and MobileNetV3. Rank 11 averaged two EfficientNet-B5 models from different members (one trained in TensorFlow on TPU), a ViT and an SE-ResNeXt50 with OOF correlation of 0.79 to 0.82. Ranks 5, 8, 10 and 14 each paired ViT or DeiT with EfficientNet or ResNet-family models, and rank 3 used ViT only, with a single ViT that matched its ensemble on private.",
+      "field_did": "The two bronze solutions read used CNNs only: one SE-ResNeXt50 (private 0.8978) or ResNeXt50 plus EfficientNet-B3 (0.8967), and EfficientNet-B4 plus a public ResNeXt (0.8987). The popular public ensemble notebook was also ResNeXt50 plus EfficientNet. The silver teams at ranks 28 and 29 did mix ViT with CNNs and scored 0.901, and rank 37's unselected average of ten CNNs without any transformer scored 0.9014, above the gold cutoff. Diversity is therefore a common trait of the gold ensembles and not a clean separator.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Most single models with a reported score landed at 0.888 to 0.898 private, probably because each one fit part of the label noise. Rank 11 measured out-of-fold correlation of only 0.79 to 0.82 between its models, so averaging them could cancel errors. No source read here compares a mixed ensemble with a same-size ensemble of one family.",
+      "impact": "Single models 0.888 to 0.895 private at ranks 1, 8 and 28, but 0.8950 to 0.9010 at rank 10 and 0.8952 to 0.9028 at rank 3. Rank 10's DeiT plus two EfficientNet-B4 average scored 0.9017 against 0.9010 for its best single model. Mixed final ensembles 0.9010 to 0.9132 (ranks 1 to 29). CNN-only: bronze 0.8967 to 0.8987, rank 37 0.9008 to 0.9014.",
+      "transfer": "When single models plateau at the same score because of label noise, spend the time on a second and third model family (a ViT or DeiT beside the CNNs, a different framework or resolution) and check out-of-fold correlation, instead of tuning one backbone further.",
+      "ranks": [1, 5, 8, 10, 11, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/overfit-diversity-is-all-we-need",
+          "quote": "Without any one of these models, we cannot win.",
+          "note": "OOF correlation matrix of 0.79 to 0.82 between the four models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/golddiggaz-1st-place-solution",
+          "quote": "Our overall strategy was to test as many models as possible and spend less time on fine-tuning."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/v-origin-8th-place-solution",
+          "quote": "my best single model is EfficientNet B6 , it can get 0.903 in public lb and 0.8946 in private lb."
+        },
+        {
+          "url": "https://github.com/KevinMathewT/Cassava-Disease-Detection-Kaggle",
+          "note": "Scores table: SE-ResNeXt50 with binary head 0.9009 public and 0.8978 private. ResNeXt50 plus EfficientNet-B3 0.9007 and 0.8967."
+        },
+        {
+          "url": "https://github.com/RQ-Wu/Kaggle-Cassava-Leaf-Disease-Classification",
+          "note": "EfficientNet-B4 plus public ResNeXt, rank 256, private 0.8987."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/sergey-parakhin-10th-place-solution-23rd-public",
+          "note": "Single models 0.8950 (DeiT), 0.8975 and 0.9010 (EfficientNet-B4) private. Plain average of the three 0.9017."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/1-week-tea-break-public-272nd-private-37th-1-week-",
+          "note": "Counterexample: ten CNNs and no transformer, simple average 0.9014 private."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["model diversity", "vit", "deit", "vision transformer", "cnn plus transformer", "oof correlation", "architecture diversity", "ensemble"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/i4",
+      "title": "A plain average of model probabilities beat neural stackers on private, and choosing the stacker cost rank 37 a gold medal",
+      "category": "ensembling_stacking",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 dropped a gradient boosted tree stacker that did not generalize and used a mean of class probabilities. Ranks 8 and 10 used simple averaging and rank 11 used equal weights across four models.",
+      "field_did": "Rank 37 (silver) combined ten CNNs with a 1D-CNN stacker, a 2D-CNN stacker and optimized weights and scored 0.9008, while the simple average of the same ten models scored 0.9014 and was not selected. Rank 28 tuned the weight between its TTA and non-TTA predictions on the public leaderboard.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The out-of-fold targets that a stacker learns from carry the same label noise as the training set, so a flexible meta-model fits noise that a plain mean ignores. The gap is small in accuracy and large in rank because the gold cutoff sat at 0.9013. Rank 14 is a counterexample: its LightGBM stacker over 35 models (33 plus two special EfficientNets) scored CV 0.9067 and private 0.9016, so stacking was not ruled out, only riskier.",
+      "impact": "Rank 37: stacking private 0.9008 against simple average 0.9014, with the gold cutoff at 0.9013.",
+      "transfer": "When labels are noisy and the models are few, keep a plain or equal-weight average as one of the two final submissions, and select a learned stacker only if its out-of-fold gain is clearly larger than the fold-to-fold spread.",
+      "ranks": [1, 8, 10, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/1-week-tea-break-public-272nd-private-37th-1-week-",
+          "quote": "simple averaging has better private score(0.9014) than this stacking(0.9008)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/golddiggaz-1st-place-solution",
+          "note": "A stacked gradient boosted tree classifier with extra features such as prediction entropy did not generalize well enough."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/mean-predictors-14th-place-solution-code",
+          "note": "Counterexample: LightGBM meta-model on OOF predictions, CV 0.9067 against 0.9040 for majority vote."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["simple average", "mean ensemble", "stacking overfit", "meta model", "blend weights", "equal weights", "noisy labels"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/i5",
+      "title": "Gold teams limited noise handling to robust losses and removing 2 to 3% of samples, because heavier OOF-based cleaning raised public and not private",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 10 removed only about 2 to 3% of samples flagged by confident out-of-fold predictions, did not relabel, and relied on a partial OUSM loss, label smoothing of 0.2 to 0.3, and mixup and cutmix. Rank 5 trained with bi-tempered loss and left out the label-deletion variant from its best private selection.",
+      "field_did": "The configuration without this restraint is rank 5's own label deletion and denoising with out-of-fold predictions, which gave its second-highest public score and no private gain. No lower-ranked write-up read here reports heavy cleaning, and noise-robust losses such as bi-tempered loss were also used by the silver and bronze teams, so this is evidence from top-team ablations and not a measured gap against the field.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The test labels carry the same kind of noise as the training labels. Deleting samples the model disagrees with makes the training set cleaner than the test set and makes validation look better than it is, while robust losses and mixing keep the model from memorizing wrong labels without changing the data distribution. Rank 14 did flip or remove up to 10% and still took gold, so the safe amount is not settled.",
+      "impact": null,
+      "transfer": "When test labels are as noisy as training labels, start with label smoothing or a noise-robust loss plus mixup or cutmix, remove at most a few percent of confident outliers, and judge any cleaning on uncleaned validation folds.",
+      "ranks": [5, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/sergey-parakhin-10th-place-solution-23rd-public",
+          "quote": "Prevent overfitting on noise, but don't clean or re-label the dataset."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/sergey-parakhin-10th-place-solution-23rd-public",
+          "quote": "I assumed that there are different types of noise, so eliminating all of the noise can be risky."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/yokkabear-5th-place-solution-summary",
+          "quote": "Label deleting/denoising using oof may be useful for LB",
+          "note": "Conclusions section. The sentence continues that it may not help on private."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["label noise", "noisy labels", "bi-tempered loss", "ousm", "label smoothing", "mixup", "cutmix", "oof cleaning", "relabeling"]
+    },
+    {
+      "id": "cassava-leaf-disease-classification/i6",
+      "title": "CV gains from soft labels built on out-of-fold predictions were treated as leakage and discarded",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 11 measured self-knowledge distillation at +0.003 CV and minus 0.001 to 0.002 on the leaderboard, saw pseudo labeling raise CV and lower the leaderboard, and kept hard labels for those models. Rank 10 avoided distillation because soft labels from OOF predictions could leak validation information.",
+      "field_did": "The configuration without the check is the same model trained on OOF-derived soft labels or fold-averaged pseudo labels and selected on its higher CV. Rank 28 (silver) had planned distillation and struck it out, and its only ensemble CV was computed on training data. No lower-ranked source read here shows a team that kept the inflated CV, so the size of the gap against the field is not established.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Soft labels or pseudo labels averaged over folds carry information from models that saw the validation images, so the fold score rises without any real gain. In a competition decided within 0.001, selecting models on that inflated CV picks the wrong submission.",
+      "impact": "Self-distillation at rank 11: +0.003 CV, minus 0.001 to 0.002 public, about minus 0.0015 private against hard labels.",
+      "transfer": "When distillation or pseudo labels use predictions from fold models, generate them strictly per fold, and treat a CV gain that the leaderboard does not confirm as a leak until shown otherwise.",
+      "ranks": [10, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/overfit-diversity-is-all-we-need",
+          "quote": "Make sure there is no leak in your cv.",
+          "note": "Sections on pseudo labeling and self-knowledge distillation with CV and leaderboard deltas."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/sergey-parakhin-10th-place-solution-23rd-public",
+          "note": "Distillation avoided over fear of leakage through soft labels from OOF predictions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/cassava-leaf-disease-classification/writeups/yoshio-sugiyama-private-28th-public-8th-thank-you-",
+          "note": "Distillation struck through. Ensemble CV of 0.9429 was computed on training data and is leaked."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["cv leak", "self distillation", "knowledge distillation", "soft labels", "pseudo labeling", "oof leakage", "cv lb mismatch"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "The leaderboard extract omitted ranks 1, 3, 7, 13, 16, 34 and 40, so the rank 1 team name comes from the write-up URL slug and the rank 1 and rank 3 scores come from their write-ups. The team total (3900) comes from the solutions index and a bronze team's README, because the overview extract did not show it. The bronze cutoff score was not established. The rank 14 extraction returned a summary without verbatim quotes. The second bronze solution (KevinMathewT) gives no exact rank and is recorded with rank null. Write-ups at ranks 7, 13, 16, 17, 18, 25, 30, 32, 34, 36 and 45 were not read. The public baseline rests on notebooks cited inside the write-ups, not on a direct reading of the notebooks. Class imbalance (about 62% of images in one class) comes from a search summary of a silver team's repository. The run-time limit trait rests on rank 11's remark that its ensemble took about 8 hours."
+  }
+}

@@ -1,0 +1,604 @@
+{
+  "schema_version": 1,
+  "slug": "hms-harmful-brain-activity-classification",
+  "title": "HMS - Harmful Brain Activity Classification",
+  "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification",
+  "year": 2024,
+  "kind": "research",
+  "domains": ["signal_sensor"],
+  "task_types": ["multiclass_classification"],
+  "traits": [
+    "annotator_disagreement",
+    "noisy_labels",
+    "train_test_shift",
+    "group_structure",
+    "code_competition"
+  ],
+  "metric": "Kullback Leibler Divergence",
+  "n_teams": 2767,
+  "summary": "Predict the distribution of expert votes over six classes (seizure, LPD, GPD, LRDA, GRDA, other) for 50-second EEG windows from critically ill patients, with 10-minute spectrograms also provided. The 106,800 labeled rows are heavily overlapping crops of about 17,000 recordings, the number of annotators per row varies from 1 to more than 10, and rows with few votes have a different class mix from the well-annotated rows that the test set appears to consist of.",
+  "baseline": "The public starting point, as the write-ups cite it, was Chris Deotte's starter notebooks and spectrogram datasets: an EfficientNet starter on the Kaggle 10-minute spectrograms plus EEG spectrograms and a WaveNet starter on the raw signal whose title carries LB 0.52. By the end, two shared practices were common across the medal zone: train on all rows and then fine-tune on rows with 10 or more votes, and validate on the high-vote rows only. A bronze-medal repository that built on exactly these parts (EfficientNet-b0 to b3, WaveNet, CatBoost, two-stage training) scored 0.30 public and 0.36 private, against 0.272 for rank 1.",
+  "what_separated_top": "Two-stage training and high-vote validation were shared knowledge, so they did not separate gold from silver. The gold teams differed in the input and the ensemble: they kept all 16 to 18 bipolar montage channels with fixed-scale amplitudes, fed the raw waveform to pretrained 2D vision backbones as an image alongside several time-frequency transforms (STFT, mel, CWT, superlet, multitaper), and combined these diverse views with a learned linear stacker and KL-aware output corrections. The lower-ranked teams read stayed with one model family or with the public spectrogram pipeline.",
+  "leaderboard_note": "Private scores (lower is better): rank 1 0.272332, rank 2 0.273765, rank 3 0.274112, rank 4 0.276039, rank 5 0.276157, rank 8 0.285415, rank 14 0.290000 (last gold row read), rank 16 0.294642 (first silver row read), rank 49 0.329742 (still silver), rank 60 0.338933. The bronze cutoff was not read. Private scores sit about 0.05 above public for every team that reports both (rank 3 0.22 to 0.27, rank 5 0.2258 to 0.2761), and the offset was uniform: ranks 5, 30 and 60 report that their best public submission was also their best private one and that no large shake-up occurred.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "The reader proxy returned ranks 2 to 49 without rows 1, 5, 6, 9, 12 and 15, and nothing past rank 49."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry 600: discussion IDs for ranks 1 to 12, 14, 15, 16, 30 and 38."}
+  ],
+  "solutions": [
+    {
+      "id": "hms-harmful-brain-activity-classification/r1",
+      "rank": 1,
+      "team": "Team Sony",
+      "medal": "gold",
+      "score": "0.272332 (from the rank 60 blog and a search summary; the leaderboard extract omitted row 1)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/team-sony-1st-place-solution-team-sony", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/sugupoko/1st-place-hms-inference-code", "kind": "kaggle_notebook", "access": "search_summary", "note": "Inference notebook; the search summary says it reproduces 0.272332."}
+      ],
+      "summary": "Five members each built a different 2D view of the raw EEG for pretrained vision backbones: the raw bipolar signals resized into one image (ConvNeXt Atto, InceptionNeXt Tiny), a learned 1D temporal convolution plus superlet time-frequency maps (SwinV2 Tiny and other timm models), and continuous wavelet scalograms, one variant with the Paul wavelet (MaxViT-Base). All used two-stage training, group 5-fold validation on rows with 10 or more votes, a non-negative linear regression per class as the stacker, and entmax instead of softmax at inference.",
+      "key_points": [
+        "Four distinct input views from the raw EEG, none of them the provided Kaggle spectrograms: raw signals as a 2D image at 2000, 5000 and 10000 sample crops (CV 0.2309 to 0.2457), 1D conv with kernel 200 plus superlets (best swinv2_tiny_window16, CV 0.2229), CWT with MaxViT-Base (CV 0.2399 and 0.2381), CWT with the Paul wavelet (CV 0.2309 to 0.2475)",
+        "Stacking by non-negative linear regression fitted per target class on each model's predictions for that class, after plain averaging and one weight per model",
+        "Softmax replaced by entmax with alpha about 1.03 in all single models at inference: about 0.004 better on public and private, while CV changes were mixed",
+        "Two-stage training: all rows (rows with one vote excluded by one member) and then rows with 10 or more votes at a lower learning rate, with KLDivLoss, Adan and cosine annealing",
+        "Label smoothing by adding 0.02 to each vote count before normalization, which regularizes low-vote labels more than high-vote ones",
+        "50-second crops beat 25 and 10 seconds for CWT, and 0.5 to 40 Hz beat 0.5 to 20 Hz",
+        "Validation follows Chris Deotte's public method (labels summed per eeg_id, middle 10,000 frames), restricted to rows with 10 or more votes"
+      ],
+      "what_didnt_work": [
+        "STFT, the Kaggle spectrograms, CQT, training on plotted images, and various montages (suguuuuu)",
+        "STFT lost too much time or frequency resolution compared with superlets (Muku)",
+        "Derivative of Gaussian wavelet instead of Paul; longer input frames were good alone but did not help the ensemble (kfuji)",
+        "Pseudo labeling and entmax or sparsemax during training were not tried for lack of time"
+      ],
+      "stack": ["convnext-atto", "inception-next-tiny", "swinv2-tiny", "maxvit-base", "cwt", "superlet", "paul-wavelet", "raw-eeg-as-image", "two-stage-training", "kldivloss", "adan", "xy-masking", "mixup", "entmax", "non-negative-linear-regression", "stacking"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r2",
+      "rank": 2,
+      "team": "holiday",
+      "medal": "gold",
+      "score": "0.273765",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/holiday-2nd-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo six-model ensemble on the 16-channel double banana montage: a 3D CNN (x3d_l) on the stack of 16 channel spectrograms, EfficientNet-B5 on one concatenated spectrogram image, EfficientNet-B5 and HGNet-B5 on the raw EEG reshaped to a 3x160x1000 image, and a two-headed model joining both. Training is two-stage with a vote-count loss weight, and each iteration draws a random label offset per eeg_id.",
+      "key_points": [
+        "Raw EEG reshaped into an image for EfficientNet-B5 was the best single model: public 0.230978, private 0.282873, against private 0.29 for x3d-l on spectra and 0.304877 for the one-image spectrogram model",
+        "A 3D CNN on the 16 channel spectrograms keeps the channel axis, because a 2D CNN fed the channels as bsx16xHxW was worse than the one-image layout",
+        "Stage 1: 15 epochs on all rows with loss weight voters_num/20; stage 2: 5 epochs at lr 0.0001 on rows with vote_num >= 6",
+        "A random eeg_label_offset_seconds is chosen per eeg_id each iteration, with targets averaged by eeg_id",
+        "Bandpass 0.5 to 20 Hz, clip to +-1024, spectrograms clipped to 0 to 10000 and divided by 1000 with no per-sample normalization; left-right hemisphere mirroring as augmentation",
+        "Ensemble weights 0.1, 0.1, 0.2, 0.2, 0.2, 0.2 over 2 spectrum, 3 raw-EEG and 1 mixed model, with MNE and Butterworth filter variants for diversity: private 0.28 to 0.27"
+      ],
+      "what_didnt_work": [
+        "Feeding the 4- or 16-channel spectrogram stack directly to a 2D CNN as channels",
+        "The final ensemble added little over the best models (private 0.28 to 0.27)"
+      ],
+      "stack": ["x3d-l", "efficientnet-b5", "hgnet-b5", "raw-eeg-as-image", "stft", "double-banana-montage", "two-stage-training", "vote-weighted-loss", "hemisphere-flip", "mne", "torchaudio"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r3",
+      "rank": 3,
+      "team": "nvidia/DD",
+      "medal": "gold",
+      "score": "0.274112",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/nvidia-dd-3rd-place-solution", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://github.com/darraghdog/kaggle-hms-3rd-place-solution", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "The team reduced the 106k training rows to 6,350 original segments by reverse-engineering the overlapping copies, validated on rows with more than 9 votes in 4 folds by patient, and blended 18 MixNet models on a 16-row mel spectrogram image with five 1D convolution plus Squeezeformer models. A learned linear layer set the blend weights and a per-class logit bias was added in the last hours.",
+      "key_points": [
+        "Ablation in KL: augmentations -0.03 or more, node ordering of the 16 montage channels -0.02, removing sample-wise and batch-wise normalization -0.02, low-vote samples in the 1D models -0.01, magnified 10-second window -0.006, learned blend weights -0.003, per-class bias -0.001",
+        "Training rows filtered from about 106k to 6,350 originals, which gave good CV to LB correlation",
+        "Fixed scaling x.clip(-1024, 1024) / 32 with no per-sample or per-batch normalization; mel spectrograms computed on GPU on the fly",
+        "2D models used only high-vote rows; 1D models trained from scratch used 3 to 8 vote and 1 to 2 vote rows through separate losses whose weights decay (0.8 to about 0.2, and 0.5 to 0)",
+        "Augmentations: zero out 1 to 8 of the 16 channels, random narrower bandpass on some channels, shift the 50 s window by up to 20 s, hemisphere swap and time flip for 1D",
+        "Scores as CV / public / private: best 1D model 0.257 / 0.25 / 0.30, best 2D model 0.232 / 0.24 / 0.29, final blend of 23 models 0.207 / 0.22 / 0.27",
+        "The per-class bias moved the team from 9th to 4th on public although its CV gain was small"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling, for both 2D and 1D models",
+        "Rows with fewer than 8 votes for the 2D models",
+        "The provided 10-minute spectrograms (only slightly helpful in some 2D experiments, not used)",
+        "A larger hidden dimension or more layers in the 1D model",
+        "Batch-wise or sample-wise normalization"
+      ],
+      "stack": ["mixnet-l", "mixnet-xl", "mel-spectrogram", "squeezeformer", "1d-cnn", "double-banana-montage", "butterworth-filter", "channel-dropout", "hemisphere-flip", "vote-weighted-loss", "learned-blend", "logit-bias", "torchaudio"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r4",
+      "rank": 4,
+      "team": "Aillis & GO & bilzard",
+      "medal": "gold",
+      "score": "0.276039",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/aillis-go-bilzard-4th-place-solution", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://github.com/bilzard/hms-4th-place-solution", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "Eight models from four members: Swin Transformer V2 Large and TinyViT, CaFormer and ConvNeXt models on spectrograms, and 1D models on raw EEG built around left-right symmetry and a channel quality factor, plus a 1D MobileNetV2 with a channel mixer. A single nn.Linear(48, 6) layer, deliberately overfit on all data, replaced Nelder-Mead blend weights.",
+      "key_points": [
+        "Stacking with one nn.Linear(48, 6) layer over the 6 outputs of 8 models, trained on all data: public 0.21 / private 0.27 against 0.22 / 0.28 for Nelder-Mead weights",
+        "Common CV set of 5,939 samples with vote_sum >= 10, first sample per eeg_id; the weighted-average CV of the 8 models was 0.1983",
+        "Seizure, LRDA and GRDA were upsampled because leaderboard probing suggested the test set holds more of them than the clean training set",
+        "Pretrain on all data and finetune on the clean subset; the clean set grew from 5,939 to 6,366 samples by splitting an eeg_id wherever its labels switch",
+        "1D models keep left-right symmetry to detect laterality and use a Channel Quality Factor to flag poor channels (CV 0.2477)",
+        "Swin V2 Large on spectrograms with window lengths 10, 30, 40 and 50 s: single model CV 0.2318, four models 0.2135"
+      ],
+      "what_didnt_work": [
+        "Rounding the ensemble weights: the leaderboard was always better with unrounded weights",
+        "Metric learning was an idea that came too late to try"
+      ],
+      "stack": ["swinv2-large", "tiny-vit-21m", "caformer-s18", "convnext-large", "mobilenetv2-1d", "spectrogram", "ema", "mixup", "xy-masking", "hemisphere-flip", "linear-stacking", "class-upsampling", "two-stage-training"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r5",
+      "rank": 5,
+      "team": "KTMUD",
+      "medal": "gold",
+      "score": "0.2761 (write-up; 0.276157 in a search summary of the leaderboard)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/ktmud-5th-place-solution-team-ktmud", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/discussion/492652. The leaderboard extract omitted row 5, so the gold medal follows from ranks 4 and 7 both being gold."}
+      ],
+      "summary": "A merge of three groups with about 50 models: WaveNet front ends feeding 2D CNNs on raw EEG, 24-spectrogram models, a multi-input model, images built to resemble what annotators see, and 2D CNNs on waveform-graph images. FC models integrate predictions per data type and add patient-level aggregates, and the three groups are averaged in logit space.",
+      "key_points": [
+        "Inputs designed to look like the annotators' screen: bandpass-filtered raw EEG panels 500 px wide for 10 s with each channel repeated; three such models scored private 0.295527",
+        "One-stage training with low-vote samples (votes <= 7) down-weighted to 0.25, close to the ratio of mean low to mean high vote counts (3.04 / 14.29)",
+        "Pseudo labels from out-of-fold predictions were mixed with the original labels by vote count for rows with fewer than 10 votes (one member)",
+        "A stride-2 CNN before WaveNet, reducing the output width from 10000 to 625, improved public LB by about 0.01",
+        "FC stacking models per data type; patient-level aggregates (mean, max, min, std, delta, count) fed to another FC model added 0.002 to 0.003 CV inside the weighted average",
+        "Sub-team ensemble: CV 0.204, public 0.2382, private 0.2859; the full team: public 0.2258, private 0.2761",
+        "CV and LB correlated well, and the team's best public submission was also its best private one"
+      ],
+      "what_didnt_work": [
+        "EEG-to-spectrogram input for the waveform-image member, dropped because scores were better without it",
+        "The patient-level model did not improve the score on its own",
+        "A bug in the high-vote CV code that let low-vote samples in limited tuning in the last week (one member)"
+      ],
+      "stack": ["wavenet", "maxxvitv2-nano", "maxvit-small", "convnext-small", "efficientnetv2-b0", "raw-eeg-as-image", "waveform-plot-image", "stft", "two-stage-training", "vote-weighted-loss", "pseudo-labeling", "ema", "fc-stacking", "patient-aggregation", "tta"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r7",
+      "rank": 7,
+      "team": "Jebastin & Gunes",
+      "medal": "gold",
+      "score": "0.283815",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/jebastin-gunes-7th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "convnext_base and maxvit_tiny_rw_224 trained on three 2D views of the 18 bipolar signals: the raw signal reshaped into a 360x500 image, STFT spectrograms at 512x512, and multitaper spectrograms. The final submission is a weighted blend of the three data types.",
+      "key_points": [
+        "Raw EEG as an image: each 10000-sample signal reshaped to (20, 500) and the 18 signals stacked vertically",
+        "STFT spectrograms (nperseg 280, noverlap 261, 0.5 to 20 Hz, log1p) with 50 s, 30 s and 10 s views gave the best CV",
+        "Multitaper spectrograms computed per bipolar channel, after finding that the provided 10-minute spectrograms are multitaper spectrograms",
+        "Blend weights 0.2 raw EEG, 0.65 STFT, 0.15 multitaper"
+      ],
+      "what_didnt_work": [
+        "The provided Kaggle 10-minute spectrograms consistently gave poor CV and were not used",
+        "The EKG channel gave no improvement"
+      ],
+      "stack": ["convnext-base", "maxvit-tiny", "raw-eeg-as-image", "stft", "multitaper-spectrogram", "cusignal", "weighted-blend"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r8",
+      "rank": 8,
+      "team": "Chris Deotte",
+      "medal": "gold",
+      "score": "0.285415",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/chris-deotte-8th-place-gold-one-mega-model", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Three models were trained on expert rows (vote >= 10): TinyViT on spectrograms, TinyViT on matplotlib plots of the montage waveforms, and EegNet-1D on raw waveforms. Their K-fold predictions relabeled the low-vote rows, and one mega model with the three backbones concatenated under a new head was trained on expert rows plus pseudo-labeled rows. That single model alone was in the gold zone, and an ensemble with further models moved the private rank from 15th to 8th.",
+      "key_points": [
+        "Pseudo labels for rows with vote < 10: new_label = 0.1 * old_label + 0.3 * each of three model predictions, generated per fold so the CV stays leak-free; the author puts the gain at about +0.03",
+        "Stage 1 on expert rows alone could not beat CV 0.31 with any learning rate or schedule; the 3-stage K-fold model reached clean CV 0.27 and LB 0.28",
+        "One mega model as CV / public / private: 0.246 / 0.242 / 0.290, against CV 0.253 for an ordinary ensemble of the three models",
+        "Single-input models as CV / public / private: plot image 0.280 / 0.256 / 0.317, spectrogram image 0.281 / 0.275 / 0.326, 1D raw waveform 0.303 / 0.305 / 0.363",
+        "tiny_vit_21m_512 gave +0.02 or more over EfficientNetB0, and tiny vision transformers beat every larger size tried",
+        "Plot images were added in the last week and improved CV and LB by 0.01",
+        "Post-processing on the ensemble rescales the odds of the Seizure and Other classes and renormalizes, to correct the shift from models trained on different subsets"
+      ],
+      "what_didnt_work": [
+        "EfficientNetB0 and a TensorFlow ConvNeXt underperformed TinyViT",
+        "Larger vision transformers",
+        "Pseudo labels without per-fold separation leak, and the leaky CV then prefers the largest learning rate",
+        "Pseudo labels sampled without matching the target distribution cause a distribution shift"
+      ],
+      "stack": ["tiny-vit-21m-512", "tiny-vit-21m-224", "eegnet-1d", "mel-spectrogram", "waveform-plot-image", "pseudo-labeling", "knowledge-distillation", "multi-backbone-fusion", "mne", "hemisphere-flip", "postprocessing"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r16",
+      "rank": 16,
+      "team": "Mikhail Kotyushev",
+      "medal": "silver",
+      "score": "0.294642",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/mikhail-kotyushev-16th-place-write-up-eeg-montages", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://github.com/mkotyushev/hms", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "One architecture, TinyViT at 640x1920, on a single image that concatenates the provided spectrogram, Chris Deotte's 50 s EEG spectrograms, and plots of 20 normalized bipolar montages for the central 20 s. Stage 1 trains on rows with more than 7 voters, stage 2 adds pseudo labels for the rest, and the final submission is six seeds of this one model.",
+      "key_points": [
+        "The author ranks as most helpful: keeping only labels with more than 7 voters, plotting the 1D signals as 2D images, and a global normalization of the bipolar montages instead of per-object min-max",
+        "tiny_vit_21m_512 chosen over EVA02 base, which is about five times larger and much slower",
+        "Pseudo labels (from a 10-seed ensemble), EMA and flip TTA each gave only about 0.001",
+        "Left-right electrode flipping, coarse dropout and brightness or contrast augmentation greatly reduced overfitting",
+        "The final ensemble is six seeds of the same model and input"
+      ],
+      "what_didnt_work": [
+        "Larger backbones such as EVA02 were not practical",
+        "Pseudo labels, EMA and TTA were close to neutral"
+      ],
+      "stack": ["tiny-vit-21m-512", "waveform-plot-image", "spectrogram", "justpyplot", "pseudo-labeling", "ema", "tta", "stratified-group-kfold", "seed-ensemble"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r30",
+      "rank": 30,
+      "team": "CPMP",
+      "medal": "silver",
+      "score": "0.313709",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/cpmp-33th-solution-crazy-10-days-sprint-with-2d-pi", "kind": "kaggle_writeup", "access": "fetched", "note": "The write-up title says 33rd; the final leaderboard and the solutions index list rank 30."}
+      ],
+      "summary": "A ten-day solo entry using only 2D models: tf-efficientnet-b0 (b1 to b3 on the last day) on mel spectrograms and Q transforms of the 16 montage differences, with 50 s and middle 10 s views side by side and the 10-minute spectrograms added. Teacher-student pseudo labels on the low-vote rows were sampled to match the high-vote class distribution.",
+      "key_points": [
+        "The 16 montage differences are used directly, not averaged over the four chains",
+        "Pseudo labels from models trained on rows with 10 or more votes, drawn per class to match the training label distribution; CV became optimistic but the LB always improved",
+        "Diagnosis of the low-vote rows: the problem is the vote distribution, with seizure at about 30% of low-vote samples against a few percent of high-vote samples",
+        "CV on rows with 10 or more votes, public LB and private LB correlated; the best public submission was also the best private and best CV",
+        "The 10-minute spectrograms were sampled at random offsets during training"
+      ],
+      "what_didnt_work": [
+        "1D models could not be made to work well enough in the time available, which the author names as what he would add",
+        "Recent backbones were not tuned; EfficientNet-b0 was kept for speed",
+        "Sampling EEG crops away from the middle made little difference"
+      ],
+      "stack": ["tf-efficientnet-b0", "mel-spectrogram", "q-transform", "nnaudio", "torchaudio", "pseudo-labeling", "teacher-student"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r38",
+      "rank": 38,
+      "team": "27番くださいぺこ",
+      "medal": "silver",
+      "score": "0.321833",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/27-38th-solution-1d-models-and-1d-2d-models", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "WaveNet 1D models with attention pooling, 2D models (tf_efficientnet_b1, tiny_vit_21m_512) on the Kaggle spectrogram plus an EEG mel spectrogram, and fused 1D+2D models whose 2D backbone is trained first and separately. Training is two-stage (all rows, then votes of 10 or more) with pseudo-label pretraining for the 1D models.",
+      "key_points": [
+        "2D models: both backbones reached CV 0.27 and LB 0.29 on a 512x512 image of the Kaggle spectrogram and one EEG mel spectrogram",
+        "1D WaveNet models reached about 0.26 public and the 1D+2D models about 0.25 public",
+        "The 2D backbone and the fused 1D+2D model are trained separately because their gradient scales differ",
+        "Slicing the 10000-sample wave into 2000 x 5 before convolution gave a small boost",
+        "Left-right flip as augmentation and as TTA, plus upsampling of underrepresented classes"
+      ],
+      "what_didnt_work": [
+        "Reordering the Kaggle spectrogram channels to match the EEG channel order was tried in some models with no reported result"
+      ],
+      "stack": ["wavenet", "attention-pooling", "tf-efficientnet-b1", "tiny-vit-21m-512", "mel-spectrogram", "two-stage-training", "pseudo-labeling", "xy-masking", "mixup", "kldivloss", "tta"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/r60",
+      "rank": 60,
+      "team": "Ryan Peters",
+      "medal": "unknown",
+      "score": "0.338933",
+      "sources": [
+        {"url": "https://www.ryanirl.com/blog/hbac/", "kind": "blog", "access": "fetched", "note": "The author's own account. Rank 60 of 2,767 is inside the top 5 percent, but the leaderboard row was not read, so the medal is left unknown."},
+        {"url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/discussion/492189", "kind": "kaggle_writeup", "access": "search_summary", "note": "Title: 60th Place Solution: Single Multimodal Attention Model."}
+      ],
+      "summary": "A single multimodal model written from scratch: a 1D residual CNN with an RNN on the bipolar EEG, a ResNet-like CNN on the four provided spectrograms, and additive attention over per-channel embeddings. It was trained in two stages on a GTX 1070 with minimal tuning and submitted as an ensemble of its 10 folds.",
+      "key_points": [
+        "10-fold GroupKFold by patient; KL on high-quality rows (10 or more annotators) 0.2625, against 0.6376 on all rows and 0.8289 on low-quality rows",
+        "Stage 1 on all rows for 20 epochs, stage 2 on high-quality rows for 10 epochs at a lower learning rate",
+        "The multimodal model beat both unimodal ones; the spectrogram model on the provided spectrograms was clearly weaker (KL 0.4284 on high-quality rows)",
+        "The high-quality validation set gave an almost 1:1 relation between local CV and public LB; the two final submissions hedged against a shake-up that did not come",
+        "After reading other solutions the author concludes that his encoders were the weak point"
+      ],
+      "what_didnt_work": [
+        "The encoders, trained from scratch, were weak compared with other competitors' pretrained backbones",
+        "A proposed fix for the low-quality label gap, adding a small epsilon to low-quality labels, was not tested"
+      ],
+      "stack": ["1d-resnet", "rnn", "resnet", "additive-attention", "attention-pooling", "two-stage-training", "group-kfold", "kldivloss", "hemisphere-flip", "channel-dropout", "fold-ensemble"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/u1",
+      "rank": null,
+      "team": "Anany-Garg (GitHub)",
+      "medal": "bronze",
+      "score": "0.36 private, 0.30 public (README)",
+      "sources": [
+        {"url": "https://github.com/Anany-Garg/HMS---Harmful-Brain-Activity-Classification", "kind": "github", "access": "fetched", "note": "README read through raw.githubusercontent.com. The bronze medal is the repository's own description; the rank is not stated."}
+      ],
+      "summary": "A weighted ensemble of EfficientNet-b0 to b3 on Chris Deotte's public spectrogram datasets, a WaveNet on the 1D EEG, and CatBoost on spectrogram statistics. Every model is trained in two stages, first on all data and then on a higher-quality subset chosen by number of voters.",
+      "key_points": [
+        "Scores as public / private: ensemble 0.30 / 0.36, EfficientNet-b0 0.31 / 0.38, WaveNet 0.37 / 0.48, CatBoost 0.51 / 0.60",
+        "Inputs are the public brain_eeg_spectrograms and brain_spectrograms datasets",
+        "Two-stage training on all data and then high-vote data; for CatBoost the high-quality rows are added twice",
+        "Spectrogram normalization removed to keep peak information, with a manually chosen clip threshold",
+        "Ensemble weights found by training a one-layer network"
+      ],
+      "what_didnt_work": [
+        "Vision Transformers on EEG signal images were not tried for lack of time and GPU access; the author notes they were common among the top solutions"
+      ],
+      "stack": ["efficientnet-b0", "efficientnet-b3", "wavenet", "catboost", "spectrogram", "two-stage-training", "hemisphere-flip", "weighted-blend"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "hms-harmful-brain-activity-classification/i1",
+      "title": "Validation on rows with 10 or more votes tracked both leaderboards and was a condition for a medal, not what split gold from silver",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Ranks 1, 3, 4 and 8 computed CV on high-vote rows (rank 1: group 5-fold, one sample per eeg_id with 10 or more votes; rank 3: 4 folds by patient on rows with more than 9 votes; rank 4: blend CV on 5,939 samples with vote_sum >= 10; rank 8: rows with 10 or more votes). At rank 5 one member tracked CV on both all rows and high-vote rows. Rank 8 tuned learning rates and schedules on this CV, and rank 3 saw its learned blend weights improve it; rank 4 steered its linear stacker and class upsampling by the public leaderboard instead. Rank 3 also cut the 106k overlapping rows to 6,350 originals, used for its 4-fold validation and for most of its training.",
+      "field_did": "The rank 60 author reports that public LB scores looked far below local CV until he built a high-quality validation set (his own model scores KL 0.6376 on all rows against 0.2625 on high-vote rows), and that some competitors bet their final submissions on a large shake-up that did not happen. By the end the silver-zone teams read (ranks 30, 38, 60) used the same high-vote validation, which rank 30 credits to a forum remark, so inside the medal zone the practice was shared and teams holding it still spread from rank 1 to rank 60. What teams outside the medals did for validation was not read.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Low-vote rows have a different class mix from the well-annotated rows (rank 30: seizure is about 30% of low-vote samples against a few percent of high-vote samples) and the test set behaves like the well-annotated rows, so a CV that includes low-vote rows measures another distribution and misranks every design choice.",
+      "impact": "Rank 3 final blend CV 0.207 / public 0.22 / private 0.27; rank 8 single model CV 0.246 / public 0.242 / private 0.290; rank 60 model KL 0.6376 on all rows against 0.2625 on high-vote rows",
+      "transfer": "When label quality varies by row (number of annotators, agreement) and early CV disagrees with the public leaderboard, test whether a validation set restricted to the best-annotated rows and grouped by subject restores the correlation, and tune on that subset only.",
+      "ranks": [1, 3, 4, 5, 8, 30, 60],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/nvidia-dd-3rd-place-solution",
+          "quote": "Having a solid cross validation was certainly key to doing well in this competition!"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/cpmp-33th-solution-crazy-10-days-sprint-with-2d-pi",
+          "quote": "I did not select my subs, best public was also best private and best CV."
+        },
+        {
+          "url": "https://www.ryanirl.com/blog/hbac/",
+          "quote": "we did not witness a large public-to-private LB shakeup",
+          "note": "Also the table of KL on all, high-quality and low-quality rows."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["vote count", "expert labels", "high-quality subset", "group kfold", "patient split", "cv lb correlation", "shake-up", "deduplication"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/i2",
+      "title": "Feeding the raw EEG waveform to pretrained 2D vision backbones as an image, alongside spectrograms, instead of only to 1D networks",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 resized the 18 bipolar signals at three crop lengths into one image for ConvNeXt Atto and InceptionNeXt (CV 0.2309 to 0.2457). Rank 2 reshaped raw EEG to 3x160x1000 for EfficientNet-B5 and got its best single model from it. Rank 7 reshaped each signal to (20, 500) and stacked 18 of them. Rank 5 built panels that resemble what annotators see, and ranks 5, 8 and 16 rendered waveform plots as images for 2D backbones.",
+      "field_did": "The bronze repository sent the raw signal only to a 1D WaveNet (0.37 public, 0.48 private) and used spectrogram images for its 2D models. Rank 60 used a 1D residual CNN with an RNN trained from scratch. Rank 30 had no raw-signal model at all and names it as what he would add. A reader ranked 206th comments under the rank 8 write-up that he tried matplotlib plots early, got poor results and gave up.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The labels were made by experts reading waveform traces, and waveform shape is blurred by a spectrogram, while 1D networks trained from scratch on a few thousand original segments lack the prior that ImageNet-pretrained backbones bring. The waveform image is also a different view from the spectrogram models, which helps the ensemble.",
+      "impact": "Rank 2: raw-EEG EfficientNet-B5 private 0.282873 against 0.29 and 0.304877 for its two spectrogram models. Rank 8: plot-image model CV 0.280 against 0.303 for its 1D raw model, and adding plots improved CV and LB by 0.01.",
+      "transfer": "When a 1D signal task has few independent samples and its labels come from humans reading plotted traces, reshape or render the raw signal into an image for a pretrained 2D backbone before investing in custom 1D architectures, and keep it as a separate view in the ensemble.",
+      "ranks": [1, 2, 5, 7, 8, 16],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/holiday-2nd-place-solution",
+          "quote": "Feeding raw EEG data into a 2D visual model is somewhat similar to how humans observe EEG signals."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/ktmud-5th-place-solution-team-ktmud",
+          "quote": "The main idea of my solution is to generate inputs similar to what the annotators see."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/chris-deotte-8th-place-gold-one-mega-model",
+          "quote": "Surprisingly the 2D Eeg Plot model achieves LB 0.25 by itself wow!",
+          "note": "Table of single-input models."
+        },
+        {
+          "url": "https://github.com/Anany-Garg/HMS---Harmful-Brain-Activity-Classification",
+          "note": "Score table: WaveNet 0.37 public, 0.48 private."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["raw signal as image", "waveform plot", "1d to 2d", "eeg", "pretrained cnn", "annotator view", "matplotlib"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/i3",
+      "title": "Keeping all 16 to 18 bipolar montage channels as separate, ordered rows of the input instead of the region-averaged public spectrograms",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 3 built its 2D input from 16 individual mel spectrograms in a chosen node order and calls it a big improvement over region-based combining. Rank 2 used a 3D CNN on the 16 channel spectrograms to keep the channel axis. Ranks 1 and 7 worked from 18 bipolar signals and computed their own transforms. Ranks 3 and 7 dropped the provided 10-minute spectrograms, and rank 1 lists them as not working. Rank 4 designed its 1D models around left-right symmetry.",
+      "field_did": "The bronze repository trained on the public brain_spectrograms and brain_eeg_spectrograms datasets as they were, and rank 60's 2D branch used the four provided spectrograms and was its weakest part (KL 0.4284 on high-vote rows against 0.2625 for the full model). Rank 30 notes that he used the 16 montage differences directly and did not average them over the four chains, which suggests that averaging was the public default; he still built on EfficientNet-b0 only.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Four of the six classes differ by whether a pattern is lateralized or generalized, so the model must compare individual electrode pairs across hemispheres. Averaging a chain removes that detail, and an ordered layout puts neighboring electrodes next to each other for the convolution.",
+      "impact": "Rank 3 ablation: node ordering about -0.02 KL. Rank 2: x3d-l on the 16-channel stack scored public 0.25 / private 0.29 against 0.26 / 0.304877 for one concatenated image.",
+      "transfer": "When a multi-channel sensor task depends on where a pattern occurs, keep each channel as its own row in anatomical order and compute your own transforms from the raw channels before using any pre-aggregated features the host provides.",
+      "ranks": [1, 2, 3, 4, 7, 30],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/nvidia-dd-3rd-place-solution",
+          "note": "Ablation list: node ordering -0.02; the 16-node mel layout is called a big improvement over region-based combining."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/holiday-2nd-place-solution",
+          "quote": "2D-CNN is not well-equipped to capture positional information within the channels."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/jebastin-gunes-7th-place-solution",
+          "quote": "We did not use Kaggle 10 min spectrograms, as they consistently showed poor CV score in experiments."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/aillis-go-bilzard-4th-place-solution",
+          "quote": "We aimed to maintain symmetry in the model to facilitate the detection of Laterality."
+        },
+        {
+          "url": "https://www.ryanirl.com/blog/hbac/",
+          "note": "Table 1: the spectrogram model is the weakest on every metric."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["double banana montage", "bipolar montage", "channel order", "laterality", "host features", "provided spectrograms", "3d cnn", "electrode layout"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/i4",
+      "title": "Fixed-scale clipping (clip to +-1024, divide by 32) with no per-sample or per-batch normalization, so absolute amplitude reaches the model",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 scaled the filtered signal with x.clip(-1024, 1024) / 32 in its shared preprocessing and used no batch-wise or sample-wise normalization. One rank 1 member's CWT models clip to +-1024 and divide by 32, rank 2 clips to +-1024 and divides spectrograms by a constant, and rank 8 clips to +-500. Rank 16 names a global normalization of the montages, instead of per-object min-max, among its most helpful changes.",
+      "field_did": "Per-sample or per-batch normalization was the default that rank 3 ablated against. The idea was not exclusive to the top: rank 3 says it saw it in medali1992's ResNet 1D GRU implementation, without being sure that is the origin, and the bronze repository also removed spectrogram normalization, while rank 60 normalized each signal by its mean absolute deviation.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "EEG amplitude in microvolts is itself diagnostic, and per-sample scaling makes a quiet recording and a high-amplitude discharge look alike while letting artifacts set the scale. A fixed clip bounds artifacts without erasing the difference.",
+      "impact": "Rank 3 ablation: removing sample-wise and batch-wise normalization about -0.02 KL",
+      "transfer": "When signals are in physical units that carry meaning, compare a fixed clip-and-divide against per-sample standardization in the first week, and check the model for hidden normalization layers at the input.",
+      "ranks": [1, 2, 3, 8, 16],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/nvidia-dd-3rd-place-solution",
+          "quote": "We observed it was important not to normalize the data batch-wise or sample-wise."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/mikhail-kotyushev-16th-place-write-up-eeg-montages",
+          "quote": "using global bipolar montages' normalization instead of per-object min-max"
+        },
+        {
+          "url": "https://github.com/Anany-Garg/HMS---Harmful-Brain-Activity-Classification",
+          "quote": "We found that retaining peaks in the spectrograms facilitated the identification of key brain activities by experts."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["normalization", "preprocessing", "clipping", "amplitude", "global scaling", "batchnorm input", "microvolts"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/i5",
+      "title": "Ensembles spanning several raw-signal views and time-frequency transforms, combined at ranks 1, 3 and 4 by a small learned linear layer",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 combined raw-signal images, superlets, and two kinds of wavelet scalogram (one with the Paul wavelet) with a non-negative linear regression per class. Rank 3 blended 18 mel-spectrogram MixNets and five 1D models with a bias-free linear layer. Rank 4 replaced Nelder-Mead weights with one nn.Linear(48, 6) layer deliberately overfit on all data, with the epoch count raised for as long as the leaderboard improved. None of the three says whether the stacker inputs were out-of-fold predictions. Rank 5 stacked about 50 models with FC layers and patient-level aggregates. Ranks 2 and 7 blended raw-signal images with spectrogram models (rank 2 STFT, rank 7 STFT and multitaper) using fixed weights, and rank 8 fused three backbones under one head and then ensembled further.",
+      "field_did": "Rank 16, the first silver row read, submitted six seeds of one TinyViT on one input. Rank 60 submitted the 10 folds of one model. Rank 30 used EfficientNet models on spectrogram and Q-transform images only. The bronze repository averaged EfficientNet, WaveNet and CatBoost built on the public pipeline.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "KL divergence punishes a confident wrong distribution heavily, and averaging models that see different representations pulls extreme predictions back. A per-class linear stacker can also rescale each class, which matters when the class mix of the training rows differs from the test rows.",
+      "impact": "Rank 4: linear stacker public 0.21 / private 0.27 against 0.22 / 0.28 for Nelder-Mead weights. Rank 3: learned blend weights about -0.003. Rank 8: the ensemble moved its private rank from 15th to 8th, and its fused model scored CV 0.246 against 0.253 for a plain average. Rank 5: patient-level stacking features +0.002 to +0.003 CV.",
+      "transfer": "When the metric penalizes overconfident probabilities and a reliable out-of-fold set exists, spend effort on input views that differ in kind (raw, several transforms, several window lengths) and fit a small linear stacker per class on out-of-fold predictions; treat the out-of-fold part as standard practice, not as something these write-ups state. Rank 4's deliberately overfit stacker, tuned by leaderboard feedback, still held on private.",
+      "ranks": [1, 2, 3, 4, 5, 7, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/team-sony-1st-place-solution-team-sony",
+          "quote": "Diverse ensemble was effective because the KL divergence is sensitive to errors for extreme predictions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/aillis-go-bilzard-4th-place-solution",
+          "quote": "we used a single-layer nn.Linear and overfit the model to the training data using all data for training."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/chris-deotte-8th-place-gold-one-mega-model",
+          "quote": "we are training a new model to make predictions from the output of 3 previous models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/mikhail-kotyushev-16th-place-write-up-eeg-montages",
+          "note": "Final solution is a 6-seed ensemble of one model."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["stacking", "linear stacker", "non-negative regression", "nnls", "cwt", "superlet", "multitaper", "view diversity", "kl divergence", "blend weights"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/i6",
+      "title": "Correcting the sharpness and class prior of the output for KL divergence: entmax at inference, per-class logit bias, vote-offset label smoothing",
+      "category": "metric_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 replaced softmax with entmax (alpha about 1.03) at inference and smoothed labels by adding 0.02 to each vote count before normalization. Rank 3 added a per-class bias to the blended logits. Rank 4 upsampled Seizure, LRDA and GRDA after leaderboard probing suggested the test set holds more of them. Rank 8 rescaled the odds of the Seizure and Other classes on its ensemble. Rank 5 applied label smoothing of 0.1 to rows with 3 or fewer votes.",
+      "field_did": "None of the lower-ranked accounts read (ranks 16, 30, 38, 60 and the bronze repository) reports any output calibration or class-prior correction. The rank 60 author proposes adding a small constant to the low-quality labels as a fix he did not test, which is what rank 1 did.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The score is a divergence between distributions, so a small systematic error in how peaked the output is or in the class prior costs on every row. Low-vote labels are close to one-hot and push models toward overconfidence, and the class mix of the training rows differs from the test rows.",
+      "impact": "Rank 1: entmax about 0.004 better on public and private, with mixed CV. Rank 3: per-class bias about -0.001 in the ablation and a move from 9th to 4th on public.",
+      "transfer": "When the metric compares predicted and target distributions and the labels come from few votes, test label smoothing scaled by vote count in training and a one-parameter output transform or per-class bias fitted on trusted out-of-fold rows at inference.",
+      "ranks": [1, 3, 4, 5, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/team-sony-1st-place-solution-team-sony",
+          "quote": "Finally, we decided to use entmax with a small alpha parameter (~1.03) for all our single models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/team-sony-1st-place-solution-team-sony",
+          "quote": "By adding this before normalization, a stronger regularization is applied to labels with low vote counts"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/nvidia-dd-3rd-place-solution",
+          "note": "Per-class bias added about 10 hours before the end; ablation -0.001."
+        },
+        {
+          "url": "https://www.ryanirl.com/blog/hbac/",
+          "quote": "one could likely fix this by adding a small constant epsilon to all of the low-quality samples"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["entmax", "calibration", "label smoothing", "logit bias", "class prior", "kl divergence", "post-processing", "soft labels"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/i7",
+      "title": "Relabeling low-vote rows with leak-free out-of-fold predictions gave one gold team about +0.03, while two other teams measured almost nothing",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 8 trained three models on rows with 10 or more votes, set the labels of the other rows to 0.1 of the old label plus 0.3 of each model's prediction, generated per fold so validation stayed clean, and trained on two copies of the expert rows plus one copy of the relabeled rows. One rank 5 member mixed out-of-fold pseudo labels with the original labels by vote count. Rank 3 took another route for its 1D models: separate, decaying loss weights for 3 to 8 vote and 1 to 2 vote rows.",
+      "field_did": "The shared recipe, used by the bronze repository, rank 60, and also ranks 1, 2 and 4, kept the original low-vote labels and trained in two stages: all rows first, then fine-tuning on high-vote rows. Pseudo labels were not exclusive to gold: ranks 16, 30 and 38 used them too, rank 16 measured about 0.001 from them, and rank 3 found they did not help either model type.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Low-vote labels follow a different class mix and are nearly one-hot. Predictions from models trained on expert rows turn them into soft expert-style targets, which acts as distillation. Without per-fold separation the pseudo labels leak the validation targets and the CV then prefers settings that overfit the leak.",
+      "impact": "Rank 8: expert rows alone could not beat CV 0.31; with K-fold pseudo labels clean CV 0.27 and LB 0.28, stated as about +0.03. Rank 3: low-vote rows through weighted losses about -0.01 for 1D models. Rank 16: pseudo labels about 0.001.",
+      "transfer": "When most training rows carry lower-quality labels than the test set, compare three options on a clean validation set before committing: two-stage fine-tuning, a vote-weighted loss, and out-of-fold relabeling sampled to match the trusted class distribution. Build the pseudo labels per fold.",
+      "ranks": [5, 8, 16, 30, 38],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/chris-deotte-8th-place-gold-one-mega-model",
+          "quote": "if we don't create a clean (leakfree) KFold we will never know the correct LR and train schedule"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/mikhail-kotyushev-16th-place-write-up-eeg-montages",
+          "quote": "PLs, usage of EMA and TTA introduced only minor (~0.001 order of magnitude) improvements."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/nvidia-dd-3rd-place-solution",
+          "note": "Pseudo labeling is listed as not helping 2D or 1D models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/cpmp-33th-solution-crazy-10-days-sprint-with-2d-pi",
+          "quote": "I think that the issue with low votes is not so much the votes. It is rather the vote distribution."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo labels", "relabeling", "distillation", "teacher student", "low vote", "noisy labels", "two-stage training", "leak-free kfold", "vote weighting"]
+    },
+    {
+      "id": "hms-harmful-brain-activity-classification/i8",
+      "title": "Small hierarchical vision transformers and ConvNeXt-family backbones at large input size instead of EfficientNet-B0",
+      "category": "pretraining_transfer",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 8 measured +0.02 or more from tiny_vit_21m_512 over EfficientNetB0 and found tiny transformers better than every larger size. Rank 1 used MaxViT-Base at 512, swinv2_tiny (its best single CV, 0.2229) and ConvNeXt Atto. Rank 4 used Swin V2 Large, TinyViT, CaFormer and ConvNeXt, rank 5 MaxViT and MaxxViT, and rank 7 convnext_base and maxvit_tiny.",
+      "field_did": "The bronze repository stayed with EfficientNet-b0 to b3 and names not trying Vision Transformers on EEG images as its miss. Rank 30 kept tf-efficientnet-b0 for speed and did not tune recent backbones. The backbone alone did not lift a team: rank 38 ran tiny_vit_21m_512 on the Kaggle spectrogram plus one EEG mel spectrogram and got the same CV 0.27 as its EfficientNet-b1, and rank 16 placed first silver with TinyViT.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The write-ups give no mechanism. A plausible one, which is the surveyor's inference, is that the stacked input places left and right hemisphere channels in distant rows of a tall image, so attention across the whole image helps compare them, while the few thousand original segments favor small models over large ones.",
+      "impact": "Rank 8: +0.02 or more over EfficientNetB0",
+      "transfer": "When inputs are tall stacks of per-channel rows whose relations span the whole image, run a quick backbone sweep that includes small hybrid transformers (TinyViT, MaxViT, SwinV2 tiny) at high resolution before settling on the public notebook's CNN.",
+      "ranks": [1, 4, 5, 7, 8, 16],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/chris-deotte-8th-place-gold-one-mega-model",
+          "note": "States that tiny_vit_21m_512 gave +0.02 or more over EfficientNetB0 and that tiny vision transformers were always best."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/mikhail-kotyushev-16th-place-write-up-eeg-montages",
+          "quote": "So, I could only recommend trying the mentioned TinyViT model in your problems!"
+        },
+        {
+          "url": "https://github.com/Anany-Garg/HMS---Harmful-Brain-Activity-Classification",
+          "note": "Lists Vision Transformers on EEG signal images as not tried and common among top solutions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/27-38th-solution-1d-models-and-1d-2d-models",
+          "note": "tf_efficientnet_b1 and tiny_vit_21m_512 both at CV 0.27, LB 0.29."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["tinyvit", "maxvit", "swinv2", "convnext", "backbone choice", "vision transformer", "efficientnet", "timm"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 14,
+    "limitations": "The leaderboard proxy omitted rows 1, 5, 6, 9, 12 and 15 and everything past rank 49, so the scores of ranks 1 and 5 come from write-ups, a competitor's blog and a search summary, the medal of rank 60 is left unknown, and the bronze cutoff score was not read. The bronze-zone contrast is one GitHub README whose rank is not stated. Write-ups for ranks 6, 9, 10, 11, 12, 14 and 15 were not read; a search summary says rank 6 relied on ViT models only. The public notebooks were not opened: the baseline is taken from what the write-ups cite and from the bronze repository that built on them. No team reports a controlled comparison of high-vote validation against all-row validation, so insight i1 rests on statements and on rank 60's per-subset scores. All pages were read through a small-model extraction, so quotes are close to verbatim but were not re-checked character by character."
+  }
+}

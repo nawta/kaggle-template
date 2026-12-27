@@ -1,0 +1,568 @@
+{
+  "schema_version": 1,
+  "slug": "equity-post-HCT-survival-predictions",
+  "title": "CIBMTR - Equity in post-HCT Survival Predictions",
+  "url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions",
+  "year": 2025,
+  "kind": "research",
+  "domains": ["tabular"],
+  "task_types": ["survival"],
+  "traits": [
+    "synthetic_data",
+    "custom_metric",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "code_competition",
+    "multi_stage_pipeline"
+  ],
+  "metric": "eefs_concordance_index (stratified concordance index: mean minus standard deviation of the C-index across race groups)",
+  "n_teams": 3325,
+  "summary": "Rank about 28,800 synthetic transplant patients by risk from clinical tabular features, given an event flag (efs) and a time (efs_time) that is a censoring time when efs is 0. The score is a concordance index computed inside each race group and then reduced to mean minus standard deviation over the groups, so it is a noisy ranking metric that no standard loss optimizes. The public leaderboard held 25% of the test data, CV and the leaderboard often moved in opposite directions, and teams moved by more than 1,000 places between public and private.",
+  "baseline": "Public notebooks collapsed efs and efs_time into one regression target (KaplanMeier, Nelson-Aalen or Cox-derived, as in Chris Deotte's GPU LightGBM starter at CV 0.681 and LB 0.685), trained XGBoost, CatBoost and LightGBM on it, and blended in a pairwise-ranking-loss NN (public notebook title: 0.689 LB) and TabM. A fork of the starter pipeline scored 0.68960 private according to a search summary. Blends of these public components, tuned further, filled the silver zone around 0.694 private (ranks 34, 43 and 104 read here).",
+  "what_separated_top": "The gold teams from rank 1 to at least rank 7, plus rank 9, stopped predicting one collapsed survival target and factorized the ranking into two models: a classifier for whether the event happens and a regressor for the rank of efs_time among patients with an event, merged by a formula that pushes likely-censored patients to the safe end. Rank 2 reports that AutoGluon alone reaches gold once the problem is split this way. The second separator was restraint: top teams validated over many seeds and kept post-processing conservative, while strong single-target ensembles lost hundreds of places to race-group noise and shift tricks that had raised CV and the public score.",
+  "leaderboard_note": "Private: rank 3 0.69937, rank 4 0.69928, rank 5 0.69881, gold cutoff (rank 16) 0.69500, rank 17 0.69498, rank 49 (silver) 0.69383. Ranks 1 and 2 were missing from the leaderboard extract; the rank 1 author links a simplified notebook titled as private LB 0.700. The bronze cutoff was not read. Shake-up among the private top 50: Victor #2 up 1337 places, dexterxin up 1328, Jack (Japan) up 984, tamryow (rank 15, gold) up 937, Phi up 931; the largest drop inside the top 50 was 35 places. Outside it, Dmitry Uarov fell from public 24 to private 724 (his title says 744) and Chris Deotte finished 854 with a submission that would have been about rank 50 without its post-processing. Deotte notes many top teams scored about +0.007 on private relative to CV.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Reader proxy returned ranks 3 to 49 with scores, medals, write-up slugs and rank-change arrows; ranks 1 and 2 and the team count were missing."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry for this competition: 20 write-up links, 3,325 teams, metric name."},
+    {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion", "kind": "kaggle_discussion", "access": "fetched", "note": "Discussion index sorted by votes; gives thread titles such as 'GPU LightGBM Starter - CV 0.681 LB 0.685 Wow!'."},
+    {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion/550684", "kind": "kaggle_discussion", "access": "not_accessed", "note": "Chris Deotte's GPU LightGBM starter thread; only the title with its CV and LB was read."},
+    {"url": "https://www.kaggle.com/code/fahmidachowdhury/gpu-lightgbm-baseline", "kind": "kaggle_notebook", "access": "search_summary", "note": "Fork of the starter: one KaplanMeier target, XGBoost, CatBoost, LightGBM plus Survival:Cox models, 0.68960 private per the search summary."},
+    {"url": "https://www.kaggle.com/code/dreamingtree/single-nn-with-pairwise-ranking-loss-0-689-lb", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Public pairwise-ranking-loss NN cited by ranks 5, 24, 34 and 104; score taken from the notebook title."},
+    {"url": "https://www.kaggle.com/code/i2nfinit3y/cibmtr-tabm-nn-model-cv-0-6769-lb-0-685", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Public TabM starter cited by rank 5; scores taken from the notebook title."}
+  ],
+  "solutions": [
+    {
+      "id": "equity-post-HCT-survival-predictions/r1",
+      "rank": 1,
+      "team": "minerppdy",
+      "medal": "gold",
+      "score": "about 0.700 private (from the title of the author's simplified notebook; the row was missing from the leaderboard extract)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/minerppdy-1st-place-solution-2-targets-and-ensembl", "kind": "kaggle_writeup", "access": "fetched", "note": "The reader proxy returned an unrelated code block on the first two tries and the write-up prose on the third (URL with ?tab=writeup)."}
+      ],
+      "summary": "Classifiers for P(efs=0) and regressors for the within-group rank of efs_time were trained separately and merged with a three-parameter 'magic function' that scores a patient high when P(efs=0) is high and otherwise orders by predicted time. Nine classifiers times three regressors gave 27 merged pairs, each with its own tuned parameters, and Optuna weighted them into the final ensemble at CV about 0.6965.",
+      "key_points": [
+        "Merge: with inputs scaled to 0 to 1, y_fun = c * |reg|^b, x_fun = |cls|^a, res = (1 - y_fun) * x_fun + y_fun, then rank-normalized; defaults a = 2.96, b = 1.77, c = 0.52, tuned per classifier-regressor pair with Optuna over 5 folds",
+        "Classifiers for P(efs=0): LightGBM AUC 0.7603, CatBoost 0.7617, XGBoost 0.7606, NN 0.75902, TabM 0.7596, GraphSAGE GNN on a 25-nearest-neighbor graph 0.7591, plus NN, TabM and GNN with pairwise rank loss at 0.7586 to 0.7598",
+        "Regressors (XGBoost, LightGBM, CatBoost only): target is efs_time ranked inside each efs group and divided by group size; efs is an input feature and is set to 1 at inference; sample weights 0.6 for efs=1 and 0.4 for efs=0",
+        "Adding the efs=0 rows to the regressor noticeably improved ordering on efs=1 over an earlier version trained on efs=1 only; C-index on efs=1: XGBoost 0.770229, LightGBM 0.767615, CatBoost 0.769340",
+        "The 27 pairs scored stratified C-index 0.6912731 (RankTabM + LightGBM) to 0.6946771 (CatBoost + XGBoost); the Optuna-weighted average with weights bounded to 0.1 to 1 reached about 0.6965",
+        "CV is 10-fold StratifiedKFold on efs and race_group with no early stopping",
+        "Rank-loss models shift in mean between folds, which lowers overall CV; fixed by aligning the mean or median prediction across fold models"
+      ],
+      "what_didnt_work": [
+        "NN-like models as regressors",
+        "Adding noise to some race groups raised CV but did not improve the public or private leaderboard",
+        "The GNN shifted between folds even with logloss, cause unknown"
+      ],
+      "stack": ["xgboost", "lightgbm", "catboost", "tabm", "mlp", "graphsage", "gnn", "pairwise-rank-loss", "optuna", "two-target-factorization", "rank-target", "weighted-average"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r2",
+      "rank": 2,
+      "team": "Agalar (team name from the write-up URL slug)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/agalar-2nd-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through /discussion/566522. Includes author comments on calibration and RealMLP."},
+        {"url": "https://www.kaggle.com/code/karakasatarik/2nd-place-solution-inference", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "Knowing the data came from SurvivalGAN, the team read that paper and split the problem into efs classification and efs_time regression. The risk score is p(efs=1) times sigmoid(-regression prediction), rank-ensembled with a neural network that optimizes an approximate version of the competition metric on top of the tree predictions.",
+      "key_points": [
+        "Risk R = p(efs=1) * p(efs_time | efs=1), with the second factor sigmoid(-regression_prediction)",
+        "Regression (XGBoost and HistGBM) takes efs as an input feature; at validation and test time efs is set to 1 to estimate the time if the event occurs",
+        "Classification by RealMLP, HistGBM and CatBoost with no feature engineering, weights tuned on CV; a comment gives RealMLP OOF 0.694 over 7 folds",
+        "AutoGluon alone on the split problem: medium quality OOF 0.6884 / public 0.694 / private 0.697, high 0.6910 / 0.694 / 0.698, best 0.6921 / 0.695 / 0.699",
+        "A NN on tree regression predictions outputs risk directly with a pairwise tanh approximation of the metric plus an auxiliary binary classification loss"
+      ],
+      "what_didnt_work": [
+        "A custom sigmoid calibration of the classifier gave about +0.002 OOF but -0.001 public and +0.001 private"
+      ],
+      "stack": ["xgboost", "histgradientboosting", "catboost", "realmlp", "autogluon", "pairwise-metric-loss", "rank-ensemble", "two-target-factorization"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r3",
+      "rank": 3,
+      "team": "SurvivalHorror",
+      "medal": "gold",
+      "score": "0.69937",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/survivalhorror-3rd-place-solution", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/churkinnikita/3rd-place-solution", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "Separate regressions for uncensored and censored patients are weighted by predicted probabilities of efs=1 and efs=0. The uncensored target is the rank of efs_time within race group mapped to [0, 1] and trained with binary cross-entropy. Everything was judged on 4-fold CV repeated over 20 to 100 split seeds, and blend weights were tuned by Bayesian optimization over 20 out-of-fold sets.",
+      "key_points": [
+        "Validation is called the most important part: a single split is unreliable, so scores are averaged over 4 folds times 20 to 100 seeds; the public fold sat near the 75th percentile of the emulated score histogram, and a second submission was chosen for the private side",
+        "Target for efs=1 rows is the efs_time rank within race group in [0, 1]; efs=0 rows map to [1.345, 1.355] (a constant 1.35 for NNs, tuned for concordance)",
+        "BCE on the [0, 1] target beat MSE, Huber, Poisson and ranking losses",
+        "NNs (MLP with ODST, TabM) were best at classification and GBMs at regression",
+        "Up to 1k highest-BCE rows were dropped from train folds only",
+        "Blend of GBMs: CV 0.68932 / public 0.69608 / private 0.69794; all models with logistic-regression stacking of classifiers: 0.69139 / 0.69692 / 0.69937",
+        "A solo NN notebook scores 0.69694 private, inside the gold zone"
+      ],
+      "what_didnt_work": [
+        "Target encoding",
+        "Autoencoders (DAE, VAE)",
+        "SVM, Gaussian processes, RGF, TabNet, FT-Transformer",
+        "Sophisticated stacking; simple blending was preferred",
+        "Outlier removal for the classifier improved ROC AUC but worsened LogLoss",
+        "TF-IDF and BioNLP text embeddings of features",
+        "Generative models similar to SurvivalGAN"
+      ],
+      "stack": ["catboost", "lightgbm", "xgboost", "tabm", "mlp-odst", "bce-on-rank-target", "repeated-kfold", "bayesian-optimization", "logistic-regression-stacking", "noisy-row-removal", "two-target-factorization"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r4",
+      "rank": 4,
+      "team": "Herra Huu",
+      "medal": "gold",
+      "score": "0.69928",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/herra-huu-4th-place-factorized-modelling-approach", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/herrahuu/4th-place-solution", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A solo factorized model derived from the ideal ordering under the metric: an event classifier and a regressor for the time rank given the event, combined by a closed-form risk score per race group. TabM, CatBoost and XGBoost were trained for each of the two tasks and blended with separate weights per task.",
+      "key_points": [
+        "risk = P(event=0) * (s0/2) + P(event=1) * (s0 + (1 - s0) * E[rank% | event=1]), where s0 is the mean P(event=0) in the race group and rank% = rank(-time)/N",
+        "Event model: censored rows are partial observations weighted by Kaplan-Meier cumulative densities scaled to (0, 1)",
+        "Time-rank model: trained on efs=1 rows only, target rank% through the inverse normal CDF and mapped back with the normal CDF",
+        "Solo models without bagging (two score columns, read as private / public): CatBoost 0.69784 / 0.69500, XGBoost 0.69765 / 0.69538, TabM 0.69636 / 0.69383, LightGBM 0.69793 / 0.69516",
+        "Full ensemble private 0.69936 and public 0.69724 in 4 hours of run time (the leaderboard row shows 0.69928)"
+      ],
+      "what_didnt_work": [
+        "Smoothed or soft versions of the ranking objective were unstable in training or no longer matched the problem when smoothed enough",
+        "LightGBM added almost nothing to the ensemble"
+      ],
+      "stack": ["tabm", "catboost", "xgboost", "lightgbm", "kaplan-meier-weights", "inverse-normal-rank-target", "two-target-factorization"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r5",
+      "rank": 5,
+      "team": "Robert Hatch",
+      "medal": "gold",
+      "score": "0.69881",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/robert-hatch-5th-place-solution-full-write-up", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/roberthatch/cibmtr-5th-place-official-submission", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A solo ensemble of 42 models chosen by greedy ensemble selection from about 1,780 LightGBM runs, several hundred AutoGluon models and hand-tuned TabM and CatBoost. Target A is a variant of efs (whether efs_time falls below a tipping point of 13.326) and target B is the logit of the efs_time rank for efs=1 rows below that point; the two are ensembled separately on logits and combined as P = a*b - (1-a)*S_RATIO, then blended with a conventional single-target ensemble.",
+      "key_points": [
+        "The A + B target split is called the golden trick for the entire top 5; a commenter thread puts it at the top 7 or more",
+        "Target B: logit of the efs_time rank scaled evenly from 0.03 to 0.97 for efs=1 rows with efs_time below 13.326, RMSE loss, efs=0 rows kept at sample_weight 0; S_RATIO about 0.42456",
+        "A simplified 4-model version (CatBoost + TabM for A, LightGBM + CatBoost for B) scores 0.69812, against 0.69881 for all 42 models",
+        "Greedy ensemble selection was scored on the plain concordance index over all data because the competition metric was too noisy to trust",
+        "Post-processing: 1.5x multiplier on both logits and a 0.25 shift on A; it improved CV but not the public LB, was kept conservative, and the second final submission had none",
+        "TabM trained for a fixed number of epochs without early stopping; the ODST pairwise NN used a different seed from the public notebook as a hedge against public-LB overfitting",
+        "Models are averaged as logits; converting Cox outputs with expit made that model ensemble much better"
+      ],
+      "what_didnt_work": [
+        "Feature selection or removal for GBDTs",
+        "Most feature engineering; the author says nobody reported more than the smallest success with it",
+        "Early stopping for TabM",
+        "Loading the public checkpoint of the ODST model lost the SWA effect"
+      ],
+      "stack": ["autogluon", "catboost", "lightgbm", "xgboost", "tabm", "odst", "greedy-ensemble-selection", "cox-loss", "nelson-aalen-target", "logit-averaging", "two-target-factorization"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r6",
+      "rank": 6,
+      "team": "Aleksandr Timofeev",
+      "medal": "gold",
+      "score": "0.69873",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/aleksandr-timofeev-6th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Gradient boosting predicts p(efs=1) and E[efs_time | efs=1]; a TabM network optimizes a smoothed version of the metric with a sigmoid in place of the indicator. A one-layer linear network trained on out-of-fold predictions with the same loss combines the TabM score with second-order polynomial terms of the two boosting outputs.",
+      "key_points": [
+        "Two boosting targets: p(efs == 1) and E[efs_time | efs == 1]",
+        "TabM trained on a sigmoid-smoothed version of the evaluation metric",
+        "20-fold cross-validation with 5 random seeds for all models",
+        "Linear meta-model over the TabM risk score and second-order polynomial combinations of the two boosting predictions, trained with the smoothed-metric loss"
+      ],
+      "what_didnt_work": [],
+      "stack": ["gradient-boosting", "tabm", "smoothed-metric-loss", "polynomial-meta-features", "repeated-kfold", "two-target-factorization"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r9",
+      "rank": 9,
+      "team": "uedakeishi",
+      "medal": "gold",
+      "score": "0.69743",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/uedakeishi-9th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "The final configuration is an image and was not readable."}
+      ],
+      "summary": "A model trained only on rows with efs = 1, with its predictions multiplied by the predicted probability of efs = 1. The author found the method two days before the deadline and it brought a first gold medal.",
+      "key_points": [
+        "Train on efs = 1 rows, then multiply the prediction by P(efs = 1)",
+        "Found two days before the submission deadline",
+        "The rank 5 author comments that he found the same approach 11 days before the deadline"
+      ],
+      "what_didnt_work": [],
+      "stack": ["two-target-factorization", "efs-classifier"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r11",
+      "rank": 11,
+      "team": "Sercan | Siddhant",
+      "medal": "gold",
+      "score": "0.69607",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/sercan-siddhant-11th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A weighted ensemble of two members' pipelines, each a pairwise-ranking-loss NN plus GBDT models on Kaplan-Meier, Nelson-Aalen and Cox target transformations with sample weights by race group. One pipeline used stratified CV; the other trained on the full training set with no cross-validation. The team reports that CV gains mostly made the leaderboard worse.",
+      "key_points": [
+        "Targets are Kaplan-Meier, Nelson-Aalen and Cox transformations; one member also trained classification models",
+        "Ordinal encodings of dri_score and conditioning_intensity tuned with Optuna; cyclic year features; a cross of donor_age and age_at_hct",
+        "4 LightGBM and 6 CatBoost in one pipeline, stratified 10-fold by race group for GBDT and 5-fold for NNs",
+        "The second pipeline was trained on the entire training set without any cross-validation",
+        "Predictions were scaled before blending"
+      ],
+      "what_didnt_work": [
+        "When the CV score increased, the leaderboard score mostly got worse, and the team found it hard to decide which to follow"
+      ],
+      "stack": ["lightgbm", "catboost", "pairwise-rank-loss", "kaplan-meier-target", "nelson-aalen-target", "cox-target", "optuna", "ordinal-encoding", "weighted-average"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r24",
+      "rank": 24,
+      "team": "OverfittingBest",
+      "medal": "silver",
+      "score": "0.69441",
+      "sources": [
+        {"url": "https://github.com/Lizhecheng02/Kaggle-CIBMTR", "kind": "github", "access": "fetched", "note": "README fetched from raw.githubusercontent.com."},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/overfittingbest-24th-place-solution", "kind": "kaggle_writeup", "access": "not_accessed"}
+      ],
+      "summary": "A heavily engineered single-score pipeline: GBDTs, AutoGluon and pairwise-rank-loss NNs on 8 regression targets, stacked by a multi-task Elastic Net, then adjusted downward where efs classifiers predict efs=0 with race-specific parameters tuned by Optuna. The team's two final submissions went opposite ways, and the best-CV one won the silver.",
+      "key_points": [
+        "Best-CV submission: CV 0.6908, public 0.690, private 0.694. Best-LB submission: CV 0.6853, public 0.694, private 0.690",
+        "The efs classifier is used as post-processing on the stacked regression output, with race-specific alpha, beta, theta and gamma tuned over random subsamples",
+        "Feature engineering: bins and arithmetic on karnofsky_score and comorbidity_score, KMeans clusters, rank features, TF-IDF of categorical text, one-hot of all categoricals, features aimed at the White race group",
+        "Custom PRL NNs upweight efs=1 pairs and weaker race groups",
+        "A single CatBoost with the new features reached LB 0.688"
+      ],
+      "what_didnt_work": [
+        "Fine-tuning DeBERTa-v3 and Gemma on rows converted to strings",
+        "Feature selection, which the team attributes to the synthetic data",
+        "The best-LB submission with fewer models and manually clipped post-processing fell to 0.690 private"
+      ],
+      "stack": ["catboost", "lightgbm", "xgboost", "autogluon", "pairwise-rank-loss", "elastic-net-stacking", "logistic-regression-stacking", "optuna", "kmeans-features", "tf-idf", "deberta-v3", "gemma"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r33",
+      "rank": 33,
+      "team": "CowTree",
+      "medal": "silver",
+      "score": "0.69415",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/cowtree-33rd-place-key-points-of-my-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A single-target solution that reinterprets the Kaplan-Meier target as a risk index: censored rows get half of the KM value at their censoring time and a global sample weight of 0.6. The write-up covers only the target and weighting.",
+      "key_points": [
+        "Censored (efs=0) target = 0.5 * KM(efs_time), derived from a critical time at which the conditional event probability is 0.5",
+        "Global sample weight 0.6 for all efs=0 rows",
+        "The author says many participants used Kaplan-Meier targets without regard to what the curve means for this task"
+      ],
+      "what_didnt_work": [
+        "Weighting censored rows dynamically by efs_time"
+      ],
+      "stack": ["kaplan-meier-target", "sample-weighting", "single-target-regression"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r34",
+      "rank": 34,
+      "team": "Andrey Nesterov",
+      "medal": "silver",
+      "score": "0.69415",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/andrey-nesterov-34th-place-catboost-with-multirmse", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A four-model blend, three of them public notebooks (AutoGluon on the KaplanMeier target, an event-masked pairwise-ranking NN, XGBoost with monotonicity), plus the author's CatBoost with MultiRMSE on Cox, KaplanMeier and Nelson-Aalen targets. The author calls it relatively simple and thinks more modeling work might have reached gold.",
+      "key_points": [
+        "CatBoost with MultiRMSE trained jointly on CoxPHFitter, KaplanMeierFitter and NelsonAalenFitter targets",
+        "Sample weights 1.2 for efs==1 and 0.5 for efs==0 improved the model",
+        "Blend weights from scipy.minimize, StratifiedKFold CV",
+        "Three of the four models come from public notebooks with at most small changes"
+      ],
+      "what_didnt_work": [
+        "MultiRMSEWithMissingValues gave results similar to MultiRMSE"
+      ],
+      "stack": ["catboost", "multirmse", "autogluon", "xgboost", "pairwise-rank-loss", "kaplan-meier-target", "nelson-aalen-target", "cox-target", "public-notebook-blend"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r43",
+      "rank": 43,
+      "team": "Aristotle.Chen",
+      "medal": "silver",
+      "score": "0.69393",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/aristotle-chen-43rd-place-every-cloud-has-a-silver", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "An ensemble of CatBoost, LightGBM and XGBoost built on two public ensemble notebooks. The write-up gives no scores or validation scheme; the author says a quickly built variant would have placed about top 30 but was not selected because short schemes overfit easily.",
+      "key_points": [
+        "CatBoost, LightGBM and XGBoost ensemble based on public notebooks by two other users",
+        "The author did not select the variant with the highest private score",
+        "The author suspects rank-based ensembling hurts the stratified C-index but did not test it"
+      ],
+      "what_didnt_work": [
+        "TabNet was left out after a large shake-up with it in an earlier competition"
+      ],
+      "stack": ["catboost", "lightgbm", "xgboost", "public-notebook-blend"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r104",
+      "rank": 104,
+      "team": "I back to save our team (team name from the write-up URL slug)",
+      "medal": "silver",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/i-back-to-save-our-team-104th-solution-gnn", "kind": "kaggle_writeup", "access": "fetched", "note": "Title says 104th, body says 108th place."}
+      ],
+      "summary": "A GraphSAGE network used as a stacking meta-model: nodes are patients, edges come from a kNN graph on base-model predictions, and the inputs are predictions on Cox, quantile, Nelson-Aalen and race-wise Kaplan-Meier targets from public codebases, a pairwise-rank NN and AutoGluon. Label propagation adds a race-wise shift to the rank NN's predictions.",
+      "key_points": [
+        "GBDTs: public 0.690 / private 0.689 / CV 0.6805; GNN 0.693 / 0.693 / 0.6830; full GNN 0.694 / 0.693 / 0.6911",
+        "The largest gain came from building graph edges on model predictions with knn_graph in place of categorical features",
+        "GraphSAGE with hidden size 256, 8 layers, LSTM jumping knowledge, random edge drop 0.5 and 20% rewiring, MSE loss on the Cox target",
+        "Label propagation (10 layers, alpha 0.9) gives race-wise shifts of [0.1, -0.5, 0.0, 0.0, 0.4, 0.0] on the PRL NN predictions"
+      ],
+      "what_didnt_work": [
+        "A GNN on raw data with edges from categorical features",
+        "Similarity thresholding for edges, worse than knn_graph",
+        "XGBoost for masking the rank NN, worse than label propagation"
+      ],
+      "stack": ["graphsage", "gnn", "knn-graph", "label-propagation", "autogluon", "pairwise-rank-loss", "cox-target", "tabm", "ft-transformer", "saint", "stacking"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r724",
+      "rank": 724,
+      "team": "Dmitry Uarov",
+      "medal": "none",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion/566533", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'Briefly about how to lose (24 -> 744)'; the author's header badge reads 724th. Comments by Chris Deotte and others are included."}
+      ],
+      "summary": "A TabM on a log-rank target with a weighted pseudo-Huber and quantile loss, combined with Kaplan-Meier GBDT predictions, sat at public rank 24. The final submission stacked hand-tuned post-processing on top: shifts by efs-classifier label, uniform noise on two race groups, and per-feature and per-race biases. It fell to private rank 724.",
+      "key_points": [
+        "Post-processing: efs classifier labels shift predictions by 0.005 to 0.2; uniform noise of +-0.055 and +-0.035 added to two race groups; +-0.02 biases for single feature values; per-race rank biases of 1.5% of the group size",
+        "The author states that every line of post-processing improved both CV and the leaderboard",
+        "CV 0.6905 without post-processing; the best TabM without tricks 0.6888; post-processing is described as +0.0025",
+        "The author says his best candidate, which used a separate weak model for the Asian race group, could have ranked 46th, and that he had more than 10 silver-level solutions without post-processing",
+        "He abandoned an earlier CV scheme about a month before the end for a plain StratifiedKFold by race group"
+      ],
+      "what_didnt_work": [
+        "The whole post-processing layer: tuned on CV and public LB, it removed a silver-level result on private"
+      ],
+      "stack": ["tabm", "pseudo-huber-loss", "quantile-loss", "catboost", "xgboost", "kaplan-meier-target", "race-group-noise", "post-processing"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/r854",
+      "rank": 854,
+      "team": "Chris Deotte",
+      "medal": "none",
+      "score": "0.692 private as submitted; 0.694 without post-processing (author's figures)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion/567566", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'Top 50th Place without Post Processing (and 854th with Post Process)'."}
+      ],
+      "summary": "A large two-level stack on collapsed survival targets: level 1 models on KaplanMeier, AFT, Cox and efs targets feed XGBoost and CatBoost Survival:Cox models and a CatBoost pairwise ranker, plus AutoGluon, TabM and pairwise NNs for diversity, all under 10-in-10 nested folds. The author led the public leaderboard for the first month, then added noise to one race group's predictions and dropped from about rank 50 to 854.",
+      "key_points": [
+        "Without post-processing: CV 0.692, public 0.693, private 0.694 (about rank 50). With it: CV 0.693, public 0.693, private 0.692 (rank 854)",
+        "The post-process added noise to the Asian race group's predictions: +0.0005 CV, better public, -0.0015 private",
+        "The efs classifier is one of several level 1 inputs to a Cox stacker, not a factor of the final score",
+        "Diversity models raised CV from 0.686 to 0.691 and public from 0.691 to 0.696",
+        "Without post-processing his ensemble gained +0.002 from CV to private, while many top teams gained about +0.007",
+        "CatBoost PairLogitPairwise ranker on about 10 million pairs with 180 target-encoded features"
+      ],
+      "what_didnt_work": [
+        "Post-processing by degrading one race group's predictions, which the author names as what hurt most"
+      ],
+      "stack": ["xgboost", "catboost", "survival-cox", "aft", "kaplan-meier-target", "pairlogitpairwise", "target-encoding", "autogluon", "tabm", "nested-cv", "stacking", "race-group-noise"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "equity-post-HCT-survival-predictions/i1",
+      "title": "Factorizing risk into an efs classifier and an efs_time-rank regressor conditional on the event beat every model of a single collapsed survival target",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1, 2, 3, 4, 5, 6 and 9 trained one model family for the probability of the event (efs) and another for the ordering of efs_time among patients with an event, then merged the two outputs with a formula. Rank 5's event target is a variant of efs: whether efs_time falls below a tipping point of 13.326, with rows censored before that point dropped. Rank 2 multiplies p(efs=1) by sigmoid(-regression), rank 9 multiplies an efs=1-only model by P(efs=1), rank 4 uses a closed-form expected rank, rank 1 a tuned three-parameter function.",
+      "field_did": "The public notebooks and the silver-zone and unmedaled write-ups read (ranks 33, 34, 104 and 854, and rank 11 inside gold) regressed one target that collapses efs and efs_time: KaplanMeier, Nelson-Aalen or Cox transformations, sometimes with a pairwise-ranking NN. Several of them had an efs classifier, but only as a stack input (rank 854) or as a post-hoc shift on the single score (ranks 24 and 724), not as a factor of the risk.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A collapsed target forces one model to learn two different mappings at once: who has an event at all, and how early among those who do. The two are learned better apart (rank 3 found NNs best for the classification and GBMs for the regression), and the merge can then be shaped to the metric instead of inherited from a survival curve. Rank 5 and a rank 6 commenter suspect the synthetic generator made the split unusually clean, without being sure.",
+      "impact": "Rank 2: AutoGluon alone on the split problem scored OOF 0.6921 / public 0.695 / private 0.699, above the gold cutoff of 0.69500. Rank 5: four models on the split scored 0.69812 private. Rank 854's large single-target stack scored 0.694 private without post-processing at CV 0.692.",
+      "transfer": "When the target is censored time-to-event scored by a concordance-type metric, try before any model tuning a two-part model: P(event) from a classifier, the time rank from a regressor fit to uncensored rows (or with the event flag as a feature set to 1 at inference), and an explicit merge. Compare it against the single transformed-target baseline on repeated CV.",
+      "ranks": [1, 2, 3, 4, 5, 6, 9],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/robert-hatch-5th-place-solution-full-write-up", "quote": "Besides using the A + B targets in the first place, which was the golden trick for the entire top 5", "note": "Section on interesting findings"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/agalar-2nd-place-solution", "quote": "it was possible to get a gold medal even with automated machine learning.", "note": "AutoGluon table: OOF, public and private for three presets"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/survivalhorror-3rd-place-solution", "quote": "the most important trick in this competition was to divide the task into separate regression and classification parts."},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/aleksandr-timofeev-6th-place-solution", "quote": "at least top 7 all did this model efs and model efs==1 efs_time rank separately trick.", "note": "Comment by the rank 5 author"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion/567566", "note": "Rank 854 pipeline: KaplanMeier, AFT, Cox and efs models as level 1 inputs to Cox stackers; private 0.694 without post-processing"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/andrey-nesterov-34th-place-catboost-with-multirmse", "note": "Rank 34: all four models regress KaplanMeier, Nelson-Aalen or Cox targets"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["two-stage", "hurdle model", "classifier times regressor", "censoring", "survival analysis", "c-index", "kaplan-meier target", "efs", "problem decomposition"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/i2",
+      "title": "The merge was derived from how the concordance index treats censored patients: predicted-censored patients go to the safe end as a block, and only predicted-event patients are ordered by time",
+      "category": "metric_optimization",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 4 started from the ideal ordering under the metric (patients without an event at the bottom of the risk list, patients with an event ordered by time) and wrote the expected rank in closed form per race group. Rank 1 states that the score depends mostly on P(efs=0) and tuned a three-parameter merge (a = 2.96, b = 1.77, c = 0.52 by default) for each of 27 classifier-regressor pairs. Rank 3 mapped censored rows to a narrow band just above the event range ([1.345, 1.355], collapsed to a constant 1.35 for the NNs and tuned for concordance), and rank 5 subtracted a fixed S_RATIO of about 0.42456 times (1 - a).",
+      "field_did": "Rank 33 gave censored rows the target 0.5 * KM(efs_time) with a global weight of 0.6, and rank 34 kept KaplanMeier, Nelson-Aalen and Cox targets with sample weights of 1.2 and 0.5. Both keep censored patients spread along the same risk scale according to their censoring time, which is the public-notebook formulation with adjusted weights.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "In a concordance index a pair counts only when the patient with the shorter time had the event, so a censored patient is never penalized for being ranked safer than anyone, and the order among censored patients is not scored. A target built from the censoring time spends model capacity on an ordering the metric ignores and pulls early-censored patients toward the risky end. This mechanism is the surveyor's reading of the metric together with the rank 1 and rank 4 statements.",
+      "impact": "Rank 1's 27 merged pairs scored CV 0.6913 to 0.6947 after tuning (a, b, c), and about 0.6965 as a weighted ensemble; no source gives an ablation of the merge shape alone.",
+      "transfer": "When the metric is a concordance index with censoring, write down which pairs it compares before choosing a target. If censored cases can only be the 'later' member of a pair, place the cases predicted to be censored in a block at the safe end and tune the size of the gap between the block and the event cases on CV.",
+      "ranks": [1, 3, 4, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/herra-huu-4th-place-factorized-modelling-approach", "quote": "all patients with no event (efs=0) should be at the bottom of the list", "note": "Description of the ideal ordering and the risk-score formula with s0_group"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/minerppdy-1st-place-solution-2-targets-and-ensembl", "note": "Merge function with parameters a, b, c tuned by Optuna per pair; pair CV range"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/cowtree-33rd-place-key-points-of-my-solution", "quote": "While many participants used Kaplan-Meier fitted targets, they overlooked its fundamental meaning."},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/andrey-nesterov-34th-place-catboost-with-multirmse", "quote": "Also using sample_weight with 1.2 for efs==1 and 0.5 for efs==0 allowed to improve model performance."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["concordance index", "c-index", "censored pairs", "merge function", "risk score formula", "metric analysis", "comparable pairs"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/i3",
+      "title": "The time model was trained on the rank of efs_time among event patients, bounded to [0, 1] and fit with BCE or a logit or probit transform, with the event flag as a feature forced to 1 at inference",
+      "category": "target_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 mapped the efs_time rank within race group to [0, 1] and trained it with binary cross-entropy, which beat MSE, Huber, Poisson and ranking losses. Rank 4 passed the rank through the inverse normal CDF, rank 5 through a logit after scaling to 0.03 to 0.97. Ranks 1 and 2 kept censored rows in the regressor, gave efs as an input feature and set it to 1 at inference; rank 1 weighted efs=1 at 0.6 and efs=0 at 0.4 and reports that adding the censored rows noticeably improved ordering on efs=1.",
+      "field_did": "The lower-ranked write-ups read (ranks 11, 33, 34, 104, 854) took targets from fitted survival estimators (KaplanMeierFitter, NelsonAalenFitter, CoxPHFitter, AFT) over all rows, and varied the estimator or the sample weights. None of them describes a rank target restricted to or conditioned on event patients.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The metric only needs the order of event times, so a rank target removes the heavy tail of raw times, and bounding it to [0, 1] lets a cross-entropy or logit-scale loss treat both ends evenly. Conditioning on efs through a feature lets the regressor still learn from the covariate distribution of censored rows without their censoring times contaminating the event-time ordering.",
+      "impact": "No ablation with scores. Rank 1's regressors reach a C-index of 0.7676 to 0.7702 on efs=1 rows; rank 3 states BCE on the [0, 1] target was preferred over four other losses.",
+      "transfer": "When a model only has to order a continuous target within a subgroup, train on the within-group rank scaled to (0, 1) with BCE or on its logit, and test whether rows outside the subgroup help when the subgroup flag is given as a feature and fixed at inference.",
+      "ranks": [1, 2, 3, 4, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/survivalhorror-3rd-place-solution", "quote": "Range [0, 1] allowed us to model risk with binary cross-entropy loss"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/agalar-2nd-place-solution", "quote": "With this trick, we estimate how long efs time can be if there is efs.", "note": "efs as a regression feature, set to 1 at inference"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/minerppdy-1st-place-solution-2-targets-and-ensembl", "note": "Regressor section: rank-normalized target per efs group, efs as feature, weights 0.6 and 0.4"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/robert-hatch-5th-place-solution-full-write-up", "quote": "The most important feature was the target.", "note": "Targets section: logit of rank scaled 0.03 to 0.97"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/herra-huu-4th-place-factorized-modelling-approach", "quote": "the model is trained using only data points which have efs = 1"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["rank target", "bce regression", "logit target", "probit", "inverse normal", "conditional regression", "efs as feature", "sample weights"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/i4",
+      "title": "Top teams measured every change on CV repeated over many split seeds and dropped early stopping, because one 5-fold split of the stratified C-index was too noisy to rank ideas",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 3 averaged 4 folds over 20 to 100 split seeds, used the spread of fold scores to emulate public and private outcomes, and tuned blend weights on 20 out-of-fold sets. Rank 6 ran 20 folds with 5 seeds for all models. Rank 1 used 10 folds stratified on efs and race_group with no early stopping. Rank 5 trained TabM for a fixed number of epochs and scored ensemble selection on the plain concordance index because the competition metric was too noisy.",
+      "field_did": "Half of the rank 11 ensemble was trained on the full training set with no cross-validation, and that team could not decide whether to follow CV or the leaderboard. The rank 724 author abandoned his first CV scheme a month before the end for a plain StratifiedKFold by race group. Rank 5 reports that the popular public TabM notebook owed an oddly high public score to early stopping that did not work as intended.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric is a mean minus a standard deviation over six race groups, some of them small in a validation fold, so fold-to-fold variance exceeds the size of most improvements. Gains of a few ten-thousandths chosen on one split, or by early stopping on one fold, are selection noise that does not carry to the private set.",
+      "impact": null,
+      "transfer": "When the metric is computed per subgroup and penalizes the spread across subgroups, repeat K-fold over 20 or more seeds before accepting a change, fix epochs instead of early stopping per fold, and consider selecting on a smoother proxy such as the global C-index.",
+      "ranks": [1, 3, 5, 6],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/survivalhorror-3rd-place-solution", "quote": "Validation is the most important one.", "note": "Validation section: 4 folds times 50 seeds, public fold near the 75th percentile"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/aleksandr-timofeev-6th-place-solution", "quote": "Run 20-fold cross-validation with 5 random seeds for all models."},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/sercan-siddhant-11th-place-solution", "quote": "Models trained with entire train set, didn't use any cross-validation method"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/robert-hatch-5th-place-solution-full-write-up", "note": "GES scored on concordance over all data; TabM fixed epochs; remark on the public TabM notebook's early stopping"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion/566533", "note": "Rank 724 author on switching CV scheme about a month before the end"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["repeated k-fold", "multi-seed cv", "noisy metric", "early stopping", "stratified c-index", "seed averaging", "cv variance"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/i5",
+      "title": "Noise and shifts applied to single race groups raised CV and the public score and then cost hundreds of places on private; the winner tested the same trick and discarded it",
+      "category": "postprocessing",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 tried adding noise to some race groups, saw CV rise with no gain on the public or private leaderboard, and lists it as not working. Rank 5 limited post-processing to a global 1.5x multiplier on both logits and a 0.25 shift on the event logit, kept it conservative because it improved CV but not the public LB, and used one of his two final submissions for a version without it. Neither step targets a race group. Rank 2 reports a calibration step worth about +0.002 OOF that moved the public score by -0.001 and the private score by +0.001.",
+      "field_did": "Chris Deotte (rank 854) added noise to the Asian group's predictions for +0.0005 CV and a better public score, and lost 0.0015 on private, about 800 places. Dmitry Uarov (public 24, private 724) layered classifier-label shifts, uniform noise on two race groups, and per-feature and per-race biases, each of which improved both CV and the leaderboard. One other commenter in his thread also blames random noise and overfitting on race; the rank 104 team applied race-wise shifts by label propagation.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Because the metric subtracts the standard deviation of the per-group C-index, degrading or shifting one group can raise the score on a given sample by evening out the groups (the write-ups report the effect; this mechanism is the surveyor's reading). Which group is ahead is a property of the sample, so the adjustment is fit to the training and public rows and turns into pure loss on the private rows. Agreement between CV and the public leaderboard did not protect against it, since both were used for tuning.",
+      "impact": "Rank 854: private 0.694 (about rank 50) without the post-process, 0.692 with it, for a CV gain of 0.0005. Rank 724: public 24 to private 724 with post-processing; the author says he had more than 10 silver-level solutions without it.",
+      "transfer": "When the metric rewards low variance across subgroups, do not accept post-processing that targets one subgroup with noise, shifts or per-value biases, however consistently it improves CV and the public score. If such a step is kept at all, spend the second final submission on the version without it.",
+      "ranks": [1, 2, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion/567566", "quote": "I purposely degraded (i.e. add noise to) my Asian predictions.", "note": "Scores with and without post-processing"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion/566533", "quote": "My crazy pursuit of CV and LB led me to completely unscientific tricks that ruined 3 months of hard work.", "note": "Post-processing code and comments"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/minerppdy-1st-place-solution-2-targets-and-ensembl", "note": "Noise on some race groups raised CV but not the public or private LB"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/robert-hatch-5th-place-solution-full-write-up", "note": "Post-processing improved CV but not public LB; one final submission without it"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/i-back-to-save-our-team-104th-solution-gnn", "note": "Race-wise shift values from label propagation"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["post-processing overfit", "shake-up", "race group noise", "mean minus std metric", "fairness metric", "metric gaming", "hedging", "final submission"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/i6",
+      "title": "Final submissions picked by CV held up while those picked by the public leaderboard lost about 0.004 on private",
+      "category": "submission_selection_risk",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 5 treated the public leaderboard as not trustworthy and CV as the guide, and judged a low public score of one model to be a mirage. Rank 3 estimated from repeated splits that the public fold was an easy one (near the 75th percentile of fold scores) and chose a second submission for the private side. Rank 24, a silver team, selected one submission by CV and one by LB and the CV pick finished best.",
+      "field_did": "Rank 24's own best-LB submission (fewer models, manually clipped post-processing) shows what public-driven selection produced: public 0.694 and private 0.690, against public 0.690 and private 0.694 for the best-CV one. Rank 11 saw the leaderboard get worse whenever CV improved and was unsure which to follow. Five of the private top 50 rose more than 900 places from public, which means many public-top teams left the medal zone.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The public leaderboard was one quarter of the test set scored with a high-variance metric, so its ordering of near-equal submissions was close to random, while private scores ran well above CV for sound models (about +0.007 for many top teams by Deotte's account). Teams reading a falling public score as a real signal backed out of changes that were helping.",
+      "impact": "Rank 24: best-CV submission CV 0.6908 / public 0.690 / private 0.694; best-LB submission CV 0.6853 / public 0.694 / private 0.690.",
+      "transfer": "When repeated CV shows fold scores spread wider than the gaps on the public leaderboard, select both final submissions by CV, and use the fold-score distribution to judge whether the public split is an easy or hard draw before reacting to it.",
+      "ranks": [3, 5, 24],
+      "evidence": [
+        {"url": "https://github.com/Lizhecheng02/Kaggle-CIBMTR", "quote": "trusting CV ultimately guided us to win silver.", "note": "README table of the two final submissions"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/robert-hatch-5th-place-solution-full-write-up", "quote": "Knowing that public LB was not super trustworthy, and CV ended up being very trustworthy for everyone"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/sercan-siddhant-11th-place-solution", "quote": "when the CV score was increased, our LB scores mostly got worse."},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/leaderboard", "note": "Rank-change arrows: up 1337, 1328, 984, 937 and 931 places inside the private top 50"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion/567566", "quote": "many teams received a `+0.007` boost comparing private LB score versus CV score."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["trust cv", "public lb overfitting", "shake-up", "submission selection", "cv lb gap", "private leaderboard"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/i7",
+      "title": "On SurvivalGAN-generated data the top teams put their effort into the target and almost none into features, while lower teams built large feature sets and model zoos on the wrong target",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 2 read the SurvivalGAN paper because the data was known to be synthetic, split the problem accordingly, and used no feature engineering in its classifiers. Rank 5 avoided feature selection, found feature engineering of little benefit, and got within 0.0007 of his 42-model score with four models. Rank 3 lists target encoding, autoencoders, text embeddings of features and SurvivalGAN-like generators as not working.",
+      "field_did": "Rank 24 built binned and arithmetic features, KMeans clusters, TF-IDF features, race-specific features and fine-tuned DeBERTa-v3 and Gemma on stringified rows, all on eight collapsed regression targets, and finished in silver. Rank 854 searched 180 target-encoded features and stacked two levels under nested folds. Rank 11 tuned ordinal encodings of two categoricals with Optuna to four decimals.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A generative model reproduces the marginal and low-order structure of the original records, so hand-built interactions find little signal that boosted trees do not already use, and extra features mainly add ways to overfit a noisy metric. The remaining headroom was in how the two-part label was modeled, which no amount of feature work on a collapsed target could recover.",
+      "impact": "Rank 5: 4-model ensemble 0.69812 against 0.69881 for 42 models. Rank 2: AutoGluon with no feature engineering 0.699 private. Rank 24 with extensive features on collapsed targets: 0.69441.",
+      "transfer": "When the host states the data is synthetic and names the generator, read the generator's paper for how labels are produced, test whether feature engineering moves repeated CV at all within the first days, and if it does not, redirect the time to target and loss formulation.",
+      "ranks": [2, 3, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/agalar-2nd-place-solution", "quote": "Since we knew that the data is synthetic and how it was produced, we had a look at the SurvivalGAN paper."},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/robert-hatch-5th-place-solution-full-write-up", "quote": "Models are best at self-optimizing without overfitting.", "note": "Feature selection section; simplified 4-model score"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/survivalhorror-3rd-place-solution", "note": "List of what did not work"},
+        {"url": "https://github.com/Lizhecheng02/Kaggle-CIBMTR", "quote": "Feature selection does not work very well", "note": "README: feature engineering list and failed LLM fine-tuning"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/discussion/567566", "note": "180 target-encoded features and nested two-level stack"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["synthetic data", "survivalgan", "feature engineering low value", "automl", "autogluon", "effort allocation", "generator paper"]
+    },
+    {
+      "id": "equity-post-HCT-survival-predictions/i8",
+      "title": "Ensembles were built per component, classifiers with classifiers and regressors with regressors on the logit scale, and merged afterward, instead of blending finished risk scores",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 combined regressors by convex combination, stacked classifiers with logistic regression, and optimized all weights jointly by Bayesian optimization on 20 out-of-fold sets. Rank 4 used separate weights for the event and time models before applying its formula. Rank 5 ran greedy ensemble selection separately for targets A and B on logits. Rank 1 tuned merge parameters for each classifier-regressor pair and weighted the 27 merged pairs with weights bounded to 0.1 to 1. Ranks 1 and 3 assigned model families by component: NNs for classification, GBMs for the time regression.",
+      "field_did": "Ranks 34 and 43 blended the final outputs of public notebooks with weights from scipy.minimize or a weighted average, rank 11 scaled finished predictions before blending, and rank 104 and rank 854 stacked single-score predictions with a GNN or Cox meta-models.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Probabilities and time ranks have natural scales on which averaging is meaningful, whereas finished risk scores from different target transformations are only comparable after rank or scale normalization, which discards calibration. Blending per component also lets each part use the model family that is best at it and lets the merge be tuned once on stable, averaged inputs.",
+      "impact": "Rank 3: blend of GBMs CV 0.68932 / public 0.69608 / private 0.69794; all models with logistic-regression stacking of classifiers 0.69139 / 0.69692 / 0.69937. Rank 1: best single pair CV 0.6947, weighted ensemble of pairs about 0.6965.",
+      "transfer": "When the final score is a function of several predicted quantities, ensemble each quantity on its own scale (logits for probabilities) and apply the combining function last, and check per quantity which model family leads before spending compute evenly.",
+      "ranks": [1, 3, 4, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/survivalhorror-3rd-place-solution", "note": "Score table for single models, GBM blend, and blend with logistic-regression stacking; NNs best at classification, GBMs at regression"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/robert-hatch-5th-place-solution-full-write-up", "quote": "I firmly believe in keeping predictions as logits as long as possible"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/minerppdy-1st-place-solution-2-targets-and-ensembl", "note": "27 pairs, per-pair (a, b, c), Optuna weights bounded 0.1 to 1; NN-like regressors did not work"},
+        {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/writeups/andrey-nesterov-34th-place-catboost-with-multirmse", "quote": "My final solution/ensemble consisted of 4 models.", "note": "Weights by scipy.minimize over finished predictions"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["component-wise ensembling", "logit averaging", "greedy ensemble selection", "bayesian optimization of weights", "logistic regression stacking", "blend then merge"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 18,
+    "limitations": "The leaderboard extract lacked ranks 1 and 2, the team count and everything below rank 49, so the rank 1 score comes from a notebook title, the rank 2 score and the bronze cutoff are not established, and the team names for ranks 2 and 104 come from URL slugs. Medals for ranks 104, 724 and 854 are derived from Kaggle's medal rule for 3,325 teams (silver to rank 166, bronze to 332), not read from the leaderboard; the rule matches the observed gold cutoff at rank 16. The rank 724 author's rank is 744 in his thread title and 724 in his header badge, and the rank 104 write-up body says 108th. The rank 1 page returned an unrelated code block through the reader proxy twice before the prose came back; the merge formula is as the extraction rendered it. No bronze-zone write-up was read; the contrast rests on silver ranks 24, 33, 34, 43 and 104 and two unmedaled accounts. Public notebooks were not opened; their content comes from titles, a search summary and the write-ups that cite them. Write-ups for ranks 12, 15, 16, 22, 29, 32, 35 and 36 were not read. The mean-minus-standard-deviation form of the metric and the pair-comparability mechanism in insights 2 and 5 are the surveyor's statement of the metric, not quoted from a fetched source. All page text was read through a small-model extraction, so quotes may differ in punctuation from the original."
+  }
+}

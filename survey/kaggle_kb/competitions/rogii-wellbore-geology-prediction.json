@@ -1,0 +1,825 @@
+{
+  "schema_version": 1,
+  "slug": "rogii-wellbore-geology-prediction",
+  "title": "ROGII - Wellbore Geology Prediction",
+  "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction",
+  "year": 2026,
+  "kind": "featured",
+  "domains": ["signal_sensor", "time_series", "geospatial"],
+  "task_types": ["regression", "other"],
+  "traits": [
+    "tiny_public_lb",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "train_test_shift",
+    "group_structure",
+    "small_data",
+    "noisy_labels",
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "multi_stage_pipeline",
+    "long_sequences"
+  ],
+  "metric": "Root Mean Squared Error (RMSE) of TVT in feet; the solutions index labels it Mean Squared Error",
+  "n_teams": 6125,
+  "summary": "Predict True Vertical Thickness (TVT), the stratigraphic position of a horizontal well, along the part of the well after a 'prediction start' point, from the well trajectory (MD, X, Y, Z), its gamma-ray (GR) log, the known TVT before that point, and a vertical typewell that maps TVT to GR. It is a geosteering alignment problem: the lateral GR must be matched to the typewell GR, the match is weak and multimodal (repeated beds give several plausible paths), and errors accumulate along the well. Only 773 training wells exist, submissions are notebooks with a 9-hour limit, and the public leaderboard used about 52 wells against 148 private ones.",
+  "baseline": "The shared starting point was a particle filter (PF) that tracks TVT by matching the lateral GR to the well's own typewell, as in the public PF-ensemble notebook that rank 10 credits and the PF baseline rank 1 credits, sometimes followed by beam search, a candidate selector and a polynomial smoother, or by a tabular model on PF features. Forward-fill of the last known TVT scored 15.91 public. A one-input PF scored 8.163 private in rank 6's ladder and 9.651 in rank 242's, a PF plus TabM residual model finished at 8.370 (rank 242), and a GBDT/MLP/TCN stack on GR-match features finished at 9.673 (rank 3116). One participant who re-ran a popular public notebook reports that its claimed score near 7.2 came from a bundled precomputed CSV, not from the code.",
+  "what_separated_top": "The top teams stopped treating the task as row-wise regression around a tracker and recast it as dense alignment: a 2D network over a (TVT offset x measured depth) image that outputs a probability field, trained with large amounts of simulated or re-generated wells, and decoded as an expectation instead of a single committed path (ranks 1, 2, 5), or a learned combiner over many decorrelated physics candidates built from several reference GR logs (ranks 3, 6, 7). They then chose submissions by leak-free well-grouped CV over 773 wells even when the 52-well public leaderboard got worse, while the public rank 2 team, which admitted stack members on public leaderboard transfer, fell to 22nd. The public rank 3 team also fell, to 20th, although it selected its submissions on CV.",
+  "leaderboard_note": "Private: rank 1 5.639 (write-up), rank 2 5.802 (write-up), rank 3 5.836, rank 4 5.870, rank 6 5.984, rank 22 (last gold) 6.543, rank 23 (first silver) 6.555, rank 49 6.999, rank 242 8.370, rank 3116 9.673. Silver and bronze cutoff scores were not read. Public used about 52 wells and private 148. Shake-up was large: public rank 2 finished 22nd and public rank 3 finished 20th, rank 6 came from public 20th, rank 10 from public 21st, rank 242 from public 2,638th. Rank 22 measured public and private as anti-correlated inside the endgame band (Spearman -0.48) and rank 20 measured public-to-private correlation at -0.16 across its models. The index and the rank 242 write-up give 6,125 teams; the rank 10 write-up says 6,191.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The reader proxy returned 36 rows between ranks 3 and 49; rows 1, 2, 5, 8, 10, 11, 13, 17, 18, 21, 25, 29 and 35 were missing."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/overview",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Overview page; gives the metric as RMSE. Data, rules and timeline tabs were not read."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Lists 30 write-ups between ranks 1 and 38."
+    },
+    {
+      "url": "https://github.com/marcmaldonadolorca/rogii-wellbore-geology-prediction",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "A 64-seed particle filter over U = TVT + Z, top 17% private; seen only in a search summary."
+    },
+    {
+      "url": "https://github.com/evian999/rogii-goevian-notes/blob/master/first-place-solution/1st-solution-original.md",
+      "kind": "github",
+      "access": "not_accessed",
+      "note": "Third-party copy of the rank 1 write-up."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "rogii-wellbore-geology-prediction/r1",
+      "rank": 1,
+      "team": "w5833946 (author handle; team name not captured from the leaderboard)",
+      "medal": "gold",
+      "score": "5.639",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/IAmAValidUsername/kaggle_ROGII_1st_place_solution_Ruby",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Training code."
+        },
+        {
+          "url": "https://www.kaggle.com/code/w5833946/submit-reproduce",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Inference notebook."
+        }
+      ],
+      "summary": "A solo entry that frames the task as 2D alignment: a U-Net with a ConvNeXt-Small backbone reads an image of 345 lateral positions by 400 typewell TVT bins (0.5 ft over +/-100 ft) and outputs a probability map over TVT, trained with cross-entropy on a smoothed target plus Huber on the expected path. Particle-filter heatmaps and XY-neighbour TVT predictions are extra input channels, and heavy augmentation regenerates GR along resampled TVT paths. Six models are blended with a separate weight set for wells without reliable neighbours.",
+      "key_points": [
+        "2D alignment with cross-entropy on an exponentially smoothed probability map, plus Huber on the expected TVT path and a small GR penalty",
+        "The two most important augmentations are Z-shift (resample the TVT path by block bootstrap and regenerate GR, with occasional simulated faults) and a GR affine transform; simulated and real wells are trained jointly",
+        "Particle-filter features moved early CV from 7.7 to 6.7; the PF alone is about 7.4 CV after adding rare large jumps, calibrated typewell GR, FFBSi smoothing, blended configs and 64-sample bin updates",
+        "XY-neighbour channels improved CV by about 0.3 but hurt public; the author trusted CV, and the XY models scored 5.778 to 5.937 private",
+        "Wells without reliable neighbours (about 10%) get a separate weight set, and neighbour predictions are replaced when neighbourhood statistics exceed the 95th percentile of training",
+        "Weighted ensemble of six models: CV 4.627, public 5.980, private 5.639; the best public single model (5.648) scored 6.130 private",
+        "Local 5-fold CV averaged over 3 seeds"
+      ],
+      "what_didnt_work": [
+        "Transformer backbones; only ConvNeXt made the final solution",
+        "Two-stage pretraining on simulated data; joint training on simulated and real wells was better",
+        "PF features in the best single model, kept only for ensemble diversity",
+        "Complex loss-weighting schemes",
+        "Removing wells with poor-looking labels",
+        "Larger models or higher input resolution"
+      ],
+      "stack": ["unet", "convnext-small", "timm", "2d-alignment", "cross-entropy", "particle-filter", "ffbsi", "synthetic-augmentation", "xy-neighbour-features", "weighted-ensemble"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r2",
+      "rank": 2,
+      "team": "tatamikenn (author handle)",
+      "medal": "gold",
+      "score": "5.802",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/2nd-place-solution-anchorcnn-conditional-probab",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/tatamikenn/rogii-2nd-place-inference?scriptVersionId=340907651",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Inference code."
+        }
+      ],
+      "summary": "AnchorCNN: an EfficientNet-B0 with an FPN-style decoder over a 9-channel 512x336 image, where every grid point is an anchor that predicts a distribution over 21 TVT move classes conditional on being at that level. The path is decoded by an exact dynamic-programming expectation over the state grid, so competing paths stay alive instead of being resolved early. Each epoch mixes about 620 real wells with 2,048 synthetic wells generated on the fly, and submissions are accepted only if their gain survives removal of the wells that contribute most.",
+      "key_points": [
+        "Per-anchor conditional distribution P(dTVT | anchor) over 21 move classes, trained with teacher-forced cross-entropy; decoded by an exact DP expectation, with no sampling, Viterbi or rollouts",
+        "Synthetic wells: typewells consolidated into 54 master systems, vertical profiles and trajectory shapes sampled from independent pools, residual noise pasted from a bank of 773 real wells",
+        "Selection by pooled OOF plus a leave-largest-contribution-out test that rejects candidates whose gain vanishes after removing a few wells",
+        "The final submission had the best OOF (5.140) and the worst public score in the table (6.146), and scored 5.802 private",
+        "MD-phase TTA (8 phases) moved OOF 5.624 to 5.417; adding a 16 ft grid and a dz_layer head reached 5.140",
+        "15 checkpoints (5 folds x 3 seeds) x TTA8 x two grid resolutions run in about 40 minutes on a T4",
+        "Started from a CNN shared in a discussion by hengck23 and a host tip on the pre-PS GR mismatch image"
+      ],
+      "what_didnt_work": [
+        "A reranker over 1,024 rollouts: the oracle best path beat the deployed score by several feet, but the reranker overfit",
+        "Reinforcement learning (GRPO), which overfit and never consistently beat DP",
+        "Explicit formation modeling, which could not fix catastrophic wells",
+        "Viterbi and other mode-tracking decoders, consistently worse than the expectation"
+      ],
+      "stack": ["efficientnet-b0", "fpn", "anchor-cnn", "dynamic-programming", "posterior-expectation", "synthetic-wells", "ema", "tta", "leave-largest-contribution-out"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r3",
+      "rank": 3,
+      "team": "tereka & Takoi",
+      "medal": "gold",
+      "score": "5.836",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/tereka/rogii-exp417-gnll-five-groupkfold-submit?scriptVersionId=340176212",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Inference notebook."
+        }
+      ],
+      "summary": "Five candidate predictors (a 3-family HMM, a particle filter, a 'Last-PS' network with a Gaussian NLL head, a delta network, and an adaptive 1D SDF matcher) are combined at every row by a BiLSTM SoftMax gate that can only output a convex mixture of the candidates. The HMM uses sibling-lateral GR references and a self-reference from the known prefix in addition to the typewell. Everything is trained fold-safe under five different GroupKFold split patterns, and no decision used the public leaderboard.",
+      "key_points": [
+        "SoftMax gate over candidates: CV 5.2797 against 5.4023 for an unconstrained BiLSTM refiner, which lost in all five folds",
+        "Reference-GR design was the most important HMM decision: a spatial-distance-weighted sibling HMM moved private 5.817 to 5.691 in another branch",
+        "Five GroupKFold split patterns (25 checkpoints per family): private 5.903 to 5.836, fold-safe CV 5.3069 to 5.2884",
+        "Fold-safe pipeline: fold-local preprocessing, OOF base predictions for gate training, synchronized fold assignments",
+        "Gaussian NLL instead of RMSE for the Last-PS network: CV 5.4176 to 5.3645",
+        "Component private scores: HMM 6.229, PF 6.725, Last-PS NN 5.903, Delta NN 6.102, SDF 8.837, final 5.836",
+        "Extending the initial-rate estimate from 30 to 256 known rows: private 5.854 to 5.812 in another branch"
+      ],
+      "what_didnt_work": [
+        "An unconstrained BiLSTM refiner in place of the gate",
+        "Gaussian NLL for the delta network",
+        "The adaptive 1D SDF as a standalone model (CV 9.54), kept only for candidate diversity",
+        "Convex mixing cannot correct drift shared by all candidates, which an OOF oracle analysis confirmed"
+      ],
+      "stack": ["hmm", "particle-filter", "tcn", "maxvit1d", "bilstm", "gaussian-nll", "softmax-gating", "groupkfold", "multi-split-cv", "schedule-free-adamw", "ema"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r5",
+      "rank": 5,
+      "team": "unknown (solo author; name not captured)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A U-Net over a 256x768 image of TVT bins by measured depth with 14 channels, pretrained for 25 epochs on synthetic wells and fine-tuned for a few epochs on real ones. Most of the effort went into the synthetic generator, whose second version derives both the typewell GR and the lateral GR from a latent geological GR on a 0.25 ft grid so that the typewell is a smoothed view of the geology. Particle filters were dropped because they were too heavy next to on-the-fly generation.",
+      "key_points": [
+        "Trained mainly on synthetic data to make CV trustworthy; synthetic-only training scored CV 6.250, public 7.186, private 6.342, about 15th place",
+        "Latent-geology generator: the typewell is produced by smoothing a latent GR column, because a 'typewell plus noise' lateral GR could not close the gap to real data",
+        "Fine-tuning on real wells improved OOF and public by about 1.5 ft but private by only about 0.5 ft; the best epoch was almost always epoch 2",
+        "Two heads (signed distance field and row classification) plus an auxiliary loss that paints the GR trajectory, worth about 0.1 ft",
+        "Typewell correction from the median residual profile of sibling laterals that share the typewell",
+        "Wells whose predicted relative TVT exceeds 55 ft are re-inferred on a larger +/-96 ft canvas",
+        "The MaxViT-base version (CV 4.844, private 5.835, which would have been 3rd) crashed 30 minutes before the deadline on a timm img_size argument"
+      ],
+      "what_didnt_work": [
+        "Training with different seeds",
+        "Finer MD resolution",
+        "Particle filters, too heavy to combine with on-the-fly synthetic generation"
+      ],
+      "stack": ["unet", "maxvit-tiny", "efficientnetv2", "hrnet-w18", "synthetic-pretraining", "sdf-head", "row-classification", "typewell-correction", "timm"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r6",
+      "rank": 6,
+      "team": "k256.dev",
+      "medal": "gold",
+      "score": "5.984",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/6th-place-diverse-gr-representations-91-pfs",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/k256net/public20th-private6th-particle-filters",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Submission notebook."
+        }
+      ],
+      "summary": "No image model: 91 GPU particle-filter trajectories, each run on a different GR reference (typewell, self, XY-nearest neighbour, GR-similar neighbour, self-graft) or with a physical prior, are combined by an attention ensembler that soft-averages candidates per row, a TCN and a GBM. The author rose from public 20th to private 6th by keeping the submission with the better CV.",
+      "key_points": [
+        "Ladder from a one-input PF (CV 8.64, private 8.163) to 91 candidates (CV 5.458, private 5.984)",
+        "Adding self and neighbour GR references: CV 7.50 to 6.98; a physical prior made CV and the leaderboard agree for the first time (CV 6.50, private 6.67)",
+        "The ensembler works as a broad soft average over candidates, not a one-of-N selector; 30 candidates took CV 6.50 to 5.94",
+        "Late gains came from stacking decorrelated candidates: five more decorrelated PFs took CV 5.70 to 5.587",
+        "Retraining on combined features beat blending separately trained models by about 2.6x",
+        "Strict 5-fold OOF with dip fields and calibration rebuilt per fold without the evaluation wells",
+        "GPU port made the PF about 60 to 200 times faster"
+      ],
+      "what_didnt_work": [
+        "A PF-free 2D U-Net, whose leaderboard score collapsed to 9.46",
+        "Global-MAP or Viterbi branch selection, top-k selection, and learned blend weights",
+        "Naive averaging of PF outputs, which collapses to the midpoint",
+        "Well-level constant-shift post-processing: OOF -0.075 became leaderboard +0.184",
+        "Pre-training on synthetic wells, attributed to poor synthetic generation",
+        "Heavy sequence architectures (iTransformer, Mamba-family, deep TCN, BiGRU)",
+        "Tabular-only row regression"
+      ],
+      "stack": ["particle-filter", "gpu-particle-filter", "optuna", "attention-ensembler", "tcn", "gbm", "fixed-lag-smoother", "physical-prior"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r7",
+      "rank": 7,
+      "team": "roglike",
+      "medal": "gold",
+      "score": "6.057",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/7th-place-solution-hmm-unet-agent-is-all-you",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An HMM with numba forward-backward and learned emissions gives a first-pass path, and a second-pass U-Net refiner takes that path as an input channel. The refiner is pretrained on about 6,000 synthetic wells whose conditioning channel carries fabricated errors matched to the measured error distribution, then fine-tuned on real wells. Weak side signals are blended in only where the two refiners disagree. The team picked its final version by public score, and it was the worst of its five candidates on private.",
+      "key_points": [
+        "OOF ladder: HMM alone 5.676, plus learned emissions 5.301, plus refiner 5.209, plus gated hedges 5.2025",
+        "A refiner fine-tuned only on real wells copies its input (3.20 on training wells, 9.34 on held-out wells); pretraining on fabricated mistakes teaches it when to distrust the first pass",
+        "Side signals (HMM core, neighbour field, fuse leg) are mixed in with a gate g = sigma/(sigma+1) from refiner disagreement; the neighbour field blended flat did nothing (r about -0.02)",
+        "Chose v9 by public score: best public (5.518), worst local CV (5.203), last of five on private (6.057); the best-CV version scored about 6.01",
+        "Earlier submissions hit the 9-hour limit and scored nothing; numba HMM decode (25 s to 12 s) and CPU/GPU overlap fixed it",
+        "Every stage is scored through the shippable inference path under GroupKFold(5)"
+      ],
+      "what_didnt_work": [
+        "Fine-tuning the refiner on real wells only",
+        "Blending the neighbour-well field prediction with a flat weight",
+        "Coding agents that borrowed a public bundle with different splits and leaked, gave up early, or made only tiny hyperparameter tweaks"
+      ],
+      "stack": ["hmm", "numba", "learned-emissions", "unet", "refiner", "synthetic-pretraining", "disagreement-gating", "groupkfold", "coding-agents"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r10",
+      "rank": 10,
+      "team": "unknown (solo author; name not captured)",
+      "medal": "gold",
+      "score": "6.269",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/10th-place-solution-a-compass-not-a-map",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A physics engine (structural prior, 16-seed particle filter, HMM over a stratigraphic lattice under several likelihoods) produces candidate curves, ranking U-Nets score stratigraphic position, and a per-well LightGBM selector turns about 49 features into blend weights, followed by a TCN corrector and a second U-Net. The author dropped a neighbour-well stage that had the largest CV gain because the public score got worse; it would have ranked 9th.",
+      "key_points": [
+        "Ladder CV 5.8120 to 5.7189 in steps of 0.006 to 0.034, each smaller than the per-fold CV standard deviation of 0.28",
+        "Neighbour-well stage: CV 5.7544 to 5.5762 but public 5.648 to 5.977, so it was dropped; it scored 6.179 private against the selected 6.269",
+        "The hidden set was more isolated than training (median nearest-well distance 683 ft against 470 ft), so neighbour gains measured in CV answered a question about training geometry",
+        "Used a 0.10 threshold for public differences after another participant measured about 0.03 noise from identical resubmissions",
+        "Candidate retrieval ceiling: the oracle best candidate scored 2.60 while the GR objective picked 7.09",
+        "Rose from public 21st to private 10th"
+      ],
+      "what_didnt_work": [
+        "Six fresh TCN seeds, too similar to add anything",
+        "Detecting bad wells and treating them differently; every treatment was worse",
+        "A 2D CNN over the GR cost volume and a whole-well residual matcher (U-Net plus BiGRU)",
+        "Per-well offset from GR matching and per-well blend weights from observables",
+        "A state space built on absolute rock surface height instead of TVT"
+      ],
+      "stack": ["particle-filter", "hmm", "unet", "lightgbm", "candidate-selector", "tcn", "idw-interpolation", "structural-prior"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r20",
+      "rank": 20,
+      "team": "Yannan Chen",
+      "medal": "gold",
+      "score": "6.500",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/private-20th-public-3rd-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/yannan90/rogii-20th-place-solution",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Code and figures."
+        }
+      ],
+      "summary": "Public 3rd, private 20th. The main model is a 1D registration transformer between lateral GR and typewell with a cross-attention cost volume and RAFT-style iterative refinement, blended per point with a GPU particle filter plus residual models and with GR-free geometric models weighted by distance to the nearest neighbour well. Training mixes real wells with two synthetic loaders backed by a forward GR simulator. The author reports that blends tuned to the public board were the worst on private.",
+      "key_points": [
+        "Public ladder: single registration transformer 5.08, plus geometric path 5.03, plus physics path 4.90",
+        "The best public blend (4.902) had the worst private score of the four candidates (6.914); the best-CV blend (5.398) scored 6.424 and was not selected",
+        "Across its models local CV correlated +0.44 with private and public correlated -0.16; bootstrap sigma of a 50-well score is about 0.9",
+        "RAFT refinement moved pooled OOF 7.55 to 5.94 but hurt 249 of 773 wells",
+        "A weak GR-free geometric model (single CV 11 to 14) gave about -0.4 in the blend; a tree model 0.96 correlated with the PF net gave nothing",
+        "Residual learning on a strong particle-filter base was worth about 1.5 ft for the tree model"
+      ],
+      "what_didnt_work": [
+        "Chasing the public leaderboard when choosing blends",
+        "A visually realistic steep-heel synthetic variant, which made CV worse",
+        "A uniform state grid and separate per-log conv stems",
+        "Feeding known data far from the anchor"
+      ],
+      "stack": ["transformer", "cost-volume", "raft", "gpu-particle-filter", "xgboost", "catboost", "kriging", "forward-gr-simulator", "synthetic-wells"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r22",
+      "rank": 22,
+      "team": "N & A & O & A & A misis",
+      "medal": "gold",
+      "score": "6.543",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/22nd-place-solution-five-engines-and-a-hard-less",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Public 2nd, private 22nd, the last gold slot. Five members each built an engine (an increment-predicting TCN, a signed-distance U-Net, a physical mixture of experts with beam-search decoders, a typewell-editing TCN, and a PF/HMM engine with a kriging prior), stacked by shrink-NNLS over 40 to 50 OOF members. Members were admitted on proven solo leaderboard transfer and several levers were tuned on the test side, and every one of their 50 submissions scored worse on private than on public.",
+      "key_points": [
+        "All 50 submissions were worse on private than public by 1.47 +/- 0.95 ft on average; inside the endgame band public and private were anti-correlated (Spearman -0.48) while the 773-well CV correlated +0.84 with private",
+        "Their best private submission (6.386) was one they had labeled overfit-to-CV on public evidence",
+        "The public 52 wells favored pure GR-matching signals and per-well gates and were not exchangeable with the private 148",
+        "Predicting per-row TVT increments instead of absolute depth: public 9.693 to 8.896",
+        "Particle filter as NN input channels instead of a blend member: 6.997 to 6.719",
+        "Loosening a test-side template gate left CV unchanged at 6.430 and improved public to 6.062",
+        "The team names compose-style synthetic generators, as in ranks 2, 8 and 13, as what it should have built"
+      ],
+      "what_didnt_work": [
+        "Synthetic wells via donor relocation: blend +/-0.00, called their clearest miss",
+        "Ridge residual layer on the stack: positive in CV, about +1.0 on the leaderboard",
+        "Drift-direction correctors trained on OOF predictions: CV -0.25, leaderboard +0.34",
+        "Learned per-well routing over members: CV -0.33, leaderboard +0.33",
+        "Seed enrichment of a strong member",
+        "Expanding the NN features from 14 to 52: CV +0.49"
+      ],
+      "stack": ["tcn", "unet", "sdf", "beam-search", "particle-filter", "hmm", "kriging", "nnls-stacking", "mixture-of-experts"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r34",
+      "rank": 34,
+      "team": "Angus Chang",
+      "medal": "silver",
+      "score": "6.812",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/34th-solution-pure-physics-model",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A blend of four state-space models and nothing learned: a particle filter and three tube-HMMs that track U = TVT + Z with Student-t likelihoods over 63 drift-line branches and three GR references (typewell, self, and a 'super' reference from nearby typewells). Hand-chosen weights give CV 6.0904. The author reports that no stacker, GBDT or network improved on it.",
+      "key_points": [
+        "Tracks U = TVT + Z so the dip rate is smooth",
+        "Typewell GR is calibrated to the lateral's pre-PS GR with a linear map (mean a about 0.802, b about +16.5 API), which shifts 90.8% of wells materially",
+        "Tube constraint: without it the worst well degrades from 24.6 ft to 41.2 ft",
+        "Four hand-weighted members (0.50 PF, 0.25, 0.05, 0.20 HMMs) with standalone CV 6.56 to 7.17 blend to CV 6.0904"
+      ],
+      "what_didnt_work": [
+        "Ridge or any stacker over the members",
+        "Learned regressors (GBDT, NN) and feature engineering",
+        "A tube-free lattice over absolute depth"
+      ],
+      "stack": ["particle-filter", "hmm", "student-t-likelihood", "state-space-model", "forward-backward"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r36",
+      "rank": 36,
+      "team": "Chris Deotte",
+      "medal": "silver",
+      "score": "6.828",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/36th-place-gpt5-6-sol-yolo",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A pipeline written by a coding agent run unattended for about two weeks. A first-pass parent curve from tracking and geometric constraints is corrected by a small 2D residual CNN over a 256x65 evidence grid of shift candidates, a persistent-datum HMM that hard-selects the single most probable global branch, and a final constant GR shift. Full OOF was 5.706 and the single model scored 6.3 public and 6.9 private.",
+      "key_points": [
+        "Final formula: parent + 0.5 x HMM correction + 0.75 x global GR shift x ramp",
+        "Hard commitment to one HMM branch instead of averaging, on the argument that averaging lands between repeated beds",
+        "The final GR shift on genuine GR rows only moved full OOF 5.758806 to 5.706354",
+        "Evidence grid with 18 channels from 3 references (typewell, visible-prefix self-reference, fold-pure canonical reference)",
+        "A median filter that helped the two selection folds was rejected on full five-fold OOF (5.709434 against 5.706354)"
+      ],
+      "what_didnt_work": [
+        "Softly averaging geological sheets, which gave implausible middle layers",
+        "Trusting the network's branch probabilities as calibrated",
+        "A fully autoregressive local tracker, where anchor errors accumulated",
+        "A more complex quadratic correction field"
+      ],
+      "stack": ["2d-cnn", "hmm", "forward-backward", "hard-branch-selection", "coding-agent", "evidence-grid"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r242",
+      "rank": 242,
+      "team": "unknown (author not captured)",
+      "medal": "unknown",
+      "score": "8.370",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/rogii-wellbore-geology-prediction-particle-filte",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A bootstrap particle filter on S = TVT + Z as the baseline, with TabM models that predict the residual true TVT minus PF TVT from about 1,135 hand-built features, split into TVT-increasing and TVT-decreasing experts with a soft router. Rank 242 of 6,125 (top 4.0%, silver zone by Kaggle's 5% rule, not confirmed on the leaderboard), up from public 2,638th. The author picked the two final submissions from public score and local CV and missed an unselected one that scored 7.974.",
+      "key_points": [
+        "PF alone: CV 9.2852, private 9.651; best TabM residual stack: CV 7.8648, private 7.974 (unselected); selected submission 8.370",
+        "The best public submission (7.527) scored 8.430 private",
+        "Feature families (virtual DOI, NCC, beam search, spatial formation surfaces) moved OOF 8.9468 to 8.1657",
+        "5-fold GroupKFold by well with spatial dictionaries that exclude validation wells",
+        "The author states the remaining gap to first place is 2 to 3 RMSE, so solution quality mattered more than submission choice"
+      ],
+      "what_didnt_work": [
+        "CNN, EfficientNet, axial attention and Viterbi over the GR cost volume could not reliably select the correct correspondence",
+        "Learned gates choosing between models per well or per segment",
+        "Trusting a fold-0 gain: a UNet1D/DDPM embedding improved fold 0 and was worse on public and private than the simpler version",
+        "MACD features: fold-0 gain, but 86 of 155 wells got worse",
+        "A patent-derived baseline, OOF 14.3495",
+        "The high-capacity TabM memorized training-well-specific feature patterns"
+      ],
+      "stack": ["particle-filter", "tabm", "residual-learning", "soft-router", "groupkfold", "feature-engineering", "coding-agent"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/r3116",
+      "rank": 3116,
+      "team": "weimean (GitHub author)",
+      "medal": "none",
+      "score": "9.673",
+      "sources": [
+        {
+          "url": "https://raw.githubusercontent.com/weimean/rogii-wellbore-geology/main/README.md",
+          "kind": "github",
+          "access": "fetched",
+          "note": "Case-study README by a participant; includes a comparison with the winners' write-ups."
+        }
+      ],
+      "summary": "An anchor-then-residual stack: a ridge level anchor, a second-order HMM and particle filters as trackers, then LightGBM, CatBoost, an MLP, TabICL and a TCN on GR-match grids and a spatial formation-plane feature, with a U = TVT + Z projection as post-processing. Public 10.42, private 9.673, rank 3116 of 6125, up 828 places. The author twice concluded the stack had reached an honest ceiling and attributed the remaining gap to leaks in public notebooks, then found after the deadline that the gap was a model class never built.",
+      "key_points": [
+        "Tabular gradient-boosted stack saturated near 9 to 10 regardless of features, while the winners' image-alignment models reach CV 4.6 to 5.3",
+        "Largest lever was a spatial formation-plane feature from offset wells, -1.85 public",
+        "Reproduced a top public notebook: its pipeline scored 16 to 80 pooled RMSE on the 773 labeled wells, and the claimed 7.159 came from a bundled precomputed CSV",
+        "A train-only Geology feature looked like a -0.53 CV win and was absent at inference; only the leaderboard caught it",
+        "Seed variance is about 0.05 RMSE, larger than many config effects; four blend-weight changes improved CV and regressed on public",
+        "Declared an honest ceiling at 13.5 and again at 11.0 and was wrong both times"
+      ],
+      "what_didnt_work": [
+        "A transformer that restated the TCN (correlation 0.9997)",
+        "Raw GR as model input, which lost to engineered features",
+        "A particle filter on raw GR, which diverged",
+        "Judging the ceiling from one-feature-at-a-time probes, each worth about 0.01"
+      ],
+      "stack": ["lightgbm", "catboost", "mlp", "tabicl", "tcn", "hmm", "particle-filter", "ridge", "feature-engineering"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "rogii-wellbore-geology-prediction/i1",
+      "title": "Recasting TVT prediction as 2D alignment: a network over a (TVT offset x measured depth) image that outputs a probability field",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1, 2 and 5 rasterized each well into an image whose rows are TVT bins around the last known TVT and whose columns are measured-depth steps, with lateral GR and its mismatch against the typewell among the channels, and trained a 2D U-Net or FPN to output a per-column distribution over TVT (rank 1: cross-entropy on a smoothed map; rank 2: per-anchor move classes; rank 5: SDF plus row classification).",
+      "field_did": "The rank 242 and rank 3116 entries kept the public framing, a particle filter or HMM tracker followed by a tabular model (TabM, LightGBM, CatBoost) that regresses a per-row residual from hand-built GR-match features. The rank 3116 author reports the stack saturating near 9 to 10 whatever features were added, and rank 6 reports tabular-only row regression as a failure.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The information is in the shape of the match ridge across the whole well, not in any row: single GR points carry almost no signal, and the correct ridge must be told apart from parallel ridges made by repeated beds. A 2D network sees all candidate paths at once and can score them jointly, which row-wise features cannot express. The framing alone was not enough: rank 6 reports a PF-free 2D U-Net collapsing to 9.46 on the leaderboard and rank 242 reports CNNs on the GR cost volume failing, so it paid off only together with simulated data and augmentation (see i2).",
+      "impact": "Rank 1 ensemble CV 4.627 and private 5.639, rank 5 last six submissions CV 4.84 to 4.94 and private 5.835 to 5.993, against a tabular residual stack at private 8.370 (rank 242) and 9.673 (rank 3116)",
+      "transfer": "When a sequence must be matched against a reference profile and the evidence is weak per point but structured across the sequence, render the match cost as a 2D image and predict a distribution over offsets per column before adding more row-wise features to a tracker.",
+      "ranks": [1, 2, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/1st-place-solution",
+          "quote": "I formulate the problem as a 2D alignment task and use cross-entropy loss as the main objective.",
+          "note": "Formulation section"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/weimean/rogii-wellbore-geology/main/README.md",
+          "quote": "when a gap refuses to close, suspect a missing model class before you blame a leak.",
+          "note": "Section comparing the author's tabular stack with the winners' write-ups"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/rogii-wellbore-geology-prediction-particle-filte",
+          "quote": "use a physical model for the broad trajectory, then use machine learning only to correct its errors",
+          "note": "Rank 242 design statement"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/6th-place-diverse-gr-representations-91-pfs",
+          "note": "What did not work: PF-free 2D U-Net at 9.46, tabular-only row regression"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["2d alignment", "probability map", "cost volume", "unet", "sequence registration", "geosteering", "row classification", "model class", "tabular ceiling", "well log correlation"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/i2",
+      "title": "A forward GR simulator that generates thousands of wells made image models trainable on 773 real wells",
+      "category": "synthetic_data_generation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 mixed about 620 real wells with 2,048 freshly generated synthetic wells every epoch, built by recombining typewell profiles, trajectory shapes and real residual noise. Rank 5 pretrained for 25 epochs on wells from a latent-geology generator in which the typewell is a smoothed view of the geology. Rank 1 resampled TVT paths by block bootstrap and regenerated the GR along them, and names this Z-shift as one of its two most important augmentations. Rank 7 pretrained its refiner on about 6,000 synthetic wells with fabricated first-pass errors.",
+      "field_did": "Rank 22 tried synthetic wells by relocating donor wells, got +/-0.00 in the blend and calls it its clearest miss, naming the compose-style generators of ranks 2, 8 and 13 as what it should have built. Rank 6 reports that pretraining on synthetic wells did not help and attributes it to poor generation. Ranks 242 and 3116 trained only on the 773 real wells, and rank 242 reports its high-capacity model memorizing well-specific patterns.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 773 wells a 2D network memorizes: rank 7 measured a fold network at 3.20 on its training wells and 9.34 on held-out ones. The geometry of the problem is known (lateral GR is the typewell GR sampled along the TVT path plus heterogeneity and noise), so new paths can be drawn and the GR re-rendered without limit, provided the noise model is faithful. Fidelity was the hard part: rank 5 found that 'typewell plus noise' could not close the gap to real data and had to model the typewell as a smoothed latent column.",
+      "impact": "Rank 5 synthetic-only training: CV 6.250, private 6.342 (about 15th place); fine-tuning on real wells added about 0.5 ft on private. Rank 22 donor-relocation synthetic wells: +/-0.00",
+      "transfer": "When real samples are few but the observation is a known function of a latent path, build a forward simulator, check its fidelity against real data, and train mostly on generated samples; if a naive generator gives nothing, improve the generator's noise model before dropping the idea.",
+      "ranks": [1, 2, 5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/5th-place-solution",
+          "quote": "By training primarily on synthetic data, I aimed to make my CV trustworthy.",
+          "note": "Also the synthetic-only score row and the latent-geology generator section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/1st-place-solution",
+          "quote": "The two most important augmentations are Z-shift and GR transform.",
+          "note": "Augmentation section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/2nd-place-solution-anchorcnn-conditional-probab",
+          "note": "Synthetic data section: 2,048 synthetic wells per epoch from 54 master typewell systems"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/7th-place-solution-hmm-unet-agent-is-all-you",
+          "quote": "learn trust on wells that cannot be memorized.",
+          "note": "Refiner pretraining section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/22nd-place-solution-five-engines-and-a-hard-less",
+          "note": "What did not work: synthetic wells via donor relocation, blend +/-0.00"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["synthetic wells", "forward simulator", "data generation", "augmentation", "pretraining", "small data", "memorization", "simulation fidelity", "block bootstrap"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/i3",
+      "title": "Submissions were chosen by well-grouped CV over 773 wells while the 52-well public board pointed the other way",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 submitted the candidate with the best OOF (5.140) although it had the worst public score in its table (6.146), and it scored 5.802 private. Rank 1 kept XY-neighbour channels that improved CV by 0.3 and hurt public. Rank 3 set its final blend weights and model selection from OOF predictions only, never by fitting to public. Rank 6 trusted CV: of its two submissions the one with better CV and worse public (5.4577 / 5.626) scored 5.984 private against 5.997, and it rose from public 20th.",
+      "field_did": "Rank 22 (public 2nd) admitted stack members on proven solo leaderboard transfer and tuned test-side gates that moved public without moving CV; all 50 of its submissions scored worse on private than on public, though its selected CV-slot submission (public 5.079, private 6.543) beat its best public one (4.901, private 6.898). Rank 20 (public 3rd) did not follow public: it left out its best public blend (4.902), which was the worst of its four on private (6.914), selected two on CV, and scored 6.500, while an unselected blend with better CV and worse public scored 6.424. Rank 7 picked its final version by public score and it came last of five on private. Rank 242 chose its two final submissions from public score and CV and missed one worth 0.4 RMSE. Rank 10 dropped its largest CV gain on public evidence and lost one place.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A score on about 50 wells has a bootstrap sigma of about 0.9 (rank 20), far larger than the differences being compared, and the public wells rewarded pure GR-matching signals that the private 148 wells did not (ranks 6 and 22). Public and private were uncorrelated or anti-correlated across candidate submissions, so each decision made on public evidence was close to a coin flip with a bias in the wrong direction.",
+      "impact": "Rank 20: CV correlated +0.44 with private, public -0.16. Rank 22: CV +0.84 with private, public Spearman -0.48 in the endgame band; public 2nd to private 22nd. Rank 2: best-OOF submission 5.802 private against 5.905 for its hedge",
+      "transfer": "When the public leaderboard covers a few dozen groups and local CV covers ten times more, estimate the public score's bootstrap noise first, treat public only as a check for a constant offset or a pipeline bug, and select final submissions by grouped CV.",
+      "ranks": [1, 2, 3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/22nd-place-solution-five-engines-and-a-hard-less",
+          "quote": "an honest n=773 CV outranks an n=52 public LB",
+          "note": "Private LB lessons section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/private-20th-public-3rd-solution",
+          "quote": "Local CV correlates +0.44 with private LB. Public LB correlates −0.16",
+          "note": "Section 5.2 and the blend table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/1st-place-solution",
+          "quote": "I attribute the discrepancy to inconsistent labels and chose to trust the local CV",
+          "note": "XY-neighbour discussion"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/2nd-place-solution-anchorcnn-conditional-probab",
+          "note": "Results table: sub 076 OOF 5.140, public 6.146, private 5.802"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/7th-place-solution-hmm-unet-agent-is-all-you",
+          "quote": "a rigorously leak-free local CV over 773 wells beats a public score computed on a fraction of that",
+          "note": "Version table: v9 best public, last private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/rogii-wellbore-geology-prediction-particle-filte",
+          "quote": "I chose the wrong two submissions for final evaluation.",
+          "note": "Rank 242"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["trust cv", "shake-up", "public lb overfitting", "tiny public leaderboard", "groupkfold", "submission selection", "anti-correlated lb", "bootstrap noise"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/i4",
+      "title": "Accepting a change only if its gain survives removing the few wells that contribute most, or holds across several split patterns",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 added a leave-largest-contribution-out test to pooled OOF: remove wells in descending order of their absolute squared-error difference until the gain disappears, and reject candidates whose gain vanishes after a few removals. Rank 3 trained its neural and gate models under five GroupKFold split patterns with fold-local preprocessing and OOF inputs for the gate, and averaged the 25 checkpoints of each model family.",
+      "field_did": "Rank 242 says it placed too much confidence in a single-fold improvement and reports a version that improved fold 0 and was worse on both leaderboards, and a feature set with a fold-0 gain where 86 of 155 wells got worse. Rank 3116 reports seed variance of about 0.05 RMSE, larger than any config effect it was testing, and four reverts where CV improved and public regressed. Rank 10 notes that each step of its ladder was smaller than the per-fold CV standard deviation of 0.28.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Under RMSE with a heavy-tailed per-well error, a handful of catastrophic wells dominate the pooled score, so a pooled OOF gain can come entirely from two or three wells that happened to flip to the right bed. A change that needs those wells will not repeat on 148 new ones. Testing robustness to well removal and to the split itself separates systematic gains from luck.",
+      "impact": "Rank 3: five split patterns moved private 5.903 to 5.836 and fold-safe CV 5.3069 to 5.2884. Rank 2: a rejected candidate's OOF gain of 0.28 nearly vanished after removing 8 of 773 wells, while the adopted one kept its gain after removing 52",
+      "transfer": "When the metric is squared error over a few hundred groups with heavy-tailed group errors, report for every candidate how many groups must be removed before its gain disappears, and do not accept gains measured on one fold or one seed.",
+      "ranks": [2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/2nd-place-solution-anchorcnn-conditional-probab",
+          "quote": "The question is whether an improvement on a few wells is systematic or just luck.",
+          "note": "Validation and selection section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/3rd-place-solution",
+          "quote": "Rows from the same well are strongly correlated, so a row-wise split causes severe leakage.",
+          "note": "Validation Strategy section; five-split result in Private-LB Insights"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/rogii-wellbore-geology-prediction-particle-filte",
+          "note": "v15 and v17/v18 results: fold-0 gains that did not hold"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/weimean/rogii-wellbore-geology/main/README.md",
+          "note": "Shake-up and validation section: seed variance about 0.05"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["leave-largest-contribution-out", "robust model selection", "heavy tail", "outlier wells", "multi-split cv", "repeated groupkfold", "seed variance", "fold-safe"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/i5",
+      "title": "Decoding the posterior mean over all candidate paths instead of committing to the single most likely path",
+      "category": "metric_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 computes an exact dynamic-programming expectation over its state grid and reports Viterbi and other mode-tracking decoders as consistently worse. Rank 6's ensembler soft-averages 91 candidate trajectories per row and worked as a broad average, not a one-of-N selector; its global-MAP, Viterbi and top-k variants failed. Rank 3 restricts its combiner to a convex SoftMax mixture of candidates, which beat an unconstrained refiner.",
+      "field_did": "Rank 36 ran forward-backward and then hard-selected the single most probable global HMM branch, arguing that averaging lands between repeated beds. Rank 10 built a per-well selector over candidates and found that its GR objective picked a candidate at 7.09 where the oracle best was 2.60. Rank 242 tried Viterbi over the GR cost volume and learned gates between models, and neither could reliably choose the correct path.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The posterior over paths is multimodal and the evidence is too weak to identify the right mode reliably, as rank 10's oracle gap and rank 2's overfit reranker both show. The metric is RMSE, for which the posterior mean is the optimal point estimate: a wrong hard choice costs the full squared distance between beds, while the mean costs a fraction of it on every ambiguous well. Hedging loses on wells where the mode is right and wins by more on wells where it is wrong.",
+      "impact": "Rank 3: SoftMax gate CV 5.2797 against 5.4023 for an unconstrained refiner. Rank 2 and rank 6 report the hard-selection variants as worse without numbers",
+      "transfer": "When the metric is squared error and the model's posterior has several plausible modes that cannot be separated reliably, output the expectation over modes (exact DP or a soft average of candidates) and test any hard selector against that baseline before adopting it.",
+      "ranks": [2, 3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/2nd-place-solution-anchorcnn-conditional-probab",
+          "quote": "Rather than forcing the ambiguity to resolve prematurely, this approach keeps it alive",
+          "note": "Decoding section, equations 5 and 6"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/6th-place-diverse-gr-representations-91-pfs",
+          "quote": "not to force a choice, but to average probabilistically and hedge.",
+          "note": "Ensembler design finding"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/3rd-place-solution",
+          "quote": "Constraining the model to select among plausible candidates generalized better",
+          "note": "SoftMax Gating section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/36th-place-gpt5-6-sol-yolo",
+          "quote": "Hard branch commitment avoids landing halfway between repeated beds.",
+          "note": "Rank 36 made the opposite choice"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/10th-place-solution-a-compass-not-a-map",
+          "note": "Oracle best candidate 2.60 against 7.09 picked by the GR objective"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["posterior mean", "expectation decoding", "viterbi", "map vs mean", "multimodal posterior", "soft averaging", "hedging", "rmse optimal", "candidate selection", "dynamic programming"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/i6",
+      "title": "Matching the lateral GR against several references (sibling laterals, the well's own known prefix, neighbours) instead of the typewell alone",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 3's HMM takes GR references from sibling laterals weighted by spatial distance and a self-reference built from the known prefix, and calls reference design its most important HMM decision. Rank 6 ran its particle filters on five GR representations (typewell, self, XY-nearest neighbour, GR-similar neighbour, self-graft). Rank 5 corrects each typewell with the median residual profile of the laterals that share it. Rank 1 calibrates the typewell GR to the visible section.",
+      "field_did": "The public particle-filter baseline and the starting point of rank 6's own ladder matched the lateral GR to the well's assigned typewell only. Lower entries read did add references, a linear calibration and a self and 'super' reference at rank 34 and three references in rank 36's evidence grid, so by silver level this was partly known; what the top added was references from sibling laterals of the same typewell system and many trackers run on different references.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The typewell is a vertical log drilled elsewhere and smoothed along TVT, so it differs from what the lateral actually logs by an affine offset and by thin-bed detail (rank 5; rank 34 measures a mean gain of 0.802 and offset of 16.5 API). A match against a biased reference follows the wrong bed with confidence. Laterals drilled through the same formation nearby, and the well's own logged prefix, are closer to the truth, and trackers run on different references fail on different wells.",
+      "impact": "Rank 3: spatially weighted sibling HMM private 5.817 to 5.691. Rank 6: adding self and neighbour GR references CV 7.50 to 6.98, private 7.404 to 7.112",
+      "transfer": "When predictions depend on matching a signal to a supplied reference template, test how faithful the template is on the labeled prefix, calibrate it, and build alternative references from sibling samples in the same group and from the sample's own labeled part.",
+      "ranks": [1, 3, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/3rd-place-solution",
+          "quote": "reference quality and diversity dominated Private generalization",
+          "note": "Private-LB Insights section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/6th-place-diverse-gr-representations-91-pfs",
+          "note": "Score ladder: one-input PF, then selfGR and nbrGR"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/5th-place-solution",
+          "quote": "composing the horizontal GR as \"type well plus noise\" can never close the gap to real data.",
+          "note": "Typewell correction and latent-geology sections"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/34th-solution-pure-physics-model",
+          "note": "Rank 34 calibration and three reference types"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["typewell", "reference gr", "sibling laterals", "self reference", "calibration", "gamma ray", "template mismatch", "neighbour wells", "typewell correction"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/i7",
+      "title": "Physics trackers used as input channels and as a pool of decorrelated candidates under a learned combiner, not as the final predictor",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 feeds particle-filter heatmaps to its U-Net as channels. Rank 3 gates over HMM, PF and three networks and keeps a weak SDF matcher (CV 9.54) and a Local-DTW HMM for their different errors. Rank 6 stacks 91 PF trajectories and reports that only candidates wrong in a different direction helped. Rank 7 passes the HMM path to a U-Net refiner. Rank 22 found the PF worth more as NN input channels than as a blend member.",
+      "field_did": "Rank 34 blended four state-space models with hand-set weights and reports that no ridge, stacker, GBDT or network improved on them, ending at 6.812. Rank 242 used one PF as a base and a single tabular model family on its residual. Rank 3116 added a transformer that restated its TCN at correlation 0.9997, and rank 10 found six TCN seeds too similar to help. The public starting point that rank 10 credits was a particle-filter ensemble, trackers with no learned combiner; that notebook was not read.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A tracker is right on most wells and catastrophically wrong on a few, and different trackers and networks are wrong on different wells. A learned combiner with access to per-row uncertainty and disagreement can down-weight a tracker where it is lost, which fixed weights cannot do. The gain depends on decorrelation, not on member strength: rank 20's weak GR-free model added about 0.4 to its blend while a strong model 0.96 correlated with an existing member added nothing.",
+      "impact": "Rank 1: PF channels CV 7.7 to 6.7 early on. Rank 6: one-input PF private 8.163 to 5.984 with 91 candidates. Rank 7: HMM alone 5.676 to 5.2025 OOF. Rank 22: PF as channels 6.997 to 6.719. Rank 34 pure-physics blend: private 6.812",
+      "transfer": "When a classical model-based estimator exists for the task, keep it but feed its output, spread and several differently configured variants to a learned model as inputs, and measure each new member's error correlation with the pool before spending compute on it.",
+      "ranks": [1, 3, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/6th-place-diverse-gr-representations-91-pfs",
+          "quote": "only candidates whose way of being wrong points in a different direction help, even if individually weak.",
+          "note": "Late-gain discussion and score ladder"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/3rd-place-solution",
+          "quote": "the physics pipeline provided the foundation for Private generalization",
+          "note": "Component table and Private-LB Insights"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/34th-solution-pure-physics-model",
+          "quote": "Very unlucky that ridge or any stacker is not working here",
+          "note": "Rank 34 blend section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/private-20th-public-3rd-solution",
+          "quote": "decorrelation > single-model strength.",
+          "note": "Section 5.1"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/1st-place-solution",
+          "note": "Particle filter section: PF features CV 7.7 to 6.7"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["particle filter", "hmm", "physics-informed", "stacking", "decorrelation", "candidate pool", "gating", "hybrid model", "state-space model", "error diversity"]
+    },
+    {
+      "id": "rogii-wellbore-geology-prediction/i8",
+      "title": "Neighbour-well spatial signals were kept but gated by neighbourhood quality, where others applied them flat or dropped them",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 added XY-neighbour TVT predictions as channels, used a separate ensemble weight set for the roughly 10% of wells without reliable neighbours, and replaced neighbour predictions at inference when neighbourhood statistics exceeded the 95th percentile of the training distribution. Rank 7 mixed the neighbour field in only where its two refiners disagreed, after finding that a flat blend did nothing.",
+      "field_did": "Rank 10 dropped its neighbour-well stage entirely after public got worse (5.648 to 5.977) although it was its largest CV gain; the dropped version scored 6.179 private against the selected 6.269. Rank 3116 relied on an ungated spatial formation-plane feature as its largest lever and notes that grouped CV misjudges spatial features. Rank 20 weighted its geometric models by distance to the nearest neighbour well and still kept them at 0.02 to 0.10.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Formation surfaces are locally planar, so nearby wells predict TVT well, but only when neighbours are close and consistent. The hidden wells were more isolated than the training wells (rank 10: median nearest-well distance 683 ft against 470 ft), so a neighbour signal validated on training geometry is over-trusted on test unless it is conditioned on how good the neighbourhood is. Gating keeps the gain on well-surrounded wells and removes the damage on isolated ones.",
+      "impact": "Rank 1: XY channels about -0.3 CV, and its XY models scored 5.778 to 5.937 private. Rank 10: dropped neighbour stage 6.179 private against 6.269 selected (9th against 10th)",
+      "transfer": "When a feature depends on how close a test sample is to training samples, compare that closeness between train and test, and route samples outside the training range to a model that does not use the feature instead of choosing between using it everywhere and nowhere.",
+      "ranks": [1, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/1st-place-solution",
+          "quote": "Adding XY-neighbor information consistently improved local CV but hurt the public leaderboard",
+          "note": "XY-neighbour section and ensemble table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/10th-place-solution-a-compass-not-a-map",
+          "quote": "Cross validation was not wrong. It was answering a question about the training geometry",
+          "note": "Neighbour-well stage discussion"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rogii-wellbore-geology-prediction/writeups/7th-place-solution-hmm-unet-agent-is-all-you",
+          "quote": "a signal that is useless on average can be useful exactly where your ensemble admits it is lost.",
+          "note": "Gated hedges section"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/weimean/rogii-wellbore-geology/main/README.md",
+          "note": "Public lever gains table: spatial formation-plane -1.85"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["neighbour wells", "spatial features", "kriging", "covariate shift", "out-of-distribution gating", "fallback model", "spatial leakage", "nearest neighbour distance"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "Write-ups for ranks 4, 8, 9, 11, 13, 14 and the other ranks between 17 and 38 were not read, so claims about ranks 8 and 13 building synthetic generators rest on rank 22's account. The leaderboard rows for ranks 1, 2, 5 and 10 were missing from the proxy output, so their team names are author handles or unknown, the rank 1 and rank 2 scores come from their write-ups, and the rank 5 selected score is not established. The medal for rank 242 is inferred from the team count, not read from the leaderboard, and silver and bronze cutoff scores were not read. No public notebook was fetched; the baseline description comes from how the write-ups and one participant's README describe public code, and the claim that a public notebook's score came from a precomputed CSV is that participant's alone. Each page was read through a small-model extraction, so quotes are as that extraction returned them. Insight i5 has a counter-view at rank 36 and i8 mixes a gold-zone contrast (rank 10) with a low-rank one."
+  }
+}

@@ -1,0 +1,741 @@
+{
+  "schema_version": 1,
+  "slug": "commonlitreadabilityprize",
+  "title": "CommonLit Readability Prize",
+  "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize",
+  "year": 2021,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["regression"],
+  "traits": [
+    "small_data",
+    "noisy_labels",
+    "tiny_public_lb",
+    "cv_lb_mismatch",
+    "train_test_shift",
+    "code_competition",
+    "inference_time_limit",
+    "external_data_allowed",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Root Mean Squared Error (RMSE)",
+  "n_teams": 3633,
+  "summary": "Predict a continuous readability score for English text excerpts for grade 3 to 12 classrooms. There are only about 2,800 to 3,000 training excerpts, and the target is a Bradley-Terry score fitted from a limited number of pairwise comparisons, so it is noisy and comes with a standard error per excerpt. Fine-tuning large transformers on so little data was unstable, the public leaderboard held only about 600 excerpts, and inference had to finish in a 3-hour notebook.",
+  "baseline": "The common approach came from public notebooks by rhtsingh, maunish and andretugan: fine-tune RoBERTa-base or RoBERTa-large with an attention head, sometimes after MLM pre-training on the competition text, sometimes with an SVR or Ridge on the embeddings, and average the folds. A bronze team (rank 207) stacked models from exactly these notebooks and sat in the silver zone on public before falling to bronze. The leaderboard scores of the public notebooks themselves were not read this session.",
+  "what_separated_top": "No single trick separated the gold zone. Top teams either brought in the right external text and pseudo-labeled it (ranks 1, 3, 6, with ranks 3 and 6 guarding against leakage across folds), or built very wide ensembles across many architecture families and weighted them on out-of-fold predictions, with negative weights or a second-stage model (ranks 2, 4, 5, 6). Both groups first made training and validation stable on 2,800 samples (no dropout, seed averaging, many folds), whereas silver and bronze teams mostly combined RoBERTa and DeBERTa variants from public notebooks, dropped external-data pre-training when the first attempt failed, or stopped trusting CV.",
+  "leaderboard_note": "The leaderboard page returned no rows through the reader proxy, so scores come from write-ups: rank 2 scored 0.446 private (public 0.444), ranks 3 and 4 0.447, ranks 5, 6 and 9 0.448. A third-party recap puts the end of the gold zone at rank 17. The gold and bronze cutoff scores were not read. The private leaderboard uses about 70% of the test set and rank 6 puts the public part at about 600 excerpts. Reported movement: rank 48 was public 25th, rank 47 was public 55th, rank 207 fell from the public silver zone to bronze, and ranks 3 and 6 each held an unselected 0.446 submission.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Fetched twice through the reader proxy. Both times it returned only the table header and the statement that private uses about 70% of the test data; no rows, no team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Only confirmed that this is a code competition. Metric, team count and dates were not in the extract; the team count 3,633 comes from the queue index and the rank 207 README."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "List of write-up URLs by rank."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/solo-gold-please-kaerururu-private-48th-public-25t",
+      "kind": "kaggle_writeup",
+      "access": "fetched",
+      "note": "Rank 48 (public 25th). The proxy returned only the title and the comments, not the body, so no solution entry was written for it."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/nguyen-duc-minh-private-13th-solution-pseudo-label",
+      "kind": "kaggle_writeup",
+      "access": "search_summary",
+      "note": "Rank 13: pseudo-labeling with roberta-large, xlnet-large, electra-large and deberta-large; ensemble at public 0.450."
+    },
+    {
+      "url": "https://www.kaggle.com/andretugan/commonlit-two-models",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public notebook that rank 1 used as a pseudo-labeler; ranks 3, 6 and 9 credit the same author's notebooks."
+    },
+    {
+      "url": "https://www.kaggle.com/abhishek/step-1-create-folds",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public fold-creation notebook (stratified on a binned target) used by ranks 2 and 4."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "commonlitreadabilityprize/r1",
+      "rank": 1,
+      "team": "Mathis Lucka",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/mathis-lucka-1st-place-solution-external-data-teac",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/257844."
+        },
+        {
+          "url": "https://github.com/mathislucka/kaggle_clrp_1st_place_solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A first-time competitor who put the effort into external data instead of model tuning. He cut simplewiki, Wikipedia, BookCorpus and scraped text into excerpt-sized snippets, kept the 5 snippets most similar to each training excerpt, pseudo-labeled them, trained each model on the pseudo-labeled data first and then fine-tuned on the original data. Ridge regression on out-of-fold predictions combined the models.",
+      "key_points": [
+        "External corpus (simplewiki, Wikipedia, BookCorpus, a public URL scrape) cut into snippets of about the training excerpt length",
+        "Retrieval with paraphrase-MiniLM-L6-v2 sentence embeddings: the 5 most cosine-similar snippets per training excerpt",
+        "Pseudo labels first from a RoBERTa-base, later from the models of a strong public notebook and a RoBERTa-base and -large ensemble; the author says the better labeler greatly improved CV and LB",
+        "Snippets were filtered using the standard error so the pseudo-labeled set kept roughly the training distribution",
+        "Two-step training: 1 to 4 epochs on pseudo-labeled data at learning rate 7e-6 to 1e-5, best checkpoint kept, then fine-tuning on the original training data",
+        "6-fold CV; models albert-xxlarge, deberta-large, roberta-large, electra-large, roberta-base; ridge ensembles trained on re-split out-of-fold predictions, blended with a bootstrapped model and one albert-xxlarge trained on all data (public 0.459)",
+        "A 'bonus' sentence-embedding model trained on pairwise difficulty distances, used as a nearest-neighbour feature model: 0.456 public and 0.463 private alone"
+      ],
+      "what_didnt_work": [
+        "Several rounds of noisy-student self-training: CV kept improving while LB got worse, which the author attributes to overfitting the evaluation folds by evaluating so often",
+        "Noise injection in that multi-round setup (backtranslation, MASK-token word replacement, student dropout); no separate result given"
+      ],
+      "stack": ["albert-xxlarge", "deberta-large", "roberta-large", "electra-large", "roberta-base", "sentence-transformers", "pseudo-labeling", "external-data", "ridge-stacking", "retrieval"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r2",
+      "rank": 2,
+      "team": "takoi",
+      "medal": "gold",
+      "score": "0.446",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/rist-takoi-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/258328."
+        },
+        {
+          "url": "https://github.com/TakoiHirokazu/kaggle_commonLit_readability_prize",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "No external data. A weighted ensemble of 19 models from 17 different pretrained backbones, with weights initialised by Nelder-Mead on out-of-fold predictions, negative weights allowed, then adjusted by hand toward the public leaderboard, followed by range-wise multipliers on the predictions. One submission was the best on public and one the best on CV.",
+      "key_points": [
+        "19 models across roberta-base and -large, muppet-roberta-large, bart-large, electra-large and -base, funnel-large and -large-base, deberta-large, deberta-v2-xlarge and -xxlarge, mpnet-base, gpt2-medium, albert-v2-xxlarge, bert-base-uncased, t5-large, distilbart-cnn-12-6",
+        "Negative ensemble weights (electra-base -0.170, bert-base-uncased -0.140, t5-large -0.110) gave about 0.003 on public and 0.004 on private",
+        "Post-processing by prediction range (for example x1.07 for predictions of 0.3 or more, x1.2 between 0 and 0.3, x0.974 between -0.7 and 0) gave 0.001 to 0.002, justified by a slight difference in target distribution between train and test",
+        "Dropout set to 0 for all but two models; CLS and mean pooling heads; MLM pre-training for one roberta-base only",
+        "Best-public submission: CV 0.4503, public 0.444, private 0.446; best-CV submission: CV 0.4449, public 0.447, private 0.447",
+        "Single deberta-large scored 0.463 private, better than deberta-v2-xxlarge at 0.466",
+        "About 1,500 USD of GPU cost on A100 and V100"
+      ],
+      "what_didnt_work": [
+        "The author lists nothing as not working; a commenter reports that a similar post-processing did not work for them"
+      ],
+      "stack": ["roberta-large", "deberta-large", "deberta-v2-xxlarge", "electra-large", "funnel-transformer", "bart-large", "t5-large", "gpt2-medium", "albert-xxlarge-v2", "nelder-mead", "negative-weights", "post-processing"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r3",
+      "rank": 3,
+      "team": "hxcc",
+      "medal": "gold",
+      "score": "0.447",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/hxcc-3rd-place-solution-0-447-private-3-models-sim",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/258095."
+        },
+        {
+          "url": "https://github.com/Danielhuxc/CLRP-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A simple average of three models (RoBERTa-large and DeBERTa-large) trained with fold-specific pseudo labels on a simple-Wikipedia dump, the Children's Book Test and the OneStopEnglish corpus. The author built up a careful fine-tuning recipe step by step and selected by the public leaderboard.",
+      "key_points": [
+        "Fold-specific pseudo-labeling of external text, following the Google QUEST first place: labels from two 0.453 public models, then from the average of two 0.448 models",
+        "Pseudo-label stage at low learning rate for 3 epochs with per-epoch decay factors 1, 0.5, 0.25 and no warmup; the third model mixed relabeled training data into the extra data at weight 0.5",
+        "Recipe gains on public: attention head and layer-wise learning rate decay 0.462, weighted layer average plus multisample dropout plus separate head learning rate 0.459, three-stage schedule 0.454, early stop at the start of epoch 3 0.453",
+        "Pseudo-label cycles moved a RoBERTa model 0.453 to 0.450 to 0.448 on public while its private score stayed near 0.461",
+        "DeBERTa-large alone 0.448 public and 0.449 private; RoBERTa-large plus DeBERTa-large 0.442 and 0.448; final three-model blend 0.442 and 0.447",
+        "The author attributes the target noise to each text being compared with only about 1% of the dataset"
+      ],
+      "what_didnt_work": [
+        "Labeling external data with models from all folds: leak, unrealistically low CV, no leaderboard gain",
+        "Mixing training data into the extra data at weight 0.8 or 1 was worse than 0.5",
+        "Early stopping and the pseudo-label cycles improved public but not private for the RoBERTa models",
+        "A model with 0.446 private was not selected because it did not improve the public score"
+      ],
+      "stack": ["roberta-large", "deberta-large", "pseudo-labeling", "external-data", "attention-head", "layerwise-lr-decay", "multisample-dropout", "simple-average"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r4",
+      "rank": 4,
+      "team": "datasaurus",
+      "medal": "gold",
+      "score": "0.447",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/datasaurus-4th-place-solution-0-447",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/258148."
+        },
+        {
+          "url": "https://github.com/Anjum48/commonlitreadabilityprize",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo gold with no external data. Every experiment was judged on 5-fold CV averaged over 5 seeds, about 38 models from more than 15 backbones were kept after pruning the worst until the 3-hour limit was met, and the ensemble was a RidgeCV fitted with leave-one-out on out-of-fold predictions.",
+      "key_points": [
+        "Each experiment is 5 folds times 5 seeds (25 runs); the gap between CV and public was about 0.01 with good correlation",
+        "About 38 models in 3 hours, pruned by repeatedly removing the worst model, which worked better than greedily adding models",
+        "Ensembling with RidgeCV (leave-one-out), BayesianRidge in a leave-one-out loop, and the Netflix (BigChaos) RMSE-weighted method; RidgeCV scored 0.447 and Netflix 0.446, and the author chose RidgeCV out of concern about leakage in the Netflix method",
+        "Best single model deberta-large at CV 0.4738 (5-seed average)",
+        "Attention block on the last hidden state after LayerNorm, MSE loss, AdamW with weight decay 1.0, 6 epochs with SWA after epoch 3, validation every 5 steps, no dropout",
+        "Two textstat features (flesch_reading_ease, smog_index) concatenated before the regression head: a tiny but repeatable CV gain"
+      ],
+      "what_didnt_work": [
+        "Concatenating other models' predictions as inputs late in the competition did not beat the ensemble methods",
+        "Greedy forward addition of models was worse than iterative removal"
+      ],
+      "stack": ["deberta-large", "roberta-large", "funnel-transformer", "electra-large", "bart-large", "xlm-roberta-large", "ridgecv", "bayesian-ridge", "swa", "seed-averaging", "textstat"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r5",
+      "rank": 5,
+      "team": "Ruby",
+      "medal": "gold",
+      "score": "0.448",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ruby-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/259729."
+        }
+      ],
+      "summary": "Seven large and base models trained on the competition data only, validated with 5-fold CV without shuffling because the training file is ordered by source. Dropout was kept on at inference and predictions were averaged over seeds; ridge regression on out-of-fold predictions was averaged with a LightGBM that also saw hand-made readability features.",
+      "key_points": [
+        "K-fold without shuffle: the training set is ordered and the test set is believed to hold more modern texts, so contiguous folds test generalisation across sources; unshuffled CV was about 0.01 worse than shuffled in early experiments",
+        "The same split for every model, with ensemble performance measured on out-of-fold predictions and models selected by CV",
+        "Dropout kept active at inference by calling .train(), with predictions averaged over several seeds",
+        "Ridge ensemble CV 0.4553, public 0.451, private 0.449; averaged with LightGBM on manual features CV 0.4532, public 0.454, private 0.448",
+        "Single models between CV 0.4749 and 0.4839 and public 0.465 to 0.475 (RoBERTa-large, RoBERTa-base, DeBERTa-large, RoBERTa-large-MNLI, Funnel-large, ELECTRA-large)",
+        "Layer-wise exponential learning rates, re-initialised top layers, mean pooling, AdamW, 5 epochs, cosine schedule"
+      ],
+      "what_didnt_work": [
+        "In-domain MLM pre-training (ITPT) hurt both CV and LB and was kept only for diversity",
+        "Manual readability features did not help the linear blend, only the LightGBM",
+        "Zero dropout at inference was weaker than active dropout for these models"
+      ],
+      "stack": ["roberta-large", "deberta-large", "funnel-large", "electra-large", "ridge-stacking", "lightgbm", "mc-dropout", "unshuffled-kfold", "layerwise-lr"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r6",
+      "rank": 6,
+      "team": "ofnt",
+      "medal": "gold",
+      "score": "0.448",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ofnt-6th-place-solution-gaussian-process-regressio",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The /c/ URL returned the competition landing page; /competitions/.../discussion/258554 returned the write-up."
+        },
+        {
+          "url": "https://github.com/xfffrank/Kaggle-CommonLit-Readability-6th-Place-Solution",
+          "kind": "github",
+          "access": "search_summary"
+        }
+      ],
+      "summary": "Nine large transformers with attention heads, several already fine-tuned on SQuAD, MNLI or TriviaQA, whose 1024-dimensional head embeddings are concatenated and fed to a Gaussian process regression instead of averaging the predictions. The team also pseudo-labeled text scraped from the url_legal pages but dropped those models because of the public leaderboard.",
+      "key_points": [
+        "Gaussian process regression (RBF kernel, 1,000 steps of stochastic variational inference in Pyro) on the concatenated 9 x 1024 embeddings: called the most important step; every single model gained 0.002 to 0.01",
+        "Example: pseudo-labeled deberta-large went from public 0.465 and private 0.459 to public 0.457 and private 0.453 with GPR; final GPR submission public 0.448, private 0.448",
+        "Removing dropout inside the transformer made validation loss much steadier and improved CV by a large margin",
+        "Dropping the 131 training samples with target below -3 or above 1 improved CV a lot",
+        "Pseudo data scraped from the url_legal pages (CC BY and CC BY-SA only), labeled by an ensemble at public 0.450; per fold, only pseudo samples that share ids with that fold's training data were added, to avoid leakage",
+        "The best unselected submission, 6 pseudo-label models, scored public 0.452 and private 0.446",
+        "Recipe: 5 epochs, batch 8, AdamW with SWA, 6% warmup, learning rate 2e-5, last 3 layers re-initialised, evaluation every 10 steps; models chosen by individual public score (0.475 or better) and diversity"
+      ],
+      "what_didnt_work": [
+        "Pseudo-labeled models were left out of the final selection because their public score was poor, although they were better on private; the team writes that it should have trusted CV more",
+        "Other heads (CLS, mean pooling, pooler, concatenation of the last 4, 8 or 12 layers, mean-max pooling) were worse than the attention head",
+        "Mixout and multi-sample dropout stabilised training but gave poor individual leaderboard scores",
+        "Post-processing of extreme targets: a pattern was found but no model could detect the extreme samples"
+      ],
+      "stack": ["gaussian-process-regression", "pyro", "roberta-large-squad2", "deberta-large-mnli", "bart-large-squad", "electra-large-squad2", "longformer-large", "xlnet-large", "swa", "pseudo-labeling", "attention-head"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r9",
+      "rank": 9,
+      "team": "pondefrogisland",
+      "medal": "gold",
+      "score": "0.448",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/pondefrogisland-9th-place-solution-ensemble-of-fou",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The /c/ URL returned only navigation; /competitions/.../discussion/259982 returned the write-up."
+        }
+      ],
+      "summary": "A small ensemble of RoBERTa-large and DeBERTa-large models with no external data, pseudo labels or post-processing. The two levers were a reformulated target, binary cross-entropy on sigmoid(target - median), and many more folds (15 and 25) so that each model sees more of the tiny training set.",
+      "key_points": [
+        "BCEWithLogitsLoss on Sigmoid(target - Median(target)), with the median added back at prediction: reported as a significant gain on CV and LB, idea taken from the Google QUEST competition",
+        "Raising K from 5 to 15 improved public and private by 0.002; 15 to 25 gave a slight further gain",
+        "Plain K-fold: stratifying on the binned target or on the standard error did not improve the CV to LB correlation",
+        "Weights: RoBERTa-large 25-fold 0.4, DeBERTa-large 25-fold 0.25 (public 0.458), DeBERTa-large 15-fold 0.25, DeBERTa-large 5-fold 0.1 (public 0.460)",
+        "Two submissions: best public (public 0.450, private 0.451) and best CV (public 0.451, private 0.448)"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling, data augmentation, post-processing and SWA",
+        "deberta-xlarge, ernie-2.0-large, xlnet-base, albert-base, distilbert, xlm-roberta-base",
+        "Stratified K-fold by target or by standard error"
+      ],
+      "stack": ["roberta-large", "deberta-large", "bce-on-sigmoid-target", "25-fold-cv", "weighted-average"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r25",
+      "rank": 25,
+      "team": "upura's team (4 members)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://upura.hatenablog.com/entry/2021/08/08/182756",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Japanese recap by a member of the rank 25 team, with one-paragraph summaries of ranks 1 to 6, 9 and 12 to 16."
+        }
+      ],
+      "summary": "Two-stage stacking: about 18 language models including RoBERTa-large were trained and their predictions, together with dimension-reduced Sentence Transformers document vectors, were stacked by two kinds of linear regression. The recap does not describe external data or pseudo labels for this team and gives no scores.",
+      "key_points": [
+        "About 18 first-stage language models plus reduced Sentence Transformers vectors, stacked by two linear regressions",
+        "The author tried the rank 2 range-wise multiplier post-processing on this team's model and the score got worse",
+        "The author's reading of the top solutions: ensembles of several large models, and many reports that removing dropout helped",
+        "The gold zone ended at rank 17"
+      ],
+      "what_didnt_work": [
+        "The constant-multiplier post-processing of rank 2 made this team's score worse"
+      ],
+      "stack": ["roberta-large", "sentence-transformers", "linear-stacking"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r37",
+      "rank": 37,
+      "team": "cm (t0m's part)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/cm-public-private-37th-solution-team-cm-t0m-part",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/260939. Covers one member's single model; the team ensemble is not described."
+        }
+      ],
+      "summary": "One member's roberta-large model built around the origin of the target: a binary pre-training task on randomly sampled pairs of training excerpts (which one is easier), then transfer to regression with a loss weighted by the standard error. After the team merged it made many models with pseudo labels on external data.",
+      "key_points": [
+        "Binary pair pre-training with shared weights on random excerpt pairs raised CV and LB by 0.002 to 0.01",
+        "MSE weighted per sample by the scaled standard error: (MSE * (1 - errors)).mean(), errors scaled to 0 to 0.5",
+        "Mixout at p=0.4 with dropout 0 in the BERT layers improved CV and LB",
+        "A regression head on every hidden layer combined by a learnable weighted sum; random token insertion at p=0.05",
+        "Single model CV 0.4723, LB 0.460"
+      ],
+      "what_didnt_work": [
+        "Pair sampling by a threshold on the target difference; random sampling was best"
+      ],
+      "stack": ["roberta-large", "pairwise-pretraining", "mixout", "standard-error-weighted-loss", "pseudo-labeling"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r40",
+      "rank": 40,
+      "team": "southies",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/southies-40th-place-solution-how-we-improved-our-r",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/258363."
+        }
+      ],
+      "summary": "A two-person team that was at about 1100th three days before the end. They spent most of the competition making training stable, trained on the full data instead of folds, judged models by the stability of the validation curve rather than by CV score, and in the last three days revived ranking-loss pre-training on external Wikipedia and Simple Wikipedia excerpts.",
+      "key_points": [
+        "Differential learning rates made training extremely stable; switching from RMSE to MSE loss gave a good boost",
+        "Pre-training on Wikipedia and Simple Wikipedia excerpts with a ranking loss, inspired by the Bradley-Terry pairwise comparisons, worked only after training was stable and drove the climb from about 1100th to 40th in the final three days",
+        "An attention head that masks pad tokens; the team says most public notebooks let the attention head see pad tokens",
+        "Full-data training; models were never chosen because their CV score was high, and CV to LB correlation is described as not great",
+        "Members ran independent experiments to keep ensemble members uncorrelated"
+      ],
+      "what_didnt_work": [
+        "The first pre-training experiments gave poor results and the idea was dropped until the last days",
+        "Frequent evaluation during training was avoided",
+        "Almost no submissions were left for the leaderboard in the final days"
+      ],
+      "stack": ["roberta", "differential-learning-rate", "ranking-loss-pretraining", "wikipedia", "masked-attention-head", "full-data-training"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r47",
+      "rank": 47,
+      "team": "3 of a kind",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/3-of-a-kind-private-47th-public-55th-stable-local-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/258594."
+        }
+      ],
+      "summary": "Nineteen models on four backbones (RoBERTa-base, RoBERTa-large, LUKE-large, DeBERTa-large) with two head designs taken from public kernels, stacked with Ridge, linear SVR and ElasticNet on out-of-fold predictions plus readability features, with forward feature selection. Stacking moved the team from 190th to 55th on public in the last days; the final rank was 47.",
+      "key_points": [
+        "Stacking with forward selection over model predictions and readability features, blended across Ridge, linear SVR and ElasticNet, beat hand-set weights",
+        "Stratified 5-fold CV on 25 target bins with out-of-fold predictions for every model; the local CV always followed the leaderboard",
+        "Single-model out-of-fold RMSE between 0.470 and 0.507, best 0.47007 for a DeBERTa-large",
+        "Readability measures fed into the final dense layers helped a bit; part of the target was replaced by a draw from the standard error after the first epoch",
+        "Some examples were excluded from training to get more diverse models"
+      ],
+      "what_didnt_work": [
+        "Pre-training did not improve results and was dropped; the authors suspect they needed a larger and better-selected dataset"
+      ],
+      "stack": ["roberta-large", "deberta-large", "luke-large", "ridge-stacking", "linear-svr", "elasticnet", "forward-selection", "readability-features"]
+    },
+    {
+      "id": "commonlitreadabilityprize/r207",
+      "rank": 207,
+      "team": "nishipy & cpptake",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://github.com/cpptake/CommonLit",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README only: rank, the shake-down, and the list of public notebooks the solution builds on. The pipeline is shown as an image that was not read."
+        },
+        {
+          "url": "https://www.kaggle.com/takeshikobayashi/bronze-medal-solution-roberta-stacking-ensemble",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://cpptake.com/archives/855",
+          "kind": "blog",
+          "access": "not_accessed",
+          "note": "Japanese recap by the same team; the server returned HTTP 403."
+        }
+      ],
+      "summary": "A first NLP competition for both members. The solution is a stacking ensemble of RoBERTa models built on the popular public notebooks (rhtsingh's RoBERTa and ITPT notebooks, andretugan's pre-trained RoBERTa, maunish's RoBERTa plus SVM, a T5-large plus SVM notebook). It sat in the silver zone on the public leaderboard and fell to bronze on private.",
+      "key_points": [
+        "Stacking of RoBERTa-family models derived from public notebooks",
+        "Silver zone on public, bronze on private: rank 207 of 3,633",
+        "The README names six public notebooks as its references and no external data"
+      ],
+      "what_didnt_work": [
+        "The public leaderboard position did not hold on private; the README calls the shake-down frustrating and gives no cause"
+      ],
+      "stack": ["roberta", "svm", "stacking", "public-notebook-blend"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "commonlitreadabilityprize/i1",
+      "title": "Pseudo-labeling external text chosen to resemble the training excerpts, then training on it before fine-tuning on the 2,800 real samples",
+      "category": "pseudo_labeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 cut Wikipedia, simplewiki and BookCorpus into excerpt-sized snippets, kept the 5 snippets nearest to each training excerpt by sentence embedding, pseudo-labeled them (first with a single RoBERTa-base, later with stronger ensembles), filtered them with the standard error to keep the training distribution, trained each model on them first and then fine-tuned on the real data. Rank 3 pseudo-labeled simple Wikipedia, the Children's Book Test and OneStopEnglish; rank 6 scraped the url_legal pages, and its pseudo-label models were its best on private. A third-party recap lists pseudo labels or external pre-training for ranks 12, 13, 14 and 16 as well.",
+      "field_did": "Rank 47 (silver) tried pre-training, saw no gain and dropped it, suspecting it needed a larger and better-selected dataset. Rank 40 (silver) dropped external pre-training after poor first results and revived it only in the last three days. Rank 25 (silver) and rank 207 (bronze) describe stacking of models trained on the competition data only. This is not a clean split: ranks 2, 4, 5 and 9 reached gold without external data, and rank 9 lists pseudo labeling as not working.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With about 2,800 noisy labels, a large transformer is limited by data, not capacity. Labels from an ensemble are smoother than the Bradley-Terry targets, and tens of thousands of in-distribution snippets let each model learn the ensemble's function before it meets the noisy real labels. Selecting the snippets by similarity to the training excerpts keeps the pseudo-labeled set on the test distribution, which is the part the silver teams say they did not get right.",
+      "impact": "Rank 6: the unselected submission of 6 pseudo-label models scored 0.446 private against 0.448 for the selected one. Rank 3: public 0.453 to 0.450 to 0.448 over two pseudo-label cycles for a RoBERTa model, with private flat near 0.461. Rank 1 reports good CV and LB improvements from a better labeler but gives no numbers.",
+      "transfer": "When the labeled set is a few thousand samples and unlabeled text of the same kind is freely available, retrieve the unlabeled passages closest to the training samples, pseudo-label them with your best ensemble, pre-train on them at a low learning rate and fine-tune on the real labels. If a first attempt fails, check data selection and labeler quality before dropping the idea.",
+      "ranks": [1, 3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/mathis-lucka-1st-place-solution-external-data-teac",
+          "quote": "I decided to make smart use of external data instead.",
+          "note": "Sections on external data selection, pseudo-labeling and training"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ofnt-6th-place-solution-gaussian-process-regressio",
+          "note": "Pseudo labeling section: best submission of 6 PL models public 0.452, private 0.446"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/3-of-a-kind-private-47th-public-55th-stable-local-",
+          "note": "Rank 47 reports that pre-training did not improve results and was dropped"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/southies-40th-place-solution-how-we-improved-our-r",
+          "quote": "Our initial experiments with pretraining did not give us good results so we dropped it.",
+          "note": "Rank 40"
+        },
+        {
+          "url": "https://upura.hatenablog.com/entry/2021/08/08/182756",
+          "note": "Recap of ranks 12, 13, 14 and 16"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo labeling", "external data", "self-training", "sentence-bert retrieval", "wikipedia", "small data", "semi-supervised", "data selection"]
+    },
+    {
+      "id": "commonlitreadabilityprize/i2",
+      "title": "Pseudo labels were handled per fold (fold-specific labels or id matching) to keep validation information out of training",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 labeled the external data separately for each fold with that fold's models, following the Google QUEST first place. Rank 6 added to each fold only the scraped pseudo samples that share ids with that fold's training data. Rank 1 does not describe per-fold labeling, but reports a related failure: several pseudo-label rounds kept raising CV while the leaderboard got worse, which the author puts down to overfitting the evaluation folds.",
+      "field_did": "The configuration without the idea is labeling the external data with models from all folds and reusing those labels in every fold; rank 3 tried exactly this and got an unrealistically low CV with no leaderboard gain. No source read this session shows how lower-ranked teams generated their pseudo labels, so how common the leaky version was in the field is not established.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A labeler that was trained on a validation excerpt passes information about it into the pseudo labels of similar external snippets, and here the external snippets were chosen to be similar to the training excerpts or even scraped from the same pages. CV then improves for free and can no longer rank models or ensemble weights, which is fatal when the public leaderboard has only about 600 samples.",
+      "impact": null,
+      "transfer": "Whenever pseudo labels feed a model that is evaluated by cross-validation, produce the labels per fold from models that never saw that fold's validation data, and treat a CV gain that the leaderboard does not follow as a leak until shown otherwise.",
+      "ranks": [3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/hxcc-3rd-place-solution-0-447-private-3-models-sim",
+          "quote": "Using all folds to label lead to unrealistic low cv (due to leak) and no improvement to LB",
+          "note": "Pseudo-labeling section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/mathis-lucka-1st-place-solution-external-data-teac",
+          "quote": "while multiple rounds of pseudo-labeling continuously improved my CV, my LB score got worse.",
+          "note": "What did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ofnt-6th-place-solution-gaussian-process-regressio",
+          "note": "Pseudo labeling section: per-fold id matching to avoid leakage"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo label leak", "fold-wise pseudo labeling", "oof", "cv inflation", "google quest", "noisy student"]
+    },
+    {
+      "id": "commonlitreadabilityprize/i3",
+      "title": "The widest gold ensembles spanned 17 pretrained backbones and used negative weights or worst-first pruning, not variants of a few backbones",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 2 combined 19 models from 17 backbones, including individually weaker ones (gpt2-medium, t5-large, bert-base-uncased), with weights computed by Nelder-Mead and then tuned toward the leaderboard, some of them negative. Rank 4 pruned to about 38 models on 17 backbones by repeatedly removing the worst, and fitted RidgeCV with leave-one-out. Rank 6 chose 9 models, several already fine-tuned on SQuAD, MNLI or TriviaQA, by individual public score and by correlation for diversity. Ranks 1 and 5 also used ridge ensembles, but over far fewer models.",
+      "field_did": "The silver teams read also stacked many models with linear regressors, so stacking itself was not the gap. Rank 47 stacked 19 models but on four backbones (RoBERTa-base, RoBERTa-large, LUKE-large, DeBERTa-large) with two head designs from public kernels; rank 207 (bronze) stacked RoBERTa models derived from public notebooks. Neither reports negative weights or weak-but-different architectures.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Single models all stalled near 0.46 to 0.47 because the label noise sets a floor, so the remaining gain had to come from errors that cancel. Different architectures and pre-training objectives disagree more than different seeds or heads of one backbone, and a negative weight lets a weak model subtract an error it shares with the strong ones.",
+      "impact": "Rank 2: negative weights about 0.003 on public and 0.004 on private; its single deberta-large scored 0.463 private and the 19-model ensemble 0.446. Rank 47: best single out-of-fold RMSE 0.470.",
+      "transfer": "When every strong single model plateaus at the same score on a small noisy regression task, spend compute on more architecture families rather than more seeds, keep out-of-fold predictions for all of them, and fit unconstrained or ridge weights on those predictions; let weights go negative and prune by removing the worst model first.",
+      "ranks": [2, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/rist-takoi-2nd-place-solution",
+          "quote": "I've included negative values for weights as well as positive ones.",
+          "note": "Ensemble section and the model table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/datasaurus-4th-place-solution-0-447",
+          "quote": "I found that this worked better than greedily adding models",
+          "note": "Ensembling section: iterative removal to about 38 models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ofnt-6th-place-solution-gaussian-process-regressio",
+          "quote": "the 9 models were selected in terms of their individual LB scores and correlations for diversity",
+          "note": "Rank 6 model selection"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/3-of-a-kind-private-47th-public-55th-stable-local-",
+          "note": "Rank 47 model table: 19 models on four backbones"
+        },
+        {
+          "url": "https://github.com/cpptake/CommonLit",
+          "note": "Rank 207 README: RoBERTa stacking built on public notebooks"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["ensemble diversity", "negative weights", "nelder-mead", "ridge stacking", "oof", "backward elimination", "model pruning", "architecture diversity"]
+    },
+    {
+      "id": "commonlitreadabilityprize/i4",
+      "title": "Cross-validation was made trustworthy by averaging seeds and sharing one split, instead of being abandoned as too noisy",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 4 scored every experiment as the average of 5 seeds on 5 folds (25 runs) and saw a steady gap of about 0.01 to the public leaderboard with good correlation. Rank 5 used the same split for every model, evaluated the ensemble on out-of-fold predictions and selected models by CV. Rank 9 compared plain and stratified folds for CV to LB correlation before choosing. Rank 6 concluded afterwards that it should have trusted its CV.",
+      "field_did": "Rank 40 (silver) trained on the full data without folds, describes the CV to LB correlation as not great, and says it never chose a model because its CV score was high; it judged models by how stable the validation curve looked. Rank 3 (gold, a counter-example inside the top) also says it stopped looking at CV and selected on the public leaderboard, and left a 0.446 private model unselected.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 2,800 samples and unstable fine-tuning, one 5-fold run has seed noise as large as the differences between ideas, so a single-seed CV looks uncorrelated with the leaderboard. Averaging seeds removes that noise and turns CV into a usable signal for model choice and for stacking weights, which the top ensembles depended on.",
+      "impact": null,
+      "transfer": "When a single CV run on a small dataset disagrees with the leaderboard, first measure the seed-to-seed spread of CV. If the spread is of the size of the gains you are chasing, average 3 to 5 seeds per experiment and keep one fixed split for all models before concluding that CV cannot be trusted.",
+      "ranks": [4, 5, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/datasaurus-4th-place-solution-0-447",
+          "quote": "On average I was seeing about 0.01 gap between CV & public LB, but the correlation was good.",
+          "note": "Validation section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ruby-5th-place-solution",
+          "quote": "I use same CV split across all models and ensemble performance is evaluated on oof predictions.",
+          "note": "CV section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/southies-40th-place-solution-how-we-improved-our-r",
+          "quote": "We never chose a model because the CV score was high.",
+          "note": "Rank 40"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/hxcc-3rd-place-solution-0-447-private-3-models-sim",
+          "quote": "I turned my eyes away from cv long ago",
+          "note": "Rank 3, counter-example"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["seed averaging", "multi-seed cv", "trust cv", "cv lb correlation", "small data", "fine-tuning instability", "oof"]
+    },
+    {
+      "id": "commonlitreadabilityprize/i5",
+      "title": "Where teams held a best-CV and a best-public submission, the best-CV one won on private; hedging with one of each protected rank 2 and rank 9",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 2 and rank 9 each submitted one ensemble chosen by public score and one chosen by CV. Rank 9's best-CV submission scored 0.448 private against 0.451 for its best-public one. Rank 5 selected by CV and accepted a blend that was worse on public (0.454 against 0.451) and better on private (0.448 against 0.449).",
+      "field_did": "The configuration without the idea is choosing both submissions by the public leaderboard. Rank 6 left out its pseudo-label models because their public score was poor, although that submission scored 0.446 private against 0.448 for the one it chose, and rank 3 left a 0.446 private model unselected for the same reason. Rank 207 (bronze) reports falling from the public silver zone to bronze but does not say how it chose its submissions, so the field's selection rule is not established. Rank 2 is a counter-example: its public-tuned submission (0.446) beat its best-CV one (0.447).",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The public leaderboard held about 600 excerpts, roughly 30% of the test set, and the gold zone was separated by about 0.001 to 0.002 RMSE. At that size the public ranking of two close submissions is mostly sampling noise, while out-of-fold CV on 2,800 samples has several times more data behind it.",
+      "impact": "Rank 9: best CV 0.448 private against best public 0.451. Rank 6: 0.446 private unselected against 0.448 selected. Rank 2: best public 0.446 against best CV 0.447.",
+      "transfer": "When the public leaderboard is smaller than your validation set and the scores you are choosing between differ by less than the public sampling noise, spend one final submission on the best CV ensemble and at most one on the best public one, and do not drop a model family because of the public score alone.",
+      "ranks": [2, 5, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/pondefrogisland-9th-place-solution-ensemble-of-fou",
+          "note": "Final submissions table: best public 0.450/0.451, best CV 0.451/0.448"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ofnt-6th-place-solution-gaussian-process-regressio",
+          "quote": "we should've trusted the cv more",
+          "note": "Pseudo labeling section; the public test set is about 600 samples"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/rist-takoi-2nd-place-solution",
+          "note": "Table of the two final submissions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ruby-5th-place-solution",
+          "note": "Ensemble scores: ridge 0.451/0.449, ridge plus LightGBM 0.454/0.448"
+        },
+        {
+          "url": "https://github.com/cpptake/CommonLit",
+          "quote": "This kernel was in the silver medal range in the public LB, but in the private LB, the shake down happened",
+          "note": "Rank 207 README"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["submission selection", "trust cv", "public lb overfitting", "shake-up", "hedging", "small public leaderboard"]
+    },
+    {
+      "id": "commonlitreadabilityprize/i6",
+      "title": "Fine-tuning was stabilised first (no transformer dropout, layer-wise learning rates, evaluation every few steps, SWA) and every other idea was tested only on top of that",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 6 removed dropout inside the transformer, re-initialised the last 3 layers, used SWA and evaluated every 10 steps. Rank 4 used no dropout, SWA after epoch 3 and validation every 5 steps. Rank 2 set dropout to 0 for all but two models. Rank 3 built its recipe in measured steps: layer-wise learning rate decay, separate head learning rate, three-stage schedule. The no-dropout idea came from a public notebook by andretugan and spread from there. Rank 5 is an exception: it kept dropout and left it active at inference with seed averaging.",
+      "field_did": "Rank 40 (silver) describes its own state for most of the competition: training was unstable, external pre-training gave poor results on that unstable setup and was dropped, and the team sat near 1100th three days before the end. Only after differential learning rates made training stable did the same pre-training idea work and lift it to 40th.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Dropout adds noise to a regression output whose scale matters, and large transformers fine-tuned on under 3,000 samples swing widely between steps. On an unstable setup a good idea and a bad seed are indistinguishable, so teams that had not stabilised training rejected ideas (pre-training, pseudo labels) that the top teams found valuable.",
+      "impact": "Rank 3 on public: 0.462 with attention head and layer-wise decay, 0.459 with layer averaging, multisample dropout and head learning rate, 0.454 with the three-stage schedule. Rank 6: CV improved by a large margin without dropout, no number given. Rank 40: about 1100th to 40th in three days.",
+      "transfer": "When fine-tuning a large transformer for regression on a few thousand samples, set transformer dropout to 0, use layer-wise learning rates, evaluate every few steps and keep the best checkpoint, and confirm that repeated runs agree before judging any other idea. Re-test ideas that failed before the setup was stable.",
+      "ranks": [2, 3, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ofnt-6th-place-solution-gaussian-process-regressio",
+          "quote": "the val loss became much more steady",
+          "note": "Dropout removal section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/southies-40th-place-solution-how-we-improved-our-r",
+          "quote": "we invested all our effort in preparing a very stable experimental set-up.",
+          "note": "Rank 40"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/hxcc-3rd-place-solution-0-447-private-3-models-sim",
+          "note": "Step-by-step public scores of the recipe"
+        },
+        {
+          "url": "https://upura.hatenablog.com/entry/2021/08/08/182756",
+          "note": "Recap: many top teams reported that removing dropout helped"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["dropout removal", "no dropout regression", "fine-tuning stability", "layerwise lr decay", "differential learning rate", "swa", "frequent evaluation", "reinit layers"]
+    },
+    {
+      "id": "commonlitreadabilityprize/i7",
+      "title": "Gaussian process regression on concatenated head embeddings of nine transformers replaced averaging of their predictions",
+      "category": "ensembling_stacking",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 6 took the 1024-dimensional attention-head embedding from each of 9 fine-tuned models, concatenated them, and trained a Gaussian process regression with an RBF kernel by stochastic variational inference, using it both to correct single models and as the final ensemble.",
+      "field_did": "The configuration without the idea is the transformer's own linear head, averaged across models; rank 6 reports each single model before and after GPR. Other teams fitted SVR or Ridge on embeddings in public notebooks, and the third-party recap lists GPR only for rank 6, so no source read shows the field using it.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The linear head of a model fine-tuned on 2,800 noisy targets is overconfident. A Gaussian process over the embeddings acts as a smooth nonparametric regressor with an explicit noise term, which suits a target that carries a known standard error, and it can combine several models' representations instead of only their scalar outputs.",
+      "impact": "Every single transformer gained 0.002 to 0.01. Pseudo-labeled deberta-large: public 0.465 to 0.457, private 0.459 to 0.453. Final GPR submission public 0.448, private 0.448.",
+      "transfer": "On a small regression task with noisy targets, extract the pooled embeddings of the fine-tuned models out of fold and fit a kernel regressor with a noise term (Gaussian process, SVR, kernel ridge) on the concatenation; compare it against the linear heads before averaging predictions.",
+      "ranks": [6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ofnt-6th-place-solution-gaussian-process-regressio",
+          "quote": "We use GPR to correct overconfident transformer predictions.",
+          "note": "GPR section with before and after scores"
+        },
+        {
+          "url": "https://upura.hatenablog.com/entry/2021/08/08/182756",
+          "note": "Recap lists the second-stage Gaussian process only for rank 6"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["gaussian process", "gpr", "embedding stacking", "second-stage model", "svr on embeddings", "pyro", "noisy regression"]
+    },
+    {
+      "id": "commonlitreadabilityprize/i8",
+      "title": "Unshuffled K-fold on a training file ordered by source, to validate on unseen sources instead of on a stratified random split",
+      "category": "validation_strategy",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 5 noticed that the training set is not shuffled and that the test set is believed to contain more modern texts, and split into contiguous folds without shuffling, so each validation fold comes from sources the model did not train on. It kept that split for every model and for the ensemble weights.",
+      "field_did": "The standard split was the public fold-creation notebook that stratifies a shuffled K-fold on the binned target; ranks 2 and 4 (gold) and rank 47 (silver) used it or the same construction, so this is a difference from the common practice, not from lower ranks only. Rank 9 found that stratifying did not improve the CV to LB correlation.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "Excerpts from the same book or site share style and difficulty. A shuffled split puts neighbours of a validation excerpt into training, so CV rewards memorising sources, while the test set is drawn from other sources. Contiguous folds give a pessimistic but better-aligned estimate. The author did not verify the effect systematically, so the size of the benefit is unknown.",
+      "impact": "Unshuffled CV was about 0.01 worse (higher RMSE) than shuffled CV in the author's early experiments. No leaderboard effect was measured.",
+      "transfer": "When the training file is ordered by source, author or time and the test set comes from other sources, check whether shuffled and contiguous (or grouped) folds give different CV. If they do, validate on the contiguous or grouped split and fit ensemble weights on it.",
+      "ranks": [5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/ruby-5th-place-solution",
+          "quote": "I use k fold without shuffle since I note that the training set is not shuffled",
+          "note": "CV section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/pondefrogisland-9th-place-solution-ensemble-of-fou",
+          "quote": "stratified k fold using binned target did not seem to improve cv-lb correlation much",
+          "note": "CV section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlitreadabilityprize/writeups/datasaurus-4th-place-solution-0-447",
+          "note": "Uses the public binned stratified folds"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["unshuffled kfold", "group kfold", "source shift", "ordered training data", "stratified kfold", "domain shift"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "The leaderboard page returned no rows through the reader proxy on two attempts and the overview extract held no numbers, so ranks, medals and scores come from write-up titles and bodies, medals are derived from the rank and the team count of 3,633 (gold to rank 17, silver to rank 181, bronze to rank 363), and the gold and bronze cutoff scores are unknown. Team names are taken from the write-up URL slugs. The rank 1 final score was not stated in its write-up. The rank 48 write-up returned only its title and comments. The rank 207 contrast rests on a short README; its blog recap returned HTTP 403 and its notebook was not read. Write-ups for ranks 12 to 24 and 28 were not read directly; ranks 12 to 16 are known only through a third-party recap. The public notebooks were not opened, so the baseline description rests on what the write-ups say about them and their leaderboard scores are missing. The discussion list was not fetched. 22 fetch or search calls were used, above the budget of the brief, because three write-up fetches came back without a body and had to be retried."
+  }
+}

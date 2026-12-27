@@ -1,0 +1,649 @@
+{
+  "schema_version": 1,
+  "slug": "m5-forecasting-accuracy",
+  "title": "M5 Forecasting - Accuracy",
+  "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy",
+  "year": 2020,
+  "kind": "featured",
+  "domains": ["time_series", "tabular"],
+  "task_types": ["forecasting", "regression"],
+  "traits": [
+    "temporal_split",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "custom_metric",
+    "group_structure",
+    "two_stage",
+    "relational_tables",
+    "large_data"
+  ],
+  "metric": "M5 Weighted (Rowwise) Root Mean Squared Scaled Error (WRMSSE)",
+  "n_teams": 5558,
+  "summary": "Forecast 28 days of daily unit sales for 30,490 Walmart item-store series in three US states, from about 1,941 days of sales history, a calendar with events and SNAP days, and weekly prices. The metric, WRMSSE, averages a scaled error over 12 aggregation levels of the item-store-department-category-state hierarchy, weighted by dollar sales, so the level of the summed forecast counts as much as item-level accuracy. Sales are intermittent, validation scores swing from one 28-day window to the next, the public leaderboard was a single 28-day window, and only one final submission was scored.",
+  "baseline": "Konstantin Yakovlev's public kernels (m5-simple-fe, m5-lags-features, m5-custom-features, 'M5 three shades of dark: darker magic') were the common starting point: LightGBM with a Tweedie objective, one model per store, with price, calendar, lag and rolling features. Every LightGBM write-up read from rank 1 to rank 28 credits them. On top of that, a forum thread from 29 March showed that multiplying all predictions by about 1.04 improved the public score, and many teams kept such a 'magic multiplier'. The organisers' paper reports that only 415 of 5,507 teams (7.5%) selected a final submission better than the best statistical benchmark (ES_bu, bottom-up exponential smoothing), which sits in the bronze zone; where an unmodified public kernel finished on private was not established.",
+  "what_separated_top": "The gold teams read started from the same public LightGBM and Tweedie kernels as the field and differed in how they chose what to submit: they judged configurations by the mean and the spread of WRMSSE over three to fourteen past 28-day windows, kept the feature set small, and averaged structurally different variants. They either refused the multiplier tuned on the public leaderboard or replaced it with a level adjustment taken from an independent signal (N-BEATS forecasts of the top levels at rank 2, store-department ratios from recent held-out data at rank 5). Much of the field tuned to the single public window, whose best level correction pointed the opposite way from the private window, with one final submission and no way to hedge.",
+  "leaderboard_note": "Private WRMSSE: rank 1 0.52043, rank 2 0.52816, rank 4 0.53583, rank 5 0.53604, rank 21 (last gold) 0.55724, rank 22 (first silver) 0.55757, rank 49 0.57594. A participant's blog places 0.62408 at rank 190 and 0.66695 at rank 385; the bronze cutoff score was not read. Shake-up was large: the public window favoured a multiplier above 1 (about 1.04) and the private window one below 1 (0.955 per a participant's hindsight test), rank 5 says his public score 'was far from winning', and the paper counts 672 teams whose best submission beat the ES_bu benchmark against 415 whose selected submission did.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The reader proxy returned ranks 1 to 49 without rank 3 and without a team total."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Write-up links for ranks 1, 2, 3, 4, 5, 7, 14, 16, 21, 24, 25, 28, 36, 54; source of the team count 5,558."
+    },
+    {
+      "url": "https://statmodeling.stat.columbia.edu/wp-content/uploads/2021/10/M5_accuracy_competition.pdf",
+      "kind": "paper",
+      "access": "fetched",
+      "note": "Makridakis, Spiliotis and Assimakopoulos, 'The M5 Accuracy competition: Results, findings and conclusions' (preprint), read through the reader proxy up to character 100,000 of 133,733. Counts 5,507 teams and 7,092 participants."
+    },
+    {
+      "url": "https://github.com/btrotta/kaggle-m5",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "Top 4% repository: one LightGBM model per horizon day, plain RMSE, no multiplier."
+    },
+    {
+      "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/163183",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Rank 54 write-up; the proxy returned only the page header."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "m5-forecasting-accuracy/r1",
+      "rank": 1,
+      "team": "YeonJun IN_STU",
+      "medal": "gold",
+      "score": "0.52043",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/yeonjun-in-stu-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An equal-weight average of LightGBM models with a Tweedie objective, built from Yakovlev's public kernel. Models were trained per store, per store-category and per store-department, each in a recursive and a non-recursive variant, and the final models were picked by the mean and the standard deviation of the score over three past 28-day windows and the public window. No post-processing and no multiplier.",
+      "key_points": [
+        "Three time-based folds that mimic the test horizon (d1830-1857, d1858-1885, d1886-1913) plus the public window d1914-1941; selection used the mean and the std over all four, with emphasis on the std",
+        "Recursive models scored better overall and best on public, non-recursive scored best on cv3, so both were averaged for robustness",
+        "Three pooling levels (10 store, 30 store-category and 70 store-department models) in both variants; the organisers' paper counts 220 models, six averaged per series",
+        "No added feature was kept, because each one raised the std of the CV scores",
+        "No early stopping; final models used learning_rate 0.015 with 3000 trees, half the rate and twice the trees of the kernel's 0.03 and 1500",
+        "No post-processing and no magic multiplier"
+      ],
+      "what_didnt_work": [
+        "Additional engineered features: they increased the std across CV folds",
+        "A single recursive or a single non-recursive baseline: each varied strongly across the folds and the public score"
+      ],
+      "stack": ["lightgbm", "tweedie", "recursive-forecasting", "direct-forecasting", "per-store-models", "per-store-dept-models", "time-based-cv", "equal-weight-averaging"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r2",
+      "rank": 2,
+      "team": "Matthias",
+      "medal": "gold",
+      "score": "0.52816",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/matthias-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Two streams aligned at the top of the hierarchy. Per-store LightGBM models on price, calendar and SNAP features only, with no sales lags, were trained with a custom asymmetric loss at 15 different multiplier settings so that they over- or undershoot by different amounts. N-BEATS forecast aggregation levels 1 to 5, and the bottom-level model whose aggregated forecast agreed with N-BEATS was chosen and averaged with its two neighbours on each side.",
+      "key_points": [
+        "The level of the bottom-up forecast was set by agreement with an independent top-level N-BEATS forecast, not by a multiplier guessed from the leaderboard",
+        "15 bottom-level models, each with a different multiplier inside the asymmetric loss; the one where the mean error against N-BEATS flipped sign was selected and averaged with 2 above and 2 below (5 models)",
+        "No historic sales features at the bottom level: no rollings, no lags, no last-buy; features came from the public kernel m5-simple-fe",
+        "LightGBM per store with learning rate 0.2 and 3600 iterations",
+        "Sanity bar: a last-28-days weekday average scores about 0.75, and a model had to beat that clearly"
+      ],
+      "what_didnt_work": [
+        "DeepAR and other early ideas",
+        "Reconciliation with R's hts package including MinT, run overnight on a 128 GB instance for over 30k bottom-level series",
+        "OLS and WLS reconciliation"
+      ],
+      "stack": ["lightgbm", "n-beats", "asymmetric-loss", "top-down-alignment", "per-store-models", "hierarchical-forecasting"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r3",
+      "rank": 3,
+      "team": "mf",
+      "medal": "gold",
+      "score": "0.536 (organisers' paper, Table 3; the leaderboard extract omitted this row)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/164374",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The team name comes from the organisers' paper; the write-up page does not state it."
+        }
+      ],
+      "summary": "The only neural solution in the top five: a modified DeepAR built on LSTMs with a Tweedie loss, trained to roll its own predictions forward over 28 days so that training matches recursive inference. The final forecast averages 43 checkpoints chosen by mean WRMSSE over 14 past 28-day windows.",
+      "key_points": [
+        "Training loss is computed over a 28-day rolled-out prediction, where standard DeepAR trains on one step ahead",
+        "Model selection by WRMSSE averaged over 14 past windows (1914, 1886, 1858, ... 1550), because a single window fluctuates too much",
+        "The window 1914-1942 was judged unreliable for validation because many items start selling from zero there",
+        "8 models trained for 300 epochs with Adam and cosine annealing on 64 random 28-day slices per batch; the top 3 checkpoints of each between epochs 200 and 300 were kept",
+        "Final average of 24 models with dropout and 19 without",
+        "Trained on all periods including the validation period; the authors decided overfitting was not the main risk and put the effort into checkpoint selection"
+      ],
+      "what_didnt_work": [
+        "CNN, Transformer and other architectures: none clearly beat DeepAR",
+        "Classification loss (cross-entropy)",
+        "WRMSSE used directly as the training loss",
+        "Forecast reconciliation at levels other than 12"
+      ],
+      "stack": ["deepar", "lstm", "tweedie", "recursive-forecasting", "checkpoint-ensemble", "multi-window-validation", "pytorch"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r4",
+      "rank": 4,
+      "team": "monsaraida",
+      "medal": "gold",
+      "score": "0.53583",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/monsaraida-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single-method, non-recursive LightGBM solution with a Tweedie objective: 40 models, one per store and per week of the horizon, each using only lags that are known at forecast time. The author ruled out post-processing, multipliers, custom losses, recursive features and blending on principle, to keep the solution usable in practice.",
+      "key_points": [
+        "One model per store (10) and per horizon week (4): the week-1 model uses lags 7, 8, 9 and up, the week-4 model lags 28, 29, 30 and up, so no prediction feeds another",
+        "Five holdout windows (d1578-1605, d1830-1857, d1858-1885, d1886-1913, d1914-1941), each trained on all earlier data; the metric is the mean WRMSSE over them",
+        "No early stopping, no multiplier, no post-processing, no custom loss, no stacking or blending",
+        "Only general lag, rolling, price and calendar features",
+        "Final training on d1-1941; about 15 hours per holdout set on 8 cores and 32 GB"
+      ],
+      "what_didnt_work": [
+        "A day-by-day design with 280 models: too slow for little accuracy gain",
+        "Recursive features were avoided because they accumulate error",
+        "Validation scores varied strongly over time, so the author judged a fully reliable validation hard to build"
+      ],
+      "stack": ["lightgbm", "tweedie", "direct-forecasting", "per-store-models", "per-horizon-models", "holdout-validation"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r5",
+      "rank": 5,
+      "team": "Alan Lahoud",
+      "medal": "gold",
+      "score": "0.53604",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/alan-lahoud-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Recursive LightGBM models with a Poisson objective, one per department (7), with event-proximity and relative-price features. In place of the global multiplier from the forums, the author applied a correction factor per store and department, computed as the ratio of true to predicted sales on a held-out recent week.",
+      "key_points": [
+        "A correction factor for each store-department pair from the last validation week (about 0.92 for FOODS_1 in CA_1); the organisers' paper describes it as matching the store-department mean of the previous 28 days",
+        "A global multiplier of about 1.03 'really improved the result', but the author was not confident in it",
+        "A factor per item was rejected as too much overfitting",
+        "The absolute price was removed and replaced by percentage differences against previous weeks' prices",
+        "One column per event holding its proximity, capped at 30 days, plus a summed column",
+        "Per-department training saved memory and allowed more history; lag_7 and rolling features are filled recursively at inference",
+        "The public score was far from winning and the private score stayed close to it"
+      ],
+      "what_didnt_work": ["Per-item correction factors, judged too granular to trust"],
+      "stack": ["lightgbm", "poisson", "recursive-forecasting", "per-dept-models", "group-level-calibration", "event-proximity-features"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r7",
+      "rank": 7,
+      "team": "RandomLearner",
+      "medal": "gold",
+      "score": "0.54643",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/randomlearner-7th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "One LightGBM model per store with a pruned feature set, tuned with hyperopt on a fast validation loop that used three stores and three past 28-day windows. The author names a reliable and fast cross-validation as the main lesson and dropped several ideas whose gain looked marginal.",
+      "key_points": [
+        "Validation on three windows (d1550-1577, d1858-1885, d1886-1913), each trained on all earlier data, run on stores CA_1, TX_2 and WI_3 only to keep it fast",
+        "Features were pruned to keep the model simple: recursive 7- and 14-day lagged rolling means, 28-day lagged rolling means, and no rolling standard deviations",
+        "Hyperopt over 40 parameter sets in about 24 hours",
+        "The author observed that a perfect forecast of total daily sales would improve the score greatly"
+      ],
+      "what_didnt_work": [
+        "Predicting total daily sales and scaling item predictions to match: marginal gain, dropped",
+        "Weighting data points",
+        "Predicting dollars spent per item in place of units",
+        "Removing out-of-stock periods from training"
+      ],
+      "stack": ["lightgbm", "per-store-models", "hyperopt", "recursive-forecasting", "time-based-cv", "feature-pruning"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r14",
+      "rank": 14,
+      "team": "Tsuru",
+      "medal": "gold",
+      "score": "0.55156",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/tsuru-14th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "70 LightGBM models with a Tweedie objective, one per store-department pair, trained on data from 2014 onward with sample weights equal to each series' dollar sales over the last 28 days. For each pair, CV on the last three 28-day windows decided between a day-by-day lag variant and a recursive one.",
+      "key_points": [
+        "Sample weight is the cumulative dollar sales of the last 28 days, which mirrors the weights of WRMSSE",
+        "Per store-department pair, the lag design (day-by-day or recursive) with the lower CV was used",
+        "Rolling target encoding of ids crossed with weekday, events or month over the last 3 months, 1 year or 2 years, built without leakage",
+        "The price of the same item in store CA_3 as a feature that explains zero-sales periods",
+        "Validation on the last 3 x 28 days, with a second scheme of the last 2 x 28 days plus the same period one year earlier",
+        "No early stopping: the number of rounds was fixed from CV; some features were removed by permutation importance",
+        "Training data from 2014-01-01 only, because earlier trends differ"
+      ],
+      "what_didnt_work": ["A custom objective did not improve CV", "The RMSSE scale was not used in the weights"],
+      "stack": ["lightgbm", "tweedie", "per-store-dept-models", "sample-weighting", "target-encoding", "permutation-importance", "time-based-cv"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r24",
+      "rank": 24,
+      "team": "Dan Hargreaves",
+      "medal": "silver",
+      "score": "0.55778",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/dan-hargreaves-a-few-thoughts-24th-place",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A combination of LightGBM, trained with a custom objective, and a simple LSTM, tuned against a local implementation of WRMSSE with cross-validation and feature selection. The author used no multiplier, scored poorly on the public leaderboard and gained from the shake-up.",
+      "key_points": [
+        "The biggest benefit came from getting a local WRMSSE working and tuning against it",
+        "Feature selection over a large set of engineered features is named as the second main benefit",
+        "No multipliers; CV became consistent by the end and was close to the private score",
+        "The model ranked poorly on the public leaderboard against some public scores"
+      ],
+      "what_didnt_work": ["Many approaches did not give the expected result in evaluation, which the author attributes partly to the metric; none are named"],
+      "stack": ["lightgbm", "lstm", "custom-objective", "local-wrmsse", "feature-selection"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r28",
+      "rank": 28,
+      "team": "Daniela A.",
+      "medal": "silver",
+      "score": "0.56130",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/daniela-a-top-1-solution-28th",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "One LightGBM model per store, based on Yakovlev's kernel, with a large hand-built feature set and walk-forward cross-validation. No multiplier. The author rebuilt the pipeline from scratch near the deadline and says several features were cut or kept without being tested.",
+      "key_points": [
+        "Rolling mean and std of lag 28 over windows 7, 14, 30, 60 and 180, and rolling means of lags 1, 7, 14 and 30",
+        "Mean and std target encodings for item, category and department, also conditioned on weekend, SNAP, event and pre-holiday",
+        "Out-of-stock features from a public notebook (gap e log10, sale prob), days since last sale, release week, last two digits of the price, cluster, ADI rolling mean",
+        "Walk-forward cross-validation; some outliers fixed following a forum thread",
+        "No multipliers, though the author thinks the same result could have been reached with 'some' multipliers"
+      ],
+      "what_didnt_work": [
+        "The model began to behave strangely shortly before the deadline and everything was rebuilt from scratch",
+        "No time to analyze which features were good; several were cut without testing",
+        "Bayesian encoding and other ideas were not tested"
+      ],
+      "stack": ["lightgbm", "per-store-models", "target-encoding", "out-of-stock-features", "walk-forward-cv"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r143",
+      "rank": 143,
+      "team": "Kon",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://speakerdeck.com/yohrn/143rd-place-solution-of-m5-forecasting-accuracy",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "Japanese slide deck; also summarizes the multiplier discussion and the top five solutions."
+        }
+      ],
+      "summary": "A single recursive LightGBM model with a Tweedie objective on 107 features, with the target multiplied by price to move it toward the metric's dollar weighting. Validation used the last three 28-day windows with early stopping on WRMSSE. The deck's regrets concern experiment management, not modeling.",
+      "key_points": [
+        "Recursive multi-step forecasting with one LightGBM (learning_rate 0.03, 875 rounds, num_leaves 512, tweedie_variance_power 1.2)",
+        "9 categorical and 98 numerical features: 12 calendar, 29 price, 57 sales (shifts at levels 10 to 12, rolling mean and std over 7, 14, 28 and 56 days)",
+        "Pre-release periods removed per series and price outliers replaced; target multiplied by price before training and divided back after prediction",
+        "Three folds (d1858-1885, d1886-1913, d1914-1941) with early stopping on WRMSSE; the mean best iteration was used for retraining",
+        "The deck records that 1.04 improved the public score (Yakovlev, 29 March) and that 0.955 improved the private score (Giba, 1 July)"
+      ],
+      "what_didnt_work": [
+        "Experiments were hard to reproduce; experiment tracking and a larger machine were adopted only in the final stretch",
+        "Using every thread on a large machine made LightGBM training slower"
+      ],
+      "stack": ["lightgbm", "tweedie", "recursive-forecasting", "single-global-model", "early-stopping", "optuna"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r201",
+      "rank": 201,
+      "team": "miguel perez",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/163190",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Thread 'What almost everyone didn't get about the multiplier', with comments by other participants."
+        }
+      ],
+      "summary": "A simple, non-recursive LightGBM model with no calibration. The thread is a post-mortem of the multiplier: the author argues it corrected a miscalibration specific to the public validation month and carried no general trend, and commenters report that the best factor was above 1 on public and below 1 on private.",
+      "key_points": [
+        "Non-recursive, non-calibrated LightGBM reached silver alone",
+        "The apparent upward trend came mostly from a growing number of products on sale; once that is removed the trend is unclear",
+        "The multiplier worked on public whatever the lag design or target transform, which points at the validation month and not at the models",
+        "Proposed check: compare month-over-month deltas of the validation period with the same deltas in earlier years",
+        "Commenters: the optimal factor was above 1 on validation and below 1 on test (0.95 to 0.96 in hindsight); four benchmark submissions landed in the bronze range"
+      ],
+      "what_didnt_work": ["The author names the multiplier, which he did not use, as what hurt the field: 'more toxic than magic'"],
+      "stack": ["lightgbm", "direct-forecasting", "no-postprocessing"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/r385",
+      "rank": 385,
+      "team": "Christophe Nicault",
+      "medal": "bronze",
+      "score": "0.66695",
+      "sources": [
+        {
+          "url": "https://www.christophenicault.com/post/m5_forecasting_accuracy/",
+          "kind": "blog",
+          "access": "fetched"
+        }
+      ],
+      "summary": "LightGBM in R with a Tweedie objective, one model per store and period (20 models), forecasting in four 7-day steps where short lags are filled with predictions. Validation was a single split scored with per-store RMSE. Of his two candidates he selected the one with the better public score, which finished 195 places lower on private than the other.",
+      "key_points": [
+        "Selected submission: public 0.46744, private 0.66695, rank 385; his last-day model: public 0.48734, private 0.62408, rank 190",
+        "A single train/validation split, because a full run over all stores took about 8 hours; other periods were checked only every few submissions",
+        "Per-store RMSE as the working metric, since WRMSSE could not be computed on one store's model",
+        "Weekly semi-recursive forecasting: lags under 7 days use predictions, smoothed with rolling windows of 7, 14 and 28 days",
+        "Tweedie power 1.1 for some stores and 1.2 for others; hyperparameters taken from Kaggle teams"
+      ],
+      "what_didnt_work": [
+        "ARIMA and exponential smoothing were dropped early, and XGBoost lost to LightGBM",
+        "The weekly approach compounds prediction error",
+        "June sales did not rise over May as in earlier years, so optimistic models scored worse on private",
+        "Only one submission could be selected, and the more aggressive one was chosen"
+      ],
+      "stack": ["lightgbm", "tweedie", "r", "per-store-models", "semi-recursive-forecasting", "single-holdout"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "m5-forecasting-accuracy/i1",
+      "title": "Final models were chosen by the mean and the spread of WRMSSE over several past 28-day windows, not by the single public window",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 scored every candidate on three past 28-day folds plus the public window and selected on the mean and the std, with emphasis on the std. Rank 3 averaged WRMSSE over 14 past windows to pick checkpoints, rank 4 over five holdout windows, rank 7 over three windows on a three-store subset to keep the loop fast, and rank 14 over the last three windows plus a year-earlier one. Ranks 1, 4 and 14 used no early stopping; rank 14 fixed the number of rounds from CV.",
+      "field_did": "The rank 385 team validated on one split because a full run took 8 hours, looked at other periods only occasionally, and chose its final submission by the better public score. The organisers' paper reports that 672 teams had some submission better than the ES_bu benchmark but only 415 selected one, and attributes this to misleading validation scores.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "WRMSSE moves strongly from one 28-day window to the next, and the public window was unusual: rank 3 notes that many items start selling from zero in it, and a lower-ranked post-mortem argues that its month was atypically strong. A configuration that looks best on one window is therefore mostly fitted to that window, while the spread across windows shows which configurations are stable.",
+      "impact": "Rank 385 team: the submission chosen on public (0.46744) scored 0.66695 private (rank 385), while its other candidate (public 0.48734) scored 0.62408 (rank 190). Field-wide: 672 teams had a submission better than ES_bu, 415 selected one.",
+      "transfer": "When the leaderboard covers one short time window and only one or two submissions count, build at least three to five backtest windows shaped like the test horizon, select on the mean and the std across them, and treat the public score as one more fold at most. If a full backtest is too slow, subsample series or groups so that every experiment still runs on all windows.",
+      "ranks": [1, 3, 4, 7, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/yeonjun-in-stu-1st-place-solution",
+          "quote": "select final model using mean(cvs, public score) and std(cvs, public score)"
+        },
+        {
+          "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/164374",
+          "quote": "It was hard to select CV period as WRMSSE is severely fluctuated according to the period."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/randomlearner-7th-place-solution",
+          "quote": "the importance of having a reliable and fast cross-validation method"
+        },
+        {
+          "url": "https://www.christophenicault.com/post/m5_forecasting_accuracy/",
+          "note": "Single split for validation; public and private scores and ranks of the two candidate submissions."
+        },
+        {
+          "url": "https://statmodeling.stat.columbia.edu/wp-content/uploads/2021/10/M5_accuracy_competition.pdf",
+          "quote": "many teams failed to choose the best method developed, probably due to misleading validation scores.",
+          "note": "Also finding 6: the top four and most of the top 50 used at least the last four 28-day windows for CV."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["time series cv", "backtest windows", "rolling origin", "cv std", "model selection", "public lb overfitting", "wrmsse", "no early stopping", "shake-up"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/i2",
+      "title": "Refusing the global 'magic multiplier' that was tuned on the public window, whose best value flipped from above 1 to below 1 on private",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Ranks 1 and 4 state that they used no multiplier and no post-processing. Rank 5 writes that a global factor of about 1.03 'really improved the result' and that he was not confident in it. The same refusal appears in the silver write-ups read (ranks 24, 28 and 201), so it kept teams out of the shake-down but did not by itself decide gold.",
+      "field_did": "After a forum post on 29 March showed that multiplying predictions by 1.04 improved the public score, many teams kept a constant multiplier in their final submission. Rank 2 calls these 'magic multipliers' used by many participants, the rank 385 author says many teams applied one and that it only worked for the validation period, and the rank 201 thread is about the field carrying it into the final stage. No write-up by a team that used the constant factor was read, so its users are known only through these accounts.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "No past window supported the factor: it corrected a level error specific to the public month, and the private month needed the opposite correction. With one final submission, a team that applied 1.03 to 1.04 added a bias of several percent at every aggregated level of a metric that averages over those levels.",
+      "impact": "Values reported by other participants: multiplying by 1.04 greatly improved the public score and by 0.955 the private score (rank 143 deck); a commenter gives 0.95 to 0.96 in hindsight. The sources do not say these are the exact optima and give no per-team score difference.",
+      "transfer": "When a post-processing constant improves the public score and cannot be reproduced on backtest windows, leave it out of the final submission. Test any level correction on several past windows first; if its best value changes sign or side between windows, it is fitting noise.",
+      "ranks": [1, 4, 5, 24, 28, 201],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/monsaraida-4th-place-solution",
+          "quote": "Not to use post processing, multiplier, and leaks"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/matthias-2nd-place-solution",
+          "note": "Describes the multiplier approach as 'magic multipliers' used by many participants."
+        },
+        {
+          "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/163190",
+          "quote": "the \"magic multiplier\" was more toxic than magic.",
+          "note": "Comments by Gilles Vandewiele and Vopani: optimal factor above 1 on validation, below 1 on test."
+        },
+        {
+          "url": "https://speakerdeck.com/yohrn/143rd-place-solution-of-m5-forecasting-accuracy",
+          "quote": "何故予測値を 1.04 倍すると public score が大きく改善したのか？",
+          "note": "Timeline of the multiplier discussion, including Giba's 0.955 on private."
+        },
+        {
+          "url": "https://www.christophenicault.com/post/m5_forecasting_accuracy/",
+          "note": "Says many teams applied a multiplier that improved the public score and only worked for that period."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["magic multiplier", "post-processing constant", "public leaderboard overfitting", "bias correction", "one final submission", "shake-up", "calibration"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/i3",
+      "title": "The level of the bottom-up forecast was set from an independent signal: N-BEATS forecasts of the top levels, or store-department ratios on recent held-out data",
+      "category": "postprocessing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 trained 15 bottom-level LightGBM models with different multipliers inside an asymmetric loss, aggregated each to levels 1 to 5, and kept the one whose mean error against a separate N-BEATS forecast of those levels changed sign, averaged with two neighbours on each side. Rank 5 computed a correction factor per store-department pair as the ratio of true to predicted sales on a held-out recent week (about 0.92 for FOODS_1 in CA_1) and rejected per-item factors as overfitting.",
+      "field_did": "Both authors present the forum's single global multiplier, chosen from the public score, as the default that they replaced. Among the others read, rank 7 tried scaling item forecasts to a predicted daily total and dropped it for a marginal gain, rank 2's own attempts at classical reconciliation (MinT, OLS, WLS) failed, and ranks 1 and 4 applied no level adjustment and still placed in the top four.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "WRMSSE averages 12 aggregation levels, so a small relative bias in 30,490 item forecasts adds up at the store, state and total levels and is counted at each of them. Item-level tree models are noisy about the overall level, while a model fitted to the aggregate series sees trend and seasonality clearly. Rank 7 noted that a perfect forecast of total daily sales would improve the score greatly.",
+      "impact": null,
+      "transfer": "When the metric scores sums of many noisy low-level forecasts, forecast the top levels with a separate model and choose or calibrate the low-level model so that its aggregate matches. Derive any correction factor from held-out recent data at a coarse group level, never from the public leaderboard and never per item.",
+      "ranks": [2, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/matthias-2nd-place-solution",
+          "quote": "a top level prediction for which we are confident that trends and seasonalities are learned very well"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/alan-lahoud-5th-place-solution",
+          "quote": "instead of using a magic multiplier, I used a magic multiplier for each store/department."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/randomlearner-7th-place-solution",
+          "quote": "I did notice that if I could perfectly predict overall sales for each day, the scores would improve tremendously."
+        },
+        {
+          "url": "https://statmodeling.stat.columbia.edu/wp-content/uploads/2021/10/M5_accuracy_competition.pdf",
+          "quote": "these adjustments proved to be beneficial, and possibly helped the forecasting models reduce bias",
+          "note": "Finding 5, on the adjustments of the 2nd and 5th place methods."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["hierarchical forecasting", "top-down alignment", "reconciliation", "n-beats", "asymmetric loss", "bias correction", "group-level calibration", "aggregate level"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/i4",
+      "title": "Averaging recursive and non-recursive LightGBM variants over three pooling levels instead of betting on one forecasting mode",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 trained recursive and non-recursive models per store, per store-category and per store-department and averaged them with equal weights (220 models, six per series, by the organisers' count), after seeing that the recursive variant won on the public window and the non-recursive one on a CV fold. Rank 14 chose between a day-by-day and a recursive lag design for each store-department pair by CV.",
+      "field_did": "The lower-ranked LightGBM solutions read each committed to one mode with one pooling: rank 143 a single recursive model, rank 201 a single non-recursive model, rank 385 a weekly semi-recursive model per store whose author notes that the errors compound. Two gold teams also used one mode (rank 4 non-recursive only, rank 5 recursive only), so a single mode was not disqualifying.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The two modes fail differently: recursive forecasts use the freshest lags but feed their own errors forward over 28 days, and direct forecasts avoid that but lose the short lags. Which one wins changed from window to window, so the average lowered the variance of the final, single submission more than any further tuning of one mode.",
+      "impact": null,
+      "transfer": "When two forecasting modes or pooling levels trade places across backtest windows, average them with equal weights and do not pick the winner of the latest window. For multi-step forecasts, build both a recursive and a direct (per-horizon lag) variant early.",
+      "ranks": [1, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/yeonjun-in-stu-1st-place-solution",
+          "quote": "Based on these insights, i expected that ensembling non recur and recur might lead to robustness."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/tsuru-14th-place-solution",
+          "note": "Features section: for each store-department pair the lag variant with the lower CV was used."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/monsaraida-4th-place-solution",
+          "quote": "Recursive features lead to error accumulation"
+        },
+        {
+          "url": "https://speakerdeck.com/yohrn/143rd-place-solution-of-m5-forecasting-accuracy",
+          "note": "Rank 143: one recursive LightGBM model."
+        },
+        {
+          "url": "https://statmodeling.stat.columbia.edu/wp-content/uploads/2021/10/M5_accuracy_competition.pdf",
+          "note": "Description of the winning method: 220 models, six averaged per series, equal weights."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["recursive vs direct", "non-recursive", "multi-step forecasting", "error accumulation", "equal weights", "pooling level", "per-store", "robustness", "variance reduction"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/i5",
+      "title": "New features were rejected when they raised the spread of CV scores, which left the top models with small, general feature sets",
+      "category": "feature_engineering",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 kept none of its additional features because each one increased the std across folds. Rank 4 used only general lag, rolling, price and calendar features, rank 7 pruned features and dropped rolling standard deviations, and rank 14 removed features by permutation importance.",
+      "field_did": "The rank 28 team stacked many feature families on the public kernel (out-of-stock probabilities, conditioned target encodings, clusters, ADI, price digits), had no time to analyze which were good, and cut several without testing. Rank 143 carried 107 features in one model. Rank 24 names feature selection over a large engineered set as one of its two main gains, which points the same way.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With intermittent sales and scores that swing between windows, a feature's gain on one window is within the noise, and features built from recent sales tie the model to the level of the latest month. Requiring a feature to hold up on every window removed most candidates and left models that transferred to the private month.",
+      "impact": null,
+      "transfer": "When validation scores vary a lot between time windows, accept a feature only if it improves the mean without raising the std across windows, and prefer the smaller model on ties. Budget time for feature ablation before the deadline instead of adding families until the last day.",
+      "ranks": [1, 4, 7, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/yeonjun-in-stu-1st-place-solution",
+          "quote": "the more features, the bigger std of my cvs. So, i didn't choose any of my additional feature.",
+          "note": "Author's reply in the comments."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/monsaraida-4th-place-solution",
+          "quote": "Just use general features that can be applied to any practical tasks."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/randomlearner-7th-place-solution",
+          "quote": "Common with themes in other posts, I ended up finding that simpler was better."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/daniela-a-top-1-solution-28th",
+          "note": "Feature list and the statements that several features were cut untested and that there was no time to analyze them."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["feature selection", "simplicity", "cv variance", "feature pruning", "permutation importance", "overfitting", "occam"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/i6",
+      "title": "Working with a local WRMSSE and its dollar weights, while training on a Tweedie objective instead of the metric itself",
+      "category": "metric_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 3 and 4 scored every candidate with WRMSSE over their validation windows, and rank 14 weighted each training row by the series' dollar sales over the last 28 days, the quantity that weights the metric. All three kept a Tweedie objective for training; rank 3 found WRMSSE as a training loss did not work and rank 14 found a custom objective did not improve CV. Rank 24 names a working local WRMSSE as its biggest single benefit.",
+      "field_did": "The rank 385 team trained and judged one model per store with plain RMSE, because WRMSSE cannot be computed on one store alone, and relied on RMSE usually moving the same way. Rank 201's thread and its commenters describe the metric as hard to optimize.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "WRMSSE weights series by recent dollar sales and averages over aggregation levels, so per-store RMSE on unit sales rewards accuracy on series and levels that barely count. A local implementation makes selection follow the real target, and sales-based weights move model capacity toward the expensive, fast-moving items that dominate the score.",
+      "impact": null,
+      "transfer": "When the metric is a weighted, hierarchical or scaled error that no standard loss matches, first build an exact local scorer and select with it, then bring the metric into training through sample weights. Keep a likelihood suited to the target, such as Tweedie for intermittent counts, and expect a direct metric loss to be unstable.",
+      "ranks": [3, 4, 14, 24],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/dan-hargreaves-a-few-thoughts-24th-place",
+          "quote": "The biggest benefit I found was in getting local WRMSSE working"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/tsuru-14th-place-solution",
+          "note": "Weights: cumulative actual dollar sales of the last 28 days; custom objective did not improve CV."
+        },
+        {
+          "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/164374",
+          "note": "WRMSSE as a training loss is listed among the things that did not work; selection used mean WRMSSE over 14 windows."
+        },
+        {
+          "url": "https://www.christophenicault.com/post/m5_forecasting_accuracy/",
+          "quote": "I used a simple RMSE for the metrics, as it simpler to use and interpret"
+        },
+        {
+          "url": "https://statmodeling.stat.columbia.edu/wp-content/uploads/2021/10/M5_accuracy_competition.pdf",
+          "quote": "the winning teams developed methods that mostly focused on expensive and fast-moving products"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["wrmsse", "local metric", "sample weights", "tweedie", "custom objective", "hierarchical metric", "intermittent demand", "dollar weighting"]
+    },
+    {
+      "id": "m5-forecasting-accuracy/i7",
+      "title": "DeepAR trained on its own 28-day rollout, with checkpoints selected over 14 past windows, was the one neural model in the top five",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 changed DeepAR so that training rolls predictions forward for the full 28 days and computes the Tweedie loss over the rollout, sampled 64 random 28-day slices per batch, and averaged 43 checkpoints (24 with dropout, 19 without) chosen by mean WRMSSE over 14 past windows.",
+      "field_did": "Rank 3 describes the default DeepAR as predicting one day ahead during training. Rank 2 lists DeepAR among the early ideas that did not work for him, the neural part of the rank 24 solution was a simple LSTM blended with LightGBM, and the organisers' paper describes the top of the field as dominated by LightGBM. No lower-ranked pure neural write-up was read, so how the field's neural attempts were trained is an inference from these statements.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "A recursive model trained one step ahead never sees its own errors, so those errors grow over a 28-day rollout at inference. Training on the rollout exposes the network to that drift, and selecting checkpoints across many windows controls the large run-to-run variance of neural forecasters on intermittent data.",
+      "impact": null,
+      "transfer": "When a neural forecaster is used recursively over a long horizon, train it on multi-step rollouts of the same length as the test horizon, and choose checkpoints by the competition metric averaged over many backtest windows rather than by the last epoch or one fold.",
+      "ranks": [3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/m5-forecasting-accuracy/discussion/164374",
+          "quote": "We modified the baseline network to predict 28days with rolling predictions in the training phase"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/m5-forecasting-accuracy/writeups/matthias-2nd-place-solution",
+          "note": "DeepAR is listed among the ideas that did not work."
+        },
+        {
+          "url": "https://statmodeling.stat.columbia.edu/wp-content/uploads/2021/10/M5_accuracy_competition.pdf",
+          "note": "Finding 1 and the description of the third-place method: 43 LSTM-based networks, CV over the last fourteen windows."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["deepar", "lstm", "exposure bias", "multi-step training", "rollout loss", "checkpoint selection", "checkpoint ensemble", "neural forecasting", "scheduled sampling"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "Ranks 16, 21, 25 and 36 have write-ups that were not read, and the rank 54 page returned only its header. The rank 6 and rank 8 to 13 gold teams have no write-up linked on the leaderboard. No write-up by a team that kept the constant multiplier was read, so that half of the contrast rests on statements by other teams and on the organisers' paper. The rank 1 CV scores are in images that could not be read, so no score table is given for the recursive and non-recursive variants. The competition overview page returned no metric text or team count through the proxy; the team count 5,558 comes from the solutions index and two participant sources, while the organisers' paper counts 5,507 teams. The bronze cutoff score, the public ranks of the teams read, and the private placement of the unmodified public kernels were not established. The organisers' paper was read up to character 100,000 of 133,733."
+  }
+}

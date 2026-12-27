@@ -1,0 +1,680 @@
+{
+  "schema_version": 1,
+  "slug": "kaggriculture",
+  "title": "Kaggriculture",
+  "url": "https://www.kaggle.com/competitions/kaggriculture",
+  "year": 2026,
+  "kind": "featured",
+  "domains": ["simulation_agents"],
+  "task_types": ["agent_policy"],
+  "traits": [
+    "code_competition",
+    "inference_time_limit",
+    "custom_metric",
+    "two_stage",
+    "compute_heavy",
+    "long_sequences",
+    "many_targets"
+  ],
+  "metric": "Ladder rating from head-to-head games; only win, loss or draw counts (more money at the end wins). Final ranking by Bradley-Terry over games played for about two weeks after the deadline with each team's latest two submissions (per the rank 3 write-up).",
+  "n_teams": 10148,
+  "summary": "Two agents each run a farm for 30 days of 24 turns (720 steps): they move a farmer and hired workers over a 10x10 farm, plant, water, feed, harvest, buy land plots, and place up to 10 market orders per turn, with 1 second per step on CPU. The opponent's warehouse is hidden, actions are simultaneous, each step holds about 26 to 31 separate decisions, and the rating depends only on who ends with more money, so the reward is one bit after 719 transitions. Every team's two latest submissions produce public replays, so the strongest agents could be copied by anyone.",
+  "baseline": "Early in the competition LLM-written agents led the leaderboard (rank 2's account), and public heuristic notebooks set the default: one built on Milan Leonard's strategy was widespread by late August (rank 1's account) and 'Three-Day Shop Router' was the strongest public notebook rank 32 found. Rank 47 reports that its hand-written strategies scored about 400 to 2,710 per agent on the ladder and its public-notebook rebase about 2,700, against a best of 2,916 for its cloned ensembles (its first entries above 2,850). A heuristic opening-book and search agent built on the public router reached 3rd on the public board on Sep 23 and finished 32nd (silver). The bronze cutoff and where the unmodified public notebooks finished were not established.",
+  "what_separated_top": "The gold zone stopped writing strategy by hand and instead behavior-cloned the newest replays of the strongest teams with entity transformers, after cleaning the labels and narrowing the data to one consistent teacher. Ranks 1 and 3 then went past their teachers with PPO self-play that started from the clone, used a pretrained critic and a pure win/loss reward on a reimplemented fast engine at the scale of 8 to 21 million games, and injected strategies PPO could not find by itself. Everyone at the top added a few narrow rules (sell overflow at day end, liquidate on the last turn) and picked checkpoints by paired full games, while most other teams' PPO runs stalled, regressed or gained little and heuristic agents were overtaken in the last week.",
+  "leaderboard_note": "Rank 1 scored 5890.3, rank 2 5823.4, rank 4 5487.4, rank 7 5459.9 (from its write-up), rank 10 5334.0. The last gold row is rank 30 at 5099.6 and the first silver row is rank 31 at 5098.0; rank 49 (silver) scored 4999.9. The bronze cutoff was not read. Team scores on the leaderboard are on a different scale from the per-agent ladder scores quoted inside write-ups (rank 48 reports agents at 2662.5 and 2669.5 for a team score of 5004.4). There is no public/private split; ranks moved because the field kept improving until the deadline and ratings settled in post-deadline games: rank 32 was 3rd on Sep 23 and rank 47 was 10th on Sep 25.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/kaggriculture/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Read through the reader proxy. Rows 1, 2, 4 and 8 to 49 were returned; rows 3 and 5 to 7 were missing from the page text, and the total team count was not on the page."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 722: 10,148 teams, 22 write-up links for ranks 1 to 48."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "kaggriculture/r1",
+      "rank": 1,
+      "team": "M & M & P & Q",
+      "medal": "gold",
+      "score": "5890.3",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/1st-place-solution-our-journey-to-becoming-profe",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/msdsm/kaggriculture-1st-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A heuristic planner (large neighborhood search with simulated annealing over each day's worker routes) led the board in early September; the team then cloned replays of 34 submissions into a 10.2M-parameter entity transformer and trained it with PPO self-play on a Rust port of the engine, about 8.29M games for one final agent and 9.04M for the other on up to 48 GPUs. PPO was alternated with short BC phases that added strategies it did not discover (fourth plot, tomato), and rule-based corrections were either applied at inference (Final A) or built into action selection during PPO (Final B, the stronger one).",
+      "key_points": [
+        "Reward is terminal only (+1 win, 0 draw, -1 loss), gamma = 1, GAE lambda 0.97; the value head was pretrained on complete games with the policy frozen before PPO, which the team calls essential for credit assignment over 719 transitions",
+        "PPO alone struggled to discover the fourth-plot sequence and the tomato strategy, so short BC phases (1 to 3 epochs, with entropy terms and optional KL to a frozen reference) on 849 games from seven submissions plus 300 heuristic-solver games were alternated with PPO; a new reference policy had to win at least 70 of 100 games",
+        "Final B (corrections A to G built into action selection during PPO) scored 61.1% (386-246) against rank 2's stronger agent, Final A (same corrections only at inference) 41.9% (223-309); the team believes Final A alone would have finished 2nd",
+        "Entity transformer: 12 layers, width 256, tokens for 200 cells of both farms, units, products and 10 market slots, 2D RoPE within a farm; all unit and market outputs from one forward pass; a separate estimator of the hidden opponent inventory (exact match 86.8%) feeds a 50-dimensional token",
+        "Rust port of the environment checked against the official one by replaying identical action sequences; about 25 to 26 games per second on 30 A30 and 18 A100 GPUs",
+        "Only the two most recent submissions generate public replays, so stronger candidates were held back until near the deadline to limit replay leakage",
+        "Local evaluation was 100 games per matchup (seeds 0 to 49 from both seats) against several agents, because beating the reference did not imply improvement against all opponents"
+      ],
+      "what_didnt_work": [
+        "Net2Net expansion to 20M and 30M parameters did not guarantee gains; some expanded models became less competitive as PPO continued, and the 30M model had little CPU runtime margin",
+        "Switching to the heuristic solver on day 29 helped the checkpoint one day before the deadline and hurt after one more day of training",
+        "A hybrid network that chose only crop allocation and worker count each morning, with heuristic execution, did not match the full policy",
+        "A broad 34-submission teacher pool was weak right after BC (10-90 against an early submission, where a narrower pool scored 82-18); it was still chosen as the PPO start, and the authors say causality is not established",
+        "Coding agents were unreliable for architecture and experiment design: one policy reported as competitive grew only strawberries"
+      ],
+      "stack": ["behavior-cloning", "ppo", "self-play", "entity-transformer", "rope", "net2net", "rust-env", "large-neighborhood-search", "simulated-annealing", "rule-corrections", "value-pretraining"]
+    },
+    {
+      "id": "kaggriculture/r2",
+      "rank": 2,
+      "team": "Victor @ Tufa Labs",
+      "medal": "gold",
+      "score": "5823.4",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/trading-clutch-no-b200",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/vmerckle/kaggriculture",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo 37M-parameter encoder-decoder transformer cloned from 22k games of the top 23 leaderboard teams with a learned team embedding, fine-tuned for about a minute on the top team's games, then given 15 short PPO iterations against older checkpoints. Two rules override the output (sell end-of-day overflow, walk to the shed and sell before the end), and the public leaderboard served as the league. A simplified recipe that the author says reaches the same performance costs about 30 RTX 5090 hours; the submitted weights took more steps over a four-day rush.",
+      "key_points": [
+        "BC on 22k games from the top 23 teams (newest 15 hours before the deadline): 110K steps, team input hidden in 10% of game hours; then 600 fine-tune steps on the top team's games at learning rate 5e-5",
+        "Wheat trading alone was worth about +$700; in an A/B between the two final submissions the win rate against rank 1's top agent rose from 9% to 39%",
+        "Two rules were worth about +$600 together: overflow selling +$350 to +$800 depending on the network, endgame selling +$30 to +$180",
+        "PPO was short: 15 iterations of 688 games at temperature 0.5 against older fine-tune checkpoints, target KL 0.05, GAE lambda 1, with 25% of each iteration's games replaying earlier losses",
+        "Decoder writes 26 actions per hour in sequence (10 market orders, then 16 workers), each an (operation, item, quantity) tuple; encoder reads 217 tokens",
+        "The author found no compute-efficient local league until the final week and used the leaderboard as a cheap, aligned league"
+      ],
+      "what_didnt_work": [
+        "Self-play PPO falls into wheat-trading cycles (A beats B, B beats C, C beats A), so updates do not accumulate",
+        "Win rate and money margin against one agent did not predict ladder strength against dissimilar plans",
+        "Money margin is a useful signal for BC but not for self-play; past a certain rating opponents cut total production to produce earlier",
+        "The first BC network, sent the weekend before the deadline, reached the top 20 but not the top",
+        "The final BC run was never launched, so the newest training data was 15 hours old",
+        "Many PPO attempts had a weakness against one plan, and one loss could cost 10 hours of waiting to climb back"
+      ],
+      "stack": ["behavior-cloning", "ppo", "encoder-decoder-transformer", "autoregressive-action-decoder", "team-embedding", "rule-overrides", "pytorch"]
+    },
+    {
+      "id": "kaggriculture/r3",
+      "rank": 3,
+      "team": "All Medalists Who BC'd on Our Records MUST Vote! (DSM: denden, masspeaks, shimishige)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/kaggriculture-3rd-place-dsm-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/seven320/kaggriculture-3rd-place-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "One 10.4M-parameter transformer (gen70) with several stages of inference-time post-processing. It was cloned from top public replays replayed in the team's own C++ engine, then trained with asynchronous league PPO (past generations, external policies and BC-cloned virtual rivals, PFSP sampling) behind a statistical promotion gate. Rules that rewrite the sampled move during training, recorded as the policy's own action, taught the fourth plot and melon purchases. The whole project used about 17,400 A100 GPU-hours and about 21M games.",
+      "key_points": [
+        "PPO took off only after pre-warming the critic, applying the ratio and clip per decision (31 decisions per step) instead of per step, and using a separate antisymmetric critic V = (v(own) - v(opp)) / 2: league win rate 0.359 to 0.542",
+        "Reward +1 or -1 at game end only, gamma = 1, GAE lambda 0.95, KL penalty to the last promoted version, no entropy term; from-scratch PPO without BC collapsed",
+        "Training-time interventions: a rule rewrites the sampled move before the environment sees it and the rewritten move is recorded as the policy's action, so PPO learns it and the rule can be removed; the fourth-plot intervention moved the win rate against a strong 3-plot opponent from 0.656 to 0.875",
+        "Inference post-processing on gen70 (1,792 games per arm, 7 team opponents): wasted-move fixes, overflow and last-step sells and a last-day collection plan +4.99pp, buying melon seeds on days 16 to 17 +8.15pp, full chain 74.2% to 87.8%",
+        "Promotion gate: at least 0.60 win rate over several models, later 768 then 1,536 games with z > 2 when the win rate was at least 0.52; decisions came from paired local games, not the public score",
+        "BC demonstrations were replayed in the team's engine and games that did not reproduce the official final balance were dropped; plot purchases were weighted 20x in the BC loss",
+        "Network size was judged by games, not loss: win rate 0.128 at 1.0M, 0.203 at 2.8M, 0.593 at 10.4M, 0.617 at 27.8M parameters, and 10.4M equalled 27.8M in paired games"
+      ],
+      "what_didnt_work": [
+        "From-scratch PPO: the reward signal was too sparse across 720 steps",
+        "A hand-written algorithm (price formula plus optimization) scored 0.000 win rate in a 29-agent league because its state tracking drifted from the official engine",
+        "Macro-action PPO (12 daily strategy values) scored 0.000",
+        "Standard whole-step PPO clipping barely learned; a shared trunk for critic and policy let the value loss break the policy; gamma = 0.999 let the win/loss signal reach only 89 of 720 steps",
+        "A plot-purchase reward broke the critic (explained variance -4.86)",
+        "Environment-side rule moves that were not recorded as policy moves had no effect (0.495 over 3,072 games)",
+        "Re-running BC on a PPO-trained network lost its strength (0.198 against the original weights); BC on 4-plot demonstrations only scored 0.005 against the 3-plot version",
+        "Broad rules lost money: replacing PASS moves with state-changing work -1,938 to -2,144 coins per game, early feeding and watering -2,093 to -2,259",
+        "EMA and model soups (0.517 and 0.39 to 0.44), 2 PPO epochs (zero promotions), and removing the KL penalty (0.396)",
+        "Virtual BC-clone opponents were weaker than the real teams: win rates against them were about 0.4 higher than in real games"
+      ],
+      "stack": ["behavior-cloning", "ppo", "league-training", "pfsp", "transformer", "autoregressive-market-head", "antisymmetric-critic", "cpp-env", "rust-env", "rule-postprocessing", "training-time-intervention"]
+    },
+    {
+      "id": "kaggriculture/r4",
+      "rank": 4,
+      "team": "Farmcore",
+      "medal": "gold",
+      "score": "5487.4",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/farmcore-a-one-pass-transformer-trained-on-what-t",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/B3tMy3x/farmcore-kaggriculture",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Pure imitation with zero self-play games in the final model: a 21.5M-parameter one-pass transformer with draft heads and a six-layer corrector that reads the network's own soft draft. Replays were relabeled with the trades the engine executed instead of the orders the player sent, the model was pretrained on 8,583 replays of 67 top submissions, fine-tuned on one strong team, and two fine-tunes were weight-averaged. The final model cost about 5.5 A100-hours.",
+      "key_points": [
+        "Relabeling on executed trades was the largest gain: the same network went from 3/24 wins on raw orders to 12/24 on executed labels and 23/24 with a feed guard, because strong players over-order and the engine silently drops what fails",
+        "Fine-tuning on a single team after broad pretraining: +$9.2k and 89/96 against the previous model, better than training on that team from scratch; a pooled corpus was worse than cloning one team (a clone matched its teacher on 88% of unit actions while top teams agreed with each other on only 66 to 68%)",
+        "Corrector over 42 decision tokens: without it money fell from about $100k to about $14k and all 48 paired games were lost",
+        "Logit adjustment by subtracting training class priors: +$3.2k and 44/48 against raw logits; averaging two fine-tunes of the same pretrain: about +$1k, best soup +$3.3k (46/48)",
+        "Checkpoints were chosen only by paired-seed money against a panel of 5 to 7 opponents (about 19k CPU games); whole-turn validation accuracy correlated negatively with money (rank correlation -0.86 over eight versions)",
+        "Three narrow rules for states the teachers never show: feed guard, night-shed sell (+$0.5k average over five opponents), sell the whole shed on the final turn"
+      ],
+      "what_didnt_work": [
+        "Mixed multi-teacher corpora with a team embedding were weaker than one consistent teacher",
+        "Feeding each unit its previous action: the clone learned to copy itself (-$25k for one teacher)",
+        "Six 'common sense' rules (more coops, capped wheat purchases, spreading units, blocking requests larger than the shed) were neutral or negative",
+        "Routing between expert models per decision head gained against one opponent and lost to others",
+        "Sampling actions instead of argmax, iterative multi-pass draft refinement, and all board tiles as corrector tokens",
+        "PPO with a farm net-worth reward gave +$1.3k per game over its start (64/96 seeds); an RL checkpoint was one ladder submission, but both finals are pure imitation; the authors judged data and pretraining at least 10x more valuable per GPU-hour"
+      ],
+      "stack": ["behavior-cloning", "transformer", "corrector-head", "relative-position-bias", "label-relabeling", "weight-averaging", "model-soup", "logit-adjustment", "paired-seed-evaluation"]
+    },
+    {
+      "id": "kaggriculture/r5",
+      "rank": 5,
+      "team": "有辣条有权",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/its-sft-all-the-way-down",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/definitelynotrussellkirk-bit/kaggriculture-sft",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Supervised fine-tuning only, with no self-play or RL: a 54.6M-parameter encoder-decoder that generates each turn's actions autoregressively, token by token, trained on winners' actions from the daily replay dumps with sampling weighted toward the newest and strongest games. On the last day it trained only on wins by the top three teams and shipped after a short top-up on the newest wins of the first-place team.",
+      "key_points": [
+        "Winner-only data: never imitate a losing action; in games the team lost, train on the player who beat it",
+        "Sampling weighted by hourly buckets of day and rank so the newest and strongest games get most of the draws; on the last day only wins by the top three teams (404 source seats), with seats that beat the first-place team counted 4x",
+        "Autoregressive decoding of worker commands, then orders, then STOP, so each token sees the earlier choices of the same turn",
+        "Model 1 (54.6M parameters, encoder x10, decoder x8) shipped with a 4-update top-up on the five newest first-place wins; Model 2 (7.25M, graph of 320 nodes) got a 15-minute low-learning-rate top-up and finished behind it",
+        "Paired games on shared worlds, using an engine version in which shop rolls depend only on the initial seed",
+        "Workflow: keep 2 to 3 ideas alive, each with a fallback, a current best and a current experiment"
+      ],
+      "what_didnt_work": [
+        "Factoring micro decisions into macro decisions was abandoned (311 claims and 919 linked pairs were too much to track)",
+        "Forcing an unsupervised label onto every tile before deciding (a chain-of-thought step)",
+        "Recurrence in depth, depth over width, and 36 heads of width 12",
+        "Some validation games leaked into the late training pool",
+        "The team found only 3 wins against the first-place agent to learn from"
+      ],
+      "stack": ["behavior-cloning", "sft", "encoder-decoder-transformer", "autoregressive-action-decoder", "winner-only-data", "recency-weighting"]
+    },
+    {
+      "id": "kaggriculture/r7",
+      "rank": 7,
+      "team": "DECEM",
+      "medal": "gold",
+      "score": "5459.9 (per write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/7th-place-my-solution-only-behavior-cloning-t",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/Decem-Y/kaggriculture-bc",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A heuristic agent for seven weeks, then behavior cloning only for the last nine days on one RTX 5090. An 8.2M-parameter entity transformer conditioned on team, date bucket and a won flag was pretrained on 10,150 recent games (51 minutes), fine-tuned on the newest day (7 minutes) and specialised on 645 games of the target team's six newest versions (3 minutes), with two rules on top and pure NumPy inference at about 0.1 s per turn.",
+      "key_points": [
+        "Fresh data mattered more than anything else: game weight 0.5^(age in days / 3), and at play time the model is conditioned on the strongest team, the newest date bucket and won = 1",
+        "The specialist fine-tune on one team's newest versions was the only way found to learn a new opening; mixed into the pool it was averaged out",
+        "Data filters: full 720 steps on one engine version, no error or timeout status, repeated byte-identical action streams dropped, own seats never used",
+        "Two rules: sell what the end-of-day unload would throw away (about +$300 per game) and a last-day drop-off and sale; on 61 held-out forks from lost games they turned 6 losses into wins and no win into a loss",
+        "Evaluation by paired games on identical seeds on a community C++ engine with a parity check, counting flipped games and running sign tests; forks of 99 real games reproduced to the dollar",
+        "Post-deadline record against the teams above: 0-15 against 1st, 16-66 against 2nd, 102-200 against 3rd; the author notes a clone has no way to get past the team it copies"
+      ],
+      "what_didnt_work": [
+        "Almost every rule tried on top of BC was neutral or negative; a 'rescue watering' rule gave +$1.6k on one model and -$2.8k on the next",
+        "Full-network PPO with KL to BC left both players about $500 richer with no change in margin or win rate; per-unit credit assignment made units skip harvests and gave the opponent about $2.6k per game",
+        "ES and PPO on a 16-dimensional conditioning offset gained about +$1.4k and +$1k per game in margin but few flipped games; only 12 to 15% of losses to the top three were within $2k",
+        "Copying single macro moves from other teams each hurt alone",
+        "A contrastive auxiliary loss with hard negatives and classifier-free-guidance-style conditioning extrapolation"
+      ],
+      "stack": ["behavior-cloning", "entity-transformer", "rope", "muon", "adamw", "ema", "team-conditioning", "recency-weighting", "numpy-inference", "evolution-strategies", "rule-overrides"]
+    },
+    {
+      "id": "kaggriculture/r13",
+      "rank": 13,
+      "team": "MarvinTMB",
+      "medal": "gold",
+      "score": "5285.0",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/a-good-league-is-all-you-need",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/CarsonBurke/kaggriculture",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A very small model (an actor of about 947k parameters on a shared LeJEPA backbone of about 800k) cloned from leaderboard data of Sept 27 and 28, then trained with PPO in a self-play league for about 10 hours on one RTX 5090. The critic is a win/draw/loss cross-entropy head, and league opponents were screened to keep only the toughest old versions.",
+      "key_points": [
+        "League of past versions screened by high posterior sigma so that only the toughest opponents remain; the author calls the league incredibly important",
+        "A win/draw/loss cross-entropy critic worked better than soft rewards based on bank margin or dense asset-liquidity rewards",
+        "A LeJEPA backbone shared between actor and critic sped up learning",
+        "About 10 hours of PPO on a single RTX 5090 after BC"
+      ],
+      "what_didnt_work": [
+        "The agent collapsed into buying 3 of 4 land plots every game, noticed about 2 hours before submission; a late entropy bonus did not fix it in time",
+        "The critic was not pretrained; the author says pretraining it on the cloned leaderboard data or the BC actor would have prevented the collapse",
+        "Bank-margin and dense asset-liquidity rewards"
+      ],
+      "stack": ["behavior-cloning", "ppo", "league-training", "lejepa", "wdl-critic", "self-play"]
+    },
+    {
+      "id": "kaggriculture/r32",
+      "rank": 32,
+      "team": "mtmr_s1",
+      "medal": "silver",
+      "score": "5089.3",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/32nd-place-solution-opening-book-and-heuristics",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/mtmrs1/32nd-place-solution-opening-book-heuristics",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Heuristics and search without machine learning: an opening book taken from top teams' public replays (finally those of the first-place team) followed by daily replanning with simulated annealing and beam search, built on the public 'Three-Day Shop Router' notebook and improved with an LLM coding assistant. It reached 3rd on the public leaderboard one week before the deadline and finished 32nd as other teams kept improving.",
+      "key_points": [
+        "Opening book derived from top players' public replays, then a plan rebuilt each day with simulated annealing and beam search",
+        "Started from the strongest public heuristic notebook and steered an LLM coding assistant; large batches of version-against-version matches ran on cloud CPU instances",
+        "3rd on the public board on Sep 23, 32nd at the end"
+      ],
+      "what_didnt_work": [
+        "Simply asking the model to keep improving the agent stalled, so development had to be steered by hand",
+        "The agent could not keep pace in the final week, when learned agents improved daily"
+      ],
+      "stack": ["heuristics", "opening-book", "simulated-annealing", "beam-search", "llm-coding-assistant"]
+    },
+    {
+      "id": "kaggriculture/r47",
+      "rank": 47,
+      "team": "D Chakraborty",
+      "medal": "silver",
+      "score": "5009.9",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/47th-place-teaching-a-farming-agent-from-replays",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/spoutop/kaggriculture-replay-cloning",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Behavior cloning of about 21k public game-seats in three narrowing stages into an ensemble of five 11.79M-parameter residual CNN policies with FiLM conditioning, plus decode-time score offsets tuned by evolution strategies, post-decoder rules and an opening book. Market slots are predicted independently and patched by a missing-order rule. Four PPO attempts did not beat the clone. The team was 10th on Sep 25 and finished 47th.",
+      "key_points": [
+        "Three BC stages: 18,667 seats from many teams, then 1,150 seats from selected versions of one reference team with newer games weighted up, then that team's recent games with extra weight on games against opponents rated 2,800 and above",
+        "Replays indexed by submission ID because a team's agent changes over time",
+        "About 92% accuracy on held-out unit commands and 83% on non-trivial market kinds within a week, yet single clones lost close games; ensembles were the first entries above 2,850 (best 2,916)",
+        "Checkpoints selected by full games against cloned opponents, because validation loss rose while accuracy stayed flat and 10 validation seats were too few",
+        "Post-decoder rules: add a missing order kind, sell before the shed overflows, liquidate in the last turns"
+      ],
+      "what_didnt_work": [
+        "PPO run 1 from a clone with a money-shaped reward and a scripted league: best checkpoint 0.70 against the live agent where the starting clone scored 0.77",
+        "PPO from random weights with an imitation leash: 0.66B steps in about 20 hours stalled near 0.5 against its panel, and 40 minutes of cloning at the same network size beat it",
+        "Hand-written strategies scored about 400 to 2,710; own layers on a public-notebook rebase added little on the live ladder",
+        "Independent market slots never see each other's choices; the author would try an autoregressive market decoder",
+        "PPO never got a fixed budget and a full-game verdict per stage; every run was judged after hours on a noisy read"
+      ],
+      "stack": ["behavior-cloning", "resnet", "film", "ensemble", "evolution-strategies", "opening-book", "rule-overrides", "numpy-inference", "ppo"]
+    },
+    {
+      "id": "kaggriculture/r48",
+      "rank": 48,
+      "team": "JB Bryant",
+      "medal": "silver",
+      "score": "5004.4",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/48th-place-solution-policy-basin-hopping-with-ex",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo 0.86M-parameter entity transformer trained in three stages in the last 48 hours for about $30 of rented GPUs: BC on 611 four-quadrant games of three top teams, PPO on a self-written batched C++ simulator with a warmed-up critic, then BC again on 669 newer expert games. PPO peaked at one update and oscillated afterwards, and the last BC phase on fresh expert replays then beat that PPO checkpoint in 99.90% of games.",
+      "key_points": [
+        "Second BC phase, started from PPO update 15: 451 first-place games from Sep 29 to 30 (plus opponents who beat it), then 105 more replays and rank 7 games (669 unique); the final agent won 99.90% of fresh-seed games against that PPO checkpoint, mean margin +15,788",
+        "PPO from the BC checkpoint lifted the ladder score from 1269.6 to 2177.2 at update 15, with reward sign(margin) + 0.1 * tanh(margin / 20000), gamma = 1, lambda 0.97, half the games against the fixed BC checkpoint and half self-play",
+        "Checkpoints chosen by 512-game fixed panels: epoch 45 fit better than epoch 37 but won only 42.97% of direct games against it",
+        "C++ batched simulator validated against the official engine at every one of 719 steps",
+        "Dropping tile tokens (134 instead of 308) trained 7.7% faster but won only 40.82% against the full model"
+      ],
+      "what_didnt_work": [
+        "Continued PPO was unstable: win rate against the BC start went 67.97% (update 6), 47.66% (12), 79.69% (15), 55.47% (18), 50.98% (39)",
+        "BC on 2,761 of the agent's own winning trajectories was substantially weaker than the starting policy at all four epochs; winning does not say which individual actions deserve reinforcement",
+        "Raising the sampling probability of strawberry purchases did not reliably create strawberry production",
+        "The critic stayed weak early in the game (late-game MSE 0.962 against 1.106 for a constant baseline)",
+        "The evaluation panel was two community heuristics with fixed seats; the author notes that win rate against one heuristic can differ a lot from another and that ladder opponents differed from the panel"
+      ],
+      "stack": ["behavior-cloning", "ppo", "entity-transformer", "cpp-env", "critic-warmup", "self-play"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "kaggriculture/i1",
+      "title": "Cloning the newest public replays of the strongest teams replaced hand-written strategy as the base of every top agent",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 2, 3, 4, 5 and 7 built their agents by behavior cloning (supervised imitation) of top teams' public replays with entity transformers, and rank 1 also started its network from BC on replays of 34 submissions. Ranks 4, 5 and 7 reached the top 7 with imitation only; rank 7 switched from a heuristic agent to BC nine days before the deadline and trained the final model in about an hour on one RTX 5090.",
+      "field_did": "The early leaderboard was led by LLM-written and heuristic agents, and public notebooks were heuristic planners. Rank 32 stayed with an opening book plus simulated annealing and beam search and fell from 3rd on Sep 23 to 32nd. Rank 47's hand-written strategies and public-notebook rebase scored about 400 to 2,710 per agent before it switched to cloning. Teams that tried RL from scratch got nowhere: rank 3's from-scratch PPO collapsed and rank 47's 0.66B-step run from random weights lost to 40 minutes of cloning.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A game has 719 transitions with about 26 to 31 decisions each and a single win/loss bit at the end, so neither hand-coded rules nor exploration from scratch finds the dense chains of planting, watering, hauling and selling. The ladder publishes every team's latest games, so demonstrations of the best current play were free and were refreshed daily.",
+      "impact": "Rank 47: hand-written strategies about 400 to 2,710 per agent on the ladder, public-notebook rebase about 2,700, cloned ensembles its first entries above 2,850 with a best of 2,916. Rank 47: 40 minutes of supervised cloning beat a 20-hour, 0.66B-step PPO run from random weights at the same network size.",
+      "transfer": "When a simulation competition publishes opponents' replays and the reward is sparse over a long horizon, build a replay-to-label pipeline and clone the current top agents in the first weeks, before investing in heuristics or RL from scratch.",
+      "ranks": [1, 2, 3, 4, 5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/7th-place-my-solution-only-behavior-cloning-t",
+          "quote": "Most of what my agent knows comes from your replays.",
+          "note": "Heuristic agent for seven weeks, BC for the last nine days, one RTX 5090"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/32nd-place-solution-opening-book-and-heuristics",
+          "quote": "My solution used heuristics and search, without machine learning.",
+          "note": "3rd on the public board on Sep 23, 32nd at the end"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/47th-place-teaching-a-farming-agent-from-replays",
+          "note": "Development-history table and PPO run 3"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/trading-clutch-no-b200",
+          "note": "States that LLM-based solutions dominated the leaderboard early and that many teams later imitated the top plan"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["behavior cloning", "BC", "imitation learning", "replay cloning", "supervised fine-tuning", "SFT", "heuristic agent", "opening book", "public replays", "sparse reward"]
+    },
+    {
+      "id": "kaggriculture/i2",
+      "title": "Relabeling replays with what the engine executed, not what the player ordered, and dropping games that fail to reproduce",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 4 fed both players' recorded actions to the engine, hooked the commit function to log the sells, buys and hires that executed, checked that replayed money matched recorded money at every step, dropped games that did not reproduce, and cancelled round trips. Rank 3 replayed demonstrations in its own engine and dropped games that failed to reproduce the official final balance. Rank 7 filtered to full 720-step games on one engine version without error status and removed repeated byte-identical action streams.",
+      "field_did": "The default was to train on the raw recorded orders. Rank 4's own earlier model did so and won 3 of 24 games against its previous best; no lower-ranked write-up read here mentions executed-action relabeling (rank 48 kept winners and losers of selected teams, rank 47 indexed replays by submission ID).",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A market order executes one unit at a time, stops at the first unit that fails and silently drops the rest, and strong players over-order on purpose. A clone trained on the orders learns to request quantities that only made sense in the teacher's exact state, and its mistakes compound once it leaves the teacher's state distribution.",
+      "impact": "Rank 4, same network against its previous best: 3/24 wins on raw orders, 12/24 on executed labels, 23/24 with the feed guard added.",
+      "transfer": "When cloning from logs of requested actions in an environment that can partly reject or truncate them, replay the logs through the engine, label with the executed effect, and discard logs that do not reproduce the recorded outcome.",
+      "ranks": [3, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/farmcore-a-one-pass-transformer-trained-on-what-t",
+          "quote": "We imitate what the engine executed, not what the player ordered.",
+          "note": "Relabeling section; 3/24, 12/24, 23/24"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/farmcore-a-one-pass-transformer-trained-on-what-t",
+          "quote": "Strong players over-order and let the engine silently drop the rest."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/kaggriculture-3rd-place-dsm-solution",
+          "note": "BC demonstrations replayed in the team's C++ engine; non-reproducing games dropped"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["label cleaning", "executed actions", "replay parsing", "engine parity", "over-ordering", "data quality", "imitation labels"]
+    },
+    {
+      "id": "kaggriculture/i3",
+      "title": "Pretrain on many top teams, then fine-tune on the newest versions of one strongest team instead of averaging styles",
+      "category": "training_recipe",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 4 pretrained on 8,583 replays of 67 submissions, fine-tuned on 563 and 766 replays of one team and averaged two fine-tunes. Rank 7 weighted games by 0.5^(age in days / 3), fine-tuned on the newest day and then specialised on 645 games of the target team's six newest versions. Rank 2 cloned 23 teams with a team embedding and fine-tuned 600 steps on the top team. Rank 5 trained on winners only, weighted to the newest and strongest games, and on the last day used only wins of the top three teams.",
+      "field_did": "The alternative was one pooled corpus of mixed teams and dates. Rank 4 measured that a pooled multi-teacher corpus with a team embedding was weaker than one consistent teacher, and rank 3's BC on a different team's style failed its gate (0.284). Rank 48 cloned 611 games mixing three teams, winners and losers, in its first stage, improved that clone with PPO, and gained again when a second BC phase trained on Sep 29 to 30 first-place games and later additions including rank 7's newer games (669 unique games in all). Rank 47 (silver) did use a similar three-stage narrowing, so this step alone did not separate gold from silver.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Top teams disagreed with each other on about a third of unit actions, so a clone of the mixture plays an average that no team plays and a new opening gets averaged out. Agents changed almost daily, so week-old replays described weaker play than the field's current best.",
+      "impact": "Rank 4: fine-tuning on a single team +$9.2k per game and 89/96 against the previous model; a clone matched its teacher on 88% of unit actions while top teams agreed on only 66 to 68%. Rank 48: after the whole second BC phase on newer expert games from more than one team, the final agent won 99.90% against the PPO checkpoint that phase started from (not a single-teacher ablation).",
+      "transfer": "When imitating a moving population of experts, use the broad pool only for pretraining, then fine-tune on the most recent games of the single strongest and most self-consistent expert, with recency weighting and the expert's version tracked by submission ID.",
+      "ranks": [2, 4, 5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/farmcore-a-one-pass-transformer-trained-on-what-t",
+          "quote": "Pretrain broadly, fine-tune narrowly, then average."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/7th-place-my-solution-only-behavior-cloning-t",
+          "quote": "Fresh data mattered more than anything else."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/its-sft-all-the-way-down",
+          "quote": "the newest and strongest games get most of the draws."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/48th-place-solution-policy-basin-hopping-with-ex",
+          "note": "Stage 1 data kept winners and losers of three teams; the second BC phase used 451 newest first-place games, then 105 more replays and rank 7 games (669 unique)"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["fine-tuning", "single teacher", "recency weighting", "fresh data", "team embedding", "winner-only", "specialist fine-tune", "model soup", "multi-teacher"]
+    },
+    {
+      "id": "kaggriculture/i4",
+      "title": "Ranks 1 and 3 took PPO past the clone with a pretrained critic, a pure win/loss reward at gamma 1, and millions of games on a reimplemented engine",
+      "category": "rl_selfplay",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 pretrained the value head on complete games with the policy frozen, used a terminal +1/0/-1 reward with gamma = 1, a Rust engine, a reference policy replaced only after winning 70 of 100 games, and about 8.29M and 9.04M self-play games on up to 48 GPUs. Rank 3 pre-warmed a separate antisymmetric critic, clipped the PPO ratio per decision instead of per step, kept a KL penalty to the last promoted version, trained in a PFSP league with a 768 to 1,536-game promotion gate, and used about 17,400 A100 hours. Rank 2 is not an example of this recipe: it ran only 15 PPO iterations of 688 games against older checkpoints with a target KL of 0.05, and its write-up does not state the PPO reward, gamma, critic pretraining or the gain from PPO.",
+      "field_did": "Most other teams' PPO from a BC start stalled, regressed or gained little. Rank 13 did not pretrain the critic and its agent collapsed into buying 3 of 4 plots every game. Rank 47 used a money-shaped reward with a scripted league and its best checkpoint scored 0.70 where the starting clone scored 0.77. Rank 48's PPO did improve on its BC start (ladder 1269.6 to 2177.2 at update 15), but its win rate against that start swung between 47.66% and 79.69% across updates and later updates did not hold the peak. Rank 7's full-network PPO made both players about $500 richer with no change in win rate, and rank 4's net-worth-reward PPO gained +$1.3k per game (64/96 seeds) but was dropped because of compute and left out of both final submissions.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The rating counts only wins, and past a certain level opponents cut total production to produce earlier, so money-shaped rewards optimise the wrong thing. With the outcome arriving after 719 transitions, a cold critic produces noisy advantages that destroy the cloned policy before it improves, and a step with about 31 sub-decisions leaves the PPO clip range at once unless the ratio is clipped per decision. A clone cannot beat the team it copies, so this stage is what separated ranks 1 and 3 from the imitation-only teams.",
+      "impact": "Rank 3: league win rate 0.359 to 0.542 with critic pre-warming, per-decision clipping and the antisymmetric critic together (no per-change breakdown); gamma = 0.999 let the win/loss signal reach only 89 of 720 steps. Rank 7 (imitation only) went 0-15 against rank 1 and 102-200 against rank 3 after the deadline. Compute: rank 1 about 8.29M and 9.04M games on up to 48 GPUs and rank 3 about 17,400 A100 hours for the project, against 5.5 A100 hours for rank 4's final model and about 30 RTX 5090 hours for rank 2's simplified reproduction recipe (its submitted weights took more).",
+      "transfer": "When fine-tuning a cloned policy with PPO in a long-horizon win/loss game, port the engine to a fast language first, pretrain the critic on full games with the policy frozen, reward only the outcome with gamma = 1, clip per sub-decision when a step has many, regularise toward the last accepted policy, and accept a new policy only through a gate of hundreds of games.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/1st-place-solution-our-journey-to-becoming-profe",
+          "quote": "We optimized only the terminal outcome: +1 for a win, 0 for a draw, and −1 for a loss.",
+          "note": "PPO Setup"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/kaggriculture-3rd-place-dsm-solution",
+          "note": "PPO section: critic pre-warm, per-decision clip, antisymmetric critic, 0.359 to 0.542; list of failed variants"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/a-good-league-is-all-you-need",
+          "quote": "I should have pretrained my critic on either the leaderboard data I cloned or my BC'd actor"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/47th-place-teaching-a-farming-agent-from-replays",
+          "quote": "PPO never got a fair run.",
+          "note": "Four PPO runs, none beat the clone"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/trading-clutch-no-b200",
+          "quote": "total money doesn't matter: opponents are already cutting total production to produce earlier"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["PPO", "self-play", "league", "PFSP", "critic pretraining", "value warm-up", "terminal reward", "reward shaping", "per-decision clipping", "KL penalty", "promotion gate", "compute scale", "BC to RL"]
+    },
+    {
+      "id": "kaggriculture/i5",
+      "title": "Strategies PPO could not discover were injected as policy-owned actions or short BC phases, not as reward shaping or logit bias",
+      "category": "rl_selfplay",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 alternated PPO with short BC phases (1 to 3 epochs with entropy terms and KL to a frozen reference) on games that showed the fourth-plot sequence and the tomato strategy, then resumed PPO. Rank 3 let a rule rewrite the sampled move before it reached the environment and recorded the rewritten move as the policy's own action, so PPO learned the fourth plot and melon purchases and the rule could be removed. Rank 1's stronger final agent likewise built its rule corrections into action selection during PPO.",
+      "field_did": "Other attempts pushed the policy from outside and failed. Rank 48 raised the sampling probability of strawberry purchases and no production chain appeared. Rank 13's league PPO collapsed into one plot-buying habit and a late entropy bonus did not undo it. Rank 3's own earlier tries show the default paths: a plot-purchase reward broke the critic (explained variance -4.86) and environment-side rule moves that were not recorded as policy actions had no effect (0.495 over 3,072 games). Rank 2 reports that self-play kept cycling around wheat trading.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A new strategy here is a long chain (buy the plot, hire, seed, water, haul, sell) that pays off days later, so on-policy exploration around a cloned policy never completes it and a bias on one action only wastes money. Showing the whole chain as the policy's own behavior gives PPO complete trajectories to evaluate and keep.",
+      "impact": "Rank 3: fourth-plot intervention moved the win rate against a strong 3-plot opponent from 0.656 to 0.875. Rank 1: after BC on fourth-plot games the agent started buying and farming the plot, and it regained 1st on Sep 28 after adding tomato, fourth-plot and shop-mix strategies (it had dropped to 2nd on Sep 24).",
+      "transfer": "When self-play from a cloned policy will not find a multi-step strategy you can see in others' replays, add it by a short regularised BC phase on games that contain it, or by a rule whose rewritten moves are logged as the policy's own actions, then continue PPO; do not rely on reward bonuses or action-logit bias.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/kaggriculture-3rd-place-dsm-solution",
+          "quote": "Only the timing of plot purchases is constrained, by a rule we derived from top teams' replays.",
+          "note": "Training-time interventions; 0.656 to 0.875"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/1st-place-solution-our-journey-to-becoming-profe",
+          "quote": "Incorporate the rules into action selection during further PPO training",
+          "note": "Final submissions table; BC/PPO alternation for the fourth plot and tomato"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/48th-place-solution-policy-basin-hopping-with-ex",
+          "note": "Strawberry logit bias did not create strawberry production"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/a-good-league-is-all-you-need",
+          "quote": "About 2 hours before submission I recognized it was buying 3/4 land plots every game"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["exploration", "strategy injection", "intervention", "BC-PPO alternation", "DAgger-like", "local optimum", "strategy collapse", "fourth plot", "action rewriting"]
+    },
+    {
+      "id": "kaggriculture/i6",
+      "title": "A few narrow rules for states the teachers never show (overflow sell, last-turn liquidation) paid off, while broad common-sense rules lost money",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1, 2, 3, 4 and 7 each put a small rule layer over the network: sell what would overflow the shed on the day's last turn, walk back and sell everything at the end of the game, and remove moves that certainly have no effect. Rank 4 added a feed guard and rank 3 a melon-seed purchase rule and a last-day collection planner. Each rule was kept only after paired-game tests, and ranks 3, 4 and 7 report that most broader rules they tried were rejected.",
+      "field_did": "The pure-policy alternative leaves these cases to the network. Rank 48 used only legality masks and quantity clipping, with no overflow or endgame rule, and rank 13 mentions no rule layer. Rank 47 did have overflow and liquidation rules, so the rules alone did not decide the medal colour. Broad rules were the common mistake inside top teams too: rank 4's six 'common sense' rules were neutral or negative and rank 3 lost about 2,000 coins per game by replacing PASS moves or feeding early.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "End-of-day overflow and the final turns are rare or absent in the teachers' replays in the form the clone meets them, because the clone's stock drifts from the teacher's. Imitation gives no signal there and a single mistake destroys goods, so a rule that fires only when the loss is certain is free money, while a rule that overrides ordinary decisions fights a policy that already encodes better timing.",
+      "impact": "Rank 2: two rules about +$600 per game (overflow +$350 to +$800, endgame +$30 to +$180). Rank 3: wasted-move fixes, sells and collection plan +4.99pp, melon-seed rule +8.15pp, full chain 74.2% to 87.8% over 1,792 games per arm. Rank 4: night-shed sell +$0.5k. Rank 7: 6 of 61 lost forks turned into wins, none the other way.",
+      "transfer": "When deploying a cloned or RL policy in a game with irreversible end-of-period losses, add rules only for moves that are certainly wasted or certainly lose value, test each with paired games, and discard rules that second-guess normal play.",
+      "ranks": [1, 2, 3, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/kaggriculture-3rd-place-dsm-solution",
+          "quote": "Narrow rules that fix only moves that certainly have no effect work better than broad rules.",
+          "note": "Post-processing ablation on gen70"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/7th-place-my-solution-only-behavior-cloning-t",
+          "quote": "Almost every rule I tried on top of BC was neutral or negative"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/trading-clutch-no-b200",
+          "note": "Rule layer: overflow selling and endgame selling, with dollar values"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/farmcore-a-one-pass-transformer-trained-on-what-t",
+          "note": "Feed guard, night-shed sell, end sell; six common-sense rules neutral or negative"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["rule layer", "post-processing", "action override", "overflow sell", "endgame liquidation", "hybrid agent", "heuristic correction", "out-of-distribution states"]
+    },
+    {
+      "id": "kaggriculture/i7",
+      "title": "Checkpoints were chosen by paired-seed full games against a panel of reacting opponents, never by imitation loss or win rate against one reference",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 4 selected checkpoints only by paired-seed money against 5 to 7 opponents over about 19k CPU games. Rank 3 judged network size and every change by paired games, with a promotion gate of 768 to 1,536 games and z > 2. Rank 1 played 100 games per matchup from both seats against several agents because beating its reference did not transfer. Rank 7 counted flipped games with sign tests on forks of real games, and rank 2 treated the live leaderboard as the league.",
+      "field_did": "The lower-ranked teams read here also learned that imitation metrics mislead, but their game evaluation was thinner: rank 47 had 10 validation seats, judged each PPO run 'after hours on a noisy read' and tuned against its own cloned opponents; rank 48 selected on a fixed panel of two community heuristics with fixed seats and notes that ladder opponents differed from it. Rank 3 found that BC-cloned virtual opponents were about 0.4 easier in win rate than the real teams.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Imitation accuracy and deployed strength were uncorrelated or inversely related, strength was not transitive between agents, and most games were decided by margins smaller than one move's effect, so only many paired games against varied opponents that react to the board separate a real gain from noise.",
+      "impact": "Rank 4: whole-turn validation accuracy had rank correlation -0.86 with money over eight versions; 64% of games had a gap under $2k on about $100k. Rank 3: an interim A/B difference of +6.4pp shrank over all games. Rank 48: a better-fitting epoch won only 42.97% against the earlier one. Rank 47: 92% action accuracy still lost games.",
+      "transfer": "When building an agent by imitation or self-play, set up paired-seed, both-seat full-game evaluation against at least five varied real or strong opponents before tuning anything, size each comparison for a significance test, and treat validation loss and win rate against a single reference or against your own clones as non-evidence.",
+      "ranks": [1, 2, 3, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/kaggriculture-3rd-place-dsm-solution",
+          "quote": "Decide by games against opponents that react to the board, not by losses or local metrics."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/trading-clutch-no-b200",
+          "quote": "100% winrate against one solution predicts nothing about actual league ELO"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/farmcore-a-one-pass-transformer-trained-on-what-t",
+          "note": "Validation accuracy against money: rank correlation -0.86; noise statistics"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/47th-place-teaching-a-farming-agent-from-replays",
+          "quote": "92% action accuracy still lost games."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/48th-place-solution-policy-basin-hopping-with-ex",
+          "quote": "Action fitting can improve while complete-game strength fluctuates.",
+          "note": "Fixed-panel evaluation against two heuristics, fixed seats"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["paired seeds", "full-game evaluation", "local league", "non-transitivity", "validation loss", "checkpoint selection", "promotion gate", "sign test", "noise", "offline metric mismatch"]
+    },
+    {
+      "id": "kaggriculture/i8",
+      "title": "Because public replays let anyone clone the leader, the winner withheld its strongest agents until the deadline and clones stayed behind their teachers",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 noted that only the two most recent submissions generate public replays, saw copies of its openings and layouts appear after it released a candidate, and held its stronger candidates back until near the deadline. Its final agents were trained past anything visible in replays, and it kept two different finals (corrections at inference and corrections inside PPO).",
+      "field_did": "Teams that led earlier played their best agents in public and became the teachers: rank 3's team name asks the medalists who cloned its records to vote, and it was the main teacher of rank 7 for most of nine days and a data source for ranks 32 and 48. The imitation-only teams could not pass what was visible: rank 7 went 0-15 against rank 1 after the deadline, rank 5 found only 3 wins against the first-place agent to learn from, and rank 2's newest training data was 15 hours old.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "In a ladder where replays are public and most strong agents are clones, an agent shown early becomes training data for dozens of rivals within a day, and a clone of last week's agent is rated against a field that has since moved. Timing the release decides how much of the lead survives to the post-deadline games.",
+      "impact": null,
+      "transfer": "When a ladder publishes replays of recent submissions, measure strength locally against saved copies of rivals, keep the strongest agent off the ladder until the last safe moment, and if you are the one cloning, plan a stage that can exceed the teacher (self-play or strategy injection) because the newest play of the leader will not be in your data.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/1st-place-solution-our-journey-to-becoming-profe",
+          "note": "Submission strategy: only the two most recent submissions generate public replays; stronger candidates held back to limit replay leakage. The claim that rivals copied its openings is the authors' inference from replays."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/7th-place-my-solution-only-behavior-cloning-t",
+          "note": "Teachers were rank 3 and then rank 1; post-deadline record 0-15 against 1st; a clone cannot get past the team it copies"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/kaggriculture/writeups/its-sft-all-the-way-down",
+          "note": "Only 3 wins against the first-place solution were found"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["replay leakage", "sandbagging", "submission timing", "information hiding", "ladder", "cloning", "teacher ceiling", "late submission"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "fable",
+    "sources_fetched": 12,
+    "limitations": "Read 10 of the 22 indexed write-ups (ranks 1, 2, 3, 4, 5, 7, 13, 32, 47, 48); ranks 6, 8, 9, 10, 12, 17, 19, 22, 24, 26, 27 and 28 were not read. The lowest rank read is 48 (silver): no bronze or no-medal write-up was found in the index, so the contrast with the bulk of the 10,148 teams rests on top teams' statements and on the development histories of ranks 32 and 47. The public heuristic notebooks and the competition overview were not fetched; the baseline is described from write-ups. Leaderboard rows 3 and 5 to 7 and the bronze cutoff were missing from the proxy output, so the gold medals of ranks 3, 5 and 7 follow from the gold zone ending at rank 30, and the scores of ranks 3 and 5 are not recorded. All write-ups were read through a small-model extraction, so quotes are as that model returned them and GitHub repositories were not opened. The 'two_stage' trait is used for the post-deadline rating games with frozen agents."
+  }
+}

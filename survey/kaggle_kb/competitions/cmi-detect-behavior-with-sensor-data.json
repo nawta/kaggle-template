@@ -1,0 +1,532 @@
+{
+  "schema_version": 1,
+  "slug": "cmi-detect-behavior-with-sensor-data",
+  "title": "CMI - Detect Behavior with Sensor Data",
+  "url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data",
+  "year": 2025,
+  "kind": "featured",
+  "domains": ["signal_sensor", "time_series", "multimodal"],
+  "task_types": ["multiclass_classification"],
+  "traits": [
+    "group_structure",
+    "leak_present",
+    "train_test_shift",
+    "cv_lb_mismatch",
+    "code_competition",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "small_data"
+  ],
+  "metric": "CMI_2025: average of binary F1 (BFRB-like vs non-BFRB-like gesture) and macro F1 over gesture classes with the non-BFRB-like gestures collapsed into one class",
+  "n_teams": 2657,
+  "summary": "Classify which of 18 gestures (8 body-focused repetitive behaviors such as hair pulling, 10 everyday gestures) a subject performs, from one sequence of a wrist-worn Helios device with an IMU, 5 thermopiles and 5 time-of-flight sensors. Half of the test sequences carry IMU data only, the left-handed subjects and two subjects who wore the device upside down break the sensor axes, and an evaluation API serves the test sequences one at a time in random order. The data was collected under a fixed protocol, so each subject performs each (gesture, body orientation, initial behavior) cell at most once, and the subject id is visible at test time.",
+  "baseline": "Public notebooks (an IMU-only LSTM, a PyTorch multi-branch baseline with augmentation, a BiLSTM/GRU attention model on IMU+THM+TOF, a single BERT model titled LB 0.82) classified each sequence on its own with a residual SE-1D-CNN plus GRU/LSTM/attention on public features: gravity-removed linear acceleration, angular velocity from the quaternion, TimeStretch/TimeShift and mixup. Ensembles of such per-sequence models with handedness mirroring scored 0.84 to 0.86 private (ranks 29, 35, 42 and 48 at 0.843 to 0.850, silver zone); the same kind of ensemble was the pre-post-processing state of ranks 2, 3 and 9 (0.854, 0.864, 0.841 private).",
+  "what_separated_top": "The top teams stopped treating sequences as independent. They noticed that a subject performs each protocol cell a fixed number of times and re-assigned all of a subject's predictions jointly (Hungarian assignment over accumulated probabilities, or a Transformer across the subject's sequences), which was worth +0.014 to +0.027 private while the gap from gold cutoff to rank 48 was 0.016. The field kept an argmax per sequence and spent its time on architectures, features and augmentation. A second, smaller gap came from detecting devices worn upside down in the private test set (+0.013 private at rank 6, invisible on the public leaderboard).",
+  "leaderboard_note": "Private scores: rank 1 0.886193, rank 3 0.878261, gold cutoff (rank 15) 0.858853, first silver (rank 16) 0.858101, rank 48 0.842798 (still silver). The bronze cutoff was not read. Every team read dropped from public to private (rank 3 ensemble 0.897 to 0.878, rank 9 0.882 to 0.868, rank 29 0.879 to 0.849, rank 35 0.870 to 0.845). Scores of history-dependent solutions changed with the random sequence order: rank 4 saw 0.868 to 0.880 across resubmits of one solution, and rank 3 says its result ranged from 2nd to 6th depending on order.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "45 rows came back up to rank 48; ranks 2, 4, 13 and 39 were missing from the extract, and the page did not say public or private (scores match the private scores in the write-ups)."},
+    {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/overview", "kind": "index", "access": "fetched", "note": "Task description, 18 gestures (8 BFRB-like, 10 non-BFRB-like), half of the test set IMU-only. The metric definition, limits and timeline did not come back."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Write-up URLs for 22 ranks, team count 2657."},
+    {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/discussion/603544", "kind": "kaggle_discussion", "access": "fetched", "note": "'Two useful oberservations about the data' by ryches (rank 11): each subject did a gesture twice per orientation, 21 gesture-orientation combinations never occur. Cited by the rank 1 write-up for its post-processing."},
+    {"url": "https://www.kaggle.com/code/wasupandceacar/lb-0-82-5fold-single-bert-model", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Public notebook whose title states LB 0.82; rank 4 reused its BERT architecture and derived features."},
+    {"url": "https://www.kaggle.com/code/jiazhuang/cmi-imu-only-lstm", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Public IMU-only LSTM baseline named as the starting point by ranks 3 and 35."},
+    {"url": "https://www.kaggle.com/code/myso1987/cmi3-pyroch-baseline-model-add-aug-folds", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Public PyTorch baseline credited by ranks 1 and 29."}
+  ],
+  "solutions": [
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r1",
+      "rank": 1,
+      "team": "Devin | Ogurtsov | zyz",
+      "medal": "gold",
+      "score": "0.886193",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/cmi-1st-place-solution", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://github.com/statist-bhfz/kaggle_cmi_1st_place_solution", "kind": "github", "access": "not_accessed", "note": "Training code linked from the write-up."},
+        {"url": "https://www.kaggle.com/code/yuanzhezhou/final-sub-cmi3", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Inference notebook linked from the write-up."}
+      ],
+      "summary": "Three members each built a family of per-sequence models (CNN-GRU with separate stems per feature group, pure residual CNNs, LSTM and attention models, a 3D CNN on TOF, simple RNN plus CNN1D), trained on 5-fold GroupKFold by subject. Two large ensembles, one for IMU-only samples and one for all-features samples, are combined as a weighted sum of logits, and a post-processing step uses the limited number of samples per class and per orientation for each subject. The write-up gives no CV or ablation numbers.",
+      "key_points": [
+        "Post-processing that accounts for the limited number of samples per class and per orientation per subject, following the data-structure thread by the rank 11 team; orientation is predicted by extra models",
+        "Large separate ensembles for IMU-only and all-features samples, combined as a weighted sum of logits; IMU-only models are blended into the all-features prediction and a TOF-only 3D CNN (about 0.83 alone) blends well",
+        "Data cleaning before modeling: left-handed subjects mirrored (flip acc_x, convert rot to Euler angles and flip y and z), subjects who wore the device incorrectly removed, sequences with gesture/total ratio below 0.2 or with TOF fully missing removed",
+        "One member used no scalers at all and reports this as the largest early improvement; another used a robust scaler",
+        "Gravity-removed acceleration features (the '***2' features) are named an important part of the solution; 16 to 35 IMU features per member",
+        "Sequence length increased by 5 at inference: no CV gain, used only to decorrelate models",
+        "TOF value -1 replaced by 500 because -1 encodes large distance"
+      ],
+      "what_didnt_work": [
+        "A dense GRU scores lower and helps the ensemble only a little",
+        "Choosing augmentation probabilities and strengths was hard to do reliably"
+      ],
+      "stack": ["cnn-gru", "1d-cnn", "lstm", "attention", "3d-cnn", "groupkfold", "mixup", "time-stretch", "time-shift", "logit-ensemble", "subject-level-postprocessing", "handedness-mirroring"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r2",
+      "rank": 2,
+      "team": "daiwakun",
+      "medal": "gold",
+      "score": "0.878 (from the write-up; the leaderboard row was missing from the extract)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/2nd-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Team name not shown; daiwakun is the author handle. The comment thread under the write-up was also read."},
+        {"url": "https://github.com/Yamato-Arai/kaggle-cmi-detect-behavior-2nd-place-solution", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "A solo solution with three residual SE-CNN variants (one 1D CNN branch per modality, a per-frame 2D CNN on TOF grids) that predict a composite 102-class label of initial behavior, orientation and gesture. Per subject, the class assignment that maximizes the summed log-probability under a no-repeat constraint is solved with the Hungarian algorithm and recomputed over all sequences seen so far. The model also takes a fine-tuning step on test pseudo labels each time a batch of test sequences has accumulated.",
+      "key_points": [
+        "Ablation, public | private: no pseudo labels and no post-processing 0.862 | 0.854; pseudo labels only 0.865 | 0.858; post-processing only 0.891 | 0.875; both 0.900 | 0.878",
+        "Composite target of (Relaxes&Moves or Moves, orientation, gesture) with 102 classes, so that each class occurs at most once per subject and the constraint becomes a one-to-one assignment",
+        "The assignment is recomputed from scratch over every sequence of the subject seen so far, so early predictions do not lock later ones",
+        "Phase-aware attention: an auxiliary 3-class phase predictor (moving to target, at target, performing gesture) weights three attention maps, because plain temporal attention over-focuses on long transition phases",
+        "Mixup only within the same phase, with the moves-to-target segments aligned at their end points before mixing",
+        "Online test-time update: one fine-tuning step at lr 5e-5 per accumulated batch of test sequences",
+        "Four models for the combinations of IMU rotation present or absent and THM/TOF present or absent; the two upside-down subjects corrected by sign flips with their TOF set to NaN; 10 folds",
+        "The author says in the comments that the dataset trick was found four days before the deadline and explains the late leaderboard jump"
+      ],
+      "what_didnt_work": [
+        "No reliable TOF correction was found for the two rotated subjects, so their TOF was set to NaN",
+        "THM was not used"
+      ],
+      "stack": ["se-1d-cnn", "2d-cnn-tof", "attention-pooling", "composite-target", "hungarian-assignment", "subject-level-postprocessing", "test-time-adaptation", "pseudo-labeling", "phase-aware-attention", "mixup", "6d-rotation"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r3",
+      "rank": 3,
+      "team": "ln | yu4u | Theo | minerppdy",
+      "medal": "gold",
+      "score": "0.878261",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/3rd-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A four-member blend of very different model families: transformers and 2D CNNs (MaxViT, ConvNeXt-V2) on resized inputs, an EfficientNet-like 1D CNN and ModernBERT, EfficientNet image models on the feature matrix, and a multi-branch network. Blend weights were chosen on team CV. An online post-processing step caps each subject at two predictions per (gesture, orientation) pair with the Hungarian method.",
+      "key_points": [
+        "Post-processing lifted the ensemble from public 0.882 | private 0.864 to public 0.897 | private 0.878",
+        "Cap of 2 predictions per (gesture, orientation) pair per subject, solved online with linear_sum_assignment over a cache of predictions for each (subject, orientation) bucket",
+        "Handedness normalization (channel swaps or a quaternion rotation), quaternion sign handling and augmentation are described as key boosts to all models",
+        "The two outlier subjects were corrected during training; the team cites rsakata's +0.01 from a similar strategy",
+        "Member pipelines before blending: Theo IMU CV 0.844, all sensors CV 0.897, public 0.868, private 0.852; Yu4u 0.8423, 0.8857, 0.862, 0.847; Leonid CV 0.8636, public 0.863, private 0.859; Minerppdy 0.8283, 0.8850, 0.859, 0.848",
+        "Auxiliary heads for behavior and orientation, a BCE gesture/transition mask head, and a weighted sum of three cross-entropy losses over 18, 9 and 2 classes",
+        "Public features were strong enough to be used as-is or in variants"
+      ],
+      "what_didnt_work": [
+        "Transformer-based models blended poorly together and were probably over-engineered",
+        "Post-processing results varied a lot with sequence order: the team would have finished between 2nd and 6th depending on it",
+        "The post-processing ignored that some gesture-orientation pairs do not exist; the team noticed too late",
+        "An outlier-detection model found no further outlier subjects",
+        "New features were hard to find beyond the public ones"
+      ],
+      "stack": ["transformer", "deberta", "squeezeformer", "modernbert", "maxvit", "convnext-v2", "efficientnet", "se-1d-cnn", "hungarian-assignment", "subject-level-postprocessing", "ema", "mixup", "cutmix", "auxiliary-heads"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r4",
+      "rank": 4,
+      "team": "dott1718",
+      "medal": "gold",
+      "score": "0.876 (selected submission, from the write-up; the leaderboard row was missing from the extract)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/4th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Team name not shown; dott1718 is the handle in the linked inference notebook."},
+        {"url": "https://www.kaggle.com/code/dott1718/cmikn-ensemble3b-re5", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Inference notebook with code and weights."}
+      ],
+      "summary": "A blend of two heavily bagged architectures (a CNN with attention and pooling over separate branches, and a BERT model taken from a public notebook), each trained as an IMU-only and a full-data model. The target is the combination of gesture, orientation and the hidden Relax&Move/Move state, which no subject repeats. Predicted probabilities are accumulated per subject and each new record is decided by a maximum-likelihood assignment with every class allowed at most once.",
+      "key_points": [
+        "New target with 18 * 4 * 2 potential values; no subject had more than one sequence of any value",
+        "Per-subject history of predicted probabilities; for each new record a maximum-likelihood optimization with each class used at most once; for early records the classes of past sequences are zeroed, then probabilities are summed by gesture and the argmax taken",
+        "IMU-only models gave a very good boost when blended with the full-data models",
+        "Augmentation built on the phase structure: drop early Transition records, drop late Gesture records, mix Transition and Gesture segments of different records with the same target",
+        "Resubmits of the final solution scored from 0.868 to 0.880 because records arrive in random order; the author calls the final choice a lottery",
+        "A limited feature set chosen by CV: gravity-free acceleration, angles from rotation vectors, scaled THM and TOF, missing rotation estimated from acceleration"
+      ],
+      "what_didnt_work": [
+        "Complex derived features gave no CV value",
+        "Some IMU-derived variables from the public BERT notebook hurt CV and were dropped",
+        "The benefit of augmentation could not be judged given the leaderboard variance"
+      ],
+      "stack": ["1d-cnn", "attention", "bert", "composite-target", "maximum-likelihood-assignment", "subject-level-postprocessing", "bagging", "mixup", "imu-only-model"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r5",
+      "rank": 5,
+      "team": "have fun",
+      "medal": "gold",
+      "score": "0.873902",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/5th-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Instead of a rule-based post-processing, the team put the subject structure into the model: all sequences of one subject form a batch, a CNN/RNN/Transformer extracts per-sequence features, and a Transformer layer runs across the subject dimension. At inference the subject's history is accumulated before the current sequence is predicted. Sequence-level models serve as fallback while the history is short.",
+      "key_points": [
+        "The subject-based model improved the score by about 0.02 over the sequence-based model; averaging the two members' solutions added about 0.01",
+        "5-fold CV split by subject: IMU-only 0.855, all features 0.898",
+        "Training samples each subject's sequences at ratios 0.5 to 0.8, repeated, to make the model robust to the unstable order of the API",
+        "Blend weight of the subject model grows with history: min(n_hist,15)/15 for IMU-only and min(n_hist,30)/30 for all features, then 0.8 * blend + 0.2 * imu_subject",
+        "The IMU-only path is chosen when at least 50% of thm_1 values are null",
+        "The solution was frozen three days before the deadline and the last 15 submissions were spent re-evaluating it to choose the 2 final submissions, because scores fluctuate with each submission",
+        "Features and augmentations came mainly from public code"
+      ],
+      "what_didnt_work": [
+        "The subject-based model is weak when the history is short, so the sequence model is kept as fallback",
+        "The authors think their sequence-level model is weaker than those of the teams above them"
+      ],
+      "stack": ["subject-level-transformer", "set-transformer", "1d-cnn", "rnn", "transformer", "history-aware-inference", "imu-only-model", "groupkfold"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r6",
+      "rank": 6,
+      "team": "Jack (Japan)",
+      "medal": "gold",
+      "score": "0.873899",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/6th-place-solution", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/rsakata/cmi3-6th-place-solution-partial", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "Gold without any subject-level post-processing. Two near-identical custom networks with one 1D-CNN branch per sensor modality and gesture segments estimated by a small U-Net, each trained 50 times on the full data with different seeds and averaged. The decisive step was a classifier that detects devices worn rotated by 180 degrees and corrects those test sequences.",
+      "key_points": [
+        "Upside-down handling applied to the test data raised private from 0.860 to 0.873 while public stayed at 0.871; the author was unsure about it and put it in only one final submission",
+        "The two training subjects SUBJ_019262 and SUBJ_045235 were identified from flipped acc_x and acc_y distributions and corrected, giving above 90% CV accuracy for them with all sensors",
+        "Left-handed conversion (flip acc_x and rotvec_diff y/z after removing the facing-direction angle) is called critical, about 85% CV accuracy for left-handed subjects",
+        "CV with 10-fold StratifiedGroupKFold read as a 5-seed average: model 1 single seed 0.864, 5 seeds 0.874; models 1+2 0.877, public 0.873, private 0.858 before full-data training",
+        "Final submission averages 100 models (2 networks x 50 seeds) trained on the full dataset",
+        "Grouped first convolution per channel in every 1D-CNN block, input limited to the last 75 frames, pooling done separately over gesture and non-gesture segments",
+        "One network outputs both an all-input and an IMU-only prediction; the IMU-only one is used when more than 50% of TOF values are missing"
+      ],
+      "what_didnt_work": [
+        "Mix-up and data augmentation did not help and were not used",
+        "EMA improved single-seed CV but the gain disappeared under seed averaging",
+        "AdamW did not clearly beat RAdamScheduleFree",
+        "Collapsing the non-target gestures; 18 classes were slightly better",
+        "No post-processing was applied"
+      ],
+      "stack": ["1d-cnn", "grouped-convolution", "u-net", "seed-averaging", "full-data-training", "radam-schedulefree", "stratifiedgroupkfold", "device-orientation-detection", "handedness-mirroring", "auxiliary-orientation-loss"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r8",
+      "rank": 8,
+      "team": "My code wrote Junie",
+      "medal": "gold",
+      "score": "0.868994",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/8th-place-solution-and-competition-walkthrough", "kind": "kaggle_writeup", "access": "fetched", "note": "The score pairs in the walkthrough table are not labeled public or private and were not used."}
+      ],
+      "summary": "A solo walkthrough from an LGBM baseline to separate IMU and ToF ensembles of per-modality encoders (residual SE 1D CNN, bidirectional GRU, attention pooling, a 2D conv encoder for ToF) with modality dropout and auxiliary heads. Ensemble weights come from a Dirichlet search on out-of-fold predictions. A post-processing step uses the fact that every subject performs the same gesture set with fixed counts.",
+      "key_points": [
+        "Post-processing from the per-subject gesture counts added about +0.01 on local CV (std 0.0015): IMU 0.8435 to 0.854, ToF 0.8913 to 0.903",
+        "The author read the large gap between the top leaderboard scores and model-only scores as a sign that a post-processing existed, then found it in the data",
+        "Fixing the local metric implementation moved local CV from about 0.805-0.815 to 0.82-0.824",
+        "EMA only worked after buffers were copied along with parameters",
+        "Auxiliary binary gesture/non-gesture head (weight 0.3), a 4-class head and a small regression head (weight 0.05); mixup with probability 0.8"
+      ],
+      "what_didnt_work": [
+        "Hand-flip, small-rotation and TTA variants took much time and gave no gain",
+        "Almost every custom feature made the NN results worse",
+        "Gradient boosting as a final model, including PCA or autoencoder features, was a dead end",
+        "The author rates the Dirichlet weight search on OOF as too risky when CV is not aligned with the leaderboard and thinks a simple average with a CV cutoff might have done better"
+      ],
+      "stack": ["se-1d-cnn", "bigru", "attention-pooling", "2d-cnn-tof", "modality-dropout", "dirichlet-weight-search", "subject-level-postprocessing", "ema", "mixup", "lightgbm"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r9",
+      "rank": 9,
+      "team": "Fnoa",
+      "medal": "gold",
+      "score": "0.868692",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/9th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A hybrid CNN-RNN close to the public architecture (residual SE CNN blocks, bidirectional GRU with attention, parallel IMU, thermal and ToF branches) with public features and augmentations. The model predicts 51 gesture-plus-orientation targets with BCEWithLogitsLoss, in a normal and an inverse-target version, and a subject-history post-processing adjusts the current prediction with the past predictions of the same subject.",
+      "key_points": [
+        "Subject-aware post-processing, called the game changer: IMU CV 0.81 to 0.84, all-sensor CV 0.84 to 0.89, public 0.850 to 0.882, private 0.841 to 0.868",
+        "51 targets (gesture plus orientation) instead of 18 gestures",
+        "A normal and an inverse-target version of every model; combining both significantly improved the post-processing, and the author does not know why",
+        "Each model trained on a random subset of the variables, plus EMA (decay 0.8 and 0.9) and non-EMA versions, for diversity",
+        "A sensor-availability check selects the IMU, THM+IMU or TOF+IMU model",
+        "Architecture, IMU features and augmentations are the same as the public notebooks"
+      ],
+      "what_didnt_work": [
+        "Different preprocessing pipelines tested for robustness gave no gain"
+      ],
+      "stack": ["se-1d-cnn", "bigru", "attention", "bce-with-logits", "composite-target", "inverse-target", "subject-level-postprocessing", "ema", "mixup", "feature-subsampling"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r29",
+      "rank": 29,
+      "team": "I2nfinit3y",
+      "medal": "silver",
+      "score": "0.849543",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/29th-place-solution-handedness-augmentation-trick", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A team ensemble of per-sequence 1D-CNN models (separate conv branches for IMU and THM/TOF, with BiLSTM and attention pooling in one member's model) built on public notebooks, in three branches for IMU-only, all sensors, and all sensors with missing rotation. Its distinctive step is a handedness augmentation that converts left-hand data to right and back. There is no subject-level post-processing, and the ensemble fell from 0.879 public to 0.849 private.",
+      "key_points": [
+        "Final ensemble: CV 0.895, public 0.879, private 0.849; a variant averaging left- and right-handed checkpoints scored 0.851 private and was not the selected one",
+        "Handedness augmentation (flip acc_x and adjust rotation features) gave about +0.004 on the leaderboard",
+        "A model trained without rotation features for sequences with missing rotation gave about +0.004",
+        "The two subjects who wore the sensor upside down were removed from training, not corrected",
+        "CrossEntropy plus TripletLoss with hard-sample mining, a gated TOF branch, EMA, mixup and CutMix, TimeStretch and TimeShift from a public notebook",
+        "SGKF 10-fold, ensemble weights based on CV"
+      ],
+      "what_didnt_work": [
+        "An orientation head as auxiliary target raised CV but not the leaderboard",
+        "Explicit handling of the gesture-orientation pairs was planned and not finished for lack of time",
+        "Converting all data to one hand and training separate models: single models +0.004, ensemble worse",
+        "Nearest-neighbor target features, per-sequence missingness-based ensemble weights, sequence length as a feature, spectrograms",
+        "Separating gesture and transition phases made no difference",
+        "Training on reversed sequences stabilized training without real gains"
+      ],
+      "stack": ["1d-cnn", "bilstm", "attention-pooling", "triplet-loss", "label-smoothing", "ema", "mixup", "cutmix", "time-stretch", "handedness-augmentation", "public-notebook-base"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r35",
+      "rank": 35,
+      "team": "Bruno Arpa",
+      "medal": "silver",
+      "score": "0.845775",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/35th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo entry in the author's second competition: a multi-branch 1D CNN with two parallel GRUs (transition and gesture) and an auxiliary phase loss for IMU, extended with a Performer over the five ToF/thermal sensors and a 2D CNN over the 8x8 ToF images for the full data. It predicts the 18 gestures only, averages fold logits, and has no subject-level post-processing.",
+      "key_points": [
+        "IMU-only CV 0.842, full-data 10-fold CV 0.898, average 0.870; public 0.870, private 0.845",
+        "The author names as regrets: using gestures only and ignoring the orientation label, untuned hyperparameters, and probably overfitting on validation",
+        "10 StratifiedGroupKFold splits instead of 5 gave less variance between seeds",
+        "The two upside-down subjects were kept and corrected, and handedness was normalized",
+        "EMA helped; jitter TTA gave about +0.001 on the leaderboard and was dropped"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling at inference on high-confidence sequences; the author believes it was done incorrectly",
+        "Ensembling did not help, which the author puts down to low model diversity",
+        "Dilated CNNs, TCNs, deeper or wider models, multi-head attention on the IMU model",
+        "Hierarchical or expert heads for confused gesture pairs, demographic features including FiLM conditioning",
+        "Focal loss, SWA, AdamW, 6D quaternions, more skew/kurtosis features, PCA, collapsing non-target classes"
+      ],
+      "stack": ["1d-cnn", "gru", "performer", "2d-cnn-tof", "stratifiedgroupkfold", "ema", "mixup", "time-warp", "auxiliary-phase-loss"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r42",
+      "rank": 42,
+      "team": "Bilzard",
+      "medal": "silver",
+      "score": "0.843683",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/42th-solution-late-sub-private0-854", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/tatamikenn/top4-flip-detection/notebook?scriptVersionId=260191735", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Late-submission notebook with flip detection."}
+      ],
+      "summary": "A 20-model probability-average ensemble (4 architectures x 5 folds: a triple-tower model with IMU, ToF and IMU+ToF branches, BERT and BiLSTM variants) with per-target temporal attention, multi-task heads and heavy augmentation. No subject-level post-processing. After the deadline the author added a classifier that detects flipped devices in the test set and gained 0.01 private with the same models.",
+      "key_points": [
+        "Final submission: CV 0.861 (IMU-only 0.83, full 0.892), public 0.853, private 0.843; the same ensemble with test-time flip correction, submitted late, scores 0.854 private",
+        "Flip detector trained on synthetic flipped data (inverse transform applied with p=0.066), precision 0.996 and recall 0.980; samples above 0.5 are corrected",
+        "Left-handed data converted to pseudo right-handed data, almost the same as the rank 6 conversion",
+        "A separate temporal attention module for each target (gesture, orientation, target type, behavior) is called the key modeling factor",
+        "CV and leaderboard disagree across single models: the best CV model (0.849) has the lowest public score (0.838)",
+        "Augmentation that replaces non-gesture frames with frames of another sequence with the same orientation and gesture slightly improved CV"
+      ],
+      "what_didnt_work": [
+        "Squeezeformer blocks gave nothing over plain temporal attention layers",
+        "CrossAttention and LSTM were weaker than BERT as single models",
+        "The flip correction was not in the final submissions; it came as a late submission"
+      ],
+      "stack": ["triple-tower", "bert", "bilstm", "temporal-attention", "multi-task", "heavy-augmentation", "device-orientation-detection", "handedness-mirroring", "probability-averaging"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/r48",
+      "rank": 48,
+      "team": "HayatoFujihara",
+      "medal": "silver",
+      "score": "0.842798",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/48th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A simple average of per-sequence models: 2 transformers, 2 GRUs and 1 squeezeformer for IMU-only, and 10 GRUs (2 versions x 5 seeds, best and final checkpoints) for the full data, with a 1D CNN layer after the input. Features are rolling statistics of acc_x. The write-up mentions neither orientation in the target nor any subject-level post-processing.",
+      "key_points": [
+        "A 1D CNN layer after the input, added to the GRU, significantly boosted CV",
+        "Rolling standard deviations (window 5) of acc_x, EMA and mixup (alpha 1.0) each improved CV",
+        "A feature added twice by accident improved CV by about 0.01, for reasons the author cannot explain",
+        "ToF -1 replaced by NaN, then linear interpolation (limit 5), per-row median imputation and a final fill with -1",
+        "Simple averaging of all models"
+      ],
+      "what_didnt_work": [
+        "An auxiliary loss for orientation slightly improved CV but worsened the leaderboard score and was dropped"
+      ],
+      "stack": ["gru", "1d-cnn", "transformer", "squeezeformer", "ema", "mixup", "rolling-features", "simple-average"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/i1",
+      "title": "Re-assigning all of a subject's predictions jointly under the protocol's fixed counts per gesture and orientation, with a Hungarian assignment",
+      "category": "postprocessing",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1, 2, 3, 4, 8 and 9 used the visible subject id for a subject-level post-processing step. Ranks 1 to 4 constrained the predictions by the collection protocol: each subject performs each gesture a limited number of times per orientation. Rank 2 solves a no-repeat assignment that maximizes the summed log-probability with the Hungarian algorithm and recomputes it over all sequences seen so far; rank 3 caps each (gesture, orientation) pair at 2 with linear_sum_assignment; rank 4 accumulates predicted probabilities per subject and runs a maximum-likelihood optimization with each class used at most once (for early records it only zeroes the classes of past sequences). Rank 8 names the fixed gesture counts per subject as the key but does not describe its algorithm, and rank 9 says only that past predictions of the same subject inform the current one, without stating a count constraint or an assignment.",
+      "field_did": "The silver write-ups read (ranks 29, 35, 42, 48) took an argmax per sequence and describe no subject-level step; their effort went into architectures, features and augmentation. Without the step, the top teams' own ensembles scored like the silver zone: rank 2 0.854, rank 3 0.864 and rank 9 0.841 private, the last one below rank 48 (0.8428). Rank 6 is the one gold team read that used no post-processing.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The metric is F1 on hard class decisions and the per-sequence models confuse similar gestures. Knowing that a subject cannot repeat a protocol cell turns many near-ties into a matching problem in which confident sequences resolve the uncertain ones. The gain of 0.014 to 0.027 private is as large as the whole distance from the gold cutoff (0.8589) to rank 48 (0.8428), so no amount of model tuning at the sequence level could replace it.",
+      "impact": "Private: rank 2 0.854 to 0.875 (0.858 to 0.878 with pseudo labels), rank 3 0.864 to 0.878, rank 9 0.841 to 0.868. Public: rank 2 0.862 to 0.891, rank 3 0.882 to 0.897, rank 9 0.850 to 0.882. Rank 8: about +0.01 local CV.",
+      "transfer": "When the data comes from a scripted collection protocol and a group id (subject, session, device) is visible at test time, count labels per group in train before modeling. If the counts are fixed, predict over the whole group with an assignment (scipy linear_sum_assignment on negative log-probabilities) instead of an argmax per item, and in a streaming API recompute the assignment over everything seen so far.",
+      "ranks": [1, 2, 3, 4, 8, 9],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/2nd-place-solution", "quote": "Computationally, this is an assignment problem solvable efficiently (e.g., Hungarian algorithm)", "note": "Post-processing section and the 2x2 ablation table of pseudo labels and post-processing"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/3rd-place-solution", "quote": "limiting each subject to 2 predictions per (gesture, orientation) pair", "note": "Ensemble public 0.882 / private 0.864 before, 0.897 / 0.878 after"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/9th-place-solution", "quote": "past predictions from the same subject can significantly improve current predictions", "note": "Table with and without post-processing"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/4th-place-solution", "quote": "I accumulate the history of predicted probabilities per subject."},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/discussion/603544", "quote": "each subject only did a given gesture twice per orientation", "note": "Thread by the rank 11 team, cited by rank 1"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["hungarian algorithm", "linear_sum_assignment", "assignment problem", "subject-level post-processing", "label count constraint", "collection protocol", "group-level decoding", "streaming api", "dataset trick"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/i2",
+      "title": "Predicting the full protocol cell (gesture x orientation x initial behavior) so that every class occurs at most once per subject",
+      "category": "target_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 trained on a composite 102-class label of (Relaxes&Moves or Moves, orientation, gesture) and rank 4 on gesture x orientation x the hidden Relax&Move/Move state (18 * 4 * 2 potential values), after checking that no subject has two sequences of one value. Rank 9 used 51 gesture-plus-orientation targets. These labels exist only in train metadata; the test set gives neither orientation nor behavior.",
+      "field_did": "The lower-ranked teams kept the 18-gesture target and treated orientation as an optional auxiliary head that they then dropped: rank 48 removed the orientation loss because the leaderboard got worse, rank 29 saw it raise CV but not the leaderboard and ran out of time to handle the gesture-orientation pairs explicitly, and rank 35 ignored the orientation label and names that as a regret. Rank 3 (gold) constrained at the pair level with a cap of 2 and noticed too late that it had not excluded pairs that never occur.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "At the gesture level a subject repeats each class several times, so a count constraint is loose. At the level of the protocol cell the count is exactly one, which makes the post-processing a one-to-one matching and also removes the 21 gesture-orientation combinations that never occur. An auxiliary orientation head gives little by itself, which is why the field discarded it; its value only appears once the joint class feeds a subject-level assignment.",
+      "impact": "No controlled ablation. Post-processing gain on private: rank 2 (102 classes, limit 1) +0.021 and rank 3 (pair level, limit 2) +0.014, on different models.",
+      "transfer": "When train metadata has columns that the test set lacks (pose, phase, condition), tabulate them against the group id. If their combination with the target is unique per group, make the combination the training target and marginalize back to the scored classes at the end. Do not judge such a target by its effect as an auxiliary loss alone.",
+      "ranks": [2, 4, 9],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/4th-place-solution", "quote": "This new target has 18 * 4 * 2 potential values"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/2nd-place-solution", "note": "Section on the composite label (initial behavior, orientation, gesture), 102 classes"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/discussion/603544", "quote": "21 of the gesture orientation combos were never observed in the data."},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/48th-place-solution", "quote": "It slightly improved CV but worsened the leaderboard (LB) score, so I didn't adopt it.", "note": "About the auxiliary loss for orientation"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/29th-place-solution-handedness-augmentation-trick", "quote": "Tried using the orientation head as an auxiliary target, it boosted the cv but not the lb."},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/35th-place-solution", "note": "Regrets: gestures only, orientation label ignored"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["composite label", "joint target", "train-only metadata", "orientation", "protocol cell", "fine-grained classes", "marginalize", "auxiliary target"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/i3",
+      "title": "A Transformer layer across all sequences of one subject learns the subject-level structure instead of a hand-written rule",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 5 grouped the sequences of one subject into a batch, extracted per-sequence features with a CNN, RNN or Transformer and added a Transformer layer along the subject dimension. Training samples 50 to 80% of a subject's sequences repeatedly, inference accumulates the subject's history before predicting the current sequence, and the weight of the subject model against a plain sequence model grows with the history size (min(n_hist,15)/15 for IMU-only, min(n_hist,30)/30 for all sensors).",
+      "field_did": "Every other write-up read, gold and silver, modeled one sequence at a time; the gold teams added subject information afterwards by a rule-based assignment and the silver teams (ranks 29, 35, 42, 48) not at all. Rank 5's own sequence-based model, the form the field used, scored about 0.02 lower.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Attention across a subject's sequences can use both the count structure (what this subject has already done) and subject-specific traits such as how the device sits on this wrist, without anyone having to state the constraint. The price is a dependence on history length, which the history-weighted blend with a sequence model covers at the start of each subject.",
+      "impact": "About +0.02 for the subject-based model over the sequence-based model; CV IMU-only 0.855, all features 0.898",
+      "transfer": "When test items arrive with a group id and items of a group are related, add a set or sequence encoder over the group's items and train it with random subsets of the group so it tolerates any arrival order. Blend it with an item-level model weighted by how much history exists.",
+      "ranks": [5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/5th-solution", "quote": "add a Transformer layer along the subject dimension to capture inter-sequence relationships"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/5th-solution", "quote": "the effectiveness of this solution is limited when historical data is insufficient"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["subject-level model", "set transformer", "cross-sequence attention", "history-aware inference", "group context", "learned post-processing", "in-context"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/i4",
+      "title": "Detecting devices worn upside down in the hidden test set and correcting them at inference, a gain the public leaderboard could not show",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 6 traced two training subjects with flipped acc_x and acc_y distributions to a device rotated by 180 degrees around the z-axis, corrected them, then trained a classifier to find such sequences in the test set and correct them before prediction. Public stayed at 0.871, so the author kept it in only one of the two final submissions; that one scored 0.873 private against 0.860.",
+      "field_did": "Most teams handled the two subjects as a training-set nuisance: rank 29 and some rank 1 models removed them, ranks 2, 3 and 35 corrected them in train only, and none of these describe a detector for the test set. Rank 42 built the same detector (trained on synthetically flipped data, precision 0.996) only after the deadline and would have scored 0.854 instead of 0.843 with unchanged models.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Judging by the scores, the private test set held mis-worn devices that the public part lacked, and a rotated device inverts the axes that every model depends on, so those subjects were close to lost. Because the public score did not move, the leaderboard gave no reason to add the step; only the reasoning that an anomaly seen in 2 training subjects will recur in unseen subjects justified it.",
+      "impact": "Rank 6: private 0.860 to 0.873, public unchanged at 0.871. Rank 42 late submission: private 0.843 to 0.854.",
+      "transfer": "When a few training groups show a systematic acquisition error (sensor mounted wrong, channel swapped, unit changed), assume the hidden test set has it too: synthesize the error on clean data, train a detector, and correct at inference. If the public leaderboard shows no effect, spend one of the two final submissions on it.",
+      "ranks": [6],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/6th-place-solution", "quote": "The fact that acc_x and acc_y distributions appeared flipped strongly suggests the devices were worn upside down.", "note": "Score table: 1+2 full-train with and without upside handling in test"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/42th-solution-late-sub-private0-854", "quote": "Private LB is improved by +0.01 (0.844 -> 0.854), which is significant impact."},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/29th-place-solution-handedness-augmentation-trick", "quote": "Two subjects were identified as having worn the sensors flipped upside down.", "note": "They were removed from training"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["sensor orientation", "device worn upside down", "180 degree rotation", "outlier subjects", "test-time correction", "anomaly detector", "synthetic corruption", "hedge submission", "private-only effect"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/i5",
+      "title": "Measuring run-to-run noise before trusting any score: seed-averaged CV and repeated resubmission of a frozen solution",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 5 froze its solution three days before the deadline and spent the last 15 submissions re-running it to choose 2, because the random order of the API changed the score each time. Rank 4 resubmitted its final solution and saw 0.868 to 0.880. Rank 6 judged changes on a 5-seed CV average (single seed 0.864, 5 seeds 0.874), dropped EMA when its gain vanished under seed averaging, and submitted 100 full-data seeds.",
+      "field_did": "Rank 35 tuned against a single CV until CV (0.870) matched public (0.870) and then scored 0.845 private, which the author attributes to overfitting on validation. Rank 29 chose by CV 0.895 and public 0.879, landed at 0.849 private and left a 0.851 variant unselected. Ranks 29 and 48 let the leaderboard overrule a CV gain for the orientation head and give no size for the difference.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With few subjects, subject-grouped folds and an order-dependent inference, both CV and the leaderboard carried noise on the order of 0.01, comparable to the effects most teams were tuning. Teams that measured the noise stopped reacting to differences inside it and spent their submissions on estimating the mean of one solution.",
+      "impact": "Rank 4: 0.868 to 0.880 across resubmits of one solution. Rank 6: +0.010 CV from averaging 5 seeds. Rank 3: final place between 2nd and 6th depending on sequence order.",
+      "transfer": "When inference depends on test order or the data has few groups, resubmit one unchanged solution several times early to learn the leaderboard noise, compare ideas only on seed-averaged CV, and reserve the last days for re-running the frozen candidates.",
+      "ranks": [4, 5, 6],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/4th-place-solution", "quote": "Resubmits of my final solution scored from 0.868 to 0.880"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/5th-solution", "quote": "Due to the special API mechanism I mentioned earlier, our approach results fluctuate with each submission."},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/3rd-place-solution", "quote": "Post processing results vary a lot depending on sequence order"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/6th-place-solution", "note": "CV table with single-seed and 5-seed columns; EMA gain disappeared under seed averaging"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/35th-place-solution", "quote": "I probably overfitted on validation."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["leaderboard noise", "resubmission", "seed averaging", "order dependence", "submission selection", "cv variance", "overfitting to validation", "full-data training"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/i6",
+      "title": "Reading an unexplained gap at the top of the leaderboard as proof of hidden data structure and going back to count the data",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 8 concluded from the gap between the top scores and what models alone reached that a post-processing had to exist, and then found the per-subject gesture counts. Rank 3 says in the rank 2 thread that rank 2's late jump was one of the clues that led it to the trick. Rank 11 found the structure after a comment that information could be probed through the API. Rank 2 found it four days before the deadline.",
+      "field_did": "The silver write-ups read answered the same gap with more modeling: rank 35 lists a dozen architecture, loss and feature variants that did not help, rank 29 tried nearest-neighbor target features, spectrograms and reversed sequences, rank 48 added models to a simple average. None of them mentions examining how often a subject performs each gesture.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Public features and architectures were strong and shared, so per-sequence models of all teams converged near 0.84 to 0.86 private; rank 3 and rank 8 both report that new features did not help. Once a competitor jumps by more than any modeling change gives, the remaining explanation is information outside the single sequence, and the subject id was the only such information in the test API.",
+      "impact": null,
+      "transfer": "When the leaders are ahead by more than your best ablation step and public models have converged, stop tuning and list every piece of test-time information outside the single sample (ids, order, metadata, counts per group), then check each against the train set for structure.",
+      "ranks": [2, 3, 8],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/8th-place-solution-and-competition-walkthrough", "quote": "Ok - THIS is will be our Post-processing! - don't know what exactly and how, but here is the key!"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/2nd-place-solution", "note": "Comment thread: the author found the dataset trick four days before the deadline; the rank 3 member says the jump was a clue for his team"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/discussion/603544", "note": "The rank 11 author noticed the idea after comments that information could be probed through the API"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/9th-place-solution", "quote": "Late-stage discoveries can dramatically change competition outcomes"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/3rd-place-solution", "quote": "Features shared publicly were very strong, so we used them as-is or used some variants."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["leaderboard gap", "magic", "hidden structure", "eda", "counts per subject", "late jump", "test-time information", "stop tuning"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/i7",
+      "title": "Online fine-tuning on test pseudo labels inside the streaming inference loop",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 took one fine-tuning step at learning rate 5e-5 each time a batch-sized group of test sequences had accumulated, using its own predictions as labels, and measured the effect with and without the post-processing.",
+      "field_did": "Rank 35 tried pseudo labeling at inference on high-confidence sequences, got nothing and believes the implementation was wrong. No other write-up read, gold or silver, adapts the model during inference.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test subjects are unseen people with their own wrist geometry and motion style, and the training set has few subjects, so even a few low-learning-rate steps on test-domain data shift the model toward them. The gain is small next to the assignment post-processing and partly overlaps with it.",
+      "impact": "Rank 2 private: 0.854 to 0.858 without post-processing, 0.875 to 0.878 with it. Public: 0.862 to 0.865 and 0.891 to 0.900.",
+      "transfer": "When a code competition streams test data from unseen groups and the time limit allows backward passes, add online pseudo-label updates at a very low learning rate, and validate the loop offline by replaying held-out subjects in random order.",
+      "ranks": [2],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/2nd-place-solution", "note": "Pseudo-labeling section and the 2x2 ablation table"},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/35th-place-solution", "note": "Pseudo labeling at inference attempted on high-confidence sequences; the author believes it was done incorrectly"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["test-time adaptation", "tta", "online learning", "pseudo labels", "test-time training", "streaming inference", "unseen subjects"]
+    },
+    {
+      "id": "cmi-detect-behavior-with-sensor-data/i8",
+      "title": "Blending IMU-only models into the full-sensor prediction instead of only routing by sensor availability",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 4 trained every architecture as an IMU-only and a full-data model and blended both for full-sensor sequences. Rank 5 adds 0.2 of the IMU-only subject model to the all-sensor blend. Rank 1 blends its IMU-only ensemble with the all-features ensemble and adds a TOF-only model that scores about 0.83 alone.",
+      "field_did": "The other write-ups read describe a switch: one model family for sequences with THM/TOF and another for IMU-only sequences, chosen by a missingness check (ranks 9, 29, 35, 48; rank 6 selects between two outputs of one jointly trained network). This is absence of a mention, not a reported negative result.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Half of the test set is IMU-only, so every team already owned strong IMU-only models. On full-sensor sequences these models are a free, differently biased second opinion that does not depend on the noisier thermopile and time-of-flight channels.",
+      "impact": null,
+      "transfer": "When part of the test set lacks a modality and you train a reduced-modality model for it anyway, also test that model as an ensemble member on the full-modality samples.",
+      "ranks": [1, 4, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/4th-place-solution", "quote": "Imu-only models gave a very good boost when blended with full-data models."},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/5th-solution", "quote": "The imu-only model can further enhance the performance of the all model."},
+        {"url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/cmi-1st-place-solution", "quote": "Large ensembles for IMU-only and all-features samples, assembled as weighted sum of logits"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["missing modality", "modality dropout", "imu-only", "reduced-modality model", "ensemble diversity", "sensor availability routing"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "Write-ups for ranks 7, 10, 11, 13, 14, 15, 17, 19, 30 and 39 exist and were not read; no write-up from the bronze zone or below the medals was found, so the contrast side rests on four silver write-ups (ranks 29, 35, 42, 48). The leaderboard extract lacked ranks 2 and 4, so their team names are author handles and their scores come from the write-ups. The evaluation page did not come back through the proxy: the metric definition, the training-set size behind the small_data trait and the code-competition limits are from recall, not from a fetched page. No public notebook was opened; the baseline description comes from what the write-ups say about them. Quotes were extracted by the WebFetch model and are not checked character by character. Rank 1 gives no scores or ablation, so its post-processing is known only in outline. The score pairs in the rank 8 walkthrough table are unlabeled and were left out."
+  }
+}
