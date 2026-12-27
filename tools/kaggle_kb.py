@@ -146,9 +146,7 @@ COMPETITION = obj(
         "sources": listof(SOURCE),
         "solutions": listof(SOLUTION, 1),
         "insights": listof(INSIGHT, 1),
-        "survey": obj(
-            {"date": text(10), "model": text(), "sources_fetched": integer(0, 1000), "limitations": text()}
-        ),
+        "survey": obj({"date": text(10), "model": text(), "sources_fetched": integer(0, 1000), "limitations": text()}),
     },
     {"leaderboard_note": text()},
 )
@@ -513,7 +511,7 @@ def rank(docs: list[Doc], query: str) -> list[Doc]:
     average = sum(lengths) / len(docs) or 1
     doc_freq = Counter(term for doc in docs for term in terms if term in doc.tokens)
     scored = []
-    for doc, length in zip(docs, lengths):
+    for doc, length in zip(docs, lengths, strict=True):
         score = 0.0
         for term in terms:
             tf = doc.tokens.get(term, 0)
@@ -744,8 +742,10 @@ def cmd_queue(kb: Kb, args: argparse.Namespace) -> int:
     emit(
         rows,
         args.json,
-        lambda row: f"{row['slug']}  [{row['priority']}]  {row['title']} ({row['year']}; {row['kind']}; "
-        f"{row['teams']} teams; write-up ranks: {', '.join(row['solution_ranks']) or 'none'})",
+        lambda row: (
+            f"{row['slug']}  [{row['priority']}]  {row['title']} ({row['year']}; {row['kind']}; "
+            f"{row['teams']} teams; write-up ranks: {', '.join(row['solution_ranks']) or 'none'})"
+        ),
     )
     return 0
 
