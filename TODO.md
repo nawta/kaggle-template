@@ -1,6 +1,56 @@
 # TODO
 
+ブラッシュアップ案（P1〜P14）は GitHub の Issue 1〜14 に対応しています。
+
+## 実装中
+
+- [ ] ブラッシュアップ（2026-12）の仕上げ: 実機での確認（下の「実機で確認すること」）
+
+## 実装予定
+
+### 実機で確認すること（実装した環境ではネットワークと一部ライブラリが使えなかった）
+
+- [ ] `make uv-setup` → `make lock` で `uv.lock` を作ってコミット（Python 3.13 で解決できなければ `.python-version` を 3.12 に戻す）
+- [ ] `make check` と `make sample`（Hydra と wandb を通した実行。`tests/test_sample_experiment.py` の結合テストが skip されずに通ること）
+- [ ] `make image-check` → `make build`（イメージ `v174` の存在、`uv pip install --system` が通ること）
+- [ ] Claude Code を起動し、セッション開始時の状態表示・`input/` への編集の拒否・提出コマンド前の確認が働くこと
+- [ ] `/review4` を1回実行し、`reviewers.env` のモデル名が通ること（通らなければ出力の注記に従って直す）
+- [ ] `/doctor prompt-audit` で指示ファイルの矛盾と古い記述を確認
+- [ ] `~/.claude/skills/review4` が残っていれば消すか別名にする（personal 側が優先されるため。`tools/setup_agent_skills.sh status`）
+- [ ] GitHub Actions の CI が通ること（push 後）
+- [ ] 実コンペで: `kaggle competitions submission-limits`・`submissions --format json`・`submit` の出力を `tools/submit.py` と `tools/check_submission.py` が読めること
+
+### 見送り・未着手
+
+- [ ] PyTorch の CUDA 系列を `[tool.uv.sources]` と専用 index で固定する（GPU 環境に合わせて決める。P5 の残り）
+- [ ] CV と LB の相関図を自動で描くツール（いまは `/kaggle-error-analysis` の手順で都度描く。P9 の残り）
+- [ ] リポジトリを wheel にして持ち込む経路（いまは Dataset（zip）だけ。P12 の残り）
+- [ ] アンサンブルの負の重み・順位平均・幾何平均
+- [ ] Codex 用にスキルを `.agents/skills/` へ同期する仕組み（いまは `AGENTS.md` の表から SKILL.md を読む）
+- [ ] 終了済みコンペ1つでの通し検証（データ配置から提出ファイル生成まで）
+- [ ] P1（個人情報と個人設定を外す）は見送り: 個人で使うテンプレートなので残す
+
 ## 実装完了
+
+### ブラッシュアップ（2026-12、Issue 2〜14）
+
+- [x] P2: スキルを同梱（Kaggle 用 12 本 + review4）。review4 は自分のフォルダのスクリプトを起動。`.mcp.json` に deepwiki。Discussion / Writeup スキルと nstack / pstack は `tools/setup_agent_skills.sh` で導入
+- [x] P3: レビュアーのモデルと推論の深さを `reviewers.env` の1か所に。標準エラーを `logs/review4/` に保存。Codex は名前が通らなければ既定モデルへ切り替え（スキル名は `review4` のまま）
+- [x] P4: `kaggle`・`kagglehub` を依存に追加。`tools/check_submission.py` を CLI の JSON 出力を読む形に書き直し。`compose.cpu.yaml` の `--config` を削除。Jupyter のポートを 127.0.0.1 に束縛
+- [x] P5: イメージのタグを `KAGGLE_IMAGE_TAG`（既定 v174）で1か所管理。`.python-version` を 3.13 に
+- [x] P6: ruff のルール選択、pytest（296 件）、GitHub Actions、編集後の整形フック。`uv.lock` を ignore から外した（生成は未実施）
+- [x] P7: 共通ルールを `AGENTS.md` に、Claude Code 固有を `CLAUDE.md`（`@AGENTS.md` を読み込む）に分離。命名規則と構成は `AGENTS.md` の1か所に
+- [x] P8: サンプル実験を動く最小パイプラインに（seed、共有 fold、指標、OOF、テスト予測、提出ファイルの検査）。共通の流れは `utils/runner.py`
+- [x] P9: `results.json` と OOF を実行ごとに保存。`make results` が `docs/results.tsv` と `docs/experiments.md` の表を生成（CV・LB・Gap）
+- [x] P10: ML コンペ用のレビュー観点を `AGENTS.md` の「Code Review Rules」に置き、review4 と Codex が共用
+- [x] P11: コンペの事実を `competition/competition.toml`、失敗の記録を `docs/anti_patterns.md`、仮説を `docs/hypotheses.md` に分離（提案の `constraints.md` は機械可読の TOML に変更）
+- [x] P12: `kernel/`（推論スクリプトと metadata の雛形）、`tools/push_kaggle.py`、`make push-code` / `push-kernel` / `submit`（提案の `kaggle/` は、Python の `kaggle` パッケージと名前がぶつかるため `kernel/` に変更）
+- [x] P13: `tools/run_bg.sh`（`EXIT=` の記録）と `make train`。提出・アップロード・再凍結の前に確認が入るフック。書き込み系ツールは dry-run が既定（`git push` は個人設定の許可に従う）
+- [x] P14: `/kaggle-autoloop`（上限つき、評価器は凍結、全試行を台帳に）。人とエージェントの分担を `KAGGLE_DIRECTION.md` に明記
+- [x] 評価器の凍結（`make freeze` / `verify` / `refreeze`）、hill climbing アンサンブル、読み取り専用の監査エージェント（`leak-auditor`、`score-skeptic`）
+- [x] 設計ドキュメント `docs/agentic_kaggle.md`
+
+### 以前の実装
 
 - [x] survey/ ディレクトリ作成（papers/, discussion/ + README.md）
 - [x] competition/ ディレクトリ作成（overview.md, related_competitions.md）
@@ -12,10 +62,4 @@
 - [x] README.md に Quickstart・ディレクトリ構造更新
 - [x] .gitignore に ML 固有ファイル追加
 - [x] 検証（pytest, Hydra 動作確認）
-
-## 実装中
-
-## 実装予定
-
-## 最近追加
-- [x] `/review4` スキル作成（4モデル並列コードレビュー: Claude Opus 4.6/4.5 + Codex 5.3/5.2）
+- [x] `/review4` スキル作成（複数モデルの並列コードレビュー）

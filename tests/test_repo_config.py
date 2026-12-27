@@ -1,0 +1,416 @@
+"""設定ファイル・スキル・ドキュメントの整合性テスト。
+
+「文書に書いてあるファイルやコマンドが実在する」「スキルの定義が Claude Code の形式に合っている」
+といった、放っておくと静かに腐る部分を機械で確かめる。
+"""
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from tools import push_kaggle
+from utils import competition as C
+
+yaml = pytest.importorskip("yaml")
+
+ROOT = Path(__file__).resolve().parent.parent
+SKILLS = sorted(p.parent for p in (ROOT / ".claude/skills").glob("*/SKILL.md"))
+AGENTS = sorted((ROOT / ".claude/agents").glob("*.md"))
+RULES = sorted((ROOT / ".claude/rules").glob("*.md"))
+# 人や機械が読む文書。ここに書かれたパス・コマンド・スキル名が実在するかを確かめる
+DOCS = (
+    [
+        ROOT / name
+        for name in (
+            "AGENTS.md",
+            "CLAUDE.md",
+            "README.md",
+            "KAGGLE_DIRECTION.md",
+            "docs/agentic_kaggle.md",
+            "docs/review4.md",
+            "docs/anti_patterns.md",
+            "docs/hypotheses.md",
+            "docs/experiments.md",
+            "kernel/README.md",
+            "survey/discussion/README.md",
+            "survey/writeups/README.md",
+        )
+    ]
+    + [d / "SKILL.md" for d in SKILLS]
+    + AGENTS
+    + RULES
+)
+
+SKILL_KEYS = {
+    "name",
+    "description",
+    "when_to_use",
+    "argument-hint",
+    "arguments",
+    "disable-model-invocation",
+    "user-invocable",
+    "allowed-tools",
+    "disallowed-tools",
+    "model",
+    "effort",
+    "context",
+    "agent",
+    "background",
+    "hooks",
+    "paths",
+    "shell",
+}
+# 実行時に作られる、または利用者が作るファイル（文書には出てくるが、リポジトリには無くてよい）
+GENERATED = {
+    "competition/experiment.toml",
+    "competition/evaluator.lock.json",
+    "kernel/kernel-metadata.json",
+    "docs/submissions.csv",
+    "docs/solution.md",
+    "survey/notebooks.md",
+    "survey/discussion/discussion_insights.md",
+    "logs/Log_2026-04-18.md",
+}
+EXTERNAL_SKILLS = {"kaggle-discussion-sync", "kaggle-writeup-fetch"}
+
+
+def frontmatter(path: Path) -> tuple[dict, str]:
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("---\n"), f"{path} に frontmatter がありません"
+    head, _, body = text[4:].partition("\n---\n")
+    return yaml.safe_load(head), body
+
+
+# ---- Claude Code の設定 --------------------------------------------------------
+
+
+def test_settings_json_registers_existing_hooks_only():
+    settings = json.loads((ROOT / ".claude/settings.json").read_text())
+    assert set(settings["hooks"]) == {"SessionStart", "PreToolUse", "PostToolUse"}
+    commands = [h["command"] for groups in settings["hooks"].values() for g in groups for h in g["hooks"]]
+    assert len(commands) == 4
+    for command in commands:
+        match = re.search(r"\$CLAUDE_PROJECT_DIR/(\.claude/hooks/\w+\.py)", command)
+        assert match and (ROOT / match.group(1)).is_file(), command
+    matchers = {g.get("matcher") for g in settings["hooks"]["PreToolUse"]}
+    assert matchers == {"Edit|Write|MultiEdit|NotebookEdit", "Bash"}
+    assert all(rule.startswith("Bash(") for rule in settings["permissions"]["ask"])
+
+
+def test_personal_settings_are_left_in_place():
+    local = json.loads((ROOT / ".claude/settings.local.json").read_text())
+    assert "permissions" in local  # 個人設定は残す方針（消したり書き換えたりしない）
+
+
+def test_mcp_json_has_only_servers_that_need_no_secret():
+    servers = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]
+    assert set(servers) == {"codex", "deepwiki"}
+    assert servers["deepwiki"] == {"type": "http", "url": "https://mcp.deepwiki.com/mcp"}
+    assert "headers" not in json.dumps(servers)
+
+
+def test_env_example_contains_no_values_for_secrets():
+    for line in (ROOT / ".env.example").read_text().splitlines():
+        if re.match(r"^[A-Z_]*(TOKEN|KEY)=", line):
+            assert line.endswith("="), line
+
+
+def test_gitignore_tracks_the_lock_and_ignores_generated_files():
+    def ignored(path: str) -> bool:
+        return subprocess.run(["git", "check-ignore", "-q", path], cwd=ROOT).returncode == 0
+
+    if subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ROOT, capture_output=True).returncode != 0:
+        pytest.skip("git リポジトリではありません")
+    assert not ignored("uv.lock") and not ignored(".nstack/config.toml") and not ignored("docs/results.tsv")
+    for path in ("logs/runs/x.pid", ".nstack/install-manifest.json", ".agents/skills/nstack/SKILL.md", ".env"):
+        assert ignored(path), path
+    for path in (".claude/skills/nstack/SKILL.md", ".claude/skills/rstack-research-hillclimb/SKILL.md"):
+        assert ignored(path), path
+    assert not ignored(".claude/skills/kaggle-experiment/SKILL.md")
+
+
+# ---- スキル・エージェント・ルール ---------------------------------------------------
+
+
+def test_expected_skills_exist():
+    names = {d.name for d in SKILLS}
+    assert names == {
+        "review4",
+        "kaggle-kickoff",
+        "kaggle-research",
+        "kaggle-experiment",
+        "kaggle-long-job",
+        "kaggle-score-check",
+        "kaggle-leak-audit",
+        "kaggle-error-analysis",
+        "kaggle-ensemble",
+        "kaggle-submit",
+        "kaggle-code-competition",
+        "kaggle-autoloop",
+        "kaggle-retro",
+    }
+
+
+@pytest.mark.parametrize("skill", SKILLS, ids=lambda d: d.name)
+def test_skill_definition_follows_the_claude_code_format(skill):
+    meta, body = frontmatter(skill / "SKILL.md")
+    assert meta["name"] == skill.name
+    assert set(meta) <= SKILL_KEYS, set(meta) - SKILL_KEYS
+    listing = (meta.get("description") or "") + (meta.get("when_to_use") or "")
+    assert 40 <= len(listing) <= 1536, "説明は一覧表示で 1,536 文字までしか読まれない"
+    assert len((skill / "SKILL.md").read_text().splitlines()) <= 500
+    assert "!`" not in body, "意図しないシェル実行（動的コンテキスト注入）になる書き方が混ざっています"
+    if meta.get("context") == "fork":
+        assert (ROOT / ".claude/agents" / f"{meta['agent']}.md").is_file()
+    if "$ARGUMENTS" in body:
+        assert "argument-hint" in meta
+
+
+def test_irreversible_skills_run_only_when_a_person_calls_them():
+    for name in ("kaggle-submit", "kaggle-autoloop"):
+        meta, _ = frontmatter(ROOT / ".claude/skills" / name / "SKILL.md")
+        assert meta.get("disable-model-invocation") is True, name
+
+
+def test_review_skill_runs_its_own_bundled_script():
+    meta, body = frontmatter(ROOT / ".claude/skills/review4/SKILL.md")
+    assert 'bash "${CLAUDE_SKILL_DIR}/scripts/review4.sh"' in body
+    assert 'Bash(bash "${CLAUDE_SKILL_DIR}/scripts/review4.sh" *)' in meta["allowed-tools"]
+    assert "~/.claude/skills" not in (ROOT / ".claude/skills/review4/SKILL.md").read_text()
+    env = (ROOT / ".claude/skills/review4/reviewers.env").read_text()
+    keys = set(re.findall(r"^([A-Z0-9_]+)=", env, re.M))
+    assert keys == {
+        "CLAUDE_MODEL_1",
+        "CLAUDE_MODEL_2",
+        "CLAUDE_EFFORT",
+        "CODEX_MODEL_1",
+        "CODEX_MODEL_2",
+        "CODEX_REASONING",
+        "CODEX_PROFILE",
+    }
+
+
+def test_model_names_live_only_in_reviewers_env():
+    """モデル名を文書に散らさない（入れ替えのたびに複数ファイルを直すことになるため）。"""
+    pattern = re.compile(r"gpt-\d|claude-(opus|sonnet|haiku)-\d|Opus ?\d|Codex ?\d\.\d")
+    for path in (
+        ROOT / "AGENTS.md",
+        ROOT / "CLAUDE.md",
+        ROOT / "KAGGLE_DIRECTION.md",
+        ROOT / ".claude/skills/review4/SKILL.md",
+    ):
+        assert not pattern.search(path.read_text()), path
+
+
+@pytest.mark.parametrize("agent", AGENTS, ids=lambda p: p.stem)
+def test_auditor_agents_are_read_only(agent):
+    meta, body = frontmatter(agent)
+    assert meta["name"] == agent.stem and len(meta["description"]) > 40
+    assert {"Write", "Edit"} <= {t.strip() for t in meta["disallowedTools"].split(",")}
+    assert "Write" not in meta["tools"] and "Edit" not in meta["tools"]
+    assert "書き換えません" in body
+
+
+@pytest.mark.parametrize("rule", RULES, ids=lambda p: p.stem)
+def test_path_scoped_rules_point_at_real_files(rule):
+    meta, body = frontmatter(rule)
+    assert isinstance(meta["paths"], list) and meta["paths"] and body.strip()
+    for pattern in meta["paths"]:
+        assert any(ROOT.glob(pattern)), f"{rule.name}: {pattern} に一致するファイルがありません"
+
+
+# ---- 外部ツールとの取り決め -------------------------------------------------------
+
+# nstack の config/default.toml（2026-12 時点）のキーと型。知らないキーは nstack がエラーにする
+NSTACK_SCHEMA = {
+    "profile": str,
+    "providers": {
+        "gstack": {"enabled": bool},
+        "pstack": {"enabled": bool},
+        "gbrain": {"enabled": bool},
+        "rstack": {"enabled": bool},
+    },
+    "execution": {
+        "mode": str,
+        "max_parallel_agents": int,
+        "auto_commit": bool,
+        "auto_push": bool,
+        "auto_merge": bool,
+        "auto_deploy": bool,
+        "stale_task_hours": int,
+    },
+    "verification": {"require_tests": bool, "independent_review": str, "require_reproducibility": bool},
+    "memory": {"enabled": bool, "write_policy": str, "project_isolation": bool, "project": str},
+    "budget": {
+        "max_runtime_minutes": int,
+        "max_experiments": int,
+        "max_gpu_hours": int,
+        "max_api_usd": int,
+        "max_tokens": int,
+    },
+}
+
+
+def check_schema(value: dict, schema: dict, prefix: str = "") -> None:
+    for key, item in value.items():
+        path = f"{prefix}{key}"
+        assert key in schema, f"nstack が知らないキー: {path}"
+        if isinstance(schema[key], dict):
+            assert isinstance(item, dict), path
+            check_schema(item, schema[key], path + ".")
+        else:
+            assert type(item) is schema[key], f"型が違います: {path}"
+
+
+def test_nstack_config_uses_only_known_keys_and_never_auto_ships():
+    config = tomllib.loads((ROOT / ".nstack/config.toml").read_text())
+    check_schema(config, NSTACK_SCHEMA)
+    assert config["profile"] == "research"
+    for key in ("auto_commit", "auto_push", "auto_merge", "auto_deploy"):
+        assert config["execution"][key] is False
+    assert config["verification"]["require_reproducibility"] is True
+
+
+def test_experiment_template_has_every_field_nstack_validates():
+    spec = tomllib.loads((ROOT / "competition/experiment.template.toml").read_text())
+    for key in ("question", "hypotheses", "baselines", "controls", "ablations", "seeds", "stop_rule"):
+        assert key in spec
+    assert set(spec["metric"]) == {"name", "direction", "definition"}
+    assert set(spec["splits"]) == {"train", "dev", "test", "test_locked"} and spec["splits"]["test_locked"] is True
+    assert set(spec["statistics"]) == {"test", "alpha", "correction", "min_effect", "power_note"}
+    assert set(spec["budget"]) == {"gpu_hours", "max_trials", "wall_minutes"}
+    assert len(set(spec["seeds"])) >= 2
+    for rel in spec["evaluator"]["files"]:
+        assert (ROOT / rel).is_file(), rel
+
+
+def test_kernel_template_is_valid_json_but_cannot_be_pushed_as_is(tmp_path):
+    meta = json.loads((ROOT / "kernel/kernel-metadata.template.json").read_text())
+    assert meta["enable_internet"] == "false" and meta["is_private"] == "true"
+    comp = C.load_competition(tmp_path) | {"slug": "demo"}
+    errors, _ = push_kaggle.validate_kernel_metadata(meta, ROOT / "kernel", comp)
+    assert any("ユーザー名/ノートブック名" in e for e in errors) and any("雛形" in e for e in errors)
+
+
+def test_inference_script_runs_locally_with_the_sample_experiment(tmp_path):
+    done = subprocess.run(
+        [
+            sys.executable,
+            "kernel/inference.py",
+            "--exp",
+            "exp000_sample",
+            "--code-dir",
+            ".",
+            "--output-dir",
+            str(tmp_path),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert (tmp_path / "submission.csv").read_text().startswith("id,target\n")
+
+
+def test_shell_scripts_parse_and_are_executable():
+    scripts = [*ROOT.glob("tools/*.sh"), *ROOT.glob(".claude/skills/*/scripts/*.sh")]
+    assert len(scripts) == 3
+    for script in scripts:
+        assert subprocess.run(["bash", "-n", str(script)], capture_output=True).returncode == 0, script
+        assert os.access(script, os.X_OK), f"{script} に実行権限がありません"
+    for hook in ROOT.glob(".claude/hooks/*.py"):
+        assert os.access(hook, os.X_OK), hook
+
+
+# ---- 文書どうしの整合 ------------------------------------------------------------
+
+
+def test_claude_md_imports_agents_md_and_both_stay_short():
+    claude = (ROOT / "CLAUDE.md").read_text().splitlines()
+    agents = (ROOT / "AGENTS.md").read_text().splitlines()
+    assert "@AGENTS.md" in claude
+    assert len(claude) <= 200 and len(agents) <= 220
+    assert 'Git設定: user.name="nawta"' in "\n".join(agents)  # 個人のコミット名義は残す
+    assert "condig" not in "\n".join(claude + agents)
+
+
+def test_review_rules_section_exists_and_is_what_the_review_script_extracts():
+    text = (ROOT / "AGENTS.md").read_text()
+    section = text.split("\n## Code Review Rules\n", 1)[1].split("\n## ", 1)[0]
+    for keyword in ("リーク", "分割", "指標", "OOF", "学習と推論の一致", "テストデータ", "提出"):
+        assert keyword in section
+    awk = subprocess.run(
+        ["awk", "/^## Code Review Rules/{flag=1; next} /^## /{flag=0} flag", "AGENTS.md"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert awk.stdout.strip() == section.strip()
+
+
+def test_design_doc_sections_referenced_from_code_exist():
+    headings = set(re.findall(r"^## (.+)$", (ROOT / "docs/agentic_kaggle.md").read_text(), re.M))
+    sources = [
+        *ROOT.glob("utils/*.py"),
+        *ROOT.glob("tools/*"),
+        *ROOT.glob("competition/*.py"),
+        *ROOT.glob("kernel/*.py"),
+    ]
+    sources += [*ROOT.glob("experiments/*/*.py"), *ROOT.glob(".claude/hooks/*.py")]
+    found = 0
+    for path in sources:
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "docs/agentic_kaggle.md（" not in line:
+                continue
+            for section in re.findall(r"「(.+?)」", line.split("docs/agentic_kaggle.md（", 1)[1]):
+                found += 1
+                assert section in headings, f"{path.name}: 「{section}」という節が設計ドキュメントにありません"
+    assert found >= 25
+
+
+PATH_TOKEN = re.compile(r"`([\w.][\w./-]*\.(?:py|sh|md|toml|json|yaml|yml|tsv|csv|env))`")
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: str(p.relative_to(ROOT)))
+def test_files_mentioned_in_docs_exist(doc):
+    text = doc.read_text(encoding="utf-8")
+    for token in PATH_TOKEN.findall(text):
+        if "/" not in token or token in GENERATED or token.startswith(("output/", "input/", "writeups/", "~")):
+            continue
+        candidates = [ROOT / token, doc.parent / token]
+        assert any(p.exists() for p in candidates), f"{doc.relative_to(ROOT)}: `{token}` が見つかりません"
+
+
+def test_make_targets_mentioned_in_docs_exist():
+    makefile = (ROOT / "Makefile").read_text()
+    targets = set(re.findall(r"^([a-zA-Z][\w-]*):", makefile, re.M))
+    for doc in DOCS:
+        for target in re.findall(r"\bmake (?:UV= )?([a-z][\w-]*)", doc.read_text(encoding="utf-8")):
+            assert target in targets, f"{doc.relative_to(ROOT)}: make {target} は Makefile にありません"
+    documented = set(re.findall(r"^([a-zA-Z][\w-]*):.*## ", makefile, re.M))
+    assert targets - documented == {"default"}, "説明（##）のないターゲットがあります"
+
+
+def test_skills_mentioned_in_docs_exist():
+    known = {d.name for d in SKILLS} | EXTERNAL_SKILLS
+    for doc in DOCS:
+        for name in re.findall(r"(?<![\w.])/(kaggle-[a-z-]+)", doc.read_text(encoding="utf-8")):
+            assert name.rstrip("-") in known, f"{doc.relative_to(ROOT)}: /{name} というスキルはありません"
+    table = (ROOT / "AGENTS.md").read_text().split("## 作業の手順（スキル）", 1)[1].split("\n## ", 1)[0]
+    assert set(re.findall(r"\| `([\w-]+)` \|", table)) == {d.name for d in SKILLS}
+
+
+def test_tools_mentioned_in_docs_exist():
+    modules = {p.stem for p in (ROOT / "tools").glob("*.py")}
+    for doc in DOCS:
+        for name in re.findall(r"python -m tools\.(\w+)", doc.read_text(encoding="utf-8")):
+            assert name in modules, f"{doc.relative_to(ROOT)}: tools.{name} はありません"
