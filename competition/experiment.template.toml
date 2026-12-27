@@ -1,0 +1,58 @@
+# 実験計画の雛形（nstack の `research` ワークフローと同じ形式）。
+#
+# 使い方:
+#   nstack を使わない場合: このファイルを competition/experiment.toml にコピーして埋める。
+#   nstack を使う場合:     `nstack research init <task> --dir competition` で空の experiment.toml を作り、
+#                          この雛形の内容で埋めてから `nstack research validate <task>` を通す。
+#
+# competition/experiment.toml があると、`make freeze` は下の [evaluator] files を凍結対象にする
+# （無ければ competition/metric.py・utils/cv.py・utils/folds.py と作成済みの fold 表が対象）。
+#
+# Kaggle での読み替え:
+#   dev split  = 共有 fold での CV（OOF）。試行錯誤はここだけで行う
+#   test split = Leaderboard。提出は1日数回の限られた資源なので、人が承認したときだけ使う
+
+question = ""  # 例: "このコンペで CV 0.85 を超えるには何が効くか"
+hypotheses = [
+  # 外れうる形で、期待する向きも書く。1試行で検証する仮説は1つだけ
+  # "target encoding を fold 内で行うと CV が 0.002 以上改善する",
+]
+baselines = [
+  # 最初に全 fold で回して固定する基準。以後の比較はすべてこれに対して行う
+  # "exp001_baseline/001",
+]
+controls = []
+ablations = []
+seeds = [1, 2]  # 改善幅が fold のばらつきより小さいときは、seed を変えて確かめる
+stop_rule = ""  # 例: "20 試行、または CV 0.85 到達、または 3 試行連続で改善なし"
+
+[metric]
+name = ""        # competition/metric.py の METRIC_NAME と同じにする
+direction = ""   # "minimize" か "maximize"（GREATER_IS_BETTER と一致させる）
+definition = ""  # 公式ページの定義を自分の言葉で。平均の取り方・クリップ・丸めまで書く
+
+[splits]
+train = ""       # 例: "input/<slug>/train.csv（fold != k の行）"
+dev = ""         # 例: "output/folds/default.csv による 5-fold の OOF"
+test = ""        # 例: "Public LB（提出は人が承認）"
+test_locked = true
+
+[statistics]
+test = ""        # 例: "fold ごとの対応のある差"（使わないなら空のまま）
+alpha = 0.05
+correction = ""
+min_effect = ""  # 例: "fold 標準偏差の半分を超える改善だけ採用"
+power_note = ""
+
+[budget]
+gpu_hours = 0
+max_trials = 20
+wall_minutes = 120
+
+[evaluator]
+files = [
+  "competition/metric.py",
+  "utils/cv.py",
+  "utils/folds.py",
+  # fold 表を作ったら足す: "output/folds/default.csv",
+]

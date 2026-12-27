@@ -1,0 +1,137 @@
+"""評価コードの凍結（freeze）と検証（verify）。
+
+設計ドキュメント: docs/agentic_kaggle.md（「評価コードの凍結」）
+関連: tools/evaluator_lock.py（CLI）, .claude/hooks/protect_paths.py（編集のブロック）,
+      utils/artifacts.py（results.json に凍結状態を記録）, tests/test_evaluator.py
+
+考え方（karpathy/autoresearch の「エージェントは評価器を触れない」と、
+nstack の `research freeze` / `verify-frozen` と同じ）:
+  指標・CV ループ・fold を「評価器」としてハッシュで固定し、スコアを上げる目的で
+  書き換えられないようにする。直す必要が出たら理由を付けて再凍結し、世代番号を上げる。
+  世代が違う結果同士は比較しない。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import subprocess
+import tomllib
+from datetime import UTC, datetime
+from pathlib import Path
+
+LOCK_FILE = "competition/evaluator.lock.json"
+SPEC_FILE = "competition/experiment.toml"
+DEFAULT_FILES = ("competition/metric.py", "utils/cv.py", "utils/folds.py")
+FOLD_GLOB = "output/folds/*.csv"
+
+# CLI の終了コード（nstack と揃える）
+EXIT_OK = 0
+EXIT_ERROR = 1
+EXIT_CHANGED = 5
+
+
+class EvaluatorError(RuntimeError):
+    pass
+
+
+def project_root() -> Path:
+    return Path(__file__).resolve().parent.parent
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _git_commit(root: Path) -> str | None:
+    try:
+        out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() if out.returncode == 0 else None
+
+
+def evaluator_files(root: Path | None = None) -> list[str]:
+    """凍結対象のファイル（プロジェクトルートからの相対パス）を返す。
+
+    competition/experiment.toml に `[evaluator] files` があればそれを使い（nstack と共用）、
+    無ければ既定の3ファイルと、作成済みの fold 表を対象にする。
+    """
+    root = root or project_root()
+    spec = root / SPEC_FILE
+    if spec.exists():
+        listed = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {}).get("files") or []
+        if listed:
+            return [str(Path(f).as_posix()) for f in listed]
+    files = list(DEFAULT_FILES)
+    files += sorted(p.relative_to(root).as_posix() for p in root.glob(FOLD_GLOB))
+    return files
+
+
+def read_lock(root: Path | None = None) -> dict | None:
+    path = (root or project_root()) / LOCK_FILE
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def freeze(root: Path | None = None, *, reason: str | None = None, refreeze: bool = False) -> dict:
+    """評価器のハッシュを記録する。既に凍結済みなら refreeze=True と理由が要る。"""
+    root = root or project_root()
+    previous = read_lock(root)
+    if previous and not refreeze:
+        raise EvaluatorError("既に凍結されています。直す必要があるなら理由を付けて再凍結してください（make refreeze）")
+    if previous and not (reason or "").strip():
+        raise EvaluatorError("再凍結には理由が必要です（REASON=...）")
+    hashes = {}
+    for rel in evaluator_files(root):
+        path = root / rel
+        if not path.is_file():
+            raise EvaluatorError(f"凍結対象のファイルがありません: {rel}")
+        hashes[rel] = _sha256(path)
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    generation = (previous or {}).get("generation", 0) + 1
+    history = list((previous or {}).get("history", []))
+    history.append({"generation": generation, "at": now, "reason": (reason or "初回の凍結").strip()})
+    lock = {
+        "generation": generation,
+        "frozen_at": now,
+        "git_commit": _git_commit(root),
+        "files": hashes,
+        "history": history,
+    }
+    path = root / LOCK_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(lock, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return lock
+
+
+def verify(root: Path | None = None) -> dict:
+    """凍結状態を返す。
+
+    status:
+      unfrozen  まだ凍結していない
+      frozen    凍結済みで、記録したハッシュと一致している
+      changed   凍結後に書き換えられた（changed に該当ファイル）
+    """
+    root = root or project_root()
+    lock = read_lock(root)
+    if lock is None:
+        return {"status": "unfrozen", "generation": 0, "changed": []}
+    changed = []
+    for rel, expected in lock.get("files", {}).items():
+        path = root / rel
+        if not path.is_file() or _sha256(path) != expected:
+            changed.append(rel)
+    return {
+        "status": "changed" if changed else "frozen",
+        "generation": lock.get("generation", 1),
+        "changed": changed,
+    }
+
+
+def frozen_paths(root: Path | None = None) -> set[Path]:
+    """凍結中のファイルの絶対パス。フック（編集ブロック）から使う。"""
+    root = root or project_root()
+    lock = read_lock(root)
+    if lock is None:
+        return set()
+    return {(root / rel).resolve() for rel in lock.get("files", {})}
