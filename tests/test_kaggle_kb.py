@@ -212,6 +212,19 @@ def test_validate_with_a_path_reports_only_that_file(root, kb, two_competitions)
     assert kb("validate")[0] == 1
 
 
+def test_validate_rejects_a_path_the_knowledge_base_does_not_load(root, kb, two_competitions, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("elsewhere") / "bird-audio-2024.json"
+    write_json(outside, competition())
+    code, out = kb("validate", str(outside))
+    assert code == 1
+    assert str(outside) in out
+
+
+def test_a_root_without_taxonomy_is_reported_without_a_traceback(tmp_path, capsys):
+    assert kaggle_kb.main(["--root", str(tmp_path), "stats"]) == 2
+    assert "taxonomy.json" in capsys.readouterr().err
+
+
 def test_malformed_json_fails_validation(root, kb):
     (root / "competitions" / "bird-audio-2024.json").write_text('{"slug": ')
     code, out = kb("validate")
@@ -242,6 +255,35 @@ def test_search_rejects_an_unknown_facet_value(kb, two_competitions):
     with pytest.raises(SystemExit) as excinfo:
         kb("search", "x", "--domain", "tabluar")
     assert excinfo.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--scope", "solutions", "--verified"),
+        ("--scope", "solutions", "--min-evidence", "primary"),
+        ("--scope", "solutions", "--category", "pseudo_labeling"),
+        ("--scope", "patterns", "--task", "regression"),
+        ("--scope", "patterns", "--trait", "small_data"),
+        ("--scope", "patterns", "--slug", "bird-audio-2024"),
+    ],
+)
+def test_search_rejects_a_filter_the_scope_cannot_apply(kb, two_competitions, args):
+    with pytest.raises(SystemExit) as excinfo:
+        kb("search", "x", *args)
+    assert excinfo.value.code == 2
+
+
+def test_search_matches_british_spelling_plurals_and_doubled_consonants(root, kb):
+    rec = competition()
+    rec["insights"][0]["tags"] = ["cropping strategy"]
+    write_json(root / "competitions" / "bird-audio-2024.json", rec)
+
+    def ids(query):
+        return [hit["id"] for hit in json.loads(kb("search", query, "--json")[1])]
+
+    assert ids("pseudo labelling") == ["bird-audio-2024/i1"]
+    assert ids("crop strategies") == ["bird-audio-2024/i1"]
 
 
 def test_search_text_output_shows_both_sides_of_the_gap(kb, two_competitions):

@@ -83,7 +83,7 @@ def obj(required: dict[str, Check], optional: dict[str, Check] | None = None) ->
             if key not in value:
                 errors.append(f"{prefix}{key}: missing")
         for key, element in value.items():
-            spec = required.get(key) or optional.get(key)
+            spec = required.get(key, optional.get(key))
             if spec is None:
                 errors.append(f"{prefix}{key}: unknown key")
             else:
@@ -247,6 +247,7 @@ class Kb:
     queue: list[dict] = field(default_factory=list)
     blocked: dict[str, dict] = field(default_factory=dict)
     files: list[Path] = field(default_factory=list)
+    loaded: set = field(default_factory=set)
     errors: list[tuple[Path, str]] = field(default_factory=list)
 
     def insight_ids(self) -> set:
@@ -255,10 +256,11 @@ class Kb:
 
 def read_json_files(kb: Kb, subdir: str, schema: Check) -> Iterable[tuple[Path, dict]]:
     for path in sorted((kb.root / subdir).glob("*.json")):
+        kb.loaded.add(path.resolve())
         try:
             value = json.loads(path.read_text())
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            kb.errors.append((path, f"not valid JSON: {exc}"))
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            kb.errors.append((path, f"not readable as JSON: {exc}"))
             continue
         errors: list[str] = []
         schema(value, "", kb.vocab, errors)
@@ -325,6 +327,7 @@ def load(root: Path) -> Kb:
 def read_jsonl(kb: Kb, path: Path, schema: Check) -> Iterable[dict]:
     if not path.exists():
         return
+    kb.loaded.add(path.resolve())
     for line_number, line in enumerate(path.read_text().splitlines(), 1):
         if not line.strip():
             continue
@@ -342,9 +345,15 @@ def read_jsonl(kb: Kb, path: Path, schema: Check) -> Iterable[dict]:
 
 
 def stem(word: str) -> str:
+    """Fold word forms so that labels, labeling, labelled and labelling meet at one token."""
+    if word.endswith("ies") and len(word) > 5:
+        return word[:-3] + "y"
     for suffix in ("ing", "ed", "es", "s"):
         if word.endswith(suffix) and len(word) - len(suffix) >= 3 and not (suffix == "s" and word.endswith("ss")):
             word = word[: -len(suffix)]
+            doubled = suffix in ("ing", "ed") and word[-1] == word[-2] and word[-1] not in "aeiousz"
+            if doubled and (word[-1] != "l" or len(word) > 5):
+                word = word[:-1]
             break
     return word[:-1] if word.endswith("e") and len(word) > 3 else word
 
@@ -473,26 +482,23 @@ def pattern_docs(kb: Kb) -> Iterable[Doc]:
 
 
 def passes(doc: Doc, args: argparse.Namespace, evidence_order: list[str]) -> bool:
+    """Apply the search filters. main() has already rejected filters the scope does not list in SCOPE_FILTERS."""
     facets = doc.facets
 
-    def any_of(name: str, wanted: list[str]) -> bool:
-        if not wanted:
-            return True
-        have = facets.get(name, set())
-        return have is None or bool(have & set(wanted))
+    def any_of(name: str) -> bool:
+        wanted = getattr(args, name)
+        return not wanted or facets[name] is None or bool(facets[name] & set(wanted))
 
-    if not all(any_of(name, getattr(args, name)) for name in ("domain", "task", "trait", "category", "gap")):
+    if not all(any_of(name) for name in ("domain", "task", "trait", "category", "gap")):
         return False
-    if args.year_from and facets.get("year", 0) < args.year_from:
+    if args.year_from and facets["year"] < args.year_from:
         return False
-    if args.slug and facets.get("slug") != args.slug:
+    if args.slug and facets["slug"] != args.slug:
         return False
-    if args.verified and not facets.get("verified"):
+    if args.verified and not facets["verified"]:
         return False
-    if args.min_evidence:
-        level = facets.get("evidence")
-        if level is None or evidence_order.index(level) > evidence_order.index(args.min_evidence):
-            return False
+    if args.min_evidence and evidence_order.index(facets["evidence"]) > evidence_order.index(args.min_evidence):
+        return False
     return True
 
 
@@ -578,6 +584,13 @@ SCOPES: dict[str, tuple[Callable[[Kb], Iterable[Doc]], Callable[[dict], str]]] =
     "patterns": (pattern_docs, render_pattern),
 }
 
+COMPETITION_FILTERS = {"domain", "task", "trait", "year_from", "slug"}
+SCOPE_FILTERS = {
+    "insights": COMPETITION_FILTERS | {"category", "gap", "min_evidence", "verified"},
+    "solutions": COMPETITION_FILTERS,
+    "patterns": {"domain", "category"},
+}
+
 
 def emit(rows: list[dict], as_json: bool, render: Callable[[dict], str]) -> None:
     if as_json:
@@ -588,14 +601,15 @@ def emit(rows: list[dict], as_json: bool, render: Callable[[dict], str]) -> None
 
 def cmd_validate(kb: Kb, args: argparse.Namespace) -> int:
     wanted = {Path(p).resolve() for p in args.paths}
-    missing = sorted(str(path) for path in wanted if not path.exists())
     errors = [(path, message) for path, message in kb.errors if not wanted or path.resolve() in wanted]
-    for path in missing:
-        print(f"{path}: file does not exist")
+    errors += [
+        (path, "file does not exist" if not path.exists() else f"not a record file under {kb.root}")
+        for path in sorted(wanted - kb.loaded)
+    ]
     for path, message in errors:
         print(f"{path}: {message}")
-    if errors or missing:
-        print(f"FAILED: {len(errors) + len(missing)} problems")
+    if errors:
+        print(f"FAILED: {len(errors)} problems")
         return 1
     insights = len(kb.insight_ids())
     print(
@@ -718,17 +732,15 @@ def priority(row: dict) -> tuple[bool, float]:
 
 def cmd_queue(kb: Kb, args: argparse.Namespace) -> int:
     skip = set(kb.competitions) | set(kb.blocked) | set(args.exclude)
-    todo = [row for row in kb.queue if row["slug"] not in skip]
-    todo.sort(key=priority, reverse=True)
-    if args.per_year:
-        taken: Counter = Counter()
-        capped = []
-        for row in todo:
-            if taken[row["year"]] < args.per_year:
-                taken[row["year"]] += 1
-                capped.append(row)
-        todo = capped
-    rows = [{**row, "priority": round(priority(row)[1], 1)} for row in todo[: args.limit]]
+    ranked = sorted(((priority(row), row) for row in kb.queue if row["slug"] not in skip), key=lambda p: p[0])
+    taken: Counter = Counter()
+    rows = []
+    for (_, score), row in reversed(ranked):
+        if args.per_year and taken[row["year"]] >= args.per_year:
+            continue
+        taken[row["year"]] += 1
+        rows.append({**row, "priority": round(score, 1)})
+    rows = rows[: args.limit]
     emit(
         rows,
         args.json,
@@ -909,12 +921,19 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if not (args.root / "taxonomy.json").is_file():
+        print(f"{args.root}/taxonomy.json not found. Pass the knowledge base directory with --root.", file=sys.stderr)
+        return 2
     kb = load(args.root)
     for flag, vocab_name in FACET_VOCAB.items():
         value = getattr(args, flag, None)
         for item in value if isinstance(value, list) else [value] if value else []:
             if item not in kb.vocab[vocab_name]:
                 parser.error(f"--{flag.replace('_', '-')}: {item!r} is not one of {', '.join(kb.vocab[vocab_name])}")
+    if args.command == "search":
+        for flag in sorted(set().union(*SCOPE_FILTERS.values()) - SCOPE_FILTERS[args.scope]):
+            if getattr(args, flag):
+                parser.error(f"--{flag.replace('_', '-')} does not apply to --scope {args.scope}")
     if kb.errors and args.command != "validate":
         files = len({path for path, _ in kb.errors})
         print(f"warning: skipped {files} invalid files. Run: python3 tools/kaggle_kb.py validate", file=sys.stderr)
