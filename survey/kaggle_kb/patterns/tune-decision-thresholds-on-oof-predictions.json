@@ -1,0 +1,33 @@
+{
+  "id": "tune-decision-thresholds-on-oof-predictions",
+  "title": "Predict a continuous score, then fit the decision thresholds on out-of-fold predictions",
+  "statement": "When the metric scores hard decisions (quadratic weighted kappa, F1, accuracy, balanced accuracy, MCC), top teams train a model for a continuous score or probability and fit the cut points afterwards on out-of-fold predictions with an optimizer. When the test-like data is small they fit less: thresholds per model, never on the ensemble output or against the public leaderboard.",
+  "applies_when": "The metric takes classes or binary decisions as input, so 0.5 or plain rounding is not optimal. Signals: the score changes when you shift a cut point by a small amount, class frequencies are uneven, or the metric is an ordinal agreement measure. Check how much test-like data you have: with few rows the fitted thresholds carry noise larger than the gaps between medal zones, as in Automated Essay Scoring 2.0 (learning-agency-lab-automated-essay-scoring-2/i5).",
+  "how_to_apply": [
+    "For ordinal targets, output a continuous value (a regression output, or the probability-weighted mean of the class indices) and treat the class boundaries as free parameters.",
+    "Fit the boundaries on out-of-fold predictions with scipy.optimize.minimize (Nelder-Mead) or a grid search, starting from the equal-spaced cut points.",
+    "For F1-type metrics computed per record or per group, set the threshold per record or group. One global threshold cannot reach the optimum there.",
+    "For balanced accuracy, choose the class with the largest probability divided by the class frequency.",
+    "Plot the metric against the threshold for each model. Prefer a model or rule with a flat optimum, and fit thresholds per model before averaging when data is scarce.",
+    "Never fit thresholds on rows the model was trained on, and do not tune them by leaderboard submissions."
+  ],
+  "anti_pattern": "Rounding regression outputs or cutting probabilities at 0.5, or the opposite error: optimizing thresholds and blend weights on a small validation set or the public leaderboard until they fit its noise.",
+  "domains": [],
+  "categories": ["postprocessing", "metric_optimization"],
+  "supporting_insights": ["learning-agency-lab-automated-essay-scoring-2/i5", "google-research-identify-contrails-reduce-global-warming/i6"],
+  "evidence": [
+    {
+      "url": "https://maku.blog/p/a7p6b2s/",
+      "note": "Reading notes on 'Kaggleで勝つデータ分析の技術'. QWK case with ratings 1 to 8: output the weighted mean of class probabilities as a continuous prediction, then optimize each boundary (not equal spacing) with scipy.optimize minimize, Nelder-Mead: 'quadratic weighted kappa という評価指標では、連続値で予測値を出力したあとにクラス間の閾値を最適化（後処理）するアプローチが効果的'. mean-F1 case: 'レコード（ここではオーダー）ごとに閾値を変えないと評価指標を最適できない'. Balanced accuracy: classify to the class that maximizes probability times the inverse class share."
+    },
+    {
+      "url": "https://github.com/MachineLearningJournalClub/HowToTackleAMLCompetition",
+      "note": "Notes on the Coursera course 'How to Win a Data Science Competition', metrics lecture: one of five routes to a target metric is 'Optimize another metric, postprocess predictions: Accuracy, Kappa'. 'Chosen metric determines optimal decision boundary'."
+    },
+    {
+      "url": "https://speakerdeck.com/meow_noisy/kaggle-book-pt2",
+      "note": "Study-group slides on chapter 2 of the same Japanese book (as summarized in search results, not read in full): threshold search by grid over all thresholds or by scipy.optimize, with out-of-fold predictions used as the stand-in evaluation data for choosing the threshold (section 2.5.3)."
+    }
+  ],
+  "tags": ["threshold optimization", "qwk", "quadratic weighted kappa", "f1 threshold", "nelder-mead", "optimized rounder", "cut points", "oof threshold", "balanced accuracy", "閾値最適化", "後処理"]
+}

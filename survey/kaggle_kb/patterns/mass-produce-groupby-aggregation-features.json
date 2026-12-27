@@ -1,0 +1,37 @@
+{
+  "id": "mass-produce-groupby-aggregation-features",
+  "title": "Generate groupby aggregation features by the thousand and let CV keep the few hundred that help",
+  "statement": "When a tabular competition has few raw columns and a GBDT that trains in minutes, top finishers generate thousands of groupby(COL1)[COL2].agg(STAT) features, test them in small batches against CV, and keep a few hundred. The field hand-writes a few dozen features and moves on to tuning and blending.",
+  "applies_when": "Tabular data where a GBDT is the main model, some columns can serve as group keys (categorical, low-cardinality, or numeric after rounding), CV tracks the leaderboard, and one fit is fast enough on a GPU to evaluate hundreds of feature batches during the competition. History tables with a time column make the windowed variant apply. The sources disagree on pruning: the Backpack winner reports that 'removing features did not help much', while in Home Credit, where train and test came from different distributions, four gold solutions cut thousands of features to a few hundred with CV-driven selection. So select aggressively when train and test differ, and spend little time on it when they do not.",
+  "how_to_apply": [
+    "Fix the model and its hyperparameters, and make one experiment cheap: a GPU dataframe library (cuDF) or Polars for the features and GPU XGBoost for the fit. The Backpack winner trained over 300 XGBoost models in a month with hyperparameters mostly fixed.",
+    "Enumerate COL1 (group keys, including pairs of columns and binned or rounded numeric columns) x COL2 (numeric columns and the target) x STAT (mean, std, count, min, max, nunique, skew). Add per-group histogram-bin counts and quantiles of COL2 (the winner used quantiles 5, 10, 40, 45, 55, 60, 90, 95, with the number of bins as a hyperparameter) and ratios of aggregates such as count per nunique and std per count.",
+    "Treat odd numeric columns as identifiers: round them to several precisions (7 to 9 decimals in the source), extract single digits, and encode the pattern of NaNs across columns as one base-2 column that can itself be a group key.",
+    "When COL2 is the target, compute the aggregate inside nested folds so the validation rows never contribute to their own feature.",
+    "Add features about a dozen at a time, keep a batch only if CV improves, and discard the rest. Log every batch so a rejected idea is not retried.",
+    "With history tables that carry a time column, compute each aggregate over several recent windows and over the last k records, and let CV choose the window per feature."
+  ],
+  "anti_pattern": "Hand-crafting a few dozen features from intuition on CPU pandas, where each test is too slow to try more, and then spending the remaining weeks on hyperparameter search and blending while most of the feature space stays untested.",
+  "domains": ["tabular"],
+  "categories": ["feature_engineering", "efficiency_engineering", "teamwork_process"],
+  "supporting_insights": ["home-credit-default-risk/i3", "home-credit-default-risk/i4"],
+  "evidence": [
+    {
+      "url": "https://developer.nvidia.com/blog/grandmaster-pro-tip-winning-first-place-in-kaggle-competition-with-feature-engineering-using-nvidia-cudf-pandas",
+      "note": "Chris Deotte on his 1st place in the Kaggle Backpack Prediction playground competition (February 2025): 'The most powerful feature engineering technique is groupby aggregations.' Over 10,000 engineered features were generated and tested, and the best 500 went into the final XGBoost model. Lists the statistics (mean, std, count, min, max, nunique, skew), histogram bins ('we can treat the number of buckets as a hyperparameter'), quantiles [5,10,40,45,55,60,90,95], a column built from all NaNs over multiple columns, rounding, and digit extraction ('This technique seems weird, but it is often used to extract info from a product ID')."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/playground-series-s5e2/writeups/chris-deotte-1st-place-single-model-feature-engine",
+      "note": "The write-up of the same win: 'over 300 XGBoost models' in one month and 'thousands of different feature engineering ideas'; features were added about a dozen at a time and kept only when CV improved. The main model uses 500 features on one A100; a simpler 138-feature model trained on a Kaggle T4 also placed first. 'removing features did not help much'. Everything that improved CV also improved public and private LB."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data/",
+      "note": "NVIDIA Kaggle Grandmasters Playbook (Titericz, Onodera, Viel, Deotte), technique 3: large-scale feature engineering powered 'first-place finishes in the Kaggle Backpack and Insurance competitions', where 'thousands of new features made the difference'. With GPU dataframes teams can 'generate and test thousands of new features in days instead of months'; doing this on CPUs is 'far too slow to be practical'."
+    },
+    {
+      "url": "https://github.com/MartinBarus/notes",
+      "note": "Notes on the Coursera course 'How to Win a Data Science Competition'. Group-by statistics are taught with a CTR example (userID, pageID, AdPrice, AdPosition): min, max and std of price per user-page pair, number of pages a user visited, the most visited page. Recommends trying all pairwise interactions, fitting a random forest, and keeping the most important ones."
+    }
+  ],
+  "tags": ["groupby", "aggregation features", "feature engineering at scale", "cudf", "rapids", "xgboost", "histogram bins", "quantile features", "digit extraction", "nan pattern", "playground series", "backpack", "chris deotte", "feature factory", "集約特徴量", "特徴量エンジニアリング"]
+}

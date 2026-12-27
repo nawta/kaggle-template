@@ -1,0 +1,41 @@
+{
+  "id": "train-inside-the-inference-notebook-on-test-time-data",
+  "title": "Train inside the inference notebook when the test set carries information the training set lacks",
+  "statement": "When each test item brings its own demonstrations or newly revealed targets (ARC puzzles, live market data), top teams fine-tune during the submission run on that data, and they select answers by consistency under augmentation. Frozen-weights inference, which is the default, scores far lower: in ARC Prize 2024 no static-inference transduction solution scored above 11% while test-time-trained systems reached 53.5% to 55.5%.",
+  "applies_when": "The test items are tasks of a kind not seen in training, each with a few solved examples, or the evaluation reveals labels over time; the notebook has GPU time left after inference; and the rules allow training in the submission. Check: fine-tune on the demonstrations of a few held-out tasks and see whether the score on their queries moves. If the test distribution equals the training distribution and nothing new is revealed, this adds cost without gain.",
+  "how_to_apply": [
+    "Pretrain offline on as much real and synthetic task data as possible. Test-time training adapts a strong prior and does not replace it.",
+    "At test time build a small training set for each task from its demonstration pairs with augmentations (for grids: rotations, flips, color permutations, reordering of examples).",
+    "Fine-tune per task for a few steps with LoRA (NVARC: r=256, alpha=32, bfloat16) or with full weights, inside a per-task time budget.",
+    "Generate several candidates per task, then rescore every candidate under several augmented views and pick by agreement: count of occurrences and mean log-probability across the views.",
+    "Combine this transduction model with a different kind of solver (program synthesis, a small recursive model) when both fit the time limit.",
+    "For live data, make the in-notebook retraining skippable under a time guard."
+  ],
+  "anti_pattern": "Treating the submission as inference only: a model trained once offline and applied with fixed weights to tasks or periods it has never seen, with the notebook's remaining GPU hours unused.",
+  "domains": [],
+  "categories": ["tta_inference", "llm_prompting_finetuning", "training_recipe", "augmentation"],
+  "supporting_insights": ["optiver-trading-at-the-close/i1"],
+  "evidence": [
+    {
+      "url": "https://arxiv.org/abs/2412.04604",
+      "note": "ARC Prize 2024 Technical Report. Test-time training is 'fine-tuning a pretrained LLM on the demonstration pairs of each task instance seen at test time'. 'there does not exist any static inference-style transduction solution that scores above 11%'. Scores: the ARChitects 53.5% private (Kaggle 1st, NeMo-Minitron-8B with augmentation and a stability-based selection criterion), MindsAI 55.5% private (from 33% at the start of 2024), Barbadillo and alijs 40% each. The state of the art on the private set rose 'from 33% to 55.5%'."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-machine-learning-competitions-2024/",
+      "note": "2024 report on the ARChitects: 'Augmentation is key throughout the fine-tuning, candidate-generation, and candidate selection parts of their solution'; LoRA and 4-bit quantization were used to run test-time fine-tuning inside Kaggle's limits. The same report notes that in the Optiver competition models trained online during a three-month live period, and that the winner chose CatBoost for it."
+    },
+    {
+      "url": "https://www.kaggle.com/c/arc-prize-2025/writeups/nvarc",
+      "note": "ARC Prize 2025 1st place (24.03% private): a LoRA adapter per puzzle at test time (r=256, alpha=32, bfloat16, Unsloth), batched DFS decoding, and rescoring with 8 augmentations that combines DFS occurrence counts with a geometric mean of log-probabilities. The Tiny Recursive Model component was pretrained and then adapted on the test puzzles within about 2 hours of the run."
+    },
+    {
+      "url": "https://arcprize.org/blog/arc-prize-2025-results-analysis",
+      "note": "ARC Prize 2025 results: 1st NVARC 24.03%, 2nd the ARChitects 16.53%, 3rd MindsAI 12.64%; all three use test-time training or test-time refinement. The organizers name the 'refinement loop' (generate candidates, verify, feed the signal back) as the theme of the year."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-machine-learning-competitions-2025/",
+      "note": "2025 report: Unsloth was used by three winning solutions, two of which applied it to test-time fine-tuning."
+    }
+  ],
+  "tags": ["test-time training", "ttt", "test-time fine-tuning", "ttft", "per-task lora", "online learning", "in-notebook training", "augmentation rescoring", "arc-agi", "arc prize", "refinement loop", "live retraining", "テスト時学習"]
+}

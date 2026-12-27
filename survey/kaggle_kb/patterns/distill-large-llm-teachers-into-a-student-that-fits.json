@@ -1,0 +1,32 @@
+{
+  "id": "distill-large-llm-teachers-into-a-student-that-fits",
+  "title": "Fine-tune LLMs too large for the notebook, then distill them into one that fits",
+  "statement": "When an LLM competition has an inference limit that only a mid-size model can meet, winners fine-tune much larger teachers offline (70B class with QLoRA), save their out-of-fold logits on the training set, and train the largest student that fits the limit on those logits. The field fine-tunes the mid-size model on the hard labels alone.",
+  "applies_when": "Code competition with an LLM-scale text task (classification, preference prediction, reranking), a GPU and time limit that excludes the largest open models at inference (for example 2x T4 and 9 hours), no rule against training-time compute, and access to multi-GPU hardware for the teachers. One medalist reports that a very large teacher was not essential: distilling from the 14B model's own logits gave the same CV as a 72B teacher in the WSDM Cup (reported in search summary of the 3rd-place write-up, not read in full), so try self-distillation first when compute is short.",
+  "how_to_apply": [
+    "Post-pretrain every model for an epoch on larger, noisier external data of the same task, then fine-tune on the competition data.",
+    "Train the teachers in K folds with LoRA or QLoRA on all linear layers, and infer each teacher on its held-out fold so the whole training set gets leak-free teacher logits. Save the logits to disk.",
+    "Train the student on a combined loss that includes a KL term to the teacher distribution and the label loss. Use several teachers: the winner reports that this improves stability.",
+    "Sweep the learning rate. The LMSYS winner reports that 1e-5 versus 5e-5 changed the score by 0.01.",
+    "Average the fold students in weight space where possible (LoRA matrices and heads), merge the adapter, and quantize to 8-bit so the single model can run with a longer context and test-time augmentation inside the limit."
+  ],
+  "anti_pattern": "Fine-tuning only the model that fits the inference limit on hard labels, and spending the inference budget on an ensemble of several such models with short context.",
+  "domains": ["llm", "text_nlp"],
+  "categories": ["llm_prompting_finetuning", "knowledge_distillation", "efficiency_engineering", "compute_scaling"],
+  "supporting_insights": [],
+  "evidence": [
+    {
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+      "note": "1st place, LMSYS Chatbot Arena ('Distill is all you need'). Teachers Llama3 70B and Qwen2 72B with QLoRA (r=64, alpha=128, max length 1024) on 8x A100 80GB, 5 folds, CV log loss 0.869 to 0.881 and 0.873 to 0.877. Student Gemma2-9B distilled from their logits with a KL term: CV 0.858 to 0.876. Five fold LoRAs averaged, merged, quantized to 8-bit with GPTQ, inference on 2x T4 at max length 2000 with TTA: LB 0.882, 0.876 with TTA. 'the most important aspect is distillation using larger models'; 'Distilling with multiple models can improve stability'; 'a difference of 1e-5 to 5e-5 can result in 0.01 point'."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-machine-learning-competitions-2024/",
+      "note": "2024 report on the same winner: LoRA/QLoRA on Gemma2-9b, Llama3-70B and Qwen2-72B, larger models distilled into Gemma2-9b and quantized to 8-bit; quote 'distillation is a very promising approach, especially in the current Kaggle competitions'. KDD Cup 2024 winners trained LoRA adapters on several Qwen2-72B models with 8 A100s and used 4-bit quantization at test time."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/wsdm-cup-multilingual-chatbot-arena/writeups/plamo-1000000b-3rd-place-solution",
+      "note": "3rd place, WSDM Cup Multilingual Chatbot Arena, as summarized in search results and not read in full: reused the LMSYS winner's recipe; CV of a Qwen2.5-14B student rose from about 0.7051 without distillation to about 0.7169 with more teachers; self-distillation from the 14B model's own logits matched a 72B teacher on CV."
+    }
+  ],
+  "tags": ["knowledge distillation", "teacher student", "qlora", "lora", "gemma2", "llama3 70b", "qwen2 72b", "logit distillation", "kl loss", "8-bit quantization", "post-pretrain", "lmsys", "wsdm cup", "蒸留"]
+}

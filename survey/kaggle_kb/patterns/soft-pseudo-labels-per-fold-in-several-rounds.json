@@ -1,0 +1,49 @@
+{
+  "id": "soft-pseudo-labels-per-fold-in-several-rounds",
+  "title": "Pseudo-label with the best ensemble, as soft labels, with one label set per fold, over several rounds",
+  "statement": "When unlabeled data from the test distribution is available (the test set, unlabeled soundscapes, an earlier edition's data), top teams label it with their strongest ensemble as soft probabilities, build a separate pseudo-label set for each fold so validation stays clean, retrain, and repeat. The common version, hard labels from one model applied once, adds noise, skews the class balance and inflates CV.",
+  "applies_when": "Unlabeled data is available at training time and is closer to the test distribution than the labeled set, or is simply larger. The models are already good enough that their predictions carry signal. It has failed too: the 3rd place team in Jigsaw Unintended Bias reports 'Pseudo-labeling for BERT: didn't work', and in the contrails competition most of the single-model gain disappeared in the fold-averaged ensemble, so top teams kept pseudo labels for pretraining only or dropped them. Judge the gain ensemble against ensemble, not single model against single model.",
+  "how_to_apply": [
+    "Build the strongest labeler you have: the ensemble, not one model. 'The stronger the model, the better the pseudo-labels.'",
+    "Keep the predictions as probabilities. Soft labels regularize, and they avoid the class skew of hard labels: in Feedback Prize 2022 hard labels over-weighted the majority class 'Adequate'.",
+    "With K-fold validation, compute K sets of pseudo labels, each from models that never saw that fold's validation rows, and use set k only when training fold k.",
+    "Optionally drop low-confidence samples, or sample pseudo-labeled rows so their label distribution matches the training set.",
+    "Choose how to use them and compare: mix with the labeled data in one run, or train on pseudo labels first and fine-tune on the labeled data as the last step.",
+    "Retrain, relabel with the improved ensemble, and repeat for two or more rounds while the ensemble-level CV still rises. For a GBDT, soft targets need a custom objective."
+  ],
+  "anti_pattern": "Labeling the test set once with a single model, thresholding to hard labels, adding them to every fold's training data, and then reading the resulting CV rise as proof that it worked.",
+  "domains": [],
+  "categories": ["pseudo_labeling", "validation_strategy", "training_recipe"],
+  "supporting_insights": ["birdclef-2024/i1", "google-research-identify-contrails-reduce-global-warming/i5", "learning-agency-lab-automated-essay-scoring-2/i3"],
+  "evidence": [
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data/",
+      "note": "NVIDIA Kaggle Grandmasters Playbook, technique 6. 'The stronger the model, the better the pseudo-labels'; ensembles or multi-round pseudo-labeling 'usually outperform single-pass approaches'. 'Using soft labels (probabilities instead of hard 0/1s) adds regularization and reduces noise.' 'Fine-tune on the initial data as a last step to reduce noise introduced earlier.' Under 'Avoid information leakage': 'When using k-fold, you must compute k sets of pseudo-labels so that validation data never sees labels from models trained on itself.' Example: BirdCLEF 2024, where pseudo-labeling 'expanded the training set with soft labels on unlabeled clips'."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/birdclef-2025/discussion/572928",
+      "note": "Tabulation of the previous BirdCLEF top-10 write-ups: 'Use unlabeled soundscapes (Pseudo-labeling)' is listed for ranks 1, 2, 3, 6, 7, 8, 9 and 10, described as 'Very common & impactful' and often iterative, and as the main way the top teams bridged the shift between clean training clips and noisy soundscapes."
+    },
+    {
+      "url": "https://zenn.dev/yume_neko/articles/6e8f78a12a1d2a",
+      "note": "Japanese summary of the top solutions in Feedback Prize 2022 (Predicting Effective Arguments). Many top teams, including 1st and 2nd, pseudo-labeled the 2021 competition's data. Soft labels were the key point because 'ハードラベルで使用すると Adequate の比重が大きくなりすぎてしまう' (hard labels put too much weight on Adequate); the 12th place team got hard labels to work only by sampling so the distribution was preserved, and ended with soft labels. Two training patterns: mix pseudo labels with the competition data, or train a few epochs on pseudo labels and then on the competition data only."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-competitive-machine-learning-2022/",
+      "note": "2022 report, NLP section: 'There were also at least two instances of pseudo labeling being used effectively in winning solutions', namely Feedback Prize Effectiveness and NBME Score Clinical Patient Notes."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/playground-series-s5e6/writeups/chris-deotte-1st-place-fast-gpu-experimentation-wi",
+      "note": "1st place, Predicting Optimal Fertilizers: test data was labeled with the best ensemble and added to training; 25 neural networks were trained with pseudo-labeled rows; for XGBoost a custom objective handled the soft targets."
+    },
+    {
+      "url": "https://speakerdeck.com/yu4u/jing-ji-tositenokaggle-yi-nili-tukaggle",
+      "note": "yu4u's slides, slide 23: pseudo labeling is 'ラベルのないtrainやtestデータに訓練済みモデルで疑似ラベルを付与すること'; listed variants include adding only high-confidence data and running pseudo labeling several times."
+    },
+    {
+      "url": "https://blog.ceshine.net/post/kaggle-jigsaw-toxic-2019/",
+      "note": "Notes on the 2nd to 4th place solutions of Jigsaw Unintended Bias in Toxicity Classification. Counter-example from the 3rd place: 'Pseudo-labeling for BERT: didn't work.'"
+    }
+  ],
+  "tags": ["pseudo labeling", "pseudo labels", "soft labels", "self-training", "noisy student", "semi-supervised", "k sets of pseudo labels", "fold leakage", "iterative pseudo labeling", "unlabeled data", "test set labeling", "birdclef", "feedback prize", "擬似ラベル", "疑似ラベル", "ソフトラベル"]
+}

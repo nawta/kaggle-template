@@ -1,0 +1,521 @@
+{
+  "schema_version": 1,
+  "slug": "learning-agency-lab-automated-essay-scoring-2",
+  "title": "Learning Agency Lab - Automated Essay Scoring 2.0",
+  "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2",
+  "year": 2024,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["ordinal_regression", "regression"],
+  "traits": [
+    "train_test_shift",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "threshold_sensitive_metric",
+    "noisy_labels",
+    "group_structure",
+    "code_competition",
+    "no_internet",
+    "external_data_allowed"
+  ],
+  "metric": "Quadratic weighted kappa (QWK)",
+  "n_teams": 2706,
+  "summary": "Score student argumentative essays on a 1 to 6 scale. The roughly 17k training essays came from two sources, about 13k from the public Persuade 2.0 corpus and about 4.4k new 'Kaggle-only' essays, and the two were scored with slightly different criteria. The hidden test set resembled the Kaggle-only part, and QWK reacts strongly to rounding thresholds, so the public leaderboard was a poor guide.",
+  "baseline": "The common start was the public DeBERTa-v3-small regression starter (CV 0.820, public 0.800) trained on all essays mixed together. The most forked public notebooks added LightGBM and XGBoost on about 13,000 count, tf-idf and DeBERTa out-of-fold features; according to a silver medalist's blog these notebooks and their derivatives scored 0.83518 or more on private, inside the top 5%, and at least ranks 33 to 49 of the leaderboard share the identical score 0.83525.",
+  "what_separated_top": "The top teams treated the Persuade essays and the Kaggle-only essays as two distributions with incompatible labels: they pre-trained on the old source and fine-tuned on the new one (ranks 1, 2, 3, 5) or told the model the source (ranks 4, 6), and they chose models by validation on the Kaggle-only part. Most of the field trained on the mixed data and tuned thresholds and blends against a public leaderboard that did not track private; rank 1 sat at public rank 619 and rank 4 at public rank 1277.",
+  "leaderboard_note": "Rank 1 scored 0.84128 (blog of the rank 110 author; the write-up says 0.841). Rank 14, the last gold row visible, scored 0.83588 and rank 16 (silver) 0.83581; the same blog gives the gold cutoff as 0.83583. Silver reached down to about 0.83518. The bronze cutoff was not read. Shake-up was large: a third-party recap says ranks moved strongly for roughly the top 1,300 teams; rank 1 came from public 619, rank 4 from public 1277, rank 6's chosen submission sat at public 1,200+, and rank 5 fell from public 3.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The reader proxy returned ranks 5 to 49 only; rows 1 to 4, 7 and 15 and the team total were missing."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/overview",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Competition overview page: 2,706 teams, 9-hour notebook limit, no internet, leaderboard and CPU-only efficiency prizes. No source kind fits an overview page."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/discussion/512160",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Mid-competition thread 'Be care of 0.822 lb public notebook' with comments on CV and leaderboard disagreement."
+    },
+    {
+      "url": "https://qiita.com/ttkk22/items/d631fe73b71b28421aab",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Japanese roundup of the top 3 solutions."
+    },
+    {
+      "url": "https://www.kaggle.com/code/cdeotte/deberta-v3-small-starter-cv-0-820-lb-0-800",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public starter, described in the rank 839 blog."
+    },
+    {
+      "url": "https://www.kaggle.com/code/batprem/aes2-tuning-ensemble",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Best public leaderboard notebook; rank 5 blended it at weight 0.1."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/r1",
+      "rank": 1,
+      "team": "flg (@ferdinandlimburg)",
+      "medal": "gold",
+      "score": "0.84128",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/flg-1st-place-solution-trust-cv-and-lb-a-bit",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "DeBERTa-large regressors pre-trained on the old Persuade essays and fine-tuned on the new essays, then retrained on old essays relabeled by the fine-tuned ensemble in two pseudo-label rounds. Every model was a 3-seed average, thresholds were fitted per model, and the final submission was a simple average of 4 models chosen by CV while the author was at public rank 619.",
+      "key_points": [
+        "Pre-train on old data, fine-tune on new data: +0.015 on the public leaderboard",
+        "Two rounds of pseudo-labeling the old essays with the ensemble fine-tuned on new data: +0.004 to 0.007; round 1 target was mean(score, prediction), round 2 the prediction alone, kept as floats",
+        "3-seed averaging of every model to make results predictable",
+        "Thresholds fitted per model (Powell on 1 - QWK, averaged over 15 starts), never refitted after ensembling; simple averages to limit ensemble overfitting",
+        "Chosen submission: 4 DeBERTa-large, pseudo-label rounds 1+2, simple average, CV 0.832, public 0.824, private 0.841; the two diversity-selected submissions scored 0.837 and 0.838",
+        "Regression with MSE or BCE on targets scaled to [0, 1], context 1024, CLS and GeM pooling, dropout 0, added newline and double-space tokens",
+        "DeBERTa-base looked fine on public, but CV and private both favoured large"
+      ],
+      "what_didnt_work": [
+        "GBDT, alone or as a second stage over the ensemble",
+        "Adding the prompt text to the input",
+        "Backtranslation",
+        "Classification instead of regression",
+        "Attention pooling",
+        "A late attempt at the efficiency track; even a reduced xsmall ONNX model was too slow",
+        "Extra Persuade and Ellipse data were neutral"
+      ],
+      "stack": ["deberta-large", "regression", "two-stage-training", "pseudo-labeling", "seed-averaging", "threshold-optimization", "gem-pooling", "qwk"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/r2",
+      "rank": 2,
+      "team": "Syhen (@syhens)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/yao-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/516790, which resolves to this write-up."
+        },
+        {
+          "url": "https://github.com/Syhen/2nd-Place-Solution-Kaggle-Learning-Agency-Lab-Automated-Essay-Scoring-2.0",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "DeBERTa-v3-large models with 10 epochs of MLM pre-training on the essay text, each trained in two stages (Kaggle-Persuade first, then Kaggle-Only) and varied by formulation: CoPE, ordinal regression with BCE, a PET-like masked-token scorer, and sentence-then-paragraph mean pooling. The leaderboard-best submission was a 5-model voting ensemble; the second submission was a blend chosen on Kaggle-Only CV.",
+      "key_points": [
+        "Two-stage training, Kaggle-Persuade then Kaggle-Only, named as one of the keys; training on everything at once lets the larger Persuade distribution dominate",
+        "Diversity from problem formulation rather than backbone: ordinal regression (public 0.829, private 0.840), PET-like MLM scoring (0.828, 0.841), CoPE (0.827, 0.833), hierarchical mean pooling (0.824, 0.836)",
+        "OptimizedRounder thresholds per model and per blend, with the 5-versus-6 threshold searched separately",
+        "Thresholds searched on the full training set, because searching on Kaggle-Only alone raised CV and dropped the leaderboard",
+        "Hedged final picks: one leaderboard-best voting ensemble and one blend selected on Kaggle-Only CV (about 0.828)",
+        "The author notes many of the highest private scores, 0.842 to 0.844, were simple mean blends that were not selected"
+      ],
+      "what_didnt_work": [
+        "Classification",
+        "Weighted blending: best single model 0.841 private, the weighted ensemble 0.840",
+        "Retrieving a similar essay and concatenating it to the input",
+        "Stacking",
+        "Mixture of experts",
+        "Ranking loss",
+        "AWP",
+        "Separate head training and per-token inputs"
+      ],
+      "stack": ["deberta-v3-large", "mlm-pretraining", "two-stage-training", "ordinal-regression", "cope", "pet", "optimized-rounder", "voting-ensemble"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/r3",
+      "rank": 3,
+      "team": "dsohonosom",
+      "medal": "gold",
+      "score": "0.8399",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/ho-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/517014, which resolves to this write-up."
+        }
+      ],
+      "summary": "DeBERTa-v3 base and large regressors with MLM pre-training and frozen lower layers, trained in two stages: stage 1 on both sources with checkpoints picked on the new data (Data B), stage 2 on Data B with soft labels from stage-1 out-of-fold predictions and checkpoints picked on the Persuade data (Data A). Ten models were combined with Nelder-Mead weights and plain rounding.",
+      "key_points": [
+        "The author names the use of the competition-specific data (Data B) as the most important factor",
+        "Ablation: GroupKFold by prompt gave CV 0.818, public 0.826, private 0.828; the Data B focused scheme gave CV 0.828, public 0.826, private 0.838",
+        "Cross-evaluation between stages: stage 1 checkpoints chosen on Data B, stage 2 checkpoints chosen on Data A to limit overfitting to the 4.4k new essays",
+        "Soft labels from stage-1 out-of-fold predictions in stage 2, MLM pre-training, and dropout off are listed as what worked",
+        "Validation moved from GroupKFold by prompt to MultilabelStratifiedKFold on prompt and score, split separately for Data A and Data B",
+        "Final ensemble of 6 base and 4 large models: CV 0.8357, public 0.8329, private 0.8399; an unselected ensemble scored 0.8415 private with lower CV and public",
+        "deberta-v3-base gave steadier CV and leaderboard behaviour than large"
+      ],
+      "what_didnt_work": [
+        "Threshold adjustment; simple rounding was kept",
+        "Pseudo-labeling FeedbackPrize essays",
+        "Auxiliary labels from FeedbackPrize models: no CV or public gain",
+        "Gaussian process regression",
+        "Stacking with LightGBM"
+      ],
+      "stack": ["deberta-v3-base", "deberta-v3-large", "mlm-pretraining", "layer-freezing", "two-stage-training", "soft-labels", "bce-loss", "nelder-mead", "lstm-pooling", "attention-pooling"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/r4",
+      "rank": 4,
+      "team": "tascj",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/tascj-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/516639, which resolves to this write-up."
+        }
+      ],
+      "summary": "A single-stage solution that tells the model which source each essay came from: a source tag is prepended to the input, a source classification head is added, and some models use a separate regression head per source. Test essays are all treated as non-Persuade. The submission averages 45 predictions from deberta-large, deberta-v3-large and Qwen2-1.5B-Instruct.",
+      "key_points": [
+        "Source tags: out-of-fold QWK 0.8370 to 0.8446 overall and 0.7946 to 0.8093 on the non-Persuade essays",
+        "Assumed every test essay is non-Persuade, based on the public probing and adversarial validation threads",
+        "Early stopping and model choice on the non-Persuade score; thresholds searched on out-of-fold predictions (non-Persuade OOF 0.818, 0.827 after thresholds)",
+        "45 predictions averaged: 3 backbones x 5 folds x 3 seeds, including a 1.5B decoder LLM for diversity",
+        "Token-capped micro-batches and a modified DeBERTa implementation: 15%+ faster training, 30%+ faster inference",
+        "Moved from public rank 1277 to private rank 4, according to a third-party recap"
+      ],
+      "what_didnt_work": [
+        "Training on the mixed sources without source information hurt the fit",
+        "Pseudo-labeling and distillation with swapped tags gave a slight gain but were not ready for the final submission"
+      ],
+      "stack": ["deberta-large", "deberta-v3-large", "qwen2-1.5b-instruct", "source-tag", "auxiliary-head", "seed-averaging", "threshold-optimization", "dynamic-batching"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/r5",
+      "rank": 5,
+      "team": "GPU From onethingai.com",
+      "medal": "gold",
+      "score": "0.83743",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/gpu-from-onethingai-com-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "DeBERTa small, base and large models fine-tuned first on Persuade 2.0 plus the Kaggle-only training folds and then on the Kaggle-only training folds alone, validated on Kaggle-only folds. The DeBERTa ensemble was blended at 0.9 with a fork of the best public LightGBM notebook at 0.1. The team was 3rd on public and 5th on private.",
+      "key_points": [
+        "Two-stage fine-tuning: Persuade 2.0 (7 prompts) plus kaggle-only-train, then kaggle-only-train only",
+        "StratifiedKFold on the Kaggle-only data (5 prompts) for validation",
+        "Blend of DeBERTa 0.9 and the forked public LightGBM notebook 0.1: public 0.82763, private 0.83743",
+        "A 0.80 to 0.20 blend would have scored 0.84013 private; best single DeBERTa was CV 0.8153, public 0.8243, private 0.8350"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-small", "deberta-v3-base", "deberta-v3-large", "two-stage-training", "lightgbm", "public-notebook-blend"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/r6",
+      "rank": 6,
+      "team": "Piotr Gabrys",
+      "medal": "gold",
+      "score": "0.83670",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/piotr-gabrys-6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An improved version of a public DeBERTa plus LightGBM notebook. The author kept the Persuade essays in training with a binary source flag, validated only on Kaggle-only essays reweighted to the topic mix he estimated for the test set, and fitted tf-idf and count vectorizers on the test set. The chosen submission sat at public rank 1,200+.",
+      "key_points": [
+        "Validation on the 5 Kaggle-only topics with weights set to estimated test topic proportions (35.6%, 24.6%, 19.6%, 12.6%, 7.6%); Persuade rows got weight 0",
+        "A persuade flag as a feature, set to 0 for every test essay",
+        "TfidfVectorizer and CountVectorizer fitted on the test set only; DeBERTa inference length raised to 1536",
+        "LightGBM labels moved toward the DeBERTa prediction when they differed by more than 2; original labels kept for validation",
+        "Final choice by 50% CV and 50% leaderboard; the chosen submission scored 0.817 on public, and a 0.824 public submission (25th at the time) scored 0.832 private, about rank 500",
+        "The author says the gains were subtle and luck may have played a large part"
+      ],
+      "what_didnt_work": [
+        "Data augmentation and training new models, about 80% of the author's time",
+        "Threshold optimization",
+        "Extra spell-check dictionaries",
+        "Semi-supervised learning",
+        "A strong CV to leaderboard correlation was never obtained"
+      ],
+      "stack": ["deberta-v3", "lightgbm", "tf-idf", "count-vectorizer", "source-flag", "weighted-validation", "textstat", "spacy"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/r110",
+      "rank": 110,
+      "team": "datancoffee blog author",
+      "medal": "silver",
+      "score": "0.83523",
+      "sources": [
+        {
+          "url": "https://www.datancoff.ee/p/the-scandal-at-kaggle",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Reached by redirect from datancoffee.substack.com."
+        }
+      ],
+      "summary": "A retrospective by a silver medalist who calls the medal 'mostly undeserved'. The post does not detail his own pipeline; it reports that the public LightGBM plus XGBoost notebooks by yukiZ and their derivatives scored 0.83518 or more on private, enough for the top 5%, and that teams that over-optimized for the Persuade topics fell hundreds of places.",
+      "key_points": [
+        "Finished 0.0006 below the gold cutoff (0.83523 against 0.83583) after about 70 submissions",
+        "Public GBDT notebooks with about 13,000 features reached the top 5% and were unaffected by the Persuade versus non-Persuade split",
+        "Explains the shake-up by the private test set resembling the new source rather than Persuade",
+        "Lesson drawn from the top write-ups: knowing the data provenance would have saved months of EDA"
+      ],
+      "what_didnt_work": [
+        "The author does not report his own two-source handling and credits the top write-ups for that lesson"
+      ],
+      "stack": ["lightgbm", "xgboost", "public-notebook", "count-vectorizer", "deberta"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/r839",
+      "rank": 839,
+      "team": "Hippocampus's Garden blog author",
+      "medal": "none",
+      "sources": [
+        {
+          "url": "https://hippocampus-garden.com/kaggle_aes2/",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Also a third-party recap of ranks 1 to 5 with public ranks."
+        }
+      ],
+      "summary": "An ensemble of DeBERTa large regression, DeBERTa base regression and DeBERTa base classification with ordinal log loss, validated on the Kaggle-only essays and rounded with Nelder-Mead thresholds fitted with bootstrapping. The author finished in the top 31% and names pseudo-labeling against the distribution shift and more weight on the Kaggle-only data as what he should have tried.",
+      "key_points": [
+        "Validation on Kaggle-only data, which he reports tracked the public leaderboard",
+        "Bootstrapped Nelder-Mead threshold optimization, ordinal log loss and new tokens rated high impact",
+        "Persuade 2.0 data and relabeling with out-of-fold predictions rated low impact",
+        "No two-stage schedule and no source information in the model"
+      ],
+      "what_didnt_work": [
+        "Attention and mean pooling",
+        "Context length above 1024",
+        "Stacking LightGBM on DeBERTa",
+        "Should have tried: pseudo-labeling to cancel the distribution shift, and more weight on Kaggle-only data"
+      ],
+      "stack": ["deberta-v3-large", "deberta-v3-base", "ordinal-log-loss", "nelder-mead", "threshold-optimization", "lightgbm"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/i1",
+      "title": "Pre-training on the old Persuade essays and fine-tuning on the 4.4k new essays, instead of training on the mixed set",
+      "category": "training_recipe",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 1, 2, 3 and 5 all trained in two stages: first on the Persuade part (or on everything), then a second pass on the Kaggle-only essays that resemble the test set. Rank 3 added cross-evaluation, picking stage-1 checkpoints on the new data and stage-2 checkpoints on the old data.",
+      "field_did": "The public starter and the rank 839 author trained one model on all essays together; the rank 839 author rated the Persuade data 'low impact' and lists 'more weight on Kaggle-only data' as something he should have tried. Rank 3's own earlier GroupKFold-by-prompt run on the mixed data is the measured version of that default.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The two sources were scored with different criteria and the test set followed the smaller one. A model fitted to the mixed set learns the 13k-essay distribution, and the bias shows up as shifted scores that QWK punishes. Ordering the training keeps the language knowledge from the large source and the label calibration from the small one.",
+      "impact": "+0.015 public for rank 1; rank 3 private 0.828 to 0.838 when moving from the mixed GroupKFold run to the Data B focused scheme",
+      "transfer": "When the training set mixes a large legacy source with a small source that matches the test set, train on the large source first and finish on the matching source, and pick checkpoints on the matching source.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/flg-1st-place-solution-trust-cv-and-lb-a-bit",
+          "quote": "Pre-train on the old data (+ maybe aux data) and fine-tune on the new.",
+          "note": "Ranked second in the author's list of what mattered, with +0.015"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/yao-2nd-place-solution",
+          "quote": "use two-stage training to let the model learn the knowledge from Kaggle-Persuade first"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/ho-3rd-place-solution",
+          "quote": "indicating that focusing on Data B was a good strategy",
+          "note": "Table comparing GroupKFold with the Data B focused scheme"
+        },
+        {
+          "url": "https://hippocampus-garden.com/kaggle_aes2/",
+          "note": "Author's lists of low-impact items and of what he should have tried"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["two-stage training", "domain shift", "persuade", "kaggle-only", "fine-tuning order", "source mismatch", "label shift", "curriculum"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/i2",
+      "title": "Validating and selecting on the Kaggle-only essays rather than with GroupKFold over the seven prompts",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 3 dropped GroupKFold by prompt for stratified folds built separately per source and judged stage 1 on the new data. Rank 5 validated on Kaggle-only folds, rank 4 early-stopped on the non-Persuade score, and rank 6 validated only on Kaggle-only essays with weights set to the topic mix he estimated for the test set.",
+      "field_did": "The widely discussed default was GroupKFold by prompt name or K-fold over all 17k essays, both dominated by Persuade rows. Commenters in the public-notebook warning thread report models that won in 10-fold CV and lost on the leaderboard, and one could not find any split that tracked it. Another reading of the field is that many leading public teams optimized for the Persuade topic structure and probed for unseen prompts, which the test set did not contain.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Three quarters of the training rows came from a source the test set did not contain, so a validation score averaged over all rows mostly measured the wrong distribution. GroupKFold by prompt also guarded against unseen prompts, a risk that did not materialize. Note that validation alone was not enough: the rank 839 author also validated on Kaggle-only essays but trained on the mixed data.",
+      "impact": "Rank 3: GroupKFold CV 0.818, public 0.826, private 0.828 against Data B focus CV 0.828, public 0.826, private 0.838; the public score did not show the difference",
+      "transfer": "When part of the training data comes from a source that is absent from the test set, compute the validation score only on rows from the test-like source, and check whether a group split is defending against a shift that actually exists.",
+      "ranks": [3, 4, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/ho-3rd-place-solution",
+          "quote": "The utilization of competition-specific data was the most important factor",
+          "note": "Section heading and the GroupKFold versus Data B table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/piotr-gabrys-6th-place-solution",
+          "quote": "I validated on the 5 topics Kaggle-only essays with weights adjusted to expected test set weights."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/discussion/512160",
+          "quote": "CV going up and LB going down",
+          "note": "Comments by participants using CV over all essays"
+        },
+        {
+          "url": "https://www.datancoff.ee/p/the-scandal-at-kaggle",
+          "note": "Account of teams over-optimizing for the Persuade topics"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["groupkfold", "prompt", "validation on target domain", "weighted validation", "cv design", "adversarial validation", "test probing"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/i3",
+      "title": "Relabeling the old-source essays with an ensemble fine-tuned on the new source, then retraining on those soft labels",
+      "category": "pseudo_labeling",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 ran two rounds: the ensemble fine-tuned on new data relabeled the Persuade essays, first as mean(score, prediction) and then as the prediction alone, kept as floats, and the pipeline was retrained. Rank 3 used stage-1 out-of-fold predictions as soft labels in stage 2. Rank 4 saw a slight gain from the same idea with swapped source tags but did not finish it in time.",
+      "field_did": "The rank 839 author relabeled training data with ordinary out-of-fold predictions from models trained on the mixed data, rated it low impact, and names pseudo-labeling 'to cancel the distribution shift' as the thing he should have tried. Rank 6 reports that semi-supervised learning did not work for him.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The old labels follow a different rubric, so they are biased targets for the test distribution. Rewriting them with a model calibrated on the new source converts 13k mismatched labels into 13k roughly matching ones. Relabeling with a model trained on the mix does not remove the bias, which is the difference between the two variants.",
+      "impact": "+0.004 to 0.007 for rank 1; the chosen 4-model ensemble with both rounds scored CV 0.832, public 0.824, private 0.841. Round 2 lowered the public score while raising CV and private. A search summary of the thread comments says rank 1 himself notes that ranks 2 and 3 placed without this step.",
+      "transfer": "When a large labeled subset was annotated under a different standard than the target subset, relabel it with a model fine-tuned on the target subset and retrain, rather than dropping it or trusting its labels.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/flg-1st-place-solution-trust-cv-and-lb-a-bit",
+          "quote": "Since the new data was clearly using slightly different scoring criteria",
+          "note": "Pseudo-labeling section and the submission table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/ho-3rd-place-solution",
+          "note": "Soft labels listed under 'Things that worked well'"
+        },
+        {
+          "url": "https://hippocampus-garden.com/kaggle_aes2/",
+          "note": "Low-impact and should-have-tried lists"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo labels", "relabeling", "soft labels", "label noise", "self-distillation", "rubric shift", "noisy labels"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/i4",
+      "title": "Giving the model the data source as an input tag and an auxiliary target, and predicting every test essay as the new source",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 4 prepended a source tag to each essay, added a source classification head, used separate regression heads per source in some models, and set the tag to non-Persuade for all test essays. Rank 6 did the tabular equivalent with a persuade flag fixed to 0 at test time.",
+      "field_did": "The public starter and the popular notebooks fed essays from both sources through one model with no source information; this is rank 4's own baseline row. The source of each training essay was not given by the host and had to be recovered by matching text against the public Persuade corpus.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "With incompatible labels the same essay quality maps to two different scores. Without a source signal the model must average the two mappings; with it, the model can learn both and be asked for the one the test set uses. This reached the same place as two-stage training in a single training run.",
+      "impact": "Rank 4 out-of-fold QWK 0.8370 to 0.8446 overall and 0.7946 to 0.8093 on non-Persuade essays",
+      "transfer": "When labels from different sources are not compatible and the test source is known, condition the model on a source token or flag and set it to the test source at inference.",
+      "ranks": [4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/tascj-4th-place-solution",
+          "quote": "Mixing them together for training affected the model's fitting capability.",
+          "note": "Ablation of the baseline against the tagged model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/piotr-gabrys-6th-place-solution",
+          "note": "Persuade flag set to 0 at test time"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["source tag", "domain token", "conditioning", "auxiliary head", "data provenance", "domain indicator", "multi-source labels"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/i5",
+      "title": "Restraining threshold and blend fitting: thresholds per model, simple averages or voting, and seed averaging",
+      "category": "postprocessing",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 fitted thresholds for each 3-seed model separately, never after ensembling, and submitted simple averages. Rank 2 searched thresholds on the full training set after finding that searching on Kaggle-only data raised CV and dropped the leaderboard, and used hard voting. Rank 3 kept plain rounding. Rank 4 averaged 45 predictions.",
+      "field_did": "The rank 839 author rated bootstrapped Nelder-Mead threshold optimization among his highest-impact steps and observes that QWK's threshold sensitivity led participants to overfit the public leaderboard. The warning thread on the 0.822 public notebook accuses it of tuning parameters to the leaderboard, which a commenter who re-ran the search disputes.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "QWK jumps when a threshold moves across a dense score region, and only about 4.4k training essays resemble the test set. Thresholds and blend weights fitted on so little data, or against the public third of the test set, carry noise larger than the gaps between medal zones (gold and silver were separated by about 0.0001).",
+      "impact": "Rank 1: simple average chosen by CV 0.841 private against 0.837 and 0.838 for the fitted-weight ensembles. Rank 2: weighted blend 0.840 against best single model 0.841, with unselected simple mean blends at 0.842 to 0.844.",
+      "transfer": "When the metric depends on rounding thresholds and the test-like validation set is small, fit thresholds per model, prefer equal-weight averages, average seeds, and do not refit thresholds on the ensemble output.",
+      "ranks": [1, 2, 3, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/flg-1st-place-solution-trust-cv-and-lb-a-bit",
+          "quote": "I counteracted this by pre-calculating each model's thresholds individually (3-seeds)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/yao-2nd-place-solution",
+          "quote": "Although it gives much good CV, but LB drop a lot",
+          "note": "On searching thresholds on Kaggle-Only data alone"
+        },
+        {
+          "url": "https://hippocampus-garden.com/kaggle_aes2/",
+          "note": "Shake-up section and the author's high-impact list"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/discussion/512160",
+          "quote": "it's tuning its parameters to fit lb, but not cv."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["qwk", "threshold optimization", "optimized rounder", "simple average", "hard voting", "seed averaging", "ensemble overfitting", "variance reduction"]
+    },
+    {
+      "id": "learning-agency-lab-automated-essay-scoring-2/i6",
+      "title": "Selecting final submissions by CV while sitting hundreds of places down the public leaderboard",
+      "category": "submission_selection_risk",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 chose his best-CV ensemble at public rank 619. Rank 6's chosen submission was at public rank 1,200+, selected on 50% CV and 50% leaderboard. Rank 4 came from public 1277. Rank 2 split the two picks between the leaderboard-best ensemble and a blend chosen on Kaggle-only CV.",
+      "field_did": "Teams that selected on the public score lost ground: rank 6's own 0.824 public submission, 25th at the time, scored 0.832 private, about rank 500. A third-party recap reports strong rank movement for roughly the top 1,300 teams, and a silver medalist reports teams falling hundreds of places. Meanwhile unmodified public GBDT notebooks, which few would pick over a tuned model, finished in the silver zone.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "The public leaderboard used about a third of a test set that the metric makes noisy, and several participants could not find any CV scheme that tracked it. In that setting the public rank carries little information, and a sound CV on the test-like source is the only signal left. The winner's pseudo-label round 2 shows the size of the noise: CV up, public down, private up.",
+      "impact": "Rank 1 public 619 to private 1; rank 4 public 1277 to private 4; rank 6's leaderboard-favoured submission 0.832 private against the chosen 0.83670",
+      "transfer": "When CV and the public leaderboard disagree under a noisy thresholded metric, choose at least one final submission purely on the test-like CV, and treat a high public rank from many tuned submissions as no evidence.",
+      "ranks": [1, 2, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/flg-1st-place-solution-trust-cv-and-lb-a-bit",
+          "quote": "Trust CV when you're rank 619"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/piotr-gabrys-6th-place-solution",
+          "quote": "Despite all the efforst described above I was not able to obtain strong CV-LB correlation.",
+          "note": "Also the 0.824 public submission that fell to about rank 500"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/yao-2nd-place-solution",
+          "quote": "It's very difficult to select the best sub, CV/LB only have good correlation with some of my single models."
+        },
+        {
+          "url": "https://hippocampus-garden.com/kaggle_aes2/",
+          "note": "Public ranks of ranks 1 and 4 and the shake-up description"
+        },
+        {
+          "url": "https://www.datancoff.ee/p/the-scandal-at-kaggle",
+          "note": "Public notebooks scoring 0.83518+ and teams shaken down by hundreds of positions"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["trust cv", "shake-up", "shakeup", "public leaderboard overfitting", "submission selection", "hedging", "final submission"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-27",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 11,
+    "limitations": "The leaderboard page came back without ranks 1 to 4, 7 and 15, so the scores of ranks 2 and 4 are not recorded and the bronze cutoff was not read. No write-up from the bronze zone was found; the lower-rank contrast rests on two blog posts (ranks 110 and 839), and the rank 110 post does not describe its author's own pipeline. Write-ups were read through a summarizing fetch, so quotes are as that tool returned them. Public ranks of ranks 1 and 4 and the '+0.005' figure come from the rank 839 author's recap. The efficiency-track solutions were not surveyed."
+  }
+}

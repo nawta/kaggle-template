@@ -1,0 +1,37 @@
+{
+  "id": "redesign-the-training-target-instead-of-inheriting-it",
+  "title": "Redesign the training target instead of inheriting the scored column",
+  "statement": "When the metric is computed on a reduced form of the labels (rank order, a ratio, a majority vote, a coarse class), top teams train on a rescaled, decomposed or richer target (rank-normalized values, a classifier plus a regressor, the mean of annotator masks, a composite class) and map back at inference. The field trains on the scored column as given, or on the target transform of the most popular public notebook.",
+  "applies_when": "Signals: the metric is rank-based (concordance index) or ratio-based (RMSLE); the target mixes an event indicator with a magnitude (censored survival time, zero-inflated counts); the data contains finer labels than the scored one (per-annotator labels, attributes that combine into classes); or one public notebook's target transform has become the default for everyone. This is the target-side counterpart of choosing the loss: the pattern choose-the-route-from-metric-to-objective-first covers the loss side.",
+  "how_to_apply": [
+    "Write down what the metric is invariant to. RMSLE scores ratios, so train on log1p of the target with RMSE and invert at the end. A rank metric ignores scale, so any monotone rescaling is free.",
+    "For a rank metric, convert the regression target to ranks or squash it to 0 to 1, so it shares a scale with classifier probabilities and can be combined with them.",
+    "Split a mixed target: a classifier for whether the event happens and a regressor for the magnitude, then combine the two predictions into the submitted score.",
+    "Use the rows the default recipe discards: the top two teams in the survival case kept censored rows in the regression, ranked separately from the event rows.",
+    "Look for finer labels than the scored one and train on those: the mean of per-annotator masks instead of the majority vote, or a composite class (initial behavior x orientation x gesture, 102 classes) that later supports post-processing.",
+    "Test each target design against the public notebook's design on the same folds before adopting either."
+  ],
+  "anti_pattern": "Regressing the raw target with the default loss, or adopting the target transform of the leading public notebook (in the survival case, a lifelines Kaplan-Meier transform that almost no top finisher used) without testing alternatives.",
+  "domains": [],
+  "categories": ["target_engineering", "problem_framing", "metric_optimization"],
+  "supporting_insights": ["google-research-identify-contrails-reduce-global-warming/i4"],
+  "evidence": [
+    {
+      "url": "https://note.com/kdee_/n/nac581c9d52db",
+      "note": "Japanese review of the top five solutions in CIBMTR - Equity in post-HCT Survival Predictions (2025, scored by a concordance index). Common to the top: a classifier for event occurrence plus a regressor for survival time, combined into the final score. The regression target is where the solutions differed: 'rank変換やシグモイド関数を用いた0 ~ 1への正規化、標準化など様々な手法', chosen to match the scale of the classifier's probabilities and the rank-based metric. The 1st and 2nd place also used rows without an event (efs==0) in the regression, ranking them separately from event rows and normalizing to 0 to 1, and predicted as if every row had the event. The lifelines-based target transforms (Kaplan-Meier and others) spread by a public notebook were used by almost none of the top finishers; only the 4th place used a Kaplan-Meier transform, as classifier weights."
+    },
+    {
+      "url": "https://github.com/GENZITSU/UsefulMaterials/issues/17",
+      "note": "Reading notes on 'Kaggleで勝つデータ分析の技術', tasks and metrics: 'RMSLEは目的変数に対数変換をかけてRMSEを評価指標にしてもOK、誤差の幅よりも誤差の比率に注目した指標' (for RMSLE, log-transform the target and use RMSE; the metric looks at the ratio of the error, not its size). A single constant prediction minimizes RMSE at the mean and MAE at the median."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/2nd-place-solution",
+      "note": "2nd place, CMI - Detect Behavior with Sensor Data: only 51 of the 72 orientation-gesture pairs occur, each with two initial behaviors, so the model predicts a composite label of (initial behavior, orientation, gesture) with 102 classes; the author says this choice is important for the post-processing step, which added 0.021 on private (0.854 to 0.875). The write-up gives no direct 51-class against 102-class comparison."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/kaggle-grandmasters-unveil-winning-strategies-for-data-science-superpowers/",
+      "note": "NVIDIA interview with Kaggle Grandmasters. Ruchi Bhatia lists 'Creative feature engineering or target transformations' among the sources of success on Kaggle."
+    }
+  ],
+  "tags": ["target transformation", "target engineering", "log1p", "rmsle", "rank transform", "concordance index", "c-index", "survival analysis", "classifier plus regressor", "hurdle model", "composite label", "soft targets", "annotator mean", "目的変数の変換", "対数変換", "順位変換"]
+}

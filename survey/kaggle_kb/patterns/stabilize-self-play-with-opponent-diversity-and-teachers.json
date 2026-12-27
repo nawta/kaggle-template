@@ -1,0 +1,29 @@
+{
+  "id": "stabilize-self-play-with-opponent-diversity-and-teachers",
+  "title": "Keep self-play honest with a diverse opponent pool, a frozen teacher and a staged reward",
+  "statement": "When training an agent by self-play for a leaderboard of unknown opponents, winning teams do not rely on games against the current copy alone: they add a pool of diverse and historical opponents, hold the policy near a frozen teacher with a KL term, start with shaped rewards and finish on the sparse win signal, and grow the network in stages. Pure self-play agents learn conventions that only their own copies honor and lose to unfamiliar opponents.",
+  "applies_when": "Self-play reinforcement learning for a multi-agent competition where the final ranking is against other teams' agents. Warning signs: win rate against earlier checkpoints goes in cycles, the agent beats itself but drops on the live ladder, or evaluation uses only agents from its own training lineage.",
+  "how_to_apply": [
+    "Shape the reward only to get learning started (Toad Brigade: the first 20 million steps rewarded cities, units, research and fuel), then switch to +1 for a win and -1 for a loss.",
+    "Add a KL loss from the current policy to a frozen earlier model that runs on all states, to prevent strategic cycles.",
+    "Train a small network first and use it as the teacher for a larger one (8 residual blocks, then 16, then 24 with about 20M parameters).",
+    "After the pure self-play phase, mix in a population of different opponents: older checkpoints, other architectures, scripted bots, prioritized by how often they beat the current agent.",
+    "Evaluate on opponents outside the training lineage and on the real game format (for example four-player when the ladder is four-player), and keep older checkpoints as candidates.",
+    "At inference, act greedily on the averaged policy over symmetric views (for example the 180-degree rotation) within the per-move time limit, and add search on top if time allows."
+  ],
+  "anti_pattern": "Training against the latest copy only, measuring progress by win rate against the previous checkpoint, and submitting the newest model. The agent overfits its own lineage.",
+  "domains": ["simulation_agents"],
+  "categories": ["rl_selfplay", "training_recipe", "validation_strategy"],
+  "supporting_insights": [],
+  "evidence": [
+    {
+      "url": "https://www.kaggle.com/writeups/zoli800/winning-kaggles-reinforcement-learning-competitio",
+      "note": "Cross-competition review. Hungry Geese 1st place: about 16M pure self-play games, then about 3M against a diverse population plus MCTS, because pure self-play 'had learned tacit cooperation' that unfamiliar opponents did not honor. Orbit Wars: 3rd place used prioritized fictitious self-play and a historical zoo; 7th place found its two-player evaluation overfit its own lineage, and its four-player system improved after restoring older checkpoints; 2nd place started from imitation and PPO eventually surpassed the imitation start. Lux AI Season 2 10th place used RL with a replay-state curriculum."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lux-ai-2021/writeups/toad-brigade-toad-brigade-s-approach-deep-reinforc",
+      "note": "Lux AI 2021 1st place: IMPALA 'with additional UPGO and TD-lambda loss terms'; 'added a KL loss term for the current model's policy from that of the teacher' (a frozen model) to stabilize behavior and prevent strategic cycles; 'performed reward shaping for the first 20 million steps', then sparse +1/-1; networks of 8, 16 and 24 blocks, each taught by the previous one, the last with '~20 million parameters'; trained on a personal 8-core dual-GPU PC. Inference averaged the policy over a 180-degree rotation and 'did not sample actions randomly at test-time'; a move took 2 to 2.5 seconds on Kaggle servers. In hindsight the author writes that 'training against a league of more diverse opponents could help the agent to be more resilient'."
+    }
+  ],
+  "tags": ["self-play", "league training", "opponent pool", "pfsp", "fictitious self-play", "teacher kl", "policy distillation", "reward shaping", "sparse reward", "curriculum", "strategic cycles", "impala", "upgo", "hungry geese", "lux ai", "自己対戦", "強化学習"]
+}

@@ -1,0 +1,33 @@
+{
+  "id": "pseudo-label-the-hidden-test-inside-the-notebook",
+  "title": "In a code competition, pseudo-label the hidden test inside the submission run",
+  "statement": "When a code competition hides the test set and the test set is large relative to the training set, some top teams pseudo-label the test samples during the submission run and update the model on them with a small learning rate. Most teams assume pseudo-labeling the test set is impossible in a code competition and submit frozen weights.",
+  "applies_when": "Submission is a notebook that sees the hidden test, the rules do not forbid training at inference time, the run has time left after plain inference, and the test set is sizable against train (about 3.5k test against 8k training sequences in the source case). Expect a modest gain: +0.004 private in the source's ablation, against +0.021 from post-processing. A different rule covers tests that reveal true targets or per-task demonstrations: see the pattern train-inside-the-inference-notebook-on-test-time-data.",
+  "how_to_apply": [
+    "Measure first how much time and memory plain inference leaves in the notebook.",
+    "Simulate the procedure offline: hold out a fold, feed it in the order the API would, update on pseudo labels, and compare the score with the frozen model.",
+    "If the API serves samples one at a time, buffer them, and each time a batch-sized group has accumulated run one fine-tuning step on their pseudo labels.",
+    "Use a learning rate far below the training rate (5e-5 against 1e-3 in the source) so a batch of wrong labels cannot wreck the model.",
+    "Keep a time guard so the update is skipped when the run is slow, and keep the frozen model's predictions as a fallback.",
+    "Combine with post-processing over the test set and check that the two gains add up."
+  ],
+  "anti_pattern": "Treating the submission notebook as inference only, and limiting pseudo-labeling to public data available offline, even when the hidden test is half the size of the training set.",
+  "domains": [],
+  "categories": ["pseudo_labeling", "tta_inference", "efficiency_engineering"],
+  "supporting_insights": [],
+  "evidence": [
+    {
+      "url": "https://www.kaggle.com/competitions/cmi-detect-behavior-with-sensor-data/writeups/2nd-place-solution",
+      "note": "2nd place, CMI - Detect Behavior with Sensor Data (2025). 'With ~8k training sequences and ~3.5k test sequences, pseudo labels helped.' The API predicts one sequence at a time, so: 'whenever a batch-sized group of test sequences accumulated, I fine-tuned one step with a small LR (5e-5) using pseudo labels' (batch size 32, training LR 1e-3). Ablation, public / private LB: no pseudo labels and no post-processing 0.862 / 0.854; pseudo labels only 0.865 / 0.858; post-processing only 0.891 / 0.875; both 0.900 / 0.878."
+    },
+    {
+      "url": "https://speakerdeck.com/isax1015/data-centric-kaggle",
+      "note": "'Data-Centric Kaggle' slides: in the CMI competition 'Online Pseudo-Labeling', pseudo-labeling and training online at inference time, was used, and pseudo labels can therefore be effective in code competitions too."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-machine-learning-competitions-2025/",
+      "note": "2025 report, NLP section: of the three winning solutions that used Unsloth, 'Two of these used test-time fine-tuning'. The report does not say these runs used pseudo labels; it shows that training inside the submission run is an accepted practice among winners."
+    }
+  ],
+  "tags": ["online pseudo labeling", "test-time pseudo labeling", "code competition", "hidden test", "test-time adaptation", "test-time training", "in-notebook training", "small learning rate", "cmi", "sensor data", "オンライン擬似ラベル", "Code Competition"]
+}

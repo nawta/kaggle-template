@@ -1,0 +1,540 @@
+{
+  "schema_version": 1,
+  "slug": "birdclef-2024",
+  "title": "BirdCLEF 2024",
+  "url": "https://www.kaggle.com/competitions/birdclef-2024",
+  "year": 2024,
+  "kind": "research",
+  "domains": ["audio"],
+  "task_types": ["multilabel_classification"],
+  "traits": [
+    "train_test_shift",
+    "unlabeled_data_available",
+    "weak_labels",
+    "noisy_labels",
+    "class_imbalance",
+    "cv_lb_mismatch",
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "external_data_allowed"
+  ],
+  "metric": "macro-averaged ROC-AUC that skips classes which have no true positive labels",
+  "n_teams": 974,
+  "summary": "Predict the probability of 182 Indian bird species for every 5-second window of soundscapes recorded in the Western Ghats. Training audio is clip-level-labeled focal recordings from Xeno-canto, the test set is passive soundscapes with a clear domain shift, and the notebook must run on CPU in 120 minutes without internet. No team found a local validation scheme that tracked the leaderboard.",
+  "baseline": "Public notebooks trained an EfficientNet-B0 or similar CNN on mel spectrograms of the labeled clips with a BCE plus focal loss and scored about 0.63 to 0.66 on the public leaderboard. The rank 31 write-up is an equal-weight blend of two such notebooks (public 0.654 and 0.632) and finished in the silver zone at 0.650475 private; ranks 32 to 49 share one identical score of 0.649998.",
+  "what_separated_top": "Most gold teams used the unlabeled soundscapes as test-domain training data through pseudo labels with careful handling (soft labels, mixing, several rounds), smoothed predictions across neighboring windows of the same soundscape, and engineered small models to fit an ensemble into the CPU limit. Ranks 4 and 5 reached gold without pseudo labels by ensembling raw-waveform models with mel models. The field blended public notebooks trained on the labeled clips alone or stopped at two PyTorch models.",
+  "leaderboard_note": "Private scores: rank 1 0.690391, gold cutoff (rank 11) 0.674974, rank 49 (silver, last row read) 0.649998. The bronze cutoff was not read. The top three are within 0.0005. Rank 1 reports a 0.96 correlation between public and private scores of its own submissions, yet ranks 2, 3 and 7 each report an unselected submission that scored higher on private than the one they chose.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/birdclef-2024/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Only ranks 1 and 4 to 49 came back from the reader proxy; ranks 2 and 3 were missing from the extract."},
+    {"url": "https://www.kaggle.com/competitions/birdclef-2024/overview", "kind": "index", "access": "fetched", "note": "Competition overview page: metric, limits, team count."}
+  ],
+  "solutions": [
+    {
+      "id": "birdclef-2024/r1",
+      "rank": 1,
+      "team": "Team Kefir",
+      "medal": "gold",
+      "score": "0.690391",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-kefir-1st-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Six small CNNs (three efficientnet_b0, three regnety_008) on 10-second mel spectrograms, trained with CrossEntropyLoss on 2024 data only and read out with sigmoid at inference. Training clips were filtered and relabeled with the Google bird-vocalization classifier, and the unlabeled soundscapes were added with pseudo labels from that classifier plus the team's own models. All training ran on Kaggle kernels.",
+      "key_points": [
+        "Ablation in private score: baseline 0.544 (CE, softmax, first 5 s), sigmoid at inference 0.588, random 5 s chunk 0.602, horizontal cutmix 0.615, pseudo-labeled unlabeled_soundscapes 0.640, 60 s segmentation 0.650, Google-classifier filtering of train_audio 0.655, 10 s input 0.670, mean of 5 models 0.686, min() of 5 models 0.689",
+        "Trained with CrossEntropyLoss and applied sigmoid to the logits at inference; the authors report BCE, weighted BCE and focal loss as noticeably worse",
+        "10-second input built from two adjacent 5-second chunks with averaged labels; at inference each chunk sees 5 s plus 2.5 s from each neighbor",
+        "Dropped train_audio chunks where the Google classifier's top prediction matched no label, replaced the primary label when it matched a secondary label, and added the classifier's pseudo labels with coefficient 0.05",
+        "Selected training audio by a signal statistic T = std + var + rms + pwr (0.8 quantile), stating that noisy and too-loud audio harms the models",
+        "OpenVINO, joblib-parallel mel computation and RAM-cached spectrograms: one model takes about 18 minutes on the test set, six models about 2 hours",
+        "Final models use no external data; public and private scores of the team's submissions correlated at 0.96"
+      ],
+      "what_didnt_work": [
+        "BCE, weighted BCE, focal loss",
+        "Xeno-canto additional data, whether filtered by the Google classifier, BirdNET, or statistic quantiles",
+        "Pretraining on previous years' data (negligible change)",
+        "Mixup, noise, blur, 1D audio augmentations, horizontal flip",
+        "SWA, EMA, multistage training, 15 s chunks, 224x224 input",
+        "ViTs and SED-style CNNs were slower and worse; SE-ResNeXt matched EfficientNet at about 3x the inference time",
+        "A 183rd nocall class and auxiliary bird-call detectors",
+        "Training on 10 s and inferring on 5 s"
+      ],
+      "stack": ["efficientnet-b0", "regnety-008", "mel-spectrogram", "cross-entropy", "sigmoid-inference", "pseudo-labeling", "google-bird-vocalization-classifier", "cutmix", "xy-masking", "min-ensemble", "openvino"]
+    },
+    {
+      "id": "birdclef-2024/r2",
+      "rank": 2,
+      "team": "adsr",
+      "medal": "gold",
+      "score": "0.69035 (selected ensemble, from the write-up)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/adsr-2nd-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/competitions/birdclef-2024/discussion/512340. Team name taken from the URL slug."},
+        {"url": "https://ceur-ws.org/Vol-3740/paper-199.pdf", "kind": "paper", "access": "not_accessed", "note": "Working note linked from the write-up."}
+      ],
+      "summary": "Six tf_efficientnet_b0_ns models that differ in mel parameters and image size (256x256 down to 64x64), started from a public notebook and trained on the first 5 seconds of each recording. Pseudo labels from the ensemble on the unlabeled soundscapes were mixed into training samples over three rounds, and a checkpoint soup replaced early stopping.",
+      "key_points": [
+        "Pseudo-label rounds, ensemble public | private: no pseudo labels 0.70065 | 0.61738, round 1 0.71090 | 0.67084, round 2 0.72528 | 0.69035 (selected), round 3 0.71716 | 0.69527 (not selected)",
+        "A random 5 s soundscape segment is mixed into each training sample with 25 to 45% chance at a random amplitude; the target is the element-wise maximum of the true labels and the soft pseudo labels",
+        "The author names three effects of the pseudo labels: test-site background noise as augmentation, extra in-domain data, and distillation from a stronger ensemble",
+        "Checkpoint soup: weights from epochs 13 to 50 are averaged when they improve local CV, giving more stable leaderboard scores",
+        "Diversity and speed from mel parameters and image sizes: the 64x64 model runs in about 11 minutes against 50 minutes for 256x256",
+        "Predictions of each window are summed with the two neighboring windows at factor 0.5",
+        "Before pseudo labels, most changes that improved local CV did not improve the public leaderboard; single models sat near 0.64 and ensembles near 0.69"
+      ],
+      "what_didnt_work": [
+        "Last year's models and training methods did not transfer at first",
+        "The only model with external Xeno-Canto data was the weakest of the six on private (0.64543 against 0.67445 for the same configuration without it)",
+        "The round 3 ensemble was not selected because its public score fell, although its private score was higher",
+        "EfficientNet-B0 results were unstable (0.62 to 0.66 public) and sensitive to mel parameters and input size"
+      ],
+      "stack": ["tf-efficientnet-b0-ns", "mel-spectrogram", "bce", "focal-loss", "pseudo-labeling", "mixup", "checkpoint-soup", "gem-pooling", "multi-dropout", "neighbor-smoothing"]
+    },
+    {
+      "id": "birdclef-2024/r3",
+      "rank": 3,
+      "team": "NVBird",
+      "medal": "gold",
+      "score": "0.689970",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/nvbird-3rd-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/competitions/birdclef-2024/discussion/511905."},
+        {"url": "https://github.com/TheoViel/kaggle_birdclef2024", "kind": "github", "access": "search_summary", "note": "README fetch on the main branch returned 404."},
+        {"url": "https://github.com/jfpuget/birdclef-2024", "kind": "github", "access": "not_accessed"},
+        {"url": "https://github.com/ChristofHenkel/kaggle-birdclef24-3rd-place-solution-dieter", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "A two-level distillation pipeline from three team members. Level 0 models of many kinds (EfficientViT, CNNs, an EfficientNetV2-S SED model, fine-tuned Aves waveform models) pseudo-label the unlabeled soundscapes, and fast level 1 students (EfficientViT-b0, MnasNet-100) are trained on labeled clips plus the pseudo-labeled soundscape clips. Fourteen student weights run in ONNX, followed by two soundscape-level post-processing steps.",
+      "key_points": [
+        "Level 0 teachers label 5-second soundscape clips; level 1 students train with those clips added to every batch (for example 192 soundscape clips alongside 128 labeled samples)",
+        "Loss on secondary labels is masked to zero instead of treated as positive or negative, about +0.01 public",
+        "Extra Xeno-canto and prior-year records were capped at 500 per species and classes upsampled to at least 10, because adding all extra data caused harmful class imbalance",
+        "Post-processing: temporal smoothing with kernel [0.1, 0.2, 0.4, 0.2, 0.1] (+0.01 on the best selected submission) and a per-soundscape max boost (about +0.02 public at first, inconsistent on private)",
+        "Students chosen for CPU speed; 5 folds of EfficientViT-b0 run in about 40 minutes in ONNX; one shared log-mel setup so the spectrogram is computed once",
+        "No reliable local validation: whatever the team tried lost correlation with the public leaderboard once scores were high"
+      ],
+      "what_didnt_work": [
+        "Final selection by public score: some single models scored above 0.70 private but were excluded for low public scores",
+        "Aves models added about 0.01 public each time but seemed to hurt private",
+        "OpenVINO was about 2x faster than PyTorch but lost about 0.01 against ONNX, so it was dropped",
+        "The max-based post-processing was -0.002 on the best selected submission after the deadline",
+        "Various augmentations from past competitions and papers"
+      ],
+      "stack": ["efficientvit-b0", "efficientvit-b1", "mnasnet-100", "tf-efficientnetv2-s", "sed", "aves", "pseudo-labeling", "knowledge-distillation", "bce", "mixup", "onnx", "temporal-smoothing"]
+    },
+    {
+      "id": "birdclef-2024/r4",
+      "rank": 4,
+      "team": "Team Cerberus",
+      "medal": "gold",
+      "score": "0.687770",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-cerberus-4th-place-solution-team-cerberus", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "An ensemble of three model families without pseudo labels: a 2021-2nd-place-style mel CNN (seresnext26ts, rexnet_150), an inception-next-nano mel model, and a raw-signal tf_efficientnet_b0_ns with SED head. The team built a synthetic validation set, added shifted-window TTA and INT8 quantization, and gained about 0.01 from smoothing and a cut-off rule.",
+      "key_points": [
+        "Single models scored 0.620 to 0.645 private; their weighted mean reached 0.667, with shifted-frame TTA 0.676",
+        "Post-processing on private: smoothing over adjacent segments 0.677 to 0.685, then halving probabilities of species never above 0.10 in the 4-minute file 0.6877",
+        "Synthetic validation: clean Xeno-canto crops from 40 of 182 classes mixed with background-only soundscape clips, used because validation on training data was unreliable",
+        "Raw-signal model: 32 kHz downsampled to 16 kHz and the 80000 samples reshaped to a 625x128 image",
+        "Ensemble weights were set once and not tuned further because of overfitting risk",
+        "OpenVINO INT8 post-training quantization ran 30 to 40% faster with no significant score change"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling with unlabeled data",
+        "Data cleansing and hand-labeling of training data",
+        "Novel loss functions (BCE and focal loss were best)",
+        "Manifold Mixup, D-Mixup, PCEN, CWT, CQT, VQT",
+        "Trainable frontends: Leaf, trainable filterbank, trainable STFT, Conv1D",
+        "MobileNet V4, reparameterized model, BirdNET embeddings",
+        "Max With Neighbors was left out of the final submission because tests showed a 25% chance of a lower score"
+      ],
+      "stack": ["seresnext26ts", "rexnet-150", "inception-next-nano", "tf-efficientnet-b0-ns", "raw-waveform", "sed", "mel-spectrogram", "bce", "focal-loss", "tta", "openvino", "int8-quantization", "synthetic-validation"]
+    },
+    {
+      "id": "birdclef-2024/r5",
+      "rank": 5,
+      "team": "coolz",
+      "medal": "gold",
+      "score": "0.687173",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/coolz-5th-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo ensemble of a raw-signal model (HGNetB0 on the waveform reshaped to a two-channel 1000x80 image), a mel-spectrogram EfficientNetB0, and a model that concatenates both. It uses 2024 data only, no pseudo labels and no post-processing, with mixup at probability 1 and BCE.",
+      "key_points": [
+        "Private scores: raw-signal model 0.666671, spectrum model 0.672360, mix model 0.660503, ensemble with weights 0.5/0.4/0.1 0.687173",
+        "The 160000-sample waveform is reshaped to (2, 1000, 80) and fed to a 2D CNN, so no spectrogram is computed for that model",
+        "Random 5-second crops beat the first 5 seconds",
+        "No good local CV was found; the public leaderboard was the check",
+        "ONNX export run with OpenVINO"
+      ],
+      "what_didnt_work": [
+        "The author used no post-processing and names that as a regret, since it had worked in the previous competition",
+        "Raw-signal CV was lower than spectrum CV, and the model is sensitive to the random seed"
+      ],
+      "stack": ["hgnet-b0", "efficientnet-b0", "raw-waveform", "mel-spectrogram", "mixup", "bce", "onnx", "openvino"]
+    },
+    {
+      "id": "birdclef-2024/r6",
+      "rank": 6,
+      "team": "penguin46",
+      "medal": "gold",
+      "score": "0.687160",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/penguin46-6th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Built on the BirdCLEF 2023 2nd place code with resnet18d, resnet34d and efficientnetv2s. The additions are soft pseudo labels on the unlabeled soundscapes with a per-segment loss, RMS-based sampling of training crops, and temporal smoothing blended with the per-file mean.",
+      "key_points": [
+        "Pseudo-labeling gave +0.02 to +0.03 public and +0.015 to +0.04 private before ensembling",
+        "For pseudo-labeled data the loss is computed per 5-second segment; for competition clips the logits are max-aggregated across segments first",
+        "Post-processing: smoothing with [0.1, 0.2, 0.4, 0.2, 0.1], then 0.8 x smoothed + 0.2 x file mean, +0.014 to +0.016 on public and private in both final submissions",
+        "RMS-based crop sampling +0.010 public; RMS sampling beat first 5 seconds, which beat random sampling",
+        "CV was not useful, so the author tuned on the public leaderboard but cut submissions and stopped tuning minor hyperparameters"
+      ],
+      "what_didnt_work": [
+        "Hard pseudo labels by threshold",
+        "Additional training data made the public score about 0.02 worse"
+      ],
+      "stack": ["resnet18d", "resnet34d", "efficientnetv2-s", "pseudo-labeling", "rms-sampling", "temporal-smoothing"]
+    },
+    {
+      "id": "birdclef-2024/r7",
+      "rank": 7,
+      "team": "Team Unicorn",
+      "medal": "gold",
+      "score": "0.683826",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-unicorn-7th-place-solution-for-the-birdclef-2", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "SED models (tf_efficientnetv2_s_in21k, seresnext26t_32x4d) and a resnet34d CNN following the 2023 2nd place training scheme. Training samples were mined from the unlabeled soundscapes with BirdNET and the Google classifier, then knowledge distillation was added, and a separate model was trained for the 66 rare species.",
+      "key_points": [
+        "Public score steps: SED v2s baseline with Xeno-canto data 0.65, soundscape samples mined with BirdNET and Bird-vocalization-classifier at threshold 0.3 0.68, knowledge distillation 0.70",
+        "A model trained only on the 66 rare species beat the all-species model on 43 of those 66 species",
+        "An unselected three-subset ensemble scored 0.690440 private; it was rejected as too risky because the author could not tell whether it overfit the public leaderboard",
+        "INT8 quantization of the SED encoder with NNCF and OpenVINO cut inference from about 100 to 80 minutes",
+        "Sampling every species equally worked best"
+      ],
+      "what_didnt_work": [
+        "Adding validation data to training, -0.01 on the leaderboard",
+        "Species weights for label shift and covariate shift, and extra weight for recordings from India",
+        "Embeddings from BirdNET and Bird-vocalization-classifier",
+        "Quantizing the CNN lost 0.01"
+      ],
+      "stack": ["tf-efficientnetv2-s", "seresnext26t", "resnet34d", "sed", "birdnet", "google-bird-vocalization-classifier", "pseudo-labeling", "knowledge-distillation", "openvino", "int8-quantization"]
+    },
+    {
+      "id": "birdclef-2024/r15",
+      "rank": 15,
+      "team": "InnerVoice",
+      "medal": "silver",
+      "score": "0.666681",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/innervoice-public-20th-private-15th-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Two models (eca_nfnet_l0 and efficientnet_b0) built from a public training notebook: pretraining on BirdSet XCM and the 2021 to 2023 data, then about 21K pseudo-labeled soundscape frames chosen by an uncertainty filter, then noise augmentation from nocall and ESC-50. The author ran plain PyTorch inference and could fit only two models.",
+      "key_points": [
+        "Supervised phase alone peaked at 0.66 public / 0.63 private; the final two-model ensemble reached 0.702 public / 0.666 private",
+        "Pseudo-label frames were kept only where eval-mode and eight dropout-mode predictions agreed (cosine distance below mean minus one standard deviation), about 21K frames",
+        "Local CV was high while the test data showed domain shift, so the public leaderboard was the guide and the ensemble was chosen by public score",
+        "The author names the two-model limit of the PyTorch script as a missed opportunity and says OpenVINO would have allowed better ensembles"
+      ],
+      "what_didnt_work": [
+        "Source-free domain adaptation could not be implemented",
+        "Training on competition data alone hurt the leaderboard score until noise augmentation was added"
+      ],
+      "stack": ["eca-nfnet-l0", "efficientnet-b0", "birdset", "pseudo-labeling", "uncertainty-filtering", "esc-50", "noise-augmentation"]
+    },
+    {
+      "id": "birdclef-2024/r18",
+      "rank": 18,
+      "team": "Moyashii",
+      "medal": "silver",
+      "score": "0.655047",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/moyashii-18th-place", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Logit distillation from ECA NFNet L0/L1 teachers into EfficientNet B0/B1 students with focal loss plus the MLD loss from Multi-Label Knowledge Distillation, then an ensemble of four distilled students with different spectrogram settings. The write-up does not mention the unlabeled soundscapes or any post-processing.",
+      "key_points": [
+        "Focal + MLD student 0.695467 public / 0.655356 private against the plain EfficientNet B0 student at 0.681507 / 0.638541 and the NFNet L0 teacher at 0.685730 / 0.637945",
+        "Plain logit KD (0.639671 private) and DKD (0.629826 private) were weaker than MLD",
+        "The author credits varied training settings with withstanding the shake and beating the public notebooks slightly"
+      ],
+      "what_didnt_work": ["Focal + DKD scored below both teacher and student"],
+      "stack": ["eca-nfnet-l0", "eca-nfnet-l1", "efficientnet-b0", "efficientnet-b1", "knowledge-distillation", "mld-loss", "focal-loss", "openvino"]
+    },
+    {
+      "id": "birdclef-2024/r31",
+      "rank": 31,
+      "team": "Sietse Schröder",
+      "medal": "silver",
+      "score": "0.650475",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/sietse-schr-der-31st-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "An equal-weight average of two public notebooks (tc0000 starter notebook, public 0.654, and a pretraining notebook, public 0.632), with predictions blended 75% file average and 25% per-window. The author trained no model and reports a minimal private gain over the stronger public notebook.",
+      "key_points": [
+        "Two public notebooks averaged with equal weight; the ensemble ran in about 1 hour",
+        "Post-processing: 75% of the per-file mean prediction plus 25% of the per-window prediction",
+        "The author calls avoiding public-leaderboard overfitting one of the main challenges and chose plain averaging for that reason"
+      ],
+      "what_didnt_work": ["The improvement over the tc0000 notebook on private was minimal"],
+      "stack": ["public-notebook-blend", "file-mean-postprocessing"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "birdclef-2024/i1",
+      "title": "Soft pseudo labels on the unlabeled soundscapes, mixed into training and repeated over several rounds, were the largest single gain for most gold teams",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1, 2, 3, 6 and 7 labeled the unlabeled soundscapes with their own ensembles (ranks 1 and 7 also with the Google classifier or BirdNET) and trained on them with soft labels. Rank 2 mixed a random soundscape segment into each training sample and took the maximum of true and pseudo labels, for three rounds. Rank 3 added soundscape clips to every batch for distilled students. Rank 6 computed the loss per segment on pseudo-labeled data.",
+      "field_did": "The rank 31 entry blended public notebooks trained on labeled clips only, and the rank 18 write-up distills teachers into students without mentioning the soundscapes. Rank 15 did pseudo-label, but kept only about 21K frames that passed an uncertainty filter and describes a single round. Two gold teams show that the handling decided the outcome: rank 4 lists pseudo labeling as not working, and rank 6 reports that hard labels by threshold gave nothing.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The test set is soundscapes from the same sites as the unlabeled data, while the labeled clips are focal recordings. Soft pseudo labels bring test-site background noise, in-domain examples and ensemble knowledge into training at once, which no change of architecture on the clean clips supplies.",
+      "impact": "Rank 2 ensemble private 0.61738 without pseudo labels, 0.67084 after round 1, 0.69035 after round 2. Rank 1 private 0.615368 to 0.639777. Rank 6 +0.015 to +0.04 private before ensembling.",
+      "transfer": "When unlabeled data from the test domain is provided and the labeled data comes from another domain, pseudo-label it with soft labels from the best ensemble, mix it into training batches or samples, and repeat for two or three rounds before searching architectures. If a first attempt with hard thresholds fails, change the handling before dropping the idea.",
+      "ranks": [1, 2, 3, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/adsr-2nd-place-solution",
+          "quote": "Using pseudo labels from the test domain and their handling during training was the key element",
+          "note": "Table of pseudo-label stages 0 to 3 with public and private scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/nvbird-3rd-solution",
+          "quote": "A key ingredient of our solution is to use unlabeled soundscapes for pseudo labeling and model distillation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-kefir-1st-place-solution",
+          "note": "Ablation table, row 'Pseudo-labeled unlabeled_soundscapes'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/penguin46-6th-place-solution",
+          "quote": "Hard labeling by threshold did not improve scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-cerberus-4th-place-solution-team-cerberus",
+          "note": "'Pseudo labeling with unlabeled data' appears in the list of things that did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/sietse-schr-der-31st-place-solution",
+          "note": "Blend of two public notebooks, no training on soundscapes"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pseudo labels", "self-training", "noisy student", "domain adaptation", "unlabeled soundscapes", "soft labels", "iterative pseudo labeling", "distillation", "bioacoustics"]
+    },
+    {
+      "id": "birdclef-2024/i2",
+      "title": "Smoothing each prediction with neighboring windows and file-level statistics of the same soundscape added about 0.01 to 0.016 on private",
+      "category": "postprocessing",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 3 and rank 6 convolved predictions over time with [0.1, 0.2, 0.4, 0.2, 0.1]; rank 6 then blended 0.8 smoothed with 0.2 file mean. Rank 2 summed each window with its two neighbors at factor 0.5. Rank 4 used a moving average and halved species that never exceeded 0.10 anywhere in the 4-minute file. Rank 1 put the same context into the model with 10-second inputs and neighbor overlap at inference.",
+      "field_did": "Rank 15 describes no post-processing or inference trick. Rank 5 used none and names it as the lesson of the competition. The idea was not exclusive to the top: rank 31 blended 75% file mean into two public notebooks, which shows the gain needed a strong model underneath to reach gold.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A bird heard in one 5-second window is likely to call again in the same recording, and the metric is a per-species ROC-AUC over all windows, so borrowing evidence from the rest of the file corrects the ranking of windows where the call is faint.",
+      "impact": "Rank 6: +0.014 to +0.016 public and private. Rank 4: private 0.677 to 0.685 with smoothing, 0.6877 with the cut-off. Rank 3: +0.01 for smoothing on the best selected submission; its max boost was inconsistent on private. Rank 1: 10 s input private 0.655190 to 0.670410.",
+      "transfer": "When predictions are made per short window of a longer recording and scored by a ranking metric, smooth across neighboring windows and blend in the file-level mean, and check prior editions of the competition for such post-processing before the final week.",
+      "ranks": [1, 2, 3, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/penguin46-6th-place-solution",
+          "quote": "This consistently boosted public and private LB by 0.014~0.016 in both final submissions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-cerberus-4th-place-solution-team-cerberus",
+          "quote": "Birds that appear once in 4 minutes of audio are more likely to reappear compared to other audio.",
+          "note": "Score table rows '+ Smoothing' and '+ Cut-off'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/coolz-5th-solution",
+          "quote": "Lesson learned, i should have checked previous competition carefully."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/nvbird-3rd-solution",
+          "note": "Post-processing section: temporal smoothing and soundscape max boost with post-deadline deltas"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/innervoice-public-20th-private-15th-solution",
+          "note": "No post-processing described"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["temporal smoothing", "neighbor averaging", "file-level mean", "soundscape context", "post-processing", "moving average", "longer context"]
+    },
+    {
+      "id": "birdclef-2024/i3",
+      "title": "Small backbones compiled with OpenVINO or ONNX, shared spectrograms and tiny input sizes let gold teams ensemble 6 to 14 models in the 120-minute CPU limit",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 ran six models in about 2 hours with OpenVINO, joblib-parallel mel computation and spectrograms cached in RAM. Rank 2 switched from eca_nfnet_l0 to EfficientNet-B0 and added 64x64 and 128x128 models that take 11 to 17 minutes each. Rank 3 distilled heavy teachers into EfficientViT-b0 and MnasNet students and ran 14 weights in ONNX on one shared log-mel. Ranks 4 and 7 used INT8 quantization.",
+      "field_did": "Rank 15 ran two models with a plain PyTorch script and names that limit as the missed opportunity. Rank 31 ran two public notebooks in about one hour.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Single models scored 0.62 to 0.67 on private for every team, and ensembles added 0.02 to 0.04. With GPU inference disabled, the number of models that fit into two CPU hours set the ceiling of the ensemble.",
+      "impact": "Rank 1: one model 0.670410 private, mean of five 0.686169. Rank 4: single models 0.620 to 0.645 private, weighted mean 0.667. Rank 4 quantization 30 to 40% faster.",
+      "transfer": "When inference is limited to CPU time, measure the per-model inference cost in the first week, export to OpenVINO or ONNX, compute shared features once, and check the exported model's score against the original because rank 3 lost about 0.01 with OpenVINO and rank 7 lost 0.01 quantizing one model.",
+      "ranks": [1, 2, 3, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/innervoice-public-20th-private-15th-solution",
+          "quote": "I was using pytorch script and limited to 2 models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-kefir-1st-place-solution",
+          "note": "Inference section: 18 minutes per model, six models in about 2 hours; ablation rows for single model and ensembles"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/adsr-2nd-place-solution",
+          "note": "Table of the six ensemble members with image size and inference time"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-unicorn-7th-place-solution-for-the-birdclef-2",
+          "quote": "Quantizing CNN model led to 0.01 decrease in LB score, so I didn't perform quantization for CNN."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["openvino", "onnx", "cpu inference", "quantization", "int8", "inference time limit", "small models", "ensemble size"]
+    },
+    {
+      "id": "birdclef-2024/i4",
+      "title": "Rank 1 trained with CrossEntropyLoss, read out with sigmoid, and ensembled with min() where the default was BCE or focal loss with a mean ensemble",
+      "category": "loss_function",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 trained with CrossEntropyLoss on soft multi-label targets, applied sigmoid to the logits at inference, and combined models with min() to suppress the noisy positives that this produces.",
+      "field_did": "The public baseline that rank 2 started from used the average of BCE and focal loss, and ranks 3, 4, 5 and 18 trained with BCE or focal loss and averaged their models. Rank 1 reports those losses as noticeably worse in its own pipeline.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Rank 1's own explanation is limited to the observation that sigmoid outputs of a CE-trained model are noisy and min() cleans them. The surveyor's reading, not stated in the source: the metric is a per-class ROC-AUC, so only the ranking of windows within a class counts, and softmax couples the classes, which penalizes windows with several birds.",
+      "impact": "Rank 1 ablation, private: softmax 0.544028 to sigmoid 0.588338; mean of five models 0.686169 to min of five 0.688977.",
+      "transfer": "When the metric is per-class AUC on multi-label data whose training clips are mostly single-label, try CE training with sigmoid readout against BCE early, and test min() against mean when combining such models. Treat it as an experiment to run, since only one team reports it.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-kefir-1st-place-solution",
+          "quote": "BCE shows significantly worse results than CE",
+          "note": "Ablation table rows 'Sigmoid for inference' and 'Ensemble (min)'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/adsr-2nd-place-solution",
+          "note": "Loss section: average of BCE and focal loss inherited from the public baseline"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["cross entropy", "sigmoid", "softmax", "bce", "focal loss", "min ensemble", "multi-label", "auc"]
+    },
+    {
+      "id": "birdclef-2024/i5",
+      "title": "Filtering and capping the training audio beat adding more external recordings",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 used no external data, dropped or relabeled train_audio chunks that the Google bird-vocalization classifier contradicted, and selected audio by a loudness and noise statistic. Rank 3 capped extra records at 500 per species. Rank 6 found that additional data made its public score about 0.02 worse, and rank 2's only model with extra Xeno-Canto data was its weakest.",
+      "field_did": "Rank 15 pretrained on BirdSet XCM and the 2021 to 2023 competition data before fine-tuning, and one of the two public notebooks that rank 31 blended is, by its title ('pretraining is all you need'), built on pretraining. Among gold teams, rank 7 still started from a baseline with extra Xeno-canto data.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Clip-level labels on long focal recordings are wrong for many 5-second chunks, and uncapped external data skews the class balance. Removing chunks without the labeled bird fixes label noise directly, while more data from the wrong domain does not close the gap to soundscapes.",
+      "impact": "Rank 1 private 0.642781 to 0.655190 from filtering train_audio with the Google classifier. Rank 2: 0.64543 private with external data against 0.67445 for the same configuration without it.",
+      "transfer": "When training clips carry clip-level labels and a strong pretrained classifier for the domain exists, use it to drop or relabel chunks before adding outside data, and cap per-class counts of any external data that is added.",
+      "ranks": [1, 3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-kefir-1st-place-solution",
+          "quote": "The best solution is not to use additional data",
+          "note": "Ablation row 'Filter train_audio with Google classifier'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/nvbird-3rd-solution",
+          "quote": "Indeed, adding all extra data leads to severe class imbalance that was detrimental to model accuracy."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/innervoice-public-20th-private-15th-solution",
+          "note": "Phase 1: pretraining on BirdSet XCM and BirdCLEF 2021 to 2023"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/penguin46-6th-place-solution",
+          "note": "Additional training data made the public score about 0.02 worse"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["label noise", "data filtering", "google bird vocalization classifier", "xeno-canto", "external data", "class imbalance", "relabeling"]
+    },
+    {
+      "id": "birdclef-2024/i6",
+      "title": "Ranks 4 and 5 reached gold without pseudo labels by ensembling raw-waveform-as-image models with mel-spectrogram models",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 5 reshaped the 160000-sample waveform into a two-channel 1000x80 image for an HGNetB0 and ensembled it with a mel EfficientNetB0. Rank 4 reshaped 80000 samples at 16 kHz into 625x128 for an EfficientNet-B0 SED model and ensembled it with two mel families.",
+      "field_did": "Other teams ensembled mel-spectrogram models that differed in backbone or mel settings. In the rank 5 thread other competitors say they dropped raw-signal models: one found poor CV and never submitted them, another found early 1D models much worse than mel models. The rank 31 blend of two mel-based public notebooks gained little over the better notebook.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "A raw-waveform model makes different errors from a mel model, so the ensemble gained about 0.015 to 0.02 over the best member, more than the mel-only public blend gained. Judging the raw model by its weaker single-model CV hid that.",
+      "impact": "Rank 5 private: raw 0.666671, mel 0.672360, ensemble 0.687173. Rank 4 private: singles 0.620 to 0.645, weighted mean 0.667.",
+      "transfer": "When every team uses the same input representation, train one model on a different representation and judge it by what it adds to the ensemble on the leaderboard or a holdout, even when its single-model score is lower.",
+      "ranks": [4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/coolz-5th-solution",
+          "quote": "Single model is not that powerful. But the ensemble of raw signal and spectrum helps a lot.",
+          "note": "Score table, and comments where other competitors report dropping raw-signal models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-cerberus-4th-place-solution-team-cerberus",
+          "note": "Model C (raw signal) and the score table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/sietse-schr-der-31st-place-solution",
+          "note": "Blend of two public notebooks with minimal private gain"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["raw waveform", "raw signal", "1d as 2d", "ensemble diversity", "input representation", "hgnet", "mel spectrogram"]
+    },
+    {
+      "id": "birdclef-2024/i7",
+      "title": "No team had a trustworthy local validation, and choosing final submissions by public score cost ranks 2, 3 and 7 a better private result",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Gold teams limited what they tuned on the public leaderboard instead of solving validation. Rank 4 built a synthetic validation set and stopped tuning ensemble weights. Rank 6 cut its submissions and stopped tuning minor hyperparameters. Even so, rank 2 left a 0.69527 ensemble unselected, rank 3 excluded models above 0.70 private, and rank 7 rejected a 0.690440 ensemble as too risky.",
+      "field_did": "Rank 15 also steered by the public leaderboard and chose its ensemble by public score, calling that not a good situation. Rank 31 averaged two public notebooks with equal weights to avoid overfitting the public set. The sources do not show how the wider field chose submissions.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The labeled clips are a different domain from the test soundscapes, so CV on them stopped tracking the leaderboard at high scores, and the public split was the only signal. The top three finished within 0.0005, so the choice between two close submissions decided the order of the prize places.",
+      "impact": "Rank 2: selected 0.69035 against unselected 0.69527 private, which is above rank 1's 0.690391. Rank 7: selected 0.683826 against unselected 0.690440.",
+      "transfer": "When no local validation tracks the leaderboard, restrict leaderboard-driven decisions to large structural changes, fix ensemble weights early, and use the two final submissions as a hedge: one chosen by public score and one that follows the method's expected direction, such as one more pseudo-label round.",
+      "ranks": [2, 3, 4, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/nvbird-3rd-solution",
+          "quote": "Whatever we tried lost correlation with the public LB once scores were high enough."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-cerberus-4th-place-solution-team-cerberus",
+          "quote": "We saw a big risk of overfitting, so we decided not to spend any more time adjusting the ensemble weights."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-unicorn-7th-place-solution-for-the-birdclef-2",
+          "quote": "it was too risky to choose because I was not sure whether I was just overfitting the public LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/adsr-2nd-place-solution",
+          "note": "Stage 3 ensemble 0.71716 public, 0.69527 private, not selected"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/penguin46-6th-place-solution",
+          "quote": "I reduced submissions and gave up tuning minor hyperparams."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/innervoice-public-20th-private-15th-solution",
+          "quote": "local CV is quite high and there is evident domain shift in the test data"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["validation", "cv lb mismatch", "public leaderboard", "submission selection", "shake-up", "synthetic validation", "overfitting public lb", "hedging"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-27",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 12,
+    "limitations": "The leaderboard extract returned ranks 1 and 4 to 49 only, so the rank 2 score comes from its write-up, the bronze cutoff is unknown, and no bronze-zone or unmedaled write-up was read; the contrast rests on three silver-zone write-ups (ranks 15, 18, 31). The public notebooks themselves were not opened; their content is taken from the rank 2, 15 and 31 write-ups. Write-ups for ranks 8 to 11 were not read. Team names for ranks 2, 15 and 18 come from the leaderboard or URL slug. All page text was read through a small-model extraction, so quotes may differ in punctuation from the original."
+  }
+}

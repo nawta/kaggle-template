@@ -1,0 +1,37 @@
+{
+  "id": "raise-first-stage-recall-and-diversity-before-the-reader",
+  "title": "In retrieve-then-predict pipelines, improve what is retrieved before the model that reads it",
+  "statement": "When the solution retrieves candidates or context and a second model ranks or reads them, top teams put their first weeks into the retrieval stage: more candidates, several corpora and retrievers, exact search. They then ensemble second-stage models that each see a different retrieval. The field keeps one public retrieval setup and tunes the reader or ranker.",
+  "applies_when": "Retrieval-augmented question answering with an offline corpus, or two-stage recommendation and matching. Check with an oracle test: how often is the needed passage or item in the retrieved set, and does the score move when you double the set or swap the retriever? In the LLM Science Exam the first retrieval run with a small MiniLM embedder beat every earlier model without context.",
+  "how_to_apply": [
+    "Measure the recall of the first stage separately from the final metric.",
+    "Build more than one corpus or candidate source (different dumps, chunk sizes of 256, 512, 1024 characters, different co-occurrence definitions) and more than one retriever (several embedding models).",
+    "Encode the corpus with useful context attached to each chunk, for example the article title joined to the chunk.",
+    "Use exact top-k search on GPU when the corpus fits in batches, and treat the approximate index as an optional speedup.",
+    "Train the second stage with fewer or noisier retrieved items than it will see at inference (3 chunks in training, 5 at inference), so it tolerates retrieval errors.",
+    "Ensemble second-stage models that differ in corpus, retriever and number of retrieved items, and select the combination on local CV."
+  ],
+  "anti_pattern": "Filtering the corpus by hand to what looks relevant, keeping one retriever, and spending the compute on a larger reader or more reader seeds over the same context.",
+  "domains": ["llm", "text_nlp", "recsys"],
+  "categories": ["retrieval_candidates", "llm_prompting_finetuning", "ensembling_stacking"],
+  "supporting_insights": [],
+  "evidence": [
+    {
+      "url": "https://www.kaggle.com/competitions/kaggle-llm-science-exam/writeups/team-h2o-llm-studio-1st-place-solution",
+      "note": "1st place, Kaggle LLM Science Exam (0.933 private). About 300 local combinations of retriever, LLM and Wikipedia dump were tried; final contexts come from e5-base-v2, e5-large-v2, gte-base, gte-large and bge-large over dumps of 30M to 60M chunks; chunks encoded as title plus chunk; exact top-k on GPU with torch.mm in place of FAISS. Adding retrieval context was the biggest improvement. Models were trained with 3 chunks and run with 5. The ensemble is five 7B models and one 13B model, each with a different wiki, embedding and top-k setting. Did not help: filtering Wikipedia to science articles, more training data. A single model scored 0.932 private."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-competitive-machine-learning-2023/",
+      "note": "2023 report on the same solution: a classification head on pretrained LLMs plus retrieval-augmented generation over a chunked local Wikipedia; 'Our final ensemble is a blend of five 7B models and one 13B model', running just under the 9-hour limit."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/otto-recommender-system/writeups/jack-toshi-k-7th-place-solution",
+      "note": "OTTO 7th place: raising the GNN's candidate set at inference from 384 to 1024 moved the public score from 0.59474 to 0.59750, at the cost of several days of inference."
+    },
+    {
+      "url": "https://compsearch.dev/competition/kaggle-llm-science-exam/summary",
+      "note": "Cross-solution summary of the LLM Science Exam, as quoted in search results and not read in full: 'The \"silver bullet\" for this competition was the quality and diversity of retrieved context.'"
+    }
+  ],
+  "tags": ["rag", "retrieval augmented generation", "retriever", "recall", "context quality", "wikipedia dump", "chunking", "embedding model", "e5", "bge", "gte", "exact search", "candidate count", "llm science exam", "検索拡張", "リトリーバル"]
+}

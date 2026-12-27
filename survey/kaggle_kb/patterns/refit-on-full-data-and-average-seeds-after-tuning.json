@@ -1,0 +1,36 @@
+{
+  "id": "refit-on-full-data-and-average-seeds-after-tuning",
+  "title": "After tuning, refit on all the data with a fixed length and average several seeds",
+  "statement": "When models and blend weights are settled, top teams produce the test predictions from refits on 100% of the training data, run for a fixed number of iterations about 1/(K-1) longer than the average early-stopping point of the K folds, and they average several seeds of each model. Fold models are used to measure CV and find weights, and are not the models that predict the test set.",
+  "applies_when": "The last days of a competition where the validation scheme is trusted, training is cheap enough to repeat, and the hidden test set is fixed. More useful when single-seed scores vary by an amount close to the gap between leaderboard places. Skip the full-data refit when early stopping or checkpoint selection depends on a held-out set that you cannot replace by a fixed schedule.",
+  "how_to_apply": [
+    "Run K-fold CV with early stopping and record the stopping iteration (or epoch) of each fold.",
+    "Find ensemble weights on the out-of-fold predictions.",
+    "Retrain each model on all training rows with a fixed iteration count equal to the fold average times K/(K-1), which is 25% more for 5 folds.",
+    "Repeat the full-data fit with several seeds and average. Use more seeds for high-variance models such as NNs or small-data GBDTs.",
+    "Apply the OOF-derived weights to the full-data, seed-averaged test predictions."
+  ],
+  "anti_pattern": "Submitting the average of the K fold models from a single seed, each trained on (K-1)/K of the data, and reading a single-seed difference in CV or leaderboard score as a real improvement.",
+  "domains": [],
+  "categories": ["training_recipe", "ensembling_stacking"],
+  "supporting_insights": ["learning-agency-lab-automated-essay-scoring-2/i5", "google-research-identify-contrails-reduce-global-warming/i6"],
+  "evidence": [
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data/",
+      "note": "Technique 7 (extra training): multi-seed averaging 'often improves performance' and full-data retraining 'squeezes out extra accuracy'. Example: Predicting Optimal Fertilizers (Playground S5E6), an ensemble of 100 XGBoost seeds stabilized near 0.379 MAP@3 against about 0.376 for the average single-seed model, and full-data retraining gave a further leaderboard gain."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/playground-series-s5e5/writeups/chris-deotte-1st-place-gpu-hill-climbing",
+      "note": "1st place, Playground S5E5: each model is retrained on 100% of the training data with a fixed iteration count '25% ( which equals to 1/(K-1) ) more than' the average early-stopping iterations from 5-fold, and the final prediction is 'a weighted average of these 100% test preds' using hill-climbing weights found on OOF. The author presents this as a trick he uses in all his competitions. Final CV 0.05880, public 0.05677, private 0.05841 (RMSLE)."
+    },
+    {
+      "url": "https://maku.blog/p/a7p6b2s/",
+      "note": "Reading notes on 'Kaggleで勝つデータ分析の技術': averaging is done over different models or over the same model with different random seeds."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+      "note": "A weight-space variant from the LMSYS Chatbot Arena winner: the LoRA weights of the 5 fold students were averaged directly, including the heads ('Simply average the five matrices of the classification heads'), so one model carries the 5-fold ensemble inside the inference limit."
+    }
+  ],
+  "tags": ["seed averaging", "full data retrain", "refit on 100% data", "early stopping iterations", "bagging seeds", "fold models", "weight averaging", "シードアベレージング", "全データ再学習"]
+}

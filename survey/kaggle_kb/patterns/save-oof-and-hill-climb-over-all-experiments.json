@@ -1,0 +1,45 @@
+{
+  "id": "save-oof-and-hill-climb-over-all-experiments",
+  "title": "Save out-of-fold predictions for every experiment and let greedy selection build the blend",
+  "statement": "When a competition allows hundreds of cheap experiments, top teams save out-of-fold and test predictions for every run on one fixed fold split, then let hill climbing (greedy forward selection) or a regularized linear stacker choose and weight the final models from the whole pool, weak models included.",
+  "applies_when": "Tabular or other fast-to-train settings where a full CV run takes minutes to hours, local CV is trustworthy, and the metric can be computed on out-of-fold predictions. Signals: you already have ten or more model variants, and the best single model has stopped improving. It does not apply as stated when the test-like validation data is tiny: with about 4.4k test-like essays, the top teams of Automated Essay Scoring 2.0 used equal-weight averages and fitted nothing on the ensemble output (learning-agency-lab-automated-essay-scoring-2/i5).",
+  "how_to_apply": [
+    "Fix the number of folds and the fold seed on day one and use them for every model, so all out-of-fold (OOF) files are comparable.",
+    "For each experiment, good or bad, write the OOF predictions and the test predictions to disk under the same naming scheme.",
+    "Make every OOF leak free: do target encoding, pseudo labeling and any other label-dependent step inside the fold loop.",
+    "Run hill climbing on the OOF files: start from the best single model, add the model and weight that most improve the CV metric, repeat until no gain. Do not pre-filter weak models. For rank metrics such as AUC, rank-transform the predictions first when their scales differ.",
+    "Compare the hill-climbing blend with Ridge or L2-penalized logistic regression on the same OOF files and keep the better one on CV.",
+    "Apply the weights found on OOF to test predictions from full-data refits."
+  ],
+  "anti_pattern": "Polishing one model, keeping only the test predictions of the runs that looked best on the leaderboard, and then hand-tuning blend weights against the public score. Runs that were discarded as weak can no longer be added, and models built on different fold splits cannot be compared or stacked.",
+  "domains": [],
+  "categories": ["ensembling_stacking", "teamwork_process", "validation_strategy"],
+  "supporting_insights": ["home-credit-default-risk/i7", "optiver-trading-at-the-close/i3"],
+  "evidence": [
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data/",
+      "note": "Technique 4 (hill climbing): 'Start with your strongest single model, then systematically add others with different weights', keep what improves validation, repeat until gains stop. Example: Predict Calorie Expenditure, 1st place with a hill-climbing ensemble of XGBoost, CatBoost, neural nets and linear models. CuPy is used to 'evaluate thousands of weight combinations in parallel'."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/playground-series-s5e5/writeups/chris-deotte-1st-place-gpu-hill-climbing",
+      "note": "1st place, Playground S5E5: hill climbing on 5-fold OOF picked 7 models out of 'hundreds of candidate models' (GBDT, NN, cuML). 'diversity is more important than single model CV score': three target-encoded XGBoost models with CV about 0.0606 to 0.0608, weaker than the others at about 0.0594 to 0.0600, moved the ensemble from CV 0.05890 to 0.05880. The author keeps the same fold count and fold seed for all OOF files."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/playground-series-s6e3/discussion/684746",
+      "note": "Chris Deotte in replies: 'I do not filter any models. I let Hill Climbing decide. Often it is new weaker models which improve CV and LB score!'; 'the more we feed the better the results'; 'Make sure that your OOF are completely leak free' (target encoding, pseudo labels); 'Consider using ranking before ensemble because maybe your prob predictions are on different scales.'"
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/winning-a-kaggle-competition-with-generative-ai-assisted-coding/",
+      "note": "1st place, Playground S6E3 (March 2026): 'For each experiment, good or bad, always save the OOF and test prediction to disk.' The final solution is 'a four-level stack of 150 models, selected from 850'. Meta-models tried: 'Hill Climbing, Ridge/Logistic regression, NN, and GBDT stackers'."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/playground-series-s6e3/writeups/1st-place-gpt5-4-gemini3-1-claudeopus4-6-kgm",
+      "note": "Same solution, write-up: 850 models built, 150 selected by 'greedy forward selection (hillclimbing) based on OOF AUC', then combined by L2-penalized logistic regression; 'The L2 penalty prevents any single model from dominating the stack and naturally handles the high correlation among similar models.' Final OOF AUC 0.91985 against 0.918788 for the best single model cited (TabM)."
+    },
+    {
+      "url": "https://github.com/MachineLearningJournalClub/HowToTackleAMLCompetition",
+      "note": "Lecture notes based on the Coursera course 'How to Win a Data Science Competition', ensembling lecture: 'Always do OOF predictions: you never know when you need to train a 2nd or 3rd level meta-classifier.' Greedy forward model selection: 'Start with a base ensemble of 3 or so good models. Add a model when it increases the train set score the most.'"
+    }
+  ],
+  "tags": ["hill climbing", "greedy forward selection", "caruana ensemble selection", "oof", "out-of-fold", "blend weights", "ridge stacker", "logit stacking", "save all predictions", "rank averaging", "アンサンブル", "ヒルクライム"]
+}

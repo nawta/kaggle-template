@@ -1,0 +1,53 @@
+{
+  "id": "adversarial-validation-for-test-like-rows",
+  "title": "Use a train-versus-test classifier to detect shift and to choose test-like validation rows",
+  "statement": "When a classifier can tell train rows from test rows, top teams stop trusting plain K-fold. They validate on the train rows that look most like the test set, or remove the features that give the difference away, and they check which of the public and private parts their validation resembles.",
+  "applies_when": "Test features are visible. EDA shows feature ranges or category frequencies that differ between train and test, or a target that trends over time. The private test is known to be another period, batch or site than the public test. It does not apply to code competitions where the test features are hidden.",
+  "how_to_apply": [
+    "Label train rows 0 and test rows 1, fit a GBDT with cross-validation and read the AUC. A value near 0.5 means no detectable shift.",
+    "Read the feature importance of that classifier to learn what differs (time proxies, IDs, batch effects). Plot those features for train and test, and plot the target over time for trend and seasonality.",
+    "Where the public and private parts can be told apart (for example by day), run the classifier against each. If the private part is easy to separate from train and the public part is not, the public board will not predict the private one.",
+    "Sort train rows by predicted test-likeness and hold out the most test-like share as the validation set.",
+    "Drop or re-encode features that separate train from test and carry little signal, then confirm that CV does not get worse.",
+    "Consider fitting blend weights on train rows weighted toward the test-like ones."
+  ],
+  "anti_pattern": "Assuming train and test are exchangeable, validating on a random split, and tuning toward a public board that an adversarial check would have shown to be unlike the private set.",
+  "domains": [],
+  "categories": [
+    "data_understanding",
+    "validation_strategy"
+  ],
+  "supporting_insights": [
+    "home-credit-default-risk/i5",
+    "learning-agency-lab-automated-essay-scoring-2/i2"
+  ],
+  "evidence": [
+    {
+      "url": "https://qiita.com/Ak_ki/items/12f1679e778dafc3a898",
+      "note": "Multimodal Single-Cell Integration review. Rank 3 ran adversarial validation (a train-versus-test binary classifier). The private rows (day 7) were classified with high accuracy, so the team judged the public board unreliable, used the 10% of training data closest to the private set as validation, and their best CV score was also their best private score."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data",
+      "note": "NVIDIA playbook, 'smarter EDA': check train-versus-test feature distributions because 'distribution shift can cause models to validate well but fail in deployment', and check the target over time for trend and seasonality, which 'can mislead models unless time-aware validation is used'. In the winning solution to Amazon KDD Cup '23 the team found a train-test distribution shift and temporal target patterns, and these shaped the final approach."
+    },
+    {
+      "url": "https://kozodoi.com/talks/slides/Kaggle_2023.pdf",
+      "note": "Nikita Kozodoi, 'Kaggle lessons that work in industry' (2023 slides), lesson 2: set up a validation sample that mimics the target data as closely as possible; 'perform adversarial validation to check split quality' by combining the two data sources and training a classifier to distinguish them. Example on the slide: 85% accuracy on the validation set against 69% on data from a new market."
+    },
+    {
+      "url": "https://github.com/julianyulu/Machine-Learning-Notes",
+      "note": "Notes on the Coursera course: train and test drawn from different distributions is one of the listed causes of a leaderboard score that does not track validation; the remedy named there is to shift predictions by the difference between train and test means, found by leaderboard probing."
+    }
+  ],
+  "tags": [
+    "adversarial validation",
+    "covariate shift",
+    "distribution shift",
+    "train test classifier",
+    "test-like validation",
+    "drift",
+    "敵対的検証",
+    "分布の違い",
+    "auc 0.5"
+  ]
+}

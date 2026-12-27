@@ -1,0 +1,45 @@
+{
+  "id": "add-auxiliary-heads-for-labels-the-metric-ignores",
+  "title": "Train auxiliary heads on labels and metadata the metric does not score",
+  "statement": "When the data carries labels or metadata that the metric ignores (subtype labels, identity or source tags, annotator agreement, locations, masks), top teams make the network predict them through auxiliary heads with tuned loss weights, and drop or lightly reuse those heads at inference. The field trains on the scored target only.",
+  "applies_when": "A neural model is the main model and the training files contain extra columns or annotations correlated with the target that are absent at test time or unscored: toxicity subtypes, identity mentions, the data source of each sample, per-annotator votes, object locations, segmentation masks. In biomedical challenges 63% of winning pipelines were multi-task designs. Limits from the records: in RSNA Intracranial Aneurysm Detection an end-to-end classifier with auxiliary heads failed at the main task, pretraining the backbone on the auxiliary task mattered more than the auxiliary loss, and equal loss weights cost 0.018.",
+  "how_to_apply": [
+    "List every column and annotation file that is not the target and not available at test time. Each is a candidate auxiliary target.",
+    "Add one head per auxiliary target on the shared encoder and train with a weighted sum of losses.",
+    "Tune the weights instead of setting all to 1. The source cases range from an auxiliary target at 25% weight to an auxiliary segmentation loss at 1.0 against 0.1 and 0.05 on the classification losses, where 'higher weights on the classification losses led to overfitting'.",
+    "Where no auxiliary label exists, synthesize one from the annotations: the aneurysm winner drew a 5-pixel sphere at each annotated point as a segmentation target.",
+    "At inference drop the auxiliary heads, or test a small correction of the main prediction with an auxiliary one (the Jigsaw 4th place subtracted 0.05 x the identity_attack prediction).",
+    "If the auxiliary task has far more signal than the main one, try it as a pretraining stage for the backbone as well, and ablate both."
+  ],
+  "anti_pattern": "Deleting the unscored columns during preprocessing and training a single-head model on the competition target, or adding auxiliary heads with all loss weights at 1.0 and concluding from the flat result that auxiliary tasks do not help.",
+  "domains": [],
+  "categories": ["multitask_auxiliary", "loss_function", "target_engineering"],
+  "supporting_insights": ["learning-agency-lab-automated-essay-scoring-2/i4", "google-research-identify-contrails-reduce-global-warming/i4"],
+  "evidence": [
+    {
+      "url": "https://arxiv.org/abs/2303.17719",
+      "note": "Eisenmann et al., 'Why is the winner the best?', all 80 competitions at ISBI 2021 and MICCAI 2021: among winning solutions 'the most applied training pipelines were multi-task designs (63%) and multi-stage pipelines (61%)'."
+    },
+    {
+      "url": "https://blog.ceshine.net/post/kaggle-jigsaw-toxic-2019/",
+      "note": "Notes on the 2nd to 4th place solutions of Jigsaw Unintended Bias in Toxicity Classification. 2nd place: 'Use identity columns as auxiliary targets.' 4th place: 'Use fine-grain toxicity columns as auxiliary targets' and 'Mixing primary and auxiliary targets when making final predictions', for example toxicity_prediction - 0.05 * identity_attack_prediction. 3rd place weighted the target by log(toxicity_annotator_count + 2)."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/1st-place-solution",
+      "note": "1st place, RSNA Intracranial Aneurysm Detection. Auxiliary task: 'reconstruct a small binary sphere (5-pixel radius) at the location of each annotated aneurysm'. Loss weights: 13 location losses 0.1, aneurysm-present 0.05, auxiliary sphere segmentation 1.0; 'higher weights on the classification losses led to overfitting'. Ablation on folds 0 to 2 (score): final model 0.902; without auxiliary segmentation loss 0.876; all loss weights set to 1.0 0.884; without backbone pretraining 0.794. 'Pretraining the backbone on the vessel segmentation task was the most important factor.' A first design, 'a single, end-to-end 3D classifier that had auxiliary heads for vessel segmentation and aneurysm localization', 'failed to predict the 13 specific locations accurately'."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-machine-learning-competitions-2024/",
+      "note": "2024 report: the 2nd place team in DrivenData's Water Supply Forecast Rodeo used 'a multi-headed multilayer perceptron (neural net) that simultaneously predicted multiple targets'. The report notes that multi-target regression is easy to implement with a custom loss in libraries like PyTorch, but not in all gradient-boosted tree libraries."
+    },
+    {
+      "url": "https://zenn.dev/yume_neko/articles/6e8f78a12a1d2a",
+      "note": "Summary of Feedback Prize 2022 top solutions: the 1st place did not feed discourse_type as an input and predicted it as an additional task (multi-task)."
+    },
+    {
+      "url": "https://dev.to/jakubczakon/text-classification-all-tips-and-tricks-from-5-kaggle-competitions-34fh",
+      "note": "Round-up of top solutions in five Kaggle text competitions, loss functions: 'MTL custom loss used in jigsaw unintended bias classification competition'."
+    }
+  ],
+  "tags": ["auxiliary loss", "auxiliary target", "aux head", "multi-task learning", "mtl", "loss weights", "metadata as target", "subtype labels", "identity columns", "segmentation auxiliary", "jigsaw", "rsna", "補助タスク", "マルチタスク", "auxiliary"]
+}

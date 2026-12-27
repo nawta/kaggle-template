@@ -1,0 +1,41 @@
+{
+  "id": "target-encode-column-combinations-per-class",
+  "title": "Target encode pairs, triples and quadruples of columns, once per class, when the raw columns are few",
+  "statement": "When a tabular competition has a handful of categorical or discretizable columns, top finishers build every pair (and, with enough rows, every triple and quadruple) as a new categorical column and target encode each one inside nested folds, with one encoding per class for a multiclass target. Public notebooks encode single columns or leave the interactions for the trees to find.",
+  "applies_when": "About ten or fewer raw columns, each with a limited number of distinct values, and enough rows that a combination of three or four columns still has many rows per level (the source case had about 7.5e5 training rows and 8 columns). The target is categorical or continuous. A GPU is available, because the column count multiplies fast. Reading notes on the book 'Kaggleで勝つデータ分析の技術' say target encoding works poorly on data with strong time dependence, so do not apply this as is when rows are ordered in time.",
+  "how_to_apply": [
+    "Label encode every column, keeping NaN as its own level (-1) or leaving it NaN, and treat numeric columns with few distinct values as categorical.",
+    "Build all pairs of columns as new categorical columns (8 columns give 28). Add triples and quadruples while each level keeps enough rows: the Fertilizer winner used 8 singles + 28 pairs + 56 triples + 70 quadruples = 162 columns.",
+    "For a multiclass target, split it into one binary target per class (y==0 ... y==6) and encode every combination column against every binary target: 162 x 7 = 1134 columns in the source.",
+    "Compute every encoding in nested folds so that the validation rows of the outer fold never see their own labels.",
+    "If the competition data was synthesized from a public original dataset, compute the same encodings from the original and add them as a second block (another 1134 columns, 2268 in total in the source).",
+    "Plan memory before the feature count: the source's largest model had about 3000 features and used about 50GB of VRAM on an A100 80GB."
+  ],
+  "anti_pattern": "Target encoding or one-hot encoding the single columns only, and expecting the GBDT to recover four-way interactions through successive splits.",
+  "domains": ["tabular"],
+  "categories": ["feature_engineering"],
+  "supporting_insights": [],
+  "evidence": [
+    {
+      "url": "https://www.kaggle.com/competitions/playground-series-s5e6/writeups/chris-deotte-1st-place-fast-gpu-experimentation-wi",
+      "note": "1st place, Predicting Optimal Fertilizers (Playground S5E6, metric MAP@3). The 8 features are treated as categorical; 28 pairs, 56 triples and 70 quadruples give 162 columns; the target is split into 7 binary targets, giving 1134 target-encoded columns, plus 1134 more from the original dataset, 2268 in the XGBoost model. A larger model used about 3000 features and about 50GB VRAM with 7.5e5 training rows. Final ensemble CV 0.386, private LB 0.38652. Removing features by SHAP or importance 'never helps much'."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/grandmaster-pro-tip-winning-first-place-in-kaggle-competition-with-feature-engineering-using-nvidia-cudf-pandas",
+      "note": "Backpack 1st place: 'We can create 28 more categorical columns by combining all combinations of categorical columns', after label encoding with missing values as -1. 'When COL2 is the target, this operation is called Target Encoding', computed with nested cross-validation."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data/",
+      "note": "Playbook, technique 3: one competition had eight categorical columns, and combining pairs produced 28 new categorical features; the article shows the loop that joins each pair. Moving 'into hundreds or thousands of engineered features' reveals signals that models alone miss."
+    },
+    {
+      "url": "https://github.com/MartinBarus/notes",
+      "note": "Notes on the Coursera course 'How to Win a Data Science Competition': extensions of mean encoding include encoding combinations of features, one feature per class for multiclass, and binning numeric features to treat the bins as categories. To choose interactions, look at features that often appear in neighboring tree nodes."
+    },
+    {
+      "url": "https://github.com/GENZITSU/UsefulMaterials/issues/20",
+      "note": "Reading notes on 'Kaggleで勝つデータ分析の技術', feature chapter: crossing categorical variables works better through target encoding than through one-hot encoding, and target encoding is weak on data with strong time-series character."
+    }
+  ],
+  "tags": ["target encoding", "mean encoding", "likelihood encoding", "feature interactions", "categorical combinations", "pairwise", "multiclass target encoding", "nested cv", "cudf", "fertilizer", "playground series", "chris deotte", "ターゲットエンコーディング", "組み合わせ特徴量"]
+}

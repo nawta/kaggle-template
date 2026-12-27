@@ -1,0 +1,37 @@
+{
+  "id": "generate-candidates-wide-then-rerank-with-gbdt",
+  "title": "In recommendation tasks, generate hundreds of candidates per user and rerank them with a GBDT",
+  "statement": "When the task is to recommend a few items out of a catalog of millions, top teams split it into candidate generation (co-visitation counts and embedding neighbors that cut millions of items to hundreds per user) and a GBDT ranker over one row per user-candidate pair with item, user and interaction features. The public baseline stops at a hand-weighted co-visitation score and has no learned ranker.",
+  "applies_when": "Session or user-history data, a top-k metric (Recall@k, MRR, MAP@k, NDCG), and a catalog too large to score every user-item pair. Check the recall of your candidate set at the size you can afford: the ranker cannot recover an item that stage 1 dropped.",
+  "how_to_apply": [
+    "Build co-visitation matrices: for each item, count the items that co-occur with it in user sessions, with variants weighted by event type and by time gap, and keep the top items per source item.",
+    "Add a second candidate source with different errors: nearest neighbors by cosine similarity to a predicted user embedding, with item embeddings initialized from a pretrained text model when titles exist.",
+    "Measure candidate recall on a validation week, per target type. Raise the number of candidates until recall or compute stops you. One gold team kept 200 per session for training and 300 at inference.",
+    "Create one row per user-candidate pair with a binary target. Add item features (popularity, price), user features (history length, unique items) and interaction features (similarity between the user's last items and the candidate, co-visitation scores).",
+    "Train XGBoost or LightGBM with a binary or LambdaRank objective, with one model per target type.",
+    "For sparse segments (small languages, cold items), borrow counts, item features and training rows from the large segments."
+  ],
+  "anti_pattern": "Stopping at a hand-tuned weighted sum of co-visitation counts, never measuring candidate recall, and never training a ranker with user-item interaction features on top of the candidates.",
+  "domains": ["recsys"],
+  "categories": ["retrieval_candidates", "feature_engineering", "problem_framing"],
+  "supporting_insights": [],
+  "evidence": [
+    {
+      "url": "https://developer.nvidia.com/blog/pro-tips-for-building-multilingual-recommender-systems/",
+      "note": "NVIDIA Kaggle Grandmasters and Merlin teams on their Amazon KDD Cup 2023 win. Stage 1: co-visitation matrices that 'maintain a cumulative tally of how often each pair of items coexists within user sessions', and embedding retrieval: 'find the 100 closest (through cosine similarity) embeddings to this predicted embedding'. Stage 2: gradient-boosted trees on one row per user-candidate pair with item, user and user-item features. Embedding training: item embeddings pre-initialized from stsb-xlm-r-multilingual title embeddings, 4096 random negatives per triplet. Transfer to small languages: add cross-language pairs to the co-visitation count with a lower weight such as 0.5, and 'train an underrepresented language's reranker using user-item dataframe rows from popular languages'."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/otto-recommender-system/writeups/jack-toshi-k-7th-place-solution",
+      "note": "OTTO 7th place (gold): top 200 co-visitation candidates per session for training and 300 for inference plus already-visited items; recall of the top 200 on validation: clicks 0.697, carts 0.559, orders 0.736. LightGBM LambdaRank with separate models per action type and 344 features (session 32, item 50, session-item 12, co-visitation 250). LightGBM alone 0.60008 private."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-competitive-machine-learning-2023/",
+      "note": "2023 report: the NVIDIA team that won KDD Cup 2023 built its ensemble from components developed separately by five members and used 8 V100s for at least six days for the final run."
+    },
+    {
+      "url": "https://blogs.nvidia.com/blog/recommendation-systems-win",
+      "note": "NVIDIA news post on KDD Cup 2023, as summarized in search results and not read in full: a five-person team won all three tasks in a field of more than 450 teams; one task depended on transfer from large English, German and Japanese data to French, Italian and Spanish sets about a tenth as large."
+    }
+  ],
+  "tags": ["candidate generation", "reranker", "two-stage recommender", "co-visitation matrix", "lambdarank", "recall@k", "otto", "kdd cup 2023", "h&m", "session-based recommendation", "item2vec", "embedding retrieval", "推薦", "候補生成", "リランキング"]
+}

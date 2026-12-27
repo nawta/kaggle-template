@@ -1,0 +1,29 @@
+{
+  "id": "feed-the-gbdt-features-computed-by-other-models",
+  "title": "Feed the GBDT features that another model computed: neighbors, factorizations, sub-model predictions, foundation-model outputs",
+  "statement": "When hand-built aggregates stop improving a tabular GBDT, top finishers add features produced by other models (nearest-neighbor statistics, matrix-factorization vectors, out-of-fold predictions of sub-models trained on history rows, outputs of a tabular foundation model). The field keeps adding groupby statistics of the same kind.",
+  "applies_when": "The GBDT has plateaued on per-column aggregates, and the data has structure a tree cannot reach by splitting: no natural group key, a sparse user-item or text matrix, one-to-many history rows whose columns interact, or a small table where a pretrained tabular model carries prior knowledge. In Home Credit the sub-model idea did not help everyone: rank 1 reports no boost from it while ranks 3, 5 and 27 gained.",
+  "how_to_apply": [
+    "Neighbor features, for rows with no group key: for each row find its nearest neighbors and add counts of nearby objects, the mean distance to neighbors, and the mean distance to neighbors of each class (target 1 and target 0).",
+    "Factorization features: decompose a user-item, bag-of-words or TF-IDF matrix with truncated SVD or NMF into 5 to 100 factors and concatenate the vectors. Fit on train and test together, and try NMF on both X and log(X+1), which the course notes say often suits GBDTs better.",
+    "Tree-leaf features: map each row to the leaf it reaches in every tree of a fitted forest and turn each leaf into a binary feature, as in one-hot encoding.",
+    "Sub-model features: train an out-of-fold model on the rows of a history table using the parent entity's label, then aggregate its predictions per entity (min, max, mean, median).",
+    "Foundation-model features: run a pretrained tabular model such as TabPFN and feed its outputs to the GBDT as extra columns.",
+    "Any feature that used the target must be produced out of fold before it reaches the GBDT."
+  ],
+  "anti_pattern": "Treating the GBDT's feature set as groupby statistics only, and keeping other model families apart from it until the final blend, where their signal enters through one weight per model.",
+  "domains": ["tabular"],
+  "categories": ["feature_engineering", "ensembling_stacking"],
+  "supporting_insights": ["home-credit-default-risk/i2"],
+  "evidence": [
+    {
+      "url": "https://mlcontests.com/state-of-machine-learning-competitions-2025/",
+      "note": "2025 report, tabular section, on the winners of DrivenData's PREPARE challenge: 'The winning team used TabPFN to generate features that were fed into GBDT models.'"
+    },
+    {
+      "url": "https://github.com/MartinBarus/notes",
+      "note": "Notes on the Coursera course 'How to Win a Data Science Competition', advanced feature engineering II. Neighbor-based features are for cases with no group-by key: 'more flexible but harder to implement', for example counts of nearby objects and the mean distance to neighbors overall and to neighbors with target 1 and target 0. Matrix factorization features: about 5 to 100 latent factors, SVD, truncated SVD for sparse matrices, NMF for counts ('often works better with GBMs', try NMF(X) and NMF(log(X+1))), fitted on joint train and test data. Tree-leaf features via tree_model.apply() or booster.predict(pred_leaf=True). t-SNE coordinates as features, with train and test concatenated before fitting."
+    }
+  ],
+  "tags": ["knn features", "nearest neighbor features", "matrix factorization", "svd", "nmf", "tree leaf features", "sub-model", "oof features", "tabpfn", "tabular foundation model", "stacking as features", "home credit", "近傍特徴量", "次元削減"]
+}

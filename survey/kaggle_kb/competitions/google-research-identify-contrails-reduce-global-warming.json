@@ -1,0 +1,573 @@
+{
+  "schema_version": 1,
+  "slug": "google-research-identify-contrails-reduce-global-warming",
+  "title": "Google Research - Identify Contrails to Reduce Global Warming",
+  "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming",
+  "year": 2023,
+  "kind": "research",
+  "domains": ["geospatial", "image", "video"],
+  "task_types": ["segmentation"],
+  "traits": [
+    "annotator_disagreement",
+    "noisy_labels",
+    "class_imbalance",
+    "threshold_sensitive_metric",
+    "unlabeled_data_available",
+    "external_data_allowed",
+    "group_structure",
+    "code_competition"
+  ],
+  "metric": "global Dice coefficient",
+  "n_teams": 954,
+  "summary": "Segment aircraft contrails in GOES-16 geostationary satellite infrared image sequences (8 frames per record, 256x256 pixels, one labeled frame). Contrails are only a few pixels wide and cover about 0.18% of pixels, the ground truth is a majority vote over several annotators, and the rasterized masks sit half a pixel off the imagery, which silently breaks flip and rot90 augmentation.",
+  "baseline": "Public notebooks trained segmentation_models.pytorch U-Nets (ResNeSt or EfficientNet encoders) on single-frame ash-colour images against the hard majority mask; Kaggle lists private scores of about 0.62 to 0.68 for the popular ones (search summaries only), below the 0.694 scored at rank 49. The forum consensus was that flip and rot90 augmentation 'does not work' on this data, so most teams trained without it and without TTA.",
+  "what_separated_top": "The winner and two other gold teams diagnosed why flips failed (labels offset by 0.5 pixel), corrected it, and so unlocked heavy geometric augmentation, long training and 8x TTA; ranks 2 and 3 reached the podium without that fix through 2x to 4x input upsampling, feature-level temporal mixing and large ensembles. Silver teams mostly had soft labels and 512 input too, but treated the flip failure as a fact to work around and got little or nothing from the neighbouring frames.",
+  "leaderboard_note": "Rank 1 scored 0.72432, rank 3 0.72259, gold cutoff (rank 11) 0.71059, first silver (rank 12) 0.70808, rank 49 (still silver) 0.69393. The bronze cutoff was not read. No write-up read reports a shake-up; the scores that top teams report rise slightly from public to private (rank 5 ensemble 0.71243 to 0.71756).",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Read through the reader proxy; rows 2, 4, 9 and 30 and everything past rank 49 were missing from the returned text."
+    },
+    {
+      "url": "https://albumentations.ai/adoption/competitions/kaggle/google-research-identify-contrails-reduce-global-warming/",
+      "kind": "index",
+      "access": "search_summary",
+      "note": "Source of the team count (954 teams, 1,201 competitors)."
+    },
+    {
+      "url": "https://www.kaggle.com/code/egortrushin/gr-icrgw-pytorch-lightning-baseline-unet-resnest",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Popular public baseline, U-Net + ResNeSt on the ash-colour dataset; Kaggle lists private 0.62370."
+    },
+    {
+      "url": "https://www.kaggle.com/code/gauravbrills/gr-icrgw-unet-7folds",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Public 7-fold U-Net notebook; Kaggle lists best score 0.68176."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/shashwat-raman-26th-place-solution",
+      "kind": "kaggle_writeup",
+      "access": "search_summary",
+      "note": "Rank 26; the search summary says the author recalls a gain of roughly 0.02 to 0.03 from soft labels at 512 input."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/r1",
+      "rank": 1,
+      "team": "Jun Koda",
+      "medal": "gold",
+      "score": "0.72432",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/jun-koda-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/junkoda/kaggle_contrails_solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo win with only two U-Nets, both with a maxvit_tiny_tf_512 encoder at 1024x1024 input: a single-frame model and a '4-panel' model that packs four time frames into one image. The author found that labels are shifted 0.5 pixel right and down, trained on a resampled symmetric label (y_sym) and mapped back with a tiny learned convolution, which made rot90, flip and rotation augmentation and 8x TTA work. BCE on soft labels, weighted mean of the two models, threshold about 0.45.",
+      "key_points": [
+        "Labels sit 0.5 px right and below the contrails; the U-Net is trained on y_sym (512x512, bilinear resampling on a shifted grid) and a 5x5 stride-2 conv trained on about 5% of the data maps y_sym back to the original grid",
+        "With aligned labels, RandomRotate90, HorizontalFlip and ShiftScaleRotate(rotate 30, scale 0.2) allow 40 to 50 epochs of training against 10 to 20 without augmentation",
+        "8-way TTA (rot90 and flip) averaged on y_sym adds about 0.006",
+        "Raising input size instead of model size: single-frame model 512 to 1024 moves CV 0.697 to 0.703, public 0.707 to 0.719, private 0.712 to 0.716; MaxViT small and base gave no clear gain",
+        "4-panel model (frames t=1..4 tiled into one 1024x1024 image, only the t=4 quarter of the features goes to the decoder): CV 0.704, public 0.719, private 0.722",
+        "Ensemble of the two models: CV 0.706, public 0.725, private 0.724 (5 folds x 8 TTA)",
+        "Soft target is the mean of the individual annotator masks; loss is plain BCE; 10-fold split with 5 folds trained"
+      ],
+      "what_didnt_work": [
+        "Pseudo-labeling: large gain for a single model, unimpressive after the 5-fold mean, dropped",
+        "Larger encoders (MaxViT small, base and others)",
+        "Training on positive-only samples (halves training time, bad on negatives); a classifier to filter negatives was not good enough",
+        "Removing small masks or 1-pixel components; cluster-statistics false-positive removal",
+        "3D ResNet and ConvLSTM for temporal information"
+      ],
+      "stack": ["unet", "maxvit-tiny", "timm", "albumentations", "soft-labels", "bce", "tta", "label-shift-correction", "4-panel-temporal"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/r2",
+      "rank": 2,
+      "team": "DIT (Iafoss, DrHB, Theo Viel)",
+      "medal": "gold",
+      "score": "0.72304",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/dit-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/DrHB/2nd-place-contrails",
+          "kind": "github",
+          "access": "search_summary"
+        },
+        {
+          "url": "https://github.com/TheoViel/kaggle_contrails",
+          "kind": "github",
+          "access": "search_summary"
+        }
+      ],
+      "summary": "An 8-model ensemble of custom U-shaped networks (CoaT, NeXtViT, SAM ViT-B, EfficientNetV2-S) that chases pixel-level accuracy by upsampling the input 2x to 4x and pixel-shuffling the output, with LSTM mixing of five frames at the res/16 and res/32 feature maps. Trained on soft labels with BCE plus a modified Lovasz loss, pretrained on pseudo-labeled external GOES-16 images, without flips, rot90 or TTA because the team had not found the label shift.",
+      "key_points": [
+        "Input upsampling (bicubic x2 for CoaT and NeXtViT, x4 for SAM, stride-1 stem for EfficientNet) and pixel-shuffle output upsampling gave a 'substantial boost' over native-resolution models",
+        "Best single model CoaT U-LSTM: 5-fold CV 0.7039, public 0.71243, private 0.71790; the 8-model ensemble: CV 0.7140, public 0.72574, private 0.72304",
+        "Temporal mixing with LSTM at res/32 and res/16 of five frames adds about 0.01; clouds move 10 to 30 px between frames, so early mixing and 3D convolutions were judged ineffective",
+        "Pseudo labels on external GOES-16 May images improved individual folds a lot but reduced diversity, so the fold average was about the same; single-frame PL pretraining gave a moderate CV gain and a larger private gain",
+        "BCE plus a dice-based Lovasz surrogate widens the dice maximum over thresholds, which the team calls vital against private shake-up; threshold 0.46 to 0.50 chosen on CV",
+        "Validated on the provided validation set with 5 to 6 seeds trained on the full train set, because K-fold on the train tiles was judged to overestimate CV (spatial overlap)",
+        "No flips, no rot90 and no TTA: they lowered the score, later attributed to the 0.5 px mask shift"
+      ],
+      "what_didnt_work": [
+        "Extra bands (all bands, or ash plus 8/10/12 um)",
+        "Flips and 90-degree rotations, and therefore TTA",
+        "Transformer temporal mixing (slightly worse and less stable, kept for diversity)",
+        "3D convolutions, VideoSwin window attention, early mixing, mixing of sequential predictions",
+        "Optical-flow or prediction-based frame registration",
+        "Pseudo labels on external data plus unannotated competition frames for fine-tuning single-frame models"
+      ],
+      "stack": ["coat", "nextvit", "sam-vit-b", "efficientnetv2-s", "unet", "lstm-temporal-mixing", "pixel-shuffle", "lovasz-loss", "over9000", "pseudo-labeling", "external-data", "soft-labels"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/r3",
+      "rank": 3,
+      "team": "Preferred Contrail",
+      "medal": "gold",
+      "score": "0.72259",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/preferred-contrail-3rd-place-solution-2-5d-u-net",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/knshnb/kaggle-contrails-3rd-place",
+          "kind": "github",
+          "access": "search_summary"
+        }
+      ],
+      "summary": "A 2.5D U-Net that folds three frames into the batch dimension and merges them with Conv3d blocks placed in the middle of the skip connections, at 512x512 with very large backbones. Eighteen such models varying backbone, pseudo-label pretraining and seed were ensembled, with a percentile-based threshold. Flips and rot90 were applied only with small probability because the team did not find the pixel shift.",
+      "key_points": [
+        "Conv3d (kernel 2x3x3, two blocks collapsing 3 frames to 1) inside the skip connections: about +0.02 validation; Conv3d only after the whole U-Net: about +0.01",
+        "Best single model maxvit_large: validation 0.706, public 0.71629, private 0.71770; 18-model 2.5D ensemble: private 0.72233",
+        "Pseudo labels for frames 2, 3, 5, 6 and 7 used for pretraining, then fine-tuning on the original labels",
+        "Threshold set as a percentile of predicted pixels (validation optimum near the 0.18% positive ratio, about 0.16% on test by leaderboard probing)",
+        "5-fold CV diverged from validation scores, so the team switched to a single validation split that tracked the public leaderboard",
+        "A submission with teammates' models scored 0.72305 private but was not selected; the author attributes the missed 2nd place to not finding the pixel-shift issue"
+      ],
+      "what_didnt_work": [
+        "Full-probability flip and rotation augmentation (pixel shift); small-probability versions helped slightly",
+        "A late model with full flip/rotation and TTA lowered the private score",
+        "Double U-Net (unstable)",
+        "Increasing image size through fine-tuning",
+        "Conv2d layers between the Conv3d layers",
+        "Mixup, frame shuffle, channel shuffle; bands other than 11, 13, 14, 15",
+        "Cropping around positive pixels; UPerNet with ConvNeXt or Swin"
+      ],
+      "stack": ["unet", "2.5d", "conv3d-skip", "maxvit-large", "efficientnet-l2", "resnest269e", "efficientnetv2-xl", "segmentation-models-pytorch", "pseudo-labeling", "dice-bce", "percentile-threshold"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/r5",
+      "rank": 5,
+      "team": "Fight for Gold",
+      "medal": "gold",
+      "score": "0.71489",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/fight-for-gold-5th-place-solution-best-single-mode",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Five EfficientNetV2-L models: two single-frame U-Nets at 512 and 768 and three custom 3D U-Nets that apply one shared encoder per frame and merge frames with Conv3D at every level. The author measured the mask offset (x 0.408, y 0.453), aligned flips and rot90 to it, and averaged with 8x TTA.",
+      "key_points": [
+        "Flips and rot90 hurt until the mask-image offset was corrected; without them the model overfits quickly",
+        "TTA8 improves the score by 0.005 to 0.01",
+        "Two targets: the majority mask (75% weight) and a 5-class softmax of annotator agreement level (25% weight), weighted BCE plus Dice, Lion optimizer",
+        "Shared 2D encoder per frame with Conv3D fusion at each level; ConvLSTM2D also worked but was slower",
+        "Best single model (late submission): public 0.70803, private 0.71443; best ensemble (not selected): public 0.71243, private 0.71756"
+      ],
+      "what_didnt_work": [
+        "Random rotate, CoarseDropout, dropout by channel",
+        "U-Net plus Transformer hybrid (the Transformer was not pretrained)",
+        "Using all bands: gain of 0.000x, too slow"
+      ],
+      "stack": ["efficientnetv2-l", "unet", "3d-unet", "conv3d", "lion-optimizer", "tta", "auxiliary-agreement-target", "keras"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/r8",
+      "rank": 8,
+      "team": "c-number & ts & okumura",
+      "medal": "gold",
+      "score": "0.71215",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/c-number-ts-okumura-8th-place-solution-oneformer-w",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble led by OneFormer with a DiNAT-L backbone at 1024 input, plus EfficientNet B7/B8, MaxViT, ResNet-RS and NFNet-F5 U-Nets, all trained with BCE on soft labels. Unlabeled neighbouring frames were used through pseudo labels. The team used only random cropping, no TTA and no mask-shift correction.",
+      "key_points": [
+        "OneFormer (DiNAT-L) was the best model: holdout Dice 0.693 against 0.671 for EfficientNet-B7; single OneFormer private 0.70204",
+        "Soft labels (mean of annotators) on frame 4, pseudo labels (mean of holdout predictions) on all other frames, frames sampled at random",
+        "Pseudo labels: EfficientNet-B7 0.671 to 0.685, OneFormer 0.693 to 0.695",
+        "Ensemble weights optimized with Optuna on the holdout set"
+      ],
+      "what_didnt_work": [
+        "The team hypothesizes that pseudo-label gains level off once the backbone is strong (not tested as a failure)"
+      ],
+      "stack": ["oneformer", "dinat-l", "efficientnet-b7", "maxvit", "nfnet-f5", "resnet-rs", "soft-labels", "pseudo-labeling", "optuna"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/r9",
+      "rank": 9,
+      "team": "tascj",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/tascj-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through discussion/430479, which redirects to this write-up."
+        }
+      ],
+      "summary": "A solo gold with single-frame false-colour U-Nets on heavy backbones. The author explained publicly why flip and rot90 augmentation fails (polygon rasterization leaves the mask misaligned with the image) and fixed it by shifting images by 0.5 pixel through the resize, which made flip/rot90 augmentation and flip TTA consistent. Trained on all individual annotator masks.",
+      "key_points": [
+        "Fixed the image-mask misalignment by shifting images +0.5 px in the warpAffine resize to 512; the gain comes from the augmentation and TTA this allows, not from the shift itself",
+        "Trained on human_individual_masks instead of the aggregated human_pixel_masks",
+        "Strong backbones helped; other bands and 2.5D were dropped early",
+        "Used the provided train and validation folders as the split"
+      ],
+      "what_didnt_work": [
+        "Standard flip/rot90 augmentation without the alignment fix",
+        "Pseudo labeling beyond small 256-input models (ran out of time)",
+        "Other bands and 2.5D (explored briefly)"
+      ],
+      "stack": ["unet", "false-color", "individual-annotator-masks", "label-shift-correction", "flip-tta"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/r18",
+      "rank": 18,
+      "team": "≣≣≣≣≣≣≣≣≣≣≣≣≣≣≣✈",
+      "medal": "silver",
+      "score": "0.70532",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/18th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble of single-frame U-Nets with SE blocks over seven encoders (best: coat_lite_medium), trained with Dice loss and progressive resizing from 256 to 512. The team saw that flips and transposes hurt but did not understand why, so it treated flipped images as flawed samples: pretrain with flips, then fine-tune with affine augmentation only. No TTA.",
+      "key_points": [
+        "Two-phase augmentation (flip/transpose in stages 1 to 5, affine only in the last stage): validation 0.6756 (affine only) to 0.6838",
+        "Progressive resizing 256, 320, 384, 448, 512 over six stages",
+        "Baseline U-Net + efficientnet-b0: validation 0.6540, public 0.666",
+        "Used only the provided train/validation split"
+      ],
+      "what_didnt_work": [
+        "Flip, rot90 and transpose used alone hurt training, and the matching TTA hurt the leaderboard score; the author writes that the reason was not understood",
+        "Multi-time-point input",
+        "Pseudo labels from neighbouring frames for pretraining",
+        "Colour augmentation and Mixup",
+        "Larger image sizes 768 and 1024 (listed as not working, although the ensemble list includes coat at those sizes)"
+      ],
+      "stack": ["unet", "scse", "coat-lite-medium", "convnextv2", "resnest101e", "efficientnet-b6", "dice-loss", "progressive-resizing"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/r25",
+      "rank": 25,
+      "team": "bilzard",
+      "medal": "silver",
+      "score": "0.70090",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/bilzard-25th-place-solution-for-the-google-researc",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A simplified version of the OpenContrails paper's temporal model: a 2D backbone per frame, a temporal feature modulator on the last feature layer only, and a U-Net decoder, at 512 to 768 input. Twenty-four models (efficientnet_b3, pvt_v2_b3, pvt_v2_b5, four seeds each) with hflip TTA. The author corrected the label misalignment and used soft labels but found the reason geometric augmentation failed only after the deadline.",
+      "key_points": [
+        "Ablation on one backbone, 4 seeds: baseline CV 0.6672 / private 0.67669; + misalignment correction CV 0.6708 / private 0.68259; + soft labels CV 0.6766 / private 0.68956",
+        "Soft labels: mean of human_individual_masks times 2, clipped to [0, 1]",
+        "Temporal modulation helped only on the last feature layer",
+        "Final submission CV 0.692, private 0.700; trained on the training folder, validated on the validation folder, no fold averaging",
+        "Augmentation limited to RandomResizedCrop and HorizontalFlip"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling",
+        "Choosing an individual annotator's label at random",
+        "DeepLabv3 decoder",
+        "Temporal modulation on earlier layers",
+        "Geometric augmentation; the author links this to the label misalignment only after the competition",
+        "A geographic fold split; training on all images or fold averaging was skipped for lack of time"
+      ],
+      "stack": ["unet", "efficientnet-b3", "pvt-v2", "temporal-feature-modulator", "soft-labels", "gradient-checkpointing", "hflip-tta"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/r28",
+      "rank": 28,
+      "team": "RedBull",
+      "medal": "silver",
+      "score": "0.70014",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/redbull-28th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble of 14 U-Net and U-Net++ models (resnest200e, resnest101e, efficientnet-b7) at image size 256 that predict four masks at once: the regions marked by more than 0, 1/4, 1/2 and 3/4 of the annotators. Pseudo labeling was used, augmentation was applied in training only, and no TTA was used.",
+      "key_points": [
+        "Four simultaneous targets built from annotator-agreement thresholds (>0, >1/4, >1/2, >3/4)",
+        "Image size 256, the native resolution",
+        "RandomRotate90, RandomBrightnessContrast, CoarseDropout and RandomGridShuffle in training; no TTA",
+        "Pseudo-label training took about 24 hours for 50 epochs"
+      ],
+      "what_didnt_work": [
+        "The write-up reports no ablation; the author notes as 'curious' that others in the forum called augmentation ineffective"
+      ],
+      "stack": ["unet", "unetplusplus", "resnest200e", "efficientnet-b7", "multi-threshold-labels", "pseudo-labeling"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/i1",
+      "title": "Diagnosing the 0.5-pixel label offset turned 'flips do not work here' into usable rot90/flip augmentation and 8x TTA",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 found that masks sit 0.5 px right and below the imagery, trained on a resampled symmetric label and mapped it back with a learned 5x5 conv; rank 9 shifted the images by 0.5 px in the resize; rank 5 measured the offset (x 0.408, y 0.453) and aligned flips to it. All three then used flip/rot90 augmentation and flip or 8x TTA.",
+      "field_did": "The forum consensus was that flip and rot90 augmentation hurts on this dataset, and teams accepted it as a property of the data. Rank 2 trained with no flips and no TTA, rank 3 used flips at 10% and rot90 at 40% probability and names the missed pixel shift as the reason it lost 2nd place, rank 8 used random crops only, rank 18 wrote that it did not understand the reason and pretrained on flips then fine-tuned without them, and rank 25 found the cause only after the deadline.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Contrails are one to a few pixels wide, so a half-pixel disagreement between image and mask becomes a different target after every flip. Without geometric augmentation models overfit within 10 to 20 epochs and lose test-time augmentation entirely; with the fix a solo competitor's two-architecture ensemble beat 8- and 18-model ensembles.",
+      "impact": "TTA about +0.006 (rank 1) and +0.005 to +0.01 (rank 5); training length 10-20 epochs to 40-50 epochs (rank 1). Rank 25's ablation of a 2x-upscale shift correction alone: private 0.67669 to 0.68259.",
+      "transfer": "When a standard, label-preserving augmentation unexpectedly hurts a segmentation model, do not drop it: overlay masks on images at sub-pixel scale, check how polygons were rasterized, and test a half-pixel shift before concluding the augmentation is wrong for the data.",
+      "ranks": [1, 5, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/jun-koda-1st-place-solution",
+          "quote": "the label is shifted 0.5 pixels to the right and bottom with respect to the contrails",
+          "note": "Label shift and augmentation sections"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/tascj-9th-place-solution",
+          "quote": "Many people have likely noticed that flip/rot90 augmentation doesn't work well on this dataset.",
+          "note": "States the common belief, then the misalignment fix"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/fight-for-gold-5th-place-solution-best-single-mode",
+          "quote": "The TTA8 is very important. It can improve the score by 0.005~0.01."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/dit-2nd-place-solution",
+          "quote": "the masks were shifted by 0.5 pixels, which made any flips inapplicable",
+          "note": "Rank 2 learned this after the competition and had trained without flips and TTA"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/preferred-contrail-3rd-place-solution-2-5d-u-net",
+          "quote": "being unable to find out the pixel-shift issue was the reason for the loss"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/18th-place-solution",
+          "quote": "Flip, rotate90 and transpose augmentations cause worse training performance",
+          "note": "The author says the reason was not understood"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["label misalignment", "half-pixel shift", "sub-pixel", "polygon rasterization", "flip augmentation fails", "rot90", "TTA", "d4", "annotation artifact", "thin structures"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/i2",
+      "title": "Upsampling the 256-pixel input 2x to 4x with a small encoder beat scaling up the backbone at native resolution",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 fed 1024x1024 upscaled input to a maxvit_tiny U-Net and predicted at 512; rank 2 upsampled input 2x (CoaT, NeXtViT) or 4x (SAM, stride-1 EfficientNet) and pixel-shuffled the output; rank 8's best model ran OneFormer at 1024.",
+      "field_did": "The public baselines and rank 28 trained at the native 256 size and put capacity into encoders (resnest200e, efficientnet-b7) and ensemble size. Rank 18 reached 512 through progressive resizing and lists 768 and 1024 as not working. Silver teams at ranks 18 and 25 did use 512 to 768, so the gap to gold is the step to 4x and the choice of resolution over model size.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Standard encoders downsample 4x in the stem, which destroys structures that are one to three pixels wide. Upsampling the input keeps a contrail several feature cells wide at the first stage, and the Dice score on thin structures is decided at the boundary pixels.",
+      "impact": "Rank 1 single-frame model, 512 to 1024 input: CV 0.697 to 0.703, public 0.707 to 0.719, private 0.712 to 0.716. Rank 2 reports a 'substantial boost' without a number.",
+      "transfer": "When targets are only a few pixels wide and inputs are small, spend the compute budget on input upsampling (or a stride-1 stem and pixel-shuffle head) with a small encoder before trying larger backbones.",
+      "ranks": [1, 2, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/jun-koda-1st-place-solution",
+          "note": "Score table: single-time model at 512 and 1024; larger MaxViT variants listed as not helping"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/dit-2nd-place-solution",
+          "quote": "Pixel-level accuracy is quite important since contrails are only several pixels thick"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/redbull-28th-place-solution",
+          "note": "Image size 256 with resnest200e and efficientnet-b7 encoders"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/18th-place-solution",
+          "note": "Lists larger image sizes (768, 1024) under things that did not work"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["input resolution", "upsampling", "upscale", "pixel shuffle", "stride 1 stem", "thin objects", "small objects", "resolution vs model size", "1024"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/i3",
+      "title": "Temporal frames paid off only when mixed inside the network at coarse feature scales, not as stacked input or early 3D convolution",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 tiled four frames into one 1024 image and passed only the labeled frame's feature quarter to the decoder; rank 2 mixed five frames with an LSTM at the res/16 and res/32 feature maps; rank 3 put Conv3d blocks in the middle of the U-Net skip connections; rank 5 shared one encoder across frames and fused with Conv3D at each level.",
+      "field_did": "Rank 18 tried multi-time-point input and lists it as not working; rank 9 dropped 2.5D early; rank 8 used the other frames only as pseudo-label training samples; rank 28 describes no temporal input. Rank 25 did use a temporal modulator, but only its last-layer version helped. Rank 1's own 3D ResNet and ConvLSTM attempts and rank 2's early mixing and VideoSwin attempts also failed, which shows the naive forms did not work for anyone.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Annotators were told a contrail must be visible in at least two frames, so the neighbouring frames carry label-relevant evidence. Clouds move 10 to 30 pixels between frames, so pixel-aligned early fusion sees unrelated content, while fusion at coarse feature scales or with attention across tiled panels tolerates the displacement.",
+      "impact": "Rank 3: about +0.02 validation for Conv3d in skip connections (about +0.01 when placed after the U-Net). Rank 2: about +0.01 for multi-frame models. Rank 1: private 0.716 (single frame) to 0.722 (4-panel).",
+      "transfer": "When sequence frames are misaligned by more than the object width, fuse them at low-resolution feature maps or let self-attention see them side by side; if channel-stacked input shows no gain, change where the fusion happens before concluding the extra frames are useless.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/preferred-contrail-3rd-place-solution-2-5d-u-net",
+          "quote": "With this, we got a big gain (around +0.02 in validation)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/dit-2nd-place-solution",
+          "quote": "Therefore, mixing at the intermediate feature map scales, such as res/32 and res/16, is most promising"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/jun-koda-1st-place-solution",
+          "quote": "pack four 512×512 image at t=1,2,3,4 into one 1024×1024 image"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/fight-for-gold-5th-place-solution-best-single-mode",
+          "quote": "Combine the encoder outputs by Conv3D at each level."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/18th-place-solution",
+          "note": "'Multi-time-point input' listed under things that did not work"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["2.5d", "temporal fusion", "multi-frame", "conv3d skip connection", "lstm feature mixing", "panel tiling", "late fusion", "video segmentation", "satellite sequence"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/i4",
+      "title": "Training on the individual annotators' masks as soft or multi-level targets instead of the majority-vote mask the metric uses",
+      "category": "target_engineering",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 1, 2 and 8 trained with BCE on the mean of the individual annotator masks; rank 9 trained on all individual masks; rank 5 added a 5-class annotator-agreement target at 25% weight.",
+      "field_did": "The baseline setup trained on the aggregated human_pixel_masks (the hard >50% vote), often with Dice loss, as rank 18 did. This idea was not exclusive to gold: silver teams at ranks 25 and 28 also used soft or multi-threshold labels, so it separates the medal zone from the public baseline more than gold from silver.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Most errors are pixels near the decision boundary where annotators disagree. The hard mask throws away how many annotators marked a pixel; the soft target gives the model a calibrated boundary and acts as label smoothing on exactly the ambiguous pixels.",
+      "impact": "Rank 25's ablation (one backbone, 4 seeds): private 0.68259 to 0.68956, CV 0.6708 to 0.6766. A rank 26 search summary recalls about +0.02 to +0.03.",
+      "transfer": "When the released data includes per-annotator labels and the metric uses their majority vote, train on the mean (or on several agreement thresholds) and threshold at inference, and check for it in the data folder on day one.",
+      "ranks": [1, 2, 5, 8, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/bilzard-25th-place-solution-for-the-google-researc",
+          "note": "Appendix ablation table: baseline, +MC (misalignment correction), +MC +SL (soft labels)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/tascj-9th-place-solution",
+          "quote": "train with all individual annotations is helpful."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/c-number-ts-okumura-8th-place-solution-oneformer-w",
+          "quote": "Using soft labels (the average of all annotator labels) during training."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/redbull-28th-place-solution",
+          "quote": "I created labels for the regions that over 0, 1/4, 1/2, and 3/4 labelers considered contrail."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["soft labels", "annotator disagreement", "individual masks", "label smoothing", "majority vote", "multi-rater", "inter-annotator"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/i5",
+      "title": "Top teams judged pseudo-labeling by its effect on the fold-averaged ensemble, where most of its single-model gain disappeared",
+      "category": "pseudo_labeling",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 saw a large single-model gain from pseudo labels but an unimpressive one after the 5-fold mean, and dropped them to spend the time on resolution and the 4-panel model. Rank 2 measured that pseudo labels improved each fold but reduced diversity so the average was unchanged, and kept them only as pretraining where the private gain held. Rank 3 also confined them to pretraining.",
+      "field_did": "Rank 28 built its pipeline on pseudo-label training that took about 24 hours per 50-epoch run at 256 input with no TTA; rank 8 reports pseudo-label gains per single model (B7 0.671 to 0.685, OneFormer only 0.693 to 0.695); ranks 18 and 25 tried pseudo labels and saw no effect. That the lower teams evaluated per single model rather than per ensemble is the surveyor's reading; no write-up states it.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "Pseudo labels distill an ensemble into each member, so each member improves while the members become more alike. When the final submission is already an average over folds or seeds, the distillation gain and the ensembling gain are largely the same gain counted once.",
+      "impact": "Rank 8: EfficientNet-B7 holdout 0.671 to 0.685 but OneFormer 0.693 to 0.695. Ranks 1 and 2 give no number for the vanished ensemble-level gain.",
+      "transfer": "Before paying for pseudo-label rounds, compare ensemble against ensemble (same number of folds with and without pseudo labels); if only single-model scores move, use the pseudo labels for pretraining or skip them.",
+      "ranks": [1, 2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/jun-koda-1st-place-solution",
+          "note": "Pseudo-labeling listed as tried early and not used: large single-model boost, unimpressive after the 5-fold mean"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/dit-2nd-place-solution",
+          "quote": "The use of PL has drastically improved the performance of individual models (folds)",
+          "note": "Followed by the statement that reduced diversity left the averaged prediction about the same"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/preferred-contrail-3rd-place-solution-2-5d-u-net",
+          "quote": "we used pseudo labels for pretraining and the original training data for finetuning."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/redbull-28th-place-solution",
+          "quote": "Training time when using pseudo labeling was about 24h(50epochs)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/c-number-ts-okumura-8th-place-solution-oneformer-w",
+          "note": "Single-model pseudo-label gains for EfficientNet-B7 and OneFormer"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo labels", "self-training", "ensemble diversity", "distillation", "evaluate at ensemble level", "unlabeled frames", "diminishing returns"]
+    },
+    {
+      "id": "google-research-identify-contrails-reduce-global-warming/i6",
+      "title": "Podium teams validated on the host's validation set and made the Dice threshold robust rather than trusting K-fold on overlapping train tiles",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 judged that K-fold on the train set overestimates CV because tiles overlap spatially, so it trained 5 to 6 seeds on all train data and scored on the provided validation set, and added a dice-based Lovasz term that widens the Dice maximum over thresholds. Rank 3 dropped 5-fold CV after it diverged, used one validation split that tracked the public leaderboard, and set the threshold as a percentile of predicted pixels. Rank 1 is the exception: a 10-fold split with thresholds tuned on out-of-fold data.",
+      "field_did": "Rank 2 describes standard K-fold on the train set as the default it rejected. Among lower write-ups, rank 25 calls its own train/validation setup 'very naive', could not make a geographic fold split work, and used no fold averaging. How the bulk of the field set thresholds is not documented in the write-ups read.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "The metric is one global Dice over all pixels with about 0.18% positives, so a small threshold shift moves the score as much as a model change. A loss or rule that flattens the score around the chosen threshold protects the private score, and a validation set without spatial overlap gives a threshold estimate that transfers.",
+      "impact": null,
+      "transfer": "When the metric is a global, threshold-dependent score on a rare class, plot the metric against the threshold for every candidate model, prefer losses or percentile rules that give a flat optimum, and validate on data that shares no scene with the training tiles.",
+      "ranks": [2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/dit-2nd-place-solution",
+          "quote": "This property is vital to avoid shakeup at the private leaderboard",
+          "note": "On the modified Lovasz loss; the same write-up explains the choice of validation set over K-fold"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/preferred-contrail-3rd-place-solution-2-5d-u-net",
+          "note": "Validation section (5-fold CV abandoned) and percentile-based threshold section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/writeups/bilzard-25th-place-solution-for-the-google-researc",
+          "note": "Author's remarks on the naive CV strategy and the unused geographic fold split"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["threshold", "global dice", "lovasz", "percentile threshold", "spatial overlap", "group k-fold", "holdout validation", "shake-up", "rare positive class"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 10,
+    "limitations": "All contrast write-ups read are from the silver zone (ranks 18, 25, 28); no bronze or non-medal write-up was found, so 'the field' below silver rests on public-notebook search summaries. The leaderboard proxy omitted rows 2, 4, 9 and 30 and everything past rank 49, so rank 2's score comes from its write-up, rank 9 has no score, and the bronze cutoff and exact team count (954, from a third-party search summary) are not confirmed. The rank 4, 6, 7 and 11 write-ups were not read. The rank 2 ablation table is an image and its numbers were not extracted. Quotes were extracted by a small model and are close to verbatim but not re-checked character by character."
+  }
+}

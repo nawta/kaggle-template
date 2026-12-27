@@ -1,0 +1,66 @@
+{
+  "id": "mirror-the-test-split-in-validation",
+  "title": "Build the validation split the way the host split train from test",
+  "statement": "When the test set differs from train by time, by group (user, patient, donor, site) or by unseen entities, top teams split their local data the same way and take every modeling decision there. They keep random K-fold only after a check shows that the grouping variable has no effect.",
+  "applies_when": "The data page, the host's posts or EDA show a time gap between train and test, test entities that never appear in train, or a statement that test holds unseen conditions. Also when random K-fold scores sit well above the leaderboard. The records disagree on one point: when the mirrored split would throw away the data closest to the test set, teams used it for decisions and trained the final models with plain K-fold or on all data (MSCI ranks 2 and 7).",
+  "how_to_apply": [
+    "Write down how the test set was made: a later period, new users or donors or sites, new combinations of known parts. Read the host's text for this first; hosts often say it outright.",
+    "Pick the matching splitter: a time-based holdout or TimeSeriesSplit for a later-period test, GroupKFold for unseen groups, both at once when the test is a new period and a new group.",
+    "Test each suspected effect on its own. If random K-fold already tracks a public leaderboard made of an unseen group, that group has little effect and grouping by it costs data for nothing; then test the next variable (for example day) with GroupKFold on it.",
+    "Keep every fitted step inside the fold: target encoding, feature selection and pseudo-labels. With K folds, compute K sets of pseudo-labels so that no validation row is scored by a model that saw its label.",
+    "Use the mirrored split to accept or reject ideas. For the final models, retrain on all data or with plain K-fold if the mirrored split cannot use the most recent or most test-like rows."
+  ],
+  "anti_pattern": "Running the default random or stratified K-fold because the template has it, reading the optimistic score as progress, and meeting the gap on the private leaderboard. A second form: the host states that test contains combinations absent from train, and the team still picks the formulation that scores best on a public set without them. yu4u reports this from Bengali.AI, where solving the task as combination classes gave a better leaderboard score and then a large fall on private.",
+  "domains": [],
+  "categories": [
+    "validation_strategy",
+    "data_understanding"
+  ],
+  "supporting_insights": [
+    "optiver-trading-at-the-close/i4",
+    "google-research-identify-contrails-reduce-global-warming/i6",
+    "learning-agency-lab-automated-essay-scoring-2/i2"
+  ],
+  "evidence": [
+    {
+      "url": "https://github.com/julianyulu/Machine-Learning-Notes",
+      "note": "Notes on the Coursera course 'How to Win a Data Science Competition'. The split 'should always try to mimic train-test split by the data provider'; three split types are listed: random row-wise (assumes independent rows), time-wise (moving window), and by ID. Causes named for a leaderboard score that does not track validation include an 'incorrect train/test split' and train and test drawn from different distributions."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data",
+      "note": "NVIDIA 'Kaggle Grandmasters Playbook' (Titericz, Onodera, Viel, Deotte): 'If you can't trust your validation score, you're flying blind.' Pro tip: 'Match your CV strategy to how the test data is structured', with TimeSeriesSplit for time-dependent data and GroupKFold for grouped data such as users or patients. In the pseudo-labeling section: with k folds, compute k sets of pseudo-labels so validation data never sees labels from models trained on itself."
+    },
+    {
+      "url": "https://threecourse.hatenablog.com/entry/2019/09/28/225720",
+      "note": "Author's own summary of 'Kaggleで勝つデータ分析の技術' (chapter 5, validation): the second half is about attitude, naming 'what the validation is for' and '学習データとテストデータの分割をまねる' (imitate the split between train and test) as the points to hold on to."
+    },
+    {
+      "url": "https://www.slideshare.net/OwenZhang2/tips-for-data-science-competitions",
+      "note": "Owen Zhang's slides: good validation matters more than a good model; make the validation set as realistic as possible, which usually means out-of-time validation. Random in-time splits are acceptable for tuning. The more a model is tweaked, the larger the gap between validation and real performance."
+    },
+    {
+      "url": "https://qiita.com/Ak_ki/items/12f1679e778dafc3a898",
+      "note": "Review of Open Problems - Multimodal Single-Cell Integration. Train: days 2-4, donors 1-3. Public test: days 2-4, donor 4 (unseen donor). Private test: day 7, donors 1-4 (unseen day). Rank 7 imitated the private structure in CV (a future day as validation, one donor unseen) to compare by-donor, by-day and K-fold models, then trained the final models with K-fold because the mirrored folds could not use day 3 and day 4. Rank 2 (Senkin) started with random K-fold, saw that CV on donors 1-3 tracked the public board on donor 4, concluded there was no donor effect, and then tested the day effect with GroupKFold by day."
+    },
+    {
+      "url": "https://yu4u.hatenadiary.org/entry/2023/01/15/185119",
+      "note": "Grandmaster retrospective. Bengali.AI: the combination-class formulation had the better leaderboard score, although the host had stated that test contains combinations absent from train; the author was optimistic about the split and shook down heavily, while top teams handled unseen combinations with metric learning."
+    },
+    {
+      "url": "https://datasciblog.github.io/2018/05/07/profiling-top-kagglers-bestfitting-currently-1-in-the-world/",
+      "note": "Kaggle interview with bestfitting (rank 1 at the time): 'A good CV is half of success.' 'I won't go to the next step if I can't find a good way to evaluate my model.' He checks that the validation set resembles train and test and, in some time-series competitions, holds out a time window."
+    }
+  ],
+  "tags": [
+    "cv design",
+    "groupkfold",
+    "timeseriessplit",
+    "out-of-time validation",
+    "unseen groups",
+    "mimic train test split",
+    "分割をまねる",
+    "バリデーション設計",
+    "leaky folds",
+    "nested pseudo labels"
+  ]
+}

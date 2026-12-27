@@ -1,0 +1,40 @@
+{
+  "id": "stack-deep-only-with-ample-same-distribution-data",
+  "title": "Stack in several levels only when train and test share a distribution and data is plentiful",
+  "statement": "When train and test come from the same distribution and there are many rows, top teams stack in two to four levels with simple, regularized meta-models. When the test set is shifted in time or group, or the test-like data is small, they fall back to a weighted or plain average, because stacking fits the training distribution too closely.",
+  "applies_when": "Check three things before adding a stack level: (1) is the split random, as in Playground and other synthetic-data competitions, or is the test later in time or from other groups; (2) how many rows resemble the test set; (3) does the CV gain of the stack show up on the leaderboard. Records disagree by condition: three- and four-level stacks won Playground competitions with random splits, while in Home Credit deeper stacking overfit for rank 2 and was worse than the best single model for rank 5 (home-credit-default-risk/i6), and in Automated Essay Scoring 2.0 the top teams submitted simple averages (learning-agency-lab-automated-essay-scoring-2/i5).",
+  "how_to_apply": [
+    "Produce level-1 predictions out-of-fold on one fixed split. For time-ordered data keep the temporal order in the split. Do not use a random split there.",
+    "Use shallow meta-models at level 2 and above: Ridge or L2-penalized logistic regression, GBDT with depth 2 to 3, or a one-hidden-layer NN. Try GBDT and NN meta-models together, then average them at the last level.",
+    "Feed the meta-model the level-1 predictions, optionally with a few original features. Try residual stacking as an alternative: train the next model on the target minus the previous model's OOF prediction.",
+    "Accept a level only if it improves CV and the leaderboard does not contradict it. If CV rises and the leaderboard does not, drop back to a weighted average.",
+    "Under train-test shift, fit blend weights on the training rows that look most like the test set (chosen by adversarial validation), or use equal weights."
+  ],
+  "anti_pattern": "Adding stack levels because they raise CV in a competition with a temporal or group split, or fitting meta-model weights and thresholds on a few thousand test-like rows. The stack learns the training distribution and the gain disappears on private.",
+  "domains": [],
+  "categories": ["ensembling_stacking", "validation_strategy", "submission_selection_risk"],
+  "supporting_insights": ["home-credit-default-risk/i6", "learning-agency-lab-automated-essay-scoring-2/i5"],
+  "evidence": [
+    {
+      "url": "https://github.com/GENZITSU/UsefulMaterials/issues/23",
+      "note": "Reading notes on 'Kaggleで勝つデータ分析の技術' (ensemble chapter): stacking is '学習データとテストデータが同じ分布でデータ量が多い場合に有効' and '学習データに適合しすぎる傾向がある'. Weights for a weighted average are optimized on out-of-fold data. Diversity comes from mixing GBDTs of different depth, random forests, NNs with different numbers of layers and linear models, and from varying hyperparameters, features and seeds."
+    },
+    {
+      "url": "https://maku.blog/p/a7p6b2s/",
+      "note": "Reading notes on the same book. Case of a consumer-loan default competition where train and test were split by time and project: 'スタッキングすると過学習になった'. The team sampled training rows close to the test set with adversarial validation and optimized the ensemble weights on that sample, repeating until the average weights converged. In a 9-class product classification case, combining GBDT and NN at the second stacking layer mattered, and kNN outputs were useful stacking features."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data/",
+      "note": "Technique 5 (stacking): Podcast Listening Time, 1st place with a three-level stack of linear, GBDT, neural net and AutoML models. April 2025 Playground figure: level 1 Lasso, SVR, kNN, random forest, MLP, TabPFN, XGBoost, LightGBM; level 2 XGBoost and MLP; level 3 weighted average. Two methods: residuals (stage 2 models the errors of stage 1) and OOF features."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/playground-series-s6e3/writeups/1st-place-gpt5-4-gemini3-1-claudeopus4-6-kgm",
+      "note": "1st place, Playground S6E3: 'Our final solution is a 4 level stack', levels 2 and 3 use 5x5 nested OOF from the previous level, the last level is L2-penalized logistic regression. All target encoding 'uses a nested inner 5-fold loop within each outer CV fold to prevent label leakage'."
+    },
+    {
+      "url": "https://github.com/MachineLearningJournalClub/HowToTackleAMLCompetition",
+      "note": "Notes on the Coursera course 'How to Win a Data Science Competition': 'Meta models can be shallow': 'GBMs with small depth (2-3)', 'Linear models with high regularization', 'Shallow NNs (1 hidden layer)'; 'Stacking with linear regression is sometimes the most effective way of stacking'; 'For 7.5 models in previous layer add 1 meta model in next layer.'"
+    }
+  ],
+  "tags": ["stacking", "stacked generalization", "meta model", "multi-level stack", "stacknet", "residual stacking", "adversarial validation", "weighted average", "distribution shift", "スタッキング", "過学習", "加重平均"]
+}

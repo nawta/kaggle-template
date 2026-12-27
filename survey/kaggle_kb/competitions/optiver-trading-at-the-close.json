@@ -1,0 +1,581 @@
+{
+  "schema_version": 1,
+  "slug": "optiver-trading-at-the-close",
+  "title": "Optiver - Trading at the Close",
+  "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close",
+  "year": 2024,
+  "kind": "featured",
+  "domains": ["finance", "time_series", "tabular"],
+  "task_types": ["regression", "forecasting"],
+  "traits": [
+    "live_forecasting",
+    "temporal_split",
+    "train_test_shift",
+    "high_shakeup",
+    "code_competition",
+    "inference_time_limit",
+    "group_structure"
+  ],
+  "metric": "Mean Absolute Error (MAE)",
+  "n_teams": 4436,
+  "summary": "Predict the short-horizon move of each of about 200 Nasdaq stocks relative to a synthetic index during the closing auction, from order book and auction data, at 55 time steps per day over about 480 training days. Submissions were notebooks served by a time-series API under run-time and memory limits, and after the deadline the frozen notebooks were scored on live market data that arrived over the following months, with earlier targets revealed day by day. The signal is weak and market conditions drift, so a model frozen at the deadline ages.",
+  "baseline": "Public notebooks trained LightGBM, often with CatBoost or XGBoost, on a shared pool of order-book imbalance features (imb1, imb2, pairwise imbalances), lags and rolling statistics, with K-fold CV over date_id and a 'zero-sum' adjustment of the predictions, and kept the model fixed after the deadline. Write-ups that stayed close to this recipe without retraining report a bronze finish (rank 275) or a silver-to-bronze position (two write-ups whose final rank is not established). Features measuring a stock's deviation from the cross-sectional mean or median appear at every level read, so they did not separate the top.",
+  "what_separated_top": "Every gold write-up read retrained or incrementally updated its models inside the inference notebook as new targets were revealed, and had tested that schedule on a late time-based holdout; the lower write-ups either never retrained or tried it and judged it unstable. The top 8 teams read also added sequence and cross-sectional neural networks to the tree models, and replaced the public 'zero-sum' adjustment with subtraction of the index-weighted mean that the target definition implies.",
+  "leaderboard_note": "Rank 1 scored 5.4030 (write-up), rank 2 5.4041, rank 18 (last gold) 5.4476, rank 19 (first silver) 5.4481, rank 49 5.4618; the bronze cutoff was not read. The final leaderboard lists 3,225 scored teams, while a search summary of a participant's article cites 4,436 teams, which also matches gold reaching rank 18; n_teams uses 4,436. Movement from the public leaderboard was large: rank 34 came from public 1000+, a rank 14 member says their code would have ranked 1200+ on the initial leaderboard, and one team climbed from about public 1500 to 210 before its submission failed.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The reader proxy returned ranks 2 to 49 without rows 1, 9, 14 and 15."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Discussion listing, fetched with ?sort=votes and ?sort=undefined to find write-up threads."
+    },
+    {
+      "url": "https://speakerdeck.com/richwomanbtc/optiver-trading-at-the-close-shang-wei-jie-fa-matome",
+      "kind": "slides",
+      "access": "fetched",
+      "note": "Japanese summary of ranks 1, 6, 7 and 9 by a participant, with his own re-implementation scores."
+    },
+    {
+      "url": "https://towardsdatascience.com/1-year-of-continuous-kaggling-what-did-it-taught-me-d267c222cfa3/",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Rank 14 team member; source of the 4,436 team count."
+    },
+    {
+      "url": "https://zhuanlan.zhihu.com/p/689096751",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Study note on the rank 14 solution."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "optiver-trading-at-the-close/r1",
+      "rank": 1,
+      "team": "hyd",
+      "medal": "gold",
+      "score": "5.4030",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/hyd-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A weighted blend of CatBoost (0.5), a 4-layer GRU over the 55 time steps of a day (0.3) and a 4-layer transformer over the 200 stocks of a time step (0.2), all on the same 300 features chosen by CatBoost importance. The models were retrained every 12 days during the live period, and predictions were shifted by the index-weighted mean. Validation was a single holdout of the last 81 days.",
+      "key_points": [
+        "Online learning: ensemble test MAE 5.4438 with none, 5.4157 with one retrain, 5.4030 with the full schedule; CatBoost retrained from scratch, the networks fine-tuned",
+        "Neural networks added to trees: CatBoost alone 5.4165, GRU plus transformer 5.4109, all three 5.4030",
+        "Post-processing subtracts the stock-weighted mean of the predictions rather than the simple mean; validation 5.8142 to 5.8117",
+        "Holdout of the last 81 days after 400 training days; the author says CV tracked the leaderboard well and worked on CV",
+        "Online-learning settings were chosen on the offline holdout",
+        "Engineering for the limits: one data file per day loaded day by day, and retraining is skipped when inference time passes a threshold; the best submission still ran long and completed 4 of 5 planned updates",
+        "Transformer output is demeaned across stocks; the GRU is unidirectional to avoid label leakage"
+      ],
+      "what_didnt_work": [
+        "Adding 1D CNN or MLP models to the ensemble",
+        "Multi-day input for the GRU",
+        "A larger, DeBERTa-style transformer",
+        "Predicting the target bucket mean with GBDT",
+        "Stacking, judged slow and of little help"
+      ],
+      "stack": ["catboost", "gru", "transformer", "online-learning", "feature-importance-selection", "weighted-mean-postprocessing", "holdout-validation"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/r5",
+      "rank": 5,
+      "team": "Yusef + Ivan + Adam('s GPU)",
+      "medal": "gold",
+      "score": "5.4270",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/485985",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Comment by team member Yusef A under the rank 14 write-up; no separate rank 5 write-up was found."
+        }
+      ],
+      "summary": "CatBoost and LightGBM retrained every day during the live period with LightGBM's refit and a decay rate, on the previous day's data plus the same weekday of the prior week. Predictions were shifted by the index-weighted average. Known only from the team member's comments, so the feature set is not described.",
+      "key_points": [
+        "Daily retraining on the previous day's data and the same weekday from the prior week",
+        "LightGBM .refit() worked better than continuing training with init_model",
+        "Decay rates were validated offline on days 440 to 480; the two submissions with different decay rates scored 5.4344 (decay 0.993) and 5.4270",
+        "Subtracting the weighted average of the predictions moved an early test from 5.3329 to 5.3297",
+        "Framed the target as relative performance against the index"
+      ],
+      "what_didnt_work": ["booster.train(init_model) for the update step"],
+      "stack": ["catboost", "lightgbm", "lightgbm-refit", "online-learning", "weighted-mean-postprocessing"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/r6",
+      "rank": 6,
+      "team": "Daniel FG",
+      "medal": "gold",
+      "score": "5.4285",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486040",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A neural-network-only solution with no tree models: three sequence-to-sequence transformers and one GRU with stock-wise attention, each predicting a (stocks, 55) grid for the day from 35 or 36 mostly public features. The models were updated every day on the newly revealed data, and all but one were trained with outputs constrained to sum to zero.",
+      "key_points": [
+        "Daily online incremental updates using only the newly revealed data",
+        "Stock-wise attention so each stock's prediction sees the cross-section",
+        "Only 35 to 36 features, the same set as most public notebooks plus binary flags on seconds_in_bucket",
+        "Sum-to-zero output constraint in training for all but one model",
+        "Time split of 359 training days and 121 validation days, with an exponential moving average to steady the noisy metric, and online learning checked on the latest 20 days",
+        "Simple average of 3 transformers and 1 GRU"
+      ],
+      "what_didnt_work": ["An encoder in the GRU model added little and made overfitting hard to control"],
+      "stack": ["transformer", "gru", "seq2seq", "stock-wise-attention", "online-learning", "zero-sum-constraint"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/r7",
+      "rank": 7,
+      "team": "NimaShahbazi",
+      "medal": "gold",
+      "score": "5.4300",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486169",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page text does not state the rank; rank 7 comes from the leaderboard and the slide deck."
+        },
+        {
+          "url": "https://github.com/nimashahbazi/optiver-trading-close",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "LightGBM combined with an LSTM and a ConvNet that use almost no feature engineering. The LightGBM features add, for each raw feature, its deviation from the median of all stocks at the same date and time step. Online learning was used for both the networks and LightGBM, and validation was a plain time split.",
+      "key_points": [
+        "Deviation-from-median features per date_id and seconds_in_bucket and online learning 'reduce the error by a big margin'",
+        "Networks on raw inputs: Conv1D blocks, lagged difference layers and an embedding of seconds_in_bucket, trained on MAE",
+        "Models combined to reduce the variance of the final prediction",
+        "No post-processing, according to the slide deck"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "lstm", "cnn", "online-learning", "median-deviation-features"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/r9",
+      "rank": 9,
+      "team": "ADAM. (hookman)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/adam-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/486868, which resolves to this write-up."
+        },
+        {
+          "url": "https://github.com/ChunhanLi/9th-kaggle-optiver-trading-close",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "XGBoost only, three seeds on 157 features, with no neural network. Feature groups were added one at a time and kept only when local CV improved, the latest 45 days were weighted 1.5, the model was retrained twice during the live period, and predictions were shifted by the index-weighted mean.",
+      "key_points": [
+        "Feature groups of 10 to 30 accepted only on local CV gain, then trimmed to the 5 to 10 best, because of the time and memory limits",
+        "Post-processing: subtract the weight-averaged prediction per date_id and seconds_in_bucket, since the weighted sum of targets is zero by definition",
+        "Sample weight 1.5 on the latest 45 days, about 0.001 better local CV",
+        "Retrained only twice: at the start of the private period and 30 days later",
+        "Local CV on days after 390 tracked the public leaderboard; 45, 60 and 90-day splits agreed",
+        "Polars, float32 and memory reduction to fit the limits"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "feature-selection", "sample-weighting", "online-learning", "weighted-mean-postprocessing", "polars"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/r14",
+      "rank": 14,
+      "team": "Cody_Null, Ravi Ramakrishnan, Geremie Yeo, mcpenguin",
+      "medal": "gold",
+      "score": "5.4458",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/485985",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "CatBoost and LightGBM on 170 features with parameters from Optuna, refitted as often as the run-time allowed, with zero-sum post-processing. Validation used days 436 to 480, sized to match the roughly 45-day public leaderboard, and replayed the API group by group.",
+      "key_points": [
+        "As much refitting during the live period as the time limit allowed",
+        "Validation window of days 436 to 480 chosen to match the public leaderboard length, with online evaluation run per time step as the API does",
+        "Zero-sum post-processing: 5.4475 to 5.4458 on one feature set and 5.4457 to 5.4440 on the other",
+        "A member reports in the rank 1 thread that the index-weighted version would have given 5.4405 instead of 5.4457",
+        "A member says the same code would have ranked 1200+ on the initial public leaderboard"
+      ],
+      "what_didnt_work": [
+        "XGBoost, dropped for poor CV",
+        "Zero-mean post-processing, worse than zero-sum in CV and on public",
+        "EWM and Bollinger band features improved CV and the public leaderboard and worsened private"
+      ],
+      "stack": ["catboost", "lightgbm", "optuna", "lightgbm-refit", "online-learning", "zero-sum-postprocessing"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/r15",
+      "rank": 15,
+      "team": "O Yuksel",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/o-yuksel-15th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/osyuksel/kaggle-optiver-2024",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Eight gradient-boosted models: three offline LightGBM, four XGBoost and one LightGBM retrained every 5 days on a 60-day window. Features include revealed targets, sector IDs and embeddings from de-anonymized stocks, and performance against the mean and the sector. Post-processing subtracts the index-weighted mean.",
+      "key_points": [
+        "The author's largest public gains came from online learning, post-processing and hyperparameter tuning",
+        "One online LightGBM, retrained every 5 days on the latest 60 days, next to seven offline models",
+        "Replaced 'zero-sum' with subtraction of the index-weighted mean",
+        "N-fold CV by date_id with 5-day gaps between folds",
+        "Dropped stock_id and used sector and history embeddings instead, to be robust to delisting and other drastic changes"
+      ],
+      "what_didnt_work": [
+        "Most rolling features, including rolling cross-correlation and rolling z-score, lowered the leaderboard score",
+        "Clustering stocks by correlated WAP and target",
+        "Stock embeddings from neural networks"
+      ],
+      "stack": ["lightgbm", "xgboost", "optuna", "online-learning", "sector-features", "weighted-mean-postprocessing"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/r34",
+      "rank": 34,
+      "team": "leo",
+      "medal": "silver",
+      "score": "5.4581",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486228",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "One LightGBM with one seed, retrained on the latest 20 days whenever a new day of labels arrived, with separate hyperparameters for the base and the incremental model. The author rose from public rank 1000+ to 34th and did not build the neural network ensemble he had planned.",
+      "key_points": [
+        "The author attributes the main gain to incremental training: retraining on the last 20 days with its own hyperparameters",
+        "Validation by (train, gap, validation) splits of (220, 20, 120), (280, 20, 120) and (340, 20, 120) days, which he found consistent with the leaderboard",
+        "Avoided aggregated features at the time-id level because of drift risk; selected features by permutation importance",
+        "Rounded API floats to 6 decimals to match the training data",
+        "No ensemble and no post-processing"
+      ],
+      "what_didnt_work": [
+        "Starting hyperparameter tuning and incremental learning too early slowed iteration",
+        "The planned neural network ensemble was never built"
+      ],
+      "stack": ["lightgbm", "online-learning", "permutation-importance", "time-split-validation"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/r275",
+      "rank": 275,
+      "team": "Ivan Aleksandrov, Pedro Salamandra",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/ivan-aleksandrov-275-place-solution-for-the-optive",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A blend of LightGBM, CatBoost and an LSTM whose most important feature was each stock's WAP deviation, in basis points, from the mean WAP of all stocks at the same time step. The models were not retrained during the live period, and the team slid from the silver zone at its start to bronze.",
+      "key_points": [
+        "No retraining during the online period, named by the authors as their main mistake",
+        "Most important feature: delta = (wap - index) / index * 10^4, with index the mean WAP per date_id and seconds_in_bucket",
+        "Blend of LightGBM, CatBoost and LSTM"
+      ],
+      "what_didnt_work": ["Freezing the models at the deadline: silver zone at the start of the live period, bronze at the end"],
+      "stack": ["lightgbm", "catboost", "lstm", "index-deviation-feature"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/u1",
+      "rank": null,
+      "team": "unknown (author of 'Ideas and Features for Potential Silver Medal Success')",
+      "medal": "unknown",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/480062",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Posted during the live period; the author name was not in the page text."
+        }
+      ],
+      "summary": "CatBoost and LightGBM with many seeds on rank-transformed factors plus the lag and imbalance features of public notebooks, with no online training. The submission climbed from about public 1500 to 460, 250 and 210 over three private updates and then failed on the fourth.",
+      "key_points": [
+        "Rank-transformed features for tree models, combined with public lag and imbalance features",
+        "No online training",
+        "Public about 1500, then private updates at 460, 250 and 210, then a failed run",
+        "The author suspects memory or time limits and regrets not selecting a lighter submission with fewer features"
+      ],
+      "what_didnt_work": ["The heavy submission failed mid-way through the live period; the cause, memory or timeout, was not confirmed"],
+      "stack": ["catboost", "lightgbm", "rank-features", "seed-averaging"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/u2",
+      "rank": null,
+      "team": "unknown (rank 65 at the fourth leaderboard update)",
+      "medal": "unknown",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/481600",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Written during the live period at interim rank 65, in the silver zone; the final rank was not established."
+        }
+      ],
+      "summary": "LightGBM only, on 230 features: one large model trained on all data and a five-fold GroupKFold model grouped by date_id. The team simulated online learning on the last three months, found refit and continued training unstable, and shipped without it. It had risen from 120th to 65th when the post was written.",
+      "key_points": [
+        "Rolling stock statistics over 10 and 30-day lags, volume normalization and relative-strength features: about 0.005 on the leaderboard together",
+        "Online learning rejected after a simulation: refit changed the model too much even at a high decay rate, and adding estimators barely changed predictions",
+        "Kept as many features as inference could compute, since dropping low-importance features hurt CV and leaderboard",
+        "Names blending LightGBM with other predictors, neural networks in particular, as what was missed"
+      ],
+      "what_didnt_work": [
+        "Online learning by refit or by adding estimators",
+        "Cluster features from k-nearest neighbors on volume",
+        "Dropping low-importance rolling features"
+      ],
+      "stack": ["lightgbm", "groupkfold", "rolling-features", "relative-strength-features"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "optiver-trading-at-the-close/i1",
+      "title": "Retraining or incrementally updating the models inside the inference notebook as live targets were revealed",
+      "category": "training_recipe",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "All seven gold solutions read updated their models during the live period: rank 1 every 12 days (CatBoost from scratch, networks fine-tuned), ranks 5 and 6 every day, rank 7 for both networks and LightGBM, rank 9 twice, rank 14 as often as the time limit allowed, rank 15 one LightGBM every 5 days on a 60-day window. Rank 34 did it with a single LightGBM on the latest 20 days.",
+      "field_did": "The rank 275 team shipped a frozen LightGBM, CatBoost and LSTM blend and calls the absence of retraining its main mistake. One unranked silver-zone team simulated LightGBM refit and continued training, found the first too aggressive and the second without effect, and shipped a static model. Another unranked write-up states 'no online training'.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test period ran for months after the last training day, and the relation between order-book features and the next move drifts. A frozen model's error grows over the period while a retrained one keeps absorbing the newest days, which the API hands over as revealed targets. The teams that rejected the idea had tested one update mechanism; the teams that used it mostly retrained fully or on a recent window.",
+      "impact": "Rank 1 ensemble private MAE 5.4438 without online learning, 5.4157 with one retrain, 5.4030 with the full schedule. On the final leaderboard 5.4438 falls between ranks 11 and 12 (surveyor's comparison). Rank 275 went from the silver zone to bronze without it.",
+      "transfer": "When a frozen notebook is scored on future data and past targets are revealed through the API, build retraining into the inference loop, validate its schedule on a late holdout, and add a guard that skips an update when time runs short.",
+      "ranks": [1, 5, 6, 7, 9, 14, 15, 34],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/hyd-1st-place-solution",
+          "note": "Table of test MAE without online learning, with one update and with five"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/ivan-aleksandrov-275-place-solution-for-the-optive",
+          "quote": "Our main mistake was the absence of retraining during the online period."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/481600",
+          "quote": "Our team lacked confidence in this solution, and due to its instability,",
+          "note": "Section on why online learning was not used"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486169",
+          "quote": "Deviation features and online learning helped to reduce the error by a big margin."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486228",
+          "quote": "Retraining the model on the last 20 days of data when new labels became available;"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["online learning", "retraining", "incremental training", "refit", "concept drift", "time-series api", "forecasting phase", "model staleness"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/i2",
+      "title": "Subtracting the index-weighted mean of the predictions, as the target definition implies, instead of the public zero-sum adjustment",
+      "category": "postprocessing",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 1, 5, 9 and 15 subtracted the index-weighted mean of the predictions at each time step. The target is a stock's move minus the index move, so the weighted sum of targets is zero; the index weights had been worked out in a public thread. Ranks 1 and 6 also built a zero-sum or demeaned output into their networks.",
+      "field_did": "Public notebooks used a 'zero-sum' adjustment, which rank 15 says he replaced and which rank 14 kept; rank 1 contrasts the weighted mean with the plain average. Rank 7, rank 34, rank 275 and both unranked write-ups describe no post-processing at all.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "The constraint is exact for the true targets, so projecting predictions onto it removes a common error component for free. A plain-average or plain-sum version enforces a constraint the targets do not satisfy exactly, because the index is not equally weighted, and so captures only part of the gain. The write-ups do not define the public zero-sum function; reading it as a plain-sum constraint is the surveyor's.",
+      "impact": "A rank 14 member reports 5.4457 to 5.4405 with the weighted version, against 5.4475 to 5.4458 for zero-sum; 5.4405 falls between ranks 10 and 11 on the final leaderboard (surveyor's comparison). Rank 1 validation 5.8142 to 5.8117; rank 5 early test 5.3329 to 5.3297.",
+      "transfer": "When the target is defined relative to a known weighted aggregate of the same items, derive the linear constraint the true targets satisfy and project predictions onto it with the true weights, not an unweighted approximation.",
+      "ranks": [1, 5, 9, 15],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/hyd-1st-place-solution",
+          "quote": "Subtract weighted-mean is better than average-mean since metric already told.",
+          "note": "Also the comment by Geremie Yeo with 5.4457 to 5.4405"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/adam-9th-place-solution",
+          "quote": "From the definition of target, we can know weighted sum of target for all stocks should be zero."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/o-yuksel-15th-place-solution",
+          "quote": "Replaced \"zero-sum\" with subtraction by index-weighted mean targets."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/485985",
+          "note": "Zero-sum table from the rank 14 team and the rank 5 comment"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["post-processing", "zero-sum", "weighted mean", "index weights", "target definition", "constraint projection", "synthetic index"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/i3",
+      "title": "Adding GRU and transformer models over the day's time steps and the stock cross-section to the tree models",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 blended CatBoost with a GRU over the 55 time steps and a transformer over the 200 stocks, all on the same 300 features. Rank 6 used only networks, with stock-wise attention and a (stocks, 55) output. Rank 7 combined LightGBM with an LSTM and a ConvNet on nearly raw inputs.",
+      "field_did": "Rank 34 ran one LightGBM with one seed and never built the network ensemble he planned. The unranked silver-zone team used LightGBM only and names blending with neural networks as what it missed; the other unranked write-up used CatBoost and LightGBM. Ranks 9, 14 and 15 also reached gold with trees alone, at 5.44 and above, and the rank 275 blend did include an LSTM, so networks were neither necessary for gold nor sufficient for a medal zone.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The networks were not better alone: rank 1's GRU and transformer each trailed CatBoost. They model the whole cross-section or the whole intraday sequence jointly, which row-wise trees cannot, so their errors differ and the blend gains more than another tree model would.",
+      "impact": "Rank 1 private MAE: CatBoost 5.4165, GRU 5.4259, transformer 5.4296, GRU plus transformer 5.4109, all three 5.4030",
+      "transfer": "When rows are a full panel (every entity at every time step), add a sequence model over time and an attention model across entities on the same features, and blend them with the trees even if each is weaker alone.",
+      "ranks": [1, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/hyd-1st-place-solution",
+          "note": "Score table per model and per blend"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486040",
+          "quote": "didn't focus on extensive feature engineering or boosting trees based models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486228",
+          "quote": "My solution has nothing impressive, it's simple one single LightGBM (using just 1 seed)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/481600",
+          "note": "Blending with neural networks listed as missed"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["gru", "transformer", "cross-sectional attention", "panel data", "gbdt plus nn", "model diversity", "sequence model", "stock-wise attention"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/i4",
+      "title": "Developing on a late time-based holdout that replays the API, and ignoring a public rank of 1000+",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 held out the last 81 days, tuned everything including the online-learning settings there, and reports CV tracking the leaderboard. Rank 9 used days after 390, rank 6 the last 121 days with smoothing, rank 14 days 436 to 480 replayed step by step as the API does, rank 5 days 440 to 480 for decay rates, and rank 34 three (train, gap, validation) splits.",
+      "field_did": "The unranked silver-zone team validated with five-fold GroupKFold over date_id, where folds train on days after the validation days, and the slide-deck author found five-fold time-based CV poorly correlated with the leaderboard. One unranked author describes participants 'overfitting' the public leaderboard, and a rank 14 member says their gold code would have sat at 1200+ on it.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The score that counted was on days after all training data, with online updates in the loop, so only a late holdout replayed in order measures it. The public leaderboard rewarded features that did not hold up: rank 14's EWM and Bollinger features improved CV and public and hurt private, and rank 15's rolling features were judged on the public score.",
+      "impact": null,
+      "transfer": "When the final score is on future data, validate on the last contiguous block of days with the inference loop replayed in order, tune the retraining schedule there, and do not use public rank as a signal when many teams sit above you with public-notebook blends.",
+      "ranks": [1, 5, 6, 9, 14, 34],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/hyd-1st-place-solution",
+          "quote": "The CV score aligns with leaderboard score very well"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/adam-9th-place-solution",
+          "quote": "This competition has a really stable correlation between local cv and lb."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486228",
+          "quote": "This CV strategy has been quite consistent with the LB actually.",
+          "note": "Also the rank 14 member's comment about ranking 1200+ on the initial leaderboard"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/481600",
+          "note": "Five-fold GroupKFold by date_id"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/480062",
+          "quote": "before people were overfitting the pb like crazy XD"
+        },
+        {
+          "url": "https://speakerdeck.com/richwomanbtc/optiver-trading-at-the-close-shang-wei-jie-fa-matome",
+          "note": "Takeaway that five-fold time-based CV correlated poorly with the leaderboard"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["time-based split", "holdout", "walk-forward", "trust cv", "public leaderboard overfitting", "shake-up", "api replay", "groupkfold by date"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/i5",
+      "title": "Budgeting features, memory and update time so the notebook survived every rerun of the live period",
+      "category": "efficiency_engineering",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 stored one file per day, loaded data day by day, and skipped a scheduled retrain whenever inference time passed a threshold; even so the best submission completed 4 of 5 updates. Rank 9 cut to 157 features for the limits and used Polars and float32. Rank 14 refitted only as much as the time allowed.",
+      "field_did": "One unranked author submitted a heavy CatBoost and LightGBM stack with many seeds and features, rose from about public 1500 to 210 over three private updates, and then lost the entry when the notebook failed on the fourth; he had not selected a lighter second submission. The unranked silver-zone team kept as many features as inference could compute.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The notebook was rerun as the live data grew, so memory and time use at the end of the period were larger than anything measured before the deadline, and a single failure removed the team from the leaderboard. Online learning adds a second cost on top of feature computation that has to be capped.",
+      "impact": "Unranked team: private rank 460, 250, 210, then a failed run and no final score. Rank 1 estimates about 5.400 instead of 5.4030 had the fifth update fitted in time.",
+      "transfer": "When a submission is rerun on growing future data, measure time and memory at the largest expected data size, make expensive steps skippable under a time guard, and keep one lighter submission as insurance.",
+      "ranks": [1, 9, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/480062",
+          "note": "Leaderboard trajectory table ending in 'failed' and the author's regret about not choosing a lighter submission"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/hyd-1st-place-solution",
+          "note": "Memory handling, time-threshold guard, and the overtime note in the score table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/adam-9th-place-solution",
+          "quote": "Because we have limit on inference time and memory, it's essential to do some feature selection."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["submission failure", "timeout", "memory limit", "time guard", "fallback submission", "notebook rerun", "robust inference"]
+    },
+    {
+      "id": "optiver-trading-at-the-close/i6",
+      "title": "Weighting the most recent days more heavily, through sample weights or short retraining windows",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 9 gave the latest 45 days a sample weight of 1.5. Rank 34 retrained on only the latest 20 days with hyperparameters tuned separately for that step. Rank 15's online model used a 60-day window, and rank 5 updated on the previous day plus the same weekday of the prior week.",
+      "field_did": "The unranked silver-zone team trained one large LightGBM on all days with equal weight and a K-fold model across all dates; the rank 275 and the other unranked write-up describe no recency weighting. This is absence in the write-ups read, not a statement by those teams.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "If the feature-to-target relation drifts, the latest days are the best sample of the test distribution, and equal weighting over 481 days dilutes them. The effect is small per step but stacks with retraining.",
+      "impact": "About 0.001 local CV for rank 9's 1.5 weight; rank 34 names last-20-day retraining as his major improvement without a number",
+      "transfer": "When test data follows training data in time and drift is plausible, test an up-weight on the last weeks and a short-window update model against equal weighting on the late holdout.",
+      "ranks": [5, 9, 15, 34],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/adam-9th-place-solution",
+          "note": "Sample weight 1.5 for the latest 45 days; the CV gain is from the author's comment"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/486228",
+          "quote": "Retraining the model on the last 20 days of data when new labels became available;"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/writeups/o-yuksel-15th-place-solution",
+          "note": "Online LightGBM retrained every 5 days on a 60-day window"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-trading-at-the-close/discussion/485985",
+          "note": "Rank 5 comment on previous-day and same-weekday data"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["recency weighting", "sample weight", "rolling window", "time decay", "drift", "recent data"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-27",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 13,
+    "limitations": "No write-up was found for ranks 2, 3, 4 and 8, and rank 5 is known only from a team member's comments. The leaderboard page came back without rows 1, 9, 14 and 15, so the scores of ranks 9 and 15 are not recorded and the bronze cutoff was not read. Two contrast write-ups were posted during the live period and their final ranks and medals are not established. The team count of 4,436 comes from a search summary and medal-zone arithmetic; the leaderboard lists 3,225 scored teams. The exact target horizon, the dates of the live period and the run-time limit were not read this session and are described only in general terms. Write-ups were read through a summarizing fetch, so quotes are as that tool returned them. Write-ups for ranks 20 and 50 exist and were not read."
+  }
+}

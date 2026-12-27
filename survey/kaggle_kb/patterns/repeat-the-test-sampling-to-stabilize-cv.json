@@ -1,0 +1,58 @@
+{
+  "id": "repeat-the-test-sampling-to-stabilize-cv",
+  "title": "Stabilize a noisy validation score by repeating the test set's sampling and averaging",
+  "statement": "When one validation run moves by more than the gain under test, top teams re-create the test set's sampling many times (random truncation, new seeds, new fold assignments) and judge each change on the average. Before the final choice they also look at how much a candidate varies across simulated public/private splits.",
+  "applies_when": "Small data, a discrete or threshold-based metric such as QWK, a test set built by sampling one item per user, fold scores that differ widely, or a score that changes when only the seed changes. Check by retraining one configuration with several seeds.",
+  "how_to_apply": [
+    "Measure the noise floor first: retrain the same configuration with several seeds and record the spread of the validation score.",
+    "If the test set is a sample of a process you can replay (for example one randomly truncated history per user), draw the validation set the same way many times and average the metric over the draws.",
+    "Average several seeds or repeated K-fold runs before comparing two configurations. Tune on one split and confirm on another, so that a tuned value is not a property of the split.",
+    "Before choosing final submissions, cut the out-of-fold predictions into many random virtual public/private parts and compare the spread of each candidate's rank or score, not only its mean.",
+    "If the spread of single models is large and averaging shrinks it, plan for an ensemble of seeds or models as the final submission instead of one best model."
+  ],
+  "anti_pattern": "Accepting or rejecting each idea from a single 5-fold run whose seed noise exceeds the idea's effect, and then fitting thresholds to a public board of about 1,000 rows.",
+  "domains": [],
+  "categories": [
+    "validation_strategy",
+    "submission_selection_risk"
+  ],
+  "supporting_insights": [
+    "learning-agency-lab-automated-essay-scoring-2/i5",
+    "google-research-identify-contrails-reduce-global-warming/i5"
+  ],
+  "evidence": [
+    {
+      "url": "https://takaishikawa42.hatenablog.com/entry/2020/01/29/090852",
+      "note": "Summary of the top solutions of Data Science Bowl 2019. The public test had only 1,000 session ids and the metric (QWK) was unstable, so CV and public board were hard to stabilize and a large shake-up followed. Common to the top teams: effort on validation and feature selection, and many validation sets made by randomly truncating user histories, with the scores averaged. Rank 1 (private QWK 0.568) validated by treating truncated users as the test set; rank 10 relied on truncated validation, ignored the public board and set thresholds on CV; rank 4 chose its two final submissions for CV and LB stability."
+    },
+    {
+      "url": "https://zenn.dev/chumajin/articles/grandmaster-article1",
+      "note": "CommonLit Evaluate Student Summaries: train had 4 prompts and the test 122, so a heavy shake was expected. He trained 15 models that differed only in seed and plotted their scores on virtual public/private splits: single models varied widely and averaging more seeds made the result stable. The final submission was an ensemble of 7 models, each trained on all data, chosen by hill climbing on 4-fold CV. His conclusion: 'cvだけじゃなくて、robust性も大事' (robustness matters, not only CV)."
+    },
+    {
+      "url": "https://github.com/Taiyou/HowToWinDataScienceCompetition/wiki/Week2",
+      "note": "Notes on the Coursera course, week 2: when validation scores and optimal parameters differ across splits because of too little or too diverse data, do 'extensive validation': average scores over different K-fold splits, or tune on one split and evaluate on another."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/petfinder-pawpularity-score/writeups/chris-deotte-rapids-svr-6th-place-multitask-learni",
+      "note": "Chris Deotte, PetFinder Pawpularity rank 6: if CV changes when the same model is retrained with a different seed and the leaderboard differs a lot from CV, the data is noisy and an ensemble is the safer final choice; if CV is robust and the leaderboard tracks it, a single model can be enough."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data",
+      "note": "NVIDIA playbook, 'extra training' section: in Predicting Optimal Fertilizers an XGBoost ensemble over 100 seeds rises and stabilizes around 0.379 MAP@3, against about 0.376 for the average single-seed model. This gives the size of seed noise relative to typical gains."
+    }
+  ],
+  "tags": [
+    "noisy cv",
+    "seed variance",
+    "repeated k-fold",
+    "truncated validation",
+    "virtual public private split",
+    "qwk",
+    "small test set",
+    "robustness",
+    "bootstrap leaderboard",
+    "シード平均",
+    "安定したCV"
+  ]
+}

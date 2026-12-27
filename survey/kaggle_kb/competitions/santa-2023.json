@@ -1,0 +1,553 @@
+{
+  "schema_version": 1,
+  "slug": "santa-2023",
+  "title": "Santa 2023 - The Polytope Permutation Puzzle",
+  "url": "https://www.kaggle.com/competitions/santa-2023",
+  "year": 2024,
+  "kind": "featured",
+  "domains": ["optimization"],
+  "task_types": ["combinatorial_optimization"],
+  "traits": ["compute_heavy", "multi_stage_pipeline"],
+  "metric": "total number of moves over all 398 puzzles (lower is better)",
+  "n_teams": 1054,
+  "summary": "Solve 398 twisty permutation puzzles of three families (NxNxN cubes up to 33x33x33, 'globes' of latitude rows that rotate and halves that flip, and two-ring 'wreaths') in as few moves as possible, where each single-layer quarter turn counts as one move. All instances are public and there is no hidden test, so the leaderboard is a pure search contest; a handful of huge cubes and globes hold most of the total score.",
+  "baseline": "The sample submission (reversed scramble paths) scored about 1.22 million moves (third-party search summary). Public notebooks shortened existing solutions with generic optimizers (a group-theory substitution notebook, a 'humble hillclimber') and fed cubes to public NxNxN solvers such as dwalton76's; a team that ensembled the best public solutions with its own improvements finished 85th at 683,920 moves, against 53,770 for rank 1.",
+  "what_separated_top": "The top four built their own solvers around short, machine-enumerated move sequences that permute only three pieces (found by exhaustive search up to about 8 moves and extended by conjugation), inserted them at the best position anywhere in a roughly solved move sequence so that moves cancel, and ran this with beam widths and thread counts that needed compiled code and large machines. Silver and lower teams wrapped human-style cube solvers whose move counting did not match the metric, solved orbits one by one and concatenated them, or shortened the sample paths.",
+  "leaderboard_note": "Rank 1 scored 53,770, rank 4 64,423, last gold row seen (rank 11) 91,974, rank 12 95,484, first silver row seen (rank 13) 99,743, rank 49 (silver) 491,136. The bronze cutoff was not read. Public and private leaderboards are the same rows, so there was no shake-up; the host removed some teams for rule violations after the deadline, which shifted some ranks by one.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/santa-2023/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Read through the reader proxy; rows 1, 2, 3, 12, 16 and 25 and everything past rank 49 were missing from the returned text."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/santa-2023/discussion/472925",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Host recap: 1,203 participants on 1,054 teams, 12,069 submissions, leaderboard cleaned of rule violators."
+    },
+    {
+      "url": "https://arxiv.org/pdf/2512.03549",
+      "kind": "paper",
+      "access": "search_summary",
+      "note": "Third-party paper; the search summary gives 53,770 moves for the winner and 1,220,590 for the default solution."
+    },
+    {
+      "url": "https://github.com/itswin/santa-2023",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "A 20th-place repository; the search summary says it stitched existing solvers (SuperCubeSolverV6, dwalton76's NxN solver, small-cube solvers)."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "santa-2023/r1",
+      "rank": 1,
+      "team": "kmcoders (wata, kitamasa)",
+      "medal": "gold",
+      "score": "53770",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/kmcoders-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/wata-orz/santa2023_permutation_puzzle/main/README.md",
+          "kind": "github",
+          "access": "fetched"
+        }
+      ],
+      "summary": "One principle for cubes and globes: enumerate the shortest '3-rot' sequences (8 or more moves that cycle three pieces and leave everything else fixed), fix parity first, bring the puzzle to a roughly solved state with elementary moves and 4-move sequences, then insert 3-rots at the best position anywhere in the move sequence so that moves cancel. Cube clusters are solved jointly with beam search of width about 100,000; globe row pairs are solved separately and merged by dynamic programming. Wreaths got a simple beam search and low priority.",
+      "key_points": [
+        "3-rots enumerated by bidirectional search for each cube cluster type (longest shortest 3-rot found: 14 moves) and reached on the globe by conjugation A.R.-A of one base 3-rot found with BFS",
+        "All 3-rots are even permutations, so parity of every cluster is fixed first: mod-2 linear equations plus simulated annealing on cubes (cost = sequence length + about 1.5 x misaligned pieces)",
+        "Rough alignment with cheap sequences (4-move di.rj.-di.-rj, greedy) until about half the pieces remain, because a 3-rot costs at least 8 moves",
+        "3-rots inserted at arbitrary times in the sequence, not appended; beam search (width about 100,000) for small cubes and one-step lookahead greedy for large ones",
+        "Globe: each row-pair cluster solved independently with beam search (width about 100,000), then clusters merged with dynamic programming that shares flip moves, O(C^2 L^2) for two clusters",
+        "Corners, face centres and edge centres are reduced to 3x3x3 (or 2x2x2) and solved with an existing optimal solver, with results cached between runs",
+        "Example results: 33x33x33 cube (id 281) in 4,719 moves, 9x50 globe (id 396) in 949 moves, 10x10x10 cube in 454 moves"
+      ],
+      "what_didnt_work": [
+        "Simulated annealing on the globe: each move touches too many pieces for local changes, so hill climbing with kicks was used",
+        "No short, high-locality moves were found for the globe, unlike the cube",
+        "Optimal cycle decomposition is not computable for large globe clusters; beam search on misaligned pieces was used instead",
+        "The authors say that with their limited move set they are probably not optimal even on 4x4x4"
+      ],
+      "stack": ["3-rot", "commutator", "conjugate", "bidirectional-search", "beam-search", "simulated-annealing", "dynamic-programming", "insertion", "parity"]
+    },
+    {
+      "id": "santa-2023/r2",
+      "rank": 2,
+      "team": "PreferredSantaClaus",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/preferredsantaclaus-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/hogloid/kaggle_pfsanta_public",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Exhaustive search over sequences up to length 8 produced 'combos' that permute only a few pieces; solutions were then built by inserting single moves or conjugated combos at any position of the current sequence, chosen greedily or with beam search to reduce mismatches. Cubes are split into independent 24- or 48-piece subproblems after parity fixes, and the remaining corners go to external solvers. Small wreaths are solved optimally with bidirectional BFS on 128-bit states.",
+      "key_points": [
+        "Combos from exhaustive search up to length 8, for example f4.-d2.-f0.d2.-f4.-d2.f0.d2 which permutes 3 pieces",
+        "Insertion at any position using conjugates q.f.-q, gradually reducing the number of mismatched pieces",
+        "Parity fixed with row/column rotations and pairs of surface rotations; odd-size centres aligned with BFS",
+        "Corners delegated to external solvers (dwalton76 NxNxN solver, cs0x7f TPR-4x4x4-Solver), even cubes treated as 4x4x4 there",
+        "Globes handled like cubes but without splitting into subproblems; all 3-piece rotations enumerated for instances 391 and 395",
+        "Wreath 100x100 with 8 wildcards: a fixed-order correction algorithm tried about 10^6 times with random orders gives length 681"
+      ],
+      "what_didnt_work": [],
+      "stack": ["combo-enumeration", "insertion", "conjugate", "greedy", "beam-search", "bidirectional-bfs", "external-cube-solver", "parity"]
+    },
+    {
+      "id": "santa-2023/r3",
+      "rank": 3,
+      "team": "nagiss-newtonians (name from the write-up URL slug)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/nagiss-newtonians-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/Lgeu/santa23",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Beam search for every puzzle family. Big cubes are reduced to a 3x3x3 by solving faces and then edges with beam search over precomputed sequences of up to 8 or 9 moves that change few pieces, and the 3x3x3 is finished with a quarter-turn-metric optimal solver. Globes are split into two-row units solved separately and merged by dynamic programming that shares flips. The search ran on 180 threads and needed more than 200 GB of memory for the 33x33x33 cube.",
+      "key_points": [
+        "Transitions are precomputed sequences with few changed pieces, found by DFS with pruning (up to 8 moves, 9 for small cubes; depth 10 on the globe) and augmented as A.X.-A",
+        "Faster score computation plus multi-threading (180 threads) allowed both a diverse transition set and a large beam width; the first implementation could not solve the 33 cube in realistic time",
+        "The final 3x3x3 uses a QTM-optimal solver from kociemba.org because half-turn-metric optimal solutions differ from the competition's quarter-turn counting",
+        "Edge parity fixed by rules outside the beam search; on globes one 'r' move is applied first when parity is odd and only even-length moves are searched",
+        "Globe units merged with an LCS-like dynamic program so flips of different units are performed at the same time",
+        "Wreath 21/33/100: beam search whose state score is a DFS lookahead; depth 50 was needed for wreath_100/100"
+      ],
+      "what_didnt_work": [
+        "Solving cube faces and edges at the same time (they were separated)",
+        "Shallow lookahead on wreath_100/100 plateaued"
+      ],
+      "stack": ["beam-search", "dfs-move-precomputation", "conjugate", "dynamic-programming", "kociemba-qtm-optimal-solver", "multithreading", "parity"]
+    },
+    {
+      "id": "santa-2023/r4",
+      "rank": 4,
+      "team": "Rafbill",
+      "medal": "gold",
+      "score": "64423",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/discussion/472386",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Per-puzzle score table and repository link only; no method description."
+        },
+        {
+          "url": "https://x.com/Rafbill_pc/status/1752848313689223208",
+          "kind": "blog",
+          "access": "search_summary",
+          "note": "Author's post: mainly 'insertions' (the fewest-moves cubing technique) for all three puzzle types."
+        }
+      ],
+      "summary": "A solo gold whose post gives the full per-puzzle score table but no method description. A search summary of the author's own post says the main tool was 'insertions', the technique from fewest-moves cubing, for all three puzzle families. The table is the best available reference for what a top-4 solution scores on each puzzle size.",
+      "key_points": [
+        "Totals: cube 50,651, globe 12,610, wreath 1,162",
+        "Large cubes: cube_33/33/33 22,024 over 3 puzzles, cube_19/19/19 8,157 over 4, cube_10/10/10 2,987 over 5",
+        "Globes: globe_3/33 6,889 over 8 puzzles, globe_8/25 1,906 over 2",
+        "Small puzzles: cube_3/3/3 2,903 over 120, cube_2/2/2 315 over 30; wreath_100/100 solved in 239",
+        "Method (search summary only): insertions for all three puzzle types"
+      ],
+      "what_didnt_work": [],
+      "stack": ["insertion", "fewest-moves"]
+    },
+    {
+      "id": "santa-2023/r12",
+      "rank": 12,
+      "team": "Garden tellers (sash, cat's hand)",
+      "medal": "unknown",
+      "score": "95484",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/garden-tellers-12th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "The same family of ideas as the top teams (parity fix, then beam search over parity-preserving 3-rots and short commutators) at a much smaller search scale: beam width 1 to 100 on cubes and 1 to 10 on globes. Small puzzles were solved with bidirectional BFS, and the results were post-optimized with public notebooks. The medal row was missing from the leaderboard text read; rank 12 lies between the last gold and first silver rows seen.",
+      "key_points": [
+        "Totals: cube 76,719, globe 17,293, wreath 1,472",
+        "Parity on large cubes fixed with the moves that occur an odd number of times in the sample submission, then trimmed by hand",
+        "Beam search candidates: all 3-rot combinations (8-move commutators in the form A.R.-A found by BFS) plus 4- to 8-move commutators (4 to 12 on globes), tuned per N",
+        "Beam search keeps one priority queue per match count, the variant common in heuristic contests",
+        "cube_33/33/33 32,830, cube_19/19/19 12,021, globe_3/33 8,288, globe_8/25 2,744, wreath_100/100 610",
+        "Post-optimized with the public group-theory optimizer and hillclimber notebooks"
+      ],
+      "what_didnt_work": [
+        "Globe parity was mostly not fixed explicitly; unsolvable cases got a few random moves and a retry"
+      ],
+      "stack": ["beam-search", "3-rot", "commutator", "bidirectional-bfs", "parity", "public-notebook-optimizer"]
+    },
+    {
+      "id": "santa-2023/r14",
+      "rank": 14,
+      "team": "birdwatcherSantaMaster w/🦍",
+      "medal": "silver",
+      "score": "107693",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/birdwatchersantamaster-w-silver-medal-solution-15t",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Titled 15th; the final leaderboard shows the team at rank 14."
+        },
+        {
+          "url": "https://github.com/k-harada/santa2023",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Cubes were built around the public dwalton76 NxNxN solver: edges and corners were aligned by running the solver repeatedly on a 5x5x5 reduction, and the interior was aligned by a greedy search for efficient 3-rotations. Globes were reduced from m x n to several 1 x n globes solved with a three-point swap. The authors note that the solver's move counting differs from the competition's.",
+      "key_points": [
+        "Edges and corners aligned by repeated runs of a 5x5x5 solver, which the authors themselves call not efficient",
+        "The solver counts a wide move such as 16Uw2 as one move, while the competition counts it as 32",
+        "Interior pieces: greedy search for the next efficient 3-rotation",
+        "Globe: m x n reduced to multiple 1 x n, using only f_0 and f_n freely",
+        "Post-processing and parallel runs with different parameters 'significantly improved the score' (no numbers)"
+      ],
+      "what_didnt_work": [],
+      "stack": ["dwalton76-nxnxn-solver", "greedy", "3-rot", "puzzle-reduction"]
+    },
+    {
+      "id": "santa-2023/r16",
+      "rank": 16,
+      "team": "Always Day Zero",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/always-day-zero-16th-place-solution-for-santa-2023",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Breadth-first search taken as far as it goes: plain and bidirectional BFS for optimal small puzzles, iterated bidirectional BFS for medium globes, and for large globes a greedy phase followed by a database of tens of millions of conjugated two-pair commutators. Cubes: a prefix that solves as many cells as possible, a commutator solver per 24-cell orbit, a knapsack choice of orbits to leave to wildcards, and a TSP solver (LKH-3) that orders the orbit solutions to maximize cancellation.",
+      "key_points": [
+        "Known-optimal totals on cube_2/2/2 (315) and wreath_6, 7, 12, 21 (150, 128, 173, 176); cube_3/3/3 at 2,821",
+        "Large globes: phase 1 costs about 1 move per cell, phase 2 (commutator database) about 6 moves per cell, so applying one BFS step at a time to solve more cells in phase 1 was 'a big win'",
+        "Cube orbits are solved independently and then ordered with an asymmetric TSP solver to cancel moves between consecutive orbit solutions",
+        "cube_33/33/33 41,078, cube_19/19/19 14,637, globe_3/33 11,853, globe_8/25 4,038, wreath_100/100 642",
+        "Wildcard puzzle 277 (176 wildcards): orbits to skip chosen greedily by value/weight"
+      ],
+      "what_didnt_work": [
+        "Vanilla BFS ran out of RAM on wreath_12/12",
+        "Bidirectional BFS alone could not solve even the smallest globes",
+        "3-cell commutators for globes and TSP ordering for large globes were not done for lack of time"
+      ],
+      "stack": ["bfs", "bidirectional-bfs", "commutator", "conjugate", "lkh-3", "tsp", "knapsack"]
+    },
+    {
+      "id": "santa-2023/r25",
+      "rank": 25,
+      "team": "bteka",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/bteka-25th-place-solution-thought-process",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A pipeline assembled from public tools plus two own components: the dwalton76 solver for cube edges and the RCube repository for centres early on, then beam search over commutators for the centres (24-square sub-problems); a constructive globe method and a modified Minkwitz algorithm in C++ for large globes; and the public 'humble hillclimber' notebook for wreaths. Totals were about 132k for cubes, 26k for globes and 3.6k for wreaths.",
+      "key_points": [
+        "Beam search on commutators for centres cut puzzle 283 from 108k to 27k moves",
+        "Globe: constructive split into 2/M sub-globes improved each 3/33 from 32k to 13k; modified Minkwitz then gives about 1,700 moves per 3/33 and 2,500 per 8/25",
+        "Recolouring N-type cubes lets normal solvers handle everything except centres",
+        "Wreath 100/100 brought to 2,500 moves with the public hillclimber after many runs",
+        "A 614k submission was 3rd on the leaderboard one week into the competition"
+      ],
+      "what_didnt_work": [
+        "Bidirectional BFS on the centre sub-problems was too slow",
+        "Greedy base selection for the Minkwitz tables led to exponentially growing word lengths",
+        "Public dwalton76 and RCube solvers could not solve N-type cubes on their own"
+      ],
+      "stack": ["dwalton76-nxnxn-solver", "rcube", "commutator", "beam-search", "minkwitz", "hill-climbing", "c++"]
+    },
+    {
+      "id": "santa-2023/r85",
+      "rank": 85,
+      "team": "Group of Order 5",
+      "medal": "unknown",
+      "score": "683920",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/group-of-order-5-85th-place-group-of-order-5",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through discussion/472703. The medal row was not in the leaderboard text read; rank 85 of 1,054 is inside the top 10%."
+        },
+        {
+          "url": "https://www.kaggle.com/c/santa-2023/discussion/472751",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "A team member's 'tricks and lessons learned' post."
+        }
+      ],
+      "summary": "A five-person team that ensembled the best public solutions with its own improvements: hill climbing and group-theory substitution to shorten the reversed scramble paths of the sample submission, recolouring so a public solver could handle unusual cubes, A* runs for wreaths, and ML for the smallest globes. A member generated cube and globe commutators analytically but his Python search was too slow to use them at scale.",
+      "key_points": [
+        "Shortening the sample submission's scramble paths was 'the best option left to us for most of the bigger puzzles'",
+        "ML gave good solves only on globe_2/6 and globe_3/4 and did not scale to larger puzzles",
+        "Wreaths: multi-part trajectories from a series of A* runs, useful for puzzles of roughly 40 to 200 in size",
+        "246 submissions; an ensemble scorecard of own and top public solutions",
+        "Lessons stated by a member: write key functions in C++ from the start, read the literature, monitor discussions, share one environment"
+      ],
+      "what_didnt_work": [
+        "ML for the larger puzzles",
+        "Generalized 4-piece globe commutators: the solution search needed too much compute in Python",
+        "Running the same scripts across three computers"
+      ],
+      "stack": ["public-solution-ensemble", "hill-climbing", "group-theory-optimizer", "a-star", "ml-heuristic", "python"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "santa-2023/i1",
+      "title": "Building solvers from machine-enumerated 3-piece cycles in the competition's own move metric instead of wrapping public NxNxN cube solvers",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1, 2 and 3 enumerated, by bidirectional or exhaustive search up to about 8 to 10 single-layer moves, the sequences that permute only three (or a few) pieces, extended them by conjugation A.X.-A, and built whole solutions from elementary moves plus these sequences. Rank 3 even replaced the usual half-turn-optimal 3x3x3 solver with a quarter-turn-optimal one to match the scoring.",
+      "field_did": "Ranks 14 and 25 (silver) and a 20th-place repository ran public human-method solvers (dwalton76's NxNxN solver, RCube, SuperCubeSolver) for edges, corners or centres and patched the rest; rank 14 notes that such a solver counts one wide move where the competition counts 32. Rank 85 mostly shortened the sample submission's reversed scramble paths and ensembled public solutions.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The score counts every single-layer quarter turn, so algorithms designed for human or robot turn metrics, with wide moves and half turns, are expensive by construction on large cubes. Sequences searched directly in the scored move set are the cheapest possible local operators, and the same recipe carried over to globes, for which no public solver existed.",
+      "impact": "Cube family totals: rank 4 50,651 and rank 12 76,719 (own 3-rot solvers) against about 132,000 for rank 25 (public solvers plus commutators for centres). Overall: rank 1 53,770 against 683,920 for rank 85.",
+      "transfer": "When an optimization contest scores a cost that differs from the one existing open-source solvers minimize, enumerate short local operators directly under the contest's cost model and build on those, instead of post-processing the output of an existing solver.",
+      "ranks": [1, 2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/kmcoders-1st-place-solution",
+          "quote": "the key is to find sequences of moves that only swap a few pieces while leaving the rest unchanged."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/preferredsantaclaus-2nd-place-solution",
+          "quote": "Using a sequence of moves which permutes only a small number (like 3) of pieces"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/nagiss-newtonians-3rd-place-solution",
+          "quote": "Since the optimal solutions of HFM and QTM are often different",
+          "note": "Reason given for using a QTM-optimal 3x3x3 solver"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/birdwatchersantamaster-w-silver-medal-solution-15t",
+          "quote": "the way of counting moves is different between this solver and the competition"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/bteka-25th-place-solution-thought-process",
+          "note": "DWalton solver for edges, RCube for centres; cube total about 132k"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/group-of-order-5-85th-place-group-of-order-5",
+          "quote": "the best option left to us for most of the bigger puzzles",
+          "note": "On shortening the sample submission's scramble paths"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["3-rot", "3-cycle", "commutator", "conjugate", "move metric", "QTM", "HTM", "quarter turn metric", "rubik's cube", "NxNxN solver", "local operator", "cost model mismatch"]
+    },
+    {
+      "id": "santa-2023/i2",
+      "title": "Inserting 3-cycles at the best position anywhere in a roughly solved move sequence, across clusters jointly, instead of solving orbits one by one and concatenating",
+      "category": "search_optimization",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 first aligns the puzzle roughly with elementary and 4-move sequences, then tries every insertion time for every 3-rot and treats several clusters together so that moves cancel. Rank 2 builds its solution by gradually inserting moves and conjugated combos, possibly in the middle of the sequence. Rank 4 names insertions, the fewest-moves cubing technique, as his main tool (search summary).",
+      "field_did": "Rank 16 solved each 24-cell orbit independently with commutators and only afterwards ordered the finished orbit solutions with a TSP solver to cancel moves at the joins; on large globes it applied database commutators greedily at about 6 moves per cell. Rank 25 also reduced cube centres to independent 24-square sub-problems. Rank 14 picked the next 3-rotation greedily.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A 3-cycle appended at the end needs set-up moves to bring its three pieces into position and to undo that afterwards. Somewhere earlier in the sequence the puzzle is already in a state where the same three pieces line up for a base 3-rot, so insertion gets the cycle for 8 moves or fewer after cancellation; joint treatment of clusters lets one set-up serve several cycles.",
+      "impact": "cube_33/33/33 total over 3 puzzles: rank 4 22,024, rank 12 32,830, rank 16 41,078. cube_19/19/19 over 4 puzzles: 8,157, 12,021, 14,637. These totals reflect whole pipelines, not the insertion step alone.",
+      "transfer": "When a solution is a long sequence of operators and you fix residual errors with local correction operators, search over where in the sequence each correction is inserted, not only which correction to append; the cheapest position is usually not the end.",
+      "ranks": [1, 2, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/kmcoders-1st-place-solution",
+          "quote": "rather than constructing the sequence from the front, it is better to try the insertions for all times"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/preferredsantaclaus-2nd-place-solution",
+          "quote": "Gradually inserting moves to (possibly the middle of) the solution sequence to reduce the number of mismatches."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/always-day-zero-16th-place-solution-for-santa-2023",
+          "quote": "We noticed that this can be framed as an instance of the (asymmetric) travelling salesman problem.",
+          "note": "Orbit solutions computed independently, then ordered for cancellation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/bteka-25th-place-solution-thought-process",
+          "quote": "For the centers only, the cube can be reduced into solving many sub-problems of 24 squares."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/discussion/472386",
+          "note": "Rank 4 per-puzzle score table"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["insertion", "FMC", "fewest moves", "move cancellation", "skeleton", "commutator insertion", "orbit", "cluster", "sequence editing"]
+    },
+    {
+      "id": "santa-2023/i3",
+      "title": "Globes: solve row-pair units independently with wide beam search, then merge them by dynamic programming that shares flip moves",
+      "category": "search_optimization",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1 and 3 describe the same design: fix parity and the odd middle row, solve each pair of mirrored rows as its own unit with beam search, then align the unit solutions with an LCS-like dynamic program so that one physical flip serves several units.",
+      "field_did": "Rank 14 reduced an m x n globe to several 1 x n globes using only the outermost flips f_0 and f_n. Rank 25 used a constructive split into 2/M sub-globes and then a modified Minkwitz table method. Rank 16 used a greedy phase and a commutator database at about 6 moves per cell. None of the three describes sharing flips between units.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "A flip move acts on every row pair at once, so unit solutions that are simply concatenated pay for each flip once per unit. Merging the sequences so that equal flips coincide removes most of that duplication, and the larger the globe, the more units share each flip.",
+      "impact": "globe_8/25 moves per puzzle: rank 1 949 (one example), rank 4 953, rank 12 1,372, rank 16 2,019, rank 25 about 2,500. globe_3/33 per puzzle: rank 4 861, rank 12 1,036, rank 16 1,482, rank 25 about 1,700.",
+      "transfer": "When a problem decomposes into sub-problems that are independent except for one shared global operator, solve the sub-problems separately and then merge their operator sequences with a sequence-alignment dynamic program so the shared operator is paid for once.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://raw.githubusercontent.com/wata-orz/santa2023_permutation_puzzle/main/README.md",
+          "note": "Globe steps 3 and 4: per-cluster beam search (width about 100,000), DP merge in O(C^2 L^2) sharing flip moves"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/nagiss-newtonians-3rd-place-solution",
+          "quote": "Different units' flips could be performed simultaneously to shorten final solutions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/bteka-25th-place-solution-thought-process",
+          "quote": "This algorithm solves each 3/33 in ~1700 moves, and each 8/25 in ~2500 moves."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/birdwatchersantamaster-w-silver-medal-solution-15t",
+          "quote": "I solved it by reducing m x n to multiple 1 x n."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/always-day-zero-16th-place-solution-for-santa-2023",
+          "note": "Appendix score table and two-phase large-globe method"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/discussion/472386",
+          "note": "Rank 4 globe scores"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["globe", "decomposition", "dynamic programming", "sequence alignment", "LCS", "shared moves", "merge sub-solutions", "beam search"]
+    },
+    {
+      "id": "santa-2023/i4",
+      "title": "A comparable 3-rot beam search scored 53,770 at beam width about 100,000 (rank 1) and 95,484 at beam width 1 to 100 (rank 12)",
+      "category": "compute_scaling",
+      "gap_type": "scale_compute",
+      "winners_did": "Rank 1 ran beam search of width about 100,000 for cube and globe clusters. Rank 3 rewrote its beam search with faster score computation and multi-threading on 180 threads, used more than 200 GB of memory for the 33x33x33 cube, and says this is what allowed both a diverse transition set and a large beam.",
+      "field_did": "Rank 12 used nearly the same ingredients (parity fix, all 3-rot combinations, short commutators, beam search) with beam width 1 to 100 on cubes and 1 to 10 on globes. A rank 85 member had the 3- and 4-piece-swap idea but his Python search was too slow, and his first lesson is to write key functions in C++ from the start. Rank 25 found bidirectional BFS on centre sub-problems too slow.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With thousands of candidate insertions per state on a 33x33x33 cube, the quality of a beam search is set by how many states per second can be scored. An incremental score function and a compiled, parallel implementation turn the same algorithm into a beam three to five orders of magnitude wider.",
+      "impact": "Total moves: rank 1 53,770 against rank 12 95,484 with a comparable move library. No source isolates beam width in an ablation.",
+      "transfer": "In a heuristic search contest, once the move library is settled, treat states scored per second as the main metric: write the inner loop in a compiled language with incremental scoring from day one, and size the beam to the largest machine you can get.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://raw.githubusercontent.com/wata-orz/santa2023_permutation_puzzle/main/README.md",
+          "note": "Beam width about 100,000 for cube step 4 and globe step 3"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/nagiss-newtonians-3rd-place-solution",
+          "quote": "We solved every problem with the same strategy, using beam search.",
+          "note": "Compute section: 180 threads, more than 200 GB of memory for the 33 cube"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/garden-tellers-12th-place-solution",
+          "note": "Beam width 1 to 100 (cube) and 1 to 10 (globe); score table"
+        },
+        {
+          "url": "https://www.kaggle.com/c/santa-2023/discussion/472751",
+          "quote": "Don't use Python for algorithmic competitions"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["beam width", "beam search", "multithreading", "c++", "compiled language", "python too slow", "incremental scoring", "memory", "heuristic contest", "AHC", "marathon match"]
+    },
+    {
+      "id": "santa-2023/i5",
+      "title": "Ranks 4, 12 and 16 post identical optimal totals on the small puzzles; the leaderboard was decided on about twenty huge cubes and globes",
+      "category": "teamwork_process",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 states that wreaths got a simple beam search and lower priority because their total was small next to cubes and globes, and put its engineering into one principle that scales to the 19x19x19 and 33x33x33 cubes and the large globes. Rank 3 likewise used one beam-search framework for everything and tuned it until the 33 cube was solvable.",
+      "field_did": "Rank 16 built a ladder of BFS variants that gives provably optimal answers on cube_2, wreath_6 to 21 and even beats rank 4 on cube_3/3/3 (2,821 against 2,903), then ran out of time on large globes and cubes. Rank 85 spent its own-method effort on A* for wreaths and ML for globe_2/6 and globe_3/4 while falling back to shortened sample paths on the bigger puzzles.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The score is a plain sum of moves. In rank 4's table the seven cube_19 and cube_33 puzzles hold 30,181 of 64,423 moves and the whole wreath family 1,162, so a 10% gain on the giant cubes is worth more than solving every small puzzle optimally.",
+      "impact": "Rank 16 against rank 4: cube_3/3/3 2,821 vs 2,903 and equal optimal small wreaths, but cube_33 41,078 vs 22,024, cube_19 14,637 vs 8,157 and globe_3/33 11,853 vs 6,889.",
+      "transfer": "When the score is a sum over instances of very different size, tabulate each instance group's share of the total gap to the leader in week one and pick methods that scale to the dominant group, even if exact methods on the small instances feel more tractable.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://raw.githubusercontent.com/wata-orz/santa2023_permutation_puzzle/main/README.md",
+          "note": "Wreath section: simple beam search, lower priority because of its lower total score"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/discussion/472386",
+          "note": "Rank 4 per-puzzle totals: cube 50,651, globe 12,610, wreath 1,162"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/always-day-zero-16th-place-solution-for-santa-2023",
+          "quote": "We should also have used this method for the larger globes but, again, we were out of time.",
+          "note": "Appendix B score table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/group-of-order-5-85th-place-group-of-order-5",
+          "note": "A* for wreaths, ML for globe_2/6 and globe_3/4"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["effort allocation", "score share", "prioritization", "large instances", "sum of costs", "optimal small instances", "BFS", "time management"]
+    },
+    {
+      "id": "santa-2023/i6",
+      "title": "No team in the top three used machine learning; learned heuristics solved only the smallest globes",
+      "category": "problem_framing",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 1, 2 and 3 used only classical search (bidirectional BFS, beam search, greedy insertion, simulated annealing, dynamic programming) over group-theoretic move libraries, with Hamming-style mismatch counts as the evaluation function.",
+      "field_did": "Rank 85 assigned two members to an ML approach that gave good solves on globe_2/6 and globe_3/4 and did not work well enough on larger puzzles; the forum also carried a 'Heuristic Transformer' thread. How many other teams tried learned heuristics is not established.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The goal state and the full move group are known, so structure (parity, orbits, commutators) gives exact local operators for free, while a learned value function has to rediscover that structure and its cost grows with a state space that reaches thousands of facelets.",
+      "impact": null,
+      "transfer": "When the task is a deterministic puzzle with a known goal and an explicit move group, exhaust the algebraic structure (orbits, parity, commutators) and classical search before investing in learned heuristics, and test any ML idea on the largest instances first.",
+      "ranks": [1, 2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/group-of-order-5-85th-place-group-of-order-5",
+          "quote": "53770 seems like a score from a different planet.",
+          "note": "The same write-up reports ML working only on globe_2/6 and globe_3/4"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2023/writeups/nagiss-newtonians-3rd-place-solution",
+          "quote": "We solved every problem with the same strategy, using beam search."
+        },
+        {
+          "url": "https://raw.githubusercontent.com/wata-orz/santa2023_permutation_puzzle/main/README.md",
+          "note": "List of search algorithms used; no learned component"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["no ML", "classical search", "learned heuristic", "reinforcement learning", "group theory", "cayley graph", "permutation puzzle"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 13,
+    "limitations": "The leaderboard proxy omitted rows 1, 2, 3, 12, 16 and 25 and everything past rank 49, so ranks 2 and 3 have no score, rank 1's score (53,770) comes from a third-party search summary and a lower team's remark, the medals at ranks 12 and 85 are marked unknown, and the bronze cutoff is not known. Rank 4's method is known only from a search summary of the author's own post; its repository README could not be fetched (404 on main and master). No source isolates a single technique in an ablation, so every impact figure compares whole pipelines. The competition has no hidden test, so there is no validation or shake-up insight to record. Quotes were extracted by a small model and are close to verbatim but not re-checked character by character."
+  }
+}
