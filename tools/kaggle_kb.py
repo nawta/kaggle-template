@@ -246,6 +246,7 @@ class Kb:
     verified_slugs: set = field(default_factory=set)
     queue: list[dict] = field(default_factory=list)
     blocked: dict[str, dict] = field(default_factory=dict)
+    files: list[Path] = field(default_factory=list)
     errors: list[tuple[Path, str]] = field(default_factory=list)
 
     def insight_ids(self) -> set:
@@ -277,6 +278,7 @@ def load(root: Path) -> Kb:
             kb.errors.extend((path, message) for message in errors)
         else:
             kb.competitions[rec["slug"]] = rec
+            kb.files.append(path)
 
     insight_ids = kb.insight_ids()
 
@@ -295,6 +297,7 @@ def load(root: Path) -> Kb:
             kb.errors.extend((path, message) for message in errors)
         else:
             kb.patterns[pattern["id"]] = pattern
+            kb.files.append(path)
 
     for path, verification in read_json_files(kb, "verification", VERIFICATION):
         slug = verification["slug"]
@@ -310,6 +313,7 @@ def load(root: Path) -> Kb:
         if errors:
             kb.errors.extend((path, message) for message in errors)
         else:
+            kb.files.append(path)
             kb.verified_slugs.add(slug)
             kb.verdicts.update((check["insight_id"], check["verdict"]) for check in verification["checks"])
 
@@ -787,7 +791,10 @@ def cmd_index(kb: Kb, args: argparse.Namespace) -> int:
         print(f"{path} is out of date. Run: python3 tools/kaggle_kb.py index")
         return 1
     path.write_text(expected)
-    print(f"wrote {path}")
+    if args.list_files:
+        print("\n".join(str(file) for file in [path, *kb.files]))
+    else:
+        print(f"wrote {path}")
     return 0
 
 
@@ -888,6 +895,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     index = commands.add_parser("index", help="regenerate INDEX.md")
     index.add_argument("--check", action="store_true", help="exit 1 when INDEX.md is out of date")
+    index.add_argument(
+        "--list-files", action="store_true", help="print INDEX.md and the valid record files it was built from"
+    )
     index.set_defaults(run=cmd_index)
 
     stats = commands.add_parser("stats", help="count records by facet")

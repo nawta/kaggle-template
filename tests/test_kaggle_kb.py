@@ -418,6 +418,22 @@ def test_index_file_is_generated_and_checked(root, kb, two_competitions):
     assert kb("index", "--check")[0] == 1
 
 
+def test_index_can_list_the_valid_files_it_was_built_from(root, kb, two_competitions):
+    broken = competition("broken-comp")
+    broken["insights"][0]["category"] = "magic"
+    write_json(root / "competitions" / "broken-comp.json", broken)
+    write_json(root / "patterns" / "adapt-to-test-domain-with-pseudo-labels.json", pattern())
+    code, out = kb("index", "--list-files")
+    assert code == 0
+    listed = {Path(line).name for line in out.splitlines()}
+    assert listed == {
+        "INDEX.md",
+        "bird-audio-2024.json",
+        "credit-tabular-2018.json",
+        "adapt-to-test-domain-with-pseudo-labels.json",
+    }
+
+
 def test_show_prints_a_competition_or_one_insight(kb, two_competitions):
     _, out = kb("show", "bird-audio-2024")
     assert "Pseudo-labeling the unlabeled soundscapes closes the domain gap" in out
