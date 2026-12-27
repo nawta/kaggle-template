@@ -158,7 +158,7 @@ def wait_for_score(
 
 def _show(submissions: list[dict], limit: int) -> None:
     for sub in submissions[:limit]:
-        score = "-" if sub["public"] is None else f"{sub['public']:.5f}"
+        score = "-" if sub["public"] is None else f"{sub['public']:.6g}"
         click.echo(f"{sub['date'][:19]:19}  {sub['status']:8}  LB {score:>9}  {sub['description'][:70]}")
 
 

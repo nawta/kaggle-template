@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -43,40 +45,65 @@ def fixed_project_state(monkeypatch):
     monkeypatch.setattr(A.evaluator, "code_digest", lambda root=None: "digest000000")
 
 
-def save_run(root, name, y, folds, pred, *, ids=None, with_test=True, results=True, debug=False, test_ids=None):
+def save_run(
+    root,
+    name,
+    y,
+    folds,
+    pred,
+    *,
+    ids=None,
+    with_test=True,
+    results=True,
+    debug=False,
+    test_ids=None,
+    digest=None,
+    metric_name="rmse",
+    train_on="rest",
+):
     """実験1本ぶんの成果物（oof.csv / test_pred.csv / results.json）を、本物の実行と同じ形で置く。"""
     run = root / "output" / "experiments" / name
     ids = np.arange(len(folds)) if ids is None else ids
-    A.save_oof(run, ids, y[:, 0], pred[:, 0], folds)
+    y1, pred1 = _one(y), _one(pred)
+    A.save_oof(run, ids, y1, pred1, folds)
     if with_test:
         A.save_test_pred(run, np.arange(7) if test_ids is None else test_ids, np.full(7, float(len(name))))
     if results:
         used = sorted(int(f) for f in np.unique(folds) if f >= 0)
+        scored = np.asarray(folds) >= 0
         cv = CVResult(
-            oof=pred[:, 0],
+            oof=pred1,
             test_pred=None,
             fold_scores=dict.fromkeys(used, 0.5),
-            cv_score=rmse(y[:, 0], pred[:, 0]),
+            cv_score=0.5 if pred1.ndim == 2 else rmse(y1[scored], pred1[scored]),
             used_folds=used,
             all_folds=used,
             n_rows=len(folds),
-            n_scored=len(folds),
-            metric_name="rmse",
+            n_scored=int(scored.sum()),
+            metric_name=metric_name,
             greater_is_better=False,
             elapsed_sec=0.0,
+            train_on=train_on,
         )
         A.save_results(
             run,
             exp_name=name,
             cv=cv,
             fold_fingerprint=fold_fingerprint(pd.DataFrame({"id": ids, "fold": folds})),
-            target_fp=A.target_fingerprint(ids, y[:, 0]),
+            target_fp=A.target_fingerprint(ids, y1),
             n_fold_table=len(folds),
             debug=debug,
             git={"commit": "c0", "branch": "main", "dirty": False},
+            evaluator_state=None if digest is None else dict(UNFROZEN, digest=digest),
             root=root,
         )
     return run
+
+
+def _one(values):
+    """(n, 1) は (n,) にして保存する（本物の実行と同じ）。(n, k) はそのまま。"""
+    values = np.asarray(values)
+    return values[:, 0] if values.ndim == 2 and values.shape[1] == 1 else values
 
 
 def test_blend_beats_the_best_single_model_and_ignores_noise(problem):
@@ -340,3 +367,182 @@ def test_label_submissions_and_mismatched_ids_are_not_blended(tmp_path, problem)
     (b / "submission.csv").unlink()
     with pytest.raises(T.EnsembleError, match="submission.csv がありません"):
         T.blend_submission_files([a, b], ["a", "b"], {"a": 0.5, "b": 0.5})
+
+
+def test_rerunning_an_ensemble_leaves_no_files_from_the_previous_run(tmp_path, problem, monkeypatch):
+    # 再発防止: 同じ名前で作り直すと、前回の submission.csv や test_pred.csv が残り、
+    # 新しい results.json と古い提出ファイルが同じフォルダに混ざっていた
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
+    for run in (a, b):
+        (run / "submission.csv").write_text("id,target\n001,10.0\n002,20.0\n")
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    out = tmp_path / "output/experiments/ensemble/v1"
+
+    first = CliRunner().invoke(T.main, [str(a), str(b), "--name", "v1", "--blend-submissions"])
+    assert first.exit_code == 0, first.output
+    assert {p.name for p in out.iterdir()} == {
+        "results.json",
+        "oof.csv",
+        "test_pred.csv",
+        "submission.csv",
+        "weights.json",
+    }
+
+    # メンバーを替えて作り直す（テスト予測が無い実験を含み、提出ファイルの平均も頼まない）
+    c = save_run(tmp_path, "exp003_c/000", y, folds, preds["noise"], with_test=False)
+    second = CliRunner().invoke(T.main, [str(a), str(c), "--name", "v1"])
+    assert second.exit_code == 0, second.output
+    assert {p.name for p in out.iterdir()} == {"results.json", "oof.csv", "weights.json"}
+    record = A.load_results(out)
+    assert set(record["artifacts"]) == {"oof.csv"} and set(record["extra"]["weights"]) == {
+        "exp001_a/000",
+        "exp003_c/000",
+    }
+    assert set(json.loads((out / "weights.json").read_text())) == {"exp001_a/000", "exp003_c/000"}
+
+
+def test_failed_rerun_keeps_the_previous_ensemble_untouched(tmp_path, problem, monkeypatch):
+    # 再発防止: 提出ファイルの平均で失敗すると、新しい oof.csv と古い results.json が混ざって残っていた
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
+    c = save_run(tmp_path, "exp003_c/000", y, folds, preds["noise"])
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    out = tmp_path / "output/experiments/ensemble/v1"
+    assert CliRunner().invoke(T.main, [str(a), str(b), "--name", "v1"]).exit_code == 0
+    before = {p.name: p.read_bytes() for p in out.iterdir()}
+
+    failed = CliRunner().invoke(T.main, [str(a), str(c), "--name", "v1", "--blend-submissions"])
+    assert failed.exit_code == 2 and "submission.csv がありません" in failed.output
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+    mismatch = save_run(tmp_path, "exp004_d/000", y, (folds + 1) % 4, preds["b"])
+    assert CliRunner().invoke(T.main, [str(a), str(mismatch), "--name", "v1"]).exit_code == 2
+    assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+def test_members_scored_by_different_evaluator_code_make_the_ensemble_incomparable(tmp_path, problem, monkeypatch):
+    # 再発防止: 評価器を直す前に学習したメンバーを混ぜても、アンサンブルは「いまの系列」の比較可能な実験として
+    # 記録されていた（メンバーの系列は別なのに、アンサンブルだけが新しい系列のベストになりうる）
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    old = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"], digest="olddigest000")
+    other = save_run(tmp_path, "exp003_c/000", y, folds, preds["b"], metric_name="mae")
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+
+    result = CliRunner().invoke(T.main, [str(a), str(old), str(other), "--name", "mixed"])
+    assert result.exit_code == 0, result.output
+    record = A.load_results(tmp_path / "output/experiments/ensemble/mixed")
+    reasons = " / ".join(record["not_comparable_reasons"])
+    assert record["comparable"] is False
+    assert "exp002_b/000 は評価器のコードが今と違う状態で学習されている" in reasons and "olddigest000" in reasons
+    assert "exp003_c/000 の指標（mae）が今の指標（rmse）と違う" in reasons
+    assert "exp001_a/000" not in reasons  # いまの評価器で学習したメンバーは理由に挙がらない
+
+    same = CliRunner().invoke(
+        T.main, [str(a), str(save_run(tmp_path, "exp004_d/000", y, folds, preds["b"])), "--name", "ok"]
+    )
+    assert same.exit_code == 0 and A.load_results(tmp_path / "output/experiments/ensemble/ok")["comparable"] is True
+
+
+def test_integer_labels_reach_the_metric_with_their_own_type(tmp_path, monkeypatch):
+    # 再発防止: 正解を float に直して指標へ渡していたので、正解をクラス番号として添字に使う指標
+    # （多クラスの logloss など）が、単体の実験では動くのにアンサンブルでだけ落ちていた
+    from competition import metric
+
+    rng = np.random.default_rng(0)
+    n, k = 240, 3
+    y = rng.integers(0, k, size=n)
+    folds = np.arange(n) % 4
+
+    def proba(sharpness):
+        logits = rng.normal(size=(n, k))
+        logits[np.arange(n), y] += sharpness
+        e = np.exp(logits)
+        return e / e.sum(axis=1, keepdims=True)
+
+    def logloss(y_true, y_pred):
+        y_true = np.asarray(y_true)
+        assert np.issubdtype(y_true.dtype, np.integer), y_true.dtype
+        return float(-np.mean(np.log(y_pred[np.arange(len(y_true)), y_true])))
+
+    a = save_run(tmp_path, "exp001_a/000", y, folds, proba(2.0), with_test=False)
+    b = save_run(tmp_path, "exp002_b/000", y, folds, proba(1.5), with_test=False)
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(metric, "score", logloss)
+    result = CliRunner().invoke(T.main, [str(a), str(b), "--name", "cls"])
+    assert result.exit_code == 0, result.output
+    out = tmp_path / "output/experiments/ensemble/cls"
+    record = A.load_results(out)
+    saved = A.load_oof(out)
+    blended = saved[A.pred_columns(saved)].to_numpy()
+    assert record["cv"]["score"] == pytest.approx(logloss(y, blended))
+    assert record["extra"]["cv_optimistic"] <= min(record["extra"]["single_scores"].values()) + 1e-12
+    assert saved["target"].tolist() == y.tolist() and len(A.pred_columns(saved)) == k
+    assert record["target"]["fingerprint"] == A.load_results(a)["target"]["fingerprint"]
+
+
+def test_rows_that_are_never_validated_stay_out_of_the_weights_and_the_score(tmp_path, problem, monkeypatch):
+    # 時系列の分割などで、検証に一度も回らない行（fold = -1）を持つ OOF
+    y, folds, preds = problem
+    folds = folds.copy()
+    folds[:40] = -1
+    a_pred, b_pred = preds["a"].copy(), preds["b"].copy()
+    a_pred[:40] = np.nan
+    b_pred[:40] = np.nan
+    a = save_run(tmp_path, "exp001_a/000", y, folds, a_pred, train_on="past")
+    b = save_run(tmp_path, "exp002_b/000", y, folds, b_pred, train_on="past")
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    result = CliRunner().invoke(T.main, [str(a), str(b), "--name", "ts"])
+    assert result.exit_code == 0, result.output
+    out = tmp_path / "output/experiments/ensemble/ts"
+    record, saved = A.load_results(out), A.load_oof(out)
+    assert saved["pred"].isna().tolist() == (folds == -1).tolist()  # 未検証の行は空のまま
+    assert (record["cv"]["n_rows"], record["cv"]["n_scored"]) == (len(folds), len(folds) - 40)
+    assert record["cv"]["used_folds"] == [0, 1, 2, 3] and set(record["cv"]["fold_scores"]) == {"0", "1", "2", "3"}
+    scored = folds != -1
+    assert record["cv"]["score"] == pytest.approx(rmse(y[scored, 0], saved["pred"].to_numpy()[scored]))
+    # 学習範囲もメンバーと同じ値で記録され、台帳で同じ系列に並ぶ
+    assert record["cv"]["train_on"] == "past" and record["comparable"] is True
+    assert collect_results.series_id(record) == collect_results.series_id(A.load_results(a))
+
+
+def test_members_with_different_training_ranges_make_the_ensemble_incomparable(tmp_path, problem, monkeypatch):
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"], train_on="past")
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"], train_on="rest")
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    result = CliRunner().invoke(T.main, [str(a), str(b), "--name", "ranges"])
+    assert result.exit_code == 0, result.output
+    record = A.load_results(tmp_path / "output/experiments/ensemble/ranges")
+    assert record["comparable"] is False
+    assert any("学習範囲" in reason and "past" in reason for reason in record["not_comparable_reasons"])
+
+
+def test_name_must_be_a_plain_folder_name_and_the_output_cannot_be_a_member(tmp_path, problem, monkeypatch):
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    for bad in ("../escape", "a/b", ".hidden", ""):
+        # フォルダを掘ると台帳（output/experiments/<exp>/<run>）から見えなくなり、結果が黙って消える
+        result = CliRunner().invoke(T.main, [str(a), str(b), "--name", bad])
+        assert result.exit_code == 2 and "--name" in result.output, bad
+    assert not (tmp_path / "output/experiments/escape").exists()
+    assert CliRunner().invoke(T.main, [str(a), str(b), "--name", "v1"]).exit_code == 0
+    own = tmp_path / "output/experiments/ensemble/v1"
+    again = CliRunner().invoke(T.main, [str(a), str(own), "--name", "v1"])
+    assert again.exit_code == 2 and "メンバーに入っています" in again.output
+    assert (own / "results.json").exists()
+
+
+def test_broken_test_predictions_stop_before_anything_is_written(tmp_path, problem, monkeypatch):
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
+    (b / "test_pred.csv").write_text("id,pred\n" + "".join(f"{i},\n" for i in range(7)))  # 予測が空欄
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    result = CliRunner().invoke(T.main, [str(a), str(b), "--name", "v1"])
+    assert result.exit_code == 2 and "test_pred.csv の予測が空か、NaN/inf" in result.output
+    assert not (tmp_path / "output/experiments/ensemble/v1").exists()

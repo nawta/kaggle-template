@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -58,22 +59,48 @@ def test_fold_tables_are_frozen_too_when_they_exist(project):
     assert E.verify(project)["changed"] == ["output/folds/default.csv"]
 
 
-def test_experiment_toml_overrides_the_default_file_list(project):
-    (project / "competition/experiment.toml").write_text('[evaluator]\nfiles = ["competition/metric.py"]\n')
-    assert E.evaluator_files(project) == ["competition/metric.py"]
-    assert set(E.freeze(project)["files"]) == {"competition/metric.py"}
+def test_experiment_toml_adds_files_but_cannot_remove_the_defaults(project):
+    # 雛形をコピーしただけ、一覧を書き換えただけで、結果を記録する側が凍結から外れないこと
+    (project / "competition/postprocess.py").write_text("# しきい値の決め方\n")
+    (project / "competition/experiment.toml").write_text(
+        '[evaluator]\nfiles = ["competition/metric.py", "competition/postprocess.py"]\n'
+    )
+    assert E.evaluator_files(project) == [*E.DEFAULT_FILES, "competition/postprocess.py"]
+    assert set(E.freeze(project)["files"]) == {*E.DEFAULT_FILES, "competition/postprocess.py"}
+    (project / "utils/runner.py").write_text("# 比較可能の判定を緩めた\n")
+    assert E.verify(project)["changed"] == ["utils/runner.py"]
+
+
+def test_copying_the_template_does_not_change_the_evaluator_digest(project):
+    # 評価器のハッシュが変わると台帳の系列が分かれ、ベースラインと以後の実験を比べられなくなる
+    before = E.code_digest(project)
+    template = Path(__file__).resolve().parent.parent / "competition" / "experiment.template.toml"
+    (project / "competition/experiment.toml").write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
+    assert E.code_digest(project) == before
+    assert E.evaluator_files(project) == list(E.DEFAULT_FILES)
 
 
 def test_fold_tables_stay_frozen_even_when_the_file_list_omits_them(project):
-    # 一覧に fold 表を書き忘れた（または再凍結で外した）だけで、分割を差し替えられる状態にしない
     (project / "competition/experiment.toml").write_text('[evaluator]\nfiles = ["competition/metric.py"]\n')
     fold = project / "output/folds/default.csv"
     fold.parent.mkdir(parents=True)
     fold.write_text("id,fold\n1,0\n")
-    assert E.evaluator_files(project) == ["competition/metric.py", "output/folds/default.csv"]
+    assert E.evaluator_files(project) == [*E.DEFAULT_FILES, "output/folds/default.csv"]
     E.freeze(project)
     fold.write_text("id,fold\n1,1\n")
     assert E.verify(project)["changed"] == ["output/folds/default.csv"]
+
+
+def test_fold_tables_on_a_linked_output_folder_can_be_listed(project, tmp_path_factory):
+    # output/ を容量のあるディスクへのリンクにしている環境
+    disk = tmp_path_factory.mktemp("disk")
+    (disk / "folds").mkdir()
+    (disk / "folds" / "default.csv").write_text("id,fold\n1,0\n")
+    (project / "output").symlink_to(disk, target_is_directory=True)
+    (project / "competition/experiment.toml").write_text('[evaluator]\nfiles = ["output/folds/default.csv"]\n')
+    assert E.evaluator_files(project) == [*E.DEFAULT_FILES, "output/folds/default.csv"]
+    assert len(E.code_digest(project)) == 12
+    assert "output/folds/default.csv" in E.freeze(project)["files"]
 
 
 def test_files_outside_the_project_cannot_be_listed(project):

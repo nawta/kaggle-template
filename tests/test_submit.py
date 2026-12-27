@@ -137,8 +137,10 @@ def test_id_spelling_is_compared_as_text(project):
 
 def test_command_and_message_are_built_as_documented(project):
     assert T.compose_message("lr 下げた", {"exp": "exp001_x", "run": "000", "cv": 0.4321}) == (
-        "exp001_x/000 cv=0.43210 | lr 下げた"
+        "exp001_x/000 cv=0.4321 | lr 下げた"
     )
+    # 小さい値の指標でも桁が潰れない（小数点以下の桁数を固定すると cv=0.00000 になる）
+    assert "cv=2.5e-07 |" in T.compose_message("x", {"exp": "e", "run": "0", "cv": 2.5e-7})
     assert T.compose_message("手動", {"exp": "", "run": "", "cv": ""}) == "手動"
     assert T.build_command("demo", "sub.csv", "m") == ["competitions", "submit", "demo", "-f", "sub.csv", "-m", "m"]
     assert T.build_command("demo", "submission.csv", "m", kernel="u/k", kernel_version=3)[-4:] == [
@@ -193,7 +195,7 @@ def test_cli_dry_run_sends_nothing_and_writes_no_ledger(project, monkeypatch):
     monkeypatch.setattr(T, "_run_streaming", forbidden)
     result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline"])
     assert result.exit_code == 0, result.output
-    assert "dry-run" in result.output and "exp001_x/000 cv=0.43210 | baseline" in result.output
+    assert "dry-run" in result.output and "exp001_x/000 cv=0.4321 | baseline" in result.output
     assert not (root / T.LEDGER_FILE).exists()
 
 
@@ -273,7 +275,7 @@ def test_waiting_is_done_by_this_tool_after_the_ledger_is_written(cli, monkeypat
     assert "--wait" not in calls[0]  # kaggle CLI の --wait は使わない
     assert seen == {"slug": "demo", "ref": "777", "timeout": 600, "interval": 30, "ledger_rows_when_waiting": 1}
     row = T.read_ledger(root / T.LEDGER_FILE)[0]
-    assert (row["status"], row["public_lb"]) == ("complete", "0.512") and "0.51200" in result.output
+    assert (row["status"], row["public_lb"]) == ("complete", "0.512") and "public LB 0.512。" in result.output
 
 
 @pytest.mark.parametrize(

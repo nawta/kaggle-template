@@ -115,7 +115,7 @@ def test_two_samples_share_folds_and_can_be_ensembled_and_collected(tmp_path, mo
 
 
 @pytest.mark.parametrize("exp", SAMPLES)
-def test_hydra_entry_point_runs_end_to_end(exp, tmp_path, real_rmse_metric):
+def test_hydra_entry_point_runs_end_to_end(exp, tmp_path, unmodified_template):
     """Hydra と wandb が入っている環境でだけ動く結合テスト（入口の run.py まで通す）。"""
     pytest.importorskip("hydra")
     pytest.importorskip("wandb")

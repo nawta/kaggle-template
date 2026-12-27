@@ -29,7 +29,9 @@ import click
 from tools import _kaggle as K
 from utils import competition as C
 
-# 推論側が学習と同じ設定・同じ fold で動くよう、コンペの設定と共有 fold 表も一緒に送る
+# 推論側が学習と同じ設定・同じ fold で動くよう、コンペの設定と共有 fold 表も一緒に送る。
+# 指定した実験の学習の記録（results.json。学習で実際に使われた設定が入っている）も送る
+RECORD_GLOB = "output/experiments/{exp}/*/results.json"
 CODE_GLOBS = (
     "utils/**/*.py",
     "competition/**/*.py",
@@ -71,6 +73,7 @@ def _candidates(root: Path, exps: list[str]) -> list[Path]:
         if not exp_dir.is_dir():
             raise click.ClickException(f"実験フォルダがありません: experiments/{exp}")
         files.update(p.relative_to(root) for p in exp_dir.rglob("*") if p.is_file() and p.suffix in EXP_SUFFIXES)
+        files.update(p.relative_to(root) for p in root.glob(RECORD_GLOB.format(exp=exp)) if p.is_file())
     return sorted(p for p in files if not _in_skipped_dir(p))
 
 

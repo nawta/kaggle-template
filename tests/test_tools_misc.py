@@ -1,11 +1,14 @@
 """小さめのツール（コンペ設定・fold CLI・凍結 CLI・push・upload・run_bg）のテスト。"""
 
+import enum
 import importlib
 import json
 import os
+import shutil
 import subprocess
+import sys
 import time
-from dataclasses import replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -211,6 +214,10 @@ def code_project(tmp_path):
         "output/folds/default.csv": "id,fold\n1,0\n",
         "output/folds/default.csv.meta.json": "{}",
         "output/experiments/exp001_x/001/oof.csv": "id,fold,target,pred\n",
+        "output/experiments/exp001_x/001/results.json": '{"config": {"seed": 1}}',
+        "output/experiments/exp001_x/001_seed=2/results.json": '{"config": {"seed": 2}}',
+        "output/experiments/exp001_x/001/submission.csv": "id,target\n",
+        "output/experiments/exp002_y/000/results.json": '{"config": {}}',
     }
     for rel, text in files.items():
         path = tmp_path / rel
@@ -231,6 +238,9 @@ def test_code_dataset_carries_settings_and_fold_tables_but_no_credentials(code_p
         "experiments/exp001_x/exp/001.yaml",
         "output/folds/default.csv",  # 学習と同じ fold 表
         "output/folds/default.csv.meta.json",
+        # 学習で実際に使われた設定の記録（推論側はこれを読む）。予測や提出ファイルは送らない
+        "output/experiments/exp001_x/001/results.json",
+        "output/experiments/exp001_x/001_seed=2/results.json",
     }
     # 拡張子は対象だが名前が認証情報らしいもの。dry-run で「送らない」と表示する
     # （.env は拡張子が対象外なので、候補にも入らない）
@@ -418,8 +428,63 @@ def test_upload_model_checks_what_the_cli_reported(model_dir, monkeypatch, flags
 # ---- kernel/inference.py ------------------------------------------------------
 
 
-def test_inference_uses_the_same_config_as_training(tmp_path):
-    inference = importlib.import_module("kernel.inference")
+class Kind(enum.Enum):
+    A = 1
+    B = 2
+
+
+@dataclass
+class ModelConfig:
+    lr: float = 0.1
+    depth: int = 3
+    name: str = "gbdt"
+
+
+@dataclass
+class NestedConfig:
+    """入れ子・辞書・列挙・省略可能な項目を持つ設定（Hydra の構造化設定でよく使う形）。"""
+
+    debug: bool = False
+    seed: int = 0
+    model: ModelConfig = field(default_factory=ModelConfig)
+    weights: dict[str, float] = field(default_factory=lambda: {"a": 1.0, "b": 2.0})
+    class_weight: dict[int, float] = field(default_factory=dict)
+    folds: list[int] = field(default_factory=lambda: [0, 1, 2])
+    rates: list[float] = field(default_factory=list)
+    tag: str | None = None
+    kind: Kind = Kind.A
+    cache: Path = Path("cache")
+
+
+NESTED = SimpleNamespace(ExpConfig=NestedConfig)
+
+
+@pytest.fixture
+def inference(monkeypatch):
+    """kernel/inference.py。main() が足す import パスを、テストのあとに元へ戻す。"""
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    return importlib.import_module("kernel.inference")
+
+
+@pytest.fixture
+def code_dir(tmp_path):
+    """コードの Dataset を展開したのと同じ中身のフォルダ（このリポジトリの output/ には左右されない）。"""
+    target = tmp_path / "code"
+    for rel in push_kaggle.collect_code_files(ROOT, ["exp000_sample"]):
+        if rel.parts[0] == "output":
+            continue
+        (target / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, target / rel)
+    return target
+
+
+def write_yaml(exp_dir, run, text):
+    (exp_dir / "exp").mkdir(parents=True, exist_ok=True)
+    (exp_dir / "exp" / f"{run}.yaml").write_text(text)
+    return exp_dir
+
+
+def test_inference_reads_the_yaml_the_way_hydra_does(inference, tmp_path):
     pipeline = importlib.import_module("experiments.exp000_sample.pipeline")
     exp_dir = ROOT / "experiments" / "exp000_sample"
     assert inference.load_run_config(pipeline, exp_dir, "default") == pipeline.ExpConfig()
@@ -428,33 +493,184 @@ def test_inference_uses_the_same_config_as_training(tmp_path):
     with pytest.raises(SystemExit, match="設定ファイルがありません"):
         inference.load_run_config(pipeline, exp_dir, "999")
 
-    custom = tmp_path / "exp001_x"
-    (custom / "exp").mkdir(parents=True)
-    (custom / "exp" / "002.yaml").write_text("defaults:\n  - default@_here_\nseed: 5\nlearning_rte: 0.5\n")
+    custom = write_yaml(tmp_path / "exp001_x", "002", "defaults:\n  - default@_here_\nseed: 5\nlearning_rte: 0.5\n")
     with pytest.raises(SystemExit, match="learning_rte"):  # 綴りの違う項目を黙って無視しない
         inference.load_run_config(pipeline, custom, "002")
 
 
-def test_inference_reproduces_the_training_submission(tmp_path):
-    inference = importlib.import_module("kernel.inference")
+def test_yaml_settings_are_merged_into_nested_defaults_with_hydra_types(inference, tmp_path):
+    # 再発防止: 入れ子の設定を丸ごと dict で置き換えていた（書いていない項目の既定値が消える）。
+    # また `lr: 1e-3` を PyYAML の既定のまま読むと文字列になり、Hydra（数値として読む）と食い違っていた
+    text = """
+defaults:
+  - default@_here_
+  - _self_
+seed: "7"
+debug: "yes"
+model:
+  lr: 1e-3
+weights:
+  b: 3
+class_weight: {0: 1.5, 1: 2}
+folds: [1]
+rates: [1, 2.5e-1]
+tag: 2024-01-01
+kind: B
+cache: /tmp/x
+"""
+    cfg = inference.load_run_config(NESTED, write_yaml(tmp_path / "exp", "001", text), "001")
+    assert cfg == NestedConfig(
+        debug=True,
+        seed=7,
+        model=ModelConfig(lr=0.001, depth=3, name="gbdt"),  # 書いていない depth と name は既定値のまま
+        weights={"a": 1.0, "b": 3.0},  # dict は項目ごとに重ねる
+        class_weight={0: 1.5, 1: 2.0},
+        folds=[1],  # list は丸ごと置き換える
+        rates=[1.0, 0.25],
+        tag="2024-01-01",  # 日付らしい文字列を日付型に変えない
+        kind=Kind.B,
+        cache=Path("/tmp/x"),
+    )
+    assert isinstance(cfg.model.lr, float) and isinstance(cfg.weights["b"], float) and isinstance(cfg.seed, int)
+    assert inference.load_run_config(NESTED, write_yaml(tmp_path / "exp", "002", "tag: null\n"), "002").tag is None
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("defaults:\n  - 001@_here_\nseed: 1\n", "defaults"),  # 別の設定を土台にする書き方は再現できない
+        ("defaults:\n  - default@_here_\n  - override /env: gpu\n", "defaults"),
+        ("model:\n  lr: fast\n", "model.lr"),
+        ("seed: 1.5\n", "seed"),
+        ("seed: true\n", "seed"),
+        ("seed: null\n", "seed"),
+        ("model: 3\n", "model"),
+        ("model:\n  lrr: 1\n", "lrr"),
+        ("tag: ${oc.env:TAG}\n", "補間"),
+        ("seed: ???\n", "seed"),
+        ("seed: 1\nseed: 2\n", "seed"),  # 同じ項目を2回書いている
+        ("kind: C\n", "kind"),
+        ("folds: 3\n", "folds"),
+        ("folds: [a]\n", "folds"),
+        ("- seed\n", "項目: 値"),
+    ],
+)
+def test_yaml_that_cannot_be_reproduced_exactly_is_refused(inference, tmp_path, body, message):
+    # Hydra と同じ結果になると言い切れない書き方は、黙って近い値で進めずに止める
+    exp_dir = write_yaml(tmp_path / "exp", "001", body)
+    with pytest.raises(SystemExit, match=message):
+        inference.load_run_config(NESTED, exp_dir, "001")
+
+
+def test_recorded_settings_come_back_exactly_as_the_training_run_used_them(inference, tmp_path):
+    from utils import artifacts
+
+    original = NestedConfig(
+        seed=3,
+        model=ModelConfig(lr=1e-3, depth=9, name="x"),
+        weights={"b": 0.5},  # 既定値にある "a" を消した設定
+        class_weight={0: 1.0, 2: 3.5},
+        folds=[2, 0],
+        rates=[0.1],
+        tag="2024-01-01",
+        kind=Kind.B,
+        cache=Path("/data/cache"),
+    )
+    # results.json に書かれるのと同じ変換（utils/artifacts.py）を通す
+    recorded = json.loads(json.dumps(artifacts._jsonable(asdict(original))))
+    assert recorded["kind"] == "B" and recorded["class_weight"] == {"0": 1.0, "2": 3.5}
+    rebuilt = inference.overlay(NestedConfig(), recorded, "config", merge_dicts=False)
+    assert rebuilt == original
+    assert list(rebuilt.class_weight) == [0, 2]  # JSON で文字列になったキーを、宣言された型に戻す
+    assert "a" not in rebuilt.weights  # 記録は丸ごとの値。既定値と混ぜない
+    with pytest.raises(SystemExit, match="removed_option"):  # 学習のあとで項目を消したコードとは組み合わせない
+        inference.overlay(NestedConfig(), recorded | {"removed_option": 1}, "config", merge_dicts=False)
+
+
+def record_run(code, exp, run, config, **extra):
+    path = code / "output" / "experiments" / exp / run / "results.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"exp_name": f"{exp}/{run}", "config": config, **extra}))
+    return path
+
+
+def test_inference_prefers_the_settings_recorded_by_the_training_run(inference, code_dir, capsys):
+    # 再発防止: コマンドラインで上書きして学習した run（001_alpha=0.001 など）を、推論側で再現する手段が無かった
+    pipeline = importlib.import_module("experiments.exp000_sample.pipeline")
+    trained = replace(pipeline.ExpConfig(), seed=634, alpha=0.001)
+    record_run(code_dir, "exp000_sample", "001_alpha=0.001", asdict(trained))
+    cfg, source = inference.resolve_config(pipeline, code_dir, "exp000_sample", "001_alpha=0.001")
+    assert cfg == trained and "学習の記録" in source and "results.json" in source
+
+    # 記録が無い run は yaml を読み直す。上書き付きの run には yaml が無いので、理由を付けて止める
+    cfg, source = inference.resolve_config(pipeline, code_dir, "exp000_sample", "001")
+    assert cfg == replace(pipeline.ExpConfig(), seed=634) and "001.yaml" in source and "学習の記録が無い" in source
+    with pytest.raises(SystemExit, match="学習の記録"):
+        inference.resolve_config(pipeline, code_dir, "exp000_sample", "001_seed=1")
+
+    # yaml を学習のあとで書き換えていたら、記録のほうを使い、食い違いを知らせる
+    record_run(code_dir, "exp000_sample", "001", asdict(replace(pipeline.ExpConfig(), seed=1)))
+    cfg, source = inference.resolve_config(pipeline, code_dir, "exp000_sample", "001")
+    assert cfg.seed == 1 and "001.yaml の内容は、この記録と違います" in source
+    # コードに後から足した項目（記録に無い）は既定値になる。そのことも知らせる
+    partial = {k: v for k, v in asdict(pipeline.ExpConfig()).items() if k != "alpha"}
+    record_run(code_dir, "exp000_sample", "002", partial)
+    cfg, source = inference.resolve_config(pipeline, code_dir, "exp000_sample", "002")
+    assert cfg == pipeline.ExpConfig() and "記録に無い項目は既定値" in source and "alpha" in source
+    # 壊れた記録は、黙って yaml に切り替えずに止める
+    record_run(code_dir, "exp000_sample", "001", {}).write_text("{broken")
+    with pytest.raises(SystemExit, match="読めません"):
+        inference.resolve_config(pipeline, code_dir, "exp000_sample", "001")
+
+
+def test_inference_reproduces_the_training_submission(inference, code_dir, tmp_path):
     pipeline = importlib.import_module("experiments.exp000_sample.pipeline")
     cfg = replace(pipeline.ExpConfig(), seed=634)  # exp/001.yaml と同じ設定
     pipeline.run(
         cfg, exp_name="exp000_sample/001", output_dir=tmp_path / "train", input_dir=tmp_path, folds_dir=tmp_path / "f"
     )
     out = tmp_path / "kaggle_out"
-    inference.main(["--exp", "exp000_sample", "--run", "001", "--code-dir", str(ROOT), "--output-dir", str(out)])
+    inference.main(["--exp", "exp000_sample", "--run", "001", "--code-dir", str(code_dir), "--output-dir", str(out)])
     trained = pd.read_csv(tmp_path / "train" / "submission.csv")
     inferred = pd.read_csv(out / "submission.csv")
     pd.testing.assert_frame_equal(trained, inferred)
+    assert (out / "work" / "folds" / "sample.csv").is_file()  # fold 表が同梱されていないので、同じ条件で作った
 
 
-def test_inference_refuses_debug_configs_and_finds_inputs_wherever_kaggle_puts_them(tmp_path, monkeypatch):
-    inference = importlib.import_module("kernel.inference")
+def test_inference_uses_the_fold_table_and_settings_shipped_with_the_code(inference, code_dir, tmp_path, capsys):
+    # 再発防止: 推論側が同梱の fold 表を使うことを確かめるテストが無かった（外しても全テストが通った）
+    from utils import folds as F
+
     pipeline = importlib.import_module("experiments.exp000_sample.pipeline")
-    monkeypatch.setattr(inference, "load_run_config", lambda *a: replace(pipeline.ExpConfig(), debug=True))
+    cfg = replace(pipeline.ExpConfig(), seed=634, alpha=0.5)
+    train, _, _ = pipeline.load_data(cfg, None)
+    # 設定（kfold・seed 42）から作り直した表とは中身が違う fold 表。作成条件の記録は設定と同じ
+    table = F.make_folds(train["id"], n_splits=cfg.n_splits, seed=123)
+    regenerated = F.make_folds(train["id"], n_splits=cfg.n_splits, seed=cfg.fold_seed)
+    assert F.fold_fingerprint(table) != F.fold_fingerprint(regenerated)
+    meta = {"strategy": cfg.fold_strategy, "n_splits": cfg.n_splits, "seed": cfg.fold_seed, "stratify_bins": None}
+    F.save_folds(table, code_dir / "output" / "folds" / "sample.csv", meta=meta)
+    record_run(code_dir, "exp000_sample", "001_alpha=0.5", asdict(cfg))
+
+    out = tmp_path / "kaggle_out"
+    inference.main(
+        ["--exp", "exp000_sample", "--run", "001_alpha=0.5", "--code-dir", str(code_dir), "--output-dir", str(out)]
+    )
+    record = json.loads((out / "work" / "results.json").read_text())
+    assert record["folds"]["fingerprint"] == F.fold_fingerprint(table)
+    assert record["config"]["alpha"] == 0.5 and record["seed"] == 634
+    assert not (out / "work" / "folds").exists() and (out / "submission.csv").is_file()
+    printed = capsys.readouterr().out
+    assert "設定: 学習の記録" in printed and "fold 表: " in printed and "output/folds/sample.csv" in printed
+
+
+def test_inference_refuses_debug_configs_and_finds_inputs_wherever_kaggle_puts_them(
+    inference, code_dir, tmp_path, monkeypatch
+):
+    pipeline = importlib.import_module("experiments.exp000_sample.pipeline")
+    monkeypatch.setattr(inference, "resolve_config", lambda *a: (replace(pipeline.ExpConfig(), debug=True), "テスト"))
     with pytest.raises(SystemExit, match="debug"):
-        inference.main(["--exp", "exp000_sample", "--code-dir", str(ROOT), "--output-dir", str(tmp_path / "o")])
+        inference.main(["--exp", "exp000_sample", "--code-dir", str(code_dir), "--output-dir", str(tmp_path / "o")])
 
     (tmp_path / "input" / "competitions" / "demo").mkdir(parents=True)
     (tmp_path / "input" / "demo-code" / "utils").mkdir(parents=True)

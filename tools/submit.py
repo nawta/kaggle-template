@@ -239,7 +239,7 @@ def compose_message(message: str, info: dict) -> str:
     if info.get("exp"):
         head.append(f"{info['exp']}/{info['run']}")
     if info.get("cv") not in ("", None):
-        head.append(f"cv={float(info['cv']):.5f}")
+        head.append(f"cv={float(info['cv']):.6g}")
     return f"{' '.join(head)} | {message}" if head else message
 
 
@@ -407,7 +407,7 @@ def main(
             err=True,
         )
         sys.exit(3)
-    score = "-" if final["public"] is None else f"{final['public']:.5f}"
+    score = "-" if final["public"] is None else f"{final['public']:.6g}"
     click.echo(f"採点完了: public LB {score}。`make results` で docs/experiments.md に反映できます")
 
 

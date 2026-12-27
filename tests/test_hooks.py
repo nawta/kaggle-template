@@ -430,9 +430,9 @@ def test_session_card_summarises_existing_files(project, wrapper_process):
     collect_results.write_tsv(
         project / "docs/results.tsv",
         [
-            results_row("exp001_a", "0.800000"),
-            results_row("exp002_b", "0.900000"),
-            results_row("exp003_c", "0.990000", comparable="no"),
+            results_row("exp001_a", "0.8"),
+            results_row("exp002_b", "0.900000123456"),
+            results_row("exp003_c", "0.99", comparable="no"),
         ],
     )
     runs = project / "logs" / "runs"
@@ -457,12 +457,12 @@ def test_session_card_summarises_existing_files(project, wrapper_process):
     assert "コンペ: demo" in text and "締切まで 2 日" in text and "今日の提出 0/3" in text
     assert "指標: auc（大きいほど良い" in text
     assert "評価器: 未凍結" in text
-    assert "ベスト CV: 0.900000（exp002_b/001）" in text
+    assert "ベスト CV: 0.9（exp002_b/001）" in text  # 台帳は 12 桁で持ち、表示は 6 桁（make results と同じ）
     assert "実行中のジョブ: 20270101-000003_live（" in text
     assert "20270101-000001_oom (EXIT=137)" in text and "20270101-000002_dead (EXIT なしで終了)" in text
     assert "20270101-000006_reused (EXIT なしで終了)" in text
     assert "20270101-000000_ok" not in text and "retry" not in text
-    assert "系列が" not in text
+    assert "系列が" not in text and "結果が無い実行" not in text
     assert len(text.splitlines()) <= 15
 
 
@@ -478,13 +478,13 @@ def test_session_card_handles_toml_dates_overdue_deadlines_and_mixed_series(proj
     collect_results.write_tsv(
         project / "docs/results.tsv",
         [
-            results_row("exp001_a", "0.100000", series="old", created="2027-01-01T00:00:00+00:00"),
-            results_row("exp002_b", "0.800000", series="new", created="2027-01-05T00:00:00+00:00"),
+            results_row("exp001_a", "0.1", series="old", created="2027-01-01T00:00:00+00:00"),
+            results_row("exp002_b", "0.8", series="new", created="2027-01-05T00:00:00+00:00"),
             results_row("exp003_c", "nan", series="new", created="2027-01-06T00:00:00+00:00"),
         ],
     )
     text = module.build(project, today=date(2027, 2, 27))
-    assert "ベスト CV: 0.800000（exp002_b/001）" in text  # 古い系列の 0.1 とは比べない
+    assert "ベスト CV: 0.8（exp002_b/001）" in text  # 古い系列の 0.1 とは比べない
     assert "系列が 2 個ある" in text
 
 
@@ -517,6 +517,71 @@ def test_session_card_best_matches_the_ledger_tool(project):
         assert mine == theirs and mine["exp"] in ("exp001_a", "exp004_d")
     assert module.comparable_rows(rows) == collect_results.comparable_rows(rows)
     assert module.series_count(rows) == len(collect_results.best_by_series(rows, False)) == 2
+
+
+def test_session_card_lists_runs_without_a_result_and_never_uses_their_old_score(project):
+    module = load("session_context")
+    (project / "competition/metric.py").write_text('METRIC_NAME = "rmse"\nGREATER_IS_BETTER = False\n')
+    unfinished = {"comparable": "no", "series": "", "eval_state": collect_results.UNFINISHED}
+    rows = [results_row("exp001_a", "0.5")] + [results_row(f"exp00{n}_x", "", **unfinished) for n in range(2, 7)]
+    collect_results.write_tsv(project / "docs/results.tsv", rows)
+    text = module.build(project)
+    assert "ベスト CV: 0.5（exp001_a/001）" in text
+    assert "結果が無い実行（実行中か途中で落ちた）: exp002_x/001, exp003_x/001, exp004_x/001 ほか 2 件" in text
+    assert module.UNFINISHED == collect_results.UNFINISHED
+
+
+def test_session_card_reads_ledgers_saved_with_a_bom_or_another_encoding(project):
+    # 再発防止: 表計算ソフトで保存し直した台帳（BOM 付き）で「今日の提出」が 0 と出ていた。
+    # また、UTF-8 でないファイルが1つあるだけで、表示全体が出なくなっていた
+    from datetime import UTC, datetime
+
+    module = load("session_context")
+    (project / "competition/metric.py").write_text('METRIC_NAME = "rmse"\nGREATER_IS_BETTER = False\n')
+    (project / "competition/competition.toml").write_text('slug = "demo"\n[submission]\ndaily_limit = 5\n')
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    ledger = f"submitted_at,competition,file,message\n{now},demo,a.csv,メモ\n{now},other,b.csv,x\n"
+    (project / "docs").mkdir()
+    (project / "docs/submissions.csv").write_bytes(b"\xef\xbb\xbf" + ledger.encode("utf-8"))
+    collect_results.write_tsv(project / "docs/results.tsv", [results_row("exp001_a", "0.5", note="基準")])
+    tsv = project / "docs/results.tsv"
+    tsv.write_bytes(b"\xef\xbb\xbf" + tsv.read_bytes().replace("基準".encode(), "基準".encode("cp932")))
+    text = module.build(project)
+    assert "今日の提出 1/5" in text and "ベスト CV: 0.5（exp001_a/001）" in text
+
+
+def test_session_card_keeps_the_other_sections_when_one_file_cannot_be_read(project, monkeypatch):
+    module = load("session_context")
+    (project / "competition/metric.py").write_text('METRIC_NAME = "rmse"\nGREATER_IS_BETTER = False\n')
+    (project / "competition/competition.toml").write_text('slug = "demo"\n')
+    (project / "docs").mkdir()
+    (project / "docs/results.tsv").write_bytes(b"exp\trun\tcv\n\x00\x00\t\x00\n")  # 壊れた台帳
+    (project / "docs/submissions.csv").mkdir()  # ファイルのはずの場所がフォルダ
+    (project / "competition/evaluator.lock.json").write_text('{"files": []}')  # 形の違う凍結記録
+    text = module.build(project)
+    assert "コンペ: demo" in text and "今日の提出 ?（docs/submissions.csv を読めません）" in text
+    assert "指標: rmse" in text
+    assert "評価器（competition/evaluator.lock.json）: 読めません" in text
+    assert "守ること:" in text and "評価器（指標・CV ループ" in text
+    monkeypatch.setattr(module, "jobs", lambda root: 1 / 0)
+    assert "ジョブ（logs/runs/）: 読めません" in module.build(project)
+
+
+def test_session_card_reads_a_ledger_written_by_an_older_version(project):
+    module = load("session_context")
+    (project / "competition/metric.py").write_text('METRIC_NAME = "rmse"\nGREATER_IS_BETTER = False\n')
+    old = "exp\trun\tdate\tcv\tcomparable\teval_gen\teval_state\tstatus\n"
+    old += "exp001_a\t000\t2026-11-01T00:00:00+00:00\t0.500000\tyes\t1\tfrozen\t\n"
+    old += "exp002_b\t000\t2026-11-02T00:00:00+00:00\t0.700000\tyes\t1\tfrozen\t\n"
+    old += "exp003_c\t000\t2026-11-03T00:00:00+00:00\t0.900000\tyes\t2\tfrozen\t\n"  # 評価器の世代が違う
+    (project / "docs").mkdir()
+    (project / "docs/results.tsv").write_text(old)
+    mine = module.read_results(project)
+    theirs = collect_results.read_tsv(project / "docs/results.tsv")
+    assert [(r["created"], r["series"]) for r in mine] == [(r["created"], r["series"]) for r in theirs]
+    assert module.best_row(mine, False)["exp"] == collect_results.best_row(theirs, False)["exp"] == "exp003_c"
+    text = module.build(project)
+    assert "ベスト CV: 0.9（exp003_c/000）" in text and "系列が 2 個ある" in text
 
 
 def test_session_hook_prints_plain_text_and_survives_an_empty_project(project, tmp_path_factory):

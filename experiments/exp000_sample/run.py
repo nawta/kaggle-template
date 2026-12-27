@@ -56,7 +56,8 @@ def main(
     # 出力先は <実験フォルダ>/<設定番号（+ 上書きした項目）>。例: exp000_sample/001、exp000_sample/001_seed=1、
     # exp000_sample/001_debug。上書きや debug の実行が、同じ番号の本番の結果を上書きしないようにしている
     hydra_cfg = HydraConfig.get()
-    exp_name = f"{Path(sys.argv[0]).parent.name}/{run_name(hydra_cfg.runtime.choices.exp, hydra_cfg.overrides.task)}"
+    run = run_name(hydra_cfg.runtime.choices.exp, hydra_cfg.overrides.task, debug=bool(cfg.exp.debug))
+    exp_name = f"{Path(sys.argv[0]).parent.name}/{run}"
     output_dir = Path(cfg.env.exp_output_dir) / exp_name
     output_dir.mkdir(parents=True, exist_ok=True)
 

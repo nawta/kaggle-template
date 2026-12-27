@@ -170,6 +170,13 @@ def _meta_path(path: Path) -> Path:
     return path.with_suffix(path.suffix + ".meta.json")
 
 
+def remove_folds(path) -> None:
+    """fold 表と、隣の作成条件（meta）を消す。作り直した表が使えないと分かったときに使う。"""
+    path = Path(path)
+    path.unlink(missing_ok=True)
+    _meta_path(path).unlink(missing_ok=True)
+
+
 def save_folds(folds: pd.DataFrame, path, *, meta: dict | None = None) -> Path:
     """fold 表を CSV に保存し、隣に作成条件（meta）を残す。"""
     path = Path(path)
@@ -264,9 +271,16 @@ def load_or_make_folds(
       - 既存の表が作成後に書き換えられている（meta の fingerprint と合わない）
       - 渡した ids が fold 表の一部しか含まない（前処理で行が落ちている）。意図して絞るなら allow_subset=True
       - groups を渡したのに、同じ group が複数の fold にまたがっている
+      - 表がまだ無いのに allow_subset=True（絞った行から共有の表を作ってしまう）
     """
     path = Path(path)
     created = not path.exists()
+    if created and allow_subset:
+        raise FoldError(
+            f"fold 表 {path} がまだありません。行を絞った実行（allow_subset=True）から共有の fold 表を作ると、"
+            "以後の全行の実験が「fold 表に無い id」で止まります。先に全行で1回実行するか、"
+            "tools/make_folds.py で表を作ってください"
+        )
     if created:
         folds = make_folds(
             ids,
@@ -285,7 +299,8 @@ def load_or_make_folds(
         )
         folds = load_folds(path)  # 以後の実行と同じ経路（ファイルから読む）で確かめる
     else:
-        if groups is not None and strategy not in ("group", "stratified_group"):
+        # 自分で作った fold 表（時系列など。strategy は自由な名前）は、下で実際の重なりを確かめる
+        if groups is not None and strategy in ("kfold", "stratified"):
             raise FoldError(
                 f"groups を渡していますが、strategy={strategy} は group を見ません。"
                 "group を守る fold 表（strategy=group / stratified_group）を使ってください"

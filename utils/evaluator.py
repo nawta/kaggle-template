@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import tomllib
 from datetime import UTC, datetime
@@ -60,29 +61,32 @@ def _git_commit(root: Path) -> str | None:
 
 
 def _checked_relative(rel: str, root: Path) -> str:
-    """凍結対象のパスを、ルートからの相対パス（/ 区切り）に揃える。ルートの外は受け付けない。"""
-    path = Path(rel)
-    resolved = (path if path.is_absolute() else root / path).resolve()
-    try:
-        return resolved.relative_to(root.resolve()).as_posix()
-    except ValueError:
-        raise EvaluatorError(f"凍結対象はプロジェクトの中のファイルにしてください: {rel}") from None
+    """凍結対象のパスを、ルートからの相対パス（/ 区切り）に揃える。ルートの外は受け付けない。
+
+    `..` を畳むだけで、シンボリックリンクは解決しない（`output/` をデータ用ディスクへのリンクに
+    している環境で、fold 表が「プロジェクトの外」と判定されないようにするため）。
+    """
+    base = os.path.normpath(str(root))
+    full = os.path.normpath(os.path.join(base, rel))
+    if full != base and not full.startswith(base + os.sep):
+        raise EvaluatorError(f"凍結対象はプロジェクトの中のファイルにしてください: {rel}")
+    return Path(os.path.relpath(full, base)).as_posix()
 
 
 def evaluator_files(root: Path | None = None) -> list[str]:
     """凍結対象のファイル（プロジェクトルートからの相対パス）を返す。
 
-    competition/experiment.toml に `[evaluator] files` があればそれを使い（nstack と共用）、
-    無ければ既定のファイルを使う。どちらの場合も、作成済みの fold 表は必ず対象に加える
-    （一覧に書き忘れただけで fold 表が凍結から外れるのを防ぐ）。
+    既定の5ファイルと作成済みの fold 表は、必ず対象になる。competition/experiment.toml の
+    `[evaluator] files`（nstack と共用）は、対象を「足す」ための一覧で、減らすことはできない。
+    一覧に書き忘れただけで凍結から外れたり、一覧の有無で評価器のハッシュ（系列）が
+    変わったりしないようにするため。
     """
     root = root or project_root()
     files = list(DEFAULT_FILES)
     spec = root / SPEC_FILE
     if spec.exists():
         listed = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {}).get("files") or []
-        if listed:
-            files = [_checked_relative(str(f), root) for f in listed]
+        files += [f for f in (_checked_relative(str(item), root) for item in listed) if f not in files]
     tables = sorted(p.relative_to(root).as_posix() for p in root.glob(FOLD_GLOB))
     return files + [t for t in tables if t not in files]
 

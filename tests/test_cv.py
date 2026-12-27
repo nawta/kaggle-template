@@ -228,3 +228,35 @@ def test_training_scope_is_recorded(data):
     y, folds = data
     res = run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=rmse, greater_is_better=False)
     assert res.train_on == "rest" and res.to_dict()["train_on"] == "rest"
+
+
+def test_single_column_target_scores_the_same_as_a_flat_one(data):
+    # 形を確かめない指標だと、(n, 1) の正解と (n,) の予測の引き算が (n, n) に広がって別の値になる
+    y, folds = data
+
+    def careless_rmse(y_true, y_pred):
+        return float(np.sqrt(np.mean((np.asarray(y_true) - np.asarray(y_pred)) ** 2)))
+
+    def perfect(train_idx, valid_idx, fold):
+        return y[valid_idx]
+
+    flat = run_cv(y, folds, perfect, metric_fn=careless_rmse, greater_is_better=False)
+    column = run_cv(y.reshape(-1, 1), folds, perfect, metric_fn=careless_rmse, greater_is_better=False)
+    assert flat.cv_score == column.cv_score == 0.0
+    assert column.oof.shape == (60,)
+
+
+def test_missing_text_labels_are_an_error():
+    y = np.array(["cat", "dog", None, "cat", "dog", "cat"], dtype=object)
+    folds = np.arange(6) % 2
+
+    def accuracy(y_true, y_pred):
+        return 1.0
+
+    with pytest.raises(CVError, match="欠損"):
+        run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=accuracy, greater_is_better=True)
+    y[2] = "dog"
+    assert (
+        run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=accuracy, greater_is_better=True).cv_score
+        == 1.0
+    )

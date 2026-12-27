@@ -160,3 +160,19 @@ def test_state_captured_at_the_start_is_recorded_as_given(tmp_path):
     path = A.save_results(tmp_path, exp_name="x/000", cv=cv, git=git, evaluator_state=state, root=tmp_path)
     rec = json.loads(path.read_text())
     assert rec["git"] == git and rec["evaluator"] == state
+
+
+def test_values_read_back_from_csv_are_bit_identical(tmp_path):
+    rng = np.random.default_rng(0)
+    values = rng.normal(size=500) * 10.0 ** rng.integers(-8, 8, size=500)
+    A.save_oof(tmp_path, np.arange(500), values, values / 3.0, np.arange(500) % 5)
+    frame = A.load_oof(tmp_path)
+    assert (frame["target"].to_numpy() == values).all() and (frame["pred"].to_numpy() == values / 3.0).all()
+
+
+def test_target_fingerprint_reads_numbers_stored_as_objects():
+    ids = np.arange(4)
+    assert A.target_fingerprint(ids, np.array([0, 1, 1, 0], dtype=object)) == A.target_fingerprint(ids, [0, 1, 1, 0])
+    assert A.target_fingerprint(ids, np.array([0.0, -0.0, np.nan, 1.0])) == A.target_fingerprint(
+        ids, np.array([-0.0, 0.0, float("nan"), 1.0])
+    )

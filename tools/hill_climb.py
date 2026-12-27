@@ -19,7 +19,11 @@
   - 重みを OOF 全体で選んだスコアは楽観的なので、fold を跨いだ入れ子の評価（nested）も出す。
     他の実験と比べるときは nested の値を使う
   - 比較対象外の実験（debug・行を絞った実行・評価器が変更された状態の実行）を混ぜたら、
-    アンサンブルも比較対象外として記録する
+    アンサンブルも比較対象外として記録する。評価器のコードや指標が今と違う状態で学習した
+    メンバー（台帳で別の系列になる実験）を混ぜたときも同じ
+  - 正解は oof.csv に保存された型のまま指標へ渡す（整数のクラス番号を float に直さない）
+  - 書き出す前に、失敗しうる計算をすべて済ませる。そのうえで前回の成果物を消してから書く
+    （同じ名前で作り直したときに、前回の提出ファイルと今回の結果が同じフォルダに混ざらないようにする）
   - 指標が計算できない（NaN / inf）組み合わせが出たら止める。NaN は大小比較がすべて偽になり、
     黙って「改善なし」として扱われてしまうため
 """
@@ -27,6 +31,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -40,6 +45,8 @@ from utils import artifacts as A
 from utils import competition as C
 from utils.cv import CVResult
 from utils.folds import FOLD_COL, TRAIN_ONLY, fold_fingerprint
+
+WEIGHTS_FILE = "weights.json"
 
 
 class EnsembleError(ValueError):
@@ -201,7 +208,14 @@ def _load_test_preds(run_dirs: list[Path], names: list[str]) -> tuple[pd.DataFra
             base = frame
         elif frame[id_col].astype(str).tolist() != base[base.columns[0]].astype(str).tolist():
             raise EnsembleError(f"{name}: test_pred.csv の id の並びが他の実験と違います")
-        out[name] = frame[A.pred_columns(frame)].to_numpy(dtype=float)
+        try:
+            out[name] = frame[A.pred_columns(frame)].to_numpy(dtype=float)
+        except (TypeError, ValueError) as exc:
+            raise EnsembleError(f"{name}: test_pred.csv に数値でない予測があります（{exc}）") from exc
+        if out[name].size == 0 or not np.isfinite(out[name]).all():
+            raise EnsembleError(f"{name}: test_pred.csv の予測が空か、NaN/inf を含んでいます")
+        if out[name].shape != next(iter(out.values())).shape:
+            raise EnsembleError(f"{name}: test_pred.csv の予測の列数が他の実験と違います")
     assert base is not None
     return base, out
 
@@ -249,10 +263,15 @@ def blend_submission_files(run_dirs: list[Path], names: list[str], weights: dict
     return out
 
 
-def member_facts(run_dirs: list[Path], names: list[str]) -> tuple[list[str], str]:
+def member_facts(
+    run_dirs: list[Path], names: list[str], *, digest: str | None = None, metric_name: str | None = None
+) -> tuple[list[str], str]:
     """メンバーの results.json から、(アンサンブルを比較対象外にする理由, 学習範囲 train_on) を集める。
 
     results.json が無いメンバーは、比較してよい実験かどうかを確かめられないので理由に入れる。
+    digest（いまの評価器のコードのハッシュ）と metric_name（いまの指標）を渡すと、それと違う状態で
+    学習したメンバーも理由に入れる。アンサンブルの結果は「いまの評価器」の系列に記録されるので、
+    別の系列のメンバーを混ぜたものを、いまの系列の実験と同列に並べないため。
     """
     reasons: list[str] = []
     train_on: set[str] = set()
@@ -266,6 +285,15 @@ def member_facts(run_dirs: list[Path], names: list[str]) -> tuple[list[str], str
         if not record.get("comparable", False):
             why = "、".join(record.get("not_comparable_reasons") or []) or "理由の記録なし"
             reasons.append(f"メンバー {name} が比較対象外（{why}）")
+        member_digest = str((record.get("evaluator") or {}).get("digest") or "")
+        if digest is not None and member_digest != digest:
+            reasons.append(
+                f"メンバー {name} は評価器のコードが今と違う状態で学習されている"
+                f"（{member_digest or '記録なし'} / 今は {digest}）"
+            )
+        member_metric = str((record.get("metric") or {}).get("name") or "")
+        if metric_name is not None and member_metric != metric_name:
+            reasons.append(f"メンバー {name} の指標（{member_metric or '記録なし'}）が今の指標（{metric_name}）と違う")
     if len(train_on) > 1:
         reasons.append(f"メンバーの学習範囲（train_on）が揃っていない: {sorted(train_on)}")
     return reasons, (train_on.pop() if len(train_on) == 1 else "rest")
@@ -286,6 +314,13 @@ def main(
     started = time.time()
     root = C.project_root()
     dirs = list(run_dirs)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._=+-]*", name):
+        click.echo("エラー: --name は英数字と . _ = + - だけにしてください（出力フォルダの名前になります）", err=True)
+        sys.exit(2)
+    out_dir = root / "output" / "experiments" / "ensemble" / name
+    if any(Path(d).resolve() == out_dir.resolve() for d in dirs):
+        click.echo(f"エラー: 出力先（{out_dir.relative_to(root)}）と同じフォルダがメンバーに入っています", err=True)
+        sys.exit(2)
     try:
         base, preds = load_runs(dirs)
         tests = _load_test_preds(dirs, list(preds))
@@ -294,12 +329,18 @@ def main(
         sys.exit(2)
 
     folds = base[FOLD_COL].to_numpy()
-    y = base[A.target_columns(base)].to_numpy(dtype=float)
+    # 正解は保存された型のまま使う（クラス番号を添字に使う指標があるので、整数を float に直さない）
+    y = base[A.target_columns(base)].to_numpy()
+    if y.dtype == object:  # 型が混ざった列（bool と整数など）だけ、数値にまとめる
+        y = y.astype(float)
     scored = folds != TRAIN_ONLY
     args = {"max_iter": max_iter, "min_delta": min_delta, "weight_step": weight_step}
     sub = {k: v[scored] for k, v in preds.items()}
-    member_reasons, train_on = member_facts(dirs, list(preds))
+    member_reasons, train_on = member_facts(
+        dirs, list(preds), digest=A.evaluator.code_digest(root), metric_name=metric.METRIC_NAME
+    )
 
+    # ここから書き出しの直前まで: 失敗しうる計算をすべて済ませる（途中で失敗しても、前回の成果物には触れない）
     try:
         weights, optimistic, history = hill_climb(y[scored], sub, metric.score, metric.GREATER_IS_BETTER, **args)
         singles = {k: float(metric.score(_squeeze(y[scored]), _squeeze(v))) for k, v in sub.items()}
@@ -307,44 +348,45 @@ def main(
         nested_score = float(metric.score(_squeeze(y[scored]), _squeeze(nested[scored])))
         if not np.isfinite(nested_score):
             raise EnsembleError(f"nested の CV が有限ではありません（{nested_score}）")
+        used_folds = sorted(int(f) for f in np.unique(folds) if f != TRAIN_ONLY)
+        fold_scores = {
+            f: float(metric.score(_squeeze(y[folds == f]), _squeeze(nested[folds == f]))) for f in used_folds
+        }
+        test_blend = None if tests is None else _squeeze(blend(tests[1], weights))
+        submission = blend_submission_files(dirs, list(preds), weights) if blend_submissions else None
     except EnsembleError as exc:
         click.echo(f"エラー: {exc}", err=True)
         sys.exit(2)
     best_single = metric.best(singles.values())
 
-    click.echo("単体: " + ", ".join(f"{k}={v:.6f}" for k, v in singles.items()))
+    click.echo("単体: " + ", ".join(f"{k}={v:.6g}" for k, v in singles.items()))
     click.echo("重み: " + ", ".join(f"{k}={w:.3f}" for k, w in weights.items() if w > 0))
-    click.echo(f"ブレンド CV（重みを全 OOF で選択・楽観的）: {optimistic:.6f}")
-    click.echo(f"ブレンド CV（nested・比較にはこちらを使う）  : {nested_score:.6f}")
+    click.echo(f"ブレンド CV（重みを全 OOF で選択・楽観的）: {optimistic:.6g}")
+    click.echo(f"ブレンド CV（nested・比較にはこちらを使う）  : {nested_score:.6g}")
     if not metric.is_improvement(nested_score, best_single):
         click.echo("注意: nested の CV は単体の最良を上回っていません。このアンサンブルは採用しない方が安全です")
     for reason in member_reasons:
         click.echo(f"注意: {reason}。このアンサンブルは比較対象外として記録します")
 
-    out_dir = root / "output" / "experiments" / "ensemble" / name
-    out_dir.mkdir(parents=True, exist_ok=True)
+    # 前回の成果物（提出ファイルや重みを含む）を消してから書く。途中で止まった場合は「実行中」の印だけが残る
+    A.start_run(out_dir, f"ensemble/{name}")
+    (out_dir / WEIGHTS_FILE).unlink(missing_ok=True)
     id_col = base.columns[0]
     A.save_oof(out_dir, base[id_col], _squeeze(y), _squeeze(nested), folds, id_col=id_col)
     if tests is not None:
-        test_base, test_preds = tests
-        A.save_test_pred(
-            out_dir, test_base[test_base.columns[0]], _squeeze(blend(test_preds, weights)), id_col=test_base.columns[0]
-        )
+        test_base = tests[0]
+        A.save_test_pred(out_dir, test_base[test_base.columns[0]], test_blend, id_col=test_base.columns[0])
     else:
         click.echo("注意: test_pred.csv が揃っていないので、テスト予測のブレンドは作っていません")
-    if blend_submissions:
-        try:
-            blend_submission_files(dirs, list(preds), weights).to_csv(out_dir / "submission.csv", index=False)
-        except EnsembleError as exc:
-            click.echo(f"エラー: {exc}", err=True)
-            sys.exit(2)
+    if submission is not None:
+        submission.to_csv(out_dir / A.SUBMISSION_FILE, index=False)
         click.echo("submission.csv を同じ重みで平均しました（提出値が予測値そのもののコンペでだけ有効）")
+    (out_dir / WEIGHTS_FILE).write_text(json.dumps(weights, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    used_folds = sorted(int(f) for f in np.unique(folds) if f != TRAIN_ONLY)
     cv = CVResult(
         oof=nested,
         test_pred=None,
-        fold_scores={f: float(metric.score(_squeeze(y[folds == f]), _squeeze(nested[folds == f]))) for f in used_folds},
+        fold_scores=fold_scores,
         cv_score=nested_score,
         used_folds=used_folds,
         all_folds=used_folds,
@@ -374,7 +416,6 @@ def main(
         },
         root=root,
     )
-    (out_dir / "weights.json").write_text(json.dumps(weights, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     click.echo(
         f"保存しました: {out_dir.relative_to(root)}（oof.csv は nested のブレンド。次の段のスタッキングにも使えます）"
     )

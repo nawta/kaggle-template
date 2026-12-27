@@ -10,6 +10,8 @@
     oof.csv         id, fold, target*, pred*   全学習行ぶん（未検証の行は pred が空）
     test_pred.csv   id, pred*                  fold 平均のテスト予測
     submission.csv  提出ファイル（utils/submission.py で検査してから提出）
+    run_status.json 実行中の印。始めるときに書き、results.json を書いたら消す。
+                    これだけが残っていれば「実行中か、途中で落ちた」実行
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ import hashlib
 import json
 import subprocess
 from datetime import UTC, datetime
+from enum import Enum
 from pathlib import Path
 
 import numpy as np
@@ -30,11 +33,35 @@ from utils.folds import FOLD_COL
 RESULTS_FILE = "results.json"
 OOF_FILE = "oof.csv"
 TEST_PRED_FILE = "test_pred.csv"
+SUBMISSION_FILE = "submission.csv"
+STATUS_FILE = "run_status.json"
+RUN_FILES = (RESULTS_FILE, OOF_FILE, TEST_PRED_FILE, SUBMISSION_FILE)
 SCHEMA_VERSION = 2
 
 
 class ArtifactError(ValueError):
     pass
+
+
+def start_run(output_dir, exp_name: str = "") -> Path:
+    """実行の最初に呼ぶ。前回の成果物を消し、「実行中」の印を置く。
+
+    途中で落ちた再実行のあとに、前回の results.json が成功した結果のように残るのを防ぐ。
+    データの読み込みで落ちる場合にも効くよう、実験側（pipeline.run）の先頭で呼ぶ。
+    印は save_results が消す。印だけが残っている実行を、台帳は比較対象から外す。
+    """
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for name in RUN_FILES:
+        (output_dir / name).unlink(missing_ok=True)
+    record = {
+        "status": "running",
+        "exp_name": exp_name,
+        "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    path = output_dir / STATUS_FILE
+    path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+    return path
 
 
 def git_info(root: Path | None = None) -> dict:
@@ -127,7 +154,8 @@ def read_id_csv(path, id_col: str | None = None) -> pd.DataFrame:
     id_col = id_col or columns[0]
     if id_col not in columns:
         raise ArtifactError(f"{path} に id 列 {id_col!r} がありません（列: {columns}）")
-    frame = pd.read_csv(path)
+    # round_trip: 書いた値とビット単位で同じ値を読む（既定の高速な読み方は、最後の桁がずれることがある）
+    frame = pd.read_csv(path, float_precision="round_trip")
     ids = pd.read_csv(path, usecols=[id_col], dtype=str, keep_default_na=False)[id_col]
     frame[id_col] = ids.to_numpy()
     return frame
@@ -156,6 +184,11 @@ def target_fingerprint(ids, y) -> str:
     values = np.asarray(y)[order]
     if values.ndim == 2 and values.shape[1] == 1:
         values = values[:, 0]  # (n, 1) と (n,) は同じ正解として扱う
+    if values.dtype == object:
+        try:  # 数値を object 型で持っているだけなら、数値として扱う
+            values = values.astype(np.float64)
+        except (TypeError, ValueError):
+            pass
     digest = hashlib.sha256(str(values.shape[1:]).encode())
     if np.issubdtype(values.dtype, np.number) or np.issubdtype(values.dtype, np.bool_):
         canonical = np.ascontiguousarray(values, dtype=np.float32) + np.float32(0.0)  # -0.0 は 0.0 に揃える
@@ -177,6 +210,8 @@ def _jsonable(value):
         return value.tolist()
     if isinstance(value, Path):
         return str(value)
+    if isinstance(value, Enum):
+        return value.name  # 設定の列挙型は名前で残す（Hydra の yaml と同じ表記。推論側が名前から戻す）
     return value
 
 
@@ -246,13 +281,16 @@ def save_results(
         "evaluator": state,
         "elapsed_sec": round(cv.elapsed_sec, 3),
         "artifacts": {
-            name: name for name in (OOF_FILE, TEST_PRED_FILE, "submission.csv") if (output_dir / name).exists()
+            name: name for name in (OOF_FILE, TEST_PRED_FILE, SUBMISSION_FILE) if (output_dir / name).exists()
         },
         "config": config or {},
         "extra": extra or {},
     }
     path = output_dir / RESULTS_FILE
-    path.write_text(json.dumps(_jsonable(record), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # default=str: 設定に JSON にできない型が入っていても、学習が終わったあとの保存で落とさない
+    text = json.dumps(_jsonable(record), ensure_ascii=False, indent=2, default=str)
+    path.write_text(text + "\n", encoding="utf-8")
+    (output_dir / STATUS_FILE).unlink(missing_ok=True)  # 結果が書けたので「実行中」の印を外す
     return path
 
 

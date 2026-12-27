@@ -15,16 +15,13 @@ UNFROZEN = {"status": "unfrozen", "generation": 0, "changed": [], "missing": []}
 
 
 @pytest.fixture(autouse=True)
-def fixed_project_state(monkeypatch):
+def fixed_project_state(request, monkeypatch):
     """リポジトリの状態（凍結しているか、コミットがあるか）にテストの結果が左右されないようにする。"""
-    monkeypatch.setattr(evaluator, "verify", lambda root=None: dict(UNFROZEN))
-    monkeypatch.setattr(evaluator, "code_digest", lambda root=None: "digest000000")
+    if "frozen_project" not in request.fixturenames:  # 凍結を扱うテストは、本物の verify を使う
+        monkeypatch.setattr(evaluator, "verify", lambda root=None: dict(UNFROZEN))
+        monkeypatch.setattr(evaluator, "code_digest", lambda root=None: "digest000000")
     monkeypatch.setattr(artifacts, "git_info", lambda root=None: {"commit": "c0", "branch": "main", "dirty": False})
-    monkeypatch.setattr(
-        R.competition_config,
-        "load_competition",
-        lambda root=None: {"submission": {"id_column": "", "check_row_order": True}},
-    )
+    # コンペ設定は tests/conftest.py が既定値に固定している（このリポジトリの competition.toml を読まない）
 
 
 def make_data(n=40, n_test=6, **kwargs):
@@ -85,12 +82,39 @@ def results(tmp_path):
         ("001", ["exp.debug=True", "exp.seed=2"], "001_seed=2_debug"),
         ("001", ["exp.debug=false"], "001"),
         ("001", ["env.exp_output_dir=/tmp/x"], "001"),  # 出力先などの環境は名前に入れない
-        ("001", ["+exp.note=a b/c"], "001_note=a-b-c"),  # フォルダ名に使えない文字は置き換える
+        ("001", ["exp.alpha=1e+3"], "001_alpha=1e+3"),
+        ("001", ["exp.shift=-1"], "001_shift=-1"),
         ("default", [], "default"),
     ],
 )
 def test_run_name_separates_overridden_and_debug_runs(choice, overrides, expected):
     assert R.run_name(choice, overrides) == expected
+
+
+def test_run_name_never_maps_two_settings_to_one_folder():
+    # 同じ名前になると、後の実行が前の実行の成果物を消し、別の設定の CV として台帳に載る
+    pairs = [
+        (["exp.alpha=1e+3"], ["exp.alpha=1e-3"]),
+        (["exp.shift=+1"], ["exp.shift=-1"]),
+        (["+exp.note=a b/c"], ["+exp.note=a-b-c"]),  # フォルダ名に使えない文字を含む値
+        (["exp.path=x/y"], ["exp.path=x y"]),
+    ]
+    for left, right in pairs:
+        assert R.run_name("001", left) != R.run_name("001", right), (left, right)
+    name = R.run_name("001", ["+exp.note=a b/c"])
+    assert name.startswith("001_note=a-b-c-") and "/" not in name and " " not in name
+
+
+@pytest.mark.parametrize("value", ["true", "True", "1", "yes", "on"])
+def test_every_spelling_of_debug_gets_its_own_folder(value):
+    # debug 実行が本番（001）の結果を消さないこと
+    assert R.run_name("001", [f"exp.debug={value}"]) == "001_debug"
+
+
+def test_run_name_trusts_the_resolved_debug_flag_over_the_override_text():
+    assert R.run_name("000", [], debug=True) == "000_debug"  # yaml の中で debug: true にしている設定
+    assert R.run_name("001", ["exp.debug=maybe"], debug=True) == "001_debug"
+    assert R.run_name("001", ["exp.debug=true"], debug=False) == "001"
 
 
 def test_run_name_stays_short_and_unique_for_many_overrides():
@@ -156,7 +180,20 @@ def test_a_failed_rerun_does_not_leave_the_previous_results_behind(tmp_path):
     with pytest.raises(CVError):
         run(tmp_path, fit_predict=broken)
     leftovers = {p.name for p in (tmp_path / "out").iterdir()}
-    assert leftovers == set(), "落ちた再実行のあとに、前回の成果物が成功した結果のように残っている"
+    # 残るのは「実行中」の印だけ。前回の成果物が、成功した結果のように残っていないこと
+    assert leftovers == {artifacts.STATUS_FILE}
+    assert json.loads((tmp_path / "out" / artifacts.STATUS_FILE).read_text())["status"] == "running"
+
+
+def test_the_running_mark_is_removed_only_when_results_are_written(tmp_path):
+    out = tmp_path / "out"
+    artifacts.start_run(out, "exp001_x/001")
+    assert {p.name for p in out.iterdir()} == {artifacts.STATUS_FILE}
+    run(tmp_path)
+    assert artifacts.STATUS_FILE not in {p.name for p in out.iterdir()}
+    (out / "stale.txt").write_text("人が置いたメモ")
+    artifacts.start_run(out, "exp001_x/001")  # 消すのは成果物だけ
+    assert {p.name for p in out.iterdir()} == {artifacts.STATUS_FILE, "stale.txt"}
 
 
 def test_groups_must_match_the_fold_strategy(tmp_path):
@@ -166,6 +203,13 @@ def test_groups_must_match_the_fold_strategy(tmp_path):
     run(tmp_path, data=data, fold_strategy="group")
     table = pd.read_csv(tmp_path / "folds" / "default.csv")
     assert (table.assign(g=data.groups).groupby("g")["fold"].nunique() == 1).all()
+
+
+def test_a_row_subset_cannot_create_the_shared_fold_table(tmp_path):
+    # 絞った行から共有の fold 表を作ると、以後の全行の実験が動かなくなる
+    with pytest.raises(FoldError, match="まだありません"):
+        run(tmp_path, allow_row_subset=True)
+    assert not (tmp_path / "folds" / "default.csv").exists()
 
 
 def test_dropped_rows_stop_the_run_unless_explicitly_allowed(tmp_path):
@@ -195,6 +239,19 @@ def test_training_scope_is_passed_through_and_recorded(tmp_path):
     run(tmp_path, data=data, fit_predict=fit_predict, fold_path=path, train_on="past")
     assert seen == {0: 9, 1: 19, 2: 29}  # それぞれ、自分より前のブロックだけで学習している
     assert results(tmp_path)["cv"]["train_on"] == "past"
+
+
+def test_cv_results_are_saved_even_when_test_predictions_have_the_wrong_length(tmp_path):
+    data = make_data()
+
+    def short_test_pred(train_idx, valid_idx, fold):
+        return np.zeros(len(valid_idx)), np.zeros(len(data.test_ids) - 1)
+
+    with pytest.raises(artifacts.ArtifactError, match="行数"):
+        run(tmp_path, data=data, fit_predict=short_test_pred)
+    rec = results(tmp_path)
+    assert rec["cv"]["score"] > 0 and "行数" in rec["extra"]["submission_error"]
+    assert set(rec["artifacts"]) == {"oof.csv"}
 
 
 def test_cv_results_are_saved_even_when_the_submission_file_is_wrong(tmp_path):
@@ -236,6 +293,7 @@ def test_git_and_evaluator_state_are_read_before_training_starts(tmp_path, monke
         status = "frozen" if calls["verify"] == 1 else "changed"  # 学習中に評価器が書き換えられた想定
         return {"status": status, "generation": 1, "changed": [], "missing": []}
 
+    run(tmp_path)  # fold 表を先に作っておく（表を作った実行では、凍結時との照合でもう一度読む）
     monkeypatch.setattr(artifacts, "git_info", git_info)
     monkeypatch.setattr(evaluator, "verify", verify)
     run(tmp_path)
@@ -253,3 +311,45 @@ def test_run_started_with_a_changed_evaluator_is_not_comparable(tmp_path, monkey
     run(tmp_path)
     rec = results(tmp_path)
     assert rec["comparable"] is False and "評価器が凍結後に変更されている" in rec["not_comparable_reasons"]
+
+
+@pytest.fixture
+def frozen_project(tmp_path, monkeypatch):
+    """評価器を凍結できる仮のプロジェクト（fold 表は output/folds/default.csv）。"""
+    for rel in evaluator.DEFAULT_FILES:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(f"# {rel}\n")
+    monkeypatch.setattr(evaluator, "project_root", lambda: tmp_path)
+    return tmp_path
+
+
+def test_fold_table_recreated_on_another_machine_must_match_the_frozen_one(frozen_project):
+    root = frozen_project
+    fold_path = root / "output" / "folds" / "default.csv"
+    kwargs = {"fold_path": fold_path, "output_dir": root / "out"}
+    run(root, **kwargs)
+    evaluator.freeze(root)
+    frozen_table = fold_path.read_bytes()
+
+    # 別の環境に clone した直後: fold 表が無い。同じデータなら同じ表ができ、凍結中のまま比較できる
+    R.remove_folds(fold_path)
+    run(root, **kwargs)
+    assert fold_path.read_bytes() == frozen_table
+    rec = json.loads((root / "out" / "results.json").read_text())
+    assert rec["evaluator"]["status"] == "frozen" and rec["comparable"] is True
+
+    # 行の並びが違うデータから作り直すと、別の分割になる。学習の前に止め、作った表は残さない
+    R.remove_folds(fold_path)
+    reordered = make_data()
+    order = np.arange(40)[::-1].copy()
+    reordered.train_ids, reordered.y = reordered.train_ids[order], reordered.y[order]
+    trained = []
+
+    def fit_predict(train_idx, valid_idx, fold):
+        trained.append(fold)
+        return np.zeros(len(valid_idx)), np.zeros(6)
+
+    with pytest.raises(FoldError, match="凍結したときの内容と違います"):
+        run(root, data=reordered, fit_predict=fit_predict, **kwargs)
+    assert trained == [] and not fold_path.exists()
+    assert evaluator.verify(root)["status"] == "frozen"  # 「未生成」に戻っている

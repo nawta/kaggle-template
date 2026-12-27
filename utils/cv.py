@@ -19,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
+import pandas as pd
 
 from utils.folds import TRAIN_ONLY
 from utils.seed import seed_everything
@@ -120,6 +121,10 @@ def run_cv(
         raise CVError(f"train_on は 'rest' か 'past' です: {train_on!r}")
 
     y = np.asarray(y)
+    if y.ndim == 2 and y.shape[1] == 1:
+        # (n, 1) の正解は (n,) として扱う。予測が (n,) のとき、形を確かめない指標だと
+        # 引き算が (n, n) に広がって別の値になるため（下の検査と合わせて、どちら向きでも起きない）
+        y = y[:, 0]
     folds = np.asarray(folds)
     n = len(y)
     y_is_numeric = np.issubdtype(y.dtype, np.number) or np.issubdtype(y.dtype, np.bool_)
@@ -138,11 +143,12 @@ def run_cv(
         raise CVError("use_folds が空です")
 
     scored = np.isin(folds, used)
-    if y_is_numeric and not np.isfinite(y[scored].astype(float)).all():
-        raise CVError(
-            f"正解に NaN/inf が {int((~np.isfinite(y[scored].astype(float))).sum())} 個あります。"
-            "欠損のある行をどう扱うかを決めてから渡してください"
-        )
+    if y_is_numeric:
+        bad = int((~np.isfinite(y[scored].astype(float))).sum())
+    else:  # 文字列などのラベル。None や NaN が混ざっていないかを見る
+        bad = int(np.asarray(pd.isna(y[scored])).sum())
+    if bad:
+        raise CVError(f"正解に NaN/inf（欠損）が {bad} 個あります。欠損のある行をどう扱うかを決めてから渡してください")
 
     started = time.time()
     oof: np.ndarray | None = None
@@ -206,7 +212,7 @@ def run_cv(
         fold_elapsed[fold] = time.time() - fold_started
         if logger is not None:
             logger.info(
-                f"fold {fold}: {metric_name}={fold_scores[fold]:.6f} "
+                f"fold {fold}: {metric_name}={fold_scores[fold]:.6g} "
                 f"(train={len(train_idx)}, valid={len(valid_idx)}, {fold_elapsed[fold]:.1f}s)"
             )
 
@@ -240,7 +246,7 @@ def run_cv(
     if logger is not None:
         tag = "（一部の fold のみ・比較不可）" if result.is_partial else ""
         logger.info(
-            f"CV {metric_name}={cv_score:.6f}{tag} "
-            f"fold平均={result.fold_mean:.6f} ± {result.fold_std:.6f} ({result.elapsed_sec:.1f}s)"
+            f"CV {metric_name}={cv_score:.6g}{tag} "
+            f"fold平均={result.fold_mean:.6g} ± {result.fold_std:.6g} ({result.elapsed_sec:.1f}s)"
         )
     return result

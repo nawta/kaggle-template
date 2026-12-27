@@ -24,7 +24,7 @@ from sklearn.linear_model import Ridge
 from sklearn.preprocessing import StandardScaler
 
 from utils.cv import CVResult
-from utils.runner import ExperimentData, run_experiment
+from utils.runner import ExperimentData, run_experiment, start_run
 from utils.sample_data import ID_COL, TARGET_COL, make_sample_data
 from utils.seed import seed_everything
 
@@ -84,6 +84,9 @@ def make_submission(test_ids, test_pred) -> pd.DataFrame:
 
 def run(cfg, *, exp_name: str, output_dir, input_dir, folds_dir, config: dict | None = None, logger=None) -> CVResult:
     """実験を1回実行する。cfg は ExpConfig でも Hydra の DictConfig でもよい。"""
+    # 前回の成果物を消し、「実行中」の印を置く。データの読み込みで落ちた再実行のあとに、
+    # 前回の結果が成功した結果のように残るのを防ぐため、何よりも先に呼ぶ
+    start_run(output_dir, exp_name)
     seed_everything(cfg.seed)  # データの読み込みや特徴量で乱数を使っても再現するよう、最初に固定する
     train, test, sample_submission = load_data(cfg, input_dir)
     if config is None and is_dataclass(cfg):

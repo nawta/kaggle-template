@@ -22,13 +22,16 @@ import pandas as pd
 
 from utils import artifacts, evaluator
 from utils import competition as competition_config
+from utils.artifacts import SUBMISSION_FILE, start_run
 from utils.cv import CVResult, run_cv
-from utils.folds import load_or_make_folds
+from utils.folds import FoldError, load_or_make_folds, remove_folds
 from utils.seed import seed_everything
 from utils.submission import assert_valid_submission
 
-SUBMISSION_FILE = "submission.csv"
+__all__ = ["ExperimentData", "run_experiment", "run_name", "start_run"]
+
 MAX_RUN_NAME = 100
+TRUE_WORDS = ("true", "1", "yes", "on", "y", "t")  # 設定の上書きで「真」と読まれる書き方
 
 
 @dataclass
@@ -43,34 +46,35 @@ class ExperimentData:
     id_col: str = "id"
 
 
-def run_name(choice: str, overrides=()) -> str:
+def run_name(choice: str, overrides=(), *, debug: bool | None = None) -> str:
     """出力フォルダの名前を決める。設定番号に、コマンドラインで上書きした項目を足す。
 
     例: exp=001 → "001" / exp=001 exp.seed=1 → "001_seed=1" / exp=001 exp.debug=true → "001_debug"
 
     上書きした実行や debug 実行が、同じ番号の本番の結果を黙って上書きしないようにするため。
     `env.*`（出力先などの環境）の上書きは名前に含めない。
+    debug には、読み込み済みの設定の値（cfg.exp.debug）を渡す。省略すると上書きの文字列から判定する。
     """
-    extras, debug = [], False
+    extras, debug_override = [], False
     for raw in overrides:
         item = str(raw).strip().lstrip("+~")
         if not item.startswith("exp."):
             continue
         key, _, value = item[len("exp.") :].partition("=")
         if key == "debug":
-            debug = value.strip().lower() == "true"
+            debug_override = value.strip().lower() in TRUE_WORDS
             continue
-        extras.append(re.sub(r"[^\w.=-]+", "-", f"{key}={value}"))
+        text = f"{key}={value}"
+        safe = re.sub(r"[^\w.=+-]+", "-", text)
+        if safe != text:
+            # フォルダ名に使えない文字を置き換えた。別の値が同じ名前にならないよう、元の文字列のハッシュを足す
+            safe = f"{safe}-{hashlib.sha256(text.encode()).hexdigest()[:6]}"
+        extras.append(safe)
     name = "_".join([str(choice), *sorted(extras)])
     if len(name) > MAX_RUN_NAME:  # 上書きが多いときは、短い名前 + 内容のハッシュにする
         name = f"{name[: MAX_RUN_NAME - 9]}_{hashlib.sha256(name.encode()).hexdigest()[:8]}"
-    return f"{name}_debug" if debug else name
-
-
-def _clear_previous(output_dir: Path) -> None:
-    """前回の成果物を消す。途中で落ちた再実行が、前回の結果のせいで成功に見えるのを防ぐ。"""
-    for name in (artifacts.RESULTS_FILE, artifacts.OOF_FILE, artifacts.TEST_PRED_FILE, SUBMISSION_FILE):
-        (output_dir / name).unlink(missing_ok=True)
+    is_debug = debug_override if debug is None else bool(debug)
+    return f"{name}_debug" if is_debug else name
 
 
 def run_experiment(
@@ -104,11 +108,11 @@ def run_experiment(
         allow_row_subset: 学習データが fold 表の一部の行だけでも続ける（結果は比較対象外になる）。
         make_submission: `(test_ids, test_pred) -> DataFrame`。sample_submission があれば形式を検査する。
 
-    提出ファイルの作成や検査で失敗しても、CV の結果（results.json）は書いてから例外を送出する。
+    テスト予測の保存、提出ファイルの作成や検査で失敗しても、CV の結果（results.json）は
+    書いてから例外を送出する。
     """
     output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    _clear_previous(output_dir)
+    start_run(output_dir, exp_name)  # 前回の成果物を消し、「実行中」の印を置く
     # 学習を始める時点の状態を記録する（学習中のコミットや編集を結果に混ぜない）
     git_state = artifacts.git_info()
     evaluator_state = evaluator.verify()
@@ -128,6 +132,17 @@ def run_experiment(
         allow_subset=allow_row_subset,
     )
     folds = assignment.folds
+    if assignment.created and evaluator_state["status"] != "unfrozen":
+        # 凍結時にあった fold 表が、この環境には無かった（clone した直後など）。いま作り直した表が
+        # 凍結時と同じ内容かを、学習の前に確かめる。違う分割で回した結果を「凍結中」として残さない
+        broke = sorted(set(evaluator.verify()["changed"]) - set(evaluator_state["changed"]))
+        if broke:
+            remove_folds(fold_path)
+            raise FoldError(
+                f"作り直した fold 表が、凍結したときの内容と違います: {broke}。"
+                "学習データの行の並びや内容、ライブラリの版が凍結時と違う可能性があります。"
+                "凍結した環境の output/folds/ をコピーして使ってください（作り直した表は消しました）"
+            )
     if logger is not None:
         if assignment.created:
             logger.info(
@@ -148,9 +163,9 @@ def run_experiment(
     artifacts.save_oof(output_dir, data.train_ids, data.y, cv.oof, folds, id_col=data.id_col)
     submission_error: Exception | None = None
     if cv.test_pred is not None and data.test_ids is not None:
-        artifacts.save_test_pred(output_dir, data.test_ids, cv.test_pred, id_col=data.id_col)
-        if make_submission is not None:
-            try:
+        try:
+            artifacts.save_test_pred(output_dir, data.test_ids, cv.test_pred, id_col=data.id_col)
+            if make_submission is not None:
                 submission = make_submission(data.test_ids, cv.test_pred)
                 if data.sample_submission is not None:
                     settings = competition_config.load_competition().get("submission", {})
@@ -161,8 +176,8 @@ def run_experiment(
                         check_order=bool(settings.get("check_row_order", True)),
                     )
                 submission.to_csv(output_dir / SUBMISSION_FILE, index=False)
-            except Exception as exc:  # CV の結果は残してから知らせる
-                submission_error = exc
+        except Exception as exc:  # CV の結果は残してから知らせる
+            submission_error = exc
 
     artifacts.save_results(
         output_dir,

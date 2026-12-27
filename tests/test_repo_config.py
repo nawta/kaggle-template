@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -356,27 +357,61 @@ def test_kernel_template_is_valid_json_but_cannot_be_pushed_as_is(tmp_path):
     assert any("ユーザー名/ノートブック名" in e for e in errors) and any("雛形" in e for e in errors)
 
 
-def test_inference_script_runs_locally_with_the_sample_experiment(tmp_path, real_rmse_metric):
+def test_inference_script_runs_from_another_folder_like_on_kaggle(tmp_path, unmodified_template):
+    # Kaggle 上と同じ配置: コードは Dataset の展開先にあり、スクリプトは別の作業フォルダから実行される。
+    # このリポジトリの output/（学習結果や fold 表）には左右されないよう、送るファイルだけを写して使う
+    code = tmp_path / "input" / "demo-code"
+    for rel in push_kaggle.collect_code_files(ROOT, ["exp000_sample"]):
+        if rel.parts[0] == "output":
+            continue
+        (code / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, code / rel)
+    before = sorted(p.relative_to(code).as_posix() for p in code.rglob("*") if "__pycache__" not in p.parts)
+    work = tmp_path / "working"
+    work.mkdir()
     done = subprocess.run(
         [
             sys.executable,
-            "kernel/inference.py",
+            str(ROOT / "kernel/inference.py"),
             "--exp",
             "exp000_sample",
             "--run",
             "001",
             "--code-dir",
-            ".",
+            str(code),
             "--output-dir",
-            str(tmp_path),
+            str(work / "out"),
         ],
-        cwd=ROOT,
+        cwd=work,
         capture_output=True,
         text=True,
         timeout=300,
+        env={**os.environ, "PYTHONPATH": "", "PYTHONDONTWRITEBYTECODE": "1"},
     )
     assert done.returncode == 0, done.stderr[-2000:]
-    assert (tmp_path / "submission.csv").read_text().startswith("id,target\n")
+    assert (work / "out" / "submission.csv").read_text().startswith("id,target\n")
+    assert "設定: " in done.stdout and "001.yaml" in done.stdout and "fold 表: " in done.stdout
+    # コードの Dataset は読み取り専用。そこには何も書かない
+    after = sorted(p.relative_to(code).as_posix() for p in code.rglob("*") if "__pycache__" not in p.parts)
+    assert after == before
+
+
+def test_template_tests_do_not_depend_on_this_repository_competition_settings(tmp_path, monkeypatch):
+    # 再発防止: competition.toml に本番の id 列（PassengerId など）を書くと、id 列が "id" のサンプル実験を
+    # 使うテスト（共通の流れ・推論スクリプト）が、提出形式の検査で落ちていた
+    import conftest
+
+    assert C.load_competition() == C.DEFAULTS
+    repo = tmp_path / "repo"
+    (repo / "competition").mkdir(parents=True)
+    (repo / "competition" / "competition.toml").write_text('slug = "real"\n[submission]\nid_column = "PassengerId"\n')
+    load = conftest.settings_loader(lambda root=None: {"slug": "real-file"}, repo)
+    monkeypatch.setattr(C, "project_root", lambda: repo)
+    assert load() == C.DEFAULTS  # 本番の値が書かれたリポジトリでも、暗黙の読み込みは既定値
+    assert load(repo) == {"slug": "real-file"}  # ルートを明示した呼び出しは実物を読む
+    other = tmp_path / "other"
+    monkeypatch.setattr(C, "project_root", lambda: other)
+    assert load() == {"slug": "real-file"}  # ルートを差し替えたテスト（tmp のプロジェクト）も実物を読む
 
 
 def test_shell_scripts_parse_and_are_executable():

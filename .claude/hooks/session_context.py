@@ -7,13 +7,15 @@
 
 標準出力に書いた内容が Claude のコンテキストに入る。起動・再開・圧縮のたびに呼ばれるので、
 短く・速く・標準ライブラリだけで動くようにしてある（集計はせず、既にあるファイルを読むだけ）。
-失敗しても何も出さずに終わる。
+読めないファイルがあっても、その項目だけ「読めません」と出して残りは表示する
+（BOM 付きや別の文字コードで保存し直した台帳で、表示全体が消えないようにするため）。
 """
 
 from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import math
 import os
@@ -25,6 +27,16 @@ from pathlib import Path
 LOCK_FILE = "competition/evaluator.lock.json"
 GENERATED_PREFIX = "output/"  # utils/evaluator.py と同じ。Git 管理外の生成物（fold 表）
 STAMP_LEN = len("20270101-000000_")  # tools/run_bg.sh がジョブ名の前に付ける時刻
+UNFINISHED = "unfinished"  # tools/collect_results.py と同じ。結果が無い（実行中か途中で落ちた）実行
+
+
+def read_text(path: Path) -> str:
+    """BOM を外し、UTF-8 として読めないバイトは置き換えて読む（表計算ソフトで保存し直したファイル用）。"""
+    return path.read_bytes().decode("utf-8-sig", errors="replace")
+
+
+def read_table(path: Path, delimiter: str) -> list[dict]:
+    return list(csv.DictReader(io.StringIO(read_text(path), newline=""), delimiter=delimiter))
 
 
 def project_root() -> Path:
@@ -37,7 +49,7 @@ def metric_info(root: Path) -> tuple[str, bool | None]:
     path = root / "competition" / "metric.py"
     if not path.exists():
         return "", None
-    text = path.read_text(encoding="utf-8")
+    text = read_text(path)
     name = re.search(r'^METRIC_NAME\s*=\s*["\'](.+?)["\']', text, re.M)
     greater = re.search(r"^GREATER_IS_BETTER\s*=\s*(True|False)", text, re.M)
     return (name.group(1) if name else ""), (greater.group(1) == "True" if greater else None)
@@ -48,7 +60,7 @@ def competition_info(root: Path) -> dict:
     try:
         import tomllib  # Python 3.11 以降
 
-        return tomllib.loads(path.read_text(encoding="utf-8"))
+        return tomllib.loads(read_text(path))
     except Exception:  # 古い Python やファイル無しでは空として扱う
         return {}
 
@@ -78,11 +90,18 @@ def evaluator_state(root: Path) -> str:
 
 
 def read_results(root: Path) -> list[dict]:
+    """docs/results.tsv を読む。以前の列構成の行は tools/collect_results.py の read_tsv と同じ扱いにする。"""
     path = root / "docs" / "results.tsv"
     if not path.exists():
         return []
-    with path.open(newline="", encoding="utf-8") as handle:
-        return list(csv.DictReader(handle, delimiter="\t"))
+    rows = []
+    for raw in read_table(path, "\t"):
+        row = {key: (value or "") for key, value in raw.items() if key}
+        row["created"] = row.get("created") or row.get("date") or ""
+        if not row.get("series") and row.get("cv"):
+            row["series"] = "old-g" + (row.get("eval_gen") or "0")
+        rows.append(row)
+    return rows
 
 
 def _number(value) -> float | None:
@@ -91,6 +110,12 @@ def _number(value) -> float | None:
     except (TypeError, ValueError):
         return None
     return number if math.isfinite(number) else None
+
+
+def show(value) -> str:
+    """tools/collect_results.py の show と同じ表示（有効数字 6 桁）。"""
+    number = _number(value)
+    return "-" if number is None else f"{number:.6g}"
 
 
 def comparable_rows(rows: list[dict]) -> list[dict]:
@@ -178,20 +203,15 @@ def submissions_today(root: Path, slug: str) -> int:
     if not path.exists() or not slug:
         return 0
     today = datetime.now(timezone.utc).date().isoformat()
-    with path.open(newline="", encoding="utf-8") as handle:
-        return sum(
-            1
-            for row in csv.DictReader(handle)
-            if row.get("competition") == slug and (row.get("submitted_at") or "")[:10] == today
-        )
+    return sum(
+        1
+        for row in read_table(path, ",")
+        if row.get("competition") == slug and (row.get("submitted_at") or "")[:10] == today
+    )
 
 
-def build(root: Path, today: date | None = None) -> str:
-    comp = competition_info(root)
+def _head(root: Path, comp: dict, today: date | None) -> list[str]:
     slug = comp.get("slug") or ""
-    name, greater = metric_info(root)
-    lines = ["[kaggle-template] いまの状態（SessionStart フックが既存ファイルから作成）"]
-
     head = f"- コンペ: {slug or '未設定（/kaggle-kickoff で competition/competition.toml を埋める）'}"
     # TOML に引用符なしで日付を書くと date/datetime 型で届くので、文字列にしてから先頭10文字を使う
     deadline = str((comp.get("schedule") or {}).get("final_submission_deadline") or "")
@@ -203,32 +223,81 @@ def build(root: Path, today: date | None = None) -> str:
             pass
     if slug:
         limit = (comp.get("submission") or {}).get("daily_limit", 5)
-        head += f" / 今日の提出 {submissions_today(root, slug)}/{limit}（台帳）"
-    lines.append(head)
+        try:
+            used = str(submissions_today(root, slug))
+        except Exception:
+            used = "?（docs/submissions.csv を読めません）"
+        head += f" / 今日の提出 {used}/{limit}（台帳）"
+    return [head]
 
-    if name:
-        direction = {True: "大きいほど良い", False: "小さいほど良い", None: "向き不明"}[greater]
-        lines.append(f"- 指標: {name}（{direction}。実装は competition/metric.py だけ）")
-    lines.append(f"- 評価器: {evaluator_state(root)}")
 
+def _metric(name: str, greater: bool | None) -> list[str]:
+    if not name:
+        return []
+    direction = {True: "大きいほど良い", False: "小さいほど良い", None: "向き不明"}[greater]
+    return [f"- 指標: {name}（{direction}。実装は competition/metric.py だけ）"]
+
+
+def _ledger(root: Path, greater: bool | None) -> list[str]:
     rows = read_results(root)
-    if rows and greater is not None:
-        best = best_row(rows, greater)
-        if best:
-            lines.append(
-                f"- ベスト CV: {best['cv']}（{best['exp']}/{best['run']}） / 台帳 {len(rows)} 件: docs/results.tsv"
-            )
-        count = series_count(rows)
-        if count > 1:
-            lines.append(
-                f"- ⚠ 台帳に系列が {count} 個ある（指標・評価器・fold 表・正解・学習範囲のどれかが違う）。"
-                "ベストはいちばん新しい系列のもの。系列をまたいで CV を比べない"
-            )
+    if not rows or greater is None:
+        return []
+    lines = []
+    best = best_row(rows, greater)
+    if best:
+        lines.append(
+            f"- ベスト CV: {show(best['cv'])}（{best.get('exp', '')}/{best.get('run', '')}） / "
+            f"台帳 {len(rows)} 件: docs/results.tsv"
+        )
+    count = series_count(rows)
+    if count > 1:
+        lines.append(
+            f"- ⚠ 台帳に系列が {count} 個ある（指標・評価器・fold 表・正解・学習範囲のどれかが違う）。"
+            "ベストはいちばん新しい系列のもの。系列をまたいで CV を比べない"
+        )
+    unfinished = [f"{r.get('exp', '')}/{r.get('run', '')}" for r in rows if r.get("eval_state") == UNFINISHED]
+    if unfinished:
+        more = f" ほか {len(unfinished) - 3} 件" if len(unfinished) > 3 else ""
+        lines.append(
+            f"- 結果が無い実行（実行中か途中で落ちた）: {', '.join(unfinished[:3])}{more} — 以前の CV を使わないこと"
+        )
+    return lines
+
+
+def _jobs(root: Path) -> list[str]:
+    lines = []
     running, failed = jobs(root)
     if running:
         lines.append(f"- 実行中のジョブ: {', '.join(running)}（tools/run_bg.sh status）")
     if failed:
         lines.append(f"- 失敗したジョブ: {', '.join(failed)} — 成功として扱わず、ログを確認すること")
+    return lines
+
+
+def build(root: Path, today: date | None = None) -> str:
+    lines = ["[kaggle-template] いまの状態（SessionStart フックが既存ファイルから作成）"]
+    state: dict = {"comp": {}, "name": "", "greater": None}
+
+    def section(label: str, func) -> None:
+        # 1つの項目が読めなくても、残りの項目と「守ること」は必ず出す
+        try:
+            lines.extend(func())
+        except Exception:
+            lines.append(f"- {label}: 読めません（ファイルの中身と文字コードを確認すること）")
+
+    def head() -> list[str]:
+        state["comp"] = competition_info(root)
+        return _head(root, state["comp"], today)
+
+    def metric() -> list[str]:
+        state["name"], state["greater"] = metric_info(root)
+        return _metric(state["name"], state["greater"])
+
+    section("コンペ（competition/competition.toml）", head)
+    section("指標（competition/metric.py）", metric)
+    section("評価器（competition/evaluator.lock.json）", lambda: [f"- 評価器: {evaluator_state(root)}"])
+    section("実験台帳（docs/results.tsv）", lambda: _ledger(root, state["greater"]))
+    section("ジョブ（logs/runs/）", lambda: _jobs(root))
 
     lines += [
         "守ること:",

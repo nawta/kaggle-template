@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -216,3 +218,29 @@ def test_fold_summary_counts_classes_for_text_labels():
     out = F.fold_summary([0, 0, 1, 1], y=["cat", "dog", "cat", "cat"])
     assert out["n"].tolist() == [2, 2]
     assert out["cat"].tolist() == [1, 2] and out["dog"].tolist() == [1, 0]
+
+
+def test_a_row_subset_cannot_create_the_table(tmp_path):
+    with pytest.raises(F.FoldError, match="まだありません"):
+        F.load_or_make_folds(tmp_path / "default.csv", np.arange(30), n_splits=5, allow_subset=True)
+    assert not (tmp_path / "default.csv").exists()
+
+
+def test_hand_made_tables_accept_groups_and_still_check_the_overlap(tmp_path):
+    # 時系列などで自分で作った表（strategy は自由な名前）。group を渡せば、実際の重なりを確かめる
+    groups = np.repeat(np.arange(6), 2)
+    table = pd.DataFrame({"id": np.arange(12), "fold": np.repeat([0, 1, 2], 4)})
+    path = F.save_folds(table, tmp_path / "time.csv", meta={"strategy": "custom-time"})
+    done = F.load_or_make_folds(path, np.arange(12), groups=groups, strategy="custom-time")
+    assert done.folds.tolist() == table["fold"].tolist() and not done.created
+    with pytest.raises(F.FoldError, match="複数 fold"):
+        F.load_or_make_folds(path, np.arange(12), groups=np.arange(12) % 2, strategy="custom-time")
+
+
+def test_removing_a_table_removes_its_meta_too(tmp_path):
+    path = tmp_path / "default.csv"
+    F.load_or_make_folds(path, np.arange(20), n_splits=4)
+    assert path.exists() and Path(str(path) + ".meta.json").exists()
+    F.remove_folds(path)
+    assert list(tmp_path.iterdir()) == []
+    F.remove_folds(path)  # 無くてもエラーにしない
