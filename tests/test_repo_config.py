@@ -354,6 +354,7 @@ def test_expected_skills_exist():
         "kaggle-code-competition",
         "kaggle-autoloop",
         "kaggle-retro",
+        "kaggle-kb",
     }
 
 

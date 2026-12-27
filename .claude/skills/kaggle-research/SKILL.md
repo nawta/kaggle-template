@@ -15,7 +15,8 @@ argument-hint: "[調べたいテーマや類似コンペ名（省略可）]"
 
 | 何を | 道具 | 保存先 |
 |---|---|---|
-| 過去の類似コンペの上位解法 | `/kaggle-writeup-fetch --competition <slug> --top-n 10` | `writeups/<slug>/` → 要約を `survey/writeups/<slug>.md` |
+| 過去のコンペで上位とそれ以外を分けた要因 | `python3 tools/kaggle_kb.py similar …` / `search …`（`/kaggle-kb`） | 引いた insight・pattern の id を仮説の根拠に書く |
+| データベースに無いコンペの上位解法 | `/kaggle-writeup-fetch --competition <slug> --top-n 10` | `writeups/<slug>/` → レコードを `survey/kaggle_kb/competitions/<slug>.json` |
 | このコンペの Discussion | `/kaggle-discussion-sync --competition <slug> --include-comments --summarize` | `survey/discussion/` |
 | 公開ノートブック | `kaggle kernels list --competition <slug> --sort-by voteCount` | 読んだものの要点を `survey/notebooks.md` |
 | 論文 | paper-search MCP | `survey/papers/` |
@@ -28,8 +29,8 @@ argument-hint: "[調べたいテーマや類似コンペ名（省略可）]"
 ## 手順
 
 1. **ホストの発言を最初に読む。** データの作り方、指標、ルールの解釈についてのホストやスタッフの投稿は、他のどの情報よりも優先する。`competition/competition.toml` と食い違う点があれば人に知らせる。
-2. **類似コンペを選ぶ。** `competition/related_competitions.md` に、タスク・データ・指標が似ているコンペを3〜5件挙げ、なぜ似ているかを1行ずつ書く。
-3. **上位解法を読む。** 1コンペ1ファイルで `survey/writeups/<slug>.md` に次の形でまとめる:
+2. **類似コンペを選ぶ。** まず `python3 tools/kaggle_kb.py similar --domain … --task … --trait … --metric …` で候補を出す（値は `survey/kaggle_kb/taxonomy.json`）。`competition/related_competitions.md` に、タスク・データ・指標が似ているコンペを3〜5件挙げ、なぜ似ているかを1行ずつ書く。
+3. **上位解法を読む。** データベースにあるコンペは `python3 tools/kaggle_kb.py show <slug>` を先に読む。無いコンペは writeup を取得し、`survey/kaggle_kb/SURVEY_BRIEF.md` の形式でレコードにして足す（次のコンペでも引けるようにする）。そのうえで、このコンペ向けの整理を1コンペ1ファイルで `survey/writeups/<slug>.md` に次の形でまとめる:
    - 概要（タスク、指標、データ規模、上位の点差）
    - 上位解法に共通していたこと / 上位だけがやっていたこと
    - 検証の切り方（CV と LB は相関したか、shake はあったか）

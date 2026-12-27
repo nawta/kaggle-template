@@ -105,7 +105,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 | `output/` | 生成物（Git 管理外）。`experiments/<exp>/<run>/` に `results.json`・`oof.csv`・`test_pred.csv`・`submission.csv` |
 | `input/` | 生データ（Git 管理外・読み取り専用） |
 | `docs/` | 実験台帳（`results.tsv`・`experiments.md`）、提出台帳（`submissions.csv`）、仮説（`hypotheses.md`）、失敗の記録（`anti_patterns.md`） |
-| `survey/` | Discussion・上位解法・論文の調査結果 |
+| `survey/` | Discussion・上位解法・論文の調査結果。`survey/kaggle_kb/` は過去コンペで上位とそれ以外を分けた要因のデータベース（`python3 tools/kaggle_kb.py`） |
 | `logs/` | 開発ログ（`Log_{日付}.md`）、ジョブのログ（`runs/`、Git 管理外） |
 
 ### 実験フォルダ命名規則
@@ -154,6 +154,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 | 場面 | スキル |
 |---|---|
 | コンペを始める | `kaggle-kickoff` |
+| 過去の上位解法と定石を引く・データベースに足す | `kaggle-kb` |
 | 類似コンペ・Discussion・論文を調べて仮説にする | `kaggle-research` |
 | 実験を1つ回す（宣言 → 実装 → 実行 → 検証 → 記録） | `kaggle-experiment` |
 | 長い学習をバックグラウンドで流す | `kaggle-long-job` |

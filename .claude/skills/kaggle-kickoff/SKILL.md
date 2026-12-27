@@ -42,7 +42,7 @@ argument-hint: "[コンペの slug または URL]"
 
 ### 4. 検証の切り方を人と決める
 
-1. 「テストがどう切られているか」に合わせた分割を提案する。根拠（EDA のどの事実から決めたか）と、別案を取らなかった理由を書く。
+1. 「テストがどう切られているか」に合わせた分割を提案する。根拠（EDA のどの事実から決めたか）と、別案を取らなかった理由を書く。似たコンペで検証がどう外れたかは `python3 tools/kaggle_kb.py similar …` と `python3 tools/kaggle_kb.py search --scope patterns --category validation_strategy` で引き、根拠に id を添える（`/kaggle-kb`）。
 2. 人の承認を得てから、共有 fold を作る:
    ```
    make folds ARGS="--train input/<slug>/train.csv --id-col <id> --strategy <kfold|stratified|group|stratified_group> ..."
@@ -69,7 +69,7 @@ argument-hint: "[コンペの slug または URL]"
 
 1. `KAGGLE_DIRECTION.md` に、このコンペで何を狙うか・人とエージェントの分担を書く。
 2. `competition/experiment.template.toml` を `competition/experiment.toml` にコピーし、問い・仮説・打ち切り条件・予算を埋める。
-3. `/kaggle-research` で過去の類似コンペと Discussion を調べ、仮説の一覧（`docs/hypotheses.md`）を作る。
+3. `/kaggle-kb` と `/kaggle-research` で過去の類似コンペと Discussion を調べ、仮説の一覧（`docs/hypotheses.md`）を作る。
 
 ## 終わったら報告すること
 
