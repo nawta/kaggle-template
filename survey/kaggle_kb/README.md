@@ -1,0 +1,101 @@
+# Kaggle 上位解法ナレッジベース（kaggle_kb）
+
+過去の Kaggle コンペについて、上位チームがやったことと、それ以外の参加者がやったことの差を1件ずつ記録したデータベースです。新しいコンペに着手するときと、方針に迷ったときに検索します。
+
+設計の理由は [docs/kaggle_kb.md](../../docs/kaggle_kb.md) に書いてあります。
+
+## 検索する
+
+リポジトリのルートで実行します。`tools/kaggle_kb.py` は標準ライブラリだけで動くので、`python3` があれば使えます。
+
+```bash
+# 1. 似たコンペを探す。ドメイン、タスク、特性、評価指標の重なりで順位を付ける。
+python3 tools/kaggle_kb.py similar --domain audio --task multilabel_classification --trait train_test_shift --metric "ROC AUC"
+
+# 2. 差（insight）を全文検索する。絞り込みは taxonomy.json の値で指定する。
+python3 tools/kaggle_kb.py search "pseudo labeling domain shift" --domain audio
+python3 tools/kaggle_kb.py search --category validation_strategy --trait high_shakeup --limit 20 --brief
+
+# 3. コンペをまたぐ定石（pattern）を探す。
+python3 tools/kaggle_kb.py search "trust cv" --scope patterns
+
+# 4. 上位解法そのものを探す。モデル名や手法名は stack に入っている。
+python3 tools/kaggle_kb.py search "deberta-v3-large awp" --scope solutions --domain text_nlp
+
+# 5. 1件を全部読む。コンペ、解法、insight、pattern のどの id でも指定できる。
+python3 tools/kaggle_kb.py show birdclef-2024
+python3 tools/kaggle_kb.py show birdclef-2024/i1
+```
+
+よく使うオプションは次のとおりです。
+
+| オプション | 効果 |
+|---|---|
+| `--json` | 機械処理用に JSON で出力する |
+| `--brief` | 1件1行で出力する。件数を見たいときに使う |
+| `--limit N` | 表示件数。既定は 8 |
+| `--min-evidence primary` | 一次情報（チーム自身の writeup、コード、論文）を今回読んで書いた insight だけに絞る |
+| `--verified` | 検証エージェントが出典と照合して `supported` と判定した insight だけに絞る |
+| `--year-from 2022` | 指定年以降のコンペに絞る |
+| `--slug <slug>` | 1コンペに絞る |
+
+絞り込みに使える値は `taxonomy.json` のキーです。存在しない値を渡すと、使える値の一覧を表示して終了します。
+
+`rg` でも直接探せます。レコードは1フィールド1行の JSON です。
+
+```bash
+rg -l '"category": "pseudo_labeling"' survey/kaggle_kb/competitions
+rg -n '"what_separated_top"' survey/kaggle_kb/competitions | rg -i "leak"
+```
+
+全体像は [INDEX.md](INDEX.md)（全コンペの一覧と、上位を分けた要因の1行要約）と `python3 tools/kaggle_kb.py stats` で確認できます。
+
+## insight の読み方
+
+insight は「差」1件です。次のフィールドを対で読みます。
+
+| フィールド | 内容 |
+|---|---|
+| `winners_did` | 上位チームがやったこと |
+| `field_did` | それ以外の参加者がやったこと |
+| `contrast_basis` | `field_did` の根拠。下位チームの writeup、公開ノートブック、上位チームの記述、ablation、調査者の推測（`inferred`）のどれか |
+| `why_it_mattered` | そのコンペでスコアが動いた仕組み |
+| `impact` | 出典に書かれた数値。書かれていなければ `null` |
+| `transfer` | 次のコンペで試す条件と行動 |
+| `evidence_level` | `primary`、`secondary`、`memory`（モデルの記憶で、今回は出典を読んでいない）のどれか |
+
+`contrast_basis` が `inferred` の insight と、`evidence_level` が `memory` の insight は、仮説として扱ってください。
+
+## ディレクトリ構成
+
+```text
+survey/kaggle_kb/
+├── README.md            このファイル
+├── INDEX.md             全コンペの一覧。`kaggle_kb.py index` が生成する
+├── taxonomy.json        列挙値の定義。検証と検索の絞り込みがこのファイルを参照する
+├── competitions/        1コンペ1ファイルのレコード（正本）
+├── patterns/            複数コンペに共通する定石。根拠の insight id を持つ
+├── verification/        検証エージェントの判定。1コンペ1ファイル
+├── queue/index.jsonl    コンペの一覧（調査キュー）
+├── SURVEY_BRIEF.md      調査エージェントへの指示書
+└── VERIFY_BRIEF.md      検証エージェントへの指示書
+```
+
+## レコードを追加する
+
+1. 未調査のコンペを確認する。`python3 tools/kaggle_kb.py queue --limit 20`
+2. エージェントに [SURVEY_BRIEF.md](SURVEY_BRIEF.md) を読ませ、コンペの slug を渡す。
+3. 別のエージェントに [VERIFY_BRIEF.md](VERIFY_BRIEF.md) を読ませ、同じ slug を渡す。
+4. 検証し、一覧を更新する。
+
+   ```bash
+   python3 tools/kaggle_kb.py validate
+   python3 tools/kaggle_kb.py index
+   python3 -m pytest tests/test_kaggle_kb.py
+   ```
+
+列挙値を増やすときは `taxonomy.json` に追記します。コードの変更は要りません。
+
+## 出典
+
+コンペ一覧（`queue/index.jsonl`）は [faridrashidi/kaggle-solutions](https://github.com/faridrashidi/kaggle-solutions) の `data/competitions.yml` から作りました。各レコードの内容は、`sources` に列挙した Kaggle の writeup、GitHub リポジトリ、論文、ブログの要約です。本文は転載していません。

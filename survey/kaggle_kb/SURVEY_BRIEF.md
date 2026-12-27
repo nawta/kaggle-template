@@ -1,0 +1,189 @@
+# Survey brief: one competition, one record
+
+You are surveying past Kaggle competitions for a knowledge base that future agents search before and during a competition. The question every record answers is: **what did the top teams do that the rest of the field did not, and when would that transfer to a new competition?**
+
+A list of techniques the winner used is not enough. Each insight must state both sides of the gap.
+
+## What you write
+
+One file per assigned competition: `survey/kaggle_kb/competitions/<slug>.json`, where `<slug>` is the competition's URL slug.
+
+- Allowed values for every enumerated field are the keys in `survey/kaggle_kb/taxonomy.json`. Read it first.
+- A complete example is at the end of this brief. If `survey/kaggle_kb/competitions/` already holds records, read one for the expected depth.
+- Gate: `python3 tools/kaggle_kb.py validate survey/kaggle_kb/competitions/<slug>.json` must exit 0. Fix every reported field until it does.
+- Write in English. Keep technical terms as the source writes them.
+
+## How to read sources
+
+These steps were measured in this environment. Bash network commands (`curl`, `wget`, `git clone`) are denied here, so do not try them. Use `WebFetch` and `WebSearch` (load them with ToolSearch if they are deferred).
+
+1. **Kaggle pages render with JavaScript, so fetch them through the reader proxy.** `WebFetch` on `https://r.jina.ai/<full kaggle URL>` returns the page text. A plain `WebFetch` on a kaggle.com URL returns only the title.
+2. **Leaderboard first.** Fetch `https://r.jina.ai/https://www.kaggle.com/competitions/<slug>/leaderboard` and ask for the top 50 rows with rank, team, score, the write-up URL attached to each row, the medal shown, and the total number of teams. This gives you the ranks, the medal zones, and most write-up links.
+3. **More links.** The row for your competition in `survey/kaggle_kb/queue/index.jsonl` (if present) lists `solution_ranks`, the ranks that have a known write-up. To get those URLs, fetch `https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml` with `offset` set to the row's `yml_offset` and ask for the full entry of your competition. A `WebSearch` for `<competition title> kaggle Nth place solution` finds the rest, including GitHub repositories, papers, and blog posts.
+4. **Read each write-up through the proxy.** `WebFetch` answers your prompt with a small model and will not return the page verbatim, so ask for extraction. A prompt that works:
+
+   > Extract from this Kaggle solution write-up, in detail and keeping every number: (1) team name and final rank; (2) the pipeline: data used including external data, validation scheme, models and backbones, losses, training recipe, augmentation, pseudo labeling or distillation, ensembling, post-processing, inference tricks; (3) every statement about what gave the largest improvement, with CV, public, and private scores and any ablation table; (4) everything listed as not working; (5) any statement about what other teams or public notebooks did, about shake-up, or about trusting CV versus the leaderboard; (6) links to code, papers, or other write-ups; (7) five short verbatim quotes, each under 120 characters, that state the key ideas.
+
+   The small model limits each quote to about 125 characters. A page longer than 100,000 characters needs a second call with `offset`.
+5. **Other sources.** Fetch GitHub READMEs through `https://raw.githubusercontent.com/<owner>/<repo>/<branch>/README.md`, and papers and blogs directly.
+6. **When the proxy fails** (rate limit, timeout, empty body): wait 30 to 60 seconds (`sleep` in Bash) and retry, up to three times. Then fall back to `WebSearch` restricted to `kaggle.com` with the team name and distinctive words from the title, and record that source with `"access": "search_summary"`.
+
+## Which sources to read
+
+- **Top.** Ranks 1, 2, and 3 where write-ups exist, plus two or three more from the top 10 whose approach differs.
+- **Contrast.** At least two write-ups from clearly lower ranks (silver or bronze zone, or below the medals) where they exist. Posts titled "what I missed" or "lessons learned" count. Also establish the public baseline: what the popular public notebooks did, or what the top teams say the default approach was.
+- **Budget.** About 8 to 12 fetches per competition. Stop when new write-ups repeat what you have.
+- If a competition has no accessible write-up at all, write the record from what search summaries and third-party sources give you, label the evidence honestly, and say so in `survey.limitations`. If nothing can be established, report the slug as `BLOCKED` and write no file.
+
+## Fields
+
+Competition level:
+
+| field | meaning |
+|---|---|
+| `slug`, `title`, `url`, `year`, `kind` | Identity. `year` is the year the competition ended. `url` is `https://www.kaggle.com/competitions/<slug>`. |
+| `domains`, `task_types`, `traits` | Facets from `taxonomy.json`. Agents use these to find competitions that resemble a new one, so be complete with `traits`. |
+| `metric`, `n_teams` | The metric as the competition names it, and the number of teams. |
+| `summary` | What the task was and what made it hard, in two or three sentences. |
+| `baseline` | What the common approach was (public notebooks, host baseline) and roughly where it placed. |
+| `what_separated_top` | The headline answer in one to three sentences: what the top teams did that the field did not. |
+| `leaderboard_note` | Optional. Scores at rank 1, the gold cutoff, and the bronze cutoff. Shake-up between public and private if known. |
+| `sources` | Competition-level sources: the leaderboard, overview threads, third-party summaries. |
+| `survey` | `date` (from `date +%F`), `model` (your model name), `sources_fetched` (count of sources with `access: fetched`), `limitations` (what you could not read or establish). |
+
+Each entry of `solutions` is one team's solution that you read, top and contrast alike:
+
+| field | meaning |
+|---|---|
+| `id` | `<slug>/r<rank>`. Merge several posts by one team into one solution with several `sources`. Use `<slug>/u1`, `u2` with `"rank": null` when the rank is unknown. |
+| `rank`, `team`, `medal`, `score` | From the leaderboard. `medal` is `unknown` when the leaderboard shows none. `score` is optional text. |
+| `sources` | Each with `url`, `kind`, and `access`: `fetched` if you read the page text this session, `search_summary` if you only saw a search summary, `not_accessed` if you only know the URL. |
+| `summary` | The solution in two to four sentences. |
+| `key_points` | Three to seven points, most important first, with numbers where the source gives them. |
+| `what_didnt_work` | Negative results the team reports. These are as valuable as the positives. |
+| `stack` | Lowercase tokens for models, libraries, and techniques, for example `deberta-v3-large`, `lightgbm`, `awp`. |
+
+Each entry of `insights` is one difference between the top and the field. Write four to eight per competition, at least three where the sources allow:
+
+| field | meaning |
+|---|---|
+| `id` | `<slug>/i1`, `i2`, and so on. |
+| `title` | One specific sentence. Bad: "Strong ensembling". Good: "Stacking on out-of-fold predictions from 150 weak models selected by hill climbing". |
+| `category`, `gap_type` | From `taxonomy.json`. `gap_type` says how the gap arose: a new idea, better execution of a known idea, sounder validation, and so on. |
+| `winners_did` | What the top teams did, naming the ranks. |
+| `field_did` | What the others did instead. This is the half that makes the record useful, so do not leave it generic. |
+| `contrast_basis` | How you know what the field did. Use `inferred` when it is your judgment. Do not present a guess as a sourced fact. |
+| `why_it_mattered` | The mechanism: why this choice moved the score in this competition. |
+| `impact` | Numbers from the source, for example `CV 0.812 to 0.826` or `+0.004 private`. Use `null` when the source gives none. Never invent a number. |
+| `transfer` | When a future competitor should try this, as a condition and an action: "When the test set comes from a different recording device, do X". |
+| `ranks` | Ranks of the teams that used it, among those you read. |
+| `evidence` | One or more entries. `url` must be a source listed in this record. Add `quote` (verbatim, under 125 characters) when you have one and `note` to say where in the source. |
+| `evidence_level` | `primary` if you read it this session in the team's own write-up, code, or paper. `secondary` for third-party or search summaries. `memory` if it comes from your own recall. Recall is allowed only with this label. |
+| `confidence` | `high`, `medium`, or `low` as `taxonomy.json` defines them. |
+| `tags` | Free keywords an agent might search for, including synonyms and abbreviations. |
+
+Prefer insights about decisions (validation design, problem framing, data handling, what to trust) over lists of model names. Include an insight about validation and leaderboard trust whenever the sources discuss it, because shake-up is where many teams lose medals.
+
+## Fences
+
+- Write only the record files for your assigned slugs. Do not edit `taxonomy.json`, `tools/kaggle_kb.py`, this brief, or another record.
+- Run no git command that changes state.
+- When no taxonomy value fits, use the closest one (or `other` where it exists) and name the missing value in your report.
+- Do not ask the user anything. Make the call and say what you chose.
+
+## Report
+
+One line per slug: `PASS`, `ISSUES`, or `BLOCKED`, then the counts of solutions, insights, and fetched sources, and the lowest rank you read. Then list taxonomy values you missed and any step of the recipe that failed. Keep the whole report under 15 lines.
+
+## Example record
+
+```json
+{
+  "schema_version": 1,
+  "slug": "example-bird-audio",
+  "title": "Example Bird Audio",
+  "url": "https://www.kaggle.com/competitions/example-bird-audio",
+  "year": 2024,
+  "kind": "research",
+  "domains": ["audio"],
+  "task_types": ["multilabel_classification"],
+  "traits": ["train_test_shift", "unlabeled_data_available", "code_competition", "inference_time_limit"],
+  "metric": "macro ROC-AUC",
+  "n_teams": 974,
+  "summary": "Identify bird species in one-minute soundscapes. Training clips are clean focal recordings, the test soundscapes are noisy and from another region, and inference must finish on CPU in two hours.",
+  "baseline": "Public notebooks trained an EfficientNet on mel spectrograms of the labeled clips only and scored around the bronze cutoff.",
+  "what_separated_top": "The top teams treated the task as domain adaptation: they pseudo-labeled the unlabeled soundscapes and filtered noisy training clips, while most of the field trained on the clean clips and tuned to the public leaderboard.",
+  "leaderboard_note": "Rank 1 scored 0.690, gold cutoff (rank 11) 0.675. Several public top-10 teams dropped out of the gold zone on private.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/example-bird-audio/leaderboard", "kind": "leaderboard", "access": "fetched"}
+  ],
+  "solutions": [
+    {
+      "id": "example-bird-audio/r1",
+      "rank": 1,
+      "team": "Team A",
+      "medal": "gold",
+      "score": "0.690391",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/example-bird-audio/writeups/team-a-1st-place", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "An ensemble of small EfficientNet models on 10-second mel spectrograms, trained on filtered clips plus pseudo-labeled soundscapes, with a min() ensemble to suppress false positives.",
+      "key_points": [
+        "Pseudo labels on the unlabeled soundscapes, public 0.68 to 0.71",
+        "Dropped training clips whose statistics marked them as noise",
+        "Kept to EfficientNet-B0 so six models fit the CPU limit"
+      ],
+      "what_didnt_work": ["Larger backbones", "External recordings from another archive"],
+      "stack": ["efficientnet-b0", "mel-spectrogram", "pseudo-labeling", "openvino"]
+    },
+    {
+      "id": "example-bird-audio/r140",
+      "rank": 140,
+      "team": "Team Z",
+      "medal": "bronze",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/example-bird-audio/writeups/team-z-140th", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A blend of public-notebook models trained on the labeled clips, with weights tuned on the public leaderboard. The author reports a drop of 60 places on private.",
+      "key_points": ["Trained on labeled clips only", "Blend weights tuned on the public leaderboard"],
+      "what_didnt_work": ["The author did not use the unlabeled soundscapes and names this as the main miss"],
+      "stack": ["efficientnet", "public-notebook-blend"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "example-bird-audio/i1",
+      "title": "Pseudo-labeling the unlabeled soundscapes turned the task into domain adaptation",
+      "category": "pseudo_labeling",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 generated pseudo labels for the unlabeled soundscapes with its first models and retrained on them for several rounds.",
+      "field_did": "The rank 140 team and the public notebooks trained only on the clean labeled clips and never touched the unlabeled soundscapes.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test set is soundscapes, so models trained only on focal recordings face a domain gap that more architecture tuning does not close.",
+      "impact": "public 0.68 to 0.71 for rank 1",
+      "transfer": "When unlabeled data from the test domain is provided, pseudo-label it before spending time on architecture search.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/example-bird-audio/writeups/team-a-1st-place",
+          "quote": "Pseudo labels on unlabeled soundscapes gave us the biggest boost",
+          "note": "Section 'Main steps to success'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/example-bird-audio/writeups/team-z-140th",
+          "note": "Section 'What I missed'"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["noisy student", "self-training", "domain adaptation", "soundscape"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-27",
+    "model": "fable",
+    "sources_fetched": 3,
+    "limitations": "Ranks 2 and 3 have no public write-up."
+  }
+}
+```

@@ -1,0 +1,900 @@
+#!/usr/bin/env python3
+"""Kaggle solutions knowledge base: validate, search, and index survey/kaggle_kb.
+
+Design doc: docs/kaggle_kb.md
+Records are written by survey agents that follow survey/kaggle_kb/SURVEY_BRIEF.md.
+Standard library only, so any agent can run it with plain python3.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+from collections import Counter
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+DEFAULT_ROOT = Path(__file__).resolve().parent.parent / "survey" / "kaggle_kb"
+
+Check = Callable[[object, str, dict, list], None]
+
+
+def text(min_len: int = 1) -> Check:
+    def check(value, path, vocab, errors):
+        if not isinstance(value, str) or len(value.strip()) < min_len:
+            errors.append(f"{path}: expected text of at least {min_len} characters")
+
+    return check
+
+
+def url(value, path, vocab, errors):
+    if not isinstance(value, str) or not re.fullmatch(r"https?://\S+", value):
+        errors.append(f"{path}: expected an http(s) URL")
+
+
+def integer(low: int, high: int) -> Check:
+    def check(value, path, vocab, errors):
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            errors.append(f"{path}: expected an integer from {low} to {high}")
+
+    return check
+
+
+def enum(vocab_name: str) -> Check:
+    def check(value, path, vocab, errors):
+        if not isinstance(value, str) or value not in vocab[vocab_name]:
+            errors.append(f"{path}: {value!r} is not in taxonomy.json {vocab_name}")
+
+    return check
+
+
+def listof(item: Check, min_items: int = 0) -> Check:
+    def check(value, path, vocab, errors):
+        if not isinstance(value, list) or len(value) < min_items:
+            errors.append(f"{path}: expected a list of at least {min_items} items")
+            return
+        for i, element in enumerate(value):
+            item(element, f"{path}[{i}]", vocab, errors)
+
+    return check
+
+
+def nullable(inner: Check) -> Check:
+    def check(value, path, vocab, errors):
+        if value is not None:
+            inner(value, path, vocab, errors)
+
+    return check
+
+
+def obj(required: dict[str, Check], optional: dict[str, Check] | None = None) -> Check:
+    optional = optional or {}
+
+    def check(value, path, vocab, errors):
+        if not isinstance(value, dict):
+            errors.append(f"{path}: expected an object")
+            return
+        prefix = f"{path}." if path else ""
+        for key in required:
+            if key not in value:
+                errors.append(f"{prefix}{key}: missing")
+        for key, element in value.items():
+            spec = required.get(key) or optional.get(key)
+            if spec is None:
+                errors.append(f"{prefix}{key}: unknown key")
+            else:
+                spec(element, f"{prefix}{key}", vocab, errors)
+
+    return check
+
+
+SOURCE = obj({"url": url, "kind": enum("source_kinds"), "access": enum("access")}, {"note": text()})
+
+SOLUTION = obj(
+    {
+        "id": text(),
+        "rank": nullable(integer(1, 100_000)),
+        "team": text(),
+        "medal": enum("medals"),
+        "sources": listof(SOURCE, 1),
+        "summary": text(40),
+        "key_points": listof(text(), 1),
+    },
+    {"what_didnt_work": listof(text()), "stack": listof(text()), "score": nullable(text())},
+)
+
+INSIGHT = obj(
+    {
+        "id": text(),
+        "title": text(10),
+        "category": enum("categories"),
+        "gap_type": enum("gap_types"),
+        "winners_did": text(20),
+        "field_did": text(20),
+        "contrast_basis": enum("contrast_basis"),
+        "why_it_mattered": text(20),
+        "impact": nullable(text()),
+        "transfer": text(20),
+        "ranks": listof(integer(1, 100_000)),
+        "evidence": listof(obj({"url": url}, {"quote": text(), "note": text()}), 1),
+        "evidence_level": enum("evidence_levels"),
+        "confidence": enum("confidence"),
+        "tags": listof(text()),
+    }
+)
+
+COMPETITION = obj(
+    {
+        "schema_version": integer(1, 1),
+        "slug": text(),
+        "title": text(),
+        "url": url,
+        "year": integer(2009, 2100),
+        "kind": enum("kinds"),
+        "domains": listof(enum("domains"), 1),
+        "task_types": listof(enum("task_types"), 1),
+        "traits": listof(enum("traits")),
+        "metric": text(),
+        "n_teams": nullable(integer(1, 10_000_000)),
+        "summary": text(40),
+        "baseline": text(20),
+        "what_separated_top": text(40),
+        "sources": listof(SOURCE),
+        "solutions": listof(SOLUTION, 1),
+        "insights": listof(INSIGHT, 1),
+        "survey": obj(
+            {"date": text(10), "model": text(), "sources_fetched": integer(0, 1000), "limitations": text()}
+        ),
+    },
+    {"leaderboard_note": text()},
+)
+
+PATTERN = obj(
+    {
+        "id": text(),
+        "title": text(10),
+        "statement": text(40),
+        "applies_when": text(20),
+        "how_to_apply": listof(text(), 1),
+        "anti_pattern": text(20),
+        "domains": listof(enum("domains")),
+        "categories": listof(enum("categories"), 1),
+        "supporting_insights": listof(text()),
+        "evidence": listof(obj({"url": url, "note": text()})),
+        "tags": listof(text()),
+    }
+)
+
+VERIFICATION = obj(
+    {
+        "slug": text(),
+        "date": text(10),
+        "model": text(),
+        "checks": listof(
+            obj({"insight_id": text(), "verdict": enum("verdicts"), "note": text()}, {"url": url}),
+            1,
+        ),
+    },
+    {"corrections": listof(text())},
+)
+
+QUEUE_ROW = obj(
+    {
+        "number": integer(1, 100_000),
+        "slug": text(),
+        "title": text(),
+        "year": nullable(integer(2009, 2100)),
+        "kind": nullable(text()),
+        "teams": nullable(integer(0, 10_000_000)),
+        "solution_ranks": listof(text()),
+    },
+    {
+        "desc": nullable(text(0)),
+        "metric": nullable(text(0)),
+        "prize": nullable(text(0)),
+        "yml_offset": nullable(integer(0, 10**9)),
+    },
+)
+
+
+def check_competition(rec: dict, stem: str, errors: list) -> None:
+    slug = rec["slug"]
+    if slug != stem:
+        errors.append(f"slug: {slug!r} does not match the file name {stem!r}")
+    access: dict[str, set] = {}
+    for source in rec["sources"] + [s for solution in rec["solutions"] for s in solution["sources"]]:
+        access.setdefault(source["url"], set()).add(source["access"])
+    seen = set()
+    for group in ("solutions", "insights"):
+        for i, item in enumerate(rec[group]):
+            if not item["id"].startswith(f"{slug}/"):
+                errors.append(f"{group}[{i}].id: must start with {slug + '/'!r}")
+            if item["id"] in seen:
+                errors.append(f"{group}[{i}].id: duplicate id {item['id']!r}")
+            seen.add(item["id"])
+    for i, insight in enumerate(rec["insights"]):
+        fetched = False
+        for j, evidence in enumerate(insight["evidence"]):
+            if evidence["url"] not in access:
+                errors.append(f"insights[{i}].evidence[{j}].url: not listed in this record's sources")
+            fetched = fetched or "fetched" in access.get(evidence["url"], ())
+        if insight["evidence_level"] == "primary" and not fetched:
+            errors.append(f"insights[{i}].evidence_level: primary needs an evidence URL whose source access is fetched")
+
+
+@dataclass
+class Kb:
+    """In-memory view of survey/kaggle_kb, holding only records that passed validation.
+
+    Design doc: docs/kaggle_kb.md
+    Built by load(). Read by the Doc builders (insight_docs, solution_docs, pattern_docs)
+    and by the report commands. `errors` keeps what load() rejected, as (file, message).
+    """
+
+    root: Path
+    vocab: dict
+    competitions: dict[str, dict] = field(default_factory=dict)
+    patterns: dict[str, dict] = field(default_factory=dict)
+    verdicts: dict[str, str] = field(default_factory=dict)
+    verified_slugs: set = field(default_factory=set)
+    queue: list[dict] = field(default_factory=list)
+    errors: list[tuple[Path, str]] = field(default_factory=list)
+
+    def insight_ids(self) -> set:
+        return {insight["id"] for rec in self.competitions.values() for insight in rec["insights"]}
+
+
+def read_json_files(kb: Kb, subdir: str, schema: Check) -> Iterable[tuple[Path, dict]]:
+    for path in sorted((kb.root / subdir).glob("*.json")):
+        try:
+            value = json.loads(path.read_text())
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            kb.errors.append((path, f"not valid JSON: {exc}"))
+            continue
+        errors: list[str] = []
+        schema(value, "", kb.vocab, errors)
+        if errors:
+            kb.errors.extend((path, message) for message in errors)
+        else:
+            yield path, value
+
+
+def load(root: Path) -> Kb:
+    kb = Kb(root=root, vocab=json.loads((root / "taxonomy.json").read_text()))
+
+    for path, rec in read_json_files(kb, "competitions", COMPETITION):
+        errors: list[str] = []
+        check_competition(rec, path.stem, errors)
+        if errors:
+            kb.errors.extend((path, message) for message in errors)
+        else:
+            kb.competitions[rec["slug"]] = rec
+
+    insight_ids = kb.insight_ids()
+
+    for path, pattern in read_json_files(kb, "patterns", PATTERN):
+        errors = []
+        if pattern["id"] != path.stem:
+            errors.append(f"id: {pattern['id']!r} does not match the file name {path.stem!r}")
+        if not pattern["supporting_insights"] and not pattern["evidence"]:
+            errors.append("supporting_insights: a pattern needs a supporting insight or an evidence entry")
+        errors.extend(
+            f"supporting_insights: {insight_id!r} is not an insight in this knowledge base"
+            for insight_id in pattern["supporting_insights"]
+            if insight_id not in insight_ids
+        )
+        if errors:
+            kb.errors.extend((path, message) for message in errors)
+        else:
+            kb.patterns[pattern["id"]] = pattern
+
+    for path, verification in read_json_files(kb, "verification", VERIFICATION):
+        slug = verification["slug"]
+        errors = []
+        if slug != path.stem:
+            errors.append(f"slug: {slug!r} does not match the file name {path.stem!r}")
+        own_ids = {insight["id"] for insight in kb.competitions.get(slug, {}).get("insights", [])}
+        errors.extend(
+            f"checks[{i}].insight_id: {check['insight_id']!r} is not an insight of a valid record {slug!r}"
+            for i, check in enumerate(verification["checks"])
+            if check["insight_id"] not in own_ids
+        )
+        if errors:
+            kb.errors.extend((path, message) for message in errors)
+        else:
+            kb.verified_slugs.add(slug)
+            kb.verdicts.update((check["insight_id"], check["verdict"]) for check in verification["checks"])
+
+    queue_path = root / "queue" / "index.jsonl"
+    if queue_path.exists():
+        for line_number, line in enumerate(queue_path.read_text().splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                kb.errors.append((queue_path, f"line {line_number}: not valid JSON: {exc}"))
+                continue
+            errors = []
+            QUEUE_ROW(row, f"line {line_number}", kb.vocab, errors)
+            if errors:
+                kb.errors.extend((queue_path, message) for message in errors)
+            else:
+                kb.queue.append(row)
+    return kb
+
+
+def stem(word: str) -> str:
+    for suffix in ("ing", "ed", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3 and not (suffix == "s" and word.endswith("ss")):
+            word = word[: -len(suffix)]
+            break
+    return word[:-1] if word.endswith("e") and len(word) > 3 else word
+
+
+def tokenize(value: str) -> list[str]:
+    return [stem(word) for word in re.findall(r"[a-z0-9]+", value.lower())]
+
+
+def bag(*weighted: tuple[int, object]) -> Counter:
+    counts: Counter = Counter()
+    for weight, value in weighted:
+        joined = " ".join(value) if isinstance(value, list) else (value or "")
+        for token in tokenize(joined):
+            counts[token] += weight
+    return counts
+
+
+@dataclass(frozen=True)
+class Doc:
+    """One searchable unit: an insight, a solution, or a pattern.
+
+    Design doc: docs/kaggle_kb.md
+    `facets` holds what the search filters test. A facet a Doc lacks never matches a
+    filter on it, except `domain` set to None, which means the Doc applies to every domain.
+    `row` is what `search --json` prints. Built from a Kb by the SCOPES builders, ranked by rank().
+    """
+
+    id: str
+    tokens: Counter
+    facets: dict
+    row: dict
+
+
+def competition_context(rec: dict) -> dict:
+    return {
+        "competition": rec["slug"],
+        "competition_title": rec["title"],
+        "year": rec["year"],
+        "domains": rec["domains"],
+        "task_types": rec["task_types"],
+    }
+
+
+def competition_facets(rec: dict) -> dict:
+    return {
+        "domain": set(rec["domains"]),
+        "task": set(rec["task_types"]),
+        "trait": set(rec["traits"]),
+        "year": rec["year"],
+        "slug": rec["slug"],
+    }
+
+
+def competition_bag(rec: dict) -> tuple:
+    return (1, rec["title"]), (1, rec["domains"]), (1, rec["task_types"]), (1, rec["metric"])
+
+
+def by_recency(kb: Kb) -> list[dict]:
+    return sorted(kb.competitions.values(), key=lambda rec: (-rec["year"], rec["slug"]))
+
+
+def insight_docs(kb: Kb) -> Iterable[Doc]:
+    for rec in by_recency(kb):
+        for insight in rec["insights"]:
+            verdict = kb.verdicts.get(insight["id"])
+            yield Doc(
+                id=insight["id"],
+                tokens=bag(
+                    (3, insight["title"]),
+                    (3, insight["tags"]),
+                    (2, insight["category"]),
+                    (2, insight["winners_did"]),
+                    (1, insight["field_did"]),
+                    (1, insight["why_it_mattered"]),
+                    (1, insight["transfer"]),
+                    (1, insight["impact"]),
+                    *competition_bag(rec),
+                ),
+                facets={
+                    **competition_facets(rec),
+                    "category": {insight["category"]},
+                    "gap": {insight["gap_type"]},
+                    "evidence": insight["evidence_level"],
+                    "verified": verdict == "supported",
+                },
+                row={**competition_context(rec), **insight, "verdict": verdict},
+            )
+
+
+def solution_docs(kb: Kb) -> Iterable[Doc]:
+    for rec in by_recency(kb):
+        for solution in rec["solutions"]:
+            yield Doc(
+                id=solution["id"],
+                tokens=bag(
+                    (3, solution.get("stack", [])),
+                    (2, solution["key_points"]),
+                    (2, solution["summary"]),
+                    (1, solution.get("what_didnt_work", [])),
+                    (1, solution["team"]),
+                    *competition_bag(rec),
+                ),
+                facets=competition_facets(rec),
+                row={**competition_context(rec), **solution},
+            )
+
+
+def pattern_docs(kb: Kb) -> Iterable[Doc]:
+    for pattern in sorted(kb.patterns.values(), key=lambda p: p["id"]):
+        supporting = {insight_id.split("/")[0] for insight_id in pattern["supporting_insights"]}
+        yield Doc(
+            id=pattern["id"],
+            tokens=bag(
+                (3, pattern["title"]),
+                (3, pattern["tags"]),
+                (2, pattern["statement"]),
+                (2, pattern["categories"]),
+                (1, pattern["applies_when"]),
+                (1, pattern["how_to_apply"]),
+                (1, pattern["anti_pattern"]),
+                (1, pattern["domains"]),
+            ),
+            facets={"domain": set(pattern["domains"]) or None, "category": set(pattern["categories"])},
+            row={**pattern, "n_supporting_competitions": len(supporting)},
+        )
+
+
+def passes(doc: Doc, args: argparse.Namespace, evidence_order: list[str]) -> bool:
+    facets = doc.facets
+
+    def any_of(name: str, wanted: list[str]) -> bool:
+        if not wanted:
+            return True
+        have = facets.get(name, set())
+        return have is None or bool(have & set(wanted))
+
+    if not all(any_of(name, getattr(args, name)) for name in ("domain", "task", "trait", "category", "gap")):
+        return False
+    if args.year_from and facets.get("year", 0) < args.year_from:
+        return False
+    if args.slug and facets.get("slug") != args.slug:
+        return False
+    if args.verified and not facets.get("verified"):
+        return False
+    if args.min_evidence:
+        level = facets.get("evidence")
+        if level is None or evidence_order.index(level) > evidence_order.index(args.min_evidence):
+            return False
+    return True
+
+
+BM25_K1, BM25_B = 1.5, 0.75
+
+
+def rank(docs: list[Doc], query: str) -> list[Doc]:
+    terms = set(tokenize(query))
+    if not terms or not docs:
+        return docs
+    lengths = [sum(doc.tokens.values()) for doc in docs]
+    average = sum(lengths) / len(docs) or 1
+    doc_freq = Counter(term for doc in docs for term in terms if term in doc.tokens)
+    scored = []
+    for doc, length in zip(docs, lengths):
+        score = 0.0
+        for term in terms:
+            tf = doc.tokens.get(term, 0)
+            if tf:
+                idf = math.log(1 + (len(docs) - doc_freq[term] + 0.5) / (doc_freq[term] + 0.5))
+                score += idf * tf * (BM25_K1 + 1) / (tf + BM25_K1 * (1 - BM25_B + BM25_B * length / average))
+        if score > 0:
+            scored.append((score, doc))
+    scored.sort(key=lambda pair: -pair[0])
+    return [doc for _, doc in scored]
+
+
+def context_line(row: dict) -> str:
+    return f"{row['competition_title']} ({row['year']}; {', '.join(row['domains'])}; {', '.join(row['task_types'])})"
+
+
+def render_insight(row: dict) -> str:
+    verdict = f" · verifier: {row['verdict']}" if row["verdict"] else ""
+    lines = [
+        f"{row['id']}  [{row['category']} · {row['gap_type']} · {row['evidence_level']}/{row['confidence']}{verdict}]"
+        f"  {context_line(row)}",
+        f"  {row['title']}",
+        f"  winners:  {row['winners_did']}",
+        f"  field:    {row['field_did']} (basis: {row['contrast_basis']})",
+        f"  why:      {row['why_it_mattered']}",
+    ]
+    if row["impact"]:
+        lines.append(f"  impact:   {row['impact']}")
+    lines.append(f"  transfer: {row['transfer']}")
+    if row["ranks"]:
+        lines.append(f"  ranks:    {', '.join(map(str, row['ranks']))}")
+    return "\n".join(lines)
+
+
+def render_solution(row: dict) -> str:
+    rank_label = f"rank {row['rank']}" if row["rank"] else "rank unknown"
+    lines = [
+        f"{row['id']}  [{rank_label} · {row['medal']}]  {row['team']}, {context_line(row)}",
+        f"  {row['summary']}",
+    ]
+    lines.extend(f"  + {point}" for point in row["key_points"])
+    lines.extend(f"  - did not work: {point}" for point in row.get("what_didnt_work", []))
+    if row.get("stack"):
+        lines.append(f"  stack: {', '.join(row['stack'])}")
+    lines.extend(f"  source: {source['url']} ({source['access']})" for source in row["sources"])
+    return "\n".join(lines)
+
+
+def render_pattern(row: dict) -> str:
+    domains = ", ".join(row["domains"]) or "all domains"
+    lines = [
+        f"{row['id']}  [pattern · {row['n_supporting_competitions']} competitions · {domains}]",
+        f"  {row['title']}",
+        f"  {row['statement']}",
+        f"  when:         {row['applies_when']}",
+    ]
+    lines.extend(f"  how {i}:        {step}" for i, step in enumerate(row["how_to_apply"], 1))
+    lines.append(f"  anti-pattern: {row['anti_pattern']}")
+    if row["supporting_insights"]:
+        lines.append(f"  support:      {', '.join(row['supporting_insights'])}")
+    lines.extend(f"  source:       {evidence['url']}" for evidence in row["evidence"])
+    return "\n".join(lines)
+
+
+SCOPES: dict[str, tuple[Callable[[Kb], Iterable[Doc]], Callable[[dict], str]]] = {
+    "insights": (insight_docs, render_insight),
+    "solutions": (solution_docs, render_solution),
+    "patterns": (pattern_docs, render_pattern),
+}
+
+
+def emit(rows: list[dict], as_json: bool, render: Callable[[dict], str]) -> None:
+    if as_json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+    else:
+        print("\n\n".join(render(row) for row in rows) if rows else "no results")
+
+
+def cmd_validate(kb: Kb, args: argparse.Namespace) -> int:
+    wanted = {Path(p).resolve() for p in args.paths}
+    missing = sorted(str(path) for path in wanted if not path.exists())
+    errors = [(path, message) for path, message in kb.errors if not wanted or path.resolve() in wanted]
+    for path in missing:
+        print(f"{path}: file does not exist")
+    for path, message in errors:
+        print(f"{path}: {message}")
+    if errors or missing:
+        print(f"FAILED: {len(errors) + len(missing)} problems")
+        return 1
+    insights = len(kb.insight_ids())
+    print(
+        f"OK: {len(kb.competitions)} competitions, {insights} insights, {len(kb.patterns)} patterns, "
+        f"{len(kb.verified_slugs)} verified competitions, {len(kb.queue)} queue rows"
+    )
+    return 0
+
+
+def cmd_search(kb: Kb, args: argparse.Namespace) -> int:
+    build, render = SCOPES[args.scope]
+    evidence_order = list(kb.vocab["evidence_levels"])
+    docs = [doc for doc in build(kb) if passes(doc, args, evidence_order)]
+    rows = [doc.row for doc in rank(docs, args.query)[: args.limit]]
+    if args.brief and not args.json:
+        print("\n".join(f"{row['id']}  {row.get('title') or row.get('team')}" for row in rows) or "no results")
+    else:
+        emit(rows, args.json, render)
+    return 0
+
+
+def cmd_similar(kb: Kb, args: argparse.Namespace) -> int:
+    metric_terms = set(tokenize(args.metric or ""))
+    rows = []
+    for rec in by_recency(kb):
+        score = float(
+            3 * len(set(args.domain) & set(rec["domains"]))
+            + 2 * len(set(args.task) & set(rec["task_types"]))
+            + len(set(args.trait) & set(rec["traits"]))
+        )
+        if metric_terms:
+            own = set(tokenize(rec["metric"]))
+            score += 2 * len(metric_terms & own) / len(metric_terms | own)
+        if score > 0:
+            rows.append(
+                {
+                    "slug": rec["slug"],
+                    "title": rec["title"],
+                    "year": rec["year"],
+                    "score": round(score, 2),
+                    "domains": rec["domains"],
+                    "task_types": rec["task_types"],
+                    "traits": rec["traits"],
+                    "metric": rec["metric"],
+                    "what_separated_top": rec["what_separated_top"],
+                    "insights": [
+                        {"id": i["id"], "category": i["category"], "title": i["title"]} for i in rec["insights"]
+                    ],
+                }
+            )
+    rows.sort(key=lambda row: -row["score"])
+
+    def render(row: dict) -> str:
+        lines = [
+            f"{row['slug']}  [score {row['score']}]  {row['title']} ({row['year']}; {', '.join(row['domains'])}; "
+            f"{', '.join(row['task_types'])}; metric: {row['metric']})",
+            f"  traits: {', '.join(row['traits'])}",
+            f"  what separated the top: {row['what_separated_top']}",
+        ]
+        lines.extend(f"  {i['id']}  [{i['category']}] {i['title']}" for i in row["insights"])
+        return "\n".join(lines)
+
+    emit(rows[: args.limit], args.json, render)
+    return 0
+
+
+def cmd_show(kb: Kb, args: argparse.Namespace) -> int:
+    target = args.id
+    rec = kb.competitions.get(target)
+    if rec:
+        context = competition_context(rec)
+        header = [
+            f"# {rec['title']} ({rec['slug']}, {rec['year']}, {rec['kind']})",
+            f"url: {rec['url']}",
+            f"domains: {', '.join(rec['domains'])} | tasks: {', '.join(rec['task_types'])} | metric: {rec['metric']}"
+            f" | teams: {rec['n_teams']}",
+            f"traits: {', '.join(rec['traits'])}",
+            f"summary: {rec['summary']}",
+            f"baseline: {rec['baseline']}",
+            f"what separated the top: {rec['what_separated_top']}",
+        ]
+        if rec.get("leaderboard_note"):
+            header.append(f"leaderboard: {rec['leaderboard_note']}")
+        header.append(
+            f"survey: {rec['survey']['date']} by {rec['survey']['model']}, {rec['survey']['sources_fetched']} sources"
+            f" fetched. Limitations: {rec['survey']['limitations']}"
+        )
+        blocks = ["\n".join(header), "## Solutions"]
+        blocks.extend(render_solution({**context, **solution}) for solution in rec["solutions"])
+        blocks.append("## Insights")
+        blocks.extend(
+            render_insight({**context, **insight, "verdict": kb.verdicts.get(insight["id"])})
+            for insight in rec["insights"]
+        )
+        print("\n\n".join(blocks))
+        return 0
+    for build, render in SCOPES.values():
+        for doc in build(kb):
+            if doc.id == target:
+                print(render(doc.row))
+                return 0
+    print(f"{target}: no competition, solution, insight, or pattern has this id", file=sys.stderr)
+    return 1
+
+
+KIND_PRIORITY = {"featured": 4, "research": 4, "playground": -4, "getting started": -4, "analytics": -6}
+
+
+def priority(row: dict) -> tuple[bool, float]:
+    """Order the survey queue: competitions with many write-ups across ranks come first."""
+    ranks = [int(r) for r in row["solution_ranks"] if r.isdigit()]
+    score = float(min(len(ranks), 12))
+    score += 4 if any(r <= 3 for r in ranks) else 0
+    score += 3 if any(r > 20 for r in ranks) else 0
+    score += KIND_PRIORITY.get((row["kind"] or "").lower(), 0)
+    score += min(math.log10(max(row["teams"] or 1, 1)), 4)
+    score += 0.3 * max((row["year"] or 2010) - 2015, 0)
+    return bool(ranks), score
+
+
+def cmd_queue(kb: Kb, args: argparse.Namespace) -> int:
+    todo = [row for row in kb.queue if row["slug"] not in kb.competitions]
+    todo.sort(key=priority, reverse=True)
+    if args.per_year:
+        taken: Counter = Counter()
+        capped = []
+        for row in todo:
+            if taken[row["year"]] < args.per_year:
+                taken[row["year"]] += 1
+                capped.append(row)
+        todo = capped
+    rows = [{**row, "priority": round(priority(row)[1], 1)} for row in todo[: args.limit]]
+    emit(
+        rows,
+        args.json,
+        lambda row: f"{row['slug']}  [{row['priority']}]  {row['title']} ({row['year']}; {row['kind']}; "
+        f"{row['teams']} teams; write-up ranks: {', '.join(row['solution_ranks']) or 'none'})",
+    )
+    return 0
+
+
+def cell(value: object) -> str:
+    return str(value).replace("|", "\\|").replace("\n", " ")
+
+
+def index_markdown(kb: Kb) -> str:
+    lines = [
+        "# Kaggle solutions knowledge base index",
+        "",
+        "Generated by `python3 tools/kaggle_kb.py index`. Do not edit by hand.",
+        "",
+        f"{len(kb.competitions)} competitions, "
+        f"{sum(len(rec['solutions']) for rec in kb.competitions.values())} solutions, "
+        f"{len(kb.insight_ids())} insights, {len(kb.patterns)} patterns.",
+        "",
+        "| competition | title | year | domains | tasks | teams | solutions | insights | verifier supported "
+        "| what separated the top |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for rec in by_recency(kb):
+        verdicts = [kb.verdicts.get(insight["id"]) for insight in rec["insights"]]
+        checked = [verdict for verdict in verdicts if verdict]
+        supported = f"{checked.count('supported')}/{len(checked)}" if checked else "not checked"
+        lines.append(
+            "| "
+            + " | ".join(
+                cell(value)
+                for value in (
+                    f"[{rec['slug']}](competitions/{rec['slug']}.json)",
+                    rec["title"],
+                    rec["year"],
+                    ", ".join(rec["domains"]),
+                    ", ".join(rec["task_types"]),
+                    rec["n_teams"] or "",
+                    len(rec["solutions"]),
+                    len(rec["insights"]),
+                    supported,
+                    rec["what_separated_top"],
+                )
+            )
+            + " |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def cmd_index(kb: Kb, args: argparse.Namespace) -> int:
+    path = kb.root / "INDEX.md"
+    expected = index_markdown(kb)
+    if args.check:
+        if path.exists() and path.read_text() == expected:
+            return 0
+        print(f"{path} is out of date. Run: python3 tools/kaggle_kb.py index")
+        return 1
+    path.write_text(expected)
+    print(f"wrote {path}")
+    return 0
+
+
+def cmd_stats(kb: Kb, args: argparse.Namespace) -> int:
+    records = list(kb.competitions.values())
+    insights = [insight for rec in records for insight in rec["insights"]]
+    indexed = {row["slug"] for row in kb.queue}
+    stats = {
+        "competitions": len(records),
+        "solutions": sum(len(rec["solutions"]) for rec in records),
+        "insights": len(insights),
+        "patterns": len(kb.patterns),
+        "by_domain": dict(Counter(domain for rec in records for domain in rec["domains"]).most_common()),
+        "by_year": dict(sorted(Counter(rec["year"] for rec in records).items())),
+        "by_category": dict(Counter(insight["category"] for insight in insights).most_common()),
+        "by_gap_type": dict(Counter(insight["gap_type"] for insight in insights).most_common()),
+        "by_contrast_basis": dict(Counter(insight["contrast_basis"] for insight in insights).most_common()),
+        "by_evidence_level": dict(Counter(insight["evidence_level"] for insight in insights).most_common()),
+        "verification": {
+            "competitions_checked": len(kb.verified_slugs),
+            "by_verdict": dict(Counter(kb.verdicts.values()).most_common()),
+        },
+        "queue": {"indexed": len(indexed), "surveyed": len(indexed & set(kb.competitions))},
+    }
+    if args.json:
+        print(json.dumps(stats, indent=2))
+        return 0
+    for key, value in stats.items():
+        if isinstance(value, dict):
+            print(f"{key}:")
+            for name, count in value.items():
+                print(f"  {name}: {count}")
+        else:
+            print(f"{key}: {value}")
+    return 0
+
+
+FACET_VOCAB = {
+    "domain": "domains",
+    "task": "task_types",
+    "trait": "traits",
+    "category": "categories",
+    "gap": "gap_types",
+    "min_evidence": "evidence_levels",
+}
+
+
+def add_facet_flags(parser: argparse.ArgumentParser, names: Iterable[str]) -> None:
+    for name in names:
+        parser.add_argument(f"--{name}", action="append", default=[], help=f"taxonomy.json {FACET_VOCAB[name]} value")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="kaggle_kb.py", description="Search and maintain the Kaggle solutions knowledge base."
+    )
+    parser.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="knowledge base directory")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    validate = commands.add_parser("validate", help="check every record, or only the given files")
+    validate.add_argument("paths", nargs="*")
+    validate.set_defaults(run=cmd_validate)
+
+    search = commands.add_parser("search", help="rank insights, solutions, or patterns for a query")
+    search.add_argument("query", nargs="?", default="")
+    search.add_argument("--scope", choices=list(SCOPES), default="insights")
+    add_facet_flags(search, ("domain", "task", "trait", "category", "gap"))
+    search.add_argument("--min-evidence", help="keep insights at this evidence level or better")
+    search.add_argument("--verified", action="store_true", help="keep insights a verifier marked supported")
+    search.add_argument("--year-from", type=int)
+    search.add_argument("--slug", help="restrict to one competition")
+    search.add_argument("--limit", type=int, default=8)
+    search.add_argument("--brief", action="store_true", help="one line per hit")
+    search.add_argument("--json", action="store_true")
+    search.set_defaults(run=cmd_search)
+
+    similar = commands.add_parser("similar", help="find surveyed competitions that resemble a new one")
+    add_facet_flags(similar, ("domain", "task", "trait"))
+    similar.add_argument("--metric", help="metric name of the new competition")
+    similar.add_argument("--limit", type=int, default=5)
+    similar.add_argument("--json", action="store_true")
+    similar.set_defaults(run=cmd_similar)
+
+    show = commands.add_parser("show", help="print a competition, solution, insight, or pattern by id")
+    show.add_argument("id")
+    show.set_defaults(run=cmd_show)
+
+    queue = commands.add_parser("queue", help="list indexed competitions that have no record yet")
+    queue.add_argument("--limit", type=int, default=20)
+    queue.add_argument("--per-year", type=int, help="take at most this many competitions from each year")
+    queue.add_argument("--json", action="store_true")
+    queue.set_defaults(run=cmd_queue)
+
+    index = commands.add_parser("index", help="regenerate INDEX.md")
+    index.add_argument("--check", action="store_true", help="exit 1 when INDEX.md is out of date")
+    index.set_defaults(run=cmd_index)
+
+    stats = commands.add_parser("stats", help="count records by facet")
+    stats.add_argument("--json", action="store_true")
+    stats.set_defaults(run=cmd_stats)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    kb = load(args.root)
+    for flag, vocab_name in FACET_VOCAB.items():
+        value = getattr(args, flag, None)
+        for item in value if isinstance(value, list) else [value] if value else []:
+            if item not in kb.vocab[vocab_name]:
+                parser.error(f"--{flag.replace('_', '-')}: {item!r} is not one of {', '.join(kb.vocab[vocab_name])}")
+    if kb.errors and args.command != "validate":
+        files = len({path for path, _ in kb.errors})
+        print(f"warning: skipped {files} invalid files. Run: python3 tools/kaggle_kb.py validate", file=sys.stderr)
+    return args.run(kb, args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
