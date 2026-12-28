@@ -225,6 +225,25 @@ def test_code_bundle_stops_when_the_evaluator_lists_a_file_outside_the_code_set(
     assert "utils/cv.py" not in excinfo.value.message
 
 
+def test_code_bundle_accepts_an_evaluator_file_inside_the_chosen_experiment(code_project):
+    # 送る実験フォルダの中のファイルを凍結対象に足しても、束には入るので止めない
+    (code_project / "competition/experiment.toml").write_text(
+        '[evaluator]\nfiles = ["experiments/exp001_x/pipeline.py"]\n', encoding="utf-8"
+    )
+    files = {p.as_posix() for p in push_kaggle.collect_code_files(code_project, ["exp001_x"])}
+    assert "experiments/exp001_x/pipeline.py" in files
+
+
+def test_code_bundle_stops_when_an_evaluator_file_is_withheld_as_a_secret(code_project):
+    # 凍結対象のファイルが、認証情報らしいという理由で束から外れるなら、ハッシュが変わるので止める
+    (code_project / "competition/experiment.toml").write_text(
+        '[evaluator]\nfiles = ["experiments/exp001_x/settings.py"]\n', encoding="utf-8"
+    )
+    with pytest.raises(click.ClickException) as excinfo:
+        push_kaggle.collect_code_files(code_project, ["exp001_x"])
+    assert "experiments/exp001_x/settings.py" in excinfo.value.message
+
+
 def test_code_files_cover_shared_code_and_the_chosen_experiment_only():
     files = [p.as_posix() for p in push_kaggle.collect_code_files(ROOT, ["exp000_sample"])]
     assert "utils/cv.py" in files and "competition/metric.py" in files

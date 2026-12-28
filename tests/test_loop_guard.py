@@ -1,5 +1,7 @@
 """自律ループの上限（tools/loop_guard.py）と、ループ中の送信を断る仕組み（tools/_kaggle.py）のテスト。"""
 
+import errno
+import fcntl
 import json
 import os
 import shutil
@@ -362,21 +364,54 @@ def test_stop_works_even_when_the_usage_cannot_be_measured(project):
     assert "動いていません" in loop("status").output
 
 
-def test_without_a_working_lock_nothing_starts_but_stop_still_works(project, monkeypatch):
-    import fcntl
+def test_a_start_time_in_the_future_is_refused_beyond_a_small_clock_error(project, clock):
+    # 再発防止: 開始時刻が3時間先の記録では経過が -180 分になり、時間の上限がそのぶん延びた
+    loop("start")
+    path = project / K.LOOP_STATE_FILE
+    saved = path.read_text()
+    clock.advance(-0.5)  # 始めた直後に時計が少し戻っただけなら、そのまま続けられる
+    assert loop("check").exit_code == 0 and "0/60 分" in loop("status").output
+    path.write_text(saved)
+    clock.advance(-180)
+    assert_only_stop_clears(project, "started_at", "未来")
 
+
+def test_the_lock_works_where_exclusive_locks_need_a_writable_file(project, monkeypatch):
+    # NFS の排他ロックは、書き込みで開いたファイルにしか掛からない（man 2 flock）。フォルダはそう開けないので、
+    # フォルダをロックする方式では make loop-start が失敗する
+    flock = fcntl.flock
+    locked = []
+
+    def nfs_flock(file, operation):
+        if fcntl.fcntl(file, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY:
+            raise OSError(errno.EBADF, "Bad file descriptor")
+        locked.append(operation)
+        return flock(file, operation)
+
+    monkeypatch.setattr(fcntl, "flock", nfs_flock)
+    for command in ("start", "check", "stop"):
+        result = loop(command)
+        assert result.exit_code == 0, (command, result.output)
+    assert locked == [fcntl.LOCK_EX] * 3
+
+
+@pytest.mark.parametrize("broken", ["flock", "open"])
+def test_without_a_working_lock_nothing_starts_but_stop_still_works(project, monkeypatch, broken):
     def no_locks(*_):
         raise OSError("ロックできないファイルシステム")
 
     loop("start")
-    with monkeypatch.context() as patch:
-        patch.setattr(fcntl, "flock", no_locks)
-        refused = loop("check")
-        assert refused.exit_code == 1 and "ロック" in refused.output  # 枠を取れたことにして進まない
-        assert "0/3" in loop("status").output
-        assert loop("stop").exit_code == 0
-        assert loop("start").exit_code == 1
-        assert "動いていません" in loop("status").output
+    if broken == "flock":
+        monkeypatch.setattr(fcntl, "flock", no_locks)
+    else:  # ロック用のファイルを書き込みで開けない
+        (project / "output/.autoloop.lock").unlink()
+        (project / "output/.autoloop.lock").mkdir()
+    refused = loop("check")
+    assert refused.exit_code == 1 and "ロック" in refused.output  # 枠を取れたことにして進まない
+    assert "0/3" in loop("status").output
+    assert loop("stop").exit_code == 0
+    assert loop("start").exit_code == 1
+    assert "動いていません" in loop("status").output
 
 
 def test_a_check_that_was_waiting_does_not_bring_back_a_stopped_loop(project, monkeypatch):
@@ -408,9 +443,10 @@ def test_an_interrupted_start_leaves_no_half_written_state(project, monkeypatch)
     with monkeypatch.context() as patch:
         patch.setattr(loop_guard.os, "replace", interrupted)
         assert loop("start").exit_code != 0
-    assert [p.name for p in (project / "output").iterdir()] == []
+    # ロック用の空のファイルだけは残る（消すと、待っているプロセスと別のファイルをロックすることになる）
+    assert sorted(p.name for p in (project / "output").iterdir()) == [".autoloop.lock"]
     assert loop("start").exit_code == 0
-    assert [p.name for p in (project / "output").iterdir()] == [Path(K.LOOP_STATE_FILE).name]
+    assert sorted(p.name for p in (project / "output").iterdir()) == [".autoloop.lock", "autoloop.json"]
 
 
 # ---- ループ中は送信しない ----------------------------------------------------------

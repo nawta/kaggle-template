@@ -31,7 +31,7 @@ import os
 import tempfile
 import tomllib
 from dataclasses import asdict, dataclass, fields, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import click
@@ -41,6 +41,8 @@ from utils import competition as C
 from utils import evaluator as E
 
 NOT_ACTIVE = "自律ループは動いていません"
+LOCK_NAME = ".autoloop.lock"  # 記録と同じフォルダに置く。空のままで、消さない
+CLOCK_ERROR = timedelta(minutes=1)  # 開始時刻がこれより先なら、使えない記録とみなす
 
 
 @dataclass(frozen=True)
@@ -78,28 +80,25 @@ def save(path: Path, loop: Loop) -> None:
 
 @contextlib.contextmanager
 def locked(path: Path, *, required: bool = True):
-    """記録の「読んで、確かめて、書く」を、ほかのプロセスと重ならないようにする（記録のあるフォルダをロックする）。
+    """記録の「読んで、確かめて、書く」を、ほかのプロセスと重ならないようにする。
 
+    ロックするのは専用のファイル。記録そのものは書くたびに別のファイルに置き換わるので使えず、フォルダは、
+    NFS の排他ロックに要る「書き込みで開く」ことができない。
     ロックできない環境では上限を守れないので、始めることも試行の枠を取ることもエラーにする。
     required=False（終えるとき）は、ロックできなくても進む。
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd = None
-    try:
+    lock = path.with_name(LOCK_NAME)
+    with contextlib.ExitStack() as stack:
         try:
             import fcntl
 
-            fd = os.open(path.parent, os.O_RDONLY)
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            handle = stack.enter_context(lock.open("a"))  # 閉じるとロックも外れる
+            fcntl.flock(handle, fcntl.LOCK_EX)
         except (ImportError, OSError) as exc:
             if required:
-                raise click.ClickException(
-                    f"{path.parent} をロックできないので、試行数の上限を守れません（{exc}）"
-                ) from exc
+                raise click.ClickException(f"{lock} をロックできないので、試行数の上限を守れません（{exc}）") from exc
         yield
-    finally:
-        if fd is not None:
-            os.close(fd)  # 閉じるとロックも外れる
 
 
 def parse_start(text: str) -> datetime:
@@ -139,7 +138,8 @@ def state_problems(saved) -> list[str]:
     if not isinstance(evaluator, str):
         problems.append(f"evaluator（どの凍結か）が文字列ではありません（いまの値: {evaluator!r:.40}）")
     try:
-        parse_start(started_at)
+        if parse_start(started_at) > now() + CLOCK_ERROR:
+            problems.append(f"started_at（開始時刻）が未来です（いまの値: {started_at!r:.40}）")
     except (TypeError, ValueError, OverflowError):
         problems.append(
             f"started_at（開始時刻）がタイムゾーンの付いた時刻ではありません（いまの値: {started_at!r:.40}）"
@@ -191,7 +191,7 @@ def frozen_evaluator(root: Path) -> str | None:
 
 
 def minutes_since_start(loop: Loop) -> float:
-    return (now() - parse_start(loop.started_at)).total_seconds() / 60
+    return max(0.0, (now() - parse_start(loop.started_at)).total_seconds() / 60)
 
 
 def describe(loop: Loop) -> str:
