@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shlex
 import shutil
 import sqlite3
@@ -1710,6 +1711,24 @@ def test_a_column_has_the_name_and_the_value_of_its_field(full_kb, table, record
     shared = row.keys() & record.keys()
     assert row.keys() - shared - {"leaderboard_note"} == only_here
     assert {name: row[name] for name in shared} == {name: record[name] for name in shared}
+
+
+def test_the_schema_says_what_a_verdict_covers_and_what_no_verdict_covers(root, full_kb):
+    """Someone who opens the file in another program reads neither the README nor the labels that show prints."""
+    assert full_kb("build-db")[0] == 0
+    tables = read_file(root / "kaggle_kb.sqlite", "select name, sql from sqlite_master where sql is not null")
+    schema = {name: statement for name, statement in tables}
+
+    def comment_on(table, column):
+        return re.search(rf"\b{column}(?: TEXT)? /\*(.*?)\*/", schema[table])[1]
+
+    for field in ("winners_did", "impact", "ranks"):
+        assert field in comment_on("insights", "verdict")
+        assert field in comment_on("heuristics", "verdict")
+    for column in SUMMARY_FIELDS[:-1]:
+        assert "no verdict covers" in comment_on("competitions", column)
+    assert "no verdict covers" in schema["solutions"] and "no verdict covers" in schema["solution_points"]
+    assert schema["competitions"].count("no verdict covers") == len(SUMMARY_FIELDS[:-1])
 
 
 def test_the_taxonomy_table_describes_each_allowed_value(root, full_kb):

@@ -1354,20 +1354,26 @@ def queue_rows(kb: Kb) -> Iterable[dict]:
         }
 
 
+# Someone who opens the database in another program sees the schema and no README, so the schema says how far a verdict
+# reaches. SQLite keeps these comments in sqlite_master.
+VERDICT_REACH = f"judges {', '.join(VERDICT_COVERS)} of the insight"
+NO_VERDICT = "/* the surveyor's summary, no verdict covers it */"
+SUMMARY_COLUMNS = ", ".join(f"{name} TEXT {NO_VERDICT}" for name in OUTSIDE_VERDICTS if name != "solutions")
+
 # Each table of the database: its columns, and the rows as dicts. A row may hold keys that are not columns.
 TABLES: dict[str, tuple[str, Callable[[Kb], Iterable[dict]]]] = {
     "competitions": (
         "slug TEXT PRIMARY KEY, title TEXT, url TEXT, year INTEGER, kind TEXT, metric TEXT, n_teams INTEGER, "
-        "summary TEXT, baseline TEXT, what_separated_top TEXT, leaderboard_note TEXT, survey_date TEXT, "
-        "survey_model TEXT, sources_fetched INTEGER, limitations TEXT",
+        f"summary TEXT, {SUMMARY_COLUMNS}, survey_date TEXT, survey_model TEXT, sources_fetched INTEGER, "
+        "limitations TEXT",
         competition_records,
     ),
     "competition_facets": ("slug TEXT, facet TEXT, value TEXT", facet_rows),
     "solutions": (
-        "id TEXT PRIMARY KEY, slug TEXT, rank INTEGER, team TEXT, medal TEXT, score TEXT, summary TEXT",
+        f"{NO_VERDICT} id TEXT PRIMARY KEY, slug TEXT, rank INTEGER, team TEXT, medal TEXT, score TEXT, summary TEXT",
         solution_records,
     ),
-    "solution_points": ("solution_id TEXT, kind TEXT, position INTEGER, text TEXT", point_rows),
+    "solution_points": (f"{NO_VERDICT} solution_id TEXT, kind TEXT, position INTEGER, text TEXT", point_rows),
     "sources": (
         "owner_kind TEXT, owner_id TEXT, position INTEGER, url TEXT, kind TEXT, access TEXT, note TEXT",
         source_rows,
@@ -1375,7 +1381,8 @@ TABLES: dict[str, tuple[str, Callable[[Kb], Iterable[dict]]]] = {
     "insights": (
         "id TEXT PRIMARY KEY, slug TEXT, title TEXT, category TEXT, gap_type TEXT, winners_did TEXT, field_did TEXT, "
         "contrast_basis TEXT, why_it_mattered TEXT, impact TEXT, transfer TEXT, evidence_level TEXT, confidence TEXT, "
-        "verdict TEXT, verdict_note TEXT, verdict_url TEXT, verdict_date TEXT, verdict_model TEXT",
+        f"verdict TEXT /* {VERDICT_REACH}, and field_did only where verdict_note says so */, verdict_note TEXT, "
+        "verdict_url TEXT, verdict_date TEXT, verdict_model TEXT",
         insight_records,
     ),
     "insight_ranks": (
@@ -1446,13 +1453,13 @@ VIEWS = {
         UNION ALL
         SELECT 'insight', insights.id, facets.value FROM insights JOIN competition_facets AS facets
         ON facets.slug = insights.slug AND facets.facet = 'domain'""",
-    "heuristics": """
+    "heuristics": f"""
         SELECT 'pattern' AS level, id, primary_category, title, statement AS rule, applies_when,
             anti_pattern AS field_did, NULL AS contrast_basis, NULL AS impact, NULL AS slug,
             (SELECT COUNT(*) FROM heuristic_competitions AS behind
                 WHERE behind.level = 'pattern' AND behind.id = patterns.id) AS competitions,
             (SELECT COUNT(*) FROM pattern_evidence WHERE pattern_id = patterns.id) AS outside_evidence,
-            NULL AS evidence_level, NULL AS confidence, 'not checked' AS verdict
+            NULL AS evidence_level, NULL AS confidence, 'not checked' AS verdict /* {VERDICT_REACH}, not the rule */
         FROM patterns
         UNION ALL
         SELECT 'insight', id, category, title, transfer, NULL, field_did, contrast_basis, impact, slug, 1, NULL,
