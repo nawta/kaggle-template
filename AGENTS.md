@@ -72,19 +72,19 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 
 | ルール | 守っている仕組み |
 |---|---|
-| 評価器を書き換えない | `make freeze` のハッシュ、`.claude/hooks/protect_paths.py`（編集を拒否）、`.claude/hooks/guard_bash.py`（シェルからの書き換えに確認）、`make verify`、`results.json` の `evaluator` |
+| 評価器を書き換えない | `make freeze` のハッシュ、`.claude/hooks/protect_paths.py`（編集を拒否）、`.claude/hooks/guard_bash.py`（シェルからの書き換えに確認）、`make verify` と CI（凍結後に増えたファイルも変更とみなす）、`results.json` の `evaluator` |
 | `input/` は読み取り専用 | `.claude/hooks/protect_paths.py`、`.claude/hooks/guard_bash.py` |
 | fold を共有する | `utils/folds.py`（条件が違う作り直し・書き換えられた表・作成条件の記録が無い表・group を無視した分割を拒否）、`utils/runner.py`（凍結中は、凍結の記録に無い fold 表を拒否）、`results.json` の fingerprint、`tools/hill_climb.py`（fold が違う OOF を拒否） |
 | データの構造に合った分割を使う | `utils/runner.py`（`competition/competition.toml` の `[validation]` に書いた項目と合わない実験を拒否） |
 | 行を落とさない・NaN を出さない | `utils/folds.py`（fold 表より少ない学習データを拒否）、`utils/cv.py` の検査、`utils/artifacts.py` |
 | 一部 fold の結果を比較に使わない | `results.json` の `comparable` と理由、`tools/collect_results.py`、`tools/submit.py` |
 | 土台が違う実験を比べない | `tools/collect_results.py` の系列（指標・評価器のコード・fold 表・正解・学習範囲）、`tools/hill_climb.py`（評価器や指標が今と違うメンバーを混ぜたら比較対象外）、セッション開始時の状態表示 |
-| 台帳の CV を成果物から確かめる | `tools/collect_results.py`（`oof.csv` から計算し直し、食い違う run と計算し直せない run を比較対象外にする。CV が変わった run の `status` を外す） |
+| 台帳の CV を成果物から確かめる | `tools/collect_results.py`（`oof.csv` の行・fold・正解を記録と照合して計算し直し、確かめられない run を比較対象外にする。CV が変わった run の `status` を外す）。同じ検査を `tools/submit.py`（不合格にする）と `tools/hill_climb.py` も使う |
 | 指標は1か所 | `utils/cv.py` の既定、`tests/test_metric.py`（手計算との一致） |
-| 提出・アップロードの前に確認 | ツールの dry-run 既定、`Makefile`（送るのは `-execute` のターゲットだけ。dry-run のターゲットは `KAGGLE_DRY_RUN_ONLY=1` を付け、ツールが `--execute` を断る）、`.claude/hooks/guard_bash.py`、`.claude/settings.json` の ask |
+| 提出・アップロードの前に確認 | ツールの dry-run 既定、`Makefile`（送るのは `-execute` のターゲットだけ。dry-run のターゲットは `KAGGLE_DRY_RUN_ONLY=1` を付け、ツールが `--execute` を断る）、`.claude/hooks/guard_bash.py`（MCP で Codex に渡す文章も調べる）、`.claude/settings.json` の ask |
 | 提出形式の誤りで枠を捨てない | `utils/submission.py`（id は文字列で比較）、`tools/submit.py` の事前検査 |
 | 使った提出枠を記録から落とさない | `tools/submit.py`（受け付けられた行を読んだ時点で台帳に記録。台帳はロックして読み書き）、`tools/check_submission.py`（台帳に無い提出を足す） |
-| 提出枠の最後の1回を残す | `tools/submit.py`（残り1回のとき、`--use-last-slot` が無ければ不合格） |
+| 提出枠の最後の1回を残す | `tools/submit.py`（残り1回のとき、`--use-last-slot` が無ければ不合格。残り枠の確認から記録まではロックの中で行う） |
 | ガードレールと提出台帳を確認なしに書き換えない | `.claude/hooks/protect_paths.py`、`.claude/hooks/guard_bash.py`（フック・許可の設定・提出台帳・送信と凍結のツール・`Makefile` の変更に確認） |
 | ガードのフックが黙って外れない | `.claude/settings.json` の `onFailure: block`（落ちたフックは操作を止める）、セッション開始時の自己点検 |
 | 自律ループの上限を超えない・ループ中に送信しない | `tools/loop_guard.py`（`make train` の前に、試行数・時間・評価器の凍結を確かめる）、`tools/_kaggle.py`（ループ中の `--execute` を断る）、`.claude/hooks/`（ループの終了と記録の変更に確認） |
