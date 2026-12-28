@@ -42,6 +42,13 @@ def nested_bash_c(depth: int) -> str:
 # name, stdin bytes, expected outcome, extra environment
 CASES = [
     ("empty stdin", b"", "silent", None),
+    ("stdin is not JSON", b"hello", "silent", None),
+    (
+        "command under another key, with a submit",
+        json.dumps({"tool_name": "Bash", "tool_input": {"cmd": SUBMIT}}).encode(),
+        "ask",
+        None,
+    ),
     (
         "tool_input is a string with a submit",
         json.dumps({"tool_name": "Bash", "tool_input": SUBMIT}).encode(),

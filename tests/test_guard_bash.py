@@ -852,6 +852,10 @@ def test_unreadable_payloads_are_scanned_instead_of_ignored(project):
         b"\xef\xbb\xbf" + json.dumps({"tool_input": {"command": submit}}).encode(),
         json.dumps({"tool_input": {"command": submit}, "cwd": 3}).encode(),
         b"[" * 200000 + submit.encode(),
+        json.dumps(
+            {"tool_input": {"cmd": submit}}
+        ).encode(),  # コマンドが別のキーに入っている（入力の形が変わった場合）
+        json.dumps({"tool_input": {"command": "", "script": submit}}).encode(),
     ]
     for stdin in harmful:
         assert run(stdin, project), stdin[:80]

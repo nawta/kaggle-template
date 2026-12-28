@@ -2356,8 +2356,11 @@ def judge(raw: str):
     command = payload["tool_input"].get("command", "")
     if not isinstance(command, str):
         raise TypeError("command")
+    if not command:
+        # コマンドが空。入力の形が変わって別のキーに入っているかもしれないので、入力全体から送信のコマンドを探す
+        return scan(raw)
     root = project_root()
-    return decide(command, frozen_files(root), root, payload.get("cwd") or None) if command else None
+    return decide(command, frozen_files(root), root, payload.get("cwd") or None)
 
 
 def main() -> int:
