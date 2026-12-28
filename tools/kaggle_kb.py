@@ -1434,15 +1434,15 @@ VIEWS = {
         UNION ALL
         SELECT 'insight', id, slug FROM insights""",
     "heuristics": """
-        SELECT 'pattern' AS level, id, primary_category AS category, title, statement AS rule, applies_when,
-            anti_pattern AS avoid, NULL AS impact, NULL AS slug,
+        SELECT 'pattern' AS level, id, primary_category, title, statement AS rule, applies_when,
+            anti_pattern AS field_did, NULL AS contrast_basis, NULL AS impact, NULL AS slug,
             (SELECT COUNT(*) FROM heuristic_competitions AS behind
                 WHERE behind.level = 'pattern' AND behind.id = patterns.id) AS competitions,
             (SELECT COUNT(*) FROM pattern_evidence WHERE pattern_id = patterns.id) AS outside_evidence,
-            NULL AS evidence_level, NULL AS confidence, NULL AS verdict
+            NULL AS evidence_level, NULL AS confidence, 'not checked' AS verdict
         FROM patterns
         UNION ALL
-        SELECT 'insight', id, category, title, transfer, NULL, field_did, impact, slug, 1, NULL,
+        SELECT 'insight', id, category, title, transfer, NULL, field_did, contrast_basis, impact, slug, 1, NULL,
             evidence_level, confidence, verdict
         FROM insights""",
 }
@@ -1666,9 +1666,7 @@ def build_parser() -> argparse.ArgumentParser:
     build_db.set_defaults(run=cmd_build_db)
 
     sql = commands.add_parser("sql", help="run one reading SQL statement on a database built from the current files")
-    sql.add_argument(
-        "statement", help="such as: select id, rule from heuristics where category = 'ensembling_stacking'"
-    )
+    sql.add_argument("statement", help="such as: select id, rule from heuristics where level = 'pattern'")
     sql.add_argument("--json", action="store_true", help="print every row, whatever --limit says")
     sql.add_argument("--limit", type=at_least_one, default=50, help="print at most this many rows (default 50)")
     sql.set_defaults(run=cmd_sql)

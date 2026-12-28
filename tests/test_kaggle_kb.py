@@ -1745,28 +1745,30 @@ def test_heuristics_lists_each_pattern_and_each_insight_as_a_rule(full_kb):
     assert rows[pattern()["id"]] == {
         "level": "pattern",
         "id": pattern()["id"],
-        "category": "pseudo_labeling",
+        "primary_category": "pseudo_labeling",
         "title": pattern()["title"],
         "rule": pattern()["statement"],
         "applies_when": pattern()["applies_when"],
-        "avoid": pattern()["anti_pattern"],
+        "field_did": pattern()["anti_pattern"],
+        "contrast_basis": None,
         "impact": None,
         "slug": None,
         "competitions": 2,
         "outside_evidence": 1,
         "evidence_level": None,
         "confidence": None,
-        "verdict": None,
+        "verdict": "not checked",
     }
     insight = competition()["insights"][0]
     assert rows["bird-audio-2024/i1"] == {
         "level": "insight",
         "id": "bird-audio-2024/i1",
-        "category": "pseudo_labeling",
+        "primary_category": "pseudo_labeling",
         "title": insight["title"],
         "rule": insight["transfer"],
         "applies_when": None,
-        "avoid": insight["field_did"],
+        "field_did": insight["field_did"],
+        "contrast_basis": "lower_rank_writeup",
         "impact": "+0.02 private LB",
         "slug": "bird-audio-2024",
         "competitions": 1,
@@ -1779,6 +1781,18 @@ def test_heuristics_lists_each_pattern_and_each_insight_as_a_rule(full_kb):
         rows[pattern()["id"]]["competitions"]
         == json.loads(full_kb("show", pattern()["id"], "--json")[1])["n_supporting_competitions"]
     )
+
+
+def test_a_filter_on_the_verdict_keeps_the_patterns(full_kb):
+    kept = "select id from heuristics where verdict <> 'unsupported' and level = 'pattern'"
+    assert values(full_kb, kept) == [(pattern()["id"],)]
+
+
+@pytest.mark.parametrize("column", ["category", "avoid"])
+def test_heuristics_has_no_column_that_promises_more_than_it_holds(root, capsys, full_kb, column):
+    # category held only the first category of a pattern, and avoid held things that are not always to be avoided.
+    assert kaggle_kb.main(["--root", str(root), "sql", f"select {column} from heuristics"]) == 2
+    assert f"no such column: {column}" in capsys.readouterr().err
 
 
 HEURISTICS_WITH_TRAIT = (

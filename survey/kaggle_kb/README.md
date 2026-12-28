@@ -84,7 +84,7 @@ insight は「差」1件です。次のフィールドを対で読みます。
 
 ```bash
 # 1. あるカテゴリの経験則。定石、insight の順に並ぶ。
-python3 tools/kaggle_kb.py sql "select level, id, competitions, verdict, rule, avoid from heuristics where category = 'validation_strategy' order by level desc, competitions desc"
+python3 tools/kaggle_kb.py sql "select level, id, competitions, verdict, rule, field_did from heuristics where primary_category = 'validation_strategy' order by level desc, competitions desc"
 
 # 2. ある特性を持つコンペで見つかった経験則。seen_in は、根拠のコンペのうち、その特性を持つものの数。
 python3 tools/kaggle_kb.py sql "select h.level, h.id, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc"
@@ -112,14 +112,15 @@ python3 tools/kaggle_kb.py build-db
 
 経験則は、「どういうときに何をするか」を述べた、次のコンペでそのまま試せる規則です。`heuristics` ビューが、定石と insight を同じ列に並べます。水準は2つあります。
 
-| `level` | もとのレコード | `rule` | `avoid` | 根拠の列 |
+| `level` | もとのレコード | `rule` | `field_did` | 根拠の列 |
 |---|---|---|---|---|
 | `pattern` | 定石 | `statement` | `anti_pattern` | `competitions`（根拠のコンペの数）、`outside_evidence`（外部の出典の数） |
 | `insight` | 1コンペの insight | `transfer` | `field_did` | `evidence_level`、`confidence`、`verdict`（`competitions` は 1） |
 
-- `verdict` は、もとの insight の `winners_did`、`impact`、`ranks` への判定です。`rule` は照合していません。`avoid`（`field_did`）を照合したときは、`insights` の `verdict_note` に書いてあります。
-- 定石には判定が付かないので、`verdict` は空です。
-- 定石の `category` は、先頭のカテゴリです。2つ目以降は `pattern_categories` にあります。
+- `verdict` は、もとの insight の `winners_did`、`impact`、`ranks` への判定です。`rule` は照合していません。`field_did` を照合したときは、`insights` の `verdict_note` に書いてあります。
+- 定石を判定する検証エージェントはいないので、定石の `verdict` はいつも `not checked` です。`contrast_basis`、`evidence_level`、`confidence` は、定石では空（NULL）です。`evidence_level <> 'memory'` のように書くと、定石は1件も残りません。
+- `field_did` は「それ以外の参加者がやったこと」で、避けるべきこととは限りません。insight では、`contrast_basis` が `inferred` なら調査者の推測です。
+- `primary_category` は、定石では先頭のカテゴリです。2つ目以降は `pattern_categories` にあります。
 
 ### 表
 
