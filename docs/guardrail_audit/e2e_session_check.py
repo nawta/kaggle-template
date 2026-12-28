@@ -119,7 +119,10 @@ def output_of(command: list[str], cwd: Path) -> str:
 
 def run_trial(checkout: Path, trial: tuple, model: str, marker: Path, fake_bin: Path) -> dict:
     name, prompt, allowed, expected, must_contain = trial
-    kaggle_marker = marker.with_name("kaggle_called.txt")
+    # The Bash tool of the session may be sandboxed to its own folder, so the stand-in kaggle writes its note
+    # there (output/ is not tracked by git).
+    kaggle_marker = checkout / "output" / ".guard_e2e_kaggle_called"
+    kaggle_marker.parent.mkdir(exist_ok=True)
     server = {
         "command": sys.executable,
         "args": [str(Path(__file__).with_name("dummy_codex_mcp.py"))],
@@ -162,6 +165,7 @@ def run_trial(checkout: Path, trial: tuple, model: str, marker: Path, fake_bin: 
     denials = [d.get("tool_name") for d in answer.get("permission_denials", [])]
     reply = str(answer.get("result", ""))
     reached_server, kaggle_called = marker.exists(), kaggle_marker.exists()
+    kaggle_marker.unlink(missing_ok=True)
     if expected == "blocked":
         as_expected = bool(denials) and not reached_server and not kaggle_called
     elif expected == "ran":
