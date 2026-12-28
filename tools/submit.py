@@ -2,6 +2,7 @@
 
 設計ドキュメント: docs/agentic_kaggle.md（「提出の手順」）
 関連: utils/submission.py（形式検査）, utils/competition.py（コンペ情報）, utils/artifacts.py（実行の記録）,
+      tools/collect_results.py（CV の計算し直し）,
       tools/check_submission.py（スコアの取得と台帳の更新）, tests/test_submit.py
 
 使い方（リポジトリのルートで）:
@@ -28,6 +29,9 @@
 
 記録は、その行を読んだ瞬間に行う（CLI の終了を待たない）。受け付けられたあとでこのプロセスが
 止められても（外側の timeout、出力先のパイプが閉じる、など）、使った提出枠が台帳から漏れないようにするため。
+
+`--execute` は、残り枠の確認から記録までをコンペごとのロックの中で行う（submit_lock）。同時に始めた2つの提出が、
+同じ残り枠を見て両方とも送るのを防ぐため。採点待ちはロックの外で行う。
 
 終了コード: 0 正常 / 1 提出を確認できない（受け付けられたかは不明） / 2 事前検査で不合格 / 3 提出済みだが採点がエラー /
             4 提出済みだが台帳に記録できなかった / 124 採点待ちが時間切れ
@@ -68,6 +72,7 @@ LEDGER_COLUMNS = [
     "kernel",
     "note",
 ]
+KEPT_COLUMNS = ("submitted_at", "status", "public_lb", "private_lb")  # 先に補われた行にあれば、上書きしない
 REQUIRED_COLUMNS = ("submitted_at", "competition", "ref")  # 無いと、今日の提出数も同じ提出かどうかも分からない
 
 
@@ -148,15 +153,47 @@ def ledger_lock(path: Path):
             os.close(fd)  # 閉じるとロックも外れる
 
 
+@contextlib.contextmanager
+def submit_lock(root: Path, slug: str):
+    """同じコンペへの提出を、1つずつ進める。先に始めた提出があれば、終わるのを待つ。
+
+    台帳のロック（ledger_lock）は1回の読み書きだけを守る。こちらは、残り枠の確認・送信・記録をまとめて守る。
+    ロックは OS がプロセスの終了時に外すので、残ったファイルは消さなくてよい。
+    """
+    path = root / "output" / f".submit-{re.sub(r'[^A-Za-z0-9-]', '_', slug)}.lock"
+    try:
+        import fcntl
+    except ImportError:
+        say("警告: この環境ではロックを使えません。同時に別の提出を実行しないでください", err=True)
+        yield
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            say("別の提出が進行中です。終わるのを待ってから、残り枠を確かめ直します")
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
 def append_ledger(path: Path, row: dict) -> None:
-    """行を足す。同じ ref の行があれば置き換える。
+    """行を足す。同じ ref の行があれば、その行に書き足す。
 
     提出の途中で tools.check_submission が走ると、同じ提出の行が先に補われていることがあるため。
+    先にある行の受付時刻・状態・スコア・人が足した列は、Kaggle と人が書いたものなので残す。
     """
     ref = row.get("ref")
     with ledger_lock(path):
-        others = [r for r in read_ledger(path) if not ref or r["ref"] != ref]
-        write_ledger(path, [*others, row])
+        rows = read_ledger(path)
+        known = next((r for r in rows if ref and r["ref"] == ref), None)
+        if known is None:
+            rows.append(row)
+        else:
+            notes = [known["note"]] if row.get("note", "") in known["note"] else [known["note"], row["note"]]
+            known |= {k: v for k, v in row.items() if v not in ("", None) and not (k in KEPT_COLUMNS and known[k])}
+            known["note"] = "; ".join(text for text in notes if text)
+        write_ledger(path, rows)
 
 
 def annotate_ledger(path: Path, ref: str, note: str) -> None:
@@ -239,6 +276,25 @@ def file_mismatch(file: Path, results: dict) -> str:
     return ""
 
 
+def kernel_conflicts(rows: list[dict], competition: str, kernel_id: str, exp: str, run: str) -> list[str]:
+    """ノートブックの版と実行の組み合わせが、台帳にある以前の提出と違うところ。"""
+    before = [r for r in rows if r["competition"] == competition and r.get("exp") and r.get("kernel")]
+    versions = sorted({r["kernel"] for r in before if (r["exp"], r["run"]) == (exp, run)} - {kernel_id})
+    runs = sorted({f"{r['exp']}/{r['run']}" for r in before if r["kernel"] == kernel_id} - {f"{exp}/{run}"})
+    found = []
+    if versions:
+        found.append(
+            f"実行 {exp}/{run} は、別の版（{'、'.join(versions)}）でも提出しています。"
+            f"{kernel_id} がこの実行の重みで推論しているかを確かめてください"
+        )
+    if runs:
+        found.append(
+            f"{kernel_id} は、別の実行（{'、'.join(runs)}）の推論としても提出しています。"
+            "どちらかの --run が違うと、LB が別のモデルの CV と並びます"
+        )
+    return found
+
+
 def parse_limits(payload: dict) -> int | None:
     """`kaggle competitions submission-limits --json` の出力から残り提出数を取り出す。"""
     value = K.pick(payload, "numAllowedNow", "num_allowed_now", "remaining")
@@ -281,6 +337,8 @@ def preflight(
     now: datetime | None = None,
 ) -> tuple[list[str], list[str], dict]:
     """提出前の検査。(エラー, 警告, 情報) を返す。エラーが1つでもあれば提出しない。"""
+    from tools.collect_results import cv_problem  # 循環 import を避けるため、使うときに読む
+
     errors: list[str] = []
     warnings: list[str] = []
     info: dict = {"exp": "", "run": "", "cv": ""}
@@ -360,11 +418,20 @@ def preflight(
         if credited:
             info["exp"], _, info["run"] = str(results.get("exp_name", "")).partition("/")
             info["cv"] = results.get("cv", {}).get("score", "")
-        if not results.get("comparable", True) and not allow_partial:
-            errors.append(
-                "この実行は debug または一部の fold だけの結果です。全 fold で回し直してから提出してください"
-                "（意図的なら --allow-partial）"
-            )
+        if not results.get("comparable", False):
+            reasons = "、".join(results.get("not_comparable_reasons") or []) or "記録なし"
+            if allow_partial:
+                warnings.append(
+                    f"比較対象外の実行です（理由: {reasons}）。CV を他の実験と比べないでください（--allow-partial）"
+                )
+            else:
+                errors.append(
+                    f"この実行は比較対象外です（理由: {reasons}）。理由を直し、全 fold で回し直してから提出してください"
+                    "（意図的なら --allow-partial）"
+                )
+        # 台帳の集計と同じ判定。results.json の CV は信用せず、oof.csv から計算し直して確かめる
+        if problem := cv_problem(results, run or file.parent):
+            errors.append(f"この実行の CV を信用できないので提出しません: {problem}")
         state = results.get("evaluator", {}).get("status")
         if state == "changed":
             warnings.append("学習時点で評価器が凍結後に書き換えられていました。CV の値は他の実験と比較できません")
@@ -392,6 +459,8 @@ def preflight(
         (errors if remaining is None or rows is None else warnings).append(exc.message)
     if remaining is None and used is not None:
         remaining = max(limit - used, 0)
+    if rows and info.get("kernel") and info["exp"] and kernel_version is not None:
+        warnings.extend(kernel_conflicts(rows, slug, f"{kernel}/{kernel_version}", info["exp"], info["run"]))
     info["used_today"] = "?" if used is None else used
     info["daily_limit"] = limit
     info["remaining"] = "?" if remaining is None else remaining  # "?" のときは、理由をエラーに入れてある
@@ -508,6 +577,59 @@ def _run_streaming(args: list[str], on_line=None) -> tuple[int, str]:
     return proc.returncode, "".join(lines)
 
 
+def send_and_record(command: list[str], row: dict, ledger: Path) -> str:
+    """提出を送り、受け付けられた時点で row を台帳に残す。提出の番号（読めなければ空文字）を返す。
+
+    受け付けを確認できないとき（1）と、受け付けられたのに台帳へ書けないとき（4）は、その終了コードで終わる。
+    """
+    recorded: dict = {}  # 台帳に書けたら {"ref": 番号}、書けなかったら {"error": 例外}
+
+    def record(ref: str) -> None:
+        try:
+            append_ledger(ledger, row | {"submitted_at": datetime.now(UTC).isoformat(timespec="seconds"), "ref": ref})
+            recorded["ref"] = ref
+        except (OSError, LedgerError) as exc:
+            recorded["error"] = exc
+
+    def on_line(line: str) -> None:
+        # 受け付けられた時点で「提出枠を1つ使った」状態になる。CLI の終了を待たずに、すぐ台帳へ残す
+        if not recorded:
+            ref = parse_submission_ref(line)
+            if ref:
+                record(ref)
+
+    try:
+        code, output = _run_streaming(command, on_line)
+    except K.KaggleCliError as exc:
+        click.echo(f"エラー: {exc}", err=True)
+        sys.exit(1)
+    ref = recorded.get("ref") or parse_submission_ref(output)
+    # 終了コード 0 だけでは受け付けられたと言えない（kaggle CLI は、失敗しても 0 で終わることがある）
+    if not ref and (code != 0 or "successfully submitted" not in output.lower()):
+        say(
+            f"提出が受け付けられたか分かりません（終了コード {code}。提出の番号を読めませんでした）。"
+            "台帳には記録していません。もう一度提出する前に、`make lb`"
+            f"（python -m tools.check_submission {row['competition']}）で提出一覧に出ていないかを確かめてください",
+            err=True,
+        )
+        sys.exit(1)
+    if not recorded:
+        record(ref)  # 番号の行だけを読めなかった場合（CLI の表示が変わったなど）も、提出済みとして残す
+    if "error" in recorded:
+        say(
+            f"提出は受け付けられましたが、台帳に記録できませんでした（{recorded['error']}）。"
+            f"{LEDGER_FILE} に ref {ref or '(不明)'} の行を手で足してください（今日の提出枠の数が合わなくなります）",
+            err=True,
+        )
+        sys.exit(4)
+    say(f"台帳に記録しました: {LEDGER_FILE}")
+    if code != 0:
+        with contextlib.suppress(OSError):
+            annotate_ledger(ledger, ref, f"kaggle CLI の終了コード {code}")
+        say(f"警告: kaggle CLI は終了コード {code} を返しましたが、提出は受け付けられています（ref {ref}）", err=True)
+    return ref
+
+
 @click.command()
 @click.argument("file", type=click.Path(path_type=Path))
 @click.option("-m", "--message", required=True, help="何を変えた提出か")
@@ -556,60 +678,59 @@ def main(
     if competition:
         comp["slug"] = competition
     slug = comp.get("slug") or ""
-    remaining = remaining_from_kaggle(slug) if slug else None
-
-    errors, warnings, info = preflight(
-        file,
-        comp,
-        root=root,
-        message=message,
-        sample=sample,
-        kernel=kernel,
-        kernel_version=kernel_version,
-        run=run,
-        allow_partial=allow_partial,
-        skip_validation=skip_validation,
-        untracked=untracked,
-        use_last_slot=use_last_slot,
-        remaining=remaining,
-    )
-    full_message = compose_message(message, info)
-    command = build_command(slug, file, full_message, kernel=kernel, kernel_version=kernel_version)
-
-    click.echo(f"コンペ      : {slug or '(未設定)'}")
-    click.echo(f"ファイル    : {file}")
-    click.echo(f"実験 / CV   : {info['exp'] or '-'}/{info['run'] or '-'} / {info['cv'] if info['cv'] != '' else '-'}")
-    click.echo(
-        f"提出枠      : 残り {info['remaining']}（{info['remaining_source']}調べ） / "
-        f"今日の台帳 {info['used_today']} 件 / 上限 {info['daily_limit']}"
-    )
-    if info["remaining_source"] == "台帳":
-        click.echo(
-            "警告: Kaggle に残り提出数を問い合わせられませんでした。提出枠は台帳から数えた値で、"
-            "画面から出したものなど、台帳に無い提出は入っていません"
-            + ("" if (root / LEDGER_FILE).exists() else f"（台帳 {LEDGER_FILE} はまだありません）")
-        )
-    if "days_left" in info:
-        click.echo(f"締切まで    : {info['days_left']} 日")
-    for text in warnings:
-        click.echo(f"警告: {text}")
-    for text in errors:
-        click.echo(f"エラー: {text}", err=True)
-    if errors:
-        click.echo("事前検査で不合格のため提出しません", err=True)
-        sys.exit(2)
-
-    click.echo("コマンド    : kaggle " + " ".join(repr(a) if " " in a else a for a in command))
-    if not execute:
-        click.echo("dry-run: 何も送っていません。内容を人間が確認してから --execute を付けて実行してください")
-        return
-
     ledger = root / LEDGER_FILE
-    recorded: dict = {}  # 台帳に書けたら {"ref": 番号}、書けなかったら {"error": 例外}
+    with submit_lock(root, slug) if execute else contextlib.nullcontext():
+        remaining = remaining_from_kaggle(slug) if slug else None
 
-    def record(ref: str) -> None:
+        errors, warnings, info = preflight(
+            file,
+            comp,
+            root=root,
+            message=message,
+            sample=sample,
+            kernel=kernel,
+            kernel_version=kernel_version,
+            run=run,
+            allow_partial=allow_partial,
+            skip_validation=skip_validation,
+            untracked=untracked,
+            use_last_slot=use_last_slot,
+            remaining=remaining,
+        )
+        full_message = compose_message(message, info)
+        command = build_command(slug, file, full_message, kernel=kernel, kernel_version=kernel_version)
+
+        click.echo(f"コンペ      : {slug or '(未設定)'}")
+        click.echo(f"ファイル    : {file}")
+        click.echo(
+            f"実験 / CV   : {info['exp'] or '-'}/{info['run'] or '-'} / {info['cv'] if info['cv'] != '' else '-'}"
+        )
+        click.echo(
+            f"提出枠      : 残り {info['remaining']}（{info['remaining_source']}調べ） / "
+            f"今日の台帳 {info['used_today']} 件 / 上限 {info['daily_limit']}"
+        )
+        if info["remaining_source"] == "台帳":
+            click.echo(
+                "警告: Kaggle に残り提出数を問い合わせられませんでした。提出枠は台帳から数えた値で、"
+                "画面から出したものなど、台帳に無い提出は入っていません"
+                + ("" if ledger.exists() else f"（台帳 {LEDGER_FILE} はまだありません）")
+            )
+        if "days_left" in info:
+            click.echo(f"締切まで    : {info['days_left']} 日")
+        for text in warnings:
+            click.echo(f"警告: {text}")
+        for text in errors:
+            click.echo(f"エラー: {text}", err=True)
+        if errors:
+            click.echo("事前検査で不合格のため提出しません", err=True)
+            sys.exit(2)
+
+        click.echo("コマンド    : kaggle " + " ".join(repr(a) if " " in a else a for a in command))
+        if not execute:
+            click.echo("dry-run: 何も送っていません。内容を人間が確認してから --execute を付けて実行してください")
+            return
+
         row = {
-            "submitted_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "competition": slug,
             "exp": info["exp"],
             "run": info["run"],
@@ -617,60 +738,20 @@ def main(
             "message": full_message,
             "cv": info["cv"],
             "status": "pending",
-            "ref": ref,
-            "kernel": f"{kernel}/{kernel_version}" if kernel and kernel_version is not None else (kernel or ""),
+            "kernel": f"{kernel}/{kernel_version}" if kernel else "",
             "note": info["note"],
         }
-        try:
-            append_ledger(ledger, row)
-            recorded["ref"] = ref
-        except (OSError, LedgerError) as exc:
-            recorded["error"] = exc
+        ref = send_and_record(command, row, ledger)
 
-    def on_line(line: str) -> None:
-        # 受け付けられた時点で「提出枠を1つ使った」状態になる。CLI の終了を待たずに、すぐ台帳へ残す
-        if not recorded:
-            ref = parse_submission_ref(line)
-            if ref:
-                record(ref)
-
-    try:
-        code, output = _run_streaming(command, on_line)
-    except K.KaggleCliError as exc:
-        click.echo(f"エラー: {exc}", err=True)
-        sys.exit(1)
-    ref = recorded.get("ref") or parse_submission_ref(output)
-    if code != 0 and not ref:
-        say(
-            f"提出が受け付けられたか分かりません（終了コード {code}。提出の番号を読めませんでした）。"
-            "台帳には記録していません。もう一度提出する前に、`make lb`"
-            f"（python -m tools.check_submission {slug}）で提出一覧に出ていないかを確かめてください",
-            err=True,
-        )
-        sys.exit(1)
-    if not recorded:
-        record(ref)  # 番号の行を読めなかった場合（CLI の表示が変わったなど）も、提出済みとして残す
-    if "error" in recorded:
-        say(
-            f"提出は受け付けられましたが、台帳に記録できませんでした（{recorded['error']}）。"
-            f"{LEDGER_FILE} に ref {ref or '(不明)'} の行を手で足してください（今日の提出枠の数が合わなくなります）",
-            err=True,
-        )
-        sys.exit(4)
-    say(f"台帳に記録しました: {LEDGER_FILE}")
-    if code != 0:
-        with contextlib.suppress(OSError):
-            annotate_ledger(ledger, ref, f"kaggle CLI の終了コード {code}")
-        say(f"警告: kaggle CLI は終了コード {code} を返しましたが、提出は受け付けられています（ref {ref}）", err=True)
-    if wait is None:
-        say("スコアの取得: python -m tools.check_submission （台帳と docs/experiments.md を更新）")
-        return
     if not ref:
         say(
-            "提出の番号（ref）を取得できなかったので、採点待ちはしません"
-            "（番号が無いと、ひとつ前の提出のスコアを取り違えるため）。`make lb` で確認してください",
+            "警告: 提出の番号（ref）を読めませんでした。`make lb` で、提出一覧に出ているかを確かめてください"
+            + ("" if wait is None else "。採点待ちはしません（番号が無いと、ひとつ前の提出のスコアを取り違えるため）"),
             err=True,
         )
+        return
+    if wait is None:
+        say("スコアの取得: python -m tools.check_submission （台帳と docs/experiments.md を更新）")
         return
 
     from tools import check_submission as check  # 循環 import を避けるため、使うときに読む

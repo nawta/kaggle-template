@@ -2,8 +2,10 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
 from datetime import UTC, datetime
 
+import numpy as np
 import pandas as pd
 import pytest
 from click.testing import CliRunner
@@ -11,6 +13,8 @@ from click.testing import CliRunner
 from tools import submit as T
 from utils import artifacts as A
 from utils import competition as C
+from utils.cv import CVResult
+from utils.folds import fold_fingerprint
 
 NOW = datetime(2027, 1, 10, 12, 0, tzinfo=UTC)
 
@@ -22,6 +26,35 @@ def record_hash(run):
     (run / "results.json").write_text(json.dumps(record))
 
 
+def save_run(run, score, used=(0, 1)):
+    """oof.csv と results.json を、本物の実行と同じ関数で書く。誤差がどの行も score なので、RMSE も score になる。"""
+    ids, folds, y = np.arange(4), np.array([0, 1, 0, 1]), np.zeros(4)
+    cv = CVResult(
+        oof=np.where(np.isin(folds, used), y + score, np.nan),
+        test_pred=None,
+        fold_scores=dict.fromkeys(used, score),
+        cv_score=score,
+        used_folds=list(used),
+        all_folds=[0, 1],
+        n_rows=4,
+        n_scored=2 * len(used),
+        metric_name="rmse",
+        greater_is_better=False,
+        elapsed_sec=0.0,
+    )
+    A.save_oof(run, ids, y, cv.oof, folds)
+    A.save_results(
+        run,
+        exp_name=f"{run.parent.name}/{run.name}",
+        cv=cv,
+        fold_fingerprint=fold_fingerprint(pd.DataFrame({"id": ids, "fold": folds})),
+        target_fp=A.target_fingerprint(ids, y),
+        n_fold_table=4,
+        git={"dirty": False},
+        evaluator_state={"status": "frozen", "generation": 1},
+    )
+
+
 @pytest.fixture
 def project(tmp_path):
     """sample_submission と、検査を通る提出ファイル・results.json を持つ仮のプロジェクト。"""
@@ -31,15 +64,7 @@ def project(tmp_path):
     run = tmp_path / "output" / "experiments" / "exp001_x" / "000"
     run.mkdir(parents=True)
     pd.DataFrame({"id": [1, 2, 3], "target": [0.1, 0.2, 0.3]}).to_csv(run / "submission.csv", index=False)
-    results = {
-        "exp_name": "exp001_x/000",
-        "cv": {"score": 0.4321},
-        "comparable": True,
-        "evaluator": {"status": "frozen", "generation": 1},
-        "git": {"dirty": False},
-    }
-    (run / "results.json").write_text(json.dumps(results))
-    record_hash(run)
+    save_run(run, 0.4321)
     comp = C.load_competition(tmp_path)
     comp["slug"] = "demo"
     comp["submission"]["sample_submission"] = "input/demo/sample_submission.csv"
@@ -799,3 +824,195 @@ def test_missing_ledger_with_an_unreadable_history_is_an_error(offline):
     (ledger.parent.parent / ".git").mkdir()  # 壊れたリポジトリ。台帳があったかどうかを確かめられない
     result = dry_run()
     assert result.exit_code == 2 and "調べられません" in result.output and "残り ?" in result.output
+
+
+# ---- 台帳で比較対象外になる実行（tools/collect_results.py の cv_problem）と、記録された理由 -------------------
+
+
+def test_run_whose_cv_cannot_be_recomputed_is_refused(project):
+    # 再発防止: 集計では「oof.csv と合わない」と比較対象外になる CV が、提出の台帳にはそのまま載った
+    root, run, _ = project
+    record = json.loads((run / "results.json").read_text())
+    edit_results(run, cv=record["cv"] | {"score": 0.25})
+    kernel = {"file": root / "submission.csv", "kernel": "nawta/infer", "kernel_version": 3}
+    for args in (
+        {},
+        {"run": run, **kernel},
+        {"allow_partial": True},
+    ):  # --allow-partial は、合わない CV の言い訳にならない
+        errors = check(project, **args)[0]
+        assert len(errors) == 1 and "0.25" in errors[0] and "0.4321" in errors[0], (args, errors)
+    edit_results(run, cv=record["cv"])
+    (run / "oof.csv").unlink()
+    assert any("oof.csv" in e for e in check(project)[0])
+
+
+def test_allow_partial_excuses_a_partial_run_but_not_a_cv_that_does_not_match(project):
+    _, run, _ = project
+    save_run(run, 0.4321, used=(0,))
+    assert any("一部の fold だけ" in e for e in check(project)[0])
+    assert check(project, allow_partial=True)[0] == []
+    record = json.loads((run / "results.json").read_text())
+    edit_results(run, cv=record["cv"] | {"score": 0.25})
+    errors = check(project, allow_partial=True)[0]
+    assert len(errors) == 1 and "0.25" in errors[0] and "0.4321" in errors[0]
+
+
+def test_recorded_reasons_are_shown_for_a_run_that_is_not_comparable(project):
+    _, run, _ = project
+    reasons = ["評価器が凍結後に変更されている", "学習データの一部の行だけ"]
+    edit_results(run, comparable=False, not_comparable_reasons=reasons)
+    errors = check(project)[0]
+    assert len(errors) == 1 and all(reason in errors[0] for reason in reasons) and "debug" not in errors[0]
+    errors, warnings, _ = check(project, allow_partial=True)
+    assert errors == [] and any(all(reason in w for reason in reasons) for w in warnings)
+
+
+def test_run_that_does_not_say_whether_it_is_comparable_is_refused(project):
+    _, run, _ = project
+    record = json.loads((run / "results.json").read_text())
+    del record["comparable"]
+    (run / "results.json").write_text(json.dumps(record))
+    assert any("比較対象外" in e for e in check(project)[0])
+
+
+# ---- 同時に実行した提出 -----------------------------------------------------------------------------
+
+
+def execute(run, *extra):
+    """T.main を直接呼ぶ（CliRunner は出力先を差し替えるので、スレッドから同時に使えない）。終了コードを返す。"""
+    try:
+        T.main.main(
+            [str(run / "submission.csv"), "-m", "baseline", "--execute", *extra],
+            prog_name="submit",
+            standalone_mode=False,
+        )
+    except SystemExit as exc:
+        return exc.code
+    return 0
+
+
+def test_two_submissions_at_once_cannot_both_take_the_last_spare_slot(cli, project, monkeypatch, capsys):
+    # 再発防止: 残り 2 枠のとき、同時に始めた2つがどちらも「残り 2」を見て送り、最後の1枠まで使った
+    _, _, root = cli
+    asked, sent, both_asked = [], [], threading.Event()
+
+    def remaining(slug):
+        asked.append(slug)
+        if len(asked) == 2:
+            both_asked.set()
+        return 2 - len(sent)
+
+    def send(args, on_line=None):
+        both_asked.wait(0.5)  # もう1つが残り枠を聞くまで待つ（順番に進むなら、聞かれずに時間切れになる）
+        sent.append(args)
+        on_line(f"Submission ref: {len(sent)}\n")
+        return 0, f"Submission ref: {len(sent)}\n"
+
+    monkeypatch.setattr(T, "remaining_from_kaggle", remaining)
+    monkeypatch.setattr(T, "_run_streaming", send)
+    codes = []
+    threads = [threading.Thread(target=lambda: codes.append(execute(project[1]))) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(sent) == 1 and sorted(codes) == [0, 2] and len(asked) == 2
+    assert "最後の1回" in capsys.readouterr().err
+    assert [row["ref"] for row in T.read_ledger(root / T.LEDGER_FILE)] == ["1"]
+
+
+def test_another_submission_can_run_while_one_waits_for_its_score(cli, project, monkeypatch):
+    # 採点待ちは数時間かかることがある。その間、次の提出を止めない
+    _, _, root = cli
+    refs = iter(["1", "2"])
+    monkeypatch.setattr(T, "_run_streaming", lambda args, on_line=None: (0, f"Submission ref: {next(refs)}\n"))
+
+    def wait_for_score(slug, ref, **kwargs):
+        second = threading.Thread(target=execute, args=(project[1],), daemon=True)
+        second.start()
+        second.join(5)
+        assert not second.is_alive(), "採点待ちの間、次の提出が止まっている"
+        done = {"ref": ref, "status": "complete", "public": 0.5, "private": None, "description": "", "date": ""}
+        return done, [done]
+
+    monkeypatch.setattr("tools.check_submission.wait_for_score", wait_for_score)
+    assert execute(project[1], "--wait", "60") == 0
+    assert [row["ref"] for row in T.read_ledger(root / T.LEDGER_FILE)] == ["1", "2"]
+
+
+# ---- 台帳に先に補われていた提出、番号を読めなかった提出 -----------------------------------------------------
+
+
+def test_scored_row_added_by_make_lb_keeps_its_score_when_the_submit_records_it(cli):
+    # 再発防止: `make lb` が先に補った採点済みの行を、pending の行で丸ごと置き換え、LB と人が足した列が消えた
+    invoke, _, root = cli
+    ledger = root / T.LEDGER_FILE
+    known = {
+        "submitted_at": "2027-01-10T00:00:05+00:00",
+        "competition": "demo",
+        "file": "submission.csv",
+        "public_lb": "0.44",
+        "private_lb": "0.45",
+        "status": "complete",
+        "ref": "777",
+        "note": "人のメモ",
+        "memo": "最終候補",
+    }
+    T.write_ledger(ledger, [known, {"competition": "demo", "submitted_at": "2027-01-10T00:01:00+00:00", "ref": "778"}])
+    result = invoke("--use-last-slot")
+    assert result.exit_code == 0, result.output
+    rows = T.read_ledger(ledger)
+    assert [row["ref"] for row in rows] == ["777", "778"]
+    kept = ("submitted_at", "public_lb", "private_lb", "status", "memo")
+    assert {key: rows[0][key] for key in kept} == {key: known[key] for key in kept}
+    assert (rows[0]["exp"], rows[0]["run"], rows[0]["cv"]) == ("exp001_x", "000", "0.4321")
+    assert rows[0]["message"] == "exp001_x/000 cv=0.4321 | baseline" and "人のメモ" in rows[0]["note"]
+
+
+def test_notes_from_both_sides_are_kept_when_rows_are_merged(tmp_path):
+    ledger = tmp_path / "submissions.csv"
+    row = {"submitted_at": "2027-01-10T00:00:00+00:00", "competition": "demo", "ref": "7", "status": "pending"}
+    T.append_ledger(ledger, row | {"note": "補った行"})
+    for _ in range(2):  # 同じ記録をもう一度書いても、増えない
+        T.append_ledger(ledger, row | {"note": "--use-last-slot"})
+    assert [r["note"] for r in T.read_ledger(ledger)] == ["補った行; --use-last-slot"]
+
+
+def test_exit_code_zero_without_any_sign_of_acceptance_is_unknown(cli):
+    # 再発防止: 終了コード 0 なら、失敗の文言しか出ていなくても pending の行を書き、成功として終わった
+    invoke, _, root = cli
+    result = invoke(output="Could not submit to competition\n")
+    assert result.exit_code == 1 and not (root / T.LEDGER_FILE).exists()
+    assert "分かりません" in result.output and "make lb" in result.output and "台帳に記録しました" not in result.output
+
+
+def test_accepted_submission_without_a_number_says_so_without_wait(cli):
+    invoke, _, root = cli
+    result = invoke(output="Successfully submitted to demo\n")
+    assert result.exit_code == 0 and len(T.read_ledger(root / T.LEDGER_FILE)) == 1
+    assert "番号（ref）" in result.output and "make lb" in result.output
+
+
+# ---- ノートブックの版と実行の対応 -----------------------------------------------------------------------
+
+
+def test_kernel_version_and_run_that_were_paired_differently_before_are_warned(project):
+    # 版がどの重みを使ったかは照合できない。前の提出と組み合わせが違うことだけ知らせる
+    root, run, _ = project
+
+    def warnings(*rows):
+        stamp = {"competition": "demo", "submitted_at": "2027-01-01T00:00:00+00:00"}
+        args = {"file": root / "submission.csv", "kernel": "nawta/infer", "kernel_version": 3, "run": run}
+        errors, found, _ = check(project, ledger_rows=[stamp | row for row in rows], **args)
+        assert errors == []
+        return found
+
+    same_run = {"exp": "exp001_x", "run": "000"}
+    assert warnings() == [] and warnings(same_run | {"kernel": "nawta/infer/3"}) == []  # 同じ組み合わせの出し直し
+    other_version = warnings(same_run | {"kernel": "nawta/infer/2"})
+    assert len(other_version) == 1 and "exp001_x/000" in other_version[0] and "nawta/infer/2" in other_version[0]
+    other_run = warnings({"exp": "exp002_y", "run": "001", "kernel": "nawta/infer/3"})
+    assert len(other_run) == 1 and "nawta/infer/3" in other_run[0] and "exp002_y/001" in other_run[0]
+    unrelated = {"exp": "exp002_y", "run": "001", "kernel": "nawta/infer/2"}
+    assert warnings(unrelated, same_run, same_run | {"kernel": "nawta/infer/2", "competition": "other"}) == []
