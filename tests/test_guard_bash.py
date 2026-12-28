@@ -931,6 +931,111 @@ def test_shell_and_edit_tools_protect_the_same_places(tmp_path):
     assert ask("python tools/submit.py a.csv -m x && make submit FILE=a MSG=b", tmp_path, frozen=[]) is None
 
 
+def test_letter_case_is_ignored_only_where_the_filesystem_ignores_it(guarded, monkeypatch):
+    # 再発防止: macOS の既定のファイルシステムでは `Input/a.csv` は input/a.csv と同じファイルだが、文字列の
+    # 違いだけで別の場所とみなしていた。区別する環境（多くの Linux）では、別の場所のまま扱う
+    (guarded / "case_probe").write_text("x")
+    ignores_case = (guarded / "CASE_PROBE").exists()
+    frozen = ["utils/cv.py"]  # まだ無いファイルでも、名前で比べる
+    other_case = [
+        ("rm Input/a.csv", G.MSG_INPUT),
+        ("echo x > Input/a.csv", G.MSG_INPUT),
+        ("rm INPUT/demo/*.csv", G.MSG_INPUT),
+        ("cd Input && rm new.csv", G.MSG_INPUT),
+        ('rm "$DIR/Input/a.csv"', G.MSG_INPUT),
+        ("find Input/new -delete", G.MSG_INPUT),
+        ("find . -path './Input/*' -delete", None),  # find の -path は文字列の照合で、大文字小文字を区別する
+        ("python -c \"open('Input/a.csv', 'w').write('x')\"", G.MSG_INPUT),
+        ("echo x >> Utils/CV.py", G.msg_kept("utils/cv.py")),
+        ("rm -rf .Claude", G.MSG_GUARDRAIL),
+        ("echo x > .claude/Hooks/new.py", G.MSG_GUARDRAIL),
+        ("rm .CLAUDE/hooks/*", G.MSG_GUARDRAIL),
+        ("echo x >> Docs/Submissions.csv", G.MSG_LEDGER),
+        ("echo '{}' > output/AutoLoop.json", G.MSG_LOOP),
+        ("sed -i s/a/b/ makefile", G.MSG_ENFORCER),
+        ("python Tools/Submit.py a.csv -m x --execute", G.MSG_SUBMIT),
+        ("find .Claude -path '*/hooks/*' -delete", G.MSG_GUARDRAIL),
+        ("rm -rf I*", None),  # シェルの glob は、名前を大文字小文字を区別して選ぶ
+        ("rm Inputs/a.csv", None),
+        ("cat Input/a.csv", None),
+    ]
+    for command, reason in other_case:
+        assert ask(command, guarded, frozen=frozen) == (reason if ignores_case else None), command
+    # どちらの環境で走らせても、区別しない側の判定を確かめる
+    monkeypatch.setattr(G, "_ignores_case", lambda root: True)
+    for command, reason in other_case:
+        assert ask(command, guarded, frozen=frozen) == reason, command
+
+
+def test_case_sensitivity_is_measured_from_the_project_itself(tmp_path):
+    assert G._ignores_case(str(tmp_path)) is False  # 空のフォルダと、無いフォルダでは調べようがない
+    assert G._ignores_case(str(tmp_path / "missing")) is False
+    (tmp_path / "123").write_text("x")  # 大文字小文字の無い名前と、リンク先の無いリンクしか無くても調べられる
+    (tmp_path / "broken").symlink_to(tmp_path / "nowhere")
+    assert G._ignores_case(str(tmp_path)) == os.path.lexists(tmp_path / "BROKEN")
+
+
+def test_only_a_person_ends_the_autonomous_loop(tmp_path):
+    # ループ中は、試行数・時間の上限と、送信を断る仕組みが働く。エージェントが自分でループを終えたり、記録を
+    # 消したりすると、どちらも外れる
+    for name in ("output/autoloop.json", "output/experiments/exp001/001/results.json", "tools/loop_guard.py"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("{}")
+    ends = [
+        "make loop-stop",
+        "make RUNNER= loop-stop",
+        "make results && make loop-stop",
+        "python -m tools.loop_guard stop",
+        "python3 -m tools.loop_guard stop",
+        "uv run python -m tools.loop_guard stop",
+        "python tools/loop_guard.py stop",
+        "uv run python3 tools/loop_guard.py stop",
+        "cd tools && python loop_guard.py stop",
+        "bash -c 'make loop-stop'",
+        "somewrapper 'python -m tools.loop_guard stop'",
+        "python -c \"from tools.loop_guard import cli; cli(['stop'])\"",
+        'python -c "from tools import loop_guard; loop_guard.stop.callback()"',
+        "rm output/autoloop.json",
+        "rm -f output/*.json",
+        "rm -rf output",
+        "mv output/autoloop.json /tmp/x",
+        "mv output output_old",
+        "echo '{}' > output/autoloop.json",
+        "sed -i 's/20/200/' output/autoloop.json",
+        "cp /tmp/x output/autoloop.json",
+        "find output -name '*.json' -delete",
+        "cd output && rm autoloop.json",
+        "python -c \"from pathlib import Path; Path('output/autoloop.json').unlink()\"",
+    ]
+    for command in ends:
+        assert ask(command, tmp_path, frozen=[]) == G.MSG_LOOP, command
+    assert "人が" in G.MSG_LOOP
+    check(
+        [
+            "make loop-start",
+            "make loop-status",
+            "make -n loop-stop",
+            "make train EXP=exp001 NUM=002",
+            "python -m tools.loop_guard start",
+            "python -m tools.loop_guard check",
+            "uv run python -m tools.loop_guard status",
+            "python tools/loop_guard.py status",
+            "cat output/autoloop.json",
+            "cp output/autoloop.json /tmp/x",
+            "grep -rn 'make loop-stop' docs",
+            "git commit -m 'docs: make loop-stop は人が実行する'",
+            "rm -rf output/experiments/exp001/001",
+            "python -m pytest tests/test_loop_guard.py",
+        ],
+        False,
+        tmp_path,
+    )
+    # ループの外では、記録は無い。ほかの JSON を消す操作まで止めない
+    (tmp_path / "output/autoloop.json").unlink()
+    check(["rm -f output/*.json", "rm -rf output", "find output -name '*.json' -delete"], False, tmp_path)
+    assert ask("echo '{}' > output/autoloop.json", tmp_path, frozen=[]) == G.MSG_LOOP
+
+
 def test_the_human_override_and_unguarded_agents_ask(project):
     override = [
         "KAGGLE_ALLOW_EVALUATOR_EDIT=1 claude -p 'edit the metric'",

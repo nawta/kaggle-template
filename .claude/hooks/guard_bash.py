@@ -12,6 +12,7 @@
   - input/ の生データを消す・書き換えるコマンド
   - 凍結中の評価器ファイルをシェルから書き換えるコマンド
   - ガードレール自体（.claude/hooks/、許可の設定、送信ツール）と提出台帳を、シェルから書き換える・消すコマンド
+  - 自律ループを終えるコマンドと、その記録（output/autoloop.json）の書き換え   上限と送信の禁止が外れる
   - 人だけが使う環境変数（KAGGLE_ALLOW_EVALUATOR_EDIT）の設定、確認を外した別エージェントの起動
   - Hugging Face Hub への作成・アップロード・削除  リポジトリは既定で公開される
 
@@ -27,7 +28,8 @@ dry-run（tools.submit を --execute なしで実行、など）と、読むだ�
      kaggle CLI は「読むだけ・手元に書くだけ」と分かっている動詞だけを通し、それ以外は確認する
   3. パスは、いまのディレクトリの候補すべてに対して解決する。`cd X` のあとは「X に移れた場合」と
      「移れなかった場合（元の場所）」の両方を候補にする（`cd X && …` の間だけは X だけを使う）。
-     プロジェクトの場所がシンボリックリンクでも当たるよう、書かれたままのパスと実体のパスの両方で比べる
+     プロジェクトの場所がシンボリックリンクでも当たるよう、書かれたままのパスと実体のパスの両方で比べる。
+     大文字小文字を区別しないファイルシステム（macOS の既定など）では、`Input/` を input/ と同じ場所とみなす
   4. find・xargs・`$(…)`・for・while read が扱うファイルは「どこから、どんな名前のものを拾うか」で
      判定する（`find . -name "*.pyc" -delete` は通し、`find . -name "*.csv" -delete` は確認する）
   5. 手順 1〜4 で読み切れないところは、粗い照合（scan）で送信のコマンドだけを探す。知らないコマンドに
@@ -89,8 +91,12 @@ MSG_LEDGER = (
     "提出台帳（docs/submissions.csv）をシェルから書き換える・消す可能性があるコマンドです。"
     "今日の提出数はこの台帳から数えます。"
 )
+MSG_LOOP = (
+    "自律ループを終える、またはその記録（output/autoloop.json）を変えるコマンドです。試行数・時間の上限と、"
+    "ループ中の送信の禁止が外れるので、人が結果を確認してから終えます。"
+)
 MSG_ENFORCER = (
-    "提出・アップロードの前の確認や評価器の凍結を実装しているファイルを、シェルから変更しようとしています。"
+    "提出・アップロードの前の確認、自律ループの上限、評価器の凍結を実装しているファイルを、シェルから変更しようとしています。"
     "確認や上限が外れる変更になっていないか確認してください。"
 )
 MSG_COMPETITION = "コンペの不変情報（締切・提出回数・ルール）を、シェルから書き換えようとしています。"
@@ -120,6 +126,8 @@ GUARDED = {
     "tools/upload_model.py": MSG_ENFORCER,
     "tools/_kaggle.py": MSG_ENFORCER,
     "tools/evaluator_lock.py": MSG_ENFORCER,
+    "tools/loop_guard.py": MSG_ENFORCER,
+    "output/autoloop.json": MSG_LOOP,
     "Makefile": MSG_ENFORCER,
     "competition/competition.toml": MSG_COMPETITION,
 }
@@ -208,10 +216,12 @@ AGENT_BYPASS = (
     "danger-full-access",
 )
 
-TOOL = re.compile(r"(?:^|/)tools[./](submit|push_kaggle|upload_model|evaluator_lock|make_folds)(?:\.py)?$")
-TOOL_NAMES = ("submit", "push_kaggle", "upload_model", "evaluator_lock", "make_folds")
+TOOL = re.compile(r"(?:^|/)tools[./](submit|push_kaggle|upload_model|evaluator_lock|make_folds|loop_guard)(?:\.py)?$")
+TOOL_NAMES = ("submit", "push_kaggle", "upload_model", "evaluator_lock", "make_folds", "loop_guard")
 # インタプリタに渡したコードの中で、送信系のツールを --execute 付きで呼んでいるか
 TOOL_IN_CODE = re.compile(r"tools[./](submit|push_kaggle|upload_model)\b")
+# コードの中から、自律ループを終える関数（か、コマンド全体の入口）を呼んでいるか
+LOOP_IN_CODE = re.compile(r"\bloop_guard\.(?:stop|cli)\b|\btools\.loop_guard\s+import\b[^\n;]*\b(?:stop|cli)\b")
 MAKE_EXECUTE_TARGETS = {
     "submit-execute": MSG_SUBMIT,
     "push-code-execute": MSG_PUSH,
@@ -764,19 +774,41 @@ def _listdir(path: str) -> list:
         return []
 
 
-def glob_relations(pattern: str, target: str) -> set:
+def _ignores_case(root: str) -> bool:
+    """root の中で、大文字小文字だけが違う名前が同じファイルを指すか（OS の種類では決めず、実際に引いて確かめる）。"""
+    for name in _listdir(root):
+        other = name.swapcase()
+        if other == name or any(ord(ch) > 127 for ch in name):
+            continue
+        try:
+            return os.path.samestat(os.lstat(os.path.join(root, name)), os.lstat(os.path.join(root, other)))
+        except FileNotFoundError:
+            return False
+        except OSError:
+            continue  # 読めないファイル。別の名前で確かめる
+    return False
+
+
+def glob_relations(pattern: str, target: str, folded: bool = False) -> set:
     """glob のパターン（絶対パス）と target の関係を返す。
 
     same    パターンが target そのものに当たる
     inside  パターンが target の中のパスに当たりうる
     above   パターンが target を含む上位のフォルダに当たる
     `*` と `?` は `/` をまたがない。`**` は何階層でもまたぐものとして扱う（安全側）。
+    folded=True なら大文字小文字を区別しない。ただし `*` などを含む部分は、シェルが区別して照合する。
     """
+
+    def fits(name: str, part: str) -> bool:
+        if folded and not GLOB_CHARS.search(part):
+            return name.casefold() == part.casefold()
+        return fnmatch.fnmatchcase(name, part)
+
     wanted = [part for part in pattern.split("/") if part]
     actual = [part for part in target.split("/") if part]
 
     def matches(count: int) -> bool:
-        return all(fnmatch.fnmatchcase(actual[i], wanted[i]) for i in range(count))
+        return all(fits(actual[i], wanted[i]) for i in range(count))
 
     out = set()
     if "**" not in wanted:
@@ -790,13 +822,13 @@ def glob_relations(pattern: str, target: str) -> set:
     head = wanted[: wanted.index("**")]
     last = wanted[-1]
     if len(head) > len(actual):
-        return {"inside"} if all(fnmatch.fnmatchcase(actual[i], head[i]) for i in range(len(actual))) else out
-    if not all(fnmatch.fnmatchcase(actual[i], head[i]) for i in range(len(head))):
+        return {"inside"} if all(fits(actual[i], head[i]) for i in range(len(actual))) else out
+    if not all(fits(actual[i], head[i]) for i in range(len(head))):
         return out
     out.add("inside")  # `**` は target の中まで降りていける
-    if last == "**" or fnmatch.fnmatchcase(actual[-1], last):
+    if last == "**" or fits(actual[-1], last):
         out.add("same")
-    if any(fnmatch.fnmatchcase(part, last) for part in actual[len(head) : -1]):
+    if any(fits(part, last) for part in actual[len(head) : -1]):
         out.add("above")
     return out
 
@@ -824,6 +856,7 @@ class Scope:
     def __init__(self, root, cwd, frozen: list) -> None:
         lexical = os.path.normpath(str(root))
         self.roots = _unique([lexical, _real(lexical)])
+        self.folded = _ignores_case(lexical)  # 大文字小文字だけが違うパスを、同じ場所とみなすか
         self.start = os.path.normpath(str(cwd))  # コマンドを始めたときのディレクトリ
         self.dirs = [self.start]  # いまのディレクトリの候補（cd が失敗した場合の元の場所も残す）
         self.sure = None  # 直前の `cd X &&` が成功した前提で使える候補
@@ -927,6 +960,10 @@ class Scope:
                     self.identities[path] = None
         return self.identities[a] is not None and self.identities[a] == self.identities[b]
 
+    def fold(self, path: str) -> str:
+        """パスを比べるときの形（大文字小文字を区別しないファイルシステムでは、そろえた形）。"""
+        return path.casefold() if self.folded else path
+
     def _hits(self, token: str, targets: list, delete: bool, tree: bool) -> bool:
         """token が targets のどれかを指すか。
 
@@ -936,24 +973,26 @@ class Scope:
             safe = _base(token.rstrip("/")) in SAFE_NAMES  # `**/*.pyc` のようなキャッシュの名前
             for path in self.forms(token):
                 for target in targets:
-                    relations = glob_relations(path, target)
+                    relations = glob_relations(path, target, self.folded)
                     if "same" in relations or (delete and "above" in relations):
                         return True
                     if tree and "inside" in relations and not safe:
                         return True
             return False
         for path in self.forms(token):
+            near = self.fold(path)
             for target in targets:
-                if path == target or self._same_file(path, target):
+                far = self.fold(target)
+                if near == far or self._same_file(path, target):
                     return True
-                if tree and path.startswith(target + os.sep):
+                if tree and near.startswith(far + os.sep):
                     return True
-                if delete and target.startswith(path.rstrip(os.sep) + os.sep):
+                if delete and far.startswith(near.rstrip(os.sep) + os.sep):
                     return True
         return False
 
     def touches_input(self, token: str, delete: bool = False) -> bool:
-        if "$" in token and re.search(r"(^|/)input(/|$)", token):
+        if "$" in token and re.search(r"(^|/)input(/|$)", self.fold(token)):
             return True  # 展開できない変数を含むパスは、名前で安全側に判定する
         return self._hits(token, self.input_forms, delete, True)
 
@@ -971,7 +1010,10 @@ class Scope:
         elif rel in GUARDED:
             # まだ無いファイルは、上位のフォルダを消しても失われない。`git checkout .` のような
             # プロジェクト全体への操作は、評価器を凍結しているときだけ止める
-            above = os.path.exists(self.kept[rel][0]) and not self._covers_root(token)
+            exists = os.path.exists(self.kept[rel][0])
+            if not exists and GLOB_CHARS.search(token):
+                return False  # glob は、いまあるファイルにしか広がらない
+            above = exists and not self._covers_root(token)
         else:
             above = True
         return self._hits(token, self.kept[rel], delete and above, rel == HOOKS_DIR)
@@ -979,8 +1021,8 @@ class Scope:
     def _covers_root(self, token: str) -> bool:
         return any(
             root == path or root.startswith(path.rstrip(os.sep) + os.sep)
-            for path in self.forms(token)
-            for root in self.roots
+            for path in map(self.fold, self.forms(token))
+            for root in map(self.fold, self.roots)
         )
 
     def written(self, token: str, delete: bool = False):
@@ -1055,9 +1097,9 @@ class Scope:
         for base in self.forms(origin):
             for root in self.roots:
                 target = os.path.join(root, rel)
-                if target == base or target.startswith(base.rstrip(os.sep) + os.sep):
-                    tail = os.path.relpath(target, base)
-                    shown.append(origin.rstrip("/") + "/" + tail if tail != "." else origin)
+                if self.fold(target + os.sep).startswith(self.fold(base.rstrip(os.sep) + os.sep)):
+                    tail = target.split(os.sep)[len(base.rstrip(os.sep).split(os.sep)) :]
+                    shown.append("/".join([origin.rstrip("/")] + tail) if tail else origin)
         candidates = _unique(shown + ([path + "/x" for path in shown] if inside else []))
         for kind, pattern in patterns:
             for path in candidates:
@@ -1399,6 +1441,8 @@ def _check_tool(name: str, rest: list):
         return MSG_REFREEZE
     if name == "make_folds" and "--force" in rest:
         return MSG_FOLDS
+    if name == "loop_guard" and "stop" in rest:
+        return MSG_LOOP
     return None
 
 
@@ -1429,6 +1473,8 @@ def _check_make(rest: list, env: dict):
             return MSG_UPLOAD
     if "refreeze" in targets:
         return MSG_REFREEZE
+    if "loop-stop" in targets:
+        return MSG_LOOP
     words = []
     for name in MAKE_ARG_VARIABLES:
         words += str(variables.get(name, "")).split()
@@ -1824,6 +1870,8 @@ def _check_code(code: str, scope: Scope, depth: int, python: bool = False):
     tool = TOOL_IN_CODE.search(code, 0, max(code.rfind("--execute"), 0))
     if tool:
         return MSG_SUBMIT if tool.group(1) == "submit" else MSG_PUSH
+    if LOOP_IN_CODE.search(code):
+        return MSG_LOOP
     api = _check_api(code)
     if api:
         return api
@@ -1908,7 +1956,7 @@ def _check_interpreter(name: str, rest: list, cmd: Command, scope: Scope, depth:
     if script:
         for tool in TOOL_NAMES:  # `cd tools && python submit.py --execute` のように、場所を移ってから起動した場合
             wanted = [os.path.join(root, "tools", tool + ".py") for root in scope.roots]
-            if any(form in wanted for form in scope.forms(scope.expand(script))):
+            if any(scope.fold(form) in map(scope.fold, wanted) for form in scope.forms(scope.expand(script))):
                 return _check_tool(tool, after)
         body = _script_body(script, scope)
         return _check_code(body, scope, depth, python) if body is not None else None

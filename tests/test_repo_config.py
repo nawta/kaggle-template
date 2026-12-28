@@ -156,6 +156,11 @@ def asks_by_rule(command: str) -> bool:
         "make push-kernel-execute",
         "make upload-model-execute",  # DIR と TITLE は環境変数でも渡せる
         "make upload-model-execute DIR=x TITLE=t",
+        "make loop-stop",  # 自律ループを終えるのは人。終えると、送信の拒否と上限の検査が外れる
+        "python -m tools.loop_guard stop",
+        "python3 -m tools.loop_guard stop",
+        "uv run python -m tools.loop_guard stop",
+        "python tools/loop_guard.py stop",
     ],
 )
 def test_plain_upload_commands_ask_by_the_settings_alone(command):
@@ -175,6 +180,10 @@ def test_plain_upload_commands_ask_by_the_settings_alone(command):
         "hf download me/x",
         "make push-kernel",
         "make upload-model DIR=x TITLE=t",
+        "make loop-status",
+        "make loop-start",
+        "python -m tools.loop_guard check",
+        "python -m tools.loop_guard status",
     ],
 )
 def test_settings_do_not_ask_for_reads_and_dry_runs(command):

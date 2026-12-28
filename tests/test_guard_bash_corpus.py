@@ -1,9 +1,11 @@
 """Bash のガードを、独立に作ったコマンド集（tests/data/guard_bash_corpus.jsonl）で確かめる。
 
-コマンド集は、ガードの実装を見ずに「止めるべき操作」と「止めてはいけない操作」を書き出したもの（369件）。
+コマンド集は、ガードの実装を見ずに「止めるべき操作」と「止めてはいけない操作」を書き出したもの（369件）に、
+あとから加えた操作（class が loop: 自律ループの終了と記録、letter-case: 大文字小文字だけが違うパス）を足したもの。
 1行が1件で、expect は confirm（人に確認する）か pass（確認なしで通す）、why は理由。
 このリポジトリの設計（送信ツールは --execute を付けない限り dry-run、など）と食い違っていた期待値は、
 why に理由を書いて直してある。失敗した行を消したり、理由を書かずに期待値を変えたりしない。
+only_on が case-insensitive の行は、大文字小文字を区別するファイルシステムでは別の場所を指すので、pass になる。
 
 コマンドはデータとして読むだけで、実行しない。手で書いた一覧と再発防止の確認は tests/test_guard_bash.py。
 """
@@ -36,6 +38,7 @@ def project(tmp_path_factory):
     for name in (*FROZEN, "input/titanic/train.csv", ".claude/settings.json", ".claude/hooks/guard_bash.py"):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text("x")
+    (root / "output/autoloop.json").write_text("x")
     (root / "docs").mkdir()
     (root / "docs/submissions.csv").write_text("x")
     return root
@@ -44,9 +47,10 @@ def project(tmp_path_factory):
 @pytest.mark.parametrize("case", CASES, ids=[case["id"] for case in CASES])
 def test_corpus(project, case):
     reason = G.decide(case["command"], FROZEN, project, project)
-    assert bool(reason) == (case["expect"] == "confirm"), (case.get("why"), reason, case["command"])
+    applies = case.get("only_on") != "case-insensitive" or (project / "INPUT").exists()
+    assert bool(reason) == (case["expect"] == "confirm" and applies), (case.get("why"), reason, case["command"])
 
 
 def test_corpus_is_well_formed():
-    assert len({case["id"] for case in CASES}) == len(CASES) == 369  # 失敗した行を黙って消さない
+    assert len({case["id"] for case in CASES}) == len(CASES) == 369 + 18 + 3  # 失敗した行を黙って消さない
     assert {case["expect"] for case in CASES} == {"confirm", "pass"}

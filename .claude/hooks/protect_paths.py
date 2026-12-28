@@ -13,7 +13,8 @@
   - competition/competition.toml   締切・提出回数・ルールなどの不変情報
   - .claude/settings.json, .claude/settings.local.json, .claude/hooks/   ガードレールと許可の設定
   - docs/submissions.csv            提出台帳。今日の提出数を数える元
-  - tools/submit.py, utils/evaluator.py, Makefile など   dry-run の既定・提出上限・凍結を実装しているコード
+  - output/autoloop.json            自律ループの記録。消す・書き換えると、上限と送信の禁止が外れる
+  - tools/submit.py, tools/loop_guard.py, Makefile など   dry-run の既定・提出とループの上限・凍結を実装しているコード
 
 同じ場所を別の書き方で指しても止める: `input/` がデータ用ディスクへのシンボリックリンクの場合、
 リンク先の実体を直接指した場合、大文字小文字を区別しないファイルシステムで `Input/` と書いた場合。
@@ -46,8 +47,12 @@ MSG_LEDGER = (
     "1日の提出上限を超えて提出できてしまいます。ふだんは tools/submit.py と tools/check_submission.py だけが書き込みます。"
     "手で直す必要があるのか確認してください。"
 )
+MSG_LOOP = (
+    "自律ループの記録を直接書き換えようとしています。試行数・時間の上限と、ループ中の送信の禁止が外れます。"
+    "ふだんは tools/loop_guard.py だけが書き込み、終えるときは、人が結果を確認してから make loop-stop を実行します。"
+)
 MSG_ENFORCER = (
-    "提出・アップロードの前の確認（dry-run の既定、1日の提出上限）や評価器の凍結を実装しているファイルを"
+    "提出・アップロードの前の確認（dry-run の既定、1日の提出上限）、自律ループの上限、評価器の凍結を実装しているファイルを"
     "変更しようとしています。確認や上限が外れる変更になっていないか確認してください。"
 )
 MSG_ERROR = (
@@ -66,6 +71,8 @@ ASK_FILES = {
     "tools/upload_model.py": MSG_ENFORCER,
     "tools/_kaggle.py": MSG_ENFORCER,
     "tools/evaluator_lock.py": MSG_ENFORCER,
+    "tools/loop_guard.py": MSG_ENFORCER,
+    "output/autoloop.json": MSG_LOOP,
     "utils/evaluator.py": MSG_ENFORCER,
     "Makefile": MSG_ENFORCER,
 }

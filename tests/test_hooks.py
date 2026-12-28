@@ -117,8 +117,17 @@ def test_submission_ledger_asks_because_the_daily_count_is_read_from_it(project)
     assert run_hook("protect_paths.py", edit(project / "docs/experiments.md"), project)[1] is None
 
 
-# 送信前の確認（dry-run の既定・1日の提出上限・評価器の凍結）を実装しているファイル
+def test_editing_the_loop_record_asks_because_a_person_ends_the_loop(project):
+    # 自律ループの記録。消す・書き換えると、試行数と時間の上限も、ループ中の送信の禁止も外れる
+    for tool in ("Edit", "Write"):
+        out = run_hook("protect_paths.py", edit(project / "output/autoloop.json", tool), project)[1]
+        assert out["permissionDecision"] == "ask" and "人が" in out["permissionDecisionReason"]
+    assert run_hook("protect_paths.py", edit(project / "output/notes.json"), project)[1] is None
+
+
+# 送信前の確認（dry-run の既定・1日の提出上限・評価器の凍結・自律ループの上限）を実装しているファイル
 ENFORCERS = [
+    "tools/loop_guard.py",
     "tools/submit.py",
     "tools/push_kaggle.py",
     "tools/upload_model.py",
