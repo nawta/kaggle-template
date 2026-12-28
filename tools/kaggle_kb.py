@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kaggle solutions knowledge base: validate, search, and index survey/kaggle_kb.
+"""Kaggle solutions knowledge base: validate, search, query, and index survey/kaggle_kb.
 
 Design doc: docs/kaggle_kb.md
 Related: tests/test_kaggle_kb.py (behavior tests), survey/kaggle_kb/taxonomy.json (allowed values),
@@ -15,6 +15,7 @@ import hashlib
 import json
 import math
 import re
+import sqlite3
 import sys
 from collections import Counter
 from collections.abc import Callable, Iterable
@@ -84,7 +85,7 @@ def nullable(inner: Check) -> Check:
 
 
 def vocabulary(value, path, vocab, errors):
-    if not isinstance(value, dict) or not value:
+    if not isinstance(value, dict) or not value or not all(isinstance(item, str) for item in value.values()):
         errors.append(f"{path}: expected an object that maps each allowed value to its description")
 
 
@@ -455,7 +456,7 @@ class Kb:
     """In-memory view of survey/kaggle_kb, holding only records that passed validation.
 
     Design doc: docs/kaggle_kb.md
-    Built by load(). Read by the Doc builders (insight_docs, solution_docs, pattern_docs)
+    Built by load(). Read by the Doc builders (insight_docs, solution_docs, pattern_docs), by build_database(),
     and by the report commands. `errors` keeps what load() rejected, as (file, message).
     `warnings` keeps what validate prints about valid files.
     `verifications` maps an insight id to current_verification(), whose `verdict` is the one to trust. It also holds
@@ -1255,6 +1256,257 @@ def cmd_stats(kb: Kb, args: argparse.Namespace) -> int:
     return 0
 
 
+def competition_records(kb: Kb) -> Iterable[dict]:
+    for rec in kb.competitions.values():
+        survey = rec["survey"]
+        yield {
+            "leaderboard_note": None,
+            **rec,
+            "survey_date": survey["date"],
+            "survey_model": survey["model"],
+            "sources_fetched": survey["sources_fetched"],
+            "limitations": survey["limitations"],
+        }
+
+
+def facet_rows(kb: Kb) -> Iterable[dict]:
+    for rec in kb.competitions.values():
+        for facet, key in (("domain", "domains"), ("task_type", "task_types"), ("trait", "traits")):
+            for value in rec[key]:
+                yield {"slug": rec["slug"], "facet": facet, "value": value}
+
+
+def solution_records(kb: Kb) -> Iterable[dict]:
+    for rec in kb.competitions.values():
+        for solution in rec["solutions"]:
+            yield {"score": None, "what_didnt_work": [], "stack": [], **solution, "slug": rec["slug"]}
+
+
+def insight_records(kb: Kb) -> Iterable[dict]:
+    for insight_id, insight in kb.insights().items():
+        verification = kb.verifications.get(insight_id, {})
+        yield {
+            **insight,
+            "slug": insight_id.split("/")[0],
+            "verdict": verification.get("verdict", "not checked"),
+            "verdict_note": verification.get("note"),
+            "verdict_url": verification.get("url"),
+            "verdict_date": verification.get("date"),
+            "verdict_model": verification.get("model"),
+        }
+
+
+def pattern_records(kb: Kb) -> Iterable[dict]:
+    for pattern in kb.patterns.values():
+        yield {**pattern, "primary_category": pattern["categories"][0]}
+
+
+def item_rows(records: Iterable[dict], owner: str, key: str, column: str) -> Iterable[dict]:
+    """One row per item of the list under `key`: the id of its record, its position from 1, and the item."""
+    for record in records:
+        for position, item in enumerate(record[key], 1):
+            yield {owner: record["id"], "position": position, column: item}
+
+
+def evidence_rows(records: Iterable[dict], owner: str) -> Iterable[dict]:
+    for row in item_rows(records, owner, "evidence", "evidence"):
+        yield {"quote": None, "note": None, **row["evidence"], **row}
+
+
+def point_rows(kb: Kb) -> Iterable[dict]:
+    for kind, key in (("key_point", "key_points"), ("what_didnt_work", "what_didnt_work"), ("stack", "stack")):
+        for row in item_rows(solution_records(kb), "solution_id", key, "text"):
+            yield {**row, "kind": kind}
+
+
+def source_rows(kb: Kb) -> Iterable[dict]:
+    competitions = ({**rec, "id": slug} for slug, rec in kb.competitions.items())
+    for owner_kind, records in (("competition", competitions), ("solution", solution_records(kb))):
+        for row in item_rows(records, "owner_id", "sources", "source"):
+            yield {"note": None, **row["source"], **row, "owner_kind": owner_kind}
+
+
+def taxonomy_rows(kb: Kb) -> Iterable[dict]:
+    for name, entry in kb.vocab.items():
+        if isinstance(entry, dict):
+            for key, description in entry.items():
+                yield {"vocabulary": name, "key": key, "description": description}
+
+
+def queue_rows(kb: Kb) -> Iterable[dict]:
+    """The survey queue. An invalid record counts as recorded, because `queue` does not offer its competition either."""
+    recorded = set(kb.competitions) | {path.stem for path in kb.invalid_files("competitions")}
+    for row in kb.queue:
+        blocked = kb.blocked.get(row["slug"])
+        yield {
+            **row,
+            "write_ups": len(row["solution_ranks"]),
+            "status": "recorded" if row["slug"] in recorded else "blocked" if blocked else "queued",
+            "blocked_reason": blocked["reason"] if blocked else None,
+        }
+
+
+# Each table of the database: its columns, and the rows as dicts. A row may hold keys that are not columns.
+TABLES: dict[str, tuple[str, Callable[[Kb], Iterable[dict]]]] = {
+    "competitions": (
+        "slug TEXT PRIMARY KEY, title TEXT, url TEXT, year INTEGER, kind TEXT, metric TEXT, n_teams INTEGER, "
+        "summary TEXT, baseline TEXT, what_separated_top TEXT, leaderboard_note TEXT, survey_date TEXT, "
+        "survey_model TEXT, sources_fetched INTEGER, limitations TEXT",
+        competition_records,
+    ),
+    "competition_facets": ("slug TEXT, facet TEXT, value TEXT", facet_rows),
+    "solutions": (
+        "id TEXT PRIMARY KEY, slug TEXT, rank INTEGER, team TEXT, medal TEXT, score TEXT, summary TEXT",
+        solution_records,
+    ),
+    "solution_points": ("solution_id TEXT, kind TEXT, position INTEGER, text TEXT", point_rows),
+    "sources": (
+        "owner_kind TEXT, owner_id TEXT, position INTEGER, url TEXT, kind TEXT, access TEXT, note TEXT",
+        source_rows,
+    ),
+    "insights": (
+        "id TEXT PRIMARY KEY, slug TEXT, title TEXT, category TEXT, gap_type TEXT, winners_did TEXT, field_did TEXT, "
+        "contrast_basis TEXT, why_it_mattered TEXT, impact TEXT, transfer TEXT, evidence_level TEXT, confidence TEXT, "
+        "verdict TEXT, verdict_note TEXT, verdict_url TEXT, verdict_date TEXT, verdict_model TEXT",
+        insight_records,
+    ),
+    "insight_ranks": (
+        "insight_id TEXT, rank INTEGER",
+        lambda kb: item_rows(insight_records(kb), "insight_id", "ranks", "rank"),
+    ),
+    "insight_tags": (
+        "insight_id TEXT, tag TEXT",
+        lambda kb: item_rows(insight_records(kb), "insight_id", "tags", "tag"),
+    ),
+    "insight_evidence": (
+        "insight_id TEXT, position INTEGER, url TEXT, quote TEXT, note TEXT",
+        lambda kb: evidence_rows(insight_records(kb), "insight_id"),
+    ),
+    "patterns": (
+        "id TEXT PRIMARY KEY, title TEXT, statement TEXT, applies_when TEXT, anti_pattern TEXT, primary_category TEXT",
+        pattern_records,
+    ),
+    "pattern_steps": (
+        "pattern_id TEXT, position INTEGER, text TEXT",
+        lambda kb: item_rows(pattern_records(kb), "pattern_id", "how_to_apply", "text"),
+    ),
+    "pattern_categories": (
+        "pattern_id TEXT, position INTEGER, category TEXT",
+        lambda kb: item_rows(pattern_records(kb), "pattern_id", "categories", "category"),
+    ),
+    "pattern_domains": (
+        "pattern_id TEXT, domain TEXT",
+        lambda kb: item_rows(pattern_records(kb), "pattern_id", "domains", "domain"),
+    ),
+    "pattern_insights": (
+        "pattern_id TEXT, insight_id TEXT",
+        lambda kb: item_rows(pattern_records(kb), "pattern_id", "supporting_insights", "insight_id"),
+    ),
+    "pattern_evidence": (
+        "pattern_id TEXT, position INTEGER, url TEXT, note TEXT",
+        lambda kb: evidence_rows(pattern_records(kb), "pattern_id"),
+    ),
+    "pattern_tags": (
+        "pattern_id TEXT, tag TEXT",
+        lambda kb: item_rows(pattern_records(kb), "pattern_id", "tags", "tag"),
+    ),
+    "taxonomy": ("vocabulary TEXT, key TEXT, description TEXT", taxonomy_rows),
+    "queue": (
+        "slug TEXT PRIMARY KEY, title TEXT, year INTEGER, kind TEXT, teams INTEGER, metric TEXT, write_ups INTEGER, "
+        "status TEXT, blocked_reason TEXT",
+        queue_rows,
+    ),
+}
+
+# A heuristic is a when-then rule that a competitor can act on. Patterns and insights both state one.
+VIEWS = {
+    "heuristic_competitions": """
+        SELECT DISTINCT 'pattern' AS level, pattern_insights.pattern_id AS id, insights.slug AS slug
+        FROM pattern_insights JOIN insights ON insights.id = pattern_insights.insight_id
+        UNION ALL
+        SELECT 'insight', id, slug FROM insights""",
+    "heuristics": """
+        SELECT 'pattern' AS level, id, primary_category AS category, title, statement AS rule, applies_when,
+            anti_pattern AS avoid, NULL AS impact, NULL AS slug,
+            (SELECT COUNT(*) FROM heuristic_competitions AS behind
+                WHERE behind.level = 'pattern' AND behind.id = patterns.id) AS competitions,
+            (SELECT COUNT(*) FROM pattern_evidence WHERE pattern_id = patterns.id) AS outside_evidence,
+            NULL AS evidence_level, NULL AS confidence, NULL AS verdict
+        FROM patterns
+        UNION ALL
+        SELECT 'insight', id, category, title, transfer, NULL, field_did, impact, slug, 1, NULL,
+            evidence_level, confidence, verdict
+        FROM insights""",
+}
+
+# A database file carries both numbers in its header. The id spells KgKB and lets build-db recognize its own files.
+APPLICATION_ID = 0x4B674B42
+SCHEMA_VERSION = 1
+
+
+def build_database(kb: Kb) -> sqlite3.Connection:
+    """Load a Kb into a new in-memory SQLite database, as TABLES and VIEWS define it.
+
+    Rows go in sorted, so a statement without ORDER BY answers the same way after every build. A value that a record
+    lists twice is one row, so a join does not count it twice.
+    """
+    database = sqlite3.connect(":memory:")
+    for name, (columns, rows_of) in TABLES.items():
+        database.execute(f"CREATE TABLE {name} ({columns})")
+        keys = [column[0] for column in database.execute(f"SELECT * FROM {name}").description]
+        rows = sorted({tuple(row[key] for key in keys) for row in rows_of(kb)})
+        database.executemany(f"INSERT INTO {name} VALUES ({', '.join('?' * len(keys))})", rows)
+    for name, statement in VIEWS.items():
+        database.execute(f"CREATE VIEW {name} AS {statement}")
+    database.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+    database.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    database.commit()
+    return database
+
+
+READING = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
+
+
+def tab_separated(row: Iterable[object]) -> str:
+    return "\t".join("" if value is None else re.sub(r"[\t\r\n]", " ", str(value)) for value in row)
+
+
+def cmd_sql(kb: Kb, args: argparse.Namespace) -> int:
+    database = build_database(kb)
+    database.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in READING else sqlite3.SQLITE_DENY)
+    try:
+        cursor = database.execute(args.statement)
+        names = [column[0] for column in cursor.description or ()]
+        rows = cursor.fetchall()
+    except (sqlite3.Error, sqlite3.Warning) as exc:  # Python 3.9 raises Warning for a second statement
+        problem = str(exc)
+    else:
+        problem = "" if names else "it returns no columns"
+    if problem:
+        print(
+            f"statement: {problem}. sql runs one statement that only reads, such as SELECT. To list the tables, run: "
+            "select name, sql from sqlite_master",
+            file=sys.stderr,
+        )
+        return 2
+    if args.json:
+        repeated = [name for name, count in Counter(name.lower() for name in names).items() if count > 1]
+        if repeated:
+            print(
+                f"statement: more than one column is named {', '.join(repeated)}, and a JSON object keeps one of them. "
+                "Name each column with AS",
+                file=sys.stderr,
+            )
+            return 2
+        objects = [{name: row[i] for i, name in enumerate(names)} for row in rows]
+        print(json.dumps(objects, indent=2, ensure_ascii=False, default=str))
+        return 0
+    print("\n".join(tab_separated(row) for row in [names, *rows[: args.limit]]))
+    if len(rows) > args.limit:
+        print(f"({len(rows) - args.limit} more rows. Pass --limit {len(rows)} or --json to see them all)")
+    return 0
+
+
 FACET_VOCAB = {
     "domain": "domains",
     "task": "task_types",
@@ -1268,6 +1520,12 @@ FACET_VOCAB = {
 def add_facet_flags(parser: argparse.ArgumentParser, names: Iterable[str]) -> None:
     for name in names:
         parser.add_argument(f"--{name}", action="append", default=[], help=f"taxonomy.json {FACET_VOCAB[name]} value")
+
+
+def at_least_one(value: str) -> int:
+    if (number := int(value)) < 1:
+        raise argparse.ArgumentTypeError(f"{value} is below 1")
+    return number
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1334,6 +1592,14 @@ def build_parser() -> argparse.ArgumentParser:
     stats = commands.add_parser("stats", help="count records by facet")
     stats.add_argument("--json", action="store_true")
     stats.set_defaults(run=cmd_stats)
+
+    sql = commands.add_parser("sql", help="run one reading SQL statement on a database built from the current files")
+    sql.add_argument(
+        "statement", help="such as: select id, rule from heuristics where category = 'ensembling_stacking'"
+    )
+    sql.add_argument("--json", action="store_true", help="print every row, whatever --limit says")
+    sql.add_argument("--limit", type=at_least_one, default=50, help="print at most this many rows (default 50)")
+    sql.set_defaults(run=cmd_sql)
     return parser
 
 

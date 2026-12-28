@@ -1213,8 +1213,9 @@ def _taxonomy_without_categories():
         ("[]", "taxonomy.json"),
         (json.dumps(_taxonomy_without_categories()), "categories"),
         (json.dumps({**_taxonomy_without_categories(), "categories": "ensembling"}), "categories"),
+        (json.dumps({**_taxonomy_without_categories(), "categories": {"ensembling": ["blend"]}}), "categories"),
     ],
-    ids=["not-json", "empty-object", "list", "no-categories", "categories-as-text"],
+    ids=["not-json", "empty-object", "list", "no-categories", "categories-as-text", "description-as-list"],
 )
 def test_a_damaged_taxonomy_is_reported_without_a_traceback(
     root, capsys, request, content, named, command, with_records
@@ -1531,3 +1532,352 @@ def test_the_surveyors_summary_is_marked_as_outside_the_verdicts(root, kb, two_c
     index = (root / "INDEX.md").read_text()
     note = next(line for line in index.splitlines() if "no verdict covers" in line)
     assert "what separated the top" in note
+
+
+@pytest.fixture
+def full_kb(root, kb, two_competitions, write_checks):
+    """Two competitions, a sealed check of one insight, a pattern that rests on both competitions, and a queue."""
+    assert kb("seal", str(write_checks()))[0] == 0
+    supported = ["bird-audio-2024/i1", "credit-tabular-2018/i1", "credit-tabular-2018/i2"]
+    write_json(
+        root / "patterns" / f"{pattern()['id']}.json",
+        {**pattern(), "categories": ["pseudo_labeling", "ensembling_stacking"], "supporting_insights": supported},
+    )
+    rows = [
+        index_row(1, "bird-audio-2024"),
+        index_row(2, "comp-b", solution_ranks=[], metric=None),
+        index_row(3, "comp-c", year=2020, solution_ranks=["2"]),
+    ]
+    (root / "queue" / "index.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    blocked = {"slug": "comp-b", "date": "2026-12-28", "reason": "No write-up could be read."}
+    (root / "queue" / "blocked.jsonl").write_text(json.dumps(blocked) + "\n")
+    assert kb("validate")[0] == 0
+    return kb
+
+
+def select(kb, statement):
+    code, out = kb("sql", statement, "--json")
+    assert code == 0
+    return json.loads(out)
+
+
+def values(kb, statement):
+    return [tuple(row.values()) for row in select(kb, statement)]
+
+
+def assert_the_database_agrees_with_stats(kb):
+    stats = json.loads(kb("stats", "--json")[1])
+
+    def groups(statement):
+        return dict(values(kb, statement))
+
+    for name in ("competitions", "solutions", "insights", "patterns"):
+        assert values(kb, f"select count(*) from {name}") == [(stats[name],)]
+    assert values(kb, "select count(*) from heuristics") == [(stats["patterns"] + stats["insights"],)]
+    facet = "select value, count(*) from competition_facets where facet = 'domain' group by value"
+    assert groups(facet) == stats["by_domain"]
+    assert groups("select category, count(*) from insights group by category") == stats["by_category"]
+    verdicts = "select verdict, count(*) from insights where verdict <> 'not checked' group by verdict"
+    assert groups(verdicts) == stats["verification"]["by_verdict"]
+    assert values(kb, "select count(*), sum(status = 'recorded'), sum(status = 'blocked') from queue") == [
+        (stats["queue"]["indexed"], stats["queue"]["surveyed"], stats["queue"]["blocked"])
+    ]
+    return stats
+
+
+def test_the_database_counts_what_stats_counts(full_kb):
+    stats = assert_the_database_agrees_with_stats(full_kb)
+    assert (stats["competitions"], stats["solutions"], stats["insights"], stats["patterns"]) == (2, 2, 3, 1)
+
+
+def test_the_repo_knowledge_base_answers_statements_and_agrees_with_stats(capsys):
+    def run(*args):
+        return kaggle_kb.main(list(args)), capsys.readouterr().out
+
+    assert assert_the_database_agrees_with_stats(run)["competitions"] > 0
+
+
+@pytest.mark.parametrize(
+    "statement, expected",
+    [
+        (
+            "select slug, year, kind, n_teams, leaderboard_note, survey_date, survey_model, sources_fetched, limitations "
+            "from competitions",
+            [
+                ("bird-audio-2024", 2024, "research", 974, None, "2026-12-27", "fable", 2, "none"),
+                ("credit-tabular-2018", 2018, "featured", 974, None, "2026-12-27", "fable", 2, "none"),
+            ],
+        ),
+        (
+            "select * from competition_facets where slug = 'credit-tabular-2018'",
+            [
+                ("credit-tabular-2018", "domain", "finance"),
+                ("credit-tabular-2018", "domain", "tabular"),
+                ("credit-tabular-2018", "task_type", "binary_classification"),
+                ("credit-tabular-2018", "trait", "anonymized_features"),
+            ],
+        ),
+        (
+            "select id, slug, rank, team, medal, score from solutions",
+            [
+                ("bird-audio-2024/r1", "bird-audio-2024", 1, "Team A", "gold", None),
+                ("credit-tabular-2018/r1", "credit-tabular-2018", 1, "Team A", "gold", None),
+            ],
+        ),
+        (
+            "select kind, position, text from solution_points where solution_id = 'bird-audio-2024/r1'",
+            [
+                ("key_point", 1, "Several rounds of relabeling the unlabeled soundscapes"),
+                ("stack", 1, "efficientnet"),
+                ("stack", 2, "mel-spectrogram"),
+                ("what_didnt_work", 1, "Larger backbones"),
+            ],
+        ),
+        (
+            "select * from sources where owner_id like 'bird-audio-2024%'",
+            [
+                ("competition", "bird-audio-2024", 1, LEADERBOARD, "leaderboard", "fetched", None),
+                ("solution", "bird-audio-2024/r1", 1, WRITEUP, "kaggle_writeup", "fetched", None),
+            ],
+        ),
+        ("select * from insight_ranks where insight_id = 'bird-audio-2024/i1'", [("bird-audio-2024/i1", 1)]),
+        (
+            "select tag from insight_tags where insight_id = 'bird-audio-2024/i1'",
+            [("domain adaptation",), ("noisy student",)],
+        ),
+        (
+            "select * from insight_evidence where insight_id = 'bird-audio-2024/i1'",
+            [("bird-audio-2024/i1", 1, WRITEUP, None, "Section 'Main steps to success'")],
+        ),
+        ("select id, primary_category from patterns", [(pattern()["id"], "pseudo_labeling")]),
+        ("select position, text from pattern_steps", list(enumerate(pattern()["how_to_apply"], 1))),
+        (
+            "select position, category from pattern_categories",
+            [(1, "pseudo_labeling"), (2, "ensembling_stacking")],
+        ),
+        ("select * from pattern_domains", [(pattern()["id"], "audio")]),
+        (
+            "select insight_id from pattern_insights",
+            [("bird-audio-2024/i1",), ("credit-tabular-2018/i1",), ("credit-tabular-2018/i2",)],
+        ),
+        (
+            "select position, url, note from pattern_evidence",
+            [(1, "https://example.com/playbook", "Section 2 states the rule.")],
+        ),
+        ("select * from pattern_tags", [(pattern()["id"], "domain shift")]),
+        (
+            "select * from queue",
+            [
+                ("bird-audio-2024", "bird-audio-2024", 2024, "Featured", 1000, "AUC", 4, "recorded", None),
+                ("comp-b", "comp-b", 2024, "Featured", 1000, None, 0, "blocked", "No write-up could be read."),
+                ("comp-c", "comp-c", 2020, "Featured", 1000, "AUC", 1, "queued", None),
+            ],
+        ),
+    ],
+)
+def test_the_tables_hold_the_fields_of_the_records(full_kb, statement, expected):
+    assert values(full_kb, statement) == expected
+
+
+VERDICT_COLUMNS = ("", "_note", "_url", "_date", "_model")
+
+
+@pytest.mark.parametrize(
+    "table, record, only_here",
+    [
+        ("competitions", competition(), {"survey_date", "survey_model", "sources_fetched", "limitations"}),
+        ("solutions", competition()["solutions"][0], {"slug", "score"}),
+        ("insights", competition()["insights"][0], {"slug"} | {f"verdict{x}" for x in VERDICT_COLUMNS}),
+        ("patterns", pattern(), {"primary_category"}),
+    ],
+    ids=["competitions", "solutions", "insights", "patterns"],
+)
+def test_a_column_has_the_name_and_the_value_of_its_field(full_kb, table, record, only_here):
+    row = select(full_kb, f"select * from {table}")[0]
+    shared = row.keys() & record.keys()
+    assert row.keys() - shared - {"leaderboard_note"} == only_here
+    assert {name: row[name] for name in shared} == {name: record[name] for name in shared}
+
+
+def test_the_taxonomy_table_describes_each_allowed_value(root, full_kb):
+    taxonomy = json.loads((root / "taxonomy.json").read_text(encoding="utf-8"))
+    rows = values(full_kb, "select vocabulary, key, description from taxonomy")
+    assert ("traits", "train_test_shift", taxonomy["traits"]["train_test_shift"]) in rows
+    assert len(rows) == sum(len(entry) for entry in taxonomy.values() if isinstance(entry, dict))
+
+
+def test_the_verdict_of_an_insight_is_the_one_that_show_prints(root, full_kb):
+    def verdict(insight_id):
+        columns = "verdict, verdict_note, verdict_url, verdict_date, verdict_model"
+        (row,) = select(full_kb, f"select {columns} from insights where id = '{insight_id}'")
+        shown = json.loads(full_kb("show", insight_id, "--json")[1])
+        assert row["verdict"] == (shown["verdict"] or "not checked")
+        assert select(full_kb, f"select verdict from heuristics where id = '{insight_id}'") == [
+            {"verdict": row["verdict"]}
+        ]
+        return tuple(row.values())
+
+    note = "The page gives +0.02 for the first round."
+    assert verdict("bird-audio-2024/i1") == ("supported", note, WRITEUP, "2026-12-28", "opus")
+    assert verdict("credit-tabular-2018/i1") == ("not checked", None, None, None, None)
+    edit_record(root, _set(["insights", 0, "impact"], "+0.20 private LB"))
+    assert verdict("bird-audio-2024/i1") == ("stale", note, WRITEUP, "2026-12-28", "opus")
+
+
+def test_heuristics_lists_each_pattern_and_each_insight_as_a_rule(full_kb):
+    rows = {row["id"]: row for row in select(full_kb, "select * from heuristics")}
+    assert sorted(rows) == sorted(
+        [pattern()["id"], "bird-audio-2024/i1", "credit-tabular-2018/i1", "credit-tabular-2018/i2"]
+    )
+    assert rows[pattern()["id"]] == {
+        "level": "pattern",
+        "id": pattern()["id"],
+        "category": "pseudo_labeling",
+        "title": pattern()["title"],
+        "rule": pattern()["statement"],
+        "applies_when": pattern()["applies_when"],
+        "avoid": pattern()["anti_pattern"],
+        "impact": None,
+        "slug": None,
+        "competitions": 2,
+        "outside_evidence": 1,
+        "evidence_level": None,
+        "confidence": None,
+        "verdict": None,
+    }
+    insight = competition()["insights"][0]
+    assert rows["bird-audio-2024/i1"] == {
+        "level": "insight",
+        "id": "bird-audio-2024/i1",
+        "category": "pseudo_labeling",
+        "title": insight["title"],
+        "rule": insight["transfer"],
+        "applies_when": None,
+        "avoid": insight["field_did"],
+        "impact": "+0.02 private LB",
+        "slug": "bird-audio-2024",
+        "competitions": 1,
+        "outside_evidence": None,
+        "evidence_level": "primary",
+        "confidence": "high",
+        "verdict": "supported",
+    }
+    assert (
+        rows[pattern()["id"]]["competitions"]
+        == json.loads(full_kb("show", pattern()["id"], "--json")[1])["n_supporting_competitions"]
+    )
+
+
+HEURISTICS_WITH_TRAIT = (
+    "select h.level, h.id from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id "
+    "join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = '{}' order by h.level, h.id"
+)
+
+
+def test_a_trait_finds_the_insights_and_the_patterns_of_its_competitions(root, full_kb):
+    shifted = [("insight", "bird-audio-2024/i1"), ("pattern", pattern()["id"])]
+    assert values(full_kb, HEURISTICS_WITH_TRAIT.format("train_test_shift")) == shifted
+    assert values(full_kb, HEURISTICS_WITH_TRAIT.format("small_data")) == []
+
+    edit_record(root, _set(["traits"], ["train_test_shift", "train_test_shift"]))
+    assert values(full_kb, HEURISTICS_WITH_TRAIT.format("train_test_shift")) == shifted
+
+
+def test_sql_leaves_out_an_invalid_record_and_warns(root, capsys, full_kb):
+    edit_record(root, _set(["year"], "2024"))
+    assert kaggle_kb.main(["--root", str(root), "sql", "select slug from competitions", "--json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out) == [{"slug": "credit-tabular-2018"}]
+    assert "skipped" in captured.err and "validate" in captured.err
+    # A survey agent must not be sent to a competition whose record exists. `queue` does not offer it either.
+    assert values(full_kb, "select status from queue where slug = 'bird-audio-2024'") == [("recorded",)]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "insert into patterns (id) values ('x')",
+        "update insights set impact = 'x'",
+        "delete from insights",
+        "drop table insights",
+        "alter table insights rename to x",
+        "create table x (a)",
+        "create temp table x (a)",
+        "create view x as select 1",
+        "attach 'attached.sqlite' as x",
+        "vacuum into 'vacuumed.sqlite'",
+        "pragma user_version = 9",
+        "begin",
+        "reindex",
+        "selec 1",
+        "select absent from insights",
+        "select 1; select 2",
+        "select 1; drop table insights",
+        "select abs(-9223372036854775807 - 1)",
+        "",
+    ],
+)
+def test_sql_refuses_everything_but_one_reading_statement(root, capsys, monkeypatch, full_kb, statement):
+    monkeypatch.chdir(root)
+    before = sorted(root.rglob("*"))
+    assert kaggle_kb.main(["--root", str(root), "sql", statement]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.startswith("statement: ")
+    assert sorted(root.rglob("*")) == before
+
+
+def test_sql_names_the_problem_that_sqlite_found(root, capsys, full_kb):
+    def error(statement):
+        kaggle_kb.main(["--root", str(root), "sql", statement])
+        return capsys.readouterr().err
+
+    assert "no such column: absent" in error("select absent from insights")
+    assert "not authorized" in error("delete from insights")
+    assert "sqlite_master" in error("select absent from insights")
+
+
+def test_sql_prints_a_header_and_one_line_per_row(root, full_kb):
+    edit_record(root, _set(["insights", 0, "impact"], "+0.02\tprivate\nLB"))
+    statement = "select id, impact as\n'the\nimpact', null as empty from insights where slug = 'bird-audio-2024'"
+    code, out = full_kb("sql", statement)
+    assert code == 0
+    assert out == "id\tthe impact\tempty\nbird-audio-2024/i1\t+0.02 private LB\t\n"
+    assert full_kb("sql", "select id from insights where 0") == (0, "id\n")
+
+
+def test_sql_says_how_many_rows_it_cut_and_how_to_see_them(full_kb):
+    numbers = "with recursive n(i) as (select 1 union all select i + 1 from n where i < {}) select i from n"
+    lines = full_kb("sql", numbers.format(60))[1].splitlines()
+    assert lines[:51] == ["i", *map(str, range(1, 51))]
+    assert len(lines) == 52
+    assert "10 more rows" in lines[-1] and "--limit 60" in lines[-1] and "--json" in lines[-1]
+
+    assert full_kb("sql", numbers.format(60), "--limit", "60")[1].splitlines()[-1] == "60"
+    assert full_kb("sql", numbers.format(50))[1].splitlines()[-1] == "50"
+    assert "2 more rows" in full_kb("sql", numbers.format(3), "--limit", "1")[1].splitlines()[-1]
+    assert len(json.loads(full_kb("sql", numbers.format(60), "--json", "--limit", "1")[1])) == 60
+
+
+@pytest.mark.parametrize("limit", ["0", "-1", "many"])
+def test_sql_rejects_a_limit_that_shows_nothing(root, capsys, full_kb, limit):
+    with pytest.raises(SystemExit) as excinfo:
+        full_kb("sql", "select 1", "--limit", limit)
+    assert excinfo.value.code == 2
+    assert "--limit" in capsys.readouterr().err
+
+
+def test_sql_json_keeps_null_and_prints_an_empty_list(full_kb):
+    assert select(full_kb, "select null as empty, 1 as one, x'00' as bytes") == [
+        {"empty": None, "one": 1, "bytes": "b'\\x00'"}
+    ]
+    assert select(full_kb, "select id from insights where 0") == []
+
+
+@pytest.mark.parametrize("columns", ["id, id", "id, title as ID"])
+def test_sql_json_refuses_two_columns_with_one_name(root, capsys, full_kb, columns):
+    assert kaggle_kb.main(["--root", str(root), "sql", f"select {columns} from insights", "--json"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "id" in captured.err and "AS" in captured.err
+    assert full_kb("sql", f"select {columns} from insights")[0] == 0
