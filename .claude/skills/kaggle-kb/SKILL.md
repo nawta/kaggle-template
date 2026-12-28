@@ -28,11 +28,16 @@ python3 tools/kaggle_kb.py search --category validation_strategy --trait high_sh
 # コンペをまたぐ定石（pattern）。条件、手順、やりがちな失敗が出る
 python3 tools/kaggle_kb.py search "public leaderboard trust" --scope patterns
 
+# 経験則（heuristic）。定石と insight を「どういうときに何をするか」の1行に揃えて、全件から SQL で引く
+python3 tools/kaggle_kb.py sql "select level, id, competitions, verdict, rule, avoid from heuristics where category = 'validation_strategy' order by level desc, competitions desc"
+python3 tools/kaggle_kb.py sql "select h.level, h.id, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc"
+
 # 1件を全部読む（コンペ、解法、insight、pattern のどの id でもよい）
 python3 tools/kaggle_kb.py show birdclef-2024/i1
 ```
 
-件数が多いときは `--brief` で id・根拠の強さ・判定・題名だけを見てから `show` で読みます。`search`・`similar`・`show` は `--json` でも出せます。
+件数が多いときは `--brief` で id・根拠の強さ・判定・題名だけを見てから `show` で読みます。`search`・`similar`・`show`・`sql` は `--json` でも出せます。
+`sql` は、数を数えるときと、条件をつないで全件を並べるときに使います。表の一覧は README の「データベースとして使う」にあります。`verdict` は insight の `winners_did`・`impact`・`ranks` への判定で、`rule` は照合していません。
 
 ## 読むときの注意
 

@@ -78,6 +78,64 @@ insight は「差」1件です。次のフィールドを対で読みます。
 - `stale` は、照合のあとで insight か、`ranks` が指すチームの順位・名前が書き換えられたという印です。照合していない insight と同じ扱いにしてください。
 - 判定が付くのは insight だけです。`what_separated_top`、`baseline`、`leaderboard_note`、`solutions` は調査エージェントの要約で、どの判定の対象にもなっていません。判定で訂正された主張が残っていることがあるので、仮説の根拠には insight を使ってください。`similar`、`show`、`INDEX.md` は、この範囲外の印（`no verdict covers …`、JSON では `outside_verdicts`）を付けて表示します。
 
+## データベースとして使う
+
+`search` は、検索語に合うものを順位付きで数件返します。数を数えるとき、条件をいくつもつなぐとき、全件を並べるときは、SQL で引きます。
+
+```bash
+# 1. あるカテゴリの経験則。定石、insight の順に並ぶ。
+python3 tools/kaggle_kb.py sql "select level, id, competitions, verdict, rule, avoid from heuristics where category = 'validation_strategy' order by level desc, competitions desc"
+
+# 2. ある特性を持つコンペで見つかった経験則。seen_in は、根拠のコンペのうち、その特性を持つものの数。
+python3 tools/kaggle_kb.py sql "select h.level, h.id, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc"
+
+# 3. 判定で絞った insight。
+python3 tools/kaggle_kb.py sql "select id, impact, winners_did from insights where verdict = 'supported' and category = 'pseudo_labeling' and impact is not null"
+
+# 4. 3位以内の解法が使ったものを、コンペの数が多い順に並べる。
+python3 tools/kaggle_kb.py sql "select lower(p.text) as stack, count(distinct s.slug) as competitions from solution_points p join solutions s on s.id = p.solution_id where p.kind = 'stack' and s.rank <= 3 group by lower(p.text) order by competitions desc" --limit 20
+
+# 5. 表とビューの定義。
+python3 tools/kaggle_kb.py sql "select name, sql from sqlite_master where sql is not null"
+
+# 6. 同じ内容を SQLite のファイルに書き出す。
+python3 tools/kaggle_kb.py build-db
+```
+
+- `sql` は、読むだけの文を1つ実行します。書き込み、`ATTACH`、`PRAGMA` は断り、終了コード 2 で終わります。実行のたびに JSON から組み立てるので、結果はいつも今のレコードと一致します。
+- `sql` の出力はタブ区切りです。50 行を超えると、残りの行数を最後の行に書きます。`--limit N` で行数を変えます。`--json` は、`--limit` に関係なく全行を出します。
+- `build-db` は、pandas や DB Browser for SQLite など、ほかの道具で開くときに使います。書き出し先は `survey/kaggle_kb/kaggle_kb.sqlite` で、`--out` で変えられます。置き換えるのは `build-db` が作ったファイルだけです。
+
+**保存しているのは JSON だけです。** GitHub で差分を読み、マージするのも JSON です。`.sqlite` は JSON から作り直すファイルで、コミットしません。`.sqlite` に加えた変更は、次の `build-db` で消えます。
+
+### 経験則（heuristic）
+
+経験則は、「どういうときに何をするか」を述べた、次のコンペでそのまま試せる規則です。`heuristics` ビューが、定石と insight を同じ列に並べます。水準は2つあります。
+
+| `level` | もとのレコード | `rule` | `avoid` | 根拠の列 |
+|---|---|---|---|---|
+| `pattern` | 定石 | `statement` | `anti_pattern` | `competitions`（根拠のコンペの数）、`outside_evidence`（外部の出典の数） |
+| `insight` | 1コンペの insight | `transfer` | `field_did` | `evidence_level`、`confidence`、`verdict`（`competitions` は 1） |
+
+- `verdict` は、もとの insight の `winners_did`、`impact`、`ranks` への判定です。`rule` は照合していません。`avoid`（`field_did`）を照合したときは、`insights` の `verdict_note` に書いてあります。
+- 定石には判定が付かないので、`verdict` は空です。
+- 定石の `category` は、先頭のカテゴリです。2つ目以降は `pattern_categories` にあります。
+
+### 表
+
+列の名前は、JSON のフィールド名に合わせてあります。`position` は、JSON のリストの中の順番で、1 から数えます。
+
+| 表 | 内容 |
+|---|---|
+| `competitions`、`competition_facets` | コンペと、その属性。`facet` は `domain`、`task_type`、`trait` のどれか |
+| `solutions`、`solution_points` | 解法と、その要点。`kind` は `key_point`、`what_didnt_work`、`stack` のどれか |
+| `sources` | 出典。`owner_kind` は `competition` か `solution`、`owner_id` はその id |
+| `insights`、`insight_ranks`、`insight_tags`、`insight_evidence` | insight と、その順位、タグ、根拠。`verdict` は今の判定で、照合していなければ `not checked` |
+| `patterns`、`pattern_steps`、`pattern_categories`、`pattern_domains`、`pattern_insights`、`pattern_evidence`、`pattern_tags` | 定石と、その手順、カテゴリ、ドメイン、根拠の insight、外部の出典、タグ |
+| `taxonomy` | 列挙値と、その説明 |
+| `queue` | 調査キュー。`status` は `recorded`（レコードがある）、`queued`、`blocked` のどれか。`write_ups` は writeup がある順位の数 |
+| `heuristics`、`heuristic_competitions` | 経験則と、その根拠のコンペ（ビュー） |
+
 ## ディレクトリ構成
 
 ```text
@@ -85,6 +143,7 @@ survey/kaggle_kb/
 ├── README.md            このファイル
 ├── INDEX.md             全コンペの一覧。`kaggle_kb.py index` が生成する
 ├── taxonomy.json        列挙値の定義。検証と検索の絞り込みがこのファイルを参照する
+├── kaggle_kb.sqlite     `kaggle_kb.py build-db` が JSON から作る。コミットしない
 ├── competitions/        1コンペ1ファイルのレコード（正本）
 ├── patterns/            複数コンペに共通する定石。根拠の insight id を持つ
 ├── verification/        検証エージェントの判定。1コンペ1ファイル

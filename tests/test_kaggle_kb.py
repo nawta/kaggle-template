@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -2025,3 +2026,26 @@ def test_git_ignores_the_database_and_a_leftover_of_an_interrupted_build():
     paths = [str(REAL_ROOT / name) for name in names]
     done = subprocess.run(["git", "check-ignore", *paths], cwd=REPO, capture_output=True, text=True)
     assert done.stdout.splitlines() == paths, done.stderr
+
+
+DATABASE_DOCUMENTS = [REAL_ROOT / "README.md", REPO / ".claude" / "skills" / "kaggle-kb" / "SKILL.md"]
+
+
+@pytest.mark.parametrize("path", DATABASE_DOCUMENTS, ids=lambda path: path.name)
+def test_every_sql_statement_in_a_document_finds_rows(path, capsys):
+    commands = [
+        shlex.split(line)[2:]
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.startswith("python3 tools/kaggle_kb.py sql ")
+    ]
+    assert len(commands) >= 2
+    for command in commands:
+        assert kaggle_kb.main(command) == 0, command
+        assert len(capsys.readouterr().out.splitlines()) > 1, command
+
+
+def test_the_readme_names_every_table_and_view(full_kb):
+    readme = (REAL_ROOT / "README.md").read_text(encoding="utf-8")
+    names = [name for (name,) in values(full_kb, "select name from sqlite_master where type in ('table', 'view')")]
+    assert len(names) > 0
+    assert [name for name in names if f"`{name}`" not in readme] == []
