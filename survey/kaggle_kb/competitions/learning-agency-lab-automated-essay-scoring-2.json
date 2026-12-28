@@ -182,7 +182,7 @@
           "note": "Fetched through /discussion/516639, which resolves to this write-up."
         }
       ],
-      "summary": "A single-stage solution that tells the model which source each essay came from: a source tag is prepended to the input, a source classification head is added, and some models use a separate regression head per source. Test essays are all treated as non-Persuade. The submission averages 45 predictions from deberta-large, deberta-v3-large and Qwen2-1.5B-Instruct.",
+      "summary": "A single-stage solution that tells the model which source each essay came from: a source tag is prepended to the input, a source classification head is added, and some models use a different classification head per source. Test essays are all treated as non-Persuade. The submission averages 45 predictions from deberta-large, deberta-v3-large and Qwen2-1.5B-Instruct.",
       "key_points": [
         "Source tags: out-of-fold QWK 0.8370 to 0.8446 overall and 0.7946 to 0.8093 on the non-Persuade essays",
         "Assumed every test essay is non-Persuade, based on the public probing and adversarial validation threads",
@@ -313,10 +313,10 @@
       "category": "training_recipe",
       "gap_type": "data_advantage",
       "winners_did": "Ranks 1, 2, 3 and 5 all trained in two stages: first on the Persuade part (or on everything), then a second pass on the Kaggle-only essays that resemble the test set. Rank 3 added cross-evaluation, picking stage-1 checkpoints on the new data and stage-2 checkpoints on the old data.",
-      "field_did": "The public starter and the rank 839 author trained one model on all essays together; the rank 839 author rated the Persuade data 'low impact' and lists 'more weight on Kaggle-only data' as something he should have tried. Rank 3's own earlier GroupKFold-by-prompt run on the mixed data is the measured version of that default.",
+      "field_did": "The public starter and the rank 839 author trained one model on all essays together; the rank 839 author rated the Persuade data 'low impact' and lists 'more weight on Kaggle-only data' as something he should have tried. Rank 3's own earlier GroupKFold-by-prompt run is the closest measured comparison; his write-up does not say which data it was trained on.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The two sources were scored with different criteria and the test set followed the smaller one. A model fitted to the mixed set learns the 13k-essay distribution, and the bias shows up as shifted scores that QWK punishes. Ordering the training keeps the language knowledge from the large source and the label calibration from the small one.",
-      "impact": "+0.015 public for rank 1; rank 3 private 0.828 to 0.838 when moving from the mixed GroupKFold run to the Data B focused scheme",
+      "impact": "At least +0.015 public for rank 1; rank 3 private 0.828 to 0.838 when moving from his best GroupKFold run to the Data B focused scheme, which changed the folds and the training stages together",
       "transfer": "When the training set mixes a large legacy source with a small source that matches the test set, train on the large source first and finish on the matching source, and pick checkpoints on the matching source.",
       "ranks": [1, 2, 3, 5],
       "evidence": [
@@ -384,13 +384,13 @@
       "title": "Relabeling the old-source essays with an ensemble fine-tuned on the new source, then retraining on those soft labels",
       "category": "pseudo_labeling",
       "gap_type": "novel_idea",
-      "winners_did": "Rank 1 ran two rounds: the ensemble fine-tuned on new data relabeled the Persuade essays, first as mean(score, prediction) and then as the prediction alone, kept as floats, and the pipeline was retrained. Rank 3 used stage-1 out-of-fold predictions as soft labels in stage 2. Rank 4 saw a slight gain from the same idea with swapped source tags but did not finish it in time.",
-      "field_did": "The rank 839 author relabeled training data with ordinary out-of-fold predictions from models trained on the mixed data, rated it low impact, and names pseudo-labeling 'to cancel the distribution shift' as the thing he should have tried. Rank 6 reports that semi-supervised learning did not work for him.",
+      "winners_did": "Rank 1 ran two rounds: the ensemble fine-tuned on new data relabeled the Persuade essays as mean(score, prediction), then an ensemble retrained on those labels relabeled them again as the prediction alone, kept as floats. The fine-tuning stage on the new essays kept the original labels. Related variants: rank 3 used stage-1 out-of-fold predictions as soft labels in stage 2, which trains on the new essays and not on the old ones, and rank 4 saw a slight gain from pseudo-labeling and distillation with swapped source tags but did not submit it in time.",
+      "field_did": "The rank 839 author relabeled training data with ordinary out-of-fold predictions, reports that it 'slightly worked', and names pseudo-labeling 'to cancel the distribution shift' as the thing he should have tried. Rank 6 reports that semi-supervised learning did not work for him.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The old labels follow a different rubric, so they are biased targets for the test distribution. Rewriting them with a model calibrated on the new source converts 13k mismatched labels into 13k roughly matching ones. Relabeling with a model trained on the mix does not remove the bias, which is the difference between the two variants.",
-      "impact": "+0.004 to 0.007 for rank 1; the chosen 4-model ensemble with both rounds scored CV 0.832, public 0.824, private 0.841. Round 2 lowered the public score while raising CV and private. A search summary of the thread comments says rank 1 himself notes that ranks 2 and 3 placed without this step.",
+      "impact": "+0.004 to 0.007 for rank 1, who does not say on which score; the chosen 4-model ensemble (three round-1 models, one round-2 model) scored CV 0.832, public 0.824, private 0.841, and its three round-1 models alone 0.831, 0.823, 0.840. Round 2 raised CV and lowered the public score; the author says only that round-2 models 'did fine' on private.",
       "transfer": "When a large labeled subset was annotated under a different standard than the target subset, relabel it with a model fine-tuned on the target subset and retrain, rather than dropping it or trusting its labels.",
-      "ranks": [1, 3],
+      "ranks": [1],
       "evidence": [
         {
           "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/flg-1st-place-solution-trust-cv-and-lb-a-bit",
@@ -415,11 +415,11 @@
       "title": "Giving the model the data source as an input tag and an auxiliary target, and predicting every test essay as the new source",
       "category": "model_architecture",
       "gap_type": "novel_idea",
-      "winners_did": "Rank 4 prepended a source tag to each essay, added a source classification head, used separate regression heads per source in some models, and set the tag to non-Persuade for all test essays. Rank 6 did the tabular equivalent with a persuade flag fixed to 0 at test time.",
+      "winners_did": "Rank 4 prepended a source tag to each essay, added a source classification head, used different classification heads per source in some models, and treated all test essays as non-Persuade. Rank 6 added a binary persuade flag as a feature, which was 0 for every test essay.",
       "field_did": "The public starter and the popular notebooks fed essays from both sources through one model with no source information; this is rank 4's own baseline row. The source of each training essay was not given by the host and had to be recovered by matching text against the public Persuade corpus.",
       "contrast_basis": "ablation",
       "why_it_mattered": "With incompatible labels the same essay quality maps to two different scores. Without a source signal the model must average the two mappings; with it, the model can learn both and be asked for the one the test set uses. This reached the same place as two-stage training in a single training run.",
-      "impact": "Rank 4 out-of-fold QWK 0.8370 to 0.8446 overall and 0.7946 to 0.8093 on non-Persuade essays",
+      "impact": "Rank 4, input tags alone, best epoch against best epoch: QWK 0.8370 to 0.8446 overall and 0.7946 to 0.8093 on non-Persuade essays. No number is given for the source head or the per-source heads",
       "transfer": "When labels from different sources are not compatible and the test source is known, condition the model on a source token or flag and set it to the test source at inference.",
       "ranks": [4, 6],
       "evidence": [
@@ -442,11 +442,11 @@
       "title": "Restraining threshold and blend fitting: thresholds per model, simple averages or voting, and seed averaging",
       "category": "postprocessing",
       "gap_type": "risk_management",
-      "winners_did": "Rank 1 fitted thresholds for each 3-seed model separately, never after ensembling, and submitted simple averages. Rank 2 searched thresholds on the full training set after finding that searching on Kaggle-only data raised CV and dropped the leaderboard, and used hard voting. Rank 3 kept plain rounding. Rank 4 averaged 45 predictions.",
+      "winners_did": "Rank 1 fitted thresholds for each 3-seed model separately, combined them with the ensemble weights instead of refitting them on the ensemble, and won with a simple average; his other two final submissions used fitted weights. Rank 2 searched thresholds on the full training set after finding that searching on Kaggle-only data raised CV and dropped the leaderboard, and submitted a 5-model vote plus a weighted blend. Rank 3 lists threshold adjustment as not working, but did fit ensemble weights with Nelder-Mead. Rank 4 averaged 45 predictions and searched thresholds on out-of-fold predictions.",
       "field_did": "The rank 839 author rated bootstrapped Nelder-Mead threshold optimization among his highest-impact steps and observes that QWK's threshold sensitivity led participants to overfit the public leaderboard. The warning thread on the 0.822 public notebook accuses it of tuning parameters to the leaderboard, which a commenter who re-ran the search disputes.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "QWK jumps when a threshold moves across a dense score region, and only about 4.4k training essays resemble the test set. Thresholds and blend weights fitted on so little data, or against the public third of the test set, carry noise larger than the gaps between medal zones (gold and silver were separated by about 0.0001).",
-      "impact": "Rank 1: simple average chosen by CV 0.841 private against 0.837 and 0.838 for the fitted-weight ensembles. Rank 2: weighted blend 0.840 against best single model 0.841, with unselected simple mean blends at 0.842 to 0.844.",
+      "impact": "Rank 1: simple average chosen by CV 0.841 private against 0.837 and 0.838 for two fitted-weight ensembles, which also differed in member models and pseudo-labeling, so the gap is not due to the weights alone. Rank 2: weighted blend 0.840 against best single model 0.841, with unselected simple mean blends at 0.842 to 0.844.",
       "transfer": "When the metric depends on rounding thresholds and the test-like validation set is small, fit thresholds per model, prefer equal-weight averages, average seeds, and do not refit thresholds on the ensemble output.",
       "ranks": [1, 2, 3, 4],
       "evidence": [
@@ -470,20 +470,20 @@
       ],
       "evidence_level": "primary",
       "confidence": "medium",
-      "tags": ["qwk", "threshold optimization", "optimized rounder", "simple average", "hard voting", "seed averaging", "ensemble overfitting", "variance reduction"]
+      "tags": ["qwk", "threshold optimization", "optimized rounder", "simple average", "voting", "seed averaging", "ensemble overfitting", "variance reduction"]
     },
     {
       "id": "learning-agency-lab-automated-essay-scoring-2/i6",
       "title": "Selecting final submissions by CV while sitting hundreds of places down the public leaderboard",
       "category": "submission_selection_risk",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 1 chose his best-CV ensemble at public rank 619. Rank 6's chosen submission was at public rank 1,200+, selected on 50% CV and 50% leaderboard. Rank 4 came from public 1277. Rank 2 split the two picks between the leaderboard-best ensemble and a blend chosen on Kaggle-only CV.",
-      "field_did": "Teams that selected on the public score lost ground: rank 6's own 0.824 public submission, 25th at the time, scored 0.832 private, about rank 500. A third-party recap reports strong rank movement for roughly the top 1,300 teams, and a silver medalist reports teams falling hundreds of places. Meanwhile unmodified public GBDT notebooks, which few would pick over a tuned model, finished in the silver zone.",
+      "winners_did": "Rank 1 chose one of his three final submissions by best CV, at public rank 619, and it was the one that won; the other two were picked for diversity. Rank 6's chosen submission was at public rank 1,200+, selected on 50% CV and 50% leaderboard. Rank 4 came from public 1277, but his write-up does not say how he picked his submission. Rank 2 split the two picks between the leaderboard-best ensemble and a blend chosen on Kaggle-only CV.",
+      "field_did": "Teams that selected on the public score lost ground: rank 6's own 0.824 public submission, 25th at the time, scored 0.832 private, rank 500+. A third-party recap reports strong rank movement for roughly the top 1,300 teams, and a silver medalist reports teams falling hundreds of places. Meanwhile unmodified public GBDT notebooks, which few would pick over a tuned model, finished in the silver zone.",
       "contrast_basis": "winner_statement",
-      "why_it_mattered": "The public leaderboard used about a third of a test set that the metric makes noisy, and several participants could not find any CV scheme that tracked it. In that setting the public rank carries little information, and a sound CV on the test-like source is the only signal left. The winner's pseudo-label round 2 shows the size of the noise: CV up, public down, private up.",
-      "impact": "Rank 1 public 619 to private 1; rank 4 public 1277 to private 4; rank 6's leaderboard-favoured submission 0.832 private against the chosen 0.83670",
+      "why_it_mattered": "The public leaderboard used about a third of a test set that the metric makes noisy, and several participants could not find any CV scheme that tracked it. In that setting the public rank carries little information, and a sound CV on the test-like source is the only signal left. The winner's pseudo-label round 2 shows the size of the noise: CV up, public down, and private results that the author calls fine.",
+      "impact": "Rank 1 public 619 to private 1; rank 4 public 1277 to private 4; rank 6's 0.824-public submission 0.832 private against 0.836 for the chosen one, which scored 0.817 on public",
       "transfer": "When CV and the public leaderboard disagree under a noisy thresholded metric, choose at least one final submission purely on the test-like CV, and treat a high public rank from many tuned submissions as no evidence.",
-      "ranks": [1, 2, 4, 6],
+      "ranks": [1, 2, 6],
       "evidence": [
         {
           "url": "https://www.kaggle.com/competitions/learning-agency-lab-automated-essay-scoring-2/writeups/flg-1st-place-solution-trust-cv-and-lb-a-bit",

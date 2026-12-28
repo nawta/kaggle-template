@@ -83,7 +83,7 @@
       ],
       "what_didnt_work": [
         "Last year's models and training methods did not transfer at first",
-        "The only model with external Xeno-Canto data was the weakest of the six on private (0.64543 against 0.67445 for the same configuration without it)",
+        "The only model with external Xeno-Canto data was the weakest of the six on private (0.64543 against 0.67445 for a model with the same spectrogram settings but another seed and fold)",
         "The round 3 ensemble was not selected because its public score fell, although its private score was higher",
         "EfficientNet-B0 results were unstable (0.62 to 0.66 public) and sensitive to mel parameters and input size"
       ],
@@ -281,14 +281,14 @@
   "insights": [
     {
       "id": "birdclef-2024/i1",
-      "title": "Soft pseudo labels on the unlabeled soundscapes, mixed into training and repeated over several rounds, were the largest single gain for most gold teams",
+      "title": "Pseudo labels on the unlabeled soundscapes, mixed into training, gave gold teams one of their largest reported gains, and rank 2 gained most by repeating the cycle",
       "category": "pseudo_labeling",
       "gap_type": "better_execution",
-      "winners_did": "Ranks 1, 2, 3, 6 and 7 labeled the unlabeled soundscapes with their own ensembles (ranks 1 and 7 also with the Google classifier or BirdNET) and trained on them with soft labels. Rank 2 mixed a random soundscape segment into each training sample and took the maximum of true and pseudo labels, for three rounds. Rank 3 added soundscape clips to every batch for distilled students. Rank 6 computed the loss per segment on pseudo-labeled data.",
+      "winners_did": "Ranks 1, 2, 3, 6 and 7 trained on machine-labeled clips from the unlabeled soundscapes. Rank 1 labeled them with an ensemble of the Google classifier and its best models trained on train_audio only. Rank 2 labeled them with its best public ensemble, kept the predicted probabilities, mixed a random segment into training samples with 25 to 45% chance, took the maximum of true and pseudo labels, and ran three rounds. Rank 3 used level 0 models to label clips that were added to the batches of distilled students. Rank 6 computed the loss per segment on pseudo-labeled data and found that hard labels by threshold did not help; it does not name the labeling models. Rank 7 extracted 15-second clips with BirdNET and the Google classifier at threshold 0.3, then more with its own models. Only rank 2 states that its labels were probabilities and that it ran several rounds.",
       "field_did": "The rank 31 entry blended public notebooks trained on labeled clips only, and the rank 18 write-up distills teachers into students without mentioning the soundscapes. Rank 15 did pseudo-label, but kept only about 21K frames that passed an uncertainty filter and describes a single round. Two gold teams show that the handling decided the outcome: rank 4 lists pseudo labeling as not working, and rank 6 reports that hard labels by threshold gave nothing.",
       "contrast_basis": "ablation",
       "why_it_mattered": "The test set is soundscapes from the same sites as the unlabeled data, while the labeled clips are focal recordings. Soft pseudo labels bring test-site background noise, in-domain examples and ensemble knowledge into training at once, which no change of architecture on the clean clips supplies.",
-      "impact": "Rank 2 ensemble private 0.61738 without pseudo labels, 0.67084 after round 1, 0.69035 after round 2. Rank 1 private 0.615368 to 0.639777. Rank 6 +0.015 to +0.04 private before ensembling.",
+      "impact": "Rank 2 ensemble private 0.61738 without pseudo labels, 0.67084 after round 1, 0.69035 after round 2. Rank 1 private 0.615368 to 0.639777, a smaller step than its switch to sigmoid at inference (+0.044). Rank 6 +0.015 to +0.04 private before ensembling. Rank 7 leaderboard 0.65 to 0.68 from the extracted soundscape clips.",
       "transfer": "When unlabeled data from the test domain is provided and the labeled data comes from another domain, pseudo-label it with soft labels from the best ensemble, mix it into training batches or samples, and repeat for two or three rounds before searching architectures. If a first attempt with hard thresholds fails, change the handling before dropping the idea.",
       "ranks": [1, 2, 3, 6, 7],
       "evidence": [
@@ -324,14 +324,14 @@
     },
     {
       "id": "birdclef-2024/i2",
-      "title": "Smoothing each prediction with neighboring windows and file-level statistics of the same soundscape added about 0.01 to 0.016 on private",
+      "title": "Smoothing each prediction with neighboring windows and file-level statistics of the same soundscape added about 0.008 to 0.016",
       "category": "postprocessing",
       "gap_type": "domain_insight",
       "winners_did": "Rank 3 and rank 6 convolved predictions over time with [0.1, 0.2, 0.4, 0.2, 0.1]; rank 6 then blended 0.8 smoothed with 0.2 file mean. Rank 2 summed each window with its two neighbors at factor 0.5. Rank 4 used a moving average and halved species that never exceeded 0.10 anywhere in the 4-minute file. Rank 1 put the same context into the model with 10-second inputs and neighbor overlap at inference.",
       "field_did": "Rank 15 describes no post-processing or inference trick. Rank 5 used none and names it as the lesson of the competition. The idea was not exclusive to the top: rank 31 blended 75% file mean into two public notebooks, which shows the gain needed a strong model underneath to reach gold.",
       "contrast_basis": "ablation",
       "why_it_mattered": "A bird heard in one 5-second window is likely to call again in the same recording, and the metric is a per-species ROC-AUC over all windows, so borrowing evidence from the rest of the file corrects the ranking of windows where the call is faint.",
-      "impact": "Rank 6: +0.014 to +0.016 public and private. Rank 4: private 0.677 to 0.685 with smoothing, 0.6877 with the cut-off. Rank 3: +0.01 for smoothing on the best selected submission; its max boost was inconsistent on private. Rank 1: 10 s input private 0.655190 to 0.670410.",
+      "impact": "Rank 6: +0.014 to +0.016 public and private. Rank 4: private 0.677 to 0.685 with smoothing, 0.6877 with the cut-off. Rank 3: +0.01 for smoothing on the best selected submission; its max boost gave 0.02 on the public leaderboard at first, but after the deadline measured +0.004 on the best unselected and -0.002 on the best selected submission. Rank 1: 10 s input private 0.655190 to 0.670410.",
       "transfer": "When predictions are made per short window of a longer recording and scored by a ranking metric, smooth across neighboring windows and blend in the file-level mean, and check prior editions of the competition for such post-processing before the final week.",
       "ranks": [1, 2, 3, 4, 6],
       "evidence": [
@@ -397,14 +397,14 @@
     },
     {
       "id": "birdclef-2024/i4",
-      "title": "Rank 1 trained with CrossEntropyLoss, read out with sigmoid, and ensembled with min() where the default was BCE or focal loss with a mean ensemble",
+      "title": "Rank 1 trained with CrossEntropyLoss and read out with sigmoid where the default was BCE or focal loss, and used min() in one of its two final ensembles",
       "category": "loss_function",
       "gap_type": "novel_idea",
-      "winners_did": "Rank 1 trained with CrossEntropyLoss on soft multi-label targets, applied sigmoid to the logits at inference, and combined models with min() to suppress the noisy positives that this produces.",
+      "winners_did": "Rank 1 trained with CrossEntropyLoss on targets that give the primary label 0.5 and split the other 0.5 among secondary labels, and applied sigmoid to the logits at inference. It selected two ensembles: min() over six efficientnet_b0, used because min() lowers the uncertain predictions that sigmoid makes noisy, and a plain mean of three efficientnet_b0 and three regnety. The mean ensemble gave the winning private score.",
       "field_did": "The public baseline that rank 2 started from used the average of BCE and focal loss, and ranks 3, 4, 5 and 18 trained with BCE or focal loss and averaged their models. Rank 1 reports those losses as noticeably worse in its own pipeline.",
       "contrast_basis": "ablation",
       "why_it_mattered": "Rank 1's own explanation is limited to the observation that sigmoid outputs of a CE-trained model are noisy and min() cleans them. The surveyor's reading, not stated in the source: the metric is a per-class ROC-AUC, so only the ranking of windows within a class counts, and softmax couples the classes, which penalizes windows with several birds.",
-      "impact": "Rank 1 ablation, private: softmax 0.544028 to sigmoid 0.588338; mean of five models 0.686169 to min of five 0.688977.",
+      "impact": "Rank 1 ablation, private: softmax 0.544028 to sigmoid 0.588338; mean of five models 0.686169 to min of five 0.688977. Final submissions: min of six 0.689146, mean of two backbones 0.690391.",
       "transfer": "When the metric is per-class AUC on multi-label data whose training clips are mostly single-label, try CE training with sigmoid readout against BCE early, and test min() against mean when combining such models. Treat it as an experiment to run, since only one team reports it.",
       "ranks": [1],
       "evidence": [
@@ -427,13 +427,13 @@
       "title": "Filtering and capping the training audio beat adding more external recordings",
       "category": "data_cleaning_relabeling",
       "gap_type": "data_advantage",
-      "winners_did": "Rank 1 used no external data, dropped or relabeled train_audio chunks that the Google bird-vocalization classifier contradicted, and selected audio by a loudness and noise statistic. Rank 3 capped extra records at 500 per species. Rank 6 found that additional data made its public score about 0.02 worse, and rank 2's only model with extra Xeno-Canto data was its weakest.",
+      "winners_did": "Rank 1 used no external data, dropped or relabeled train_audio chunks that the Google bird-vocalization classifier contradicted, and chose the training subsets of its ensemble members by a loudness and noise statistic (0.8 quantile). Rank 3 did add external records but capped them at 500 per species. Two other gold teams support the direction without filtering: rank 6 found that additional data made its public score about 0.02 worse, yet expected the reverse on private and used it in one of its two final submissions, and rank 2's only model with extra Xeno-Canto data was its weakest.",
       "field_did": "Rank 15 pretrained on BirdSet XCM and the 2021 to 2023 competition data before fine-tuning, and one of the two public notebooks that rank 31 blended is, by its title ('pretraining is all you need'), built on pretraining. Among gold teams, rank 7 still started from a baseline with extra Xeno-canto data.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Clip-level labels on long focal recordings are wrong for many 5-second chunks, and uncapped external data skews the class balance. Removing chunks without the labeled bird fixes label noise directly, while more data from the wrong domain does not close the gap to soundscapes.",
-      "impact": "Rank 1 private 0.642781 to 0.655190 from filtering train_audio with the Google classifier. Rank 2: 0.64543 private with external data against 0.67445 for the same configuration without it.",
+      "impact": "Rank 1 private 0.642781 to 0.655190 from filtering train_audio with the Google classifier. Rank 2: 0.64543 private with external data against 0.67445 for a model with the same spectrogram and pseudo-label settings without it; the two also differ in seed, number of folds and fold, so this is not a clean ablation.",
       "transfer": "When training clips carry clip-level labels and a strong pretrained classifier for the domain exists, use it to drop or relabel chunks before adding outside data, and cap per-class counts of any external data that is added.",
-      "ranks": [1, 3, 6],
+      "ranks": [1, 3],
       "evidence": [
         {
           "url": "https://www.kaggle.com/competitions/birdclef-2024/writeups/team-kefir-1st-place-solution",
@@ -490,14 +490,14 @@
     },
     {
       "id": "birdclef-2024/i7",
-      "title": "No team had a trustworthy local validation, and choosing final submissions by public score cost ranks 2, 3 and 7 a better private result",
+      "title": "No team had a trustworthy local validation, and ranks 2, 3 and 7 each left a better private result unselected, ranks 2 and 3 because of a low public score and rank 7 for fear of overfitting it",
       "category": "submission_selection_risk",
       "gap_type": "risk_management",
       "winners_did": "Gold teams limited what they tuned on the public leaderboard instead of solving validation. Rank 4 built a synthetic validation set and stopped tuning ensemble weights. Rank 6 cut its submissions and stopped tuning minor hyperparameters. Even so, rank 2 left a 0.69527 ensemble unselected, rank 3 excluded models above 0.70 private, and rank 7 rejected a 0.690440 ensemble as too risky.",
       "field_did": "Rank 15 also steered by the public leaderboard and chose its ensemble by public score, calling that not a good situation. Rank 31 averaged two public notebooks with equal weights to avoid overfitting the public set. The sources do not show how the wider field chose submissions.",
       "contrast_basis": "inferred",
       "why_it_mattered": "The labeled clips are a different domain from the test soundscapes, so CV on them stopped tracking the leaderboard at high scores, and the public split was the only signal. The top three finished within 0.0005, so the choice between two close submissions decided the order of the prize places.",
-      "impact": "Rank 2: selected 0.69035 against unselected 0.69527 private, which is above rank 1's 0.690391. Rank 7: selected 0.683826 against unselected 0.690440.",
+      "impact": "Rank 2: selected 0.69035 against unselected 0.69527 private, which is above rank 1's 0.690391. Rank 7: unselected 0.690440 against its final leaderboard score of 0.683826, which comes from the leaderboard and is not in the write-up.",
       "transfer": "When no local validation tracks the leaderboard, restrict leaderboard-driven decisions to large structural changes, fix ensemble weights early, and use the two final submissions as a hedge: one chosen by public score and one that follows the method's expected direction, such as one more pseudo-label round.",
       "ranks": [2, 3, 4, 6, 7],
       "evidence": [

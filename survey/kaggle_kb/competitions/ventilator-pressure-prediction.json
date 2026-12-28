@@ -1,0 +1,697 @@
+{
+  "schema_version": 1,
+  "slug": "ventilator-pressure-prediction",
+  "title": "Google Brain - Ventilator Pressure Prediction",
+  "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction",
+  "year": 2021,
+  "kind": "research",
+  "domains": ["time_series", "signal_sensor"],
+  "task_types": ["regression"],
+  "traits": ["leak_present", "group_structure", "unlabeled_data_available", "compute_heavy"],
+  "metric": "Mean Absolute Error (scored on the inspiratory phase only, rows with u_out = 0)",
+  "n_teams": 2605,
+  "summary": "Predict the airway pressure at each of 80 time steps of a breath from a ventilator attached to an artificial test lung, given the inspiratory valve input u_in, the expiratory valve flag u_out and the lung attributes R and C. The valve input was not an independent signal: a PID controller had produced it from the measured pressure, and the pressure sensor reported only 950 discrete values, so the target could be recovered exactly for a large part of the data by anyone who reconstructed the controller. For everyone else it was a dense sequence-regression contest in which scores were packed within a few thousandths.",
+  "baseline": "Public notebooks trained bidirectional LSTM models (Theo Viel's simple LSTM starter, tenffe's TensorFlow bidirectional LSTM, DLastStark's 'gb-vpp-pulp-fiction' LSTM-GRU set) on a shared pool of lag, difference and cumulative-sum features scaled with RobustScaler, regressed pressure alone, and blended by median with rounding to the discrete pressure values. A five-person team that relied on these notebooks and their ensembles reports LB 0.1295, which it places at 76th, silver level; rank 49 scored 0.1293 and the last gold 0.1119.",
+  "what_separated_top": "Ranks 1, 2 and 4 read the hosts' paper, worked out that u_in was the output of a PID controller driven by the measured pressure, and inverted that controller to get the exact pressure for a large share of the rows; rank 2 did this on top of an unmodified public notebook. The best teams without the inversion (ranks 3, 5, 6) won on execution of sequence models: auxiliary pressure-difference targets, mixup, very long training, and many full-data seeds of one strong architecture, where the silver zone blended many weaker models derived from public notebooks.",
+  "leaderboard_note": "Private scores: rank 1 0.0575, rank 3 0.0970, rank 5 0.1022, rank 6 0.1023, rank 10 0.1097, rank 15 (last gold) 0.1119, rank 16 (first silver) 0.1124, rank 49 0.1293. The rows for ranks 2, 4 and 9 and the bronze cutoff were not read. Shake-up was small: ranks 6 and 33 both say CV, public and private agreed.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The reader proxy returned ranks 1 to 49 without rows 2, 4 and 9 and without a team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "The proxy returned only the description; metric text, dates and team count were not in the extract."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 462, found at offset 380000; source of the write-up URLs and the team count 2,605."
+    },
+    {
+      "url": "https://teyoblog.hatenablog.com/entry/2021/12/05/000000",
+      "kind": "blog",
+      "access": "fetched",
+      "note": "Japanese summary of the write-ups of ranks 1 to 6, 9, 10, 11, 13 and 14 by a participant."
+    },
+    {
+      "url": "https://sqrt4kaido.hatenablog.com/entry/2021/11/07/152227",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Participant retrospective; describes the PID recovery as the leak and reports an own best single model at CV 0.1344, LB 0.1187."
+    },
+    {
+      "url": "https://note.com/dd_techblog/n/n218f96e13d8d",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Rank 17 record: about 80 engineered features and a 950-way probability output."
+    },
+    {
+      "url": "https://blog.recruit.co.jp/data/articles/kaggle-ventilator-pressure/",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Rank 15 record: multi-task learning, loss switching, stacking and pseudo labeling."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "ventilator-pressure-prediction/r1",
+      "rank": 1,
+      "team": "Shujun, Kha, Zidmie, Gilles, B",
+      "medal": "gold",
+      "score": "0.0575",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285256",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/GillesVandewiele/google-brain-ventilator",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README only; it holds the matching code and links the two model repositories, with no scores."
+        },
+        {
+          "url": "https://www.kaggle.com/c/ventilator-pressure-prediction/discussion/287200",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Thread that only announces the blog post below."
+        },
+        {
+          "url": "https://gillesvandewiele.medium.com/winning-the-kaggle-google-brain-ventilator-pressure-prediction-2d4c90d831ec",
+          "kind": "blog",
+          "access": "not_accessed",
+          "note": "HTTP 403 directly and a Cloudflare block through the reader proxy."
+        }
+      ],
+      "summary": "A matching algorithm reconstructs the PID controller that generated u_in and from it the exact pressure, which the write-up says covers 66% of the data with zero error. The remaining rows come from a blend of two neural networks: an LSTM on nine raw features trained for a very large number of epochs, and an LSTM with 1D-CNN transformer encoder blocks on engineered features.",
+      "key_points": [
+        "The matcher predicts 66% of the data exactly; the team's final private score is 0.0575 against 0.0970 for rank 3, which did not match",
+        "It started from a linear regression that fits breaths perfectly, rewritten as pressure = kt - u_in / kp: about 2.5% of the data and about 0.004 on the leaderboard",
+        "The integral term of the PID had to be written in a decaying, weight-decay form; the textbook formula did not match the data",
+        "Brute force over the discrete pressure values was made about 1000 times faster by a linear extrapolation shortcut",
+        "Handling the triangular noise from section 4.2 of the hosts' paper and running the equations backward matched another 5 to 6% of the data",
+        "Neural part: LSTM on u_in, u_out, time_step and R, C dummies trained far past the public starter (validation loss about 0.15 to 0.139, LB 0.1209), LSTM plus CNN-transformer LB 0.1250, blend near 0.1107",
+        "The team notes that public notebooks built the 'area' feature without the time-step difference, so it was not a true integral"
+      ],
+      "what_didnt_work": [
+        "Vanilla textbook PID formulas did not reproduce u_in",
+        "Random initial values of the integral limited how many breaths could be matched",
+        "Brute force over both pressure values (950 x 950 combinations) without the extrapolation shortcut was too slow",
+        "Extra feature engineering did not help the raw-feature LSTM",
+        "Pseudo labeling looked good on the leaderboard but did not improve the final score (team member's comment in the rank 6 thread)"
+      ],
+      "stack": ["pid-inversion", "matching", "brute-force-search", "lstm", "cnn-transformer", "adamw", "reducelronplateau", "pytorch"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r2",
+      "rank": 2,
+      "team": "AmbrosM",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/ambrosm-2-solution-the-inverse-of-a-pid-controller",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The leaderboard extract lacks row 2, so the team name comes from the write-up URL and the score was not read."
+        }
+      ],
+      "summary": "The neural predictions are seven models of the public notebook 'gb-vpp-pulp-fiction', combined with the publicly shared better_than_median() function. For each breath the author then identifies the P or PI controller that generated u_in and replaces the network's prediction with the output of the inverse controller wherever that is possible.",
+      "key_points": [
+        "The base models were taken unchanged from a public notebook; the author says he would not have invented the architecture",
+        "Key observation: u_in is not an independent variable, and the pressure sensor returns one of 950 discrete values",
+        "The inverse of the PI controller is searched over candidate first pressures in order of decreasing frequency, vectorized with numpy and run in parallel over breaths; it takes more than nine hours on local CPUs",
+        "The author states that PI controllers cover about 85% of the data; a D term was not investigated",
+        "Time steps with deliberate perturbations of u_in are skipped",
+        "A third-party summary counts 915,437 of 4,024,000 test values replaced by inverse-controller output"
+      ],
+      "what_didnt_work": [
+        "The inverse of a P controller cannot be computed where u_in is clipped"
+      ],
+      "stack": ["pid-inversion", "public-notebook-models", "lstm", "gru", "better-than-median", "numpy", "multiprocessing"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r3",
+      "rank": 3,
+      "team": "[Upstage] Making AI Beneficial",
+      "medal": "gold",
+      "score": "0.0970",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/upstage-making-ai-beneficial-3rd-place-single-mode",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single Conv1d plus stacked bidirectional LSTM in PyTorch on eight simple features, trained with a multi-task MAE loss on pressure and its first four differences and with mixup, shuffling and R/C masking as augmentation. Seeds are combined by median with rounding, followed by two rounds of pseudo labeling. The team did not use the PID structure and names missing the hosts' paper as a mistake.",
+      "key_points": [
+        "Mixup of two sequences 50/50, R and C one-hots included, with probability 0.4: single model public 0.117 to 0.1004",
+        "Loss on pressure differences diff1 to diff4 next to pressure: CV about 0.14x to 0.127x",
+        "Further steps on public: median of seeds with rounding 0.0975, two seeds 0.0963, pseudo label round one 0.0948, round two 0.0942 (private 0.0970)",
+        "Other augmentations: R or C zeroed with probability 0.2, units shuffled inside windows of 2, 4 or 5 with probability 0.2",
+        "TensorFlow-style initialization (Xavier, orthogonal recurrent weights, forget-gate bias 1) was needed before PyTorch ports of public notebooks scored well",
+        "12-fold StratifiedKFold on the R_C combination; the author judges the validation scheme unimportant here"
+      ],
+      "what_didnt_work": [
+        "PyTorch ports of public TensorFlow notebooks with default initialization",
+        "The team missed the hosts' paper and so did no PID matching",
+        "Transformers were not used"
+      ],
+      "stack": ["conv1d", "bilstm", "pytorch", "mixup", "multi-task-loss", "pseudo-labeling", "median-ensemble", "adamw", "cosine-schedule"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r4",
+      "rank": 4,
+      "team": "Jun Koda",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/jun-koda-4th-place-solution-hacking-the-pid-contro",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The leaderboard extract lacks row 4, so the team name comes from the write-up URL and the score was not read."
+        }
+      ],
+      "summary": "The author models u_in as Kp times the error plus Ki times an exponentially decaying integral of the error, brute-forces the discrete controller constants, the target pressure and the second pressure value in C++, and accepts a solution only when the reconstructed pressures land on the discrete sensor values to within 1e-12. This gives the exact pressure for about 30% of the inspiratory rows; a separate model, not described, covers the rest.",
+      "key_points": [
+        "u_in depends linearly on the measured pressure through the controller, so the mapping can be inverted to recover the pressure exactly",
+        "Exact values for about 30% of inspiratory rows, touching about 50% of breaths; the search takes about 5 minutes for the whole test set",
+        "The integral is a moving average with exponential decay and the derivative term is unused; the discrete values of Kp, Ki and the target pressure come from the hosts' paper",
+        "Clue that led there: an LSTM predicts the first pressure with MAE about 0.15, while u[0], R and C alone allow only about 0.5",
+        "The author found the dependence in the final week, after treating u_in as a fixed function for several weeks"
+      ],
+      "what_didnt_work": [
+        "An ODE-style recurrent network dq/dt = F(q, u_in) that ignores future u_in reached only about 0.5",
+        "About half the data has piecewise-linear terms in u_in that the solver could not handle",
+        "Where u_in is clipped at 0 or 100 the information is lost; restarting the search after the overflow was not done for lack of time",
+        "The initial integral is not zero in about one fifth of the cases, which complicates the inversion"
+      ],
+      "stack": ["pid-inversion", "brute-force-search", "c++", "lstm"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r5",
+      "rank": 5,
+      "team": "CR7 is the GOAT",
+      "medal": "gold",
+      "score": "0.1022",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/cr7-is-the-goat-5th-place-solution-a-thousand-epoc",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "One 20-layer transformer encoder that classifies each step into the 950 pressure values with cross entropy, trained for 1000 epochs per model with dropout 0.8, ReZero-style weighted residuals and a 1D convolution inside each encoder block. The final submission is 15 seeds trained on the full data. The team says there was no magic in the solution.",
+      "key_points": [
+        "The team attributes the gain to the architecture; the convolution inside the encoder alone gave about 0.01 CV",
+        "Classification over 950 classes worked much better than regression in their experiments",
+        "1000 epochs per model with linear decay from 2e-4 to 1e-6, about 22 hours each on Colab Pro+",
+        "Single model CV about 0.107 (15-fold) and LB about 0.102; 15 full-data seeds 0.0999 public, 0.1022 private",
+        "Separate output heads for u_out = 0 and u_out = 1 rows, added late, moved the team from 6th to 5th",
+        "Sequences cut to 40 steps, since the longest inspiratory phase is 35 steps; features similar to public kernels"
+      ],
+      "what_didnt_work": [
+        "Augmentation by input noise, shifting and flipping",
+        "Auxiliary targets R, C and delta pressure",
+        "Smoothed, ordinal and focal cross entropy",
+        "Regression transformers",
+        "Multi-layer LSTMs, original Conformers, more complex CNN front ends, LSTM plus transformer hybrids",
+        "A PyTorch replica of the TensorFlow architecture did not reproduce the scores"
+      ],
+      "stack": ["transformer-encoder", "rezero", "conv1d", "classification-950", "cross-entropy", "tensorflow", "seed-ensemble", "full-data-training"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r6",
+      "rank": 6,
+      "team": "Young for you",
+      "medal": "gold",
+      "score": "0.1023",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/0-0ggg-6th-place-solution-single-multi-task-lstm",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single four-layer bidirectional LSTM (hidden size 512) on a few unnormalized features, with two additions: the u_in and pressure curves of a similar training breath are fed as extra input, and the model is trained on several auxiliary targets. The final submission is more than 30 seeds trained on the full data, plus pseudo-labeled models.",
+      "key_points": [
+        "Neighbour input: within the same R and C, breaths are ranked by MAE of u_in; one of the top 5 neighbours is drawn at random in training and its u_in, pressure and their differences are added as features",
+        "At inference the model runs with each of the 5 neighbours and the outputs are averaged",
+        "Auxiliary targets: pressure diff, diff2, pressure minus the neighbour's pressure, and a 950-class label with weight 0.025; a member puts all targets together at 0.005 or more",
+        "20 fold models LB 0.1040; 30+ seeds on the full data 0.0999; 14 pseudo-labeled models 0.0998",
+        "The team reports good correlation between CV and both leaderboards and says full-data training is safe only because of that",
+        "After pseudo labeling the CV is no longer correct, so the original validation set should be kept"
+      ],
+      "what_didnt_work": [
+        "Many features and normalization",
+        "Large batch sizes, which trained faster but scored worse",
+        "kNN-based neighbours",
+        "Adam against AdamW made a negligible difference"
+      ],
+      "stack": ["bilstm", "pytorch", "neighbour-features", "multi-task-loss", "tta", "seed-ensemble", "full-data-training", "pseudo-labeling", "adamw", "cosine-warm-restarts"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r10",
+      "rank": 10,
+      "team": "kss & ln",
+      "medal": "gold",
+      "score": "0.1097",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/kss-ln-single-lstm-model-with-magic-features-0-109",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A simple network of four LSTM layers, a dense layer and an output layer with skip connections, which the authors say owes its score to hand-built 'magic features': aggregations over groups defined by R, C, the rank of the step and the rounded u_in value. The model is trained on the reversed sequence, and the single model scores 0.1093 public and 0.1133 private after standard post-processing.",
+      "key_points": [
+        "The features are named as the key ingredient: aggregations over R, C, rank and rounded u_in",
+        "Training in reversed order, from step 80 to step 1, with forward-order features kept as inputs",
+        "Quantile transformation of u_in for u_out = 0",
+        "Single model 0.1093 public, 0.1133 private",
+        "A third-party summary quotes 0.017 to 0.018 for the features and about 0.004 for blending forward and reversed models"
+      ],
+      "stack": ["lstm", "group-aggregation-features", "reversed-sequence", "quantile-transform"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r13",
+      "rank": 13,
+      "team": "UnderPressure",
+      "medal": "gold",
+      "score": "0.1111",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285435",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A median over 200 prediction sets: 32 full-data models each of a TensorFlow transformer, a PyTorch LSTM, a CNN-LSTM classifier and an LSTM-GRU (the last two started from public notebooks), plus a weighted median of 72 further models. That ensemble pseudo-labels the test set for a CNN-LSTM trained on all train and test data with 20% CutMix, whose output is the final submission.",
+      "key_points": [
+        "Transformer with 12 encoder layers: CV 0.133, LB 0.112; cosine schedule with restarts +0.020 and a loss on pressure and pressure.diff() +0.015",
+        "LSTM CV 0.135, LB 0.118; CNN-LSTM classifier from a public notebook CV 0.145, LB 0.125; LSTM-GRU from the public pulp-fiction notebook CV 0.150, LB 0.127",
+        "The equal-weight 200-model median scored LB 0.112, no better than the transformer alone; the team estimates 0.108 with half the weight on the transformer",
+        "Pseudo-labeled CNN-LSTM on 100% of train and test: +0.002, final LB 0.110",
+        "Every model type was trained as 32 models on 100% of the training data"
+      ],
+      "what_didnt_work": [
+        "Resampling each breath to equal time steps by spline interpolation",
+        "Equal weights in the final ensemble, for lack of time to fit them"
+      ],
+      "stack": ["transformer-encoder", "bilstm", "cnn-lstm", "lstm-gru", "tensorflow", "pytorch", "weighted-median", "pseudo-labeling", "cutmix", "full-data-training"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r16",
+      "rank": 16,
+      "team": "Player2 Has Flatlined",
+      "medal": "silver",
+      "score": "0.1124",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/player2-has-flatlined-16th-place-journey-writeup-n",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Four-layer bidirectional LSTMs trained only on the inspiratory rows, with auxiliary heads for the first and second pressure differences, pseudo labeling, and a ridge stack that switches between mean and median by the spread of the fold predictions. The author knew of the hosts' paper but did not follow its PID material, and tried snapping predictions to the discrete values without gain.",
+      "key_points": [
+        "All u_out = 1 rows, two thirds of the data, were dropped; expiratory information enters through engineered features",
+        "Auxiliary targets pressure delta and delta of delta improved the score",
+        "Pseudo-labeled best single model, 6 folds: CV 0.12689; 16-fold models at 350 epochs were about 0.003 better",
+        "Ridge stacking with alpha 33,000; mean of fold predictions where they agree and median where they spread",
+        "TTA: a triangle wave of amplitude 0.00001 added to u_in with positive and negative sign, predictions averaged",
+        "Regrets: too much architecture tinkering, and that simply training longer might have been enough"
+      ],
+      "what_didnt_work": [
+        "Post-processing that snaps predictions to the 'magic' discrete values: two days and no improvement",
+        "An LSTM stacker with good train and validation scores that failed on the leaderboard",
+        "Augmentation by reversing the signal from the first pressure",
+        "Pseudo labeling every 10 epochs during training",
+        "An LSTM that predicts the first pressure and cumulates predicted deltas",
+        "Early transformer attempts"
+      ],
+      "stack": ["bilstm", "multi-task-loss", "pseudo-labeling", "ridge-stacking", "tta", "gem-pooling"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r20",
+      "rank": 20,
+      "team": "Hyeongchan + Nikita",
+      "medal": "silver",
+      "score": "0.1171",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/hyeongchan-nikita-20th-place-solution-model-multi-",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Five models of three types (WaveNet-style blocks with bi-LSTM/GRU, with or without a transformer encoder), trained on public pre-processing with auxiliary losses on the first and second pressure differences, 15-fold stratified CV and pseudo labeling. The blend uses Optuna weights on out-of-fold predictions and a spread-based choice between trimmed mean and median.",
+      "key_points": [
+        "Delta pressure as auxiliary loss: +0.01 to +0.015 CV/LB, the largest gain, found early",
+        "Delta of delta pressure: a further 0.002 to 0.004",
+        "Pseudo labeling, single model: public 0.1186 to 0.1147, private 0.1226 to 0.1186",
+        "15 folds against 10: about +0.002; stratified on R and C beat group k-fold",
+        "Final ensemble CV 0.0966, public 0.1131, private 0.1171; the CV is low because the models were trained on pseudo labels",
+        "The public pre-processing was used as it was"
+      ],
+      "what_didnt_work": [
+        "More features such as further u_in lags",
+        "Deeper networks",
+        "Fewer folds or epochs",
+        "Post-processing gave no large gain"
+      ],
+      "stack": ["wavenet", "bilstm", "gru", "transformer-encoder", "multi-task-loss", "pseudo-labeling", "optuna", "median-ensemble"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/r33",
+      "rank": 33,
+      "team": "Hyperventilating",
+      "medal": "silver",
+      "score": "0.1275",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/ventilator-pressure-prediction/discussion/285317",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble of eight models, two or three of them transformers of depth 6 to 12 trained with a cross-entropy loss whose softmax output is turned into a regression value, the rest LSTMs trained on TPU. Models are combined by a median whose members are chosen by hill climbing separately for each R/C group.",
+      "key_points": [
+        "Hill climbing per R/C group beat a plain median of the top models by 4e-3",
+        "The transformers used a customized CE-regression loss over the pressure classes",
+        "The LSTMs gained from weighted sampling of groups and architecture changes",
+        "Best leaderboard score coincided with best CV for almost all submissions, with no considerable shake-up",
+        "The write-up does not mention the PID controller, the hosts' paper, auxiliary difference targets or pseudo labeling"
+      ],
+      "what_didnt_work": [
+        "LSTM-based level-2 stacking: out-of-fold CV 0.112 but LB 0.258",
+        "Nearest-neighbour search between test and train",
+        "A learnable Time2Vec front end: decent CV, poor test predictions"
+      ],
+      "stack": ["transformer-encoder", "lstm", "ce-regression-loss", "hill-climbing", "median-ensemble"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/u1",
+      "rank": null,
+      "team": "teyo's five-member team (removed from the leaderboard)",
+      "medal": "none",
+      "score": "LB 0.1295 (author's figure)",
+      "sources": [
+        {
+          "url": "https://teyoblog.hatenablog.com/entry/2021/11/09/185307",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "The author places the result at 76th, silver level; the team was removed before the final ranking for a rule violation, so it has no final rank."
+        }
+      ],
+      "summary": "LSTM models with a Conv1d front end and a dual head, built on features and RobustScaler pipelines from public notebooks, stacked and then blended as a median of about 50 models with greedy pruning. Because its own models stayed below the public scores, the team also ran the top public ensemble notebook late in the competition. The author names the failure to build a strong single model as the main regret.",
+      "key_points": [
+        "Median of about 50 models: CV 0.1344, LB 0.1318; after greedy removal of models: CV 0.1320, LB 0.1295",
+        "Features and scaling followed the public notebooks, which the author says were dominated by RobustScaler",
+        "TensorFlow-like initialization from a public notebook closed the Keras to PyTorch gap",
+        "Folds balanced on R and C; CV on u_out = 0 rows tracked the leaderboard and the shake-up was small",
+        "The retrospective mentions neither the PID controller, the hosts' paper nor auxiliary targets"
+      ],
+      "what_didnt_work": [
+        "LightGBM baseline at about 1.4",
+        "A 1D-CNN stacker: CV 0.1546, LB 0.1359",
+        "The better_than_median blend was worse than a plain median with this many models",
+        "Down-weighting the loss on u_out = 1 rows had little effect",
+        "RankGauss scaling"
+      ],
+      "stack": ["lstm", "conv1d", "robustscaler", "lightgbm-stacking", "median-ensemble", "public-notebook-blend", "pytorch"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "ventilator-pressure-prediction/i1",
+      "title": "Inverting the PID controller that generated u_in recovers the exact pressure for a large share of rows",
+      "category": "leak_exploitation",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1, 2 and 4 reconstructed the controller behind u_in as a P or PI law (ranks 1 and 4 with a decaying integral and no derivative term; rank 2 did not investigate a D term), brute-forced its discrete constants and the target pressure, and solved for the pressure. A candidate was accepted only when the pressures fell on the sensor's discrete values within a very small tolerance. Rank 1 reports 66% of the data matched, rank 4 exact pressure for about 30% of the inspiratory rows. Rank 2 replaced network predictions by the inverse-controller output wherever possible, on top of the seven models of a public notebook.",
+      "field_did": "Everyone else read here treated the task as pure sequence regression. Rank 3 says it missed the hosts' paper and therefore did no PID matching. Rank 16 (silver) had the paper, did not follow its PID material, guessed that the 'magic' was a post-processing step and spent two days snapping predictions to the discrete values with no gain. Rank 5 states its solution had no magic, and the rank 20, rank 33 and removed-team write-ups do not mention the controller.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The valve input was produced in a closed loop from the measured pressure, so the input sequence of a breath encodes the target. Because the controller constants and the pressure readings are discrete, the inverse can be verified exactly, and a matched row has zero error. No neural model could reach that: the best score without matching was 0.0970, while the neural networks of rank 2 came from a public notebook whose adapted version scored LB 0.127 in rank 13's hands.",
+      "impact": "Private 0.0575 for rank 1 against 0.0970 for rank 3, the best team read that did not match; rank 1's best neural blend alone scored 'somewhat higher than 0.1107' by its write-up; the first P-only trick covered 2.5% of the data for about 0.004",
+      "transfer": "When inputs were produced by a controller, simulator or other closed loop that saw the target, try to write down that generating rule and invert it before tuning models. Use discreteness of the constants or of the target as an exactness test so that only verified rows replace model predictions.",
+      "ranks": [1, 2, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285256",
+          "quote": "a matching algorithm that is able to perfectly predict 66% of the data",
+          "note": "Summary of the write-up; sections 2.1 to 2.5 give the matching steps and their shares."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/ambrosm-2-solution-the-inverse-of-a-pid-controller",
+          "quote": "replaces the nn predictions by the output of the inverse PID controller wherever possible",
+          "note": "Third step of the pipeline; the first step is seven models of the public pulp-fiction notebook."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/jun-koda-4th-place-solution-hacking-the-pid-contro",
+          "quote": "I exploit the discreetness of Kp, Ki, p*, and, p, which are written in the paper"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/upstage-making-ai-beneficial-3rd-place-single-mode",
+          "quote": "We made a mistake of missing the paper the hosting team wrote.",
+          "note": "Rank 3 names the PID matching as its miss."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/player2-has-flatlined-16th-place-journey-writeup-n",
+          "note": "Rank 16 describes the failed attempt to snap predictions to 'magic' values and not understanding the PID material."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pid controller", "inverse controller", "reverse engineering data generation", "matching", "leak", "magic", "discrete target", "closed loop", "brute force"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/i2",
+      "title": "The hosts' paper, shared on the forum, described the PID controller and its discrete constants, and three teams acted on it",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 1, 2 and 4 all cite the hosts' paper (arXiv 2102.06779), for different parts of the solution. Rank 1 matched its constants to the values in the paper and took the noise added to u_in from section 4.2. Rank 2 took from it that a PID controller with various settings and random perturbations had been used, and determined the constants from the training data. Rank 4 took the discrete constants from it and the decaying-integral form from the ventilator's source code. Rank 1 began from an empirical oddity, breaths on which a linear regression fits perfectly, and connected it to the paper. Rank 4 noticed that an LSTM predicts the first pressure with MAE 0.15 where the causal inputs allow about 0.5, and gave up the view of u_in as an independent input only about a week before the deadline.",
+      "field_did": "The paper was posted in a forum thread, so it was available to all. Rank 3 writes that the team missed it. Rank 16 read it, did not understand the PID part, and used it only as motivation for feature engineering. Rank 4 itself treated u_in as a fixed input function for several weeks before the last week.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Without the paper and the ventilator's source code the controller's structure (decaying integral, no derivative term, discrete gains, triangular noise) would have had to be guessed; rank 1 reports that textbook PID formulas did not match the data. The paper turned an unexplained regularity in the data into a solvable system.",
+      "impact": null,
+      "transfer": "When the host has published a paper or code about how the data was collected, read it for the generating process and check each of its statements against the data. Treat a model that predicts better than the causal inputs should allow, or a simple model that fits some rows perfectly, as a sign that inputs carry the target.",
+      "ranks": [1, 2, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285256",
+          "quote": "This paper was shared on the forum.",
+          "note": "The write-up links forum thread 277882 and takes the PID constants and the triangular noise from the paper."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/jun-koda-4th-place-solution-hacking-the-pid-contro",
+          "quote": "From u[0], R, and C, we can only predict MAE error ~0.5, but LSTM model can easily achieve 0.15."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/ambrosm-2-solution-the-inverse-of-a-pid-controller",
+          "quote": "u_in is not an independent variable."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/upstage-making-ai-beneficial-3rd-place-single-mode",
+          "quote": "We made a mistake of missing the paper the hosting team wrote."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/player2-has-flatlined-16th-place-journey-writeup-n",
+          "note": "The author credits the forum posters who shared the paper and says he did not understand the PID material."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["host paper", "arxiv 2102.06779", "data generating process", "forum", "eda anomaly", "pid", "read the paper"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/i3",
+      "title": "Auxiliary losses on pressure differences were the largest modeling gain and marked the top 20 off from the public recipe",
+      "category": "multitask_auxiliary",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 trained on pressure and its differences diff1 to diff4 with a multi-task MAE loss. Rank 6 added pressure diff, diff2, the difference to a neighbour's pressure and a 950-class label. Rank 13 trained its transformer on pressure and pressure.diff() and its LSTM also on the cumulative sum. Rank 6 states that only the pressure output is used at inference.",
+      "field_did": "The configuration without the idea regresses pressure alone, which is what the public notebooks used as bases did. The idea was not confined to gold: the silver teams at ranks 16 and 20 also used difference targets, and rank 20 calls it its largest gain. The rank 33 write-up and the removed silver-level team, both built on public pipelines, do not mention it. Rank 5 reports that a delta-pressure target did not help its classification transformer.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The difference between consecutive pressures depends on local dynamics, so the extra targets push the network to get the shape of the curve right and not only its level. Several teams also report that it made training more stable.",
+      "impact": "Rank 3: CV about 0.14x to 0.127x. Rank 13: +0.015 on the transformer. Rank 20: +0.01 to +0.015 CV/LB, and 0.002 to 0.004 more for the second difference. Rank 6: 0.005 or more for all auxiliary targets together.",
+      "transfer": "When the target is a smooth sequence scored point by point, add its first and second differences (and optionally its cumulative sum) as auxiliary regression targets and keep only the main head at inference.",
+      "ranks": [3, 6, 13, 16, 20],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/upstage-making-ai-beneficial-3rd-place-single-mode",
+          "quote": "IMHO, the huge gap in public leaderboard may be due to this loss.",
+          "note": "Section on the multi-task loss; CV 0.14x to 0.127x."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/hyeongchan-nikita-20th-place-solution-model-multi-",
+          "note": "Rank 20 reports +0.01 to +0.015 for delta pressure as auxiliary loss."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285435",
+          "note": "Rank 13: predicting pressure and pressure.diff() gave +0.015 on the transformer."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/0-0ggg-6th-place-solution-single-multi-task-lstm",
+          "quote": "In inference, we only take the output of pressure, the others are not used."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["multi-task learning", "auxiliary target", "pressure diff", "delta target", "derivative target", "sequence regression"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/i4",
+      "title": "Mixup of whole breaths, lung-attribute one-hots included, moved rank 3's single model from 0.117 to 0.1004",
+      "category": "augmentation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 3 blended two breaths 50/50 with probability 0.4, mixing inputs, targets and the one-hot R and C, and added two lighter augmentations: zeroing R or C with probability 0.2 and shuffling units inside short windows with probability 0.2. Rank 13 used 20% CutMix on its final pseudo-labeled model.",
+      "field_did": "The configuration without it is rank 3's own model at 0.117 public. No write-up read below rank 13 used mixing augmentation: rank 20 and rank 33 describe none, rank 16 tried signal reversal and interpolation-based resampling, and rank 5 reports that noise, shifting and flipping did not work.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The models were trained for hundreds of epochs on a fixed set of breaths and had capacity to spare, and interpolating between breaths and between lung settings supplied new, physically plausible training curves. Simple perturbations of one breath did not have that effect.",
+      "impact": "Rank 3 single model public 0.117 to 0.1004",
+      "transfer": "When sequence-regression models are trained for hundreds of epochs on a fixed set of simulated or laboratory sequences, try mixup or CutMix across whole sequences, categorical conditions included, before concluding that augmentation does not help.",
+      "ranks": [3, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/upstage-making-ai-beneficial-3rd-place-single-mode",
+          "quote": "This augmentation improved the single model score on the public leaderboard from 0.117 to 0.1004."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285435",
+          "note": "Rank 13 used 20% CutMix on the pseudo-label CNN-LSTM."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/cr7-is-the-goat-5th-place-solution-a-thousand-epoc",
+          "note": "Rank 5 lists input noise, shift and flip augmentation under what did not work."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["mixup", "cutmix", "sequence augmentation", "time series augmentation", "masking", "shuffling"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/i5",
+      "title": "Training one plain model far longer than the public notebooks beat adding features and architecture variants",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 took the public starter LSTM with nine raw features and trained it for a very large number of epochs, lowering validation loss from about 0.15 to 0.139 (LB 0.1209), and implies that extra features did not help it, since it says that only its second architecture benefited from them. Rank 5 trained each transformer for 1000 epochs with dropout 0.8, about 22 hours per model. Rank 6 trained 280 epochs with warm restarts on unnormalized features, found that too many features did not help, and reports that large batches were faster but scored worse (it used 128).",
+      "field_did": "Rank 1 notes the starter notebook stopped at about 0.15. The models rank 13 derived from public notebooks ran 70-epoch schedules and reached CV 0.145 and 0.150. Rank 16 (silver) regrets tinkering with architectures and augmentation and writes that letting the models train longer might have sufficed. The removed silver-level team followed the public feature and RobustScaler pipelines and never got a strong single model.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The data has no label noise in the usual sense: pressure is a nearly deterministic function of the inputs, so validation loss kept falling for hundreds of epochs and a model stopped at public-notebook length was far from converged. Rank 10 is a counter-example on the feature side, with group-aggregation features as its stated key.",
+      "impact": "Rank 1: validation loss about 0.15 to 0.139 for the same kind of LSTM. Rank 5: its model at CV about 0.107 over 15 folds and LB about 0.102, with 1000-epoch training and no ablation of the length. Rank 13: 70-epoch public-derived models at LB 0.125 and 0.127.",
+      "transfer": "When the target is a near-deterministic function of the inputs and validation loss is still falling at the end of the schedule, extend training by several times with a slowly decaying learning rate and small batches before investing in features or new architectures.",
+      "ranks": [1, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285256",
+          "quote": "trained for an extremely large amount of epochs",
+          "note": "Section 1.1; the starter notebook is said to stop near 0.15 validation loss."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/cr7-is-the-goat-5th-place-solution-a-thousand-epoc",
+          "quote": "There was no magic in our solution"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/0-0ggg-6th-place-solution-single-multi-task-lstm",
+          "quote": "We found that too many features and normalization do not bring improvement."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/player2-has-flatlined-16th-place-journey-writeup-n",
+          "note": "Closing reflections: training longer might have sufficed; too much architecture tinkering."
+        },
+        {
+          "url": "https://teyoblog.hatenablog.com/entry/2021/11/09/185307",
+          "note": "The author says the public notebooks were dominated by RobustScaler pipelines and that the team followed them."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["long training", "1000 epochs", "underfitting", "raw features", "small batch size", "learning rate schedule", "lstm"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/i6",
+      "title": "Many seeds of one strong architecture beat medians of dozens of weaker, public-derived models",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 3, 5 and 6 each put their effort into a single architecture and ensembled seeds of it: rank 5 used 15 seeds of one transformer, rank 6 more than 30 seeds of one multi-task LSTM, rank 3 a median over seeds of one Conv1d-LSTM, followed by pseudo labeling.",
+      "field_did": "The removed silver-level team took the median of about 50 models built on public notebooks and names the lack of a strong single model as its main regret. Rank 33 combined eight models with per-group hill climbing. Rank 13, lower in the gold zone, took an equal-weight median of 200 prediction sets and found it no better than its transformer alone.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A median is dominated by its typical member, so adding many models that are 0.01 to 0.04 worse pulls the blend toward them. With scores packed within thousandths, raising the quality of one model and reducing its variance with seeds gained more than diversity from weaker models.",
+      "impact": "Rank 5: 15 seeds of one model, 0.0999 public and 0.1022 private. Rank 13: 200-model median LB 0.112, equal to its single transformer. Removed team: about 50 models, LB 0.1318, and 0.1295 after pruning.",
+      "transfer": "When the best single model is clearly ahead of the others, weight the blend toward it or average seeds of it, and check that the ensemble beats the best member on validation before adding weaker models.",
+      "ranks": [3, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/cr7-is-the-goat-5th-place-solution-a-thousand-epoc",
+          "quote": "The big boost was the architecture."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285435",
+          "quote": "In retrospect, this wasn't optimized because the Transformer by itself scores LB 0.112."
+        },
+        {
+          "url": "https://teyoblog.hatenablog.com/entry/2021/11/09/185307",
+          "quote": "やはり自分で良いシングルモデルを作ることができなかった点は反省と悔しさが残ります。"
+        },
+        {
+          "url": "https://www.kaggle.com/c/ventilator-pressure-prediction/discussion/285317",
+          "note": "Rank 33: eight-model ensemble by R/C-group hill climbing, 4e-3 better than a plain median."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["seed ensemble", "single model", "median ensemble", "weighted median", "public notebook blend", "ensemble dilution"]
+    },
+    {
+      "id": "ventilator-pressure-prediction/i7",
+      "title": "Because CV tracked the leaderboard, top teams spent the fold budget on models trained on the full data",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 6 checked on 20 fold models that CV, public and private agreed, then trained more than 30 seeds on the full training data. Rank 5 trained its 15 final seeds on the full data and rank 13 trained every model type as 32 models on 100% of it. Comments under the rank 6 write-up warn that this is dangerous unless the gap between CV and leaderboard is minimal, and suggest trying to keep the original validation set once pseudo labels enter training.",
+      "field_did": "Ranks 16 and 20 kept fold models to the end, and both report that more folds, which means more data per model, scored better. Rank 20 quotes a final CV of 0.0966 that training on pseudo labels had inflated against 0.1131 public. Rank 33 and rank 16 each built a second-level LSTM stacker that looked strong on out-of-fold data and failed on the leaderboard.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Train and test were drawn from the same process and the test set is large, so a random split was a trustworthy estimate and the only cost of folds was the data each model did not see. The same reliability made it easy to notice when an estimate had been corrupted, as with pseudo-label training or a leaking stacker.",
+      "impact": "Rank 6: LB 0.1040 with 20 fold models to 0.0999 with 30+ full-data seeds. Rank 20: about +0.002 from 10 to 15 folds. Rank 16: about 0.003 from 6 to 16 folds. Rank 33: stacker out-of-fold CV 0.112 against LB 0.258.",
+      "transfer": "When CV and leaderboard have agreed across many submissions and train and test share one generating process, fix the recipe on folds and then retrain on all data with several seeds. Keep the original validation split fixed after pseudo labels are added, and distrust any stacker whose out-of-fold score is far better than its base models.",
+      "ranks": [5, 6, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/0-0ggg-6th-place-solution-single-multi-task-lstm",
+          "quote": "Good correlation between cv and lb, both public and private",
+          "note": "Comments under the write-up add that full-data training is dangerous without this property and suggest keeping the original validation set with pseudo labels."
+        },
+        {
+          "url": "https://www.kaggle.com/c/ventilator-pressure-prediction/discussion/285317",
+          "quote": "Our best LB score = Best CV (for almost all, no considerable shake up)",
+          "note": "The same post reports the stacker at OOF 0.112 and LB 0.258."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/hyeongchan-nikita-20th-place-solution-model-multi-",
+          "note": "Rank 20: 15 folds beat 10 by about 0.002; final CV 0.0966 against public 0.1131 after pseudo labeling."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/writeups/player2-has-flatlined-16th-place-journey-writeup-n",
+          "note": "Rank 16: 16-fold models about 0.003 better than 6-fold; LSTM stacker failed on the leaderboard."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ventilator-pressure-prediction/discussion/285435",
+          "note": "Rank 13: each model type trained as 32 models on 100% of the training data."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["full data training", "cv lb correlation", "no shake-up", "pseudo label cv inflation", "stacking leak", "k-fold", "trust cv"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 18,
+    "limitations": "The winner's long blog post could not be read (HTTP 403 and a Cloudflare block through the proxy), so rank 1 rests on the Kaggle write-up and the repository README, and the neural blend score of 'somewhat higher than 0.1107' is ambiguous in the source. The leaderboard extract lacks rows 2, 4 and 9, so the scores of ranks 2 and 4 were not read and their team names come from the write-up URLs. The write-ups of ranks 9, 11, 14 and 19 were not fetched; ranks 9, 11 and 14 are known only through the third-party summary. No write-up from the bronze zone or below the medals was found: the lowest sources are rank 33 and a silver-level team (76th by its own account) that was removed from the leaderboard before the final ranking. The bronze cutoff and the exact metric text of the overview page were not read; the restriction of scoring to u_out = 0 rows comes from the write-ups. The reader returns extracted summaries, so short quotes may differ from the page in punctuation."
+  }
+}

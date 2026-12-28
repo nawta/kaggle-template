@@ -1,0 +1,671 @@
+{
+  "schema_version": 1,
+  "slug": "pii-detection-removal-from-educational-data",
+  "title": "The Learning Agency Lab - PII Data Detection",
+  "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data",
+  "year": 2024,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["token_classification"],
+  "traits": [
+    "class_imbalance",
+    "small_data",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "long_sequences",
+    "code_competition",
+    "no_internet",
+    "inference_time_limit",
+    "external_data_allowed",
+    "llm_allowed"
+  ],
+  "metric": "Micro F-beta with beta = 5 (TLAL_F_beta)",
+  "n_teams": 2048,
+  "summary": "Label every token of student essays from an online course with one of seven PII types (student name, email, username, ID number, phone number, personal URL, street address) in BIO format. PII tokens are very rare, several classes have few or no examples in the training data, and the metric weights recall five times more than precision, so both cross-validation and the public leaderboard moved by about 0.01 between seeds of the same model. Notebooks had to finish in 9 hours without internet.",
+  "baseline": "The common approach was deberta-v3-large (or base) token classification on the 13 BIO labels, trained on the competition essays plus one of the publicly shared LLM-generated essay sets (nbroad's Mistral set, mpware's Mixtral set), with striding inference and a threshold or weight on the O probability; rank 3 calls the O threshold 'the same strategy as most public notebooks'. Public notebooks stood at about 0.967 to 0.968 on the public leaderboard according to the rank 128 and rank 29 write-ups. A single deberta-v3-large of this kind scored 0.960 public and 0.958 private at rank 128 (bronze), and rank 7 reached gold (0.96796) with 14 publicly shared models plus per-label thresholds and rule post-processing.",
+  "what_separated_top": "Almost every medalist used deberta-v3-large and the same shared synthetic essays, so the gap came from decisions around the model. Gold teams added document-level post-processing found by reading model errors (above all copying a predicted student name to every occurrence in the document, +0.01 for rank 9), read whole documents instead of 512-token windows, used the synthetic essays as a first training stage or at reduced weight, and hedged their final picks. Silver and bronze teams mixed the data in one pass, kept token-local fixes, and left better private submissions unselected: rank 128 because of its low public score, and rank 25 although one of them matched its best public score.",
+  "leaderboard_note": "Rank 1 scored 0.96988, rank 4 0.96929, rank 14 (last gold) 0.96615, rank 15 (first silver) 0.96609, rank 49 0.96230. The bronze cutoff was not read. Shake-up was large: rank 7 came from public 21st, rank 25 fell from public 9th, rank 128 rose from about 700th, and rank 9 writes that he was very surprised to have moved up so much.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The reader proxy returned 45 rows up to rank 49; ranks 2, 3, 9 and 12 were missing, so their scores are not recorded."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric (micro F-beta, beta 5), 2,048 teams, 9-hour notebook limit, internet off, public external data and pretrained models allowed, leaderboard and CPU-only efficiency prizes."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 604 at offset 190000 lists write-ups for ranks 1, 2, 3, 4, 5, 6, 7, 9, 12, 13, 14, 21, 22, 25, 29, 37."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/discussion/472221",
+      "kind": "kaggle_discussion",
+      "access": "not_accessed",
+      "note": "nbroad's thread sharing the Mistral-generated essay set that nearly every solution read here used."
+    },
+    {
+      "url": "https://www.kaggle.com/code/valentinwerner/945-deberta-3-base-striding-inference",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public striding-inference notebook; rank 5's long-context member adapted it."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "pii-detection-removal-from-educational-data/r1",
+      "rank": 1,
+      "team": "Fold Zero",
+      "medal": "gold",
+      "score": "0.96988",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/fold-zero-1st-place-solution-ensemble-of-diverse-d",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/bogoconic1/pii-detection-1st-place",
+          "kind": "github",
+          "access": "search_summary"
+        }
+      ],
+      "summary": "A weighted voting ensemble of 10 DeBERTa-v3-large variants in 7 groups (multi-sample dropout head, BiLSTM head, students distilled from teachers trained on different external datasets), trained on 13 labels at max length 1600 to 2048. Group weights and the voting threshold were tuned with Optuna on out-of-fold predictions, and per-label thresholds and a long list of rule post-processing steps followed. One of the three final submissions used more conservative post-processing as a hedge.",
+      "key_points": [
+        "Post-processing is called the key to CV and LB: per-label thresholds, drop NAME_STUDENT predictions that are not title-cased or contain a digit or underscore, copy NAME_STUDENT to all matching tokens in the document, repair spans, add regex matches for missed PII",
+        "Knowledge distillation from teachers trained on disparate datasets into a student on the same folds: about +0.005 to +0.01 on CV and LB; loss is class-weighted cross-entropy (alpha 0.5) plus KL on temperature-3 logits scaled by T squared",
+        "External data: nbroad's Mistral set ('by far the most useful'), mpware's Mixtral set, and the team's own set of about 2k essays",
+        "Each experiment ran 4 folds (document % 4) plus 1 or 2 full-fit runs; fold and full-fit models both went into the ensemble",
+        "Training: max length 1600 to 2048, 3 to 4 epochs, LR 1e-5, O-class weight 0.05, no downsampling of essays without PII",
+        "Final picks: 2 submissions with full post-processing and 1 with conservative post-processing in case the rules overfit"
+      ],
+      "what_didnt_work": [
+        "MLM pretraining",
+        "Freezing layers",
+        "Training or inference with stride",
+        "Longformer and LLM models; CausalLM inference was too slow",
+        "Label-specific models with the other PII labels set to O",
+        "Augmenting with rare or multinational names",
+        "Pseudo-labelling the test data",
+        "Repairing I-URL_PERSONAL predictions"
+      ],
+      "stack": ["deberta-v3-large", "multi-sample-dropout", "bilstm-head", "knowledge-distillation", "optuna", "weighted-voting", "rule-postprocessing", "llm-generated-data"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r2",
+      "rank": 2,
+      "team": "dott",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/dott-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo bag of 6 deberta-v3-large models trained on full data at max lengths 512, 1024 and 2048 with stride 32, with B-/I- prefixes dropped from the targets and nbroad's generated essays weighted 0.5 in the loss. Decoding is an argmax after scaling down the O-class probability, followed by two rules: name propagation within the document and forcing newline tokens to STREET_ADDRESS.",
+      "key_points": [
+        "Raising max length from 512 to 1024 gave the bigger boost and made the stride choice matter less; final bag mixes 512, 1024 and 2048",
+        "Targets reduced to entity classes without B-/I- prefixes and converted back to BIO afterwards",
+        "Once a substring is predicted NAME_STUDENT, all its occurrences in the document are relabeled; substrings of length 1 or not title-cased are reset to O",
+        "Newline tokens occurred only inside STREET_ADDRESS in the data, so they are forced to that label, which fixes 2 predictions per address",
+        "O-class probability scaled by a coefficient of 0.02 to 0.03 before argmax, tuned on the public LB; scaling was consistently a bit better on CV than thresholding",
+        "The same model with different seeds scored 0.960 to 0.974 on public, so no per-class thresholds were used",
+        "Per-sample loss weights: 1.0 for competition essays, 0.5 for nbroad's generated essays"
+      ],
+      "what_didnt_work": [
+        "Other backbones were worse on CV and LB",
+        "Augmentations looked promising on CV and public but did not contribute to the top submission",
+        "Per-class thresholds or scaling coefficients: CV and public LB were 'wildly unstable'"
+      ],
+      "stack": ["deberta-v3-large", "bagging", "full-data-training", "sample-weights", "o-class-scaling", "rule-postprocessing", "llm-generated-data"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r3",
+      "rank": 3,
+      "team": "rai",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/rai-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single backbone, deberta-v3-large, pre-trained on mpware's generated essays and then fine-tuned on the competition data plus nbroad's set, with final models retrained on full data with different seeds. Post-processing rules were derived from out-of-fold predictions, and rare classes were evaluated on external and self-generated essays because CV and the public LB had too few samples of them.",
+      "key_points": [
+        "Pre-training on the mpware set raised both CV and LB; mixing it in directly reduced performance for some classes",
+        "Rare classes such as PHONE_NUM had few or no samples in CV and public, so they were judged on external and Mistral-generated essays",
+        "Added newline and tab tokens to the tokenizer",
+        "Stratified 5-fold by presence of PII; CV and public LB were well correlated except for rare classes",
+        "Rules from OOF errors: drop very short predictions for some classes, drop common instructor names and Mr/Mrs/Dr from NAME_STUDENT, fix names labeled both B- and I-",
+        "LR 1e-5, batch size 2 with accumulation 2, warmup 0.1, 2 epochs"
+      ],
+      "what_didnt_work": [
+        "Relabelling training data",
+        "Other backbones",
+        "Models for individual classes",
+        "Using more external data",
+        "A second-stage model to identify false positives"
+      ],
+      "stack": ["deberta-v3-large", "staged-training", "full-data-training", "seed-ensemble", "rule-postprocessing", "llm-generated-data"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r4",
+      "rank": 4,
+      "team": "- 🍎 🥧 -",
+      "medal": "gold",
+      "score": "0.96929",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/4th-place-solution-llama3-70b-is-all-you-need",
+          "kind": "kaggle_writeup",
+          "access": "search_summary",
+          "note": "The reader proxy returned only the comment thread (the author's Llama 3 prompt and remarks on Llama3 versus Mixtral) in three attempts; the main body is known from a web search summary."
+        }
+      ],
+      "summary": "According to a search summary of the write-up, the team generated about 4,600 synthetic essays with Llama-3-70B-Instruct and Mixtral-8x7B-Instruct and submitted an ensemble of ten DeBERTa-v3-large models (two configurations, five folds each) that ran in under seven hours. The title claim is that a single model trained on the Llama3-70B data outscored the team's best ensemble.",
+      "key_points": [
+        "About 4,600 synthetic essays from Llama-3-70B-Instruct and Mixtral-8x7B-Instruct (search summary)",
+        "A single model trained on the Llama3-70B data outscored the team's top ensemble (search summary)",
+        "Final ensemble of ten DeBERTa-v3-large models, two configurations by five folds, under seven hours of inference (search summary)",
+        "Author's comment, read directly: the Llama3 essays were cleaner with almost no stray PII, whereas Mixtral 'sprinkled PII everywhere in text'",
+        "Author's comment, read directly: the prompt gives a system message with a fictitious persona (name, age, occupation, personality, challenge, email) and asks for a course reflection essay of at least 800 words"
+      ],
+      "what_didnt_work": [
+        "Longformer base and Gemma 2b scored lower (search summary)",
+        "Masking augmentation of 2 to 5% (search summary)"
+      ],
+      "stack": ["deberta-v3-large", "llama-3-70b-instruct", "mixtral-8x7b", "llm-generated-data", "persona-prompting"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r5",
+      "rank": 5,
+      "team": "R & T & M",
+      "medal": "gold",
+      "score": "0.96891",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/r-t-m-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble of 12 deberta-v3-large models from three members who each used a different context length (128, 512, and 1536 for training with 4096 at inference), combined by voting within and then across members. The member table shows that the short-context models led on CV and public while the long-context models led on private.",
+      "key_points": [
+        "Member results (CV / public / private): max length 128 gave 0.979 / 0.973 / 0.960; 512 gave 0.977 / 0.975 / 0.965; 1536 train with 4096 inference gave public 0.972 and private 0.967, a gold score on its own",
+        "Simple voting across the three members was the best method on CV and public",
+        "At least one member (takai380) trained without B-/I- tags because the tags are rule-based and should not be learned from data",
+        "One member trained some of his models first on competition plus nbroad, mpware and pjmathematician data, then continued on competition plus nbroad only",
+        "Loss weights favour PII: non-O weight 5 or 10, or O weight 0.1",
+        "AMP at inference to fit more models; rules reject NAME_STUDENT that is not capitalized-then-lowercase and URL or EMAIL with invalid format"
+      ],
+      "what_didnt_work": [
+        "A second-stage binary classifier to remove NAME_STUDENT false positives: +0.0005 CV, not used",
+        "AWP",
+        "Label smoothing and online label smoothing",
+        "GRU after DeBERTa",
+        "Layer reinitialization"
+      ],
+      "stack": ["deberta-v3-large", "lstm-head", "ema", "voting-ensemble", "long-context", "striding", "amp", "rule-postprocessing", "llm-generated-data"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r6",
+      "rank": 6,
+      "team": "Yusuke Nakayama",
+      "medal": "gold",
+      "score": "0.96808",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/yusuke-nakayama-6th-place-solution-for-the-learnin",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo weighted average of three DeBERTa models in 4 folds each, trained on whole essays (max 4600 tokens in training, 6300 at inference) with 8 classes instead of BIO tags. A custom head maps DeBERTa token probabilities to characters and averages them per spaCy token, and the best single model was trained in three stages: shared public synthetic sets, the author's own 1,722 Mistral essays, then competition data only.",
+      "key_points": [
+        "Scores (CV / private / public): Model1 with mpware mixed in 0.9702 / 0.9625 / 0.9757; Model2 with the three-stage curriculum 0.9706 / 0.9675 / 0.9694; Model3 deberta-v3-base 0.9533 / 0.9517 / 0.9416; weighted average 0.9765 / 0.9681 / 0.9770",
+        "Three-stage curriculum for Model2: public synthetic sets for 1 epoch, own generated set for 1 epoch, then competition data only",
+        "Own 1,722 essays from a fine-tuned Mistral-7B-Instruct-v0.2, with design-thinking tool names taken from the training essays and Faker-generated PII",
+        "Max token length 4600 in training and 6300 at inference, so each essay is read in one pass",
+        "8 classes with focal loss and O weight 0.1, plus auxiliary start/end losses at DeBERTa-token, character and spaCy-token level",
+        "Multilabel-stratified 4-fold on which PII types an essay contains; the author found little correlation between CV and LB",
+        "Post-processing from reading model errors: newline between address tokens becomes I-STREET_ADDRESS, and a string detected once as NAME_STUDENT is labeled everywhere in the essay"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "deberta-v3-base", "focal-loss", "auxiliary-span-loss", "curriculum", "long-context", "faker", "mistral-7b", "llm-generated-data", "rule-postprocessing"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r7",
+      "rank": 7,
+      "team": "Mike & Wasjaip",
+      "medal": "gold",
+      "score": "0.96796",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/mike-wasjaip-public-21th-private-7th-solution-14-m",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble of 14 models taken from three publicly shared Kaggle model datasets, with no training described. The team's own work was the inference schedule, per-label thresholds and rule post-processing; it moved from public 21st to private 7th.",
+      "key_points": [
+        "All 14 models came from public datasets (pii-deberta-models, 37vp4pjt, pii-models)",
+        "Inference schedule: the best models predict every essay in the first 3 hours, and the remaining models predict only the two thirds of essays with the fewest tokens in the next 5.5 hours",
+        "Per-label thresholds: lower for student names, higher for the rarer labels to limit false positives",
+        "Rules: names must be capitalized then lowercase; lone B- tokens are checked by format (ID_NUM needs two consecutive digits and at least 4 characters); unmarked newline tokens inside an address are labeled"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "public-models", "ensemble", "per-label-thresholds", "rule-postprocessing", "length-tiered-inference"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r9",
+      "rank": 9,
+      "team": "Nicholas Broad (nbroad)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo ensemble of DeBERTa-v3-large, a DeBERTa-v3-large with layer drop and multi-sample dropout, and DeBERTa-v2-xlarge with LoRA, all at max length 512 with stride 128, combined at character level. The author generated an improved Mixtral dataset, fixed about 30 training labels by hand, swapped names each epoch, and gained most from marking every repeated mention of a detected name.",
+      "key_points": [
+        "Marking all repeated mentions of a name as PII when one mention is predicted was the most impactful step: +0.01",
+        "Improved Mixtral-8x7B synthetic set with quotes from famous people (not PII), teammate names (PII) and personal site URLs",
+        "About 30 labels in train.json corrected by hand after reading out-of-fold errors",
+        "A callback replaced names in the data with new ones every epoch",
+        "4-fold CV to find settings, then training on all data",
+        "Rules: names must be title-cased letters, honorifics removed, lone I- changed to B-, Coursera, Wikipedia and .edu URLs removed, phone predictions with more than 6 digits switched to ID_NUM"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "deberta-v2-xlarge", "lora", "multi-sample-dropout", "layer-drop", "name-swap-augmentation", "label-correction", "mixtral-8x7b", "llm-generated-data", "rule-postprocessing"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r14",
+      "rank": 14,
+      "team": "M & Y & K",
+      "medal": "gold",
+      "score": "0.96615",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/m-y-k-14th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A weighted average at spaCy-token level of 13-class BIO models and 8-class models without B-/I- prefixes, across deberta-v3-large, deberta-xlarge and longformer-base, with 13-class probabilities summed into 8 classes before blending. Three post-processing steps are marked high impact: averaging NAME_STUDENT probability over identical strings in a document, weighting the O probability, and assigning STREET_ADDRESS to enclosed newline tokens.",
+      "key_points": [
+        "High-impact post-processing: NAME_STUDENT averaged over (document, token string), O-probability weight from CV, newline tokens enclosed by STREET_ADDRESS",
+        "Single models dropped from public to private: 0.969 to 0.956 and 0.974 to 0.957 for deberta-v3-large, with CV at 0.966 to 0.969",
+        "8-class models carry 0.55 of the ensemble weight; the author found 8 classes better 'at least in terms of the public leaderboard'",
+        "Mix of high-recall and high-precision models through O-class weights of 0.1, 0.05 and 0.01 and a smooth focal loss",
+        "Dynamic padding and length-dependent batch sizes halved deberta-v3-large inference from about 1 hour to about 30 minutes"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "deberta-xlarge", "longformer-base", "weighted-cross-entropy", "focal-loss", "dynamic-padding", "weighted-average", "rule-postprocessing", "llm-generated-data"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r22",
+      "rank": 22,
+      "team": "ねこめたる",
+      "medal": "silver",
+      "score": "0.96479",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/22th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A 12-model deberta-v3-large ensemble where each model mixes train.json with one or two shared synthetic sets in a single training stage, on folds that change per model. Post-processing lowers the O threshold to 0.60, repairs BIO order and drops impossible patterns. The team reports a shake-down on private.",
+      "key_points": [
+        "Adding the newline token to the tokenizer: CV +0.030, LB +0.009",
+        "No tokenizer truncation: CV +0.020, LB +0.008",
+        "Removing O-only essays from train.json: CV -0.030 but LB +0.006",
+        "Different random folds per model instead of aligned folds: LB +0.008",
+        "BIO-order post-processing: LB +0.005; ensemble 1 to 3 models LB +0.005, 4 to 8 models +0.004",
+        "Models mixed with mpware data scored 0.941 to 0.953 on public against 0.964 for the pjmath plus nbroad mix",
+        "ONNX raised the number of models that fit from 10 to 12"
+      ],
+      "what_didnt_work": [
+        "Tuning thresholds per PII type",
+        "Second-stage LightGBM on DeBERTa predictions",
+        "Pseudo labeling on test.json",
+        "Generating extra non-student names for training",
+        "Correcting label order as a token classification task"
+      ],
+      "stack": ["deberta-v3-large", "onnx", "ensemble", "o-threshold", "rule-postprocessing", "llm-generated-data"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r25",
+      "rank": 25,
+      "team": "THE SHAKING AGENCY LAB",
+      "medal": "silver",
+      "score": "0.96441",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/the-shaking-agency-lab-public-9th-private-25th-sol",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Ensembles of 7 to 8 DeBERTa models at max length 896 to 1024, trained with AWP, combined by probability averaging with the O threshold at 0.0 or by a two-vote rule. The team was 9th on public and fell to 25th: its three selected submissions scored 0.978 to 0.979 on public and 0.961 to 0.964 on private, while two unselected ensembles scored 0.967 on private.",
+      "key_points": [
+        "Selected (public / private): 0.978 / 0.964, 0.978 / 0.961, 0.979 / 0.963",
+        "Not selected (public / private): two single models 0.972 / 0.967, four single models 0.979 / 0.967",
+        "Replacing double newlines with '|' in all documents improved public but not private",
+        "Vote ensemble accepts a label when at least two of 7 models predict it; averaging used an O threshold of 0.0 to favour recall",
+        "Post-processing was token-local: B,B to B,I for names, newline inside addresses, email and phone filters, titles such as Dr."
+      ],
+      "what_didnt_work": [
+        "Fine-tuning Mistral-7b on name labels lowered the LB clearly",
+        "Two-stage LLM check of names: under 0.001 on the LB",
+        "Email and phone filtering and title handling: no significant gain",
+        "Mapping non-English characters to ASCII"
+      ],
+      "stack": ["deberta-v3-large", "awp", "wandb-sweep", "voting-ensemble", "mistral-7b", "rule-postprocessing"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r29",
+      "rank": 29,
+      "team": "Yannan Chen",
+      "medal": "silver",
+      "score": "0.96395",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/yannan-chen-29th-place-notes-how-to-train-a-single",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Three deberta-v3-large models from different folds, trained on 8 labels without B-/I- prefixes at max length 3072, with the best public model (0.972) weighted highest. Post-processing was a 0.9 threshold, a whitelist of safe URLs and the newline rule for addresses. The author did not use name propagation and did not submit a DeBERTa plus Longformer ensemble that scored 0.9662 on private.",
+      "key_points": [
+        "Dropping B-/I- prefixes is called the most important trick: 13-label models never passed 0.96 on public, 8-label models scored 0.966 to 0.972",
+        "Models with CV 0.98 to 0.99 scored only 0.95 to 0.96 on public, read as overfitting",
+        "Folds assigned by hand so that the 4 folds have nearly identical label distributions, with care for essays that hold several rare labels",
+        "Max length 3072 with stride 512, O-class weight 0.2, essays without PII downsampled to 0.4",
+        "An unsubmitted DeBERTa plus Longformer ensemble reached 0.9662 on private, above the gold cutoff; the author had not trusted Longformer's CV and LB",
+        "Post-processing tricks from other solutions were not used; the author calls name propagation across a document 'very impactful'"
+      ],
+      "what_didnt_work": [
+        "Training on 13 labels",
+        "Longformer looked weak on CV and public and was left out"
+      ],
+      "stack": ["deberta-v3-large", "longformer", "long-context", "manual-folds", "o-threshold", "llm-generated-data"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r37",
+      "rank": 37,
+      "team": "Rush98",
+      "medal": "silver",
+      "score": "0.96316",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/rush98-37th-place-solution-deberta-voting-ensemble",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A voting ensemble of deberta-v3-large models, each trained on folds 0, 1 and 3 plus one external synthetic set, at max length 512 with stride 128. Each model's threshold was tuned on a single hold-out fold that the author chose because it held most class labels and correlated well with the public leaderboard.",
+      "key_points": [
+        "One model per external set: nbroad, mpware, 1,850 Mistral essays, 2k Mistral essays, each concatenated with the training folds",
+        "max_length 512 and stride 128 with overflowing tokens, chosen to avoid very long sequences",
+        "Hold-out fold (fold % 4 == 2) picked for label coverage and correlation with the public LB",
+        "Per-model threshold from the hold-out fold, then voting"
+      ],
+      "what_didnt_work": [
+        "Own LLM-generated data in the style of a public notebook; the author thinks a better prompt was needed",
+        "Longformer and LLM predictions",
+        "Weighted-average ensembling",
+        "Class weights in the loss"
+      ],
+      "stack": ["deberta-v3-large", "striding", "voting-ensemble", "o-threshold", "llm-generated-data"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/r128",
+      "rank": 128,
+      "team": "Andreas Bisi",
+      "medal": "bronze",
+      "score": "0.958",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/andreas-bisi-128th-place-solution-don-t-trust-the-",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single deberta-v3-large trained on the competition data plus nbroad's set (batch size 2, 2 epochs, LR 3e-5, max length 1024) and run at max length 1792 with stride 384. The author rose from about 700th to 128th, and reports choosing by public score and so leaving out a submission that would have reached silver.",
+      "key_points": [
+        "Selected submission: public 0.960, private 0.958",
+        "Unselected submission: public 0.950, private 0.959, about 80th place and silver by the author's count",
+        "The author judged the 0.950 submission hopeless because public notebooks showed 0.967",
+        "Stated lesson: rely on model quality and CV scores, not on the public LB"
+      ],
+      "what_didnt_work": [
+        "Selecting the final submission by public leaderboard score"
+      ],
+      "stack": ["deberta-v3-large", "single-model", "striding", "llm-generated-data"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "pii-detection-removal-from-educational-data/i1",
+      "title": "Copying a predicted student name to every occurrence of the same string in the document",
+      "category": "postprocessing",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 1, 2, 6 and 9 relabeled every occurrence of a string in an essay as NAME_STUDENT once one occurrence was predicted as a name, and rank 14 averaged the NAME_STUDENT probability over identical strings in a document and marked the step high impact. Rank 9 measured it as his most impactful step at +0.01.",
+      "field_did": "Rank 29 (silver) writes that he did not use the post-processing tricks seen in other solutions and calls name propagation 'very impactful'. The post-processing lists of ranks 22, 25 and 37 (silver) hold only token-local fixes: BIO order, capitalization checks, thresholds and voting. Rank 7 reached gold without it, so it was a large gain and not a requirement.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The model labels each mention from the text around it. A name in a header or signature is easy, while the same name in the middle of a paragraph is ambiguous, yet the ground truth labels all of them. Student names are the most common PII class and the metric weights recall five times more than precision, so recovering the missed mentions outweighs the few false positives the rule adds.",
+      "impact": "+0.01 for rank 9 (the write-up does not say on which leaderboard)",
+      "transfer": "When an entity's label belongs to the document and not to the single mention (a person to redact, an ID) and the metric rewards recall, propagate each confident entity string to all its occurrences in the document before spending more time on models.",
+      "ranks": [1, 2, 6, 9, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/9th-place-solution",
+          "quote": "Adding repeated names was the most impactful. +0.01",
+          "note": "Post-processing list"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/dott-2nd-place-solution",
+          "note": "Post-processing: all occurrences of a NAME_STUDENT substring in the document are relabeled"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/fold-zero-1st-place-solution-ensemble-of-diverse-d",
+          "quote": "This was the key towards improving our CV and LB.",
+          "note": "Said of the post-processing section, which includes propagating NAME_STUDENT to matching tokens"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/yannan-chen-29th-place-notes-how-to-train-a-single",
+          "note": "Section on tricks from other solutions that the author did not use; name propagation is called very impactful"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["name propagation", "document-level consistency", "NER post-processing", "recall", "F5", "entity linking", "NAME_STUDENT", "repeated mentions"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/i2",
+      "title": "Whole-document context of 1,500 to 6,300 tokens won on private although 128 to 512-token windows looked equal or better on CV and public",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 5's three members used different context lengths, and the private score rose with length: 0.960 at max length 128, 0.965 at 512, and 0.967 at 1536 for training with 4096 at inference, which is a gold score from that member alone. Rank 6 trained at 4600 tokens and inferred at 6300, rank 1 trained at 1600 to 2048, and rank 2 reports that going from 512 to 1024 gave the bigger boost and bagged 512, 1024 and 2048.",
+      "field_did": "The configuration without the idea is a 512-token window with stride. Rank 37 (silver) used max_length 512 and stride 128 in order to avoid long sequences, and rank 25 (silver) used 896 or 1024. Nothing on CV or public argued against short windows: rank 5's short-context member had the best CV (0.979) and the 512 member the best public score (0.975). The split is not clean, since rank 9 (gold) used 512 with stride 128 and rank 29 (silver) used 3072.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Whether a name is the student's own or a cited person often depends on text far away in the essay, such as a header or a signature, and a short window cannot see it. This mechanism is the surveyor's reading; rank 5 reports only the scores. The effect did not show on CV or the public leaderboard, so teams that tuned context length against those kept short windows.",
+      "impact": "Rank 5 members, private: 0.960 (max length 128), 0.965 (512), 0.967 (1536 train, 4096 inference); public: 0.973, 0.975, 0.972. The members also differ in data and loss weights.",
+      "transfer": "When documents are longer than a 512-token window and an entity's label depends on document-wide context, train and infer on whole documents (DeBERTa accepts several thousand tokens), and keep a long-context model in the final blend even when short windows score the same on the public leaderboard.",
+      "ranks": [1, 2, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/r-t-m-5th-place-solution",
+          "quote": "longer max_lengths performed better on the private lb.",
+          "note": "Member table with max_length, CV, public and private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/yusuke-nakayama-6th-place-solution-for-the-learnin",
+          "note": "Max token length 4600 for training and 6300 for inference"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/dott-2nd-place-solution",
+          "note": "512 to 1024 gave a bigger boost than the stride change"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/rush98-37th-place-solution-deberta-voting-ensemble",
+          "quote": "I used max_length=512 and stride=128."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["max_length", "long context", "striding", "sliding window", "context length", "deberta long sequences", "public vs private"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/i3",
+      "title": "Gold teams hedged against a noisy public leaderboard, while silver and bronze teams left better private submissions unselected or unsubmitted",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 tuned ensemble weights and the voting threshold on out-of-fold predictions and gave one of its three final picks to a more conservative post-processing variant in case the rules overfit. Rank 2 saw the same model score 0.960 to 0.974 on public across seeds, called both CV and public unstable, and therefore refused per-class thresholds, keeping one global O-scaling coefficient that he did tune on public. Rank 3 judged rare classes on external and generated essays because the training data and public held too few of them. Rank 5 voted across three members with different context lengths, a method it chose because it was best on CV and public, not as a stated hedge.",
+      "field_did": "Rank 25, 9th on public, selected three submissions at public 0.978 to 0.979 that scored 0.961 to 0.964 on private, while its unselected two-model and four-model ensembles scored 0.967 on private, above the gold cutoff of 0.96615. Rank 128 dropped a submission with public 0.950 and private 0.959 because public notebooks showed 0.967, and names trust in the public leaderboard as his mistake. Rank 29 did not submit a DeBERTa plus Longformer ensemble that scored 0.9662 on private. Rank 37 chose its hold-out fold partly because it correlated with the public leaderboard.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "PII tokens are rare and several classes have almost no samples, so a few documents decide the F5 score of any split. Public differences of 0.005 were inside seed noise, and rank 14's single models lost 0.013 to 0.017 from public to private. A selection rule based on the top public score therefore picked noise, and ideas kept for a public gain (rank 25's newline replacement) did not carry over.",
+      "impact": "Rank 25: selected 0.961 to 0.964 private against 0.967 unselected. Rank 128: selected 0.958 private against 0.959 unselected, which the author places at about 80th (silver).",
+      "transfer": "When one model's public score moves by 0.01 across seeds, treat the public leaderboard as one more noisy fold: choose final submissions by CV and by diversity (different context lengths, one conservative post-processing variant) instead of by the highest public score, and do not tune per-class thresholds on it.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/the-shaking-agency-lab-public-9th-private-25th-sol",
+          "quote": "Although there was some improvement on the LB, the results showed no improvement on the PB.",
+          "note": "Table of selected and unselected submissions with public and private scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/andreas-bisi-128th-place-solution-don-t-trust-the-",
+          "quote": "I will also not put my trust on the public LB again, rather on the quality and CV scores of the models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/dott-2nd-place-solution",
+          "quote": "both CV and public LB were wildly unstable for me",
+          "note": "Reason for not using per-class thresholds; the O coefficient itself was tuned on public"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/fold-zero-1st-place-solution-ensemble-of-diverse-d",
+          "note": "Two final submissions with full post-processing and one with conservative post-processing"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/m-y-k-14th-place-solution",
+          "note": "Model table: 0.969 public to 0.956 private, 0.974 public to 0.957 private"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["shake-up", "trust CV", "public leaderboard overfitting", "submission selection", "hedging", "seed variance", "rare classes"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/i4",
+      "title": "Using the shared LLM-generated essays as a first training stage or at reduced weight and finishing on competition data, instead of mixing everything in one pass",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 pre-trained on the mpware set and then fine-tuned on competition data plus nbroad's set, after seeing that direct mixing hurt some classes. Rank 6's best single model on CV and private ran three stages: public synthetic sets for one epoch, its own 1,722 Mistral essays for one epoch, then competition data only. One rank 5 member trained some of his models on all external sets first and continued on competition plus nbroad data. Rank 2 kept nbroad's essays in the mix at a sample weight of 0.5.",
+      "field_did": "Ranks 22 and 37 (silver) built each model by concatenating the training folds with one external set and training once. In rank 22's table the models mixed with mpware data scored 0.941 to 0.953 on public against 0.964 for the pjmath plus nbroad mix, which is the same per-dataset damage rank 3 avoided by pre-training. Rank 128 (bronze) concatenated nbroad's set. Rank 37 also reports that its own generated essays did not help.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Real positive tokens are scarce, so generated essays add needed examples of rare classes, but they differ from real essays in style and in where PII appears; the rank 4 author notes that Mixtral 'sprinkled PII everywhere in text'. Ending training on real data keeps the extra coverage and restores the decision boundary of the real distribution.",
+      "impact": "Rank 6: staged Model2 scored 0.9675 private against 0.9625 for Model1 with mpware mixed in, though the two also differ in head and losses. Rank 3 reports higher CV and LB without numbers.",
+      "transfer": "When LLM-generated data supplements scarce real positives, use it as a pre-training stage or with a sample weight below 1 and finish on real data, and check per-class scores, because one synthetic set can help rare classes and hurt others.",
+      "ranks": [2, 3, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/rai-3rd-place-solution",
+          "quote": "using it for pre-training increased both CV and LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/yusuke-nakayama-6th-place-solution-for-the-learnin",
+          "note": "Model table: Model1 and Model2 with CV, private and public scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/22th-place-solution",
+          "note": "Model table by training data with CV and public scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/rush98-37th-place-solution-deberta-voting-ensemble",
+          "quote": "My solution is essentially an ensemble of deberta-v3-large models trained on different data subsets."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["synthetic data", "LLM-generated data", "curriculum", "pre-training then fine-tuning", "sample weighting", "mpware", "nbroad", "mistral", "mixtral"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/i5",
+      "title": "Training on 8 entity classes without B-/I- prefixes and restoring the prefixes by rule",
+      "category": "target_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 and rank 6 trained only on entity classes, and rank 2 describes converting the predictions back to BIO. At least one of rank 5's three members (takai380) also dropped the tags, arguing that they are rule-based and should not be learned from data. Rank 14 gave 0.55 of its ensemble weight to 8-class models and summed B and I probabilities of its 13-class models before blending.",
+      "field_did": "The configuration without the idea is the 13-label BIO setup of the public notebooks. Ranks 22 and 25 (silver) repaired B/I order in post-processing, which shows that their models predicted BIO tags. Rank 29's own 13-label models never passed 0.96 on public before the switch to 8 labels gave 0.966 to 0.972. The idea did not decide the medal tier: rank 1 kept 13 labels in every run, and rank 29, who used it, finished in silver.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Whether a token is B or I depends on its position in the span and not on its content, so learning it splits the few positive examples of each class over two labels and adds B/I confusions that then need repair (rank 3 had to fix names labeled both B- and I-). With 8 classes each rare class keeps all its examples under one label.",
+      "impact": "Rank 29: public never above 0.96 with 13 labels, 0.966 to 0.972 with 8 labels. Rank 14: 8 classes better 'at least in terms of the public leaderboard'; on private its single deberta-v3-large models scored 0.956 with 13 classes and 0.957 to 0.958 with 8, with other settings changed too. No controlled private ablation was read.",
+      "transfer": "When a tagging scheme encodes span position (BIO, BIOES) and positive tokens are scarce, train on entity types only and rebuild the position tags from adjacency in post-processing; keep a BIO model in the blend if adjacent entities of the same type are common.",
+      "ranks": [2, 5, 6, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/yannan-chen-29th-place-notes-how-to-train-a-single",
+          "quote": "My models trained on 13 labels never exceeded 0.96 on public LB no matter how I tuned the training params.",
+          "note": "Section on the most important trick"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/r-t-m-5th-place-solution",
+          "quote": "These tags are rule-based and not data-driven; therefore, they should not be learned in a data-driven manner."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/m-y-k-14th-place-solution",
+          "quote": "8-class classification simplifies the problem for the model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/dott-2nd-place-solution",
+          "note": "Targets reduced by dropping B-/I- prefixes, converted back to BIO after prediction"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["BIO tags", "label scheme", "8 classes", "13 labels", "NER", "target simplification", "prefix removal"]
+    },
+    {
+      "id": "pii-detection-removal-from-educational-data/i6",
+      "title": "Distilling teachers trained on different synthetic datasets into one student on the same folds",
+      "category": "knowledge_distillation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 used models trained on disparate datasets as teachers and distilled them into student models on the same validation folds, with class-weighted cross-entropy (alpha 0.5) plus KL divergence on temperature-3 logits scaled by T squared. The write-up lists distillation among the DeBERTa variations behind its 10-model voting ensemble, without saying how many members are students, and the team reports about +0.005 to +0.01 on CV and LB.",
+      "field_did": "None of the 13 other solutions read, from rank 2 to rank 128, reports distillation. They sought diversity by training more deberta-v3-large models on different external-data subsets and voting or averaging them (ranks 5, 22, 37), which the 9-hour limit capped at about 10 to 14 models.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Each synthetic dataset helped some classes and hurt others, and the time limit capped how many models could run. Soft targets from several teachers pass what each dataset taught into a single model, so the ensemble gains per model instead of per extra inference hour. The second half of this reading is the surveyor's; the write-up reports the gain only.",
+      "impact": "About +0.005 to +0.01 on CV and LB for rank 1",
+      "transfer": "When several noisy external datasets each help differently and inference time caps the ensemble size, train one teacher per dataset and distill them into a student on the clean folds, instead of adding every teacher to the ensemble.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/pii-detection-removal-from-educational-data/writeups/fold-zero-1st-place-solution-ensemble-of-diverse-d",
+          "quote": "This worked great and and improved CV and LB by about 0.005-0.01.",
+          "note": "Knowledge distillation section"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["knowledge distillation", "teacher student", "soft labels", "KL divergence", "temperature", "ensemble compression", "synthetic data"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "The reader proxy returned only the comment thread of the rank 4 write-up in three attempts, so its body is recorded from a web search summary. The write-ups of ranks 12, 13 and 21 were not read. The leaderboard extract lacked rows 2, 3, 9 and 12 and stopped at rank 49, so those scores and the bronze cutoff are missing. No public notebook was fetched; the baseline comes from what the write-ups say about public notebooks and from rank 7 and rank 128, which used public models or a near-public recipe. No third-party recap was found. Most write-ups give no ablation tables, so several impacts are single numbers from one team, and the context-length and curriculum comparisons are confounded by other differences between the compared models. Quotes passed through a small extraction model and may differ in punctuation."
+  }
+}

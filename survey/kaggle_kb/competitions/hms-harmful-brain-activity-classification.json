@@ -190,13 +190,13 @@
       ],
       "summary": "Three models were trained on expert rows (vote >= 10): TinyViT on spectrograms, TinyViT on matplotlib plots of the montage waveforms, and EegNet-1D on raw waveforms. Their K-fold predictions relabeled the low-vote rows, and one mega model with the three backbones concatenated under a new head was trained on expert rows plus pseudo-labeled rows. That single model alone was in the gold zone, and an ensemble with further models moved the private rank from 15th to 8th.",
       "key_points": [
-        "Pseudo labels for rows with vote < 10: new_label = 0.1 * old_label + 0.3 * each of three model predictions, generated per fold so the CV stays leak-free; the author puts the gain at about +0.03",
+        "Pseudo labels for rows with vote < 10: new_label = 0.1 * old_label + 0.3 * each of three model predictions; the author puts the gain from pseudo labeling at about +0.03. Per-fold pseudo labels for a leak-free CV are described for a separate 3-stage model, not for the mega model",
         "Stage 1 on expert rows alone could not beat CV 0.31 with any learning rate or schedule; the 3-stage K-fold model reached clean CV 0.27 and LB 0.28",
         "One mega model as CV / public / private: 0.246 / 0.242 / 0.290, against CV 0.253 for an ordinary ensemble of the three models",
         "Single-input models as CV / public / private: plot image 0.280 / 0.256 / 0.317, spectrogram image 0.281 / 0.275 / 0.326, 1D raw waveform 0.303 / 0.305 / 0.363",
         "tiny_vit_21m_512 gave +0.02 or more over EfficientNetB0, and tiny vision transformers beat every larger size tried",
         "Plot images were added in the last week and improved CV and LB by 0.01",
-        "Post-processing on the ensemble rescales the odds of the Seizure and Other classes and renormalizes, to correct the shift from models trained on different subsets"
+        "Post-processing for some of the extra ensemble models (not the mega model) rescales the odds of the Seizure and Other classes and renormalizes, to correct the shift from training on different subsets"
       ],
       "what_didnt_work": [
         "EfficientNetB0 and a TensorFlow ConvNeXt underperformed TinyViT",
@@ -329,7 +329,7 @@
       "title": "Validation on rows with 10 or more votes tracked both leaderboards and was a condition for a medal, not what split gold from silver",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Ranks 1, 3, 4 and 8 computed CV on high-vote rows (rank 1: group 5-fold, one sample per eeg_id with 10 or more votes; rank 3: 4 folds by patient on rows with more than 9 votes; rank 4: blend CV on 5,939 samples with vote_sum >= 10; rank 8: rows with 10 or more votes). At rank 5 one member tracked CV on both all rows and high-vote rows. Rank 8 tuned learning rates and schedules on this CV, and rank 3 saw its learned blend weights improve it; rank 4 steered its linear stacker and class upsampling by the public leaderboard instead. Rank 3 also cut the 106k overlapping rows to 6,350 originals, used for its 4-fold validation and for most of its training.",
+      "winners_did": "Ranks 1, 3, 4 and 8 computed CV on high-vote rows (rank 1: group 5-fold, one sample per eeg_id with 10 or more votes; rank 3: 4 folds by patient on rows with more than 9 votes; rank 4: blend CV on 5,939 samples with vote_sum >= 10; rank 8: rows with 10 or more votes). At rank 5 one member tracked CV on both all rows and high-vote rows. Rank 8 says the right learning rate and schedule cannot be known without a clean K-fold, and rank 3 saw its learned blend weights improve it; rank 4 steered its linear stacker and class upsampling by the public leaderboard instead. Rank 3 also cut the 106k overlapping rows to 6,350 originals, used for its 4-fold validation and for most of its training.",
       "field_did": "The rank 60 author reports that public LB scores looked far below local CV until he built a high-quality validation set (his own model scores KL 0.6376 on all rows against 0.2625 on high-vote rows), and that some competitors bet their final submissions on a large shake-up that did not happen. By the end the silver-zone teams read (ranks 30, 38, 60) used the same high-vote validation, which rank 30 credits to a forum remark, so inside the medal zone the practice was shared and teams holding it still spread from rank 1 to rank 60. What teams outside the medals did for validation was not read.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Low-vote rows have a different class mix from the well-annotated rows (rank 30: seizure is about 30% of low-vote samples against a few percent of high-vote samples) and the test set behaves like the well-annotated rows, so a CV that includes low-vote rows measures another distribution and misranks every design choice.",
@@ -395,7 +395,7 @@
       "title": "Keeping all 16 to 18 bipolar montage channels as separate, ordered rows of the input instead of the region-averaged public spectrograms",
       "category": "domain_knowledge",
       "gap_type": "domain_insight",
-      "winners_did": "Rank 3 built its 2D input from 16 individual mel spectrograms in a chosen node order and calls it a big improvement over region-based combining. Rank 2 used a 3D CNN on the 16 channel spectrograms to keep the channel axis. Ranks 1 and 7 worked from 18 bipolar signals and computed their own transforms. Ranks 3 and 7 dropped the provided 10-minute spectrograms, and rank 1 lists them as not working. Rank 4 designed its 1D models around left-right symmetry.",
+      "winners_did": "Rank 3 built its 2D input from 16 individual mel spectrograms in a chosen node order and says its first major boost came from not combining the electrodes into regions. Rank 2 used a 3D CNN on the 16 channel spectrograms to keep the channel axis. Ranks 1 and 7 worked from 18 bipolar signals and computed their own transforms. Ranks 3 and 7 dropped the provided 10-minute spectrograms, and rank 1 lists them as not working. Rank 4 designed its 1D models around left-right symmetry.",
       "field_did": "The bronze repository trained on the public brain_spectrograms and brain_eeg_spectrograms datasets as they were, and rank 60's 2D branch used the four provided spectrograms and was its weakest part (KL 0.4284 on high-vote rows against 0.2625 for the full model). Rank 30 notes that he used the 16 montage differences directly and did not average them over the four chains, which suggests that averaging was the public default; he still built on EfficientNet-b0 only.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Four of the six classes differ by whether a pattern is lateralized or generalized, so the model must compare individual electrode pairs across hemispheres. Averaging a chain removes that detail, and an ordered layout puts neighboring electrodes next to each other for the convolution.",
@@ -405,7 +405,7 @@
       "evidence": [
         {
           "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/nvidia-dd-3rd-place-solution",
-          "note": "Ablation list: node ordering -0.02; the 16-node mel layout is called a big improvement over region-based combining."
+          "note": "Ablation list: node ordering -0.02; not combining the electrodes into regions is called the first major boost."
         },
         {
           "url": "https://www.kaggle.com/competitions/hms-harmful-brain-activity-classification/writeups/holiday-2nd-place-solution",
@@ -463,7 +463,7 @@
       "title": "Ensembles spanning several raw-signal views and time-frequency transforms, combined at ranks 1, 3 and 4 by a small learned linear layer",
       "category": "ensembling_stacking",
       "gap_type": "ensemble_diversity",
-      "winners_did": "Rank 1 combined raw-signal images, superlets, and two kinds of wavelet scalogram (one with the Paul wavelet) with a non-negative linear regression per class. Rank 3 blended 18 mel-spectrogram MixNets and five 1D models with a bias-free linear layer. Rank 4 replaced Nelder-Mead weights with one nn.Linear(48, 6) layer deliberately overfit on all data, with the epoch count raised for as long as the leaderboard improved. None of the three says whether the stacker inputs were out-of-fold predictions. Rank 5 stacked about 50 models with FC layers and patient-level aggregates. Ranks 2 and 7 blended raw-signal images with spectrogram models (rank 2 STFT, rank 7 STFT and multitaper) using fixed weights, and rank 8 fused three backbones under one head and then ensembled further.",
+      "winners_did": "Rank 1 combined raw-signal images, superlets, and two kinds of wavelet scalogram (one with the Paul wavelet) with a non-negative linear regression per class. Rank 3 blended 18 mel-spectrogram MixNets and five 1D models with a bias-free linear layer. Rank 4 replaced Nelder-Mead weights with one nn.Linear(48, 6) layer deliberately overfit on all data, with the epoch count raised for as long as the leaderboard improved. None of the three says whether the stacker inputs were out-of-fold predictions. Rank 5 took a weighted average of about 50 models, among them FC models that combine other models' predictions and one that adds patient-level aggregates. Ranks 2 and 7 blended raw-signal images with spectrogram models (rank 2 STFT, rank 7 STFT and multitaper) using fixed weights, and rank 8 fused three backbones under one head and then ensembled further.",
       "field_did": "Rank 16, the first silver row read, submitted six seeds of one TinyViT on one input. Rank 60 submitted the 10 folds of one model. Rank 30 used EfficientNet models on spectrogram and Q-transform images only. The bronze repository averaged EfficientNet, WaveNet and CatBoost built on the public pipeline.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "KL divergence punishes a confident wrong distribution heavily, and averaging models that see different representations pulls extreme predictions back. A per-class linear stacker can also rescale each class, which matters when the class mix of the training rows differs from the test rows.",
@@ -497,7 +497,7 @@
       "title": "Correcting the sharpness and class prior of the output for KL divergence: entmax at inference, per-class logit bias, vote-offset label smoothing",
       "category": "metric_optimization",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 replaced softmax with entmax (alpha about 1.03) at inference and smoothed labels by adding 0.02 to each vote count before normalization. Rank 3 added a per-class bias to the blended logits. Rank 4 upsampled Seizure, LRDA and GRDA after leaderboard probing suggested the test set holds more of them. Rank 8 rescaled the odds of the Seizure and Other classes on its ensemble. Rank 5 applied label smoothing of 0.1 to rows with 3 or fewer votes.",
+      "winners_did": "Rank 1 replaced softmax with entmax (alpha about 1.03) for all its single models, by implication at inference, since the write-up says training-stage experiments were too few; one member smoothed labels by adding 0.02 to each vote count before normalization. Rank 3 added a per-class bias to the blended logits. Rank 4 upsampled Seizure, LRDA and GRDA after leaderboard probing suggested the test set holds more of them. Rank 8 rescaled the odds of the Seizure and Other classes for some of the extra models in its ensemble, which were trained on a shifted target distribution; its mega model needed no post-processing. One rank 5 member applied label smoothing of 0.1 to rows with 3 or fewer votes.",
       "field_did": "None of the lower-ranked accounts read (ranks 16, 30, 38, 60 and the bronze repository) reports any output calibration or class-prior correction. The rank 60 author proposes adding a small constant to the low-quality labels as a fix he did not test, which is what rank 1 did.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "The score is a divergence between distributions, so a small systematic error in how peaked the output is or in the class prior costs on every row. Low-vote labels are close to one-hot and push models toward overconfidence, and the class mix of the training rows differs from the test rows.",
@@ -528,14 +528,14 @@
     },
     {
       "id": "hms-harmful-brain-activity-classification/i7",
-      "title": "Relabeling low-vote rows with leak-free out-of-fold predictions gave one gold team about +0.03, while two other teams measured almost nothing",
+      "title": "Relabeling low-vote rows with predictions of models trained on expert rows gave one gold team about +0.03, while two other teams measured almost nothing",
       "category": "pseudo_labeling",
       "gap_type": "better_execution",
-      "winners_did": "Rank 8 trained three models on rows with 10 or more votes, set the labels of the other rows to 0.1 of the old label plus 0.3 of each model's prediction, generated per fold so validation stayed clean, and trained on two copies of the expert rows plus one copy of the relabeled rows. One rank 5 member mixed out-of-fold pseudo labels with the original labels by vote count. Rank 3 took another route for its 1D models: separate, decaying loss weights for 3 to 8 vote and 1 to 2 vote rows.",
+      "winners_did": "Rank 8 trained three models on rows with 10 or more votes, set the labels of the other rows to 0.1 of the old label plus 0.3 of each model's prediction, and trained its mega model on two copies of the expert rows plus one copy of the relabeled rows. For a separate 3-stage model it describes pseudo-labeling each fold separately so that validation stays clean; the write-up does not say whether the mega model did the same. One rank 5 member mixed out-of-fold pseudo labels with the original labels by vote count. Rank 3 took another route for its 1D models: separate, decaying loss weights for 3 to 8 vote and 1 to 2 vote rows.",
       "field_did": "The shared recipe, used by the bronze repository, rank 60, and also ranks 1, 2 and 4, kept the original low-vote labels and trained in two stages: all rows first, then fine-tuning on high-vote rows. Pseudo labels were not exclusive to gold: ranks 16, 30 and 38 used them too, rank 16 measured about 0.001 from them, and rank 3 found they did not help either model type.",
       "contrast_basis": "ablation",
       "why_it_mattered": "Low-vote labels follow a different class mix and are nearly one-hot. Predictions from models trained on expert rows turn them into soft expert-style targets, which acts as distillation. Without per-fold separation the pseudo labels leak the validation targets and the CV then prefers settings that overfit the leak.",
-      "impact": "Rank 8: expert rows alone could not beat CV 0.31; with K-fold pseudo labels clean CV 0.27 and LB 0.28, stated as about +0.03. Rank 3: low-vote rows through weighted losses about -0.01 for 1D models. Rank 16: pseudo labels about 0.001.",
+      "impact": "Rank 8: in its 3-stage model, expert rows alone could not beat CV 0.31 and per-fold pseudo labels reached clean CV 0.27 and LB 0.28; the author says pseudo labeling gave boosts like +0.03. Rank 3: low-vote rows through weighted losses about -0.01 for 1D models. Rank 16: pseudo labels about 0.001.",
       "transfer": "When most training rows carry lower-quality labels than the test set, compare three options on a clean validation set before committing: two-stage fine-tuning, a vote-weighted loss, and out-of-fold relabeling sampled to match the trusted class distribution. Build the pseudo labels per fold.",
       "ranks": [5, 8, 16, 30, 38],
       "evidence": [

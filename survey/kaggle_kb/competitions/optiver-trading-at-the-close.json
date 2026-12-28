@@ -70,7 +70,7 @@
       ],
       "summary": "A weighted blend of CatBoost (0.5), a 4-layer GRU over the 55 time steps of a day (0.3) and a 4-layer transformer over the 200 stocks of a time step (0.2), all on the same 300 features chosen by CatBoost importance. The models were retrained every 12 days during the live period, and predictions were shifted by the index-weighted mean. Validation was a single holdout of the last 81 days.",
       "key_points": [
-        "Online learning: ensemble test MAE 5.4438 with none, 5.4157 with one retrain, 5.4030 with the full schedule; CatBoost retrained from scratch, the networks fine-tuned",
+        "Online learning: ensemble test MAE 5.4438 with none, 5.4157 with one update, 5.4030 with four completed updates; CatBoost retrained from scratch, the networks fine-tuned",
         "Neural networks added to trees: CatBoost alone 5.4165, GRU plus transformer 5.4109, all three 5.4030",
         "Post-processing subtracts the stock-weighted mean of the predictions rather than the simple mean; validation 5.8142 to 5.8117",
         "Holdout of the last 81 days after 400 training days; the author says CV tracked the leaderboard well and worked on CV",
@@ -159,7 +159,7 @@
       "summary": "LightGBM combined with an LSTM and a ConvNet that use almost no feature engineering. The LightGBM features add, for each raw feature, its deviation from the median of all stocks at the same date and time step. Online learning was used for both the networks and LightGBM, and validation was a plain time split.",
       "key_points": [
         "Deviation-from-median features per date_id and seconds_in_bucket and online learning 'reduce the error by a big margin'",
-        "Networks on raw inputs: Conv1D blocks, lagged difference layers and an embedding of seconds_in_bucket, trained on MAE",
+        "Networks with minimal feature engineering: Conv1D blocks, lagged difference layers and an embedding of seconds_in_bucket, trained on MAE",
         "Models combined to reduce the variance of the final prediction",
         "No post-processing, according to the slide deck"
       ],
@@ -191,7 +191,7 @@
         "Sample weight 1.5 on the latest 45 days, about 0.001 better local CV",
         "Retrained only twice: at the start of the private period and 30 days later",
         "Local CV on days after 390 tracked the public leaderboard; 45, 60 and 90-day splits agreed",
-        "Polars, float32 and memory reduction to fit the limits"
+        "Polars and a memory-reduction function to fit the limits; float32 is suggested in a comment as a further saving"
       ],
       "what_didnt_work": [],
       "stack": ["xgboost", "feature-selection", "sample-weighting", "online-learning", "weighted-mean-postprocessing", "polars"]
@@ -209,9 +209,9 @@
           "access": "fetched"
         }
       ],
-      "summary": "CatBoost and LightGBM on 170 features with parameters from Optuna, refitted as often as the run-time allowed, with zero-sum post-processing. Validation used days 436 to 480, sized to match the roughly 45-day public leaderboard, and replayed the API group by group.",
+      "summary": "CatBoost and LightGBM on 170 features with parameters from Optuna, refitted as much as the team 'could spare', with zero-sum post-processing. Validation used days 436 to 480, sized to match the roughly 45-day public leaderboard, and replayed the API group by group.",
       "key_points": [
-        "As much refitting during the live period as the time limit allowed",
+        "'As much refitting as we could spare' during the live period",
         "Validation window of days 436 to 480 chosen to match the public leaderboard length, with online evaluation run per time step as the API does",
         "Zero-sum post-processing: 5.4475 to 5.4458 on one feature set and 5.4457 to 5.4440 on the other",
         "A member reports in the rank 1 thread that the index-weighted version would have given 5.4405 instead of 5.4457",
@@ -361,11 +361,11 @@
       "title": "Retraining or incrementally updating the models inside the inference notebook as live targets were revealed",
       "category": "training_recipe",
       "gap_type": "engineering_under_constraints",
-      "winners_did": "All seven gold solutions read updated their models during the live period: rank 1 every 12 days (CatBoost from scratch, networks fine-tuned), ranks 5 and 6 every day, rank 7 for both networks and LightGBM, rank 9 twice, rank 14 as often as the time limit allowed, rank 15 one LightGBM every 5 days on a 60-day window. Rank 34 did it with a single LightGBM on the latest 20 days.",
+      "winners_did": "All seven gold solutions read updated their models during the live period: rank 1 every 12 days (CatBoost from scratch, networks fine-tuned), ranks 5 and 6 every day, rank 7 for both networks and LightGBM, rank 9 twice, rank 14 with 'as much refitting as we could spare', rank 15 one LightGBM every 5 days on a 60-day window. Rank 34 did it with a single LightGBM on the latest 20 days.",
       "field_did": "The rank 275 team shipped a frozen LightGBM, CatBoost and LSTM blend and calls the absence of retraining its main mistake. One unranked silver-zone team simulated LightGBM refit and continued training, found the first too aggressive and the second without effect, and shipped a static model. Another unranked write-up states 'no online training'.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The test period ran for months after the last training day, and the relation between order-book features and the next move drifts. A frozen model's error grows over the period while a retrained one keeps absorbing the newest days, which the API hands over as revealed targets. The teams that rejected the idea had tested one update mechanism; the teams that used it mostly retrained fully or on a recent window.",
-      "impact": "Rank 1 ensemble private MAE 5.4438 without online learning, 5.4157 with one retrain, 5.4030 with the full schedule. On the final leaderboard 5.4438 falls between ranks 11 and 12 (surveyor's comparison). Rank 275 went from the silver zone to bronze without it.",
+      "impact": "Rank 1 ensemble private MAE 5.4438 without online learning, 5.4157 with one update, 5.4030 with the 12-day schedule, whose last update ran over time so that four online updates completed. On the final leaderboard 5.4438 falls between ranks 11 and 12 (surveyor's comparison). Rank 275 went from the silver zone to bronze without it.",
       "transfer": "When a frozen notebook is scored on future data and past targets are revealed through the API, build retraining into the inference loop, validate its schedule on a late holdout, and add a guard that skips an update when time runs short.",
       "ranks": [1, 5, 6, 7, 9, 14, 15, 34],
       "evidence": [
@@ -400,11 +400,11 @@
       "title": "Subtracting the index-weighted mean of the predictions, as the target definition implies, instead of the public zero-sum adjustment",
       "category": "postprocessing",
       "gap_type": "domain_insight",
-      "winners_did": "Ranks 1, 5, 9 and 15 subtracted the index-weighted mean of the predictions at each time step. The target is a stock's move minus the index move, so the weighted sum of targets is zero; the index weights had been worked out in a public thread. Ranks 1 and 6 also built a zero-sum or demeaned output into their networks.",
+      "winners_did": "Ranks 1, 5, 9 and 15 subtracted the index-weighted mean of the predictions at each time step. The target is a stock's move minus the index move, so the weighted sum of targets is zero; the index weights had been worked out in a public thread. Rank 1 also demeaned its transformer's output, and rank 6 trained all but one of its networks with the sum of outputs constrained to zero.",
       "field_did": "Public notebooks used a 'zero-sum' adjustment, which rank 15 says he replaced and which rank 14 kept; rank 1 contrasts the weighted mean with the plain average. Rank 7, rank 34, rank 275 and both unranked write-ups describe no post-processing at all.",
       "contrast_basis": "winner_statement",
       "why_it_mattered": "The constraint is exact for the true targets, so projecting predictions onto it removes a common error component for free. A plain-average or plain-sum version enforces a constraint the targets do not satisfy exactly, because the index is not equally weighted, and so captures only part of the gain. The write-ups do not define the public zero-sum function; reading it as a plain-sum constraint is the surveyor's.",
-      "impact": "A rank 14 member reports 5.4457 to 5.4405 with the weighted version, against 5.4475 to 5.4458 for zero-sum; 5.4405 falls between ranks 10 and 11 on the final leaderboard (surveyor's comparison). Rank 1 validation 5.8142 to 5.8117; rank 5 early test 5.3329 to 5.3297.",
+      "impact": "A rank 14 member reports 5.4457 to 5.4405 with the weighted version; the team's zero-sum table gives 5.4475 to 5.4458 on one feature set and 5.4457 to 5.4440 on the other; 5.4405 falls between ranks 10 and 11 on the final leaderboard (surveyor's comparison). Rank 1 validation 5.8142 to 5.8117; rank 5 early test 5.3329 to 5.3297.",
       "transfer": "When the target is defined relative to a known weighted aggregate of the same items, derive the linear constraint the true targets satisfy and project predictions onto it with the true weights, not an unweighted approximation.",
       "ranks": [1, 5, 9, 15],
       "evidence": [
@@ -435,7 +435,7 @@
       "title": "Adding GRU and transformer models over the day's time steps and the stock cross-section to the tree models",
       "category": "ensembling_stacking",
       "gap_type": "ensemble_diversity",
-      "winners_did": "Rank 1 blended CatBoost with a GRU over the 55 time steps and a transformer over the 200 stocks, all on the same 300 features. Rank 6 used only networks, with stock-wise attention and a (stocks, 55) output. Rank 7 combined LightGBM with an LSTM and a ConvNet on nearly raw inputs.",
+      "winners_did": "Rank 1 blended CatBoost with a GRU over the 55 time steps and a transformer over the 200 stocks, all on the same 300 features. Rank 6 used only networks, with stock-wise attention and a (stocks, 55) output. Rank 7 combined LightGBM with an LSTM and a ConvNet that used minimal feature engineering (global stock statistics and deviation features).",
       "field_did": "Rank 34 ran one LightGBM with one seed and never built the network ensemble he planned. The unranked silver-zone team used LightGBM only and names blending with neural networks as what it missed; the other unranked write-up used CatBoost and LightGBM. Ranks 9, 14 and 15 also reached gold with trees alone, at 5.44 and above, and the rank 275 blend did include an LSTM, so networks were neither necessary for gold nor sufficient for a medal zone.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The networks were not better alone: rank 1's GRU and transformer each trailed CatBoost. They model the whole cross-section or the whole intraday sequence jointly, which row-wise trees cannot, so their errors differ and the blend gains more than another tree model would.",
@@ -469,7 +469,7 @@
       "title": "Developing on a late time-based holdout that replays the API, and ignoring a public rank of 1000+",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 1 held out the last 81 days, tuned everything including the online-learning settings there, and reports CV tracking the leaderboard. Rank 9 used days after 390, rank 6 the last 121 days with smoothing, rank 14 days 436 to 480 replayed step by step as the API does, rank 5 days 440 to 480 for decay rates, and rank 34 three (train, gap, validation) splits.",
+      "winners_did": "Rank 1 held out the last 81 days, chose the online-learning settings and the ensemble weights there, and reports CV tracking the leaderboard. Rank 9 used days after 390 (named in a commenter's question; the author replied that the choice of split mattered little), rank 6 the last 121 days with smoothing, rank 14 days 436 to 480 replayed step by step as the API does, rank 5 days 440 to 480 for decay rates, and rank 34 three (train, gap, validation) splits.",
       "field_did": "The unranked silver-zone team validated with five-fold GroupKFold over date_id, where folds train on days after the validation days, and the slide-deck author found five-fold time-based CV poorly correlated with the leaderboard. One unranked author describes participants 'overfitting' the public leaderboard, and a rank 14 member says their gold code would have sat at 1200+ on it.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The score that counted was on days after all training data, with online updates in the loop, so only a late holdout replayed in order measures it. The public leaderboard rewarded features that did not hold up: rank 14's EWM and Bollinger features improved CV and public and hurt private, and rank 15's rolling features were judged on the public score.",
@@ -512,11 +512,11 @@
       "title": "Budgeting features, memory and update time so the notebook survived every rerun of the live period",
       "category": "efficiency_engineering",
       "gap_type": "risk_management",
-      "winners_did": "Rank 1 stored one file per day, loaded data day by day, and skipped a scheduled retrain whenever inference time passed a threshold; even so the best submission completed 4 of 5 updates. Rank 9 cut to 157 features for the limits and used Polars and float32. Rank 14 refitted only as much as the time allowed.",
+      "winners_did": "Rank 1 stored one file per day, loaded data day by day, and skipped a scheduled retrain whenever inference time passed a threshold; even so the best submission completed 4 of 5 updates. Rank 9 cut to 157 features for the limits and used Polars and a memory-reduction function. Rank 14 did 'as much refitting as we could spare'.",
       "field_did": "One unranked author submitted a heavy CatBoost and LightGBM stack with many seeds and features, rose from about public 1500 to 210 over three private updates, and then lost the entry when the notebook failed on the fourth; he had not selected a lighter second submission. The unranked silver-zone team kept as many features as inference could compute.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The notebook was rerun as the live data grew, so memory and time use at the end of the period were larger than anything measured before the deadline, and a single failure removed the team from the leaderboard. Online learning adds a second cost on top of feature computation that has to be capped.",
-      "impact": "Unranked team: private rank 460, 250, 210, then a failed run and no final score. Rank 1 estimates about 5.400 instead of 5.4030 had the fifth update fitted in time.",
+      "impact": "Unranked team: private rank 460, 250, 210, then a failed run and no final score. Rank 1 estimates about 5.400 instead of 5.4030 had the run not gone over time.",
       "transfer": "When a submission is rerun on growing future data, measure time and memory at the largest expected data size, make expensive steps skippable under a time guard, and keep one lighter submission as insurance.",
       "ranks": [1, 9, 14],
       "evidence": [

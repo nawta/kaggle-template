@@ -1,0 +1,571 @@
+{
+  "schema_version": 1,
+  "slug": "elo-merchant-category-recommendation",
+  "title": "Elo Merchant Category Recommendation",
+  "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation",
+  "year": 2019,
+  "kind": "featured",
+  "domains": ["tabular", "finance"],
+  "task_types": ["regression"],
+  "traits": [
+    "relational_tables",
+    "class_imbalance",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "anonymized_features",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Root Mean Squared Error (RMSE)",
+  "n_teams": 4221,
+  "summary": "Predict a loyalty score per card_id for the Brazilian payment brand Elo from a card table, historical and new merchant transactions, and a merchant table. Most targets lie between about -10 and 10, but a small group of cards carries the single value -33.21928, and under RMSE those few cards dominate the error. The public leaderboard could be moved by 0.003 to 0.004 by overriding one card, so it ranked teams by how many outlier cards they had guessed, and the private leaderboard reshuffled them.",
+  "baseline": "Public kernels aggregated the historical and new transactions per card and trained LightGBM with K-fold CV; the rank 11 team says most public kernels built such aggregation features, and the rank 371 author started from the kernels 'simple-lightgbm-without-blending' and 'simple-lgbm-cv-bagging'. A widely read kernel, 'Combining your model with a model without outlier', added a classifier for the -33 cards and a regressor trained without them; its page lists a best score of 3.61861 without saying which leaderboard. A kernel-based blend chosen by public score finished at rank 371 (bronze zone) with 3.613 private.",
+  "what_separated_top": "Gold teams treated the -33.22 cards as a separate class and combined an outlier classifier with a regressor trained without outliers in a way that local CV could score, by probability weighting or by a ridge stack, while much of the field hard-coded -33.22 on its most suspicious cards because that raised the public score. They added transaction-level and recency features on top of the kernel aggregates, and the teams that kept a submission free of manual overrides and selected by CV held their places when the public top fell by more than a thousand ranks.",
+  "leaderboard_note": "Private RMSE: rank 1 3.57875, rank 2 3.59019, rank 10 3.59904, gold cutoff (rank 18) 3.60078, rank 49 (silver, last row read) 3.60539; a rank 371 author reports 3.613. Rank 1 leads rank 2 by 0.011, about the spread from rank 2 to rank 18. The bronze cutoff was not read. Public scores ran near 3.67 to 3.69 for the same models (rank 11: public 3.675, private 3.599). Comments in the shake-up thread say the public leaderboard leader fell 1412 places and the public second place ended at 2460; one team reports public 221 to private 2220.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 to 49 with scores and medals came back from the reader proxy; the rank 16 row was missing and no team total was shown."},
+    {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/overview", "kind": "competition_page", "access": "fetched", "note": "The proxy returned only the task description; the metric and the team count 4221 come from the queue index."},
+    {"url": "https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/81657", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'Shakeup incoming!' by raddar, posted before the deadline, with comments after the final leaderboard about how far public leaders fell."},
+    {"url": "https://www.kaggle.com/code/waitingli/combining-your-model-with-a-model-without-outlier", "kind": "kaggle_notebook", "access": "fetched", "note": "Only the section headings and the best score 3.61861 (version 7) came back; the code cells were not in the extract."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry found at offset 665000: 14 write-up links."},
+    {"url": "https://narender-reddy.medium.com/elo-merchant-category-recommendation-competition-on-kaggle-lightgbm-implementation-a-case-83b0912fa7f3", "kind": "blog", "access": "search_summary", "note": "A LightGBM case study at rank 306; the search summary says the author names treating outliers as their own distribution as the main thing left unexplored."},
+    {"url": "https://brunogomescoelho.github.io/kaggle/elo_merchant/", "kind": "blog", "access": "search_summary", "note": "A silver (top 5%) write-up; the search summary mentions time features, RFM features and a plain XGBoost, CatBoost and LightGBM blend with no gain from stacking."}
+  ],
+  "solutions": [
+    {
+      "id": "elo-merchant-category-recommendation/r1",
+      "rank": 1,
+      "team": "Look alive",
+      "medal": "gold",
+      "score": "3.57875",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/look-alive-my-simple-trick-for-this-competition", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/82036. The post is short and describes one trick, not the full pipeline."}
+      ],
+      "summary": "The write-up by 30CrMnSiA describes a single trick: train a binary classifier for the -33.21928 cards and a regressor on the non-outlier cards only, then take the probability-weighted combination of the two as the prediction. Features, models and ensembling are not described beyond a pointer to a Home Credit post for the classifier's most important features.",
+      "key_points": [
+        "Final prediction = bin_predict * (-33.21928) + (1 - bin_predict) * no_outlier, where bin_predict is the classifier's outlier probability and no_outlier the regressor trained without outliers",
+        "The combination gave a 0.015 boost in local CV over training a regressor directly on the same features",
+        "Outlier classifier AUC 0.914; regressor trained without outliers CV RMSE 1.545",
+        "The author's reasoning: a binary objective fits a label that is 1 or 0 better than a regression objective, even though the metric is RMSE; he cites Kaza's use of xentropy in Avito Demand Prediction, also an RMSE competition",
+        "The most important classifier features follow a post from Home Credit Default Risk"
+      ],
+      "what_didnt_work": [],
+      "stack": ["binary-classifier", "outlier-classifier", "regression-without-outliers", "probability-weighted-blend", "expected-value"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r5",
+      "rank": 5,
+      "team": "Evgeny Patekha",
+      "medal": "gold",
+      "score": "3.59422",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/evgeny-patekha-5-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/82314."}
+      ],
+      "summary": "A solo solution built on about 100 features selected from a few thousand, with target encoding done at the transaction level. A LightGBM outlier classifier splits train and test at probability 0.015; separate regressors are trained on the low-probability and high-probability parts and their output is blended with a regression on the full data. The design avoids any post-processing.",
+      "key_points": [
+        "Outlier classifier: LightGBM with GOSS, stratified 5-fold, early stopping on logloss; best single model 54 features, ROC AUC 0.9131; blend of 4 classifiers AUC 0.9141",
+        "Train and test are split at classifier probability 0.015; thresholds from 0.007 to 0.015 were compared on local validation",
+        "Low-probability regressor: the rare outliers left in that part get sample weight 0.4",
+        "High-probability regressor: takes the classifier predictions and the full-data regression predictions as features (stacking); the author says this model let him avoid post-processing",
+        "Target encoding in two steps: target means (raw or binary target) per feature combination, joined to transactions, then aggregated to the card with weights that decline for early month_lag; a comment on the page advises double out-of-fold means plus regularization",
+        "The train and test split looked random, so local CV was trusted over the public leaderboard; final local RMSE 3.609"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "goss", "outlier-classifier", "target-encoding", "sample-weights", "stacking", "feature-selection"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r7",
+      "rank": 7,
+      "team": "You'll Never Overfitting Alone",
+      "medal": "gold",
+      "score": "3.59779",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/you-ll-never-overfitting-alone-7th-place-solution-", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/82055. Written by senkin13; includes a section of late-submission findings."}
+      ],
+      "summary": "Thousands of features over eight combinations of the historical, new and merchant tables, selected by target permutation (null importance) into 12 feature sets of 200 to 700 features. The strongest addition was a LightGBM trained on transaction rows whose predictions are aggregated per card. The final blend stacked 12 LightGBM and 40 NN models and applied isotonic regression and a non-outlier model with a threshold; the author reports that stacking and isotonic regression cost places on private.",
+      "key_points": [
+        "Transaction-level meta-model: a LightGBM on transaction rows, predictions aggregated per card (min, sum); 'it can boost 0.005 ~ 0.006 both on cv and lb'; the top feature by importance is reborn_new_min_submodel",
+        "Best single LightGBM with 385 features: CV 3.6144, public 3.668, private 3.593; best NN (dense 1024-512-32, dropout 0.25, BatchNorm, MSE): CV 3.6407, public 3.680, private 3.605",
+        "Stacking 12 LightGBM and 40 NN models reached CV 3.603 but made public and private worse; the author thinks the single model alone might have reached 3rd place",
+        "Ratio of the max purchase_date in new transactions to that in historical transactions is described as very strong; intervals between consecutive purchases in days and amount",
+        "TF-IDF plus SVD (5 components) and word2vec (window 3) on each card's merchant_id and merchant_category_id sequences",
+        "Binary non-outlier model with its best threshold: 0.001 to 0.002 on CV, public and private",
+        "100 submissions were spent probing the public leaderboard, which identified 24 public-test outliers and 6 non-outliers"
+      ],
+      "what_didnt_work": [
+        "Stacking with LightGBM or ExtraTrees at stage 2 overfit; late submissions showed stacking works when the stage-2 model is an NN or ridge",
+        "Isotonic regression improved CV and public by 0.005 to 0.006 but overfit; the author names it as the reason for his drop on private",
+        "Using the leaderboard to find a perfect threshold for overriding outliers failed",
+        "Target scaled to 0-1 with an xentropy objective did not improve CV or LB in the final models, though the author says a very early LightGBM with it was enough for gold on private",
+        "Pseudo labeling gave no boost",
+        "XGBoost and CatBoost were not bad alone but did not improve the stack; Ridge, KNN and FFM failed as base models"
+      ],
+      "stack": ["lightgbm", "neural-network", "transaction-level-meta-model", "word2vec", "tfidf-svd", "null-importance", "stacking", "isotonic-regression", "leaderboard-probing"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r10",
+      "rank": 10,
+      "team": "[ods.ai] YuryBolkonskiy",
+      "medal": "gold",
+      "score": "3.59904",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/ods-ai-yurybolkonskiy-10th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/82093."}
+      ],
+      "summary": "A solo solution with almost 6500 features cut down by Boruta, model importances and removal of features that separate train from test. CatBoost was the best single model. 47 models trained with outliers and 35 trained without were stacked and combined through a separate outlier classifier.",
+      "key_points": [
+        "Best single model CatBoost over 5 stratified folds: CV 3.645 (std 0.012), public 3.671, with no hyperparameter tuning (15000 iterations, learning rate 0.01, depth 8, l2_leaf_reg 10)",
+        "Stack of models trained with outliers: CV 3.637 (std 0.013), public 3.669; stack of models trained without outliers: CV 1.544 (std 0.011)",
+        "Outlier classifier ROC 0.907, F1 0.1025, used to combine the two stacks; the final combination replaced 10000 values (the write-up does not explain the step further)",
+        "Feature selection: Boruta (about 8 hours to pick 500 features), importances from CatBoost, LightGBM and XGBoost, and deletion of the features most important for classifying train versus test",
+        "Features: CountVectorizer on merchant_id, subsector_id and merchant_category_id with PCA and SVD (about 0.0007 CV on a single model); ratios of monthly purchase amounts to earlier months; rolling means and exponential smoothing; time between transactions",
+        "Credits raddar's kernel 'target true meaning revealed'"
+      ],
+      "what_didnt_work": [
+        "Other models including LightGBM sometimes had a better CV score but were worse on the public leaderboard",
+        "DeepFM was weaker than CatBoost: CV 3.656 (std 0.016), public 3.682"
+      ],
+      "stack": ["catboost", "lightgbm", "xgboost", "deepfm", "boruta", "adversarial-validation", "countvectorizer", "svd", "outlier-classifier", "stacking"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r11",
+      "rank": 11,
+      "team": "Stack It All",
+      "medal": "gold",
+      "score": "3.59940",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/stack-it-all-11th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/82127."}
+      ],
+      "summary": "Two teams that merged a couple of hours before the deadline. Two feature sets of about 1000 features each were filtered and fed to about 32 models (LightGBM, CatBoost, XGBoost, H2O RF and GBM) stacked with Bayesian regression. One final submission added a post-processing step on 21 cards that four outlier classifiers agreed on; the other did not, and both scored 3.599 on private.",
+      "key_points": [
+        "Stacking about 32 models with Bayesian regression: CV 3.639 to 3.630, public 3.682 to 3.675",
+        "Post-processing: four classifiers each named their top 100 predicted outliers; the intersection left 21 final outliers (how their predictions were changed was not visible in the page text on re-check). Public 3.675 to 3.666, private 3.599 with and without it",
+        "The team selected one submission with the post-processing and one without",
+        "Features: durations divided by the square root of counts (after the Kaggle rank formula), categorical frequency features, visit-sequence embeddings of card_id, merchant_id, merchant_category_id and city_id, differences and ratios between historical and new purchase_amount aggregates, aggregations over pairs of least-correlated features",
+        "Feature filtering on missingness, collinearity, zero and low tree importance and single unique values; best models moved from CV 3.642 and public 3.688 to CV 3.639 and public 3.682",
+        "The team notes a huge gap between CV and the public leaderboard and closes with 'always trust CV'"
+      ],
+      "what_didnt_work": [
+        "Neural networks with BatchNorm and strong dropout",
+        "Autoencoders trained on non-outlier data for anomaly detection, and isolation forest",
+        "PCA and t-SNE features; FM and FFM",
+        "A ridge-based pairwise ranker for outlier detection",
+        "Weak models (tree, linear, SVM) added for diversity"
+      ],
+      "stack": ["lightgbm", "catboost", "xgboost", "h2o-rf", "h2o-gbm", "bayesian-ridge", "stacking", "sequence-embeddings", "outlier-classifier", "post-processing"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r16",
+      "rank": 16,
+      "team": "nlgn",
+      "medal": "gold",
+      "score": "Row missing from the leaderboard extract; ranks 15 and 17 scored 3.60062 and 3.60073",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/nlgn-16th-place-summary", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/82166. The team name is taken from the write-up URL."},
+        {"url": "https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/81657", "kind": "kaggle_discussion", "access": "fetched", "note": "A comment by Anthony Chiu, shown as 16th, says he adapted the public outlier-detection script so that every part was cross-validated."}
+      ],
+      "summary": "The team rebuilt the public kernel's three-model outlier scheme so that local CV scores the whole chain: the model without outliers is trained on the cards the classifier predicts as non-outliers, not on the true non-outliers. Features were filtered by train and test distribution and by a modified null importance. The final blend has 16 models including two public kernels.",
+      "key_points": [
+        "Modified stacking: outliers flagged where the classifier prediction is at or above the 0.9 quantile in train and test; the model without outliers is trained on predicted non-outliers so that CV includes the classifier's errors",
+        "Best single model: CV 3.63964, public 3.690, private 3.606; best three-model version: CV 3.63469, public 3.685, private 3.604",
+        "The author calls the modified version more stable but with less improvement than the original kernel scheme",
+        "Feature selection: drop features whose train and test distributions differ, then a modified null importance (a permutation test on feature ranking), then a sweep from 90% down to 10% of features",
+        "Final blend of 16 models: single models, three-model versions, outlier detection models and 2 public kernels"
+      ],
+      "what_didnt_work": [
+        "The original public kernel scheme, which trains the model without outliers on the true non-outliers: when the classifier is not good enough the error of that model is huge on CV and the leaderboard"
+      ],
+      "stack": ["lightgbm", "outlier-classifier", "null-importance", "train-test-distribution-filter", "blending"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r18",
+      "rank": 18,
+      "team": "是風的追求還是樹的不挽留",
+      "medal": "gold",
+      "score": "3.60078",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/18th-place-story-pocket-s-side", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/82107. Written by one member (pocket); teammates handled the stacking."}
+      ],
+      "summary": "Kernel-style aggregations extended with time features, conditional and recent-window aggregations and out-of-fold target encoding, stacked with ridge and linear regression. A ridge over a non-outlier model and a binary outlier prediction lifted the team into the gold range a week before the deadline. Both final submissions were post-processed, one heavily and one conservatively, which the author calls a mistake; he says the version without post-processing would have placed around 10th.",
+      "key_points": [
+        "A ridge that includes a non-outlier model and a binary-prediction model moved public into the 3.66x range and private into the 3.600 range",
+        "The public kernel lacked the last day of transaction, which the author calls magically good; a model predicts that day and predicted minus actual days is a feature",
+        "Conditional aggregations on authorized_flag and city_id == -1, recent windows (month_lag >= -2 or 0), hour bins and day of week, out-of-fold target encoding of merchant_id and subsector_id, pairwise arithmetic combinations",
+        "Stacking with simpler algorithms worked better: ridge and linear regression ahead of LightGBM",
+        "Both final picks were post-processed (one heavy, one conservative); the third candidate, without post-processing, would have placed around 10th",
+        "The team merge improved the best single model by about 0.002"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling improved CV and private but hurt public, so it was not used",
+        "Stacking of random-feature-subset models had better CV and private than the final submission but was not selected because of a poor public score",
+        "Isotonic regression",
+        "Time-series prediction on raw and monthly series, LDA topic features, periodic-purchase features, sequential features of unauthorized transactions",
+        "The author writes that he could trust neither the CV nor the leaderboard"
+      ],
+      "stack": ["lightgbm", "ridge", "linear-regression", "stacking", "target-encoding", "outlier-classifier", "post-processing"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r19",
+      "rank": 19,
+      "team": "hmdhmd",
+      "medal": "silver",
+      "score": "3.60099",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/hmdhmd-19th-place-memo", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/82178."}
+      ],
+      "summary": "A solo blend of LightGBM models on different feature sets with no post-processing and no stacking, one place below the gold cutoff. The most useful feature idea was aggregating one-hot-encoded merchant_id for selected merchants. A transaction-level target model found late improved private but was dropped because it hurt public.",
+      "key_points": [
+        "Final blend of LightGBM models: public 3.681, private 3.600",
+        "Best single model, 12-fold LightGBM with 300 features: CV 3.634, public 3.688, private 3.605; the best CV model had the best private score",
+        "Aggregated one-hot-encoded merchant_id for merchants selected by outlier statistics (count above 500 and outlier rate above 0.02), limited by RAM",
+        "Predicting the target for each transaction row with LightGBM and aggregating per card improved private by 0.003 and worsened public by 0.003; it was left out of the final submission",
+        "No post-processing"
+      ],
+      "what_didnt_work": [
+        "NN, RNN, XGBoost, CatBoost and FFM; adding XGBoost made scores worse (private 0.004, public 0.003)",
+        "Direct target encoding",
+        "TruncatedSVD and LDA decompositions",
+        "Boruta feature selection",
+        "Stacking with logistic regression or LightGBM"
+      ],
+      "stack": ["lightgbm", "blending", "one-hot-merchant-aggregation", "transaction-level-meta-model"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r21",
+      "rank": 21,
+      "team": "Trust Your CV",
+      "medal": "silver",
+      "score": "3.60142",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/trust-your-cv-21th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/82235. A very short post that links the code."},
+        {"url": "https://github.com/bestpredicts/ELO", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "A five-person team stacked the out-of-fold predictions of about 70 LightGBM and NN models built on arithmetic combinations of historical and new aggregates, CountVectorizer features, date features, word2vec and NN out-of-fold features. The post gives scores and a code link and little else.",
+      "key_points": [
+        "Stack of about 70 LightGBM and NN models: CV 3.627, public 3.669, private 3.601",
+        "Single models scored about 3.677 to 3.680 on public",
+        "Features: +, -, *, / between new and historical aggregates, CountVectorizer with feature selection, date features, word2vec, NN out-of-fold features"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "neural-network", "stacking", "countvectorizer", "word2vec"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r35",
+      "rank": 35,
+      "team": "Makotu_with_0.05_friends",
+      "medal": "silver",
+      "score": "3.60427",
+      "sources": [
+        {"url": "https://qiita.com/makotu1208/items/f10855aec2e67b4a44d1", "kind": "blog", "access": "fetched", "note": "Japanese recap by the team's main modeler. It gives the rank as 35th of 4,128 teams and no scores."}
+      ],
+      "summary": "Three datasets (best public score, best CV, no feature selection), each modeled with LightGBM, XGBoost and a three-layer MLP as both a regression with outliers and a binary outlier classifier, over three seeds. The 54 resulting columns were stacked with ridge and an MLP. The team prepared one submission without changes and one with -33 written onto high-probability cards, and the unchanged one did better on private.",
+      "key_points": [
+        "Two final submissions as a hedge: A without manual changes, B with -33 set on cards with high predicted outlier probability; the team reasoned B would fall if the outlier distribution differed between public and private, and A did better",
+        "The author believes many participants wrote -33 by hand after a discussion showed it raised the public score, and calls it a strong-medicine approach that did not work on private",
+        "Stacking of 54 columns (3 datasets x 2 model types x 3 learners x 3 seeds) with ridge and an MLP; ridge worked better than LightGBM at the second level",
+        "Killer feature: mean month_diff divided by the active period (last minus first transaction date); also gaps between transaction dates and the amount of the last transaction",
+        "Named as learned from the top solutions afterwards: joining the target to transaction rows and using the predictions as features, and vectorizing merchant IDs and amounts as strings",
+        "The merchant table added little and most participants did not use it"
+      ],
+      "what_didnt_work": [
+        "Adversarial validation",
+        "Seed averaging",
+        "Feeding the predicted outlier probability to LightGBM as a feature",
+        "An LSTM on monthly transaction series feeding the NN; more complex network designs",
+        "Boruta feature selection"
+      ],
+      "stack": ["lightgbm", "xgboost", "mlp", "ridge", "stacking", "outlier-classifier", "submission-hedging"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r371",
+      "rank": 371,
+      "team": "kinuit",
+      "medal": "bronze",
+      "score": "3.613 (as the author reports)",
+      "sources": [
+        {"url": "https://socinuit.hatenablog.com/entry/2019/03/05/010522", "kind": "blog", "access": "fetched", "note": "Japanese recap. The rank 371 and the private score are the author's own figures; the leaderboard extract stops at rank 49. Bronze follows from the top 10% rule."}
+      ],
+      "summary": "A solo entry built on two public kernels: kernel preprocessing and aggregates plus arithmetic combinations of new and historical features, then LightGBM, XGBoost and CatBoost whose predictions feed a second-level XGBoost. The final submissions were the two best public scores among blends of the author's and kernel submissions.",
+      "key_points": [
+        "Preprocessing from the kernel 'simple-lightgbm-without-blending' and LightGBM code from 'simple-lgbm-cv-bagging'",
+        "Final picks were the best public blend (3.689 public, 3.613 private) and the previous best public score (3.695)",
+        "An outlier flag was copied from the reference kernel; the author says he did not fully understand its effect",
+        "LightGBM alone predicted fairly well and the blended ensemble was not always better"
+      ],
+      "what_didnt_work": [
+        "Self-built features had little effect",
+        "Optuna tuning often moved results the wrong way; the author suspects tuning on the full training set without K-fold",
+        "The second-level XGBoost and the blends were not reliably better than LightGBM alone"
+      ],
+      "stack": ["lightgbm", "xgboost", "catboost", "optuna", "public-kernel-features", "stacking", "blending"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/r2220",
+      "rank": 2220,
+      "team": "amalog (ejinote), kasuminko, hirokas (team name not stated)",
+      "medal": "none",
+      "sources": [
+        {"url": "https://amalog.hateblo.jp/entry/elo-merchant-category-recommendation", "kind": "blog", "access": "fetched", "note": "Japanese recap by a team member. It gives public rank 221 and private rank 2220 and also summarizes the solutions of ranks 1, 5, 7, 11, 16 and 18."}
+      ],
+      "summary": "A three-person team that joined for the last two weeks: kernel features plus CountVectorizer and NMF on transaction categoricals, about 200 features after null importance, LightGBM and XGBoost blended 4:1. Post-processing replaced low-probability predictions with a no-outlier model and wrote -33.22 onto high-probability cards. Both final picks carried the override and the team fell from public 221 to private 2220.",
+      "key_points": [
+        "Post-processing: cards with low outlier probability take the prediction of a model trained without outliers; cards with high outlier probability are set to -33.22",
+        "The author knew the -33.22 replacement was a high-risk bet and planned one post-processed and one plain final submission, but both selected submissions were post-processed",
+        "The author states he held a silver-level score among his submissions and lost it by selecting the wrong ones",
+        "Features: public kernel features, CountVectorizer and NMF on transaction categorical columns, hand removal of meaningless sums and products, null importance down to about 200",
+        "LightGBM and XGBoost blended at 4:1"
+      ],
+      "what_didnt_work": [
+        "A learning-to-rank model for outlier detection was started on the final morning and did not finish in time",
+        "Hard replacement with -33.22 on high-probability cards, selected for both final submissions"
+      ],
+      "stack": ["lightgbm", "xgboost", "countvectorizer", "nmf", "null-importance", "outlier-classifier", "hard-override"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "elo-merchant-category-recommendation/i1",
+      "title": "Predicting the -33.22 cards as an expected value, classifier probability times -33.21928 plus the rest times a no-outlier regressor, instead of overwriting chosen cards",
+      "category": "problem_framing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 trained a binary outlier classifier (AUC 0.914) and a regressor on non-outlier cards only (CV 1.545) and predicted bin_predict * (-33.21928) + (1 - bin_predict) * no_outlier. Rank 5 split cards at classifier probability 0.015 and trained separate regressors for the low and high parts, the high one stacking the classifier and full-regression predictions, which the author says helped him avoid post-processing. Rank 18 fed a non-outlier model and a binary prediction into a ridge. Rank 16 retrained the no-outlier model on predicted non-outliers so that CV scored the whole chain.",
+      "field_did": "The field had the same two components from a public kernel but joined them with a hard decision. The rank 2220 team and the rank 35 team (in its second submission) wrote -33 onto the cards with the highest outlier probability, and the rank 35 author believes many participants did so because it raised the public score. Rank 11, a gold team, post-processed 21 cards agreed on by four classifiers and gained 0.009 on public and nothing on private. Rank 16 reports that the kernel's version, with the no-outlier model trained on true non-outliers, gives a huge error when the classifier is not good enough.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Under RMSE one wrong -33 on a normal card costs far more than a hedged prediction, and the classifiers were weak at the card level (rank 10 reports F1 0.1025 at ROC 0.907). The probability-weighted form is the RMSE-optimal use of an uncertain classifier and can be scored in CV, while a hard override pays off only on the specific cards that happen to be in the scored split.",
+      "impact": "+0.015 local CV for rank 1 over direct regression on the same features. Rank 11's post-processing of 21 agreed outliers: public 3.675 to 3.666, private 3.599 unchanged.",
+      "transfer": "When a regression target has a small cluster of extreme values and the metric is RMSE, model the cluster with a classifier and predict p * extreme_value + (1 - p) * regressor trained without the cluster, validated end to end in CV. Do not overwrite individual rows with the extreme value.",
+      "ranks": [1, 5, 16, 18],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/look-alive-my-simple-trick-for-this-competition",
+          "quote": "0.015 boost in local cv compare with same feature train directly",
+          "note": "The formula and the classifier and regressor scores are the whole post."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/evgeny-patekha-5-solution",
+          "quote": "This model helped me to avoid post processing which was main source of shakeup.",
+          "note": "Description of the high-probability model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/nlgn-16th-place-summary",
+          "quote": "I used the predicted non-outliers to train the model without outliers.",
+          "note": "Section on the modified stacking and why the original kernel scheme was unstable."
+        },
+        {
+          "url": "https://amalog.hateblo.jp/entry/elo-merchant-category-recommendation",
+          "note": "Rank 2220 team: high-probability cards set to -33.22, called a high-risk bet by the author."
+        },
+        {
+          "url": "https://qiita.com/makotu1208/items/f10855aec2e67b4a44d1",
+          "note": "Rank 35: the submission with manual -33 did worse on private than the unchanged one; the author believes many participants used manual -33."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/stack-it-all-11th-place-solution",
+          "quote": "This gave us a devilish boost on LB.",
+          "note": "Rank 11's post-processing of 21 agreed outliers: public 3.675 to 3.666, private 3.599 for both final submissions."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["outlier", "-33.22", "mixture", "hurdle model", "two-stage", "classifier plus regressor", "expected value", "rmse", "hard override", "post-processing"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/i2",
+      "title": "Keeping at least one final submission free of manual -33 overrides decided whether a team held its place",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 5 built the outlier handling into the models and says this helped him avoid post-processing. Rank 11 selected one submission with post-processing of its 21 agreed outliers and one without; both scored 3.599 on private. Rank 35 (silver) prepared one unchanged submission and one with manual -33 as an explicit hedge, and the unchanged one did better. Rank 19 (silver) used no post-processing.",
+      "field_did": "The rank 2220 team planned one post-processed and one plain submission but had two post-processed ones selected at the deadline, and fell from public 221 to private 2220 with a silver-level submission left unselected. Rank 18 had a heavily post-processed, a conservatively post-processed and a plain candidate, chose the two post-processed ones, and the author says the plain one would have placed around 10th. Commenters in the shake-up thread report the public leaderboard leader 1412 places lower and the public second place at 2460 on private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "An override is a bet on individual cards. Raddar wrote before the deadline that one override moved the public score by 0.003 to 0.004 and that the public gold positions except the first lay within three overrides of each other, so the public rank reflected guessed public cards and carried no information about the private split.",
+      "impact": "Rank 2220 team: public 221 to private 2220. Rank 18: placed 18th, against around 10th for the plain submission by the author's account. Rank 11: 3.599 private for both the post-processed and the plain submission.",
+      "transfer": "When a post-processing step rewrites a handful of rows and its gain shows mainly on the public leaderboard, give it at most one of the two final slots, and check the selected submissions on the submissions page before the deadline.",
+      "ranks": [5, 11, 19, 35],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/18th-place-story-pocket-s-side",
+          "quote": "This was actually a mistake, but still good enough for 18th place.",
+          "note": "On choosing the two post-processed submissions, one heavy and one conservative."
+        },
+        {
+          "url": "https://amalog.hateblo.jp/entry/elo-merchant-category-recommendation",
+          "note": "The author says both selected submissions were post-processed by mistake and advises checking the 'My Submissions' tab just before the deadline."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/evgeny-patekha-5-solution",
+          "quote": "This model helped me to avoid post processing which was main source of shakeup."
+        },
+        {
+          "url": "https://qiita.com/makotu1208/items/f10855aec2e67b4a44d1",
+          "note": "Two-submission hedge, with the unchanged submission scoring better on private."
+        },
+        {
+          "url": "https://www.kaggle.com/c/elo-merchant-category-recommendation/discussion/81657",
+          "note": "Raddar's opening post on overrides worth 0.003 to 0.004 each; later comments on the falls of the public first and second places."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["final submission selection", "hedge", "shake-up", "shakeup", "override", "post-processing risk", "two submissions"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/i3",
+      "title": "Selecting models by local CV held up on private; public-score feedback rejected changes that were real gains",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 5 judged the train and test split to be random and trusted local CV over the public leaderboard, including for the classifier threshold. Rank 16 restructured the outlier scheme so that CV covered every stage. Rank 11 closes with 'always trust CV' after noting a huge gap between CV and public. Rank 19 (silver) reports that its best CV model was also its best private model.",
+      "field_did": "The rank 371 author picked the final submissions by best public score among blends of his own and public-kernel submissions, and tuned hyperparameters on the full training set without K-fold. Public feedback also misled stronger teams: rank 19 dropped transaction-level features that were worth 0.003 on private because public got worse by 0.003, rank 18 dropped pseudo labeling and a random-subset stack that were better on CV and private, and rank 7 spent 100 submissions probing public-test outliers and reports that a leaderboard-tuned override threshold failed.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A few -33 cards account for a large share of squared error, so the public score depended on which of them fell in the public split. Scores for the same model differed by about 0.07 between public and private (rank 11: 3.675 and 3.599), and differences of 0.003 between submissions on public were within the effect of one card.",
+      "impact": "Rank 19: a feature group that improved private by 0.003 was left out because public worsened by 0.003. Rank 7: best single model CV 3.6144, public 3.668, private 3.593, better on private than the team's final stack.",
+      "transfer": "When a metric is dominated by a few extreme rows and the split looks random, decide on features, thresholds and final picks by K-fold CV on the full training set, and treat public movements smaller than the effect of one extreme row as noise.",
+      "ranks": [5, 11, 16, 19],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/evgeny-patekha-5-solution",
+          "quote": "it was a good strategy to trust local cross validation instead of public leaderboard"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/hmdhmd-19th-place-memo",
+          "quote": "These features improve Private 0.003 but make worse Public 0.003.",
+          "note": "Also: 'Best cv model has best private score.'"
+        },
+        {
+          "url": "https://socinuit.hatenablog.com/entry/2019/03/05/010522",
+          "note": "Rank 371: final picks were the best and second-best public scores (3.689 and 3.695); Optuna tuning without K-fold."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/18th-place-story-pocket-s-side",
+          "note": "Pseudo labeling and random-subset stacking improved CV and private but were not used because of the public score."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/you-ll-never-overfitting-alone-7th-place-solution-",
+          "note": "Leaderboard probing section and the late-submission findings."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/stack-it-all-11th-place-solution",
+          "quote": "And remember to always trust CV :D"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["trust cv", "public leaderboard overfitting", "lb probing", "cv lb gap", "shake-up", "outlier-dominated metric"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/i4",
+      "title": "Training on transaction rows with the card's target and aggregating the predictions per card, instead of aggregating raw columns only",
+      "category": "feature_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 7 trained a LightGBM on transaction rows and aggregated its predictions per card (min, sum); a sub-model feature (reborn_new_min_submodel) leads the importance list in the post. Rank 5 computed target means per feature combination, joined them to transactions and aggregated to the card with weights that decline for early month_lag, which he calls a two-step process.",
+      "field_did": "The public kernels and the rank 371 entry aggregated raw transaction columns per card and added arithmetic combinations of those aggregates. The rank 35 author lists joining the target to transaction rows as something learned from the top solutions after the competition. Rank 19 found the idea late, measured +0.003 on private, and left it out because public got worse.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Card-level min, max and mean lose which merchants, categories and months go with high or low loyalty. A row-level model learns those associations across all cards and hands the card model a supervised summary of each card's history. The sources give no further mechanism; this reading is the surveyor's.",
+      "impact": "+0.005 to 0.006 on CV and public for rank 7; +0.003 private for rank 19 in a submission that was not selected.",
+      "transfer": "When each entity has many child rows and the public features are per-entity aggregates, copy the entity's target onto the child rows, train a row-level model out-of-fold, and aggregate its predictions back as features.",
+      "ranks": [5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/you-ll-never-overfitting-alone-7th-place-solution-",
+          "quote": "it can boost 0.005 ~ 0.006 both on cv and lb",
+          "note": "Section on the transaction-based model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/evgeny-patekha-5-solution",
+          "quote": "For target means and aggregation I used weights with decline for early month_lags."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/hmdhmd-19th-place-memo",
+          "quote": "I found out later that it was effective to predict target for each transaction row."
+        },
+        {
+          "url": "https://qiita.com/makotu1208/items/f10855aec2e67b4a44d1",
+          "note": "Lessons section: the technique is listed as learned from the top solutions."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["meta feature", "row-level model", "sub-model", "nested model", "target encoding", "transaction level", "one-to-many", "oof"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/i5",
+      "title": "Recency features on the last transaction and gaps between purchases, which the public kernel aggregates lacked",
+      "category": "feature_engineering",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 18 added the last day of transaction, which the author says the public kernel lacked, and the error of a model that predicts it. Rank 7 calls the ratio of the latest purchase date in new transactions to that in historical transactions very strong and added intervals between consecutive purchases. Rank 10 used elapsed time between transactions and ratios of monthly amounts to earlier months. Rank 35 (silver) names mean month_diff divided by the active period as its killer feature.",
+      "field_did": "The common kernel feature set was min, max, mean and sum aggregates of transaction columns per card. The rank 371 author kept the kernel features, added arithmetic combinations of new and historical aggregates, and reports that his own features had little effect.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Rank 10 thanks raddar for a post on the real meaning of the target, without saying how it was used. No team read gives an ablation for the recency features, so the mechanism here is the surveyor's reading: a loyalty score and the -33 class respond to whether a card is still active, and the date of the last purchase and the spacing of purchases describe that more directly than amount aggregates.",
+      "impact": null,
+      "transfer": "When the target reflects continued activity of an account, add the time of the last event relative to the reference date, the gaps between events, and the ratio of recent to earlier activity before widening the set of amount aggregates.",
+      "ranks": [7, 10, 18, 35],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/18th-place-story-pocket-s-side",
+          "quote": "The kernel lack \"the last day of transaction\", which is magically good."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/you-ll-never-overfitting-alone-7th-place-solution-",
+          "note": "Feature list: ratio of new to historical max purchase_date described as very strong; intervals between purchases."
+        },
+        {
+          "url": "https://qiita.com/makotu1208/items/f10855aec2e67b4a44d1",
+          "note": "Killer feature: mean month_diff divided by the active period; the author says he does not know why it worked."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/ods-ai-yurybolkonskiy-10th-place-solution",
+          "note": "Rank 10: average, minimum and maximum elapsed time between transactions, and ratios of monthly purchase amounts to earlier months."
+        },
+        {
+          "url": "https://socinuit.hatenablog.com/entry/2019/03/05/010522",
+          "note": "Rank 371: kernel features plus arithmetic combinations; own features had little effect."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["recency", "rfm", "last purchase date", "time since last transaction", "inter-purchase interval", "churn", "date features"]
+    },
+    {
+      "id": "elo-merchant-category-recommendation/i6",
+      "title": "Linear second-level models (ridge, Bayesian ridge) stacked the base models safely where tree stackers overfit",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 11 stacked about 32 models with Bayesian regression (CV 3.639 to 3.630, public 3.682 to 3.675). Rank 18 found ridge and linear regression better than LightGBM as stackers. Rank 35 (silver) found ridge better than LightGBM at the second level. Rank 7 stacked with LightGBM and NN, lost on public and private, and found in late submissions that stacking works with an NN or ridge at stage 2.",
+      "field_did": "The rank 371 entry fed the predictions of LightGBM, XGBoost and CatBoost into a second-level XGBoost and found the result not reliably better than LightGBM alone. Rank 19 tried stacking with logistic regression or LightGBM, saw no gain, and kept a plain blend; so a linear stacker was not enough for every team.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Rank 7 states that LightGBM and ExtraTrees at stage 2 overfit too much. The out-of-fold predictions carry the noise of a target in which a few -33 cards dominate the loss, and a flexible stage-2 model can fit that noise; this second sentence is the surveyor's reading.",
+      "impact": "Rank 11: CV 3.639 to 3.630 and public 3.682 to 3.675 from Bayesian-regression stacking. Rank 7: a LightGBM and NN stage 2 reached CV 3.603 but scored worse on private than the best single model (3.593).",
+      "transfer": "When the target is noisy or dominated by rare extreme values, use ridge or Bayesian ridge as the stacker first, and accept a tree-based stacker only if it beats the linear one in nested CV.",
+      "ranks": [11, 18, 35],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/you-ll-never-overfitting-alone-7th-place-solution-",
+          "quote": "Stacking can work if stage-2 model is nn or ridge ,lgb and extratree overfit too much.",
+          "note": "Late-submission findings."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/stack-it-all-11th-place-solution",
+          "quote": "We stacked around 32 models using bayesian regression."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/18th-place-story-pocket-s-side",
+          "note": "Statement that stacking with simpler algorithms worked better, ridge and linear regression ahead of LightGBM."
+        },
+        {
+          "url": "https://socinuit.hatenablog.com/entry/2019/03/05/010522",
+          "note": "Rank 371: second-level XGBoost; LightGBM alone was about as good."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/elo-merchant-category-recommendation/writeups/hmdhmd-19th-place-memo",
+          "note": "Stacking with logistic regression or LightGBM is listed under what did not work."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["stacking", "ridge", "bayesian ridge", "level 2", "meta learner", "overfitting", "linear stacker"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "Ranks 2, 3, 4, 6, 8 and 9 have no write-up in the index and none was found, so the top is represented by ranks 1, 5 and 7, and the rank 1 post describes one trick, not the full pipeline. The write-ups of ranks 14, 22, 24, 27 and 31 were not read. The overview page returned no metric or team count through the proxy; n_teams 4221 is the index value, while two blogs written at the end give 4,127 and 4,128. The rank 16 row was missing from the leaderboard extract. Ranks 371 and 2220 are the authors' own figures because the extract stops at rank 49, and the bronze cutoff score was not read. The public kernel page returned headings only, so its combination rule is described from the rank 16 and rank 2220 accounts. Comment sections of the Kaggle write-ups were mostly not returned. The share of -33 cards and the public and private split sizes were not read in any source."
+  }
+}

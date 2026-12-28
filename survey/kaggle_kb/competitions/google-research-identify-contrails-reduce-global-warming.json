@@ -160,7 +160,7 @@
         "Best single model maxvit_large: validation 0.706, public 0.71629, private 0.71770; 18-model 2.5D ensemble: private 0.72233",
         "Pseudo labels for frames 2, 3, 5, 6 and 7 used for pretraining, then fine-tuning on the original labels",
         "Threshold set as a percentile of predicted pixels (validation optimum near the 0.18% positive ratio, about 0.16% on test by leaderboard probing)",
-        "5-fold CV diverged from validation scores, so the team switched to a single validation split that tracked the public leaderboard",
+        "5-fold CV was stopped when training became computationally heavy (out-of-fold and validation trends had differed a little); the team then used only the validation score, which correlated with the public leaderboard",
         "A submission with teammates' models scored 0.72305 private but was not selected; the author attributes the missed 2nd place to not finding the pixel-shift issue"
       ],
       "what_didnt_work": [
@@ -187,7 +187,7 @@
           "access": "fetched"
         }
       ],
-      "summary": "Five EfficientNetV2-L models: two single-frame U-Nets at 512 and 768 and three custom 3D U-Nets that apply one shared encoder per frame and merge frames with Conv3D at every level. The author measured the mask offset (x 0.408, y 0.453), aligned flips and rot90 to it, and averaged with 8x TTA.",
+      "summary": "Five EfficientNetV2-L models: two single-frame U-Nets at 512 and 768 and three custom 3D U-Nets that apply one shared encoder per frame and merge frames with Conv3D at every level. The author aligned flips and rot90 to a mask offset he calls a 'magic number' (x 0.408, y 0.453), and averaged with 8x TTA.",
       "key_points": [
         "Flips and rot90 hurt until the mask-image offset was corrected; without them the model overfits quickly",
         "TTA8 improves the score by 0.005 to 0.01",
@@ -346,7 +346,7 @@
       "title": "Diagnosing the 0.5-pixel label offset turned 'flips do not work here' into usable rot90/flip augmentation and 8x TTA",
       "category": "data_understanding",
       "gap_type": "data_advantage",
-      "winners_did": "Rank 1 found that masks sit 0.5 px right and below the imagery, trained on a resampled symmetric label and mapped it back with a learned 5x5 conv; rank 9 shifted the images by 0.5 px in the resize; rank 5 measured the offset (x 0.408, y 0.453) and aligned flips to it. All three then used flip/rot90 augmentation and flip or 8x TTA.",
+      "winners_did": "Rank 1 found that masks sit 0.5 px right and below the imagery, trained on a resampled symmetric label and mapped it back with a learned 5x5 conv; rank 9 shifted the images by 0.5 px in the resize; rank 5 aligned flips and rot90 to an offset it calls a 'magic number' (x 0.408, y 0.453). All three then used flip/rot90 augmentation and TTA (8x at ranks 1 and 5; rank 9 does not state its exact TTA set).",
       "field_did": "The forum consensus was that flip and rot90 augmentation hurts on this dataset, and teams accepted it as a property of the data. Rank 2 trained with no flips and no TTA, rank 3 used flips at 10% and rot90 at 40% probability and names the missed pixel shift as the reason it lost 2nd place, rank 8 used random crops only, rank 18 wrote that it did not understand the reason and pretrained on flips then fine-tuned without them, and rank 25 found the cause only after the deadline.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Contrails are one to a few pixels wide, so a half-pixel disagreement between image and mask becomes a different target after every flip. Without geometric augmentation models overfit within 10 to 20 epochs and lose test-time augmentation entirely; with the fix a solo competitor's two-architecture ensemble beat 8- and 18-model ensembles.",
@@ -427,7 +427,7 @@
       "category": "model_architecture",
       "gap_type": "better_execution",
       "winners_did": "Rank 1 tiled four frames into one 1024 image and passed only the labeled frame's feature quarter to the decoder; rank 2 mixed five frames with an LSTM at the res/16 and res/32 feature maps; rank 3 put Conv3d blocks in the middle of the U-Net skip connections; rank 5 shared one encoder across frames and fused with Conv3D at each level.",
-      "field_did": "Rank 18 tried multi-time-point input and lists it as not working; rank 9 dropped 2.5D early; rank 8 used the other frames only as pseudo-label training samples; rank 28 describes no temporal input. Rank 25 did use a temporal modulator, but only its last-layer version helped. Rank 1's own 3D ResNet and ConvLSTM attempts and rank 2's early mixing and VideoSwin attempts also failed, which shows the naive forms did not work for anyone.",
+      "field_did": "Rank 18 tried multi-time-point input and lists it as not working; rank 9 dropped 2.5D early; rank 8 used the other frames only as pseudo-label training samples; rank 28 describes no temporal input. Rank 25 did use a temporal modulator, but only its last-layer version helped. Rank 1's own 3D ResNet and ConvLSTM attempts also failed, and rank 2 judged early mixing, 3D convolutions and VideoSwin window attention ineffective because clouds move between frames.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Annotators were told a contrail must be visible in at least two frames, so the neighbouring frames carry label-relevant evidence. Clouds move 10 to 30 pixels between frames, so pixel-aligned early fusion sees unrelated content, while fusion at coarse feature scales or with attention across tiled panels tolerates the displacement.",
       "impact": "Rank 3: about +0.02 validation for Conv3d in skip connections (about +0.01 when placed after the U-Net). Rank 2: about +0.01 for multi-frame models. Rank 1: private 0.716 (single frame) to 0.722 (4-panel).",
@@ -465,10 +465,10 @@
       "category": "target_engineering",
       "gap_type": "data_advantage",
       "winners_did": "Ranks 1, 2 and 8 trained with BCE on the mean of the individual annotator masks; rank 9 trained on all individual masks; rank 5 added a 5-class annotator-agreement target at 25% weight.",
-      "field_did": "The baseline setup trained on the aggregated human_pixel_masks (the hard >50% vote), often with Dice loss, as rank 18 did. This idea was not exclusive to gold: silver teams at ranks 25 and 28 also used soft or multi-threshold labels, so it separates the medal zone from the public baseline more than gold from silver.",
+      "field_did": "The baseline setup trained on the aggregated human_pixel_masks (the hard >50% vote), often with Dice loss; rank 18 also used Dice loss but does not say which masks it trained on. This idea was not exclusive to gold: silver teams at ranks 25 and 28 also used soft or multi-threshold labels, so it separates the medal zone from the public baseline more than gold from silver.",
       "contrast_basis": "ablation",
       "why_it_mattered": "Most errors are pixels near the decision boundary where annotators disagree. The hard mask throws away how many annotators marked a pixel; the soft target gives the model a calibrated boundary and acts as label smoothing on exactly the ambiguous pixels.",
-      "impact": "Rank 25's ablation (one backbone, 4 seeds): private 0.68259 to 0.68956, CV 0.6708 to 0.6766. A rank 26 search summary recalls about +0.02 to +0.03.",
+      "impact": "Rank 25's ablation (one backbone, 4 seeds): private 0.68259 to 0.68956, CV 0.6708 to 0.6766.",
       "transfer": "When the released data includes per-annotator labels and the metric uses their majority vote, train on the mean (or on several agreement thresholds) and threshold at inference, and check for it in the data folder on day one.",
       "ranks": [1, 2, 5, 8, 9],
       "evidence": [
@@ -498,11 +498,11 @@
       "title": "Top teams judged pseudo-labeling by its effect on the fold-averaged ensemble, where most of its single-model gain disappeared",
       "category": "pseudo_labeling",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 1 saw a large single-model gain from pseudo labels but an unimpressive one after the 5-fold mean, and dropped them to spend the time on resolution and the 4-panel model. Rank 2 measured that pseudo labels improved each fold but reduced diversity so the average was unchanged, and kept them only as pretraining where the private gain held. Rank 3 also confined them to pretraining.",
+      "winners_did": "Rank 1 saw a large single-model gain from pseudo labels but an unimpressive one after the 5-fold mean, and did not use them. Rank 2 found that pseudo labels improved each fold but reduced diversity, so the average over folds was comparable to training without them; it used them to pretrain single-frame models, with a moderate CV gain and a 'quite large' private one. Rank 3 used them for pretraining and fine-tuned on the original labels, without comparing single-model and ensemble gains.",
       "field_did": "Rank 28 built its pipeline on pseudo-label training that took about 24 hours per 50-epoch run at 256 input with no TTA; rank 8 reports pseudo-label gains per single model (B7 0.671 to 0.685, OneFormer only 0.693 to 0.695); ranks 18 and 25 tried pseudo labels and saw no effect. That the lower teams evaluated per single model rather than per ensemble is the surveyor's reading; no write-up states it.",
       "contrast_basis": "inferred",
       "why_it_mattered": "Pseudo labels distill an ensemble into each member, so each member improves while the members become more alike. When the final submission is already an average over folds or seeds, the distillation gain and the ensembling gain are largely the same gain counted once.",
-      "impact": "Rank 8: EfficientNet-B7 holdout 0.671 to 0.685 but OneFormer 0.693 to 0.695. Ranks 1 and 2 give no number for the vanished ensemble-level gain.",
+      "impact": "Rank 8: EfficientNet-B7 holdout 0.671 to 0.685 but OneFormer 0.693 to 0.695. Ranks 1 and 2 give no number for the vanished ensemble-level gain. One rank 3 member reports private 0.705+ without and 0.709+ with pseudo labels.",
       "transfer": "Before paying for pseudo-label rounds, compare ensemble against ensemble (same number of folds with and without pseudo labels); if only single-model scores move, use the pseudo labels for pretraining or skip them.",
       "ranks": [1, 2, 3],
       "evidence": [
@@ -537,7 +537,7 @@
       "title": "Podium teams validated on the host's validation set and made the Dice threshold robust rather than trusting K-fold on overlapping train tiles",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 2 judged that K-fold on the train set overestimates CV because tiles overlap spatially, so it trained 5 to 6 seeds on all train data and scored on the provided validation set, and added a dice-based Lovasz term that widens the Dice maximum over thresholds. Rank 3 dropped 5-fold CV after it diverged, used one validation split that tracked the public leaderboard, and set the threshold as a percentile of predicted pixels. Rank 1 is the exception: a 10-fold split with thresholds tuned on out-of-fold data.",
+      "winners_did": "Rank 2 judged that K-fold on the train set overestimates CV possibly because tiles overlap spatially, so it trained 5 to 6 seeds on all train data and scored on the provided validation set, and added a dice-based Lovasz term that widens the Dice maximum over thresholds. Rank 3 stopped 5-fold CV when training became computationally heavy (its out-of-fold and validation trends had also differed a little), then relied on the validation score, which correlated with the public leaderboard, and set the threshold as a percentile of predicted pixels, about 0.16% on test, found by leaderboard probing. Rank 1 is the exception: it trained 5 of 10 folds and monitored loss on the out-of-fold part, with threshold and ensemble weights tuned on 'the validation set'.",
       "field_did": "Rank 2 describes standard K-fold on the train set as the default it rejected. Among lower write-ups, rank 25 calls its own train/validation setup 'very naive', could not make a geographic fold split work, and used no fold averaging. How the bulk of the field set thresholds is not documented in the write-ups read.",
       "contrast_basis": "winner_statement",
       "why_it_mattered": "The metric is one global Dice over all pixels with about 0.18% positives, so a small threshold shift moves the score as much as a model change. A loss or rule that flattens the score around the chosen threshold protects the private score, and a validation set without spatial overlap gives a threshold estimate that transfers.",

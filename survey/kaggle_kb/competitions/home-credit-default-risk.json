@@ -18,7 +18,7 @@
   "summary": "Predict whether a loan applicant will have payment difficulties from one application table plus six history tables (bureau, bureau_balance, previous_application, installments_payments, POS_CASH_balance, credit_card_balance) that hang off the applicant in one-to-many relations. The hard part was turning the history tables into applicant-level features. Train and test could be told apart with over 0.98 AUC, which a rank 2 member attributes to a time split, and the public leaderboard ran above CV for most teams.",
   "baseline": "Public kernels joined min, max and mean aggregates of the history tables to the application table and trained LightGBM; rank 1 describes this public-kernel base set as about 700 features, and a commenter on the rank 7 write-up calls Aguiar's early LightGBM kernel the benchmark for many. The neptune/minerva open solution reached 0.806 public and 0.79804 private with stacking, which lies between the rank 49 score (0.79985, silver) and the rank 561 score (0.79506, bronze zone).",
   "what_separated_top": "Gold teams went beyond whole-history aggregates: they rebuilt the interest rate and loan term that the host had removed from the current application, trained row-level sub-models on the history tables, and aggregated over recent time windows and last-k records. They selected compact feature sets against CV and trusted CV when the public leaderboard disagreed. Stack depth was not the margin: rank 1 states that a simple average of its three best base models would have won.",
-  "leaderboard_note": "Private AUC: rank 1 0.80570, rank 3 0.80511, gold cutoff (rank 24) 0.80110, rank 49 (silver, last row read) 0.79985. The rank 2 row was missing from the leaderboard extract; a search summary gives 0.80561. The bronze cutoff was not read; a rank 561 entry reports 0.79506. Public scores ran above private for every team that reports both: rank 3 0.80969 to 0.80511, rank 7 0.80871 to 0.80396, rank 5's best single model 0.8150 to 0.80550, the open solution 0.806 to 0.79804.",
+  "leaderboard_note": "Private AUC: rank 1 0.80570, rank 3 0.80511, gold cutoff (rank 24) 0.80110, rank 49 (silver, last row read) 0.79985. The rank 2 row was missing from the leaderboard extract; a search summary gives 0.80561. The bronze cutoff was not read; a rank 561 entry reports 0.79506. Public scores ran above private for most teams that report both: rank 3 0.80969 to 0.80511, rank 7 0.80871 to 0.80396, the open solution 0.806 to 0.79804; rank 32 is an exception (0.80014 to 0.80043). Rank 5 reports a best public score of 0.8150 and a best private score of 0.80550, from different models.",
   "sources": [
     {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 and 3 to 49 came back from the reader proxy; rank 2 was missing."},
     {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/overview", "kind": "index", "access": "fetched", "note": "Competition overview page: metric, dates, 7,176 teams. The queue index and one GitHub README give 7,198."},
@@ -96,7 +96,7 @@
       "summary": "A two-person merge. Evgeny built a compact main model of 124 features that includes predictions of per-table sub-models trained on non-aggregated history rows; alijs ran about 50 models on statistical aggregates and kept the 7 least correlated. The final is a simple average of four second-level stackers, selected by CV.",
       "key_points": [
         "Sub-models on bureau and previous-application rows use the current application's target on each history row, and their predictions are averaged per applicant; these worked better in the main model than an aggregated version with a better individual score",
-        "Over 1000 features created, about 250 kept, by adding or removing one feature at a time against local CV",
+        "Over 1000 features created, about 250 used across all models; the main model's 124 were selected one by one against local CV",
         "Models that predict the EXT_SOURCE features; the predictions and their differences from the originals are features",
         "Four stackers on about 15 first-level predictions plus selected raw features: LightGBM CV 0.808419, Random Forest 0.807978, Extra Trees 0.807539, Linear Regression 0.807291",
         "Final: CV 0.80855, public 0.80969, private 0.80511. Of the two final submissions, the highest-CV one had the highest private score",
@@ -124,14 +124,14 @@
         "Nested LightGBM models per history table (AUC 0.54 to 0.63 each), aggregated per applicant by min, max, mean and median: +0.002 CV, +0.004 LB",
         "Interest rate (RMSE 0.02) and duration (RMSE 0.50) models trained on previous applications and applied to the current one: +0.002 CV, +0.004 LB",
         "A 'user image' network (1-D convolution over consecutive months, bidirectional LSTM) on 96 months of history reached 0.72 AUC without application features: +0.001 CV, +0.001 LB",
-        "Best single model: CV 0.8064, public 0.8150, private 0.80550, which would have ranked 3rd; the submitted blend scored 0.80449",
+        "Best single model on private: 0.80550, which would have ranked 3rd; it had neither the team's best CV (0.8064) nor its best public score (0.8150). The submitted blend scored 0.80449",
         "Null-importance feature selection from a public kernel"
       ],
       "what_didnt_work": [
         "Stacking gave no improvement and was much worse than the best single model",
         "A credit card balance change raised CV from 0.805 to 0.811 and was judged an overfit caused by different loan-type ratios in train and test",
         "A nested model on bureau balance lowered CV",
-        "The best CV model was not the best LB model, and choosing the final submission was hard"
+        "The model with the best private score had neither the best CV nor the best LB, so choosing it was not possible"
       ],
       "stack": ["lightgbm", "nested-models", "null-importance", "conv1d", "bilstm", "interest-rate-feature", "logit", "probit", "weighted-average"]
     },
@@ -280,7 +280,7 @@
       "title": "Rebuilding the interest rate of the current loan by predicting its hidden term from previous applications",
       "category": "feature_engineering",
       "gap_type": "domain_insight",
-      "winners_did": "Ranks 1, 2, 5 and 10 computed the interest rate of previous applications from credit, annuity and CNT_PAYMENT, trained a model on previous applications to predict the term (or the rate) that is absent from the current application, and used the implied rate as a feature. Rank 2 also normalized it against a time-varying market rate. Rank 48 reached the silver zone by adding this one feature to public-kernel features.",
+      "winners_did": "Ranks 2, 5 and 10 trained a model on previous applications to predict the term (ranks 2, 5 and 10) or the interest rate itself (rank 5) that is absent from the current application, and used the implied or predicted rate as a feature. Rank 10 derives the rate from credit, annuity and CNT_PAYMENT, and rank 2 also normalized it against a time-varying market rate. Rank 1 says a yearly interest rate became one of its highest-scoring features but does not describe how it filled in the missing term. Rank 48 predicted the term, computed the real interest rate, stacked once with this and a couple of derivative features, and rank averaged.",
       "field_did": "The public-kernel feature sets were aggregates of the history tables plus simple ratios on the application such as credit to annuity. The rank 48 author presents the feature as what lifts public kernels into the top 50, and the rank 561 and rank 32 write-ups list hand-made and aggregation features without it.",
       "contrast_basis": "public_baseline",
       "why_it_mattered": "The lender prices risk into the interest rate, so the rate works as a meta-feature from the host's own scoring model, which may have used data that was not released. The host removed the loan term from the current application, and the term is binned, so it can be predicted almost exactly and the rate recovered.",
@@ -355,8 +355,8 @@
       "title": "Aggregating history over recent windows and last-k records, with the window chosen per feature, instead of over the whole history",
       "category": "feature_engineering",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 aggregated over the last 3 and 5 and first 2 and 4 previous applications and the last 60, 90, 180 and 365 days of installments. Rank 10 tested windows of 3 to 66 months and latest-k records per feature. Rank 13 built about 60 monthly series with 96 lags and summarized each with trend and moving-average statistics. Ranks 2 and 5 fed the time-ordered rows to CNN, RNN or LSTM models.",
-      "field_did": "The public-kernel base set aggregated each history table once over all of its rows. Rank 10 notes that most competitors used installment delay as a base feature, and that its 365-day version added much more value than the full-history version.",
+      "winners_did": "Rank 1 aggregated over the last 3 and 5 and first 2 and 4 previous applications and the last 60, 90, 180 and 365 days of installments. Rank 10 tested windows of 3 to 66 months and the latest or earliest 10% to 40% of records. Rank 13 built about 60 monthly series with 96 lags and derived features such as moving averages on different lags from them. Ranks 2 and 5 fed the time-ordered rows to CNN, RNN or LSTM models.",
+      "field_did": "The public-kernel base set aggregated each history table once over all of its rows. Rank 10 guesses that most competitors used installment delay as a feature, and reports that its 365-day version added much more value than the full-history version.",
       "contrast_basis": "public_baseline",
       "why_it_mattered": "Recent repayment behavior predicts default better than behavior from years ago for some features and worse for others (rank 10: late payment best on 365 days, credit utilization on 2 months, debt ratio on all data), so one whole-history aggregate blurs the signal.",
       "impact": null,
@@ -374,6 +374,14 @@
         {
           "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/home-aloan-1st-place-solution",
           "note": "Per-member feature lists with last-k and day-window aggregates"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/ikiri-ds-2nd-place-solution-team-ikiri-ds",
+          "note": "CNN and RNN models on history tables sorted by days"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut",
+          "note": "1-D convolution over consecutive months and a bidirectional LSTM on 96 months of history"
         }
       ],
       "evidence_level": "primary",
@@ -382,14 +390,14 @@
     },
     {
       "id": "home-credit-default-risk/i4",
-      "title": "Thousands of generated features were cut to a few hundred by CV-driven selection before modeling",
+      "title": "Bulk-generated features were cut to between about 240 and 3,000 by an explicit selection step before modeling",
       "category": "feature_engineering",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 cut over 1600 features to about 240 by forward selection with Ridge. Rank 3 created over 1000 features and kept about 250 by adding or removing one at a time against CV, with 124 in the main model. Rank 5 cut about 8,000 to about 3,000 with null importance, and rank 10 used the same public null-importance script.",
-      "field_did": "Rank 32 trained on all 1003 hand-crafted features and describes no selection, and rank 7 names no explicit selection method. Selection was not a requirement for gold: rank 13 kept over 10,000 features. The numbers under impact compare two selection methods, not selection against none.",
+      "winners_did": "Rank 1 cut over 1600 features to about 240 by forward selection with Ridge. Rank 3 used about 250 of more than 1000 created features across all its models, and the 124 features of its main model were selected one by one against local CV. Rank 5 cut about 8,000 to about 3,000 with a mechanism based on Olivier's work, and rank 10 used Olivier's script. Neither page names the method; this record reads it as his public null-importance kernel.",
+      "field_did": "Rank 32 trained on all 1003 hand-crafted features and describes no selection, and rank 7 names no explicit selection method. Selection was not a requirement for gold: rank 13 generated over 10,000 features and describes no selection step. The numbers under impact compare two selection methods, not selection against none.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "Mass-produced aggregates contain many noise features that boosted trees still split on. With train and test drawn from different distributions, features that fit noise in train lower the private score, and a compact set also makes each new feature's effect on CV measurable.",
-      "impact": "Rank 10: CV 0.80368 to 0.80500 and private 0.80048 to 0.80207 when switching from gain importance to the null-importance script. Rank 1: 287 selected features gave CV about 0.7985 and LB 0.802 to 0.803.",
+      "impact": "Rank 10: CV 0.80368 to 0.80500 and private 0.80048 to 0.80207 when switching from gain importance to Olivier's script. Rank 1: 287 selected features gave CV about 0.7985 and LB 0.802 to 0.803.",
       "transfer": "When features are generated in bulk from relational tables, run null-importance or forward selection against CV before tuning models, and re-run it when a batch of new features arrives.",
       "ranks": [1, 3, 5, 10],
       "evidence": [
@@ -408,6 +416,10 @@
         {
           "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/arnowaczynski-story-behind-the-32nd-place-top-1-wi",
           "note": "1003 features, no selection step described"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut",
+          "quote": "out of which we selected around 3.000 using mechanism based on Olivier's work"
         }
       ],
       "evidence_level": "primary",
@@ -420,10 +432,10 @@
       "category": "validation_strategy",
       "gap_type": "robust_validation",
       "winners_did": "Rank 3 submitted its highest-LB and its highest-CV blends, and the highest-CV one had the highest private score. Rank 7 states it ignored the public leaderboard. Rank 2 chose blends that scored well on both CV and the public leaderboard and fitted blend weights on train samples weighted toward test-like rows. Rank 1 used a 5-fold stratified split and reports that CV and LB became more correlated as base predictions were added.",
-      "field_did": "Rank 5, which a search summary of its blog says led the public leaderboard, reports that its best CV model was not its best LB model and that choosing was hard; its best single model (0.80550 private) outscored its submission (0.80449). Rank 10 kept raising CV with OOF-weighted blends while its LB fell. The open solution dropped from 0.806 public to 0.79804 private. How the wider field chose submissions is not documented in the sources read.",
+      "field_did": "Rank 5, which a search summary of its blog says led the public leaderboard, reports that the single model with its best private score (0.80550) had neither its best CV (0.8064) nor its best public score (0.8150), so it could not have picked it; the submitted blend scored 0.80449. Late in the competition, rank 10 kept raising CV with OOF-weighted blends while its LB fell. The open solution dropped from 0.806 public to 0.79804 private. How the wider field chose submissions is not documented in the sources read.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Train and test differ (adversarial AUC above 0.98, with a rank 2 member reading it as a time split), so the public score carried an offset over CV and public differences of 0.001 did not hold on private. The gold zone spans 0.0046 AUC, so one selection error moved a team several places.",
-      "impact": "Rank 5: best single model 0.80550 private (would be rank 3) against 0.80449 submitted. Rank 3: CV 0.80855, public 0.80969, private 0.80511 for the CV-selected blend.",
+      "impact": "Rank 5: best single model 0.80550 private (would be rank 3) against 0.80449 submitted (leaderboard score, not given in the write-up). Rank 3: CV 0.80855, public 0.80969, private 0.80511 for the CV-selected blend.",
       "transfer": "When adversarial validation separates train from test and the public score runs above CV, pick one final submission by CV and one by leaderboard, distrust late blends whose CV rises while the leaderboard falls, and check stacking for a CV gain that the leaderboard does not confirm.",
       "ranks": [1, 2, 3, 7],
       "evidence": [
@@ -441,7 +453,7 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut",
-          "note": "Best single model CV 0.8064, public 0.8150, private 0.80550; best CV model was not the best LB model"
+          "note": "Best single model private 0.80550; it had neither the best CV (0.8064) nor the best public score (0.8150) among the team's models"
         },
         {
           "url": "https://www.kaggle.com/c/home-credit-default-risk/discussion/64784",
@@ -465,11 +477,11 @@
       "title": "Blend diversity came from feature sets built independently by team members, and stack depth added little on top",
       "category": "ensembling_stacking",
       "gap_type": "ensemble_diversity",
-      "winners_did": "Rank 1 pooled more than 90 base predictions from six members who each engineered their own features, and reports afterwards that its three best base models averaged would have been enough for first place. Rank 2 assigned members to separate feature sets and model families. Rank 3 swapped top features after merging and both models improved. Rank 10's members kept their features separate, each above 0.80 CV alone.",
+      "winners_did": "Rank 1, a team of six, pooled more than 90 base predictions, with features contributed by several members, and reports afterwards that its three best base models averaged would have been enough for first place. Rank 2 divided roles: one member did feature engineering, others built the NN and the CNN and RNN models, and one modeled his own feature set to generate diversity; some features were shared and others were not. Rank 3 swapped top features after merging and both models improved. Rank 10's members kept their features separate, each above 0.80 CV alone.",
       "field_did": "Rank 32, solo, varied only hyperparameters and seeds of LightGBM on one feature set: 30 runs averaged scored 0.80028 private and a Ridge blend of 60 runs 0.80043. Rank 7 found that LightGBM variants on different data representations would not reach gold. Deeper stacking did not rescue weaker features: it overfit for rank 2, was worse than the best single model for rank 5, and raised CV without raising the public score for rank 13.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The signal was in how the history tables were turned into features, and different people found different transformations. Models that share one feature set are highly correlated, so blending them reduces variance only, while models on independently built features add information.",
-      "impact": "Rank 32: Ridge on 60 same-feature runs gained 0.00015 private over the average of 30 (0.80028 to 0.80043). Rank 1: single LightGBM CV 0.8039, final stack CV 0.80665.",
+      "impact": "Rank 32: Ridge on 60 same-feature runs gained 0.00015 private over the average of 30 (0.80028 to 0.80043). Rank 1: best single LightGBM CV 0.8039, level-3 ExtraTrees stack CV 0.80665 (the write-up gives no CV for the final blend).",
       "transfer": "When a tabular competition is decided by feature engineering, have team members build features separately before merging, measure blend gain by correlation between members' models, and stop adding seeds or stack levels once the leaderboard no longer confirms the CV gain.",
       "ranks": [1, 2, 3, 10],
       "evidence": [
@@ -497,6 +509,10 @@
         {
           "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/a-assklou-aguiar-7th-solution-not-great-things-but",
           "quote": "We found that using LGBM models with the different data representation is not going to work for a Gold Medal"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/alijs-evgeny-3rd-place-solution",
+          "quote": "I took some top features from alijs models and he took some mine"
         }
       ],
       "evidence_level": "primary",
@@ -509,10 +525,10 @@
       "category": "model_architecture",
       "gap_type": "ensemble_diversity",
       "winners_did": "Rank 1 trained a DAE with swap noise 0.2 on rankGauss-normalized features and a 1000-1000 ReLU network on its activations. Rank 2 combined per-table dense layers with a DAE and added CNN and RNN models on time-ordered history rows. Rank 1 reports that the NNs helped stabilize the relation between CV and the leaderboard in its stack.",
-      "field_did": "Rank 32 used LightGBM only. Rank 7 added two NNs from a public kernel in the last four days, at CV 0.792 to 0.793, and says it is not proud of them. Rank 13's vanilla NNs, CNNs and LSTMs did not exceed 0.794 to 0.795 on the public leaderboard.",
+      "field_did": "Rank 32 used LightGBM only. Rank 7 added two NNs in the last four days, crediting a public kernel NN, the first at CV 0.792 to 0.793, and says it is not proud of them. Rank 13's vanilla NNs, CNNs and LSTMs did not exceed 0.794 to 0.795 on the public leaderboard.",
       "contrast_basis": "lower_rank_writeup",
-      "why_it_mattered": "A plain NN on these features stayed below 0.785 CV for rank 1. The DAE representation added about 0.005 AUC, which made the NN strong enough to add a model family with different errors to a blend that was otherwise all gradient boosting.",
-      "impact": "Rank 1: DAE about +0.005 AUC over a plain NN; best NN CV 0.794961 and private 0.79433 against the best single LightGBM at CV 0.8039. Rank 2: NN with DAE private 0.796.",
+      "why_it_mattered": "Rank 1's NN author could not reach 0.785 CV with an NN at the beginning. He puts the DAE's gain over a plain NN at 'maybe +0.005', which made the NN strong enough to add a model family with different errors to a blend that was otherwise all gradient boosting.",
+      "impact": "Rank 1: DAE 'maybe +0.005' AUC over a plain NN (the author's estimate); best NN CV 0.794961 and private 0.79433 against the best single LightGBM at CV 0.8039. Rank 2: NN with DAE private 0.796.",
       "transfer": "When a tabular blend is all gradient boosting and a plain NN lags far behind, try rankGauss normalization and a swap-noise DAE before the supervised network, and budget weeks for it, since rank 7 could not make NNs work in four days.",
       "ranks": [1, 2],
       "evidence": [

@@ -22,7 +22,7 @@
   "n_teams": 4373,
   "summary": "Predict 206 binary mechanism-of-action labels for a drug sample from about 872 anonymized gene-expression and cell-viability features, scored by log loss averaged over the label columns. Positives are rare, the same drug appears in many training rows, part of the test set comes from drugs seen in training, and drug ids were released only midway through the competition. The whole top 49 fits inside 0.0001 log loss, so tiny modelling differences and submission choices decided the medals.",
   "baseline": "Public notebooks offered three model families on QuantileTransformer or RankGauss, PCA and variance-threshold features with label smoothing and MultilabelStratifiedKFold: an MLP (one notebook cited by rank 40 reports CV 0.0145 and LB 0.01839), a TabNet kernel, and a two-headed ResNet that transfers from the non-scored targets. A tuned weighted average of exactly these three families finished rank 40 (silver) at private 0.01609 to 0.01611, and rank 27 (silver) averaged 26 models from the same families for private 0.01608.",
-  "what_separated_top": "The gold teams added a model that looked at the features in a structurally different way from the public MLP, TabNet and ResNet trio: convolutions over learned or t-SNE feature layouts (ranks 1, 2), a 2D-CNN stacker over model predictions (rank 4), a multiclass reframing of the 328 label combinations (rank 8), or per-target early stopping (rank 7). The field averaged more seeds and feature sets of the same three families, which left its blend members highly correlated. Validation choices did not separate the top cleanly: ranks 2, 4 and 5 moved to drug-grouped folds, while ranks 1 and 7 won gold mostly on row-stratified folds.",
+  "what_separated_top": "The gold teams added a model that looked at the features in a structurally different way from the public MLP, TabNet and ResNet trio: convolutions over learned or t-SNE feature layouts (ranks 1, 2), a 2D-CNN stacker over model predictions (rank 4), a multiclass reframing of the 328 label combinations (rank 8), or per-target early stopping (rank 7). The field averaged more seeds and feature sets of the same three families, which left its blend members highly correlated. Validation choices did not separate the top cleanly: ranks 2, 4 and 5 validated on drug-grouped folds, while ranks 1 and 7 won gold mostly on row-stratified folds.",
   "leaderboard_note": "Private log loss: rank 1 0.01599, rank 2 0.01599 (from the write-up; the row was missing from the leaderboard extract), rank 3 0.01600, gold cutoff (rank 18) 0.01606, rank 49 (silver, last row read) 0.01609. The bronze cutoff was not read. Reported public to private moves: rank 2 from public 4th, rank 5 from 14th, rank 14 from 24th, rank 23 from 95th, rank 48 from 234th. A commenter in the rank 1 thread reports two submissions with CV 0.01574 and 0.01576 that scored 0.01833 and 0.01854 on the public leaderboard.",
   "sources": [
     {"url": "https://www.kaggle.com/competitions/lish-moa/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "45 rows through rank 49 came back from the reader proxy; ranks 2, 7, 23 and 35 were missing. Gold for ranks 1 to 18, silver from rank 19."},
@@ -150,13 +150,13 @@
       "sources": [
         {"url": "https://www.kaggle.com/competitions/lish-moa/writeups/yuyaanna-5th-place-solution-updated", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/lish-moa/discussion/200533."}
       ],
-      "summary": "A shallow ResNet-like NN and TabNet trained under two validation schemes, row-stratified folds and drug-grouped folds, and blended per test row by how similar the row is to training drugs. The similarity comes from a metric-learning embedding. One author had rebuilt drug ids by clustering before the host released them. The team rose from public 14th to private 5th.",
+      "summary": "A shallow ResNet-like NN and TabNet trained under two validation schemes, row-stratified folds and drug-grouped folds, and blended by a metric-learning similarity that tells seen from unseen drugs. One author had rebuilt drug ids by clustering before the host released them. The team rose from public 14th to private 5th.",
       "key_points": [
         "Seen and unseen drugs are told apart by metric learning (L2 softmax, then cosine similarity); row-stratified models, confident on seen drugs, and group-fold models, more robust on unseen drugs, are blended by that similarity",
         "Drug ids were reconstructed by clustering and manual adjustment before the official train_drug.csv existed",
         "Same model, reconstructed drug id with the author's CV: CV 0.017173, private 0.01613, public 0.01826; official drug id with Chris Deotte's CV: CV 0.016907, private 0.01612, public 0.01825",
         "CV to LB correlation of r squared above 0.9, which the author calls not perfect",
-        "The author says many participants may have overfitted the public LB before drug ids were released, and that relying on public LB feedback would not be healthy",
+        "The author says many participants may have overfitted the public LB before drug ids were released, and that once someone has a good public LB score it is hard for them to suspect overfitting",
         "The whole pipeline runs in about 40 minutes without a GPU"
       ],
       "what_didnt_work": [],
@@ -358,7 +358,7 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/lish-moa/writeups/mohamad-merchant-27th-place-trusting-cv-always-wor",
-          "note": "Rank 27 model list: all models are multilabel."
+          "note": "Rank 27 model list: NNs, two-headed networks and TabNet; no change of target formulation is mentioned."
         }
       ],
       "evidence_level": "primary",
@@ -447,11 +447,11 @@
       "title": "Drug-grouped folds that mimic unseen test drugs helped ranks 2, 4 and 5, but ranks 1 and 7 won gold on row-stratified folds, so the CV scheme alone did not decide the medals",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "After the host released drug ids, ranks 2, 4 and 5 validated on Chris Deotte's drug and multilabel stratification. Rank 2 rose from public 4th to private 2nd and rank 5 from public 14th to private 5th. Rank 5 kept both schemes and blended row-stratified models with group-fold models per test row, by similarity to training drugs. Rank 3 stayed sceptical of CV because the same experimental groups repeat, regularized harder, and selected on CV. Against this, rank 1 trained six of its seven models on the old split and rank 7 found the drug split worse on the LB.",
+      "winners_did": "Ranks 2 and 4 validated with Chris Deotte's drug stratification code. Rank 5 validated from the start on its own drug-grouped folds, built on drug ids it had reconstructed by clustering, and switched to Chris Deotte's split at the end of the competition. Rank 2 rose from public 4th to private 2nd and rank 5 from public 14th to private 5th. Rank 5 kept both schemes and blended row-stratified models with group-fold models by a metric-learning similarity that tells seen from unseen drugs. Rank 3 stayed sceptical of CV because the same experimental groups repeat, regularized harder, and selected on CV. Against this, rank 1 trained six of its seven models on the old split and rank 7 found the drug split a bit worse on the LB.",
       "field_did": "Rank 40 (silver) tried the drug-grouped split, judged that it did not generalize better, stayed on MultilabelStratifiedKFold and kept only changes that improved both CV and the public LB. Rank 27 (silver) used 10-fold MultilabelStratifiedKFold. Rank 5 says many participants may already have overfitted the public LB before drug ids were released.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "A drug appears in many training rows, so row-stratified folds put the same drug on both sides and reward memorizing it, while part of the test set is new drugs. The evidence is mixed, though: two gold teams did without the grouped split, rank 1's winning blend had weights set from the public LB, and rank 3's unselected best-LB submission (0.01598 private) beat its CV-selected ones. Public LB feedback was not misleading here to the degree the grouped-CV adopters feared.",
-      "impact": "Rank 5, same model: own CV 0.017173 and private 0.01613, Chris Deotte's CV 0.016907 and private 0.01612. Rank 2: public 4th to private 2nd. Rank 3: selected best-CV submissions at 0.01600 against an unselected best-LB submission at 0.01598.",
+      "impact": "Rank 5, same model: own CV 0.017173 and private 0.01613, Chris Deotte's CV 0.016907 and private 0.01612. Rank 2: public 4th to private 2nd. Rank 3: selected best-CV submissions at 0.01600 (leaderboard score) against an unselected best-LB submission at 0.01598.",
       "transfer": "When training rows repeat an entity (drug, patient, user) and the test set mixes seen and unseen entities, run grouped folds next to row-stratified folds and treat a change as real only when both agree; do not expect the grouped split by itself to move the rank.",
       "ranks": [2, 4, 5],
       "evidence": [
@@ -465,7 +465,7 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/lish-moa/writeups/yuyaanna-5th-place-solution-updated",
-          "quote": "it would not be healthy to rely on Public LB's feedback.",
+          "quote": "many participants may have already overfitted",
           "note": "Table comparing the two drug-id and CV variants."
         },
         {

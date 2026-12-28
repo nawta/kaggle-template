@@ -1,0 +1,775 @@
+{
+  "schema_version": 1,
+  "slug": "shopee-product-matching",
+  "title": "Shopee - Price Match Guarantee",
+  "url": "https://www.kaggle.com/competitions/shopee-product-matching",
+  "year": 2021,
+  "kind": "featured",
+  "domains": ["multimodal", "image", "text_nlp"],
+  "task_types": ["matching_dedup", "metric_learning", "ranking_retrieval"],
+  "traits": [
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "threshold_sensitive_metric",
+    "group_structure",
+    "multi_stage_pipeline",
+    "external_data_allowed",
+    "noisy_labels",
+    "train_test_shift",
+    "cv_lb_mismatch"
+  ],
+  "metric": "Mean F-Score",
+  "n_teams": 2426,
+  "summary": "For every product posting (one image plus a mostly Indonesian title), list all other postings that are the same product. The task is retrieval that ends in a hard decision: an embedding only ranks neighbours, and the score depends on where each posting's match list is cut. The hidden test set is much larger than any validation fold (rank 4 puts a 7k-row fold at about 10% of it), so thresholds and neighbour statistics found locally do not carry over directly, and the whole pipeline must rerun in a notebook within about two hours.",
+  "baseline": "Public notebooks embedded images with a CNN and titles with RAPIDS TF-IDF, cut each modality at a constant cosine threshold, and took the union of the two match lists: public LB 0.700. Swapping in ArcFace fine-tuned models from a second public notebook gave 0.730 (both numbers from rank 14's write-up). Rank 44 reports that one more rule on top of any open-source notebook, loosening the threshold when a posting has no match and tightening it when it has many, reached public 0.744 and private 0.732, which is in the silver zone. The final rank of the unmodified public notebooks was not established.",
+  "what_separated_top": "Gold teams stopped treating the match decision as one constant cosine threshold per modality. They either trained a second-stage model on candidate pairs with similarity, rank and neighbourhood-density features (ranks 2, 3, 5, 10, 14) or refined the embeddings with their neighbours before cutting (rank 1's iterative neighbourhood blending, ranks 5 and 10), and then cleaned the predicted match graph as clusters. Several of them say outright that a better encoder gained almost nothing once blended, while silver teams spent their effort on backbones and folds and kept a threshold-and-union match stage.",
+  "leaderboard_note": "Private scores: rank 1 0.780, rank 4 0.777, rank 14 (last gold) 0.759, rank 15 (first silver) 0.758, rank 49 0.740. Ranks 2, 3, 8 and 41 were missing from the leaderboard extract, and the bronze cutoff was not read. Shake-up was small: rank 10 was public 16th, rank 16 public 13th, rank 37 public 39th. Private scores ran about 0.01 below public for the same submission (rank 1 public 0.793, rank 48 public 0.751 and private 0.740).",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Reader proxy returned 45 rows from rank 1 to 49, without ranks 2, 3, 8 and 41. Gold shown for ranks 1 to 14, silver from 15. No team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Only the introduction came back ('Featured Code Competition'). The evaluation text, time limits and dates were not in the extract, also not under /overview/evaluation."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 475000: 2,426 teams, metric Mean F-Score, discussion ids for 20 ranks."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/discussion?sort=published",
+      "kind": "competition_page",
+      "access": "not_accessed",
+      "note": "The proxy returned only the page header, no thread list."
+    },
+    {
+      "url": "https://www.kaggle.com/cdeotte/part-2-rapids-tfidfvectorizer-cv-0-700",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public baseline notebook (RAPIDS TF-IDF plus CNN embeddings, constant thresholds). Rank 14 gives its public LB as 0.700."
+    },
+    {
+      "url": "https://www.kaggle.com/ragnar123/shopee-inference-efficientnetb1-tfidfvectorizer",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public ArcFace notebook. Rank 14 gives public LB 0.730 for the baseline with its models and thresholds."
+    },
+    {
+      "url": "https://www.kaggle.com/c/shopee-product-matching/discussion/229495",
+      "kind": "kaggle_discussion",
+      "access": "not_accessed",
+      "note": "Public thread on the 'at least two items per group' post-processing, linked from rank 6's write-up."
+    },
+    {
+      "url": "https://github.com/mfalfafa/shopee-price-match-guarantee",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "Silver-medal repository: ArcMargin heads on EfficientNet B3/B5, NFNet-F0/F1 and RoBERTa, scores 0.744 and 0.733."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/taku-sid-public-39th-private-37th-solution",
+      "kind": "kaggle_writeup",
+      "access": "search_summary",
+      "note": "Rank 37. The search summary shows only that the threshold varied with the number of matches per prediction."
+    },
+    {
+      "url": "https://mhilmiasyrofi.github.io/portfolio/",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Portfolio of a rank 101 (silver, 'top 5%') finisher. Used for the silver boundary only."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "shopee-product-matching/r1",
+      "rank": 1,
+      "team": "Upstage, Making AI Beneficial",
+      "medal": "gold",
+      "score": "0.780 private, 0.793 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/upstage-making-ai-beneficial-1st-place-solution-fr",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /c/shopee-product-matching/discussion/238136."
+        },
+        {
+          "url": "https://www.kaggle.com/harangdev/shopee-embedding-visualizations-before-after-inb",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "The team's notebook that visualizes embeddings before and after INB."
+        }
+      ],
+      "summary": "Two eca_nfnet_l1 image encoders and five BERT-family text encoders trained separately with ArcFace, then a search stage the team calls Iterative Neighborhood Blending (INB): find neighbours with Faiss, cut by threshold, add the similarity-weighted neighbour embeddings to each query embedding, and repeat for three stages. Matches from the combined image+text embedding are unioned with image-only and text-only matches. The team states that the search stage gave more than better encoders did.",
+      "key_points": [
+        "Public LB path: image 0.70 and text 0.64 alone, concatenate then normalize 0.724, min2 0.743, normalize each modality then concatenate 0.753, train on full data 0.757, union of combined, image and text matches with tuned thresholds 0.776, INB with diverse text models 0.784, image, text and combined embeddings in INB stage 1 with joint threshold tuning 0.793",
+        "INB: Faiss kNN with k=51 on inner product, threshold on 1 - cosine, add the similarity-weighted sum of the kept neighbours to the query embedding, three stages; the stage 2 and stage 3 thresholds gave the major boost and were the only two tuned against the LB (the stage 1 threshold of the combined embedding was fixed at 0)",
+        "min2: the nearest other posting is kept as a match unless its distance is over a high min2 threshold, +0.019 public",
+        "Per-model CV gains were larger than the gains they produced in the ensemble CV and LB; better embedding search helped more than better individual models",
+        "ArcFace with a large margin (image 0.8 to 1.0, text 0.6 to 0.8), made trainable by ramping the margin up from 0.2, a long warmup, a larger learning rate for the cosine head and gradient clipping; class-size-adaptive margin gave a small gain",
+        "Encoders: eca_nfnet_l1 x2; xlm-roberta-large, xlm-roberta-base, cahya/bert-base-indonesian-1.5G, indobenchmark/indobert-large-p1, bert-base-multilingual-uncased; MADGRAD optimizer; horizontal flip and CutMix p=0.1 only"
+      ],
+      "what_didnt_work": [
+        "Joint training of the image and text encoders, even when initialized from the trained single-modality encoders",
+        "Extra fully connected layers after global average pooling",
+        "Triplet loss, which never beat ArcFace",
+        "Adam and SGD were worse than or equal to MADGRAD",
+        "Large ArcFace margins without the convergence tricks"
+      ],
+      "stack": ["eca-nfnet-l1", "xlm-roberta-large", "indobert", "bert-base-multilingual", "arcface", "madgrad", "faiss", "neighborhood-blending", "query-expansion", "cutmix", "timm"]
+    },
+    {
+      "id": "shopee-product-matching/r2",
+      "rank": 2,
+      "team": "lyakaap & tkm2261",
+      "medal": "gold",
+      "score": "0.792 on the write-up's score timeline (unlabelled, read as public)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/lyaka-tkm-2nd-place-solution-matching-prediction-b",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238022. Covers the match-prediction (second-stage) part."
+        },
+        {
+          "url": "https://www.kaggle.com/c/shopee-product-matching/discussion/238362",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed",
+          "note": "Second post listed for rank 2 in the index. The proxy returned only the competition header."
+        },
+        {
+          "url": "https://www.kaggle.com/lyakaap/2nd-place-solution",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Inference notebook linked from the write-up."
+        }
+      ],
+      "summary": "A two-stage system. Stage 1 produces cosine similarities from image (NFNet-F0 and ViT with CurricularFace), text (Indonesian BERT, multilingual BERT, Paraphrase-XLM, TF-IDF) and multimodal embeddings. Stage 2 scores candidate pairs, the union of the 50 nearest neighbours by image and by text, with LightGBM and a Graph Attention Network, and a graph post-processing step removes bridge edges between clusters.",
+      "key_points": [
+        "Merging the two members' pipelines was the largest single gain: 0.767 and 0.765 alone, 0.777 merged; then + Indonesian-BERT similarities 0.780, + multimodal similarities 0.783, + multilingual BERT, Paraphrase-XLM and misc features 0.788, + PageRank 0.789, + query expansion 0.790, + GAT in the ensemble 0.792",
+        "tkm2261 states in the comments that 0.777 public is reachable with only NFNet-F0 image embeddings, TF-IDF and a simple LightGBM second stage",
+        "Pair features: the similarities, mean and std of top-K similarities (K = 5, 10, 15, 30) standardized, PageRank, text length, word count, Levenshtein distance, image file size, width and height",
+        "Sample weight 1 / (label group size)^0.4 so that small label groups count more, to match the metric",
+        "Post-processing: recursively remove the edge with the highest betweenness centrality until components are below a size threshold (about +0.001); keep only mutual edges; ensemble by subtracting each model's local threshold and summing",
+        "cuDF, cupy, cuGraph and ForestInference: LightGBM inference went from 40 minutes on CPU to 2 minutes; the final submission ran about 1h40m"
+      ],
+      "what_didnt_work": [
+        "Many further graph-based features, including eigenvector centrality and Jaccard",
+        "An end-to-end model that learned embedding extraction and match prediction jointly",
+        "Local feature matching"
+      ],
+      "stack": ["nfnet-f0", "vit", "curricularface", "sam-optimizer", "indonesian-bert", "paraphrase-xlm", "tfidf", "lightgbm", "graph-attention-network", "pagerank", "betweenness-centrality", "cugraph", "forest-inference-library", "query-expansion"]
+    },
+    {
+      "id": "shopee-product-matching/r3",
+      "rank": 3,
+      "team": "btbpanda",
+      "medal": "gold",
+      "score": "about 0.79 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/btbpanda-3rd-place-solution-triplet-loss-boosting-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238515. Team name taken from the URL slug."
+        }
+      ],
+      "summary": "Started from frozen, not fine-tuned, embeddings (EfficientNet B2, Indonesian BERT, LaBSE, several TF-IDFs, CLIP), took fixed-radius neighbours as candidate pairs, and trained CatBoost on about 500 pair features. Then added embeddings fine-tuned with triplet loss and finished with agglomerative clustering on the GBM duplicate probabilities.",
+      "key_points": [
+        "Frozen embeddings plus a GBM on about 3M candidate pairs (about 4% duplicates) with about 500 features (pairwise distances, neighbourhood density at several radii, rank features) already scored about 0.76+ on the LB in about 30 minutes of inference",
+        "Adding embeddings fine-tuned with triplet loss (margin 0.1, one duplicate pair per label group in each batch of 128) raised the LB to 0.781; fine-tuned models alone had CV about 0.71 (image) and 0.67 (BERT)",
+        "Clustering over GBM pair probabilities instead of embeddings: merge clusters until the average size reaches a threshold (2.8 on train, 2.6 best on LB), then attach leftover singletons to the nearest cluster; about 0.79 after a parameter search",
+        "Validation searched candidates in the full training sample, not only inside the validation fold, which the author says narrowed the CV/LB gap and made the two more correlated",
+        "Half precision, NVIDIA DALI for image decoding and resizing, and RAPIDS Forest Inference Library were needed to fit the two-hour limit"
+      ],
+      "what_didnt_work": [
+        "ArcFace fine-tuning scored much lower on CV than triplet loss for this author, who notes ArcFace was the common choice in the competition",
+        "A single model fit on all data replaced the five fold models only for DINO, for lack of time"
+      ],
+      "stack": ["catboost", "efficientnet-b2", "vit-dino", "indonesian-bert", "labse", "clip", "tfidf", "triplet-loss", "agglomerative-clustering", "nvidia-dali", "forest-inference-library", "amp"]
+    },
+    {
+      "id": "shopee-product-matching/r4",
+      "rank": 4,
+      "team": "Watercooled",
+      "medal": "gold",
+      "score": "0.777",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/watercooled-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238295. The two result figures are images and were not read."
+        }
+      ],
+      "summary": "ArcFace image (NFNet, EfficientNet) and BERT text encoders plus char and word TF-IDF. The three groups of embeddings each give a cosine similarity matrix; the matrices are squared and averaged with weights, then a chain of rank-based post-processing rules decides the matches. No second-stage model, but a validation setup built to imitate the larger test set.",
+      "key_points": [
+        "Tracked three validation numbers: F1 on out-of-fold predictions, the same with in-fold embeddings mixed in as distractors, and that with false positives weighted by 2; thresholds were mostly tuned on the third, although the authors call the last two leaky",
+        "Reason given: a 5-fold OOF set has under 7k rows, about 10% of the test set, and tuning on it alone was not rational",
+        "The weighted average of squared similarity matrices with a proper threshold already scored in the gold region",
+        "Single-model gains from backbone and training tuning were 'almost vanishingly small' in the blend",
+        "Post-processing: mutual rank-2 matching, add the rank-2 item when the gap to rank 3 is large, merge groups that predict the same set, require at least one other match unless the rank-2 similarity is extremely low, query expansion, rematch unmatched rows",
+        "TF-IDF vectors reduced with random sparse projection to fit RAM; TF-IDF changed CV little but seemed to help on the LB"
+      ],
+      "what_didnt_work": [
+        "Post-processing rules that excel on small sets but fail on larger ones, for example always taking the rank-2 prediction",
+        "A plain label_group split tracked the LB early but became less reliable as models and post-processing improved"
+      ],
+      "stack": ["nfnet", "efficientnet", "bert", "arcface", "gem-pooling", "tfidf", "random-sparse-projection", "query-expansion", "rank-based-postprocessing"]
+    },
+    {
+      "id": "shopee-product-matching/r5",
+      "rank": 5,
+      "team": "tereka ∪ Ahmet ∪ Alvor",
+      "medal": "gold",
+      "score": "0.767",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/tereka-ahmet-alvor-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238078."
+        },
+        {
+          "url": "https://www.kaggle.com/aerdem4/shopee-v03",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "The author's inference kernel."
+        }
+      ],
+      "summary": "Split the training data into two folds: one trains ArcFace representation models (DistilBERT titles, ViT, Swin and EfficientNet-B4 images), the other evaluates them and trains second-stage XGBoost pair models with GroupKFold. Embeddings are smoothed with their closest match before the neighbour search, and predicted pairs are merged greedily into clusters.",
+      "key_points": [
+        "Second stage: XGBoost on GPU over img_dist, text_dist, combined dist, dist_rank and two TF-IDF cosine similarities, ensembled with a second XGBoost that uses percentage-rank features because the test set is larger than a fold and raw feature distributions shift",
+        "Weighted database augmentation: each vector becomes a weighted mean of itself and its closest match with weights from cosine distance, so vectors without a close match stay unchanged",
+        "Features that estimate how easily a posting attracts false positives (closest-match distances to the training set) improved CV significantly but the LB much less, and did not help the teammate's kernel",
+        "Post-processing: sort pairs by probability and merge greedily; above 0.8 merges clusters, above 0.7 attaches an unclustered posting to a cluster, above 0.3 pairs two unclustered postings",
+        "Data split: fold 1 trains the representation models, fold 2 evaluates them and trains the second-stage models with GroupKFold, so the pair model never sees embeddings of items the encoders were trained on"
+      ],
+      "what_didnt_work": [
+        "A shared image-text embedding space gave no significant validation gain and was dropped",
+        "The false-positive features transferred poorly from CV to LB"
+      ],
+      "stack": ["xgboost", "distilbert", "vit", "swin", "efficientnet-b4", "arcface", "cuml-nearest-neighbors", "database-augmentation", "greedy-clustering", "tfidf"]
+    },
+    {
+      "id": "shopee-product-matching/r6",
+      "rank": 6,
+      "team": "kiccho & cpptake & kurupical",
+      "medal": "gold",
+      "score": "0.764",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/kiccho-cpptake-kurupical-6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238010."
+        },
+        {
+          "url": "https://github.com/kiccho1101/kaggle-shopee-6th-place-solution",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "kiccho's part of the code."
+        }
+      ],
+      "summary": "Four bimodal models that train a CNN or Swin and a BERT together: the image and text embeddings are concatenated, passed through a linear layer and trained with ArcFace. Each model yields three embeddings (concatenated, image, text), each searched with cosine and Euclidean distance, and the 24 resulting neighbour lists vote. No second-stage model.",
+      "key_points": [
+        "Joint training worked only with separate learning rates for CNN, BERT and the FC layer (for Swin models: cnn 4e-5, bert 1e-5, fc 5e-4)",
+        "Concatenating the embeddings and using three outputs per model gave about +0.01 LB; voting over 4 models x 3 outputs x 2 distances gave about +0.01 LB over voting across the 4 models",
+        "'If there is one prediction, we made it two': adding the most similar item to every singleton gave about +0.01 CV and LB; the idea came from a public discussion thread",
+        "Removing matches whose measurement units disagree with the title (400gr against 200gr)",
+        "GroupKFold(5) by label_group; models CV 0.873 to 0.877 (swin_large_patch4_window7_224 or efficientnet_b3 at 560px with xlm-roberta-base, multilingual BERT or bert-base-uncased)"
+      ],
+      "what_didnt_work": [
+        "Transformer or convolution fusion of image and text features",
+        "Averaging cosine similarities, or concatenating embeddings before the cosine, as the ensemble",
+        "Pretraining the CNN and BERT separately before joint training",
+        "EfficientNet b4 to b6, GeM pooling, BERT CLS pooling",
+        "AdaCos, SphereFace, triplet loss, AdaptiveFace",
+        "Batch size 32 or larger, progressive learning",
+        "TF-IDF in the ensemble"
+      ],
+      "stack": ["swin-large", "efficientnet-b3", "xlm-roberta-base", "bert-base-multilingual", "arcface", "bimodal-joint-training", "voting", "unit-filter"]
+    },
+    {
+      "id": "shopee-product-matching/r10",
+      "rank": 10,
+      "team": "shimacos",
+      "medal": "gold",
+      "score": "0.760",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/shimacos-public-16th-private-10th-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238039. Some scores are in images that were not read."
+        }
+      ],
+      "summary": "A solo gold. Cleans the labels by giving near-identical images the same label, trains ArcFace image models and IndoBERT title models plus TF-IDF, applies alpha query expansion with n=2, and scores candidate pairs with a LightGBM metamodel run through cuML ForestInference.",
+      "key_points": [
+        "The LightGBM metamodel on pairwise similarity features is what the author credits: 'So, all I need is metamodel'",
+        "Alpha query expansion with n=2 and normalized similarity was very effective; the author ties n=2 to the guarantee that every product has more than one item in its group",
+        "Relabeled images above a similarity level as the same label, because near-duplicates with different labels are noise for the image model",
+        "An embedding variant with high CV scored relatively low on the LB; local experiments showed that tuning the threshold on public did not change private results, so the threshold was tuned on public",
+        "LightGBM prediction in the kernel was too slow without cuML ForestInference"
+      ],
+      "what_didnt_work": [
+        "Diffusion over the neighbour graph",
+        "Attention-based query expansion",
+        "An MLP on an embedding-based pairwise dataset",
+        "Unsupervised models such as CLIP",
+        "ArcFace combined with triplet loss",
+        "Discriminative query expansion that reuses the LightGBM predictions"
+      ],
+      "stack": ["lightgbm", "indobert", "arcface", "tfidf", "alpha-query-expansion", "label-cleaning", "forest-inference-library", "cuml"]
+    },
+    {
+      "id": "shopee-product-matching/r14",
+      "rank": 14,
+      "team": "Chris Deotte [RAPIDS.AI]",
+      "medal": "gold",
+      "score": "0.759 private, 0.770 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/chris-deotte-rapids-ai-14th-place-gold-image-text-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238033. The promised second part on post-processing is not on this page."
+        }
+      ],
+      "summary": "The author of the main public baseline describes how he moved from it to gold. He replaced the constant per-modality thresholds with a decision boundary in the joint plane of image distance and text distance, and added five techniques on top: widening the boundary for products without a match, two graph steps, a small second-stage network trained on out-of-fold predictions that shifts the boundary per product, and a unit rule.",
+      "key_points": [
+        "Public LB path: public notebook 0.700, + ArcFace models and cosine thresholds from a second public notebook 0.730, + XLM-R and EfficientNetB0/B3 with the new boundary 0.750, + five post-processing steps 0.770",
+        "A pair matches when a combination of image and text cosine distance is under the boundary, so a pair that is moderately close in both modalities is kept; constant thresholds, as in the public notebooks, miss it",
+        "Stage 2: a dense network (six 48-unit tanh layers) on XLM-R and EfficientNetB3 embeddings, trained on OOF predictions, that outputs whether to raise or lower the threshold for each product",
+        "Post-processing: widen the boundary for products with zero matches until one is found, two cluster-based graph steps that prune or add matches, and removal of matches with a different unit (50 ml against 100 ml)",
+        "The author's general advice: analyze the out-of-fold predictions to find where matches are being lost"
+      ],
+      "what_didnt_work": [],
+      "stack": ["rapids", "cuml-tfidf", "xlm-roberta", "efficientnet-b0", "efficientnet-b3", "arcface", "oof-stage2", "dense-network", "graph-postprocessing", "unit-filter"]
+    },
+    {
+      "id": "shopee-product-matching/r26",
+      "rank": 26,
+      "team": "Hungry for gold",
+      "medal": "silver",
+      "score": "0.752 private, 0.764 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/hungry-for-gold-26th-place-solution-effective-clus",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238126."
+        }
+      ],
+      "summary": "NFNet-L0 and EfficientNet-B0 image models and two text models (Indonesian DistilBERT, Paraphrase Multilingual SBERT) trained with ArcFace. The team's own additions are in the search stage: an embedding 'preprocessing layer' that blends each row with its top 3 neighbours, a join of the top-100 neighbour distances of all models, and thresholds that depend on how many matches a posting has. No second-stage model.",
+      "key_points": [
+        "Public LB path: image ensemble 0.731, text ensemble 0.644, combined 0.736, + blending each embedding with its top 3 neighbours at decreasing log-space weights 0.752, + neighbourhood search over joined distances 0.759, + popularity-dependent thresholds 0.764",
+        "The distances of five models were outer-joined and thresholded; embeddings were not concatenated",
+        "Lower thresholds for postings with fewer than 2 matches and higher thresholds for postings with more than 100",
+        "Images embedded at 544px after training at 512px",
+        "Validation was a single stratified split, and the threshold and final CV were computed on the full training set"
+      ],
+      "what_didnt_work": [
+        "Many ensemble strategies",
+        "A plain union of text and image predictions, which increased the number of predicted matches too much",
+        "Neighbour counts other than 3 in the blending step"
+      ],
+      "stack": ["nfnet-l0", "efficientnet-b0", "distilbert-indonesian", "paraphrase-multilingual-sbert", "arcface", "neighbor-blending", "adaptive-threshold", "translation-dictionary"]
+    },
+    {
+      "id": "shopee-product-matching/r31",
+      "rank": 31,
+      "team": "Tercios - Alex, Miguel, Bort, Tala & Guille",
+      "medal": "silver",
+      "score": "0.749",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/tercios-alex-miguel-bort-tala-guille-31st-place-ob",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238322. The post covers only the object-detection component, not the full pipeline."
+        }
+      ],
+      "summary": "The post describes one component of a silver solution: a pretrained YOLOv5m run offline on every image, with detected classes, confidences and boxes used as features and to crop the image to the most central large object. The rest of the pipeline and all scores are not given.",
+      "key_points": [
+        "YOLOv5m with a low confidence threshold; 'person' (clothing) and 'bottle' (cosmetics, food) were the most relevant of the 80 COCO classes",
+        "Crop to the main object, chosen by box area and distance from the image centre with centrality first, to remove background before matching",
+        "No score for the component is reported"
+      ],
+      "what_didnt_work": ["Keeping only high-confidence detections missed important objects"],
+      "stack": ["yolov5m", "object-detection-crop"]
+    },
+    {
+      "id": "shopee-product-matching/r44",
+      "rank": 44,
+      "team": "Team Name",
+      "medal": "silver",
+      "score": "0.740 on the leaderboard; the write-up quotes public 0.744 and private 0.732 for the trick on open-source code",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/team-name-simple-trick-to-silver-for-any-open-sour",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Rank taken from the leaderboard row that carries this write-up. The post describes only the threshold rule."
+        }
+      ],
+      "summary": "The post describes one post-processing rule and says nothing about models. Each modality is cut at a base threshold; a posting with several matches is cut again at a stricter threshold, and a posting with only itself is given a looser threshold and its top two are kept. The author reports that this rule lifted every open-source notebook it was applied to into the silver zone.",
+      "key_points": [
+        "Image distance: base 0.36, stricter 0.28 when more than one match, looser 0.51 keeping the top two when the posting matches only itself",
+        "Text cosine similarity: base 0.775, stricter 0.80, looser 0.66 keeping the top two",
+        "Applied to open-source notebooks: public 0.744, private 0.732",
+        "No second-stage model, no neighbour blending, no own encoder work is described"
+      ],
+      "what_didnt_work": [],
+      "stack": ["public-notebook", "adaptive-threshold", "min2", "cupy"]
+    },
+    {
+      "id": "shopee-product-matching/r48",
+      "rank": 48,
+      "team": "Gerwyn Ng",
+      "medal": "silver",
+      "score": "0.740 private, 0.751 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/gerwyn-ng-48th-place-silver-simple-baseline",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through /competitions/shopee-product-matching/discussion/238263. Has a public and private score table."
+        }
+      ],
+      "summary": "One multilingual BERT and one EfficientNet-B6 Noisy Student, each with an ArcFace head, snapshot ensembles and text TTA. Text and image embeddings are concatenated, kNN is run on the text, image and concatenated embeddings, and the union is taken, with a Jaccard-based merge as post-processing. The author calls it nothing fancy and says the training method is what set it apart from the public kernels.",
+      "key_points": [
+        "Score table (public / private): BERT multilingual with TTA 0.636 / 0.629, EfficientNet-B6 NS 0.696 / 0.688, B6 + BERT with concatenation and union 0.750 / 0.739, + post-processing 0.751 / 0.740",
+        "Effort went into the encoders: backbone chosen among EfficientNet B0 to B6 (AA, RA, NS weights) and three BERTs, BN-512-BN head as in the ArcFace paper, frozen-backbone warm-up then full fine-tuning, frozen batch norm for B6, GeM pooling, label smoothing, snapshot ensembles",
+        "Validation: GroupKFold with 2 splits scored with kNN, then retrain on all data; a change was kept only if both CV and the public LB improved",
+        "Post-processing (merge match lists by Jaccard index with length-dependent thresholds) gave +0.001"
+      ],
+      "what_didnt_work": [
+        "GeM pooling for BERT",
+        "Label smoothing helped only minimally",
+        "Post-processing gave only a marginal gain"
+      ],
+      "stack": ["efficientnet-b6-ns", "bert-base-multilingual", "arcface", "gem-pooling", "snapshot-ensemble", "knn", "union", "jaccard-merge"]
+    },
+    {
+      "id": "shopee-product-matching/r70",
+      "rank": 70,
+      "team": "kirderf",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/kirderf-70th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Found by web search; not in the index. Team name taken from the URL slug. The post gives no scores."
+        }
+      ],
+      "summary": "Six eca_nfnet_l0 image models (one per fold) with ArcFace and GeM pooling, and TF-IDF on titles after a dictionary translation from Indonesian to English. Cosine thresholds are applied separately to image and text, the two match lists are unioned, and a TF-IDF over the predicted label sets filters inconsistent matches. No BERT and no second-stage model.",
+      "key_points": [
+        "Image embeddings and TfidfVectorizer only, no BERT",
+        "Six fold models of one backbone, about 8 epochs with AdamP, a custom SWA-style average of the last 3 saved epochs, embeddings concatenated",
+        "Indonesian to English dictionary of 2161 entries applied to titles; numbers kept in the text because of units",
+        "A threshold scheme that tightens as the number of predicted labels grows worked on validation for some models but was judged too untested for the final submission",
+        "float16 everywhere for memory"
+      ],
+      "what_didnt_work": [
+        "A landmark-style pipeline with global and local scores and DELG was started and not finished",
+        "An image-only model with the title printed into the image was tried, no result reported",
+        "The multi-level threshold scheme was left out for lack of time to test it"
+      ],
+      "stack": ["eca-nfnet-l0", "arcface", "gem-pooling", "adamp", "swa", "tfidf", "translation-dictionary", "union"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "shopee-product-matching/i1",
+      "title": "A second-stage model on candidate pairs with similarity, rank and neighbourhood-density features replaced the constant cosine threshold",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 2, 3, 5, 10 and 14 treated the embeddings as a candidate generator and trained a second model to decide matches. Rank 2 scored the union of the 50 nearest neighbours by image and by text with LightGBM and a graph attention network over similarities, top-K similarity statistics and PageRank. Rank 3 trained CatBoost on about 3M pairs with about 500 distance, density and rank features. Rank 5 used two XGBoost models, rank 10 a LightGBM metamodel, and rank 14 a small dense network trained on out-of-fold predictions that shifts the threshold per product.",
+      "field_did": "The silver write-ups read (ranks 26, 44, 48, 70) and the public notebooks cut each embedding's cosine distance at a threshold and took the union of the match lists. None of them trained a model on pairs. Two golds read (ranks 1 and 6) also had no second-stage model, so this was the most common route to gold, not the only one.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The right cut depends on the posting: how dense its neighbourhood is, how the candidate ranks from both sides, and whether image and text agree. A constant threshold cannot use any of that, and a pair model can. Rank 3 shows the size of the effect: with frozen, not fine-tuned, embeddings the pair model was already above the fine-tuned threshold pipelines of the silver teams.",
+      "impact": "Rank 3: frozen embeddings + GBM about 0.76+ LB, against public 0.750 for rank 48's fine-tuned threshold pipeline. Rank 2 comment: 0.777 public with only NFNet-F0, TF-IDF and a simple LightGBM second stage.",
+      "transfer": "When the task is to output a set of matches per item from embedding similarity, build the labelled candidate-pair table early and train a GBDT on similarities from every encoder plus rank and local-density features, before investing in more encoders. Keep the encoders' training data apart from the pair model's training data, or use out-of-fold embeddings, so the pair features look like test-time features.",
+      "ranks": [2, 3, 5, 10, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/btbpanda-3rd-place-solution-triplet-loss-boosting-",
+          "quote": "Distance (better say - similarity) for me was GBM probability of duplicate estimation.",
+          "note": "Baseline section: frozen embeddings, fixed-radius candidates, CatBoost with about 500 features, about 0.76+ LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/lyaka-tkm-2nd-place-solution-matching-prediction-b",
+          "note": "Stage 2 description and tkm2261's comment that 0.777 public needs only NFNet-F0, TF-IDF and a simple LightGBM."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/chris-deotte-rapids-ai-14th-place-gold-image-text-",
+          "quote": "Build a stage 2 model that determines if we should increase threshold or decrease threshold"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/gerwyn-ng-48th-place-silver-simple-baseline",
+          "quote": "I applied KNN on all 3 embeddings separately and then took the union to get the ensembled matches.",
+          "note": "Silver contrast: threshold and union, public 0.750 before post-processing."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["second stage", "metamodel", "pairwise classifier", "lightgbm", "catboost", "xgboost", "reranking", "candidate pairs", "entity resolution", "stacking"]
+    },
+    {
+      "id": "shopee-product-matching/i2",
+      "title": "Every label group has at least two postings, so top teams almost never left a posting matched only to itself",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 added 'min2': the nearest other posting is kept unless its distance is over a separate threshold that the team set high, and each of its three search stages has its own min2 threshold. Rank 6 turned every single prediction into two. Rank 4 required at least one other match unless the rank-2 similarity was extremely low. Rank 14 widened the boundary for products with zero matches until one appeared. Rank 10 names the same guarantee as the reason its query expansion with n=2 was very effective.",
+      "field_did": "The public notebooks applied a constant threshold, which leaves many postings with no match. The rule was discussed in a public thread during the competition and silver teams used it too (rank 44's whole post is this rule), so it separates the medal zone from the unmodified public notebooks and not gold from silver.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "A posting predicted as a singleton is certain to miss at least one true match when every group has two or more members, and adding its nearest neighbour is right more often than not once the embeddings are reasonable. Groups are small (rank 3 tuned to a mean cluster size of 2.6 to 2.8, and rank 2 weighted small groups up for the metric), so this one rule touches a large share of the rows.",
+      "impact": "Rank 1: public 0.724 to 0.743. Rank 6: about +0.01 CV and LB. Rank 44: open-source notebooks reached public 0.744 and private 0.732 with the loosen-or-tighten rule.",
+      "transfer": "When the data description or the training labels guarantee a minimum group size (or a minimum number of positives per query), enforce it in post-processing on the first day, and check for such guarantees in the label statistics before tuning thresholds.",
+      "ranks": [1, 4, 6, 10, 14, 44],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/kiccho-cpptake-kurupical-6th-place-solution",
+          "quote": "If there is one prediction, we made it two.",
+          "note": "Post-processing section, about +0.01 CV/LB; links the public thread 229495."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/upstage-making-ai-beneficial-1st-place-solution-fr",
+          "note": "Score path: concatenation 0.724, min2 0.743."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/team-name-simple-trick-to-silver-for-any-open-sour",
+          "quote": "if the matches is 1, what u need to do is enlarge the threshold and run again"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/chris-deotte-rapids-ai-14th-place-gold-image-text-",
+          "quote": "If a product has 0 matches, slowly increase boundary to find 1 match."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["min2", "minimum group size", "singleton", "force second match", "post-processing", "label statistics", "adaptive threshold"]
+    },
+    {
+      "id": "shopee-product-matching/i3",
+      "title": "Blending each embedding with its thresholded neighbours, repeated over stages, pulled groups together before the final cut",
+      "category": "retrieval_candidates",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 ran Iterative Neighborhood Blending: Faiss kNN with k=51, threshold, add the similarity-weighted sum of the kept neighbours to the query embedding, three stages, with the stage 2 and 3 thresholds tuned. The matches found by the image, text and combined embeddings are joined in stage 1 to pick the neighbours, and the blending is described for the combined embedding. Rank 5 replaced each vector with a weighted mean of itself and its closest match. Rank 10 used alpha query expansion with n=2 and called it very effective. Ranks 2 and 4 also used query expansion.",
+      "field_did": "Ranks 48 and 70 and the public notebooks thresholded the raw encoder embeddings. Rank 26 (silver) built its own one-pass variant, blending each row with its top 3 neighbours, and reports it as its largest jump, so the idea was not unknown below gold. What the silver teams read lacked was the weighting by similarity after a threshold and the iteration.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Members of one product group are often linked through a chain: A matches B by image and B matches C by title. Moving each embedding toward its confident neighbours shortens those chains, so a single threshold then separates groups more cleanly. Weighting by similarity and thresholding first keeps a posting with no close neighbour from being pulled into a wrong group.",
+      "impact": "Rank 1: public 0.776 to 0.784 with INB and diverse text models, 0.793 with image, text and combined embeddings used at INB stage 1 and thresholds tuned jointly. Rank 26: public 0.736 to 0.752 with the top-3 blend. Rank 2: query expansion about +0.001 on top of a pair model.",
+      "transfer": "When groups are small and matches are transitive, apply query expansion or database augmentation to the embeddings before thresholding: weight neighbours by similarity, cut weak neighbours first, and try two or three rounds. Expect less gain if a pair model with neighbourhood features is already in place.",
+      "ranks": [1, 2, 4, 5, 10, 26],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/upstage-making-ai-beneficial-1st-place-solution-fr",
+          "quote": "major score boost came from stage2 and stage3 threshold",
+          "note": "INB section and the public score path."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/tereka-ahmet-alvor-5th-place-solution",
+          "quote": "If a match is far for a vector, then that vector stays unchanged."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/shimacos-public-16th-private-10th-solution",
+          "quote": "the αQE with n=2 and normalized similarity was very effective."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/hungry-for-gold-26th-place-solution-effective-clus",
+          "note": "Silver team's one-pass top-3 variant, 0.736 to 0.752 public."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["INB", "iterative neighborhood blending", "query expansion", "QE", "alpha QE", "DBA", "database augmentation", "faiss", "embedding refinement", "retrieval"]
+    },
+    {
+      "id": "shopee-product-matching/i4",
+      "title": "Deciding matches in the joint image-text similarity space instead of unioning two independent per-modality thresholds",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 L2-normalized the image and text embeddings separately, concatenated them, and unioned the matches of this combined embedding with image-only and text-only matches. Rank 14 drew the decision boundary in the plane of image distance and text distance. Rank 4 squared and averaged the similarity matrices of image, BERT and TF-IDF. Rank 6 trained the two encoders into one concatenated embedding and voted over the concatenated, image and text outputs.",
+      "field_did": "The public notebooks, and rank 70 among the silver teams, thresholded image and text separately and unioned the lists, which rank 14 describes as a boundary made of constant functions. Rank 26 reports that a plain union of text and image predictions added too many matches. Rank 48 did concatenate and union three lists and reached silver with it, so the combined embedding alone was worth silver, not gold.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "Many true pairs are only moderately similar in the image and only moderately similar in the title. Two separate thresholds reject them in both modalities, and loosening either threshold admits false positives from that modality alone. A combined similarity accepts agreement between weak signals.",
+      "impact": "Rank 1: image alone 0.70 to 0.724 with the concatenated embedding, then, with min2 already in place (0.743), 0.753 after normalizing each modality first, and 0.757 to 0.776 with the union of combined, image and text matches plus threshold tuning. Rank 48: 0.696 (image alone) to 0.750 public. Rank 6: about +0.01 LB for the three outputs.",
+      "transfer": "When items carry two modalities and matches must be decided by similarity, normalize each modality's embedding, build a combined similarity, and keep single-modality matches only at stricter thresholds. Plot image distance against text distance for true and false pairs from out-of-fold predictions to see the boundary shape before choosing a rule.",
+      "ranks": [1, 4, 6, 14, 48],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/chris-deotte-rapids-ai-14th-place-gold-image-text-",
+          "quote": "Note how the plot above shows a simple decision boundary (of constant functions).",
+          "note": "Describes the public notebooks' boundary and the replacement; LB 0.730 to 0.750 together with new models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/upstage-making-ai-beneficial-1st-place-solution-fr",
+          "note": "Public score path from 0.70 to 0.776."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/watercooled-4th-place-solution",
+          "quote": "We combined those three matrices by first squareing them and then taking a weighted average."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/kirderf-70th-place-solution",
+          "note": "Silver contrast: separate cosine thresholds for image and TF-IDF, unique labels joined."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["multimodal fusion", "concat embeddings", "decision boundary", "union", "image text", "late fusion", "similarity matrix"]
+    },
+    {
+      "id": "shopee-product-matching/i5",
+      "title": "Validation was rebuilt to imitate the size and density of the test set, because thresholds tuned on a small fold did not transfer",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 4 tracked three numbers at once, including OOF F1 with in-fold embeddings mixed in as distractors and a version with false positives weighted double, because a 7k-row fold is about 10% of the test set. Rank 3 searched candidates in the whole training sample instead of only the validation fold. Rank 5 split the data into two folds, trained encoders on one and the pair model on the other, and added a model on percentage-rank features because raw feature distributions change with set size. Rank 14 tuned its boundary on out-of-fold predictions.",
+      "field_did": "The silver write-ups read used a plain split and kNN inside it: rank 48 GroupKFold with 2 splits and a rule to keep a change only if CV and public LB both improved, rank 26 a single split with the threshold and final CV computed on the full training set, rank 70 a random group split with a threshold per epoch. None of them mentions the size gap between a fold and the test set. Whether this caused their lower rank is not shown by any source.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "With more items in the index, every posting has more near neighbours that are not matches, so the best threshold, the neighbour ranks and the density features all move. A rule tuned on a small fold is too loose on the large test set. Rank 4 names post-processing rules that excel on small sets and fail on large ones, and rank 5 saw features gain much more on CV than on the LB.",
+      "impact": null,
+      "transfer": "When the test index is several times larger than a validation fold in a retrieval or matching task, add the training-fold items as distractors when scoring validation, prefer rank or percentile features over raw distances in any second-stage model, and expect to re-tune the final one or two thresholds on the leaderboard. In this competition ranks 1, 3 and 10 did tune final thresholds on the public LB and it did not hurt them, as shake-up was small.",
+      "ranks": [3, 4, 5, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/watercooled-4th-place-solution",
+          "quote": "we were looking at three different KPIs",
+          "note": "Validation section: OOF under 7k rows, about 10% of test."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/btbpanda-3rd-place-solution-triplet-loss-boosting-",
+          "quote": "I was looking for candidates not only in validation fold, but in full train sample."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/tereka-ahmet-alvor-5th-place-solution",
+          "note": "Percentage-rank model added because the test set is larger than a fold; false-positive features helped CV more than LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/gerwyn-ng-48th-place-silver-simple-baseline",
+          "quote": "I only accepted changes if there is an improvement to both CV and public LB."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["validation", "distractors", "test set size", "threshold transfer", "density shift", "oof", "cv lb gap", "rank features"]
+    },
+    {
+      "id": "shopee-product-matching/i6",
+      "title": "Post-processing treated predictions as a graph of clusters and repaired it, instead of filtering each posting's list alone",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 ran agglomerative clustering on the pair model's duplicate probabilities until the average cluster size hit a tuned value, then attached leftover singletons. Rank 5 merged pairs greedily by probability with separate cut-offs for merging clusters (0.8), attaching a posting (0.7) and pairing two loose postings (0.3). Rank 2 removed the edge with the highest betweenness centrality until components were small and kept only mutual edges. Rank 14 used two cluster-based graph steps. Ranks 6 and 14 also removed matches whose measurement unit differs from the title's.",
+      "field_did": "The silver teams read applied lighter set-consistency filters on top of thresholded lists: rank 48 merged match lists by Jaccard index for +0.001, rank 70 ran a TF-IDF over predicted label sets and called it not bulletproof, rank 44 only loosened or tightened the threshold by match count. The public notebooks had none.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "True matches form small cliques, so the prediction for one posting constrains the predictions for its neighbours. A single false edge joins two products and damages every posting in both groups; cutting bridge edges or building clusters from calibrated pair probabilities removes such errors for whole groups at once. The reported gains vary widely, from about +0.001 (rank 2, rank 48) to about +0.01 (rank 3) and +0.02 for five steps together (rank 14).",
+      "impact": "Rank 3: LB 0.781 to about 0.79 with clustering. Rank 14: public 0.750 to 0.770 for five additional techniques together, of which two are the graph steps, one is the unit rule and one is the second-stage model. Rank 2: about +0.001 for betweenness-centrality pruning on top of LightGBM and GAT. Rank 48: +0.001 for the Jaccard merge.",
+      "transfer": "When the target is a partition into groups but predictions are made per pair or per item, add a clustering step on pair probabilities and tune a global statistic such as mean cluster size. Look for domain rules that veto a match outright, such as conflicting quantities or units in the text.",
+      "ranks": [2, 3, 5, 6, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/btbpanda-3rd-place-solution-triplet-loss-boosting-",
+          "quote": "I perform clustering, not over embeddings but over pairwise distances."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/lyaka-tkm-2nd-place-solution-matching-prediction-b",
+          "quote": "Recursively remove a edge (item match) with the highest betweenness centrality"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/tereka-ahmet-alvor-5th-place-solution",
+          "quote": "This method allows to have confident clusters and not-so-confident many pairs."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/gerwyn-ng-48th-place-silver-simple-baseline",
+          "note": "Score table: post-processing 0.750 to 0.751 public, 0.739 to 0.740 private."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["graph post-processing", "clustering", "agglomerative", "betweenness centrality", "connected components", "mutual neighbours", "unit mismatch", "transitive closure"]
+    },
+    {
+      "id": "shopee-product-matching/i7",
+      "title": "Top teams put effort into the match-search stage once they saw that better encoders barely moved the blend",
+      "category": "retrieval_candidates",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 reports that per-model CV gains were larger than what they added to the ensemble, and that better embedding search helped more than better individual models. Rank 4 found single-model tuning gains almost vanishing in the blend. Rank 10 concludes that the metamodel was all that was needed. Rank 3 reached about 0.76+ with encoders that were not fine-tuned at all.",
+      "field_did": "Rank 48 chose among EfficientNet B0 to B6 with three weight sets and three BERTs, tuned the head, pooling, batch-norm freezing and snapshots, and names the training method as its difference from public kernels; its match stage was kNN plus union and its post-processing gave +0.001. Rank 70 trained six folds of one backbone with a custom weight-averaging scheme and left its multi-level threshold idea out for lack of time.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Several concatenated encoders already rank the true matches near the top, so the remaining error is in the decision of where to cut and how to group, which an encoder improvement does not address. Time spent on a fifth backbone bought little, while each change to the decision stage moved the public score by 0.01 to 0.02.",
+      "impact": "Rank 1: public 0.757 to 0.793 over the search-stage steps, where the step from 0.776 to 0.784 also added diverse text models. Rank 48: encoder work plus threshold-and-union ended at public 0.751, private 0.740.",
+      "transfer": "In a retrieval-then-decide task, measure early how much of a single-model gain survives in the ensemble and after post-processing. If it mostly disappears, freeze the encoders and move the effort to candidate scoring, embedding refinement and grouping.",
+      "ranks": [1, 3, 4, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/upstage-making-ai-beneficial-1st-place-solution-fr",
+          "quote": "properly utilizing image/text embeddings to search matches",
+          "note": "Opening summary of what mattered, and the remark that model CV gains did not carry into the ensemble."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/shimacos-public-16th-private-10th-solution",
+          "quote": "So, all I need is metamodel."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/watercooled-4th-place-solution",
+          "note": "Single-model gains 'almost vanishingly small' in the blend."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/gerwyn-ng-48th-place-silver-simple-baseline",
+          "quote": "There is nothing fancy with my solution.",
+          "note": "Silver contrast: effort on backbone and training recipe."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["effort allocation", "diminishing returns", "encoder vs search", "blend plateau", "prioritization", "where to spend time"]
+    },
+    {
+      "id": "shopee-product-matching/i8",
+      "title": "GPU inference for the tree model and data loading made a second stage fit in the two-hour notebook",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Ranks 2, 3 and 10 ran their GBDT pair models through the RAPIDS Forest Inference Library; rank 2 cut LightGBM inference from 40 minutes on CPU to 2 minutes and also used cuDF, cupy and cuGraph for features and graph steps. Rank 3 added half precision and NVIDIA DALI for image decoding and says all of it was needed to finish within 2 hours. Rank 5 used GPU XGBoost and cuML nearest neighbours.",
+      "field_did": "The silver write-ups read (ranks 26, 44, 48, 70) had no second-stage model, so they had nothing of this kind to speed up; rank 70 mentions float16 for memory only. No source says a team dropped a pair model because of the time limit, so the link between the limit and the missing second stage is the surveyor's reading.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Scoring tens of candidates for each test posting means millions of pair rows with hundreds of features, on top of embedding extraction for several encoders. On CPU that step alone takes a large share of the limit, and on GPU it takes minutes, which leaves room for more encoders and graph post-processing.",
+      "impact": "Rank 2: LightGBM inference 40 minutes on CPU to 2 minutes with ForestInference; final submission about 1h40m.",
+      "transfer": "When a code competition needs a GBDT over millions of generated rows at inference, plan for GPU tree inference (FIL) and GPU dataframes from the start, and budget the notebook time per stage before adding encoders.",
+      "ranks": [2, 3, 5, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/lyaka-tkm-2nd-place-solution-matching-prediction-b",
+          "quote": "ForestInference is awesome. 40 min inference on CPU became 2 min!"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/shimacos-public-16th-private-10th-solution",
+          "quote": "trying to predict LightGBM normally on the kernel is very time consuming"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/shopee-product-matching/writeups/btbpanda-3rd-place-solution-triplet-loss-boosting-",
+          "note": "Half precision, DALI and Forest Inference Library needed for the 2-hour limit."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["rapids", "forest inference library", "FIL", "cuml", "cugraph", "dali", "inference time", "notebook limit", "gpu gbdt"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "Not read: the write-ups of ranks 7, 8, 11, 15, 16, 18, 19, 37 and 41, the second rank 2 post (discussion 238362, the proxy returned only the header), all notebooks and repositories, and the public baseline notebooks themselves (their scores come from rank 14's write-up). The overview extract held no evaluation text, so the exact metric definition, the time limit (taken from rank 3's 'within 2 hours'), the internet rule (inferred from rank 31 running YOLOv5 offline), the test set size (inferred from rank 4's '7k rows is about 10% of test') and the competition dates are not confirmed from the competition pages. The discussion list returned no threads. Leaderboard ranks 2, 3, 8 and 41 were missing from the extract, so the scores and exact team names of ranks 2 and 3 are not from the leaderboard, and the bronze cutoff was not read. All contrast write-ups are silver (ranks 26 to 70); no bronze or no-medal write-up was found, so what the field below silver did rests on the public-notebook scores. Most scores in the write-ups are public LB values. Quotes passed through a small extraction model and may differ in punctuation."
+  }
+}
