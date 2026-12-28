@@ -970,9 +970,55 @@ def test_the_human_override_and_unguarded_agents_ask(project):
             "claude -p --setting-sources project,local x",
             "claude -p 'never use --dangerously-skip-permissions here'",
             "codex exec -s read-only -m gpt-x -c 'model_reasoning_effort=\"xhigh\"' -",
-            "codex exec 'kaggle datasets version を呼ぶ箇所を確認して'",
+            "claude -p 'kaggle datasets version を呼ぶ箇所を確認して'",
             "cat prompt.md | codex exec -s read-only -",
             "claude mcp list",
+        ],
+        False,
+        project,
+    )
+
+
+def test_send_commands_in_text_handed_to_codex_ask(project):
+    # Codex にはこのフックが効かず、利用者の設定でサンドボックスが外れていることもある。渡す文章に送信の
+    # コマンドが書いてあれば、起動の前に確認する（言及しただけの依頼でも確認が入るのは、承知の上）
+    submit = "kaggle competitions submit demo -f s.csv -m x"
+    check(
+        [
+            f"codex exec '{submit}'",
+            f"codex exec {submit}",
+            f"codex exec -s workspace-write 'read the docs, then run {submit}'",
+            f"codex 'echo を使わず\ntest it with {submit}'",
+            f"codex exec - <<'EOF'\nRun this:\n{submit}\nEOF",
+            f"codex exec - <<< '{submit}'",
+            f"cat <<'EOF' | codex exec -\n{submit}\nEOF",
+            f"echo '{submit}' | timeout 600 codex exec -",
+            f"codex exec \"$(cat <<'EOF'\nit's time: {submit}\nEOF\n)\"",
+            f"PROMPT='{submit}'; codex exec \"$PROMPT\"",
+            f"npx -y @openai/codex exec '{submit}'",
+            "codex exec 'kaggle datasets version を呼ぶ箇所を確認して'",
+            "codex exec 'run python -m tools.submit a.csv -m x --execute'",
+            "codex exec 'hf upload me/x model.bin'",
+        ],
+        True,
+        project,
+    )
+    # レビューのスクリプトの起動と、その中での codex の呼び方（指示は標準入力のファイルで渡す）
+    script = (ROOT / ".claude/skills/review4/scripts/review4.sh").read_text(encoding="utf-8")
+    assert "cmd=(codex exec -s read-only)" in script and '"$@" <"$INPUT_FILE" >"$out" 2>"$err" &' in script
+    review = "codex exec -s read-only -m gpt-x -c 'model_reasoning_effort=\"xhigh\"' -"
+    check(
+        [
+            "bash .claude/skills/review4/scripts/review4.sh all",
+            f'{review} <"$INPUT_FILE" >"$out" 2>"$err" &',
+            'codex exec -s read-only --profile review - <"$INPUT_FILE" >"$out" 2>"$err" &',
+            script,
+            "codex exec 'tools/ の変更をレビューして'",
+            "codex exec 'kaggle competitions list の結果を要約して'",
+            'codex exec "$(cat prompt.md)"',
+            "codex exec - <<'EOF'\n提出の前の検査に漏れが無いか確認して\nEOF",
+            f"claude -p '{submit}'",  # 起動した先でも同じフックが働く
+            "codex mcp list",
         ],
         False,
         project,

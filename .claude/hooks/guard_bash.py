@@ -37,7 +37,7 @@ dry-run（tools.submit を --execute なしで実行、など）と、読むだ�
   - ファイルに書かれたスクリプトの中身（`bash run.sh`、`python clean.py`）。同じコマンドの中で
     ヒアドキュメントから書き出して実行するスクリプトだけは中身を見る
   - 値の分からない変数、関数の引数、ssh 先やコンテナの中のパス
-  - 別のエージェントに渡す指示の文章（起動した先のガードとサンドボックスに任せる）
+  - claude に渡す指示の文章（起動した先でも、このフックが働く。フックを外す指定は確認する）
   - git の merge / pull / rebase / stash のように、履歴ごと作業ツリーを書き換える操作
 
 標準ライブラリだけで動く（古い Python 3 でも動く書き方にしてある）。想定外のエラーで無関係な作業を
@@ -1310,17 +1310,29 @@ def _check_agent(rest: list):
     return MSG_AGENT if sources is not None and "project" not in sources else None
 
 
+def _codex_text(rest: list, stdin_text: list, scope: Scope) -> str:
+    """codex に渡る文章（引数、標準入力、引数の中の `$(cat <<'EOF' …)` の中身）。"""
+
+    def inner(match) -> str:
+        index = int(match.group(1))
+        entry = scope.registry[index] if index < len(scope.registry) else None
+        return entry if isinstance(entry, str) else ""
+
+    return PLACEHOLDER.sub(inner, "\n".join([" ".join(rest)] + stdin_text))
+
+
 def _overrides(word: str) -> bool:
     """`KAGGLE_ALLOW_EVALUATOR_EDIT=1` の形か。"""
     return word.startswith(ALLOW_ENV + "=") and word[len(ALLOW_ENV) + 1 :] not in ("", "0")
 
 
-def scan(text: str):
+def scan(text: str, prose: bool = False):
     """文字列の中から、送信のコマンドらしい並びだけを粗く探し、あれば理由を返す。
 
     シェルの文として読めないもの（JSON、別の言語のコード、壊れた引用符）も受け取る。単語を先頭から
     1回だけ見るので、長い入力でも時間は長さに比例する。引用符の区別はしないが、読むだけのコマンド
     （`grep "kaggle kernels push" …`）の引数は数えない。ファイルの操作は見ない。
+    prose=True はエージェントへの指示の文章で、`read` や `test` で始まる文も読み飛ばさない。
     """
     text = WHICH_CALL.sub(r" \1 ", ESCAPED.sub("\n", CONTINUED.sub(" ", text)))
     words = [ATTACHED.sub("", word) for word in SCAN_TOKEN.findall(text)]
@@ -1349,7 +1361,7 @@ def scan(text: str):
                 and (name in SHELLS or name in STDIN_RUNNERS or name == "ssh" or INTERPRETERS.match(name))
             ):
                 return held
-            quiet = name if name in READ_ONLY or name == "git" else None
+            quiet = name if not prose and (name in READ_ONLY or name == "git") else None
         found = None
         if _overrides(word):
             found = MSG_OVERRIDE
@@ -2002,7 +2014,10 @@ def _check_one(argv: list, i: int, cmd: Command, scope: Scope, depth: int, env: 
     if name in HF_COMMANDS:
         return False, _hf_write(_near(argv, i + 1)) and _check_hf(argv[i + 1 :])
     if name in AGENTS:
-        return True, _check_agent(argv[i + 1 :])
+        reason = _check_agent(argv[i + 1 :])
+        if name == "codex" and not reason:  # Codex にはこのフックが効かず、サンドボックスの設定も分からない
+            reason = scan(_codex_text(argv[i + 1 :], stdin_text, scope), prose=True)
+        return True, reason
     if name in ("make", "gmake"):
         passed = {key: scope.variables[key] for key in MAKE_ARG_VARIABLES if key in scope.variables}
         passed.update(env)
