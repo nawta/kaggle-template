@@ -689,5 +689,12 @@ def test_tools_mentioned_in_docs_exist():
 
 def test_ci_verifies_the_evaluator_freeze():
     """凍結中の評価器を書き換えた PR が、テストが通るだけで緑にならないようにする。"""
-    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    assert "python -m tools.evaluator_lock verify" in workflow
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["check"]["steps"]
+    freeze = next(step for step in steps if "tools.evaluator_lock" in step.get("run", ""))
+    # 凍結の記録ごと書き換えた変更は、前のコミットの記録と比べないと分からない
+    assert freeze["run"] == 'python -m tools.evaluator_lock verify --base "$BASE"'
+    assert freeze["env"] == {"BASE": "${{ github.event.pull_request.base.sha || github.event.before }}"}
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0  # 既定では1コミットしか取らず、前のコミットを読めない
+    assert freeze["if"] == "${{ !cancelled() }}"  # lint やテストが落ちても、評価器の変更は報告する

@@ -2,7 +2,8 @@
 
 設計ドキュメント: docs/agentic_kaggle.md（「評価コードの凍結」）
 関連: tools/evaluator_lock.py（CLI）, .claude/hooks/protect_paths.py（編集のブロック）,
-      utils/artifacts.py（results.json に凍結状態を記録）, tests/test_evaluator.py
+      utils/artifacts.py（results.json に凍結状態を記録）, .github/workflows/ci.yml（前のコミットとの照合）,
+      tests/test_evaluator.py
 
 考え方（karpathy/autoresearch の「エージェントは評価器を触れない」と、
 nstack の `research freeze` / `verify-frozen` と同じ）:
@@ -103,10 +104,10 @@ def evaluator_files(root: Path | None = None) -> list[str]:
     return files + [t for t in tables if t not in files]
 
 
-def _digest(hashes: dict[str, str]) -> str:
-    """ファイルごとのハッシュ（fold 表を除く）を1つにまとめた短いハッシュ。"""
+def _digest(hashes: dict[str, str], *, with_folds: bool = False) -> str:
+    """ファイルごとのハッシュを1つにまとめた短いハッシュ。fold 表は with_folds のときだけ含める。"""
     digest = hashlib.sha256()
-    for rel in sorted(f for f in hashes if not f.startswith(GENERATED_PREFIX)):
+    for rel in sorted(f for f in hashes if with_folds or not f.startswith(GENERATED_PREFIX)):
         digest.update(rel.encode())
         digest.update(hashes[rel].encode())
     return digest.hexdigest()[:12]
@@ -133,7 +134,8 @@ def freeze(root: Path | None = None, *, reason: str | None = None, refreeze: boo
 
     履歴には、人が「何を直した再凍結か」を後から確かめられるよう、前の世代から変わったファイル
     （増えたもの・対象から外れたものを含む）、前の世代の digest（台帳の eval_digest と同じ値）、
-    そのときの git のコミットを残す。
+    そのときの git のコミットを残す。files_digest は、記録したハッシュ全体（fold 表を含む）のハッシュで、
+    再凍結のあとで files だけを手で書き換えたことを見分けるのに使う（lock_tampering）。
     """
     root = root or project_root()
     previous = read_lock(root)
@@ -159,6 +161,7 @@ def freeze(root: Path | None = None, *, reason: str | None = None, refreeze: boo
             "reason": (reason or "初回の凍結").strip(),
             "git_commit": commit,
             "previous_digest": _digest(before) if previous else None,
+            "files_digest": _digest(hashes, with_folds=True),
             "changed": sorted(f for f in {*before, *hashes} if before.get(f) != hashes.get(f)) if previous else [],
         }
     )
@@ -210,6 +213,90 @@ def verify(root: Path | None = None) -> dict:
         "changed": changed,
         "missing": missing,
     }
+
+
+def _is_lock(value: object) -> bool:
+    """freeze が書く形の、凍結の記録か（前のコミットとの照合に使う項目だけを見る）。"""
+    if not isinstance(value, dict):
+        return False
+    files, history = value.get("files"), value.get("history")
+    return (
+        type(value.get("generation")) is int
+        and isinstance(files, dict)
+        and all(isinstance(digest, str) for digest in files.values())
+        and isinstance(history, list)
+        and all(isinstance(item, dict) for item in history)
+    )
+
+
+def _git(root: Path, *args: str) -> str:
+    try:
+        out = subprocess.run(["git", *args], cwd=root, capture_output=True, encoding="utf-8", timeout=30)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise EvaluatorError(f"git を実行できません（{exc}）") from exc
+    if out.returncode != 0:
+        raise EvaluatorError(out.stderr.strip() or f"git が終了コード {out.returncode} で終わりました")
+    return out.stdout
+
+
+def lock_at(ref: str, root: Path | None = None) -> dict | None:
+    """コミット ref にある凍結の記録（そのコミットに無ければ None）。確かめられなければ EvaluatorError。"""
+    root = root or project_root()
+    try:
+        entry = _git(root, "ls-tree", "--end-of-options", f"{ref}^{{commit}}", LOCK_FILE)
+        if not entry:
+            return None
+        lock = json.loads(_git(root, "cat-file", "blob", entry.split()[2]))
+    except (EvaluatorError, ValueError) as exc:
+        raise EvaluatorError(
+            f"比べるコミット {ref!r} の凍結の記録を読めません（{exc}）。"
+            "履歴の一部だけを取得した clone なら、そのコミットまで取得してください"
+        ) from exc
+    if not _is_lock(lock):
+        raise EvaluatorError(f"比べるコミット {ref!r} の凍結の記録を読めません（{LOCK_FILE} の形が違います）")
+    return lock
+
+
+def lock_tampering(ref: str, root: Path | None = None) -> str:
+    """コミット ref の凍結の記録が、消されたか、再凍結を通さずに書き換えられていれば、その説明（無ければ空文字）。
+
+    verify は今の記録と今のファイルを比べるだけなので、記録ごと消したり、ハッシュを手で合わせたりすると
+    気づけない。記録を書き換えてよいのは再凍結だけで、そのときは世代が上がり、前の履歴の後ろに、
+    理由と新しい files_digest のある項目が増える。ref は、今の内容の元になったコミット（祖先）にする。
+    """
+    root = root or project_root()
+    base = lock_at(ref, root)
+    if base is None:
+        return ""
+    restore = f"`git checkout {ref} -- {LOCK_FILE}` で元の記録に戻"
+    try:
+        lock = read_lock(root)
+    except (OSError, ValueError):
+        lock = None
+    if not _is_lock(lock):
+        return (
+            f"凍結の記録（{LOCK_FILE}）が削除されたか、記録として読めない内容になっています"
+            f"（{ref} には世代 {base['generation']} の記録があります）。{restore}してください"
+        )
+    if lock == base:
+        return ""
+    kept = len(base["history"])
+    newest = lock["history"][-1] if len(lock["history"]) > kept else {}
+    expected = {
+        f"世代が {base['generation']} から上がっていない": lock["generation"] > base["generation"],
+        "前の履歴が残っていない": lock["history"][:kept] == base["history"],
+        "理由を書いた履歴が増えていない": bool(str(newest.get("reason") or "").strip()),
+        "最後の履歴の files_digest が、記録したハッシュと合わない": (
+            newest.get("files_digest") == _digest(lock["files"], with_folds=True)
+        ),
+    }
+    broken = [problem for problem, ok in expected.items() if not ok]
+    if not broken:
+        return ""
+    return (
+        f"凍結の記録（{LOCK_FILE}）が手で書き換えられています（{'、'.join(broken)}）。{restore}し、"
+        "評価器を直す必要があるなら `make refreeze REASON=...` で再凍結してください"
+    )
 
 
 def frozen_paths(root: Path | None = None) -> set[Path]:

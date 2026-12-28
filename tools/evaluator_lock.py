@@ -1,24 +1,30 @@
 """評価コードの凍結 CLI。
 
 設計ドキュメント: docs/agentic_kaggle.md（「評価コードの凍結」）
-関連: utils/evaluator.py（本体）, .claude/hooks/protect_paths.py（凍結中の編集をブロック）, tests/test_tools_misc.py
+関連: utils/evaluator.py（本体）, .claude/hooks/protect_paths.py（凍結中の編集をブロック）,
+      .github/workflows/ci.yml（verify --base を呼ぶ）, tests/test_tools_misc.py, tests/test_evaluator.py
 
 使い方（リポジトリのルートで）:
   python -m tools.evaluator_lock status
   python -m tools.evaluator_lock freeze --reason "CV 設計を確定"
   python -m tools.evaluator_lock refreeze --reason "指標のバグ修正"
-  python -m tools.evaluator_lock verify [--strict]
+  python -m tools.evaluator_lock verify [--strict] [--base <コミット>]
 
-終了コード: 0 正常 / 1 エラー（--strict で未凍結を含む） / 5 凍結後に書き換えあり
+終了コード: 0 正常 / 1 エラー（--strict で未凍結、--base のコミットを読めない場合を含む） /
+            5 凍結後に書き換えあり（--base のコミットにあった記録の削除と、再凍結を通さない書き換えを含む）
 """
 
 from __future__ import annotations
 
+import re
 import sys
 
 import click
 
 from utils import evaluator as E
+
+# GitHub は、新しいブランチの最初のプッシュで、前のコミットとして 0 だけの SHA を渡す
+NO_BASE = re.compile(r"(0{40}|0{64})?")
 
 
 @click.group()
@@ -79,8 +85,20 @@ def refreeze(reason: str) -> None:
 
 @cli.command()
 @click.option("--strict", is_flag=True, help="未凍結もエラーにする")
-def verify(strict: bool) -> None:
+@click.option("--base", default=None, help="変更前のコミット。凍結の記録の削除と、手での書き換えも調べる")
+def verify(strict: bool, base: str | None) -> None:
     """凍結後に書き換えられていないか確かめる。"""
+    if base is not None and NO_BASE.fullmatch(base):
+        click.echo("比べるコミットがないので、凍結の記録の削除と書き換えは調べません")
+    elif base is not None:
+        try:
+            tampering = E.lock_tampering(base)
+        except E.EvaluatorError as exc:
+            click.echo(f"エラー: {exc}", err=True)
+            sys.exit(E.EXIT_ERROR)
+        if tampering:
+            click.echo(f"エラー: {tampering}", err=True)
+            sys.exit(E.EXIT_CHANGED)
     state = E.verify()
     _print_state(state)
     if state["status"] == "changed":
