@@ -11,6 +11,7 @@ Claude Code / Codex との協働を前提とした Kaggle コンペティショ�
 - **提出とアップロードは dry-run が既定**: 形式・提出枠・CV の出どころを検査してから、人が承認して実行
 - **Claude Code のガードレール**: `input/` と凍結中の評価器への編集を拒否、提出コマンドの前に確認、セッション開始時に現在の状態を表示
 - **手順のスキル化**: コンペの立ち上げ、調査、実験、検証、誤差分析、アンサンブル、提出、振り返り
+- **過去の上位解法データベース**: 過去のコンペで上位とそれ以外を分けた要因を、出典と根拠の種類つきで記録（`survey/kaggle_kb/`）。`python3 tools/kaggle_kb.py` で似たコンペ・差・定石を検索
 - **Docker** による Kaggle と同じ環境、**Hydra** による設定管理、**wandb** による学習ログ
 - **実験の分離管理**: 人間用 (`exp{NNN}_`) と Claude 用 (`exp{A-Z}{NN}_`) の命名規則、`SESSION_NOTES.md` によるセッション間の引き継ぎ
 
@@ -201,6 +202,8 @@ tools/setup_agent_skills.sh pstack         # pstack プラグインの入れ方�
 | `CLAUDE.md` | Claude Code 固有の設定（Ultrathink、フックとスキルの概要、Codex 連携、調査ツール） |
 | `KAGGLE_DIRECTION.md` | このコンペの方針（狙い、分担、進め方） |
 | `docs/agentic_kaggle.md` | 仕組みの説明と、確認できていないこと |
+| `docs/guardrail_audit.md` | ガードレールが実際に効くかを測った記録（修正前後の実測） |
+| `docs/kaggle_kb.md` / `survey/kaggle_kb/README.md` | 過去の上位解法データベースの設計 / 使い方 |
 | `docs/experiments.md` | 実験記録 & 知見集約 |
 | `docs/hypotheses.md` / `docs/anti_patterns.md` | 仮説の一覧 / 効かなかった施策 |
 | `docs/review4.md` | `/review4` の設定と動作 |

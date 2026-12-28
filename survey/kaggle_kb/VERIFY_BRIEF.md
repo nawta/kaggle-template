@@ -45,6 +45,7 @@ Budget: about five fetches per competition.
 
 - Write only `verification/<slug>.json` and the corrections to `competitions/<slug>.json` for your assigned slugs.
 - Run no git command that changes state. Do not ask the user anything.
+- Other agents share the temporary directory. Put scratch files in your own folder from `mktemp -d`, never under a fixed name. In the first wave one verifier ran another's script this way.
 
 ## Report
 

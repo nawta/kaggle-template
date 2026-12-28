@@ -345,6 +345,8 @@ Claude Code のフック（`.claude/settings.json`、`.claude/hooks/`）で、�
 
 2つの Kaggle スキルは別のリポジトリで管理しているため、コードはこのテンプレートにコピーしていません。`/kaggle-research` がそれらを呼び、無ければ公式 CLI で代用します。
 
+過去のコンペで上位とそれ以外を分けた要因のデータベース（`survey/kaggle_kb/`）は、このリポジトリに入っています。ネットワークなしで `python3 tools/kaggle_kb.py` から検索でき、`/kaggle-kickoff` と `/kaggle-research` が最初に引きます。使い方は `/kaggle-kb` と `survey/kaggle_kb/README.md`、設計は [kaggle_kb.md](kaggle_kb.md) にあります。
+
 このテンプレートのスキルは、nstack と pstack が無くても同じ規律で動くように書いてあります。取り入れた考え方は次のとおりです（文章は写さず、Kaggle 用に書き直しています）。
 
 | 考え方 | 元 | このテンプレートでの形 |

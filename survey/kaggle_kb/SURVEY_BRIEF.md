@@ -30,7 +30,7 @@ These steps were measured in this environment. Bash network commands (`curl`, `w
    For optimization and simulation competitions, also ask for the per-instance or per-opponent score table. The small model limits each quote to about 125 characters and may alter punctuation, so keep quotes short. A page longer than 100,000 characters needs a second call with `offset`.
    Old URLs of the form `/c/<slug>/discussion/<id>` and `/competitions/<slug>/discussion/<id>` work through the proxy and redirect to `/competitions/<slug>/writeups/<name>`. Record the final URL that the page reports, so that the same page is not listed twice.
 5. **Other sources.** For a GitHub repository, fetch the `https://github.com/<owner>/<repo>` page, which shows the README. Guessed raw README paths often return 404. Fetch papers and blogs directly.
-6. **When the proxy fails** (rate limit, timeout, empty body): wait 30 to 60 seconds (`sleep` in Bash) and retry, up to three times. Then fall back to `WebSearch` restricted to `kaggle.com` with the team name and distinctive words from the title, and record that source with `"access": "search_summary"`.
+6. **Fetch through the proxy one page at a time.** Several parallel fetches return HTTP 429. **When the proxy fails** (rate limit, timeout, empty body): wait 30 to 60 seconds (`sleep` in Bash) and retry, up to three times. Then fall back to `WebSearch` restricted to `kaggle.com` with the team name and distinctive words from the title, and record that source with `"access": "search_summary"`.
 
 ## Which sources to read
 
@@ -92,6 +92,7 @@ Prefer insights about decisions (validation design, problem framing, data handli
 
 - Write only the record files for your assigned slugs. Do not edit `taxonomy.json`, `tools/kaggle_kb.py`, this brief, or another record.
 - Run no git command that changes state.
+- Other agents share the temporary directory. Put scratch files in your own folder from `mktemp -d`, never under a fixed name.
 - When no taxonomy value fits, use the closest one (or `other` where it exists) and name the missing value in your report.
 - Do not ask the user anything. Make the call and say what you chose.
 

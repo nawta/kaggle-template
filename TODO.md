@@ -5,6 +5,9 @@
 ## 実装中
 
 - [ ] ブラッシュアップ（2026-12）の仕上げ: 実機での確認（下の「実機で確認すること」）
+- [ ] kaggle_kb: 過去コンペの調査を続ける（22 / 729 コンペ。残りは `python3 tools/kaggle_kb.py queue`）
+- [ ] kaggle_kb: 照合していない insight を検証エージェントに回す（第1波は1コンペ4件の抜き取り。パイロットの6コンペは未照合）
+- [ ] kaggle_kb: 定石（pattern）に、コンペのレコードからの根拠を足す（`PATTERN_BRIEF.md` のモード B）
 
 ## 実装予定
 
@@ -13,17 +16,19 @@
 - [ ] `make uv-setup` → `make lock` で `uv.lock` を作ってコミット（Python 3.13 で解決できなければ `.python-version` を 3.12 に戻す）
 - [ ] `make check` と `make sample`（Hydra と wandb を通した実行。`tests/test_sample_experiment.py` の結合テストが skip されずに通ること）
 - [ ] `make image-check` → `make build`（イメージ `v174` の存在、`uv pip install --system` が通ること）
-- [ ] Claude Code を起動し、セッション開始時の状態表示・`input/` への編集の拒否・提出コマンド前の確認が働くこと
+- [x] Claude Code を起動し、セッション開始時の状態表示・`input/` への編集の拒否・提出コマンド前の確認が働くこと（macOS・Claude Code 2.1.355 のヘッドレス実行で確認。`docs/guardrail_audit.md` の実験4）
+- [ ] 対話画面で、確認のダイアログが出て、承認すると実行されること（ヘッドレスでは「実行しない」になることだけ確認した）
+- [ ] `bypassPermissions` のモードで、フックの ask がどう扱われるか（このマシンでは bypass に入れず未測定。`docs/guardrail_audit.md` の実験1）
 - [ ] `/review4` を1回実行し、`reviewers.env` のモデル名が通ること（通らなければ出力の注記に従って直す）
 - [ ] `/doctor prompt-audit` で指示ファイルの矛盾と古い記述を確認
 - [ ] `~/.claude/skills/review4` が残っていれば消すか別名にする（personal 側が優先されるため。`tools/setup_agent_skills.sh status`）
 - [ ] GitHub Actions の CI が通ること（push 後）
 - [ ] 実コンペで: `kaggle competitions submission-limits`・`submissions --format json`・`submit` の出力を `tools/submit.py` と `tools/check_submission.py` が読めること
 - [ ] 実コンペで: `submissions --page-size 100` が通ること（通らなければ既定の件数で取り直す作りにしてある）、Dataset / ノートブック送信時の成功の文言が `tools/_kaggle.py` の `push_outcome()` と合っていること
-- [ ] macOS で: `tools/run_bg.sh stop` が子プロセスごと止めること（`setsid` が無い経路。Linux で `setsid` を隠して試しただけ）、TERM で止まらないジョブが 10 秒後に強制終了されること
-- [ ] macOS で: 提出台帳のロック（フォルダへの `flock`）が働くこと（Linux でだけ確認）
+- [x] macOS で: `tools/run_bg.sh stop` が子プロセスごと止めること、TERM で止まらないジョブが 10 秒後に強制終了されること（macOS の bash 3.2.57 でテストが通る。同名ジョブの拒否が落ちていたのは、全角文字の隣の変数名の読み違いで、修正済み）
+- [x] macOS で: 提出台帳のロック（フォルダへの `flock`）が働くこと（macOS でテストが通る）
 - [ ] Hydra で学習した run の `config.yaml` と、`kernel/inference.py` が表示する設定が一致すること。学習の記録が無い run の yaml の読み直しは、本物の Hydra と突き合わせていない
-- [ ] Claude Code で: Bash のガードが日常のコマンドで止めすぎないこと。止めすぎたコマンドは `tests/test_guard_bash.py` の PASS に足してから直す
+- [ ] Claude Code で: Bash のガードが日常のコマンドで止めすぎないこと。止めすぎたコマンドは `tests/test_guard_bash.py` の PASS に足してから直す（独立に書いた「通すべき」133 件は通る。実際の作業での確認はまだ）
 - [ ] Codex と CodeRabbit を含めた `/review4` でのレビュー（実装時は Claude の2モデルでしかレビューできていない。2回目のレビューの修正は、第三者の目を通していない）
 
 ### 見送り・未着手
@@ -36,8 +41,31 @@
 - [ ] Codex 用にスキルを `.agents/skills/` へ同期する仕組み（いまは `AGENTS.md` の表から SKILL.md を読む）
 - [ ] 終了済みコンペ1つでの通し検証（データ配置から提出ファイル生成まで）
 - [ ] P1（個人情報と個人設定を外す）は見送り: 個人で使うテンプレートなので残す
+- [ ] 自前の CV ループで `save_results` を fingerprint なしに呼んだ run が、別の系列としてだが comparable のまま残る
+- [ ] `--mark keep` に、監査エージェント（`score-skeptic`）の判定の記録を求める。いまは文章の手順だけ
+- [ ] アンサンブルのメンバー選びと名前のやり直しによる過学習（`--min-delta` の既定が 0）
+- [ ] `session_context.py` の「今日の提出」は日付の先頭 10 文字で数える。日付の崩れた台帳では 0 と表示される（`tools/submit.py` はエラーにする）
+- [ ] `[validation]` の `time_column` を設定して `train_on="rest"` で学習しても止まらない。`[validation]` 自体は凍結の対象外（編集時の確認だけ）
+- [ ] 自律ループ: `python -m experiments…` や `run_bg.sh start` を直接呼ぶと上限の検査を通らない。時間切れになっても実行中のジョブは止めない
+- [ ] Bash のガードで追っていないもの（追加分）: Python の中で `os.environ` に書く上書き変数、`git -c alias.x='!kaggle …'`、`hf cp` / `hf sync`、`~/.claude/settings.json`、codex がファイルから読む依頼文、大文字小文字の違うコマンド名
+- [ ] kaggle_kb: Meta Kaggle（フォーラム全文の公式データ）からの取り込み。引用を原文と機械的に照合できるようになる（この環境では `curl` が禁止で未着手）
 
 ## 実装完了
+
+### ガードレールの監査と修正（2026-12-28、記録は `docs/guardrail_audit.md`）
+
+- [x] フック: 落ちたら止める（`onFailure: block`）。ガード自身・提出台帳・上限を実装するツールを Bash と編集の両方から守る。未知の kaggle サブコマンド、引用符なしヒアドキュメント、深い入れ子、壊れた入力、Hugging Face へのアップロード、大文字小文字違いのパスを確認する
+- [x] 評価: 凍結後の新しい fold 表を止める。台帳の CV を OOF から計算し直す。`[validation]` で分割方式を強制する。凍結の対象を増やす
+- [x] 提出: `--kernel` に `--run` を必須化。提出ファイルを run のハッシュと照合。最後の1枠は `--use-last-slot`。`make lb` が台帳に無い提出を補う
+- [x] 自律ループ: 試行回数・経過時間・評価器の凍結を `tools/loop_guard.py` が強制。ループ中は送信を拒否
+- [x] macOS: bash 3.2 で落ちる書き方を修正。セッション開始時の実行中ジョブの判定を修正
+- [x] CI に評価器の検証（`evaluator_lock verify`）を足した
+
+### 過去の上位解法データベース kaggle_kb（2026-12-27〜28）
+
+- [x] スキーマ（`survey/kaggle_kb/taxonomy.json`）、検証・検索 CLI（`tools/kaggle_kb.py`）、テスト、調査・照合・定石の指示書
+- [x] コンペの一覧 729 件（調査キュー）、22 コンペのレコード（解法 255、insight 156）、定石 59 件、16 コンペの照合記録
+- [x] スキル `/kaggle-kb` と、`/kaggle-kickoff`・`/kaggle-research`・`/kaggle-retro` からの導線
 
 ### ブラッシュアップ（2026-12、Issue 2〜14）
 
