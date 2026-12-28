@@ -2,14 +2,15 @@
 
 設計ドキュメント: docs/agentic_kaggle.md（「実験台帳」）
 関連: utils/cv.py（CVResult）, utils/evaluator.py（凍結状態）, tools/collect_results.py（集計）,
-      tools/hill_climb.py（OOF を使うアンサンブル）, tests/test_artifacts.py
+      tools/hill_climb.py（OOF を使うアンサンブル）, tools/submit.py（提出ファイルのハッシュの照合）,
+      tests/test_artifacts.py
 
 決まりごと（全実験で同じ形にする。アンサンブルと誤差分析がこの形を前提にする）:
   output/experiments/<exp>/<run>/
     results.json    CV・fold別スコア・seed・git・設定・凍結状態（機械可読の台帳の元）
     oof.csv         id, fold, target*, pred*   全学習行ぶん（未検証の行は pred が空）
     test_pred.csv   id, pred*                  fold 平均のテスト予測
-    submission.csv  提出ファイル（utils/submission.py で検査してから提出）
+    submission.csv  提出ファイル（utils/submission.py で検査してから提出）。内容のハッシュを results.json に残す
     run_status.json 実行中の印。始めるときに書き、results.json を書いたら消す。
                     これだけが残っていれば「実行中か、途中で落ちた」実行
 """
@@ -62,6 +63,12 @@ def start_run(output_dir, exp_name: str = "") -> Path:
     path = output_dir / STATUS_FILE
     path.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
+
+
+def file_sha256(path) -> str:
+    """ファイルの内容の SHA-256。提出ファイルが、その実行の書いたものかを確かめるのに使う。"""
+    with Path(path).open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
 def git_info(root: Path | None = None) -> dict:
@@ -265,6 +272,7 @@ def save_results(
     reasons = not_comparable_reasons(
         cv, debug=debug, evaluator_state=state, row_subset=row_subset, extra=not_comparable
     )
+    submission = output_dir / SUBMISSION_FILE
     record = {
         "schema_version": SCHEMA_VERSION,
         "exp_name": exp_name,
@@ -283,6 +291,7 @@ def save_results(
         "artifacts": {
             name: name for name in (OOF_FILE, TEST_PRED_FILE, SUBMISSION_FILE) if (output_dir / name).exists()
         },
+        "submission": {"sha256": file_sha256(submission) if submission.exists() else None},
         "config": config or {},
         "extra": extra or {},
     }

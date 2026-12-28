@@ -140,6 +140,7 @@ def test_a_full_run_writes_every_artifact_and_is_comparable(tmp_path):
     oof = artifacts.load_oof(out)
     assert oof["id"].tolist() == [str(i) for i in range(40)] and oof["pred"].notna().all()
     assert pd.read_csv(out / "submission.csv")["id"].tolist() == list(range(1000, 1006))
+    assert rec["submission"]["sha256"] == artifacts.file_sha256(out / "submission.csv")
 
 
 def test_debug_runs_one_fold_and_is_not_comparable(tmp_path):
@@ -262,6 +263,7 @@ def test_cv_results_are_saved_even_when_the_submission_file_is_wrong(tmp_path):
     assert "足りない列" in rec["extra"]["submission_error"]
     assert rec["cv"]["score"] > 0 and "submission.csv" not in rec["artifacts"]
     assert not (tmp_path / "out" / "submission.csv").exists()
+    assert rec["submission"]["sha256"] is None
 
 
 def test_submission_check_uses_the_competition_settings(tmp_path, monkeypatch):

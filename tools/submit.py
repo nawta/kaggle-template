@@ -1,7 +1,7 @@
 """提出の事前検査と実行。既定は dry-run（何も送らない）。
 
 設計ドキュメント: docs/agentic_kaggle.md（「提出の手順」）
-関連: utils/submission.py（形式検査）, utils/competition.py（コンペ情報）,
+関連: utils/submission.py（形式検査）, utils/competition.py（コンペ情報）, utils/artifacts.py（実行の記録）,
       tools/check_submission.py（スコアの取得と台帳の更新）, tests/test_submit.py
 
 使い方（リポジトリのルートで）:
@@ -11,8 +11,12 @@
   python -m tools.submit output/experiments/exp001_x/000/submission.csv -m "baseline" --execute
   # コードコンペ（ノートブックの出力を提出）。--run は、推論に使った学習の実行
   python -m tools.submit submission.csv -m "v3" --kernel nawta/my-inference --kernel-version 3 --run output/experiments/exp001_x/001 --execute
-  # 実行のフォルダの外にあるファイル（後処理したものなど）は、元の実行を --run で指す
-  python -m tools.submit output/post/submission.csv -m "clip" --run output/experiments/exp001_x/001
+  # 実行のフォルダの外に写したファイルは、元の実行を --run で指す
+  python -m tools.submit output/post/submission.csv -m "baseline" --run output/experiments/exp001_x/001
+
+提出ファイルは、元の実行が書いた submission.csv と同じ内容でなければならない（results.json に残した
+ハッシュと照合する）。別のモデルの LB が、その実行の CV と並ぶのを防ぐため。後処理したファイルなど、
+内容の違うものを出すときは --untracked を付ける（LB はどの実行にも結び付かない）。
 
 提出枠は1日数回しかなく、取り消せない。エージェントは dry-run までを行い、
 `--execute` は人間の承認を得てから実行する（Claude Code では .claude/hooks/guard_bash.py が
@@ -46,6 +50,7 @@ import click
 from tools import _kaggle as K
 from utils import competition as C
 from utils import submission as S
+from utils.artifacts import RESULTS_FILE, file_sha256, load_results
 
 LEDGER_FILE = "docs/submissions.csv"
 LEDGER_COLUMNS = [
@@ -63,18 +68,34 @@ LEDGER_COLUMNS = [
     "kernel",
     "note",
 ]
+REQUIRED_COLUMNS = ("submitted_at", "competition", "ref")  # 無いと、今日の提出数も同じ提出かどうかも分からない
+
+
+class LedgerError(click.ClickException):
+    """提出台帳を読めない。0 件として続けると、使った提出枠を見落とす。"""
 
 
 # ---- 提出台帳 -----------------------------------------------------------------
 
 
 def read_ledger(path: Path) -> list[dict]:
-    """提出台帳を読む。表計算ソフトが付けた BOM は外し、人が足した列はそのまま保つ。"""
+    """提出台帳を読む。表計算ソフトが付けた BOM は外し、人が足した列はそのまま保つ。
+
+    1行目が見出しでなければ LedgerError（全部の行の列がずれて、書き戻すと中身が消える）。
+    """
     if not path.exists():
         return []
     rows = []
     with path.open(newline="", encoding="utf-8-sig") as handle:
-        for raw in csv.DictReader(handle):
+        reader = csv.DictReader(handle)
+        header = reader.fieldnames or []
+        missing = [col for col in REQUIRED_COLUMNS if col not in header]
+        if missing:
+            raise LedgerError(
+                f"台帳 {path} の1行目が見出しではありません（足りない列 {missing}。いまの1行目 {','.join(header)[:80]!r}）。"
+                "マージの印や区切り文字の変化がないかを確かめて、見出しの行を直してください"
+            )
+        for raw in reader:
             row = {col: "" for col in LEDGER_COLUMNS}
             row.update({key: value or "" for key, value in raw.items() if isinstance(key, str)})
             rows.append(row)
@@ -150,9 +171,45 @@ def annotate_ledger(path: Path, ref: str, note: str) -> None:
 
 
 def submissions_today(rows: list[dict], competition: str, now: datetime | None = None) -> int:
-    """台帳から数えた今日（UTC）の提出数。Kaggle の提出枠は UTC 0時にリセットされる。"""
-    today = (now or datetime.now(UTC)).astimezone(UTC).date().isoformat()
-    return sum(1 for r in rows if r["competition"] == competition and r["submitted_at"][:10] == today)
+    """台帳から数えた今日（UTC）の提出数。Kaggle の提出枠は UTC 0時にリセットされる。
+
+    日時を読めない行と、時差の無い行（どの日の提出か決まらない）があれば LedgerError。
+    コンペ名の無い行も、このコンペの提出かもしれないので数える。
+    """
+    today = (now or datetime.now(UTC)).astimezone(UTC).date()
+    used, unreadable = 0, []
+    for number, row in enumerate(rows, start=1):
+        if row["competition"] not in ("", competition):
+            continue
+        try:
+            stamp = datetime.fromisoformat(row["submitted_at"])
+        except ValueError:
+            stamp = None
+        if stamp is None or stamp.tzinfo is None:
+            unreadable.append(f"{number} 件目 {row['submitted_at']!r}（{row.get('message') or 'メッセージなし'}）")
+        elif stamp.astimezone(UTC).date() == today:
+            used += 1
+    if unreadable:
+        more = f" ほか {len(unreadable) - 3} 件" if len(unreadable) > 3 else ""
+        raise LedgerError(
+            f"台帳 {LEDGER_FILE} の submitted_at を読めない行があり、今日の提出数を数えられません: "
+            f"{'、'.join(unreadable[:3])}{more}。2027-01-10T09:00:00+09:00 のように、時差まで書いてください"
+        )
+    return used
+
+
+def lost_ledger_commit(root: Path) -> str:
+    """台帳が最後にあったコミット（Git の履歴に台帳が無ければ空文字）。履歴を調べられなければ LedgerError。"""
+    if not (root / ".git").exists():
+        return ""
+    command = ["git", "log", "--all", "-1", "--diff-filter=AM", "--format=%h", "--", LEDGER_FILE]
+    try:
+        out = subprocess.run(command, cwd=root, capture_output=True, text=True, timeout=30, check=True)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise LedgerError(
+            f"台帳 {LEDGER_FILE} が無く、Git の履歴にあったかも調べられません（{exc}）。今日の提出数を数えられません"
+        ) from exc
+    return out.stdout.strip()
 
 
 # ---- 事前検査 -----------------------------------------------------------------
@@ -160,10 +217,26 @@ def submissions_today(rows: list[dict], competition: str, now: datetime | None =
 
 def find_results(run: Path) -> dict | None:
     """実行のフォルダの results.json を読む（無ければ None）。"""
-    from utils.artifacts import RESULTS_FILE, load_results
-
     path = run / RESULTS_FILE
     return load_results(path) if path.exists() else None
+
+
+def file_mismatch(file: Path, results: dict) -> str:
+    """file が、その実行の書いた提出ファイルだと言えない理由（同じ内容なら空文字）。"""
+    name = results.get("exp_name") or "(名前なし)"
+    recorded = (results.get("submission") or {}).get("sha256")
+    if not recorded:
+        return (
+            f"実行 {name} の results.json に提出ファイルのハッシュ（submission.sha256）がなく、"
+            "この実行が書いたファイルかを確かめられません（記録を始める前の実行か、提出ファイルを作らなかった実行）"
+        )
+    actual = file_sha256(file)
+    if actual != recorded:
+        return (
+            f"提出ファイルの内容が、実行 {name} が書いた submission.csv と違います"
+            f"（SHA-256: 記録 {recorded[:12]}… / このファイル {actual[:12]}…）"
+        )
+    return ""
 
 
 def parse_limits(payload: dict) -> int | None:
@@ -212,6 +285,7 @@ def preflight(
     warnings: list[str] = []
     info: dict = {"exp": "", "run": "", "cv": ""}
     notes: list[str] = []  # 検査を通すために使った指定。台帳に残す
+    credited = True  # この提出の LB を、results の実行のものとして台帳に残してよいか
     slug = comp.get("slug") or ""
     sub_cfg = comp.get("submission", {})
 
@@ -255,6 +329,16 @@ def preflight(
                     )
             elif beside is not None and file.parent.resolve() != run.resolve():
                 errors.append(f"提出ファイルは --run とは別の実行のフォルダにあります: {file.parent}")
+            mismatch = file_mismatch(file, results) if results is not None else ""
+            if mismatch and untracked:
+                credited = False
+                warnings.append(f"{mismatch}。CV と LB は、この実行に結び付けません（--untracked）")
+                notes.append(f"--untracked: {results.get('exp_name')} が書いた提出ファイルとは確かめられない")
+            elif mismatch:
+                errors.append(
+                    f"{mismatch}。LB が別のモデルの CV と並ぶので提出しません。学習し直して、できた submission.csv を"
+                    "そのまま出してください（後処理は make_submission に入れる。実行に結び付けずに出すなら --untracked）"
+                )
             sample = sample or C.sample_submission_path(comp, root)
             if skip_validation:
                 warnings.append("形式検査を省略しました（--skip-validation）")
@@ -273,9 +357,9 @@ def preflight(
                 errors.extend(f"形式: {p}" for p in problems)
 
     if results is not None:
-        exp_name = str(results.get("exp_name", ""))
-        info["exp"], _, info["run"] = exp_name.partition("/")
-        info["cv"] = results.get("cv", {}).get("score", "")
+        if credited:
+            info["exp"], _, info["run"] = str(results.get("exp_name", "")).partition("/")
+            info["cv"] = results.get("cv", {}).get("score", "")
         if not results.get("comparable", True) and not allow_partial:
             errors.append(
                 "この実行は debug または一部の fold だけの結果です。全 fold で回し直してから提出してください"
@@ -289,19 +373,35 @@ def preflight(
         if results.get("git", {}).get("dirty"):
             warnings.append("未コミットの変更がある状態で学習した結果です。再現できるようコミットを検討してください")
 
-    rows = ledger_rows if ledger_rows is not None else read_ledger(root / LEDGER_FILE)
-    used = submissions_today(rows, slug, now)
     limit = int(sub_cfg.get("daily_limit", 5) or 0)
-    info["used_today"] = used
+    source = "kaggle" if remaining is not None else "台帳"
+    rows, used, ledger = ledger_rows, None, root / LEDGER_FILE
+    try:
+        if rows is None:
+            with ledger_lock(ledger):
+                if remaining is None and not ledger.exists() and (commit := lost_ledger_commit(root)):
+                    raise LedgerError(
+                        f"台帳 {LEDGER_FILE} がありませんが、Git の履歴にはあります。今日の提出数を数えられません。"
+                        f"`git checkout {commit} -- {LEDGER_FILE}` で戻してください"
+                    )
+                rows = read_ledger(ledger)
+        used = submissions_today(rows, slug, now)
+    except LedgerError as exc:
+        # Kaggle が残り回数を答えていれば、日時を読めない行があっても枠は分かる。
+        # 1行目の壊れた台帳は、提出を記録できないので、どちらの場合も止める
+        (errors if remaining is None or rows is None else warnings).append(exc.message)
+    if remaining is None and used is not None:
+        remaining = max(limit - used, 0)
+    info["used_today"] = "?" if used is None else used
     info["daily_limit"] = limit
-    info["remaining"] = remaining if remaining is not None else max(limit - used, 0)
-    info["remaining_source"] = "kaggle" if remaining is not None else "台帳"
-    if info["remaining"] <= 0:
-        errors.append(f"今日の提出枠が残っていません（{info['remaining_source']}調べ。上限 {limit} 回/日）")
-    elif info["remaining"] == 1 and use_last_slot:
+    info["remaining"] = "?" if remaining is None else remaining  # "?" のときは、理由をエラーに入れてある
+    info["remaining_source"] = source
+    if remaining is not None and remaining <= 0:
+        errors.append(f"今日の提出枠が残っていません（{source}調べ。上限 {limit} 回/日）")
+    elif remaining == 1 and use_last_slot:
         warnings.append("今日の提出枠はこれが最後の1回です（--use-last-slot）")
         notes.append("--use-last-slot: 今日の最後の提出枠")
-    elif info["remaining"] == 1:
+    elif remaining == 1:
         errors.append(
             "今日の提出枠はこれが最後の1回です。やり直し用に残してください（人が使うと決めた場合だけ --use-last-slot）"
         )
@@ -427,7 +527,11 @@ def _run_streaming(args: list[str], on_line=None) -> tuple[int, str]:
 )
 @click.option("--allow-partial", is_flag=True, help="debug / 一部 fold の結果でも提出する")
 @click.option("--skip-validation", is_flag=True, help="sample_submission との形式検査を省く")
-@click.option("--untracked", is_flag=True, help="元の実行が無いファイルを提出する（台帳のメモに残る）")
+@click.option(
+    "--untracked",
+    is_flag=True,
+    help="元の実行が無い、または元の実行が書いたものと内容の違うファイルを提出する（台帳のメモに残る）",
+)
 @click.option("--use-last-slot", is_flag=True, help="今日の最後の提出枠を使う（台帳のメモに残る）")
 @click.option("--execute", is_flag=True, help="実際に提出する（付けなければ dry-run）")
 def main(
@@ -479,6 +583,12 @@ def main(
         f"提出枠      : 残り {info['remaining']}（{info['remaining_source']}調べ） / "
         f"今日の台帳 {info['used_today']} 件 / 上限 {info['daily_limit']}"
     )
+    if info["remaining_source"] == "台帳":
+        click.echo(
+            "警告: Kaggle に残り提出数を問い合わせられませんでした。提出枠は台帳から数えた値で、"
+            "画面から出したものなど、台帳に無い提出は入っていません"
+            + ("" if (root / LEDGER_FILE).exists() else f"（台帳 {LEDGER_FILE} はまだありません）")
+        )
     if "days_left" in info:
         click.echo(f"締切まで    : {info['days_left']} 日")
     for text in warnings:
@@ -514,7 +624,7 @@ def main(
         try:
             append_ledger(ledger, row)
             recorded["ref"] = ref
-        except OSError as exc:
+        except (OSError, LedgerError) as exc:
             recorded["error"] = exc
 
     def on_line(line: str) -> None:

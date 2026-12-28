@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import numpy as np
@@ -160,6 +161,19 @@ def test_state_captured_at_the_start_is_recorded_as_given(tmp_path):
     path = A.save_results(tmp_path, exp_name="x/000", cv=cv, git=git, evaluator_state=state, root=tmp_path)
     rec = json.loads(path.read_text())
     assert rec["git"] == git and rec["evaluator"] == state
+
+
+def test_results_record_the_hash_of_the_submission_the_run_wrote(tmp_path):
+    # 提出の事前検査（tools/submit.py）が、送るファイルとその実行の対応を確かめるのに使う
+    _, _, cv = make_cv()
+
+    def save():
+        return json.loads(A.save_results(tmp_path, exp_name="x/000", cv=cv, root=tmp_path).read_text())
+
+    assert save()["submission"] == {"sha256": None}  # 提出ファイルを作らなかった実行
+    content = b"id,target\n1,0.5\n"
+    (tmp_path / "submission.csv").write_bytes(content)
+    assert save()["submission"] == {"sha256": hashlib.sha256(content).hexdigest()}
 
 
 def test_values_read_back_from_csv_are_bit_identical(tmp_path):

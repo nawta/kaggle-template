@@ -1,5 +1,6 @@
 import json
 import shutil
+import subprocess
 import sys
 from datetime import UTC, datetime
 
@@ -8,9 +9,17 @@ import pytest
 from click.testing import CliRunner
 
 from tools import submit as T
+from utils import artifacts as A
 from utils import competition as C
 
 NOW = datetime(2027, 1, 10, 12, 0, tzinfo=UTC)
+
+
+def record_hash(run):
+    """いまの submission.csv を「この実行が書いたもの」として results.json に残す（本物の実行と同じ形）。"""
+    record = json.loads((run / "results.json").read_text())
+    record["submission"] = {"sha256": A.file_sha256(run / "submission.csv")}
+    (run / "results.json").write_text(json.dumps(record))
 
 
 @pytest.fixture
@@ -30,6 +39,7 @@ def project(tmp_path):
         "git": {"dirty": False},
     }
     (run / "results.json").write_text(json.dumps(results))
+    record_hash(run)
     comp = C.load_competition(tmp_path)
     comp["slug"] = "demo"
     comp["submission"]["sample_submission"] = "input/demo/sample_submission.csv"
@@ -137,6 +147,7 @@ def test_id_spelling_is_compared_as_text(project):
     (run / "submission.csv").write_text("id,target\n1,0.1\n2,0.2\n3,0.3\n")
     assert any("形式" in e and "id の集合" in e for e in check(project)[0])
     (run / "submission.csv").write_text("id,target\n001,0.1\n002,0.2\n003,0.3\n")
+    record_hash(run)
     assert check(project)[0] == []
 
 
@@ -590,3 +601,201 @@ def test_submission_backfilled_before_its_ref_is_read_is_not_counted_twice(tmp_p
     for _ in range(2):  # 番号の分からない提出どうしは、まとめない
         T.append_ledger(path, {"submitted_at": stamp, "competition": "demo", "ref": ""})
     assert T.submissions_today(T.read_ledger(path), "demo", NOW) == 3
+
+
+# ---- 提出ファイルと実行の対応（results.json の submission.sha256） ------------------------------------
+
+
+def make_run(root, name, target, **changes):
+    """提出ファイルとその記録がそろった実行を置く。"""
+    run = root / "output" / "experiments" / name
+    run.mkdir(parents=True)
+    pd.DataFrame({"id": [1, 2, 3], "target": target}).to_csv(run / "submission.csv", index=False)
+    record = {"exp_name": name, "cv": {"score": 0.9}, "comparable": True, **changes}
+    (run / "results.json").write_text(json.dumps(record))
+    record_hash(run)
+    return run
+
+
+def test_debug_file_cannot_be_submitted_under_another_run(project):
+    # 再発防止: debug の実行の提出ファイルを写し、--run で良い実行を指すと、その CV で検査を通っていた
+    root, good, _ = project
+    debug = make_run(root, "exp001_x/000_debug", [9.0, 9.0, 9.0], comparable=False)
+    moved = root / "output" / "post" / "submission.csv"
+    moved.parent.mkdir()
+    shutil.copy(debug / "submission.csv", moved)
+    errors = check(project, file=moved, run=good)[0]
+    assert len(errors) == 1 and "exp001_x/000 " in errors[0] and "違います" in errors[0]
+    shutil.copy(good / "submission.csv", moved)  # 同じ内容の写しなら通る
+    assert check(project, file=moved, run=good)[0] == []
+
+
+def test_submission_overwritten_after_training_is_refused(project, cli):
+    # 再発防止: 学習のあとで submission.csv を 0 で埋めても、その実行の CV が付いたまま提出できた
+    invoke, calls, root = cli
+    _, run, _ = project
+    pd.DataFrame({"id": [1, 2, 3], "target": [0.0, 0.0, 0.0]}).to_csv(run / "submission.csv", index=False)
+    result = invoke()
+    assert result.exit_code == 2 and calls == [] and not (root / T.LEDGER_FILE).exists()
+    assert "exp001_x/000" in result.output and "違います" in result.output
+
+
+def test_run_without_a_recorded_hash_is_refused_with_its_own_message(project):
+    root, run, _ = project
+    for missing in ({}, {"submission": {"sha256": None}}):  # 記録を始める前の実行と、提出ファイルを作らなかった実行
+        record = json.loads((run / "results.json").read_text())
+        record.pop("submission", None)
+        (run / "results.json").write_text(json.dumps(record | missing))
+        errors = check(project)[0]
+        assert len(errors) == 1 and "exp001_x/000" in errors[0] and "ハッシュ" in errors[0]
+    # --kernel の提出には、手元に照合するファイルが無い
+    kernel = {"file": root / "submission.csv", "kernel": "nawta/infer", "kernel_version": 3}
+    assert check(project, run=run, **kernel)[0] == []
+
+
+def test_untracked_changed_file_is_not_credited_to_the_run(project, cli):
+    # 後処理したファイルなど。提出はできるが、LB をその実行の CV と並べない。元の実行はメモに残る
+    invoke, calls, root = cli
+    _, run, _ = project
+    pd.DataFrame({"id": [1, 2, 3], "target": [0.2, 0.2, 0.2]}).to_csv(run / "submission.csv", index=False)
+    result = invoke("--untracked")
+    assert result.exit_code == 0, result.output
+    row = T.read_ledger(root / T.LEDGER_FILE)[0]
+    assert (row["exp"], row["run"], row["cv"], row["message"]) == ("", "", "", "baseline")
+    assert "--untracked" in row["note"] and "exp001_x/000" in row["note"]
+    edit_results(run, comparable=False)
+    assert invoke("--untracked").exit_code == 2 and len(calls) == 1  # debug の実行のものは、これでも出せない
+
+
+def test_untracked_is_not_noted_when_the_file_is_the_one_the_run_wrote(project):
+    errors, warnings, info = check(project, untracked=True)
+    assert errors == [] and warnings == [] and info["note"] == "" and info["exp"] == "exp001_x"
+
+
+# ---- Kaggle に残り提出数を聞けないとき、台帳から数える ----------------------------------------------
+
+
+@pytest.fixture
+def offline(project, monkeypatch):
+    """Kaggle に問い合わせられない状態の dry-run。返り値は (実行関数, 台帳のパス)。"""
+    root, run, comp = project
+    comp["submission"]["daily_limit"] = 5
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: None)
+    monkeypatch.setattr(T, "_run_streaming", lambda *a, **k: pytest.fail("dry-run で kaggle CLI を呼んではいけない"))
+    ledger = root / T.LEDGER_FILE
+    ledger.parent.mkdir()
+    return (lambda: CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline"])), ledger
+
+
+def ledger_rows(stamp, n=5, competition="demo"):
+    return [
+        {"submitted_at": stamp, "competition": competition, "ref": str(i), "message": f"提出{i}"}
+        for i in range(1, n + 1)
+    ]
+
+
+@pytest.mark.parametrize(
+    "stamp",
+    [
+        "2027/01/10 9:00",  # 表計算ソフトが書き換えた日時
+        "2027-01-10 09:00:00",  # 時差が無い。JST で書いた行を UTC と読むと、日付がずれて数え落とす
+        "2027-01-10",
+        "",
+    ],
+)
+def test_unreadable_ledger_date_is_an_error_not_a_zero(project, stamp):
+    # 再発防止: 先頭 10 文字を比べるだけだったので、読めない日時の行は 0 件と数えられた
+    rows = [*ledger_rows("2027-01-10T01:00:00+00:00", 1), *ledger_rows(stamp, 1)]
+    errors, _, info = check(project, ledger_rows=rows)
+    assert len(errors) == 1 and "2 件目" in errors[0] and repr(stamp) in errors[0] and "提出1" in errors[0]
+    assert info["remaining"] == "?"
+    # Kaggle が残り回数を答えたときは、台帳で数えなくてよい。直すべき行として知らせるだけにする
+    errors, warnings, info = check(project, ledger_rows=rows, remaining=2)
+    assert errors == [] and info["remaining"] == 2 and any("2 件目" in w for w in warnings)
+    # 別のコンペの行は数に関係しない。コンペ名の無い行は、どのコンペのものか分からないので見逃さない
+    assert check(project, ledger_rows=ledger_rows(stamp, 1, "other"))[0] == []
+    assert any("1 件目" in e for e in check(project, ledger_rows=ledger_rows(stamp, 1, ""))[0])
+
+
+def test_ledger_dates_are_compared_in_utc_whatever_zone_they_are_written_in(project):
+    # 再発防止: JST で書いた行は、日付の文字が UTC の今日と違うので数えられなかった
+    assert T.submissions_today(ledger_rows("2027-01-11T03:00:00+09:00"), "demo", NOW) == 5  # UTC では 10 日の 18 時
+    assert T.submissions_today(ledger_rows("2027-01-10T08:59:00+09:00"), "demo", NOW) == 0  # UTC では 9 日
+    assert T.submissions_today(ledger_rows("2027-01-10T23:59:59Z"), "demo", NOW) == 5
+    errors, _, info = check(project, ledger_rows=ledger_rows("2027-01-11T03:00:00+09:00"))
+    assert info["used_today"] == 5 and any("提出枠" in e for e in errors)
+
+
+def test_fallback_count_is_announced_in_the_output(offline, monkeypatch):
+    dry_run, ledger = offline
+    first = dry_run()  # 最初の提出の前。台帳はまだ無い
+    assert first.exit_code == 0, first.output
+    assert "問い合わせられませんでした" in first.output and "台帳から数えた" in first.output
+    assert "まだありません" in first.output and not ledger.exists()
+    T.write_ledger(ledger, ledger_rows(datetime.now(UTC).isoformat(timespec="seconds"), 2))
+    second = dry_run()
+    assert second.exit_code == 0 and "残り 3（台帳調べ）" in second.output and "まだありません" not in second.output
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 3)
+    assert "問い合わせられませんでした" not in dry_run().output
+
+
+@pytest.mark.parametrize("damage", ["conflict", "no_header", "semicolons"])
+def test_ledger_with_a_broken_header_blocks_the_submission(offline, monkeypatch, damage):
+    # 再発防止: 1行目がマージの印だと、全部の行の列がずれて 0 件と数えられた
+    dry_run, ledger = offline
+    T.write_ledger(ledger, ledger_rows(datetime.now(UTC).isoformat(timespec="seconds")))
+    text = ledger.read_text(encoding="utf-8")
+    text = {
+        "conflict": "<<<<<<< HEAD\n" + text,
+        "no_header": text.split("\n", 1)[1],
+        "semicolons": text.replace(",", ";"),
+    }[damage]
+    ledger.write_text(text, encoding="utf-8")
+    result = dry_run()
+    assert result.exit_code == 2 and "見出し" in result.output and "残り ?" in result.output
+    # 読めない台帳に書き足すと、いまある行が消える。Kaggle が残り回数を答えても、記録できないので止める
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 3)
+    assert dry_run().exit_code == 2
+    with pytest.raises(T.LedgerError):
+        T.append_ledger(ledger, {"submitted_at": "2027-01-10T01:00:00+00:00", "competition": "demo"})
+    assert ledger.read_text(encoding="utf-8") == text
+
+
+def test_conflict_marker_inside_the_ledger_is_named(offline):
+    dry_run, ledger = offline
+    T.write_ledger(ledger, ledger_rows("2027-01-10T01:00:00+00:00", 2))
+    ledger.write_text(ledger.read_text(encoding="utf-8") + "=======\n", encoding="utf-8")
+    result = dry_run()
+    assert result.exit_code == 2 and "3 件目" in result.output and "=======" in result.output
+
+
+def test_ledger_that_went_missing_is_an_error(offline):
+    # 再発防止: 台帳が消えていると「残り 5」と表示された。Git の履歴に台帳があれば、提出はもうしている
+    dry_run, ledger = offline
+    root = ledger.parent.parent
+
+    def git(*args):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *identity, *args], cwd=root, check=True, capture_output=True)
+
+    git("init", "-q")
+    T.write_ledger(ledger, ledger_rows("2027-01-10T01:00:00+00:00", 1))
+    git("add", "-f", T.LEDGER_FILE)
+    git("commit", "-q", "-m", "ledger")
+    git("rm", "-q", T.LEDGER_FILE)
+    git("commit", "-q", "-m", "lost")
+    ledger.parent.mkdir(exist_ok=True)
+    result = dry_run()
+    assert result.exit_code == 2 and "履歴" in result.output and "残り ?" in result.output
+    restore = result.output.split("git checkout ", 1)[1].split("`", 1)[0]
+    git("checkout", *restore.split())  # 表示されたコマンドで戻せる
+    assert dry_run().exit_code == 0
+
+
+def test_missing_ledger_with_an_unreadable_history_is_an_error(offline):
+    dry_run, ledger = offline
+    (ledger.parent.parent / ".git").mkdir()  # 壊れたリポジトリ。台帳があったかどうかを確かめられない
+    result = dry_run()
+    assert result.exit_code == 2 and "調べられません" in result.output and "残り ?" in result.output

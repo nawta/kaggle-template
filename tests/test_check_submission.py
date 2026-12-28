@@ -317,6 +317,19 @@ def test_submission_without_a_number_is_reported_and_not_added(lb):
     assert rows == [] and "1 件" in output and "ref" in output
 
 
+def test_ledger_with_a_broken_header_is_reported_and_not_rewritten(tmp_path, monkeypatch):
+    # 再発防止: 1行目がマージの印の台帳に書き戻すと、いまある行の列が捨てられた
+    ledger = tmp_path / submit.LEDGER_FILE
+    submit.append_ledger(ledger, {"submitted_at": "2027-01-10T10:00:00+00:00", "competition": "demo", "ref": "7"})
+    broken = "<<<<<<< HEAD\n" + ledger.read_text(encoding="utf-8")
+    ledger.write_text(broken, encoding="utf-8")
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(T, "fetch_submissions", lambda slug: [sub("9", "m", "2027-01-10T11:00:00Z")])
+    result = CliRunner().invoke(T.main, ["demo"])
+    assert result.exit_code == 1 and "見出し" in result.output and "<<<<<<< HEAD" in result.output
+    assert ledger.read_text(encoding="utf-8") == broken
+
+
 def test_no_update_leaves_the_ledger_alone(lb, tmp_path):
     lb([sub("9", "m", "2027-01-10T11:00:00Z")], "--no-update")
     assert not (tmp_path / submit.LEDGER_FILE).exists()
