@@ -41,7 +41,7 @@ python3 tools/kaggle_kb.py sql "select * from heuristics where id = 'mirror-the-
 python3 tools/kaggle_kb.py show birdclef-2024/i1
 ```
 
-件数が多いときは `--brief` で id・根拠の強さ・判定・題名だけを見てから `show` で読みます。`search`・`similar`・`show`・`sql` は `--json` でも出せます。
+件数が多いときは `--brief` で id・カテゴリ・根拠の強さ・判定・題名だけを見てから `show` で読みます。`search`・`similar`・`show`・`sql` は `--json` でも出せます。
 `sql` は、数を数えるときと、条件をつないで全件を並べるときに使います。表の一覧は README の「データベースとして使う」にあります。`verdict` は insight の `winners_did`・`impact`・`ranks` への判定で、`rule` は照合していません。定石を判定する検証エージェントはいないので、定石の `verdict` はいつも `not checked` です。
 
 ## 読むときの注意

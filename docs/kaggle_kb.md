@@ -93,7 +93,7 @@
 
 **カテゴリとドメインで絞る答えを、`search` と揃えた。** 定石はカテゴリをいくつも持ち、`domains` が空なら全ドメイン向けです。`heuristics` の1つの列だけで絞ると、2つ目以降のカテゴリの定石と、全ドメイン向けの定石が抜けます。そこで `heuristic_categories` と `heuristic_domains` のビューを置き、`heuristics` の列は `primary_category` という名前にしました。`taxonomy.json` の全部の値について、ビューと `search` が同じ id を返すことをテストで確かめています。
 
-**1行だけを読む人に、危ない規則だと分かるようにした。** 2つ目以降のカテゴリで見つかった定石は、`primary_category` だけを見ると、`leak_exploitation` に入っていることが分かりません。そこで `categories` に、カテゴリの全部を並べます。文書に載せた、`heuristics` を読む文は、どれも `categories`、`verdict`、`evidence_level`、`contrast_basis` を出します。例を足したときに列を忘れると、テストが落ちます。定石の `anti_pattern`（避けること）と insight の `field_did`（それ以外の参加者がやったこと）は、意味が違うので列を分けました。
+**1行だけを読む人に、危ない規則だと分かるようにした。** 2つ目以降のカテゴリで見つかった定石は、`primary_category` だけを見ると、`leak_exploitation` に入っていることが分かりません。そこで `categories` に、カテゴリの全部を並べます。文書に載せた、`heuristics` を読む文は、どれも `categories`、`verdict`、`evidence_level`、`contrast_basis` を出します。例を足したときに列を忘れると、テストが落ちます。`search --brief` の1行にも、定石のカテゴリの全部と、insight のカテゴリを出します。定石の `anti_pattern`（避けること）と insight の `field_did`（それ以外の参加者がやったこと）は、意味が違うので列を分けました。
 
 **定石の `verdict` を、空にせず `not checked` にした。** 空（NULL）だと、`verdict <> 'unsupported'` と書いただけで、定石が1件も残りません。
 

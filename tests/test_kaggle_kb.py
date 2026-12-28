@@ -409,7 +409,8 @@ def test_patterns_are_searchable_and_report_their_support(root, kb, two_competit
 def test_the_text_of_a_pattern_names_each_of_its_categories(root, kb, two_competitions):
     leaky = {**pattern(), "categories": ["postprocessing", "leak_exploitation"]}
     write_json(root / "patterns" / f"{leaky['id']}.json", leaky)
-    for args in (("show", leaky["id"]), ("search", "test domain", "--scope", "patterns")):
+    search = ("search", "test domain", "--scope", "patterns")
+    for args in (("show", leaky["id"]), search, (*search, "--brief")):
         code, out = kb(*args)
         assert code == 0
         assert "postprocessing, leak_exploitation" in out.splitlines()[0]
@@ -1271,9 +1272,10 @@ def test_a_damaged_taxonomy_is_reported_without_a_traceback(
 
 
 @pytest.mark.parametrize("args", [("search", "--brief"), ("similar", "--domain", "audio", "--domain", "tabular")])
-def test_one_line_listings_show_the_evidence_level_and_the_verdict(kb, two_competitions, write_checks, args):
+def test_one_line_listings_show_the_category_and_how_far_to_trust_it(kb, two_competitions, write_checks, args):
     kb("seal", str(write_checks()))
     line = {part: next(row for row in kb(*args)[1].splitlines() if part in row) for part in ("24/i1", "18/i1", "18/i2")}
+    assert "pseudo_labeling" in line["24/i1"] and "feature_engineering" in line["18/i1"]
     assert "primary" in line["24/i1"] and "supported on winners_did, impact, ranks" in line["24/i1"]
     assert "primary" in line["18/i1"] and "not checked" in line["18/i1"]
     assert "memory" in line["18/i2"] and "not checked" in line["18/i2"]

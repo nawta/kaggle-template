@@ -35,7 +35,7 @@ python3 tools/kaggle_kb.py show birdclef-2024/i1
 | オプション | 効果 |
 |---|---|
 | `--json` | 機械処理用に JSON で出力する |
-| `--brief` | 1件1行で出力する。insight には、根拠の強さと検証エージェントの判定も付く |
+| `--brief` | 1件1行で出力する。insight には、カテゴリ、根拠の強さ、検証エージェントの判定も付く。pattern には、カテゴリの全部が付く |
 | `--limit N` | 表示件数。既定は 8 |
 | `--min-evidence primary` | 一次情報（`ranks` に挙げたチーム自身の writeup、コード、論文）を今回読んで書いた insight だけに絞る |
 | `--verified` | 検証エージェントの今の判定が `supported` の insight だけに絞る。判定の範囲は「insight の読み方」にある |

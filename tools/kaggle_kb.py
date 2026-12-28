@@ -950,7 +950,10 @@ SCOPE_FILTERS = {
 
 
 def render_brief(row: dict) -> str:
-    label = f"[{trust_label(row)}]  " if "evidence_level" in row else ""
+    if "category" in row:
+        label = f"[{row['category']} · {trust_label(row)}]  "
+    else:
+        label = f"[{', '.join(row['categories'])}]  " if "categories" in row else ""
     return f"{row['id']}  {label}{row.get('title') or row.get('team')}"
 
 
