@@ -2256,6 +2256,37 @@ def test_build_db_does_not_replace_a_file_that_it_does_not_own(root, capsys, tmp
     assert contents(folder) == before
 
 
+def _journal_beside(path):
+    path.with_name(f"{path.name}-journal").write_bytes(b"pages of a change that is not finished")
+
+
+@pytest.mark.parametrize("built_before, occupy", [(False, _text_file), (True, _text_file), (True, _journal_beside)])
+def test_build_db_checks_the_target_again_after_it_wrote_the_new_file(
+    root, capsys, monkeypatch, tmp_path_factory, full_kb, built_before, occupy
+):
+    folder = tmp_path_factory.mktemp("elsewhere")
+    path = folder / "target.sqlite"
+    if built_before:
+        assert full_kb("build-db", "--out", str(path))[0] == 0
+    connect = sqlite3.connect
+    expected = {}
+
+    def connect_while_another_program_works(database, *args, **options):
+        """Stand in for a program that writes beside or over the target while build-db writes its temporary file."""
+        if database != ":memory:":
+            occupy(path)
+            expected.update(contents(folder))
+        return connect(database, *args, **options)
+
+    monkeypatch.setattr(sqlite3, "connect", connect_while_another_program_works)
+    capsys.readouterr()
+    assert kaggle_kb.main(["--root", str(root), "build-db", "--out", str(path)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "--out" in captured.err and "target.sqlite" in captured.err
+    assert contents(folder) == expected != {}
+
+
 def test_build_db_does_not_create_a_missing_folder(root, capsys, full_kb):
     path = root / "no-such-folder" / "kb.sqlite"
     assert kaggle_kb.main(["--root", str(root), "build-db", "--out", str(path)]) == 2

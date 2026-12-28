@@ -1551,14 +1551,20 @@ def reason_not_to_write(target: Path) -> str | None:
     return None
 
 
-def write_database(database: sqlite3.Connection, target: Path) -> None:
-    """Put a complete file in place in one step. A build that is killed leaves a file that .gitignore covers."""
+def write_database(database: sqlite3.Connection, target: Path) -> str | None:
+    """Put a complete file in place in one step. A build that is killed leaves a file that .gitignore covers.
+
+    Returns why it left the target alone when another program came to use it in the meantime.
+    """
     temporary = target.with_name(f".{uuid.uuid4().hex}-{target.name}")
     try:
         with closing(sqlite3.connect(temporary)) as file:
             file.execute("PRAGMA journal_mode = MEMORY")  # a journal file would outlive a write that fails
             database.backup(file)
-        os.replace(temporary, target)
+        problem = reason_not_to_write(target)
+        if problem is None:
+            os.replace(temporary, target)
+        return problem
     finally:
         temporary.unlink(missing_ok=True)
 
@@ -1570,7 +1576,7 @@ def cmd_build_db(kb: Kb, args: argparse.Namespace) -> int:
         problem = reason_not_to_write(target)
         if problem is None:
             with build_database(kb) as database:
-                write_database(database, target)
+                problem = write_database(database, target)
                 for name in ("competitions", "solutions", "insights", "patterns", "heuristics"):
                     counts.append(f"{database.execute(f'SELECT COUNT(*) FROM {name}').fetchone()[0]} {name}")
     except (OSError, sqlite3.Error) as exc:
