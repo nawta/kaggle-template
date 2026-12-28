@@ -468,7 +468,9 @@
 
 - solutions r2 summary says answers are 'chosen by first-place and second-place votes', while corrected i5 says grids were ranked by how many passes returned them. The two may describe the same rule; the record and notes do not settle it.
 - what_separated_top says the gold teams quantized 'to 3 or 4 bits', but the r13 summary gives 2.54 bits on average for DeepSeek V4.1 Flash. No check or correction covers this, so it was not changed.
+  - （2026-12-29、保守者）`what_separated_top` に 13 位の 2.54 bit を添えた。ページは読んでいない。
 - what_separated_top says 'silver teams either' post-trained a 27B model (rank 30) or ran the large model 'at half the throughput' (rank 46). This leaves out silver rank 162 (NVARC plus an LLM stage), and 445 tokens/s is about 36% to 62% of the 713 to 1,240 range. No check or correction covers this, so it was not changed.
+  - （2026-12-29、保守者）`what_separated_top` を、読んだ銀の 3 チーム（30 位、46 位、162 位）を挙げ、46 位は約 445 tokens/s と書く文に直した。ページは読んでいない。
 
 ## ariel-data-challenge-2025
 
@@ -501,6 +503,7 @@
 ## google-quest-challenge
 
 - survey.limitations (outside the fields assigned, not changed): 'the one account of a submission without post-processing is a blog post' still carries the old i1 claim. The i1 check says the blog confirms the missed trick but does not say that raw outputs were submitted.
+  - （2026-12-29、保守者）`survey.limitations` を、i1 の照合の注に合わせて直した（ブログは「65 位あたり」と書き、後処理なしで提出したとは書いていない）。ページは読んでいない。
 - solutions r45 stack (outside the fields assigned, not changed): the tag 'simple-average' still carries the old 'plain average' claim. The verifier narrowed it to an average by the title only, because the page body does not say how the four models were combined (i7).
 
 ## human-protein-atlas-image-classification
@@ -521,6 +524,7 @@
 ## instant-gratification
 
 - r7 key point: 'the best of 2,000 gains 0.00077'. The i5 check note says its reading of the thread returned 0.0077 and calls the point not settled. The record and insight i5 both keep 0.00077, which fits the SD of 0.00025, so it was left unchanged.
+  - （2026-12-29、保守者）スレッド 97047 を中継で読んだ。ページの文は「If we make 2000 randomized submissions, we expect an increase of LB 0.00077.」で、レコードの値が正しい。insight と判定は変えていない。
 
 ## jigsaw-multilingual-toxic-comment-classification
 
@@ -567,13 +571,13 @@
 
 # 第5波の照合者が、直さずに報告した点
 
-第5波の照合者（Opus）は、出典のページを読んで気づいたが直さなかった点を、作業の報告に書いた（13 コンペ、28 件）。上の一覧と違い、照合者がページを読んだうえでの指摘である。ただし、指摘の先の記述は直しておらず、別の読み手も確かめていない。
+第5波の照合者（Opus）は、直さなかった点を作業の報告に書いた（13 コンペ、28 件）。上の一覧と違い、大半は照合者がページを読んだうえでの指摘である。2 件は「確かめていない」「読んでいない」という断りで、ページとの食い違いを見たものではない（`image-matching-challenge-2024` の 2 件目、`vesuvius-challenge-surface-detection` の 4 件目）。1 件は、報告のあとの突き合わせで直っている（`humpback-whale-identification` の 4 件目）。残りは、指摘の先の記述を直しておらず、別の読み手も確かめていない。
 報告の該当する部分をそのまま載せている。上の「第5波で残った記述」と同じ記述を指しているものがある（`chaii`、`jigsaw`、`rfcx`）。
 
 次の 4 コンペは、照合が終わっていない（未照合の insight は計 18 件）。
 
-- `stanford-ribonanza-rna-folding`（7 件すべて未照合）: 照合者の応答を、モデルの安全分類器が途中で止めた。照合ファイルは無い。別のモデルや別の手段でのやり直しはしていない。やり直すかどうかは、利用者が決める。
-- `open-problems-multimodal`（6 件）、`humpback-whale-identification`（4 件）、`image-matching-challenge-2024`（1 件）: 取得の上限（16 回）に達して止まった。照合者が、まだ読んでいないページを報告に挙げている（`logs/kaggle_kb_runs_2026-12-29.tsv` の行と、作業ログを参照）。
+- `stanford-ribonanza-rna-folding`（7 件すべて未照合）: 照合者の応答を、モデルの安全分類器が途中で止めた。照合ファイルは無い。別のモデルや別の手段でのやり直しはしていない。やり直すか、レコードを外すかは、利用者が決める。それまで照合に回さないよう、`survey/kaggle_kb/queue/blocked.jsonl` に載せてある。
+- `open-problems-multimodal`（6 件）、`humpback-whale-identification`（4 件）、`image-matching-challenge-2024`（1 件）: 取得の上限（16 回）で止まった。前の 2 件は上限を超えてから気づいて止めている（17 回と 18 回）。まだ読んでいないページは、開発ログ（`logs/Log_2026-12-29.md` の第5波の節）に並べてある。
 
 ## arc-prize-2026-arc-agi-2
 
@@ -605,6 +609,7 @@
 - （照合者）Problems I saw in unchecked insights and left unedited, for the next verifier: i5 says rank 2 trained every backbone at 512x512. Its README table has no score for seresnext101 at that size. It also gives no opinion on size, so "found the wide input better" is only a reading of the table.
 - （照合者）Problems I saw in unchecked insights and left unedited, for the next verifier: i4 says rank 9 set the threshold to about 30% new_whale. The post calls this "another way" to determine the threshold and does not clearly say it was the one used.
 - （照合者）Problems I saw in unchecked insights and left unedited, for the next verifier: what_separated_top says ranks 1 to 3 fed 2:1 crops. The rank 3 post gives no input shape, and its README lists image size 320.
+  - （2026-12-29）このあとの突き合わせで、`what_separated_top` は 1 位と 2 位だけを挙げる文に直っている。
 
 ## image-matching-challenge-2024
 
@@ -641,3 +646,17 @@
 - （照合者）Left unchanged and not confirmed: The r1 summary and i4 field_did say the public leaderboard misled rank 1. The quotes I read say it 'trusted (overfitted) on probability fusion' and do not name the public leaderboard as the cause.
 - （照合者）Left unchanged and not confirmed: The rank 35 page gives 0.604 public and 0.587 private, which conflicts with the leaderboard's 0.60453. The record already notes this in its limitations.
 - （照合者）Left unchanged and not confirmed: The rank 113 page was not read. i1 cites it only as a search summary, in why_it_mattered.
+
+# 第5波のレコード 2 件を、別の系統のモデル（Codex）が読んで挙げた点
+
+2026-12-29 の記録の点検で、点検者（Codex、gpt-6.3-astra）が `arc-prize-2026-arc-agi-2` と `google-quest-challenge` のレコードと照合ファイルを読んだ（Web の取得なし）。2 件とも、要約が insight より多くを言っている箇所があった。レコードの中の記述で決まる 5 か所は保守者が直した（各レコードの照合ファイルの `corrections` に `summary fields (maintainer, …)` で始まる行がある）。下は、出典を読まないと決まらないので残した 4 点。点検の出力は `docs/guardrail_audit/trail_review_codex_kb_wave5.md`。
+
+## arc-prize-2026-arc-agi-2
+
+- （点検者）i3 chooses seven lost tasks where the i3 check note reports both seven and nine for the 3bpw checkpoint on the rank 46 page.
+- （点検者）i5 dismisses same-context disagreement too strongly given its own 20% rescue rate.
+
+## google-quest-challenge
+
+- （点検者）baseline says that the rank 45 team's '13 or more' vanilla models scored about 0.385 to 0.387; the count is absent from the r45 solution entry.
+- （点検者）i4 (supported): its claim that the other teams used no external data was checked on the pages of five of the eight other teams; the check note says it was not asked of the pages of ranks 2, 6 and 9.

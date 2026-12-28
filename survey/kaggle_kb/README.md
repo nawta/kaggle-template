@@ -168,7 +168,7 @@ survey/kaggle_kb/
 ├── patterns/            複数コンペに共通する定石。根拠の insight id を持つ
 ├── verification/        検証エージェントの判定。1コンペ1ファイル
 ├── queue/index.jsonl    コンペの一覧（調査キュー）
-├── queue/blocked.jsonl  調査できなかったコンペと理由。保守する人が書く。`queue` はここにあるコンペを出さない
+├── queue/blocked.jsonl  調査できなかったコンペと、レコードはあるが照合を止めたコンペ。理由つき。保守する人が書く。`queue` はここにあるコンペを出さない
 ├── SURVEY_BRIEF.md      調査エージェントへの指示書
 ├── VERIFY_BRIEF.md      検証エージェントへの指示書
 └── PATTERN_BRIEF.md     定石（pattern）を書くエージェントへの指示書
@@ -178,7 +178,7 @@ survey/kaggle_kb/
 
 1. 未調査のコンペを確認する。`python3 tools/kaggle_kb.py queue --limit 20`。`queue/` のファイルに読めない行か不正な行があると、候補を出さず、ファイル名と最初の問題を表示して終了コード 1 で終わる。直してからもう一度実行する。
 2. エージェントに [SURVEY_BRIEF.md](SURVEY_BRIEF.md) を読ませ、コンペの slug を渡す。`BLOCKED` と報告されたら、調査を頼んだ側（保守する人か、その代わりのエージェント）が `queue/blocked.jsonl` に `{"slug": …, "date": …, "reason": …}` を1行足す。調査エージェントは書かない。
-3. 別のエージェントに [VERIFY_BRIEF.md](VERIFY_BRIEF.md) を読ませ、同じ slug を渡す。判定を書いたら、そのエージェントが `python3 tools/kaggle_kb.py seal survey/kaggle_kb/verification/<slug>.json` で、判定を照合した文面に結び付ける。
+3. 別のエージェントに [VERIFY_BRIEF.md](VERIFY_BRIEF.md) を読ませ、同じ slug を渡す。`queue/blocked.jsonl` に載っているコンペは、レコードがあっても照合に回さない（照合を止めたコンペは `python3 tools/kaggle_kb.py sql "select slug, blocked_reason from queue where status = 'recorded' and blocked_reason is not null"` で出る。外すのは利用者が決めたときだけ）。判定を書いたら、そのエージェントが `python3 tools/kaggle_kb.py seal survey/kaggle_kb/verification/<slug>.json` で、判定を照合した文面に結び付ける。
 4. 検証し、一覧を更新する。
 
    ```bash
