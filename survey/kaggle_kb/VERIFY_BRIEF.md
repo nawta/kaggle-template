@@ -12,7 +12,9 @@ You are the independent check on records that another agent wrote. The records c
 
    > Does this page state the following? Answer per item with YES, PARTLY, or NO, then give the page's own wording in a quote under 120 characters, and the correct number if the page gives a different one. Claim 1: (a) `<winners_did>` (b) `<impact>` (c) the team and rank are `<team>` and `<rank>`. Claim 2: (a) ... (b) ... (c) ...
 
-   Send one proxy call per message and wait for its answer. A verifier of the third wave that sent six at once was refused on all of them. If one page fails, wait 30 to 60 seconds and retry up to three times.
+   Send one proxy call per message and wait for its answer. A verifier of the third wave that sent six at once was refused on all of them. If one page fails, wait 30 to 60 seconds and retry up to three times. `WebFetch` keeps each address for 15 minutes, so retry with the other form of the address (`/c/<slug>/discussion/<id>` for `/competitions/<slug>/discussion/<id>` and the reverse, or the `/writeups/` address).
+
+   The proxy is for pages that load without their text. Fetch every other site directly. When a site answers a direct fetch with HTTP 401 or 403, a CAPTCHA, or a block page, do not send that page through the proxy. The verdict for a claim that needs that page is `unverifiable`.
 
    If the proxy refuses the first three pages you try with 403 or 429, one wait each included, it is refusing this machine and not those pages. Stop. Write no verification file, leave an existing one as it is, and report `BLOCKED` with the words `proxy blocked`. In the third wave 18 verifiers wrote files in which every verdict was `unverifiable`. Such a file tells the reader nothing, and the check has to be run again.
 4. Give a verdict from `taxonomy.json` `verdicts`:
