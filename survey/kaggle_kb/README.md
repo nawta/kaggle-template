@@ -85,7 +85,7 @@ insight は「差」1件です。次のフィールドを対で読みます。
 ```bash
 # 1. あるカテゴリの経験則。定石、insight の順に並ぶ。定石は、2つ目以降のカテゴリでも見つかる。
 #    competitions が 0 の定石は、insight ではなく外部の出典（outside_evidence 件）に基づく。
-python3 tools/kaggle_kb.py sql "select h.level, h.id, h.categories, h.verdict, h.evidence_level, h.contrast_basis, h.competitions, h.outside_evidence, h.rule, h.field_did from heuristics h join heuristic_categories c on c.level = h.level and c.id = h.id where c.category = 'validation_strategy' order by h.level desc, h.competitions desc, h.id" --limit 100
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.categories, h.verdict, h.evidence_level, h.contrast_basis, h.competitions, h.outside_evidence, h.rule, h.anti_pattern, h.field_did from heuristics h join heuristic_categories c on c.level = h.level and c.id = h.id where c.category = 'validation_strategy' order by h.level desc, h.competitions desc, h.id" --limit 100
 
 # 2. ある特性を持つコンペで見つかった経験則。seen_in は、根拠のコンペのうち、その特性を持つものの数。
 #    根拠の insight が無い定石（competitions が 0）は、どのコンペにも結び付かないので、ここには出ない。
@@ -122,9 +122,10 @@ python3 tools/kaggle_kb.py build-db
 
 経験則は、「どういうときに何をするか」を述べた、次のコンペで試す手の候補です。そのまま当てはめてよい規則ではありません。仮説にする前に、次の点を確かめます。
 
-- 条件が自分のコンペに合うか。条件は、定石では `applies_when` に、insight では `rule` の文の中に書いてあります。定石では、`anti_pattern`（避けること）も読みます。上の一覧の例は、どちらの列も出しません。例4で1件ずつ読みます。
+- 条件が自分のコンペに合うか。条件は、定石では `applies_when` に、insight では `rule` の文の中に書いてあります。定石では、`anti_pattern`（避けること）も読みます。`anti_pattern` を出す一覧は例1だけで、`applies_when` はどの一覧の例も出しません。例4で1件ずつ読みます。
 - 根拠を信じてよいか。insight の `verdict` が `not checked`、`stale`、`unverifiable`（出典を読めなかった）、`unsupported`（出典が支持しなかった）のもの、`evidence_level` が `memory` のもの、`contrast_basis` が `inferred` のものは、仮説として扱います。
 - `categories` に `leak_exploitation` が入っていないか。入っている規則は、過去に起きたことの記録です。使ってよいという許可ではありません。
+- `leak_exploitation` が無いことを、安全の印と読んでいないか。insight のカテゴリは1つだけなので、テストの行に頼る手がほかのカテゴリにも入っています（例: `cmi-detect-behavior-with-sensor-data/i1`、`santander-customer-transaction-prediction/i2`）。`rule` の文と、元のコンペに特性 `leak_present` があるかも確かめます。
 
 `heuristics` ビューが、定石と insight を同じ列に並べます。水準は2つあります。
 

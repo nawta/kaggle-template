@@ -30,7 +30,7 @@ python3 tools/kaggle_kb.py search "public leaderboard trust" --scope patterns
 
 # 経験則（heuristic）。定石と insight を「どういうときに何をするか」の1行に揃えて、全件から SQL で引く。順に、カテゴリ、特性、ドメインで絞る例
 # 根拠の insight が無い定石（competitions が 0。外部の出典に基づく）は、どのコンペにも結び付かないので、特性の例には出ない
-python3 tools/kaggle_kb.py sql "select h.level, h.id, h.categories, h.verdict, h.evidence_level, h.contrast_basis, h.competitions, h.outside_evidence, h.rule, h.field_did from heuristics h join heuristic_categories c on c.level = h.level and c.id = h.id where c.category = 'validation_strategy' order by h.level desc, h.competitions desc, h.id" --limit 100
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.categories, h.verdict, h.evidence_level, h.contrast_basis, h.competitions, h.outside_evidence, h.rule, h.anti_pattern, h.field_did from heuristics h join heuristic_categories c on c.level = h.level and c.id = h.id where c.category = 'validation_strategy' order by h.level desc, h.competitions desc, h.id" --limit 100
 python3 tools/kaggle_kb.py sql "select h.level, h.id, h.categories, h.verdict, h.evidence_level, h.contrast_basis, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc, h.id"
 python3 tools/kaggle_kb.py sql "select h.level, h.id, h.categories, h.verdict, h.evidence_level, h.contrast_basis, h.rule from heuristics h join heuristic_domains d on d.level = h.level and d.id = h.id where d.domain = 'audio' order by h.level desc, h.id" --limit 100
 
@@ -57,10 +57,11 @@ python3 tools/kaggle_kb.py show birdclef-2024/i1
 
 ## 仮説に変える
 
-過去に許された手が、このコンペでも許されるとは限りません。仮説にする前に次の3つを確かめます。
+過去に許された手が、このコンペでも許されるとは限りません。仮説にする前に次の4つを確かめます。
 
 - 外部データか学習済みモデルを使う案は、`competition/competition.toml` の `[rules]`（`external_data`、`pretrained_models`）で許されているかを見る。空欄は未確認なので、先に Rules ページで確かめる。
 - カテゴリが `leak_exploitation` の insight と定石は、過去に起きたことの記録として読む。使ってよいという許可ではない。推論時に手に入らない情報を使う案は `AGENTS.md` のガードレール 5 に反するので、仮説にしない。似たリークが見つかったら、試す前に人に報告する（ガードレール 9）。
+- `leak_exploitation` が無いことを、安全の印と読まない。insight のカテゴリは1つだけなので、テストの行に頼る手がほかのカテゴリにも入っている（例: `cmi-detect-behavior-with-sensor-data/i1`、`santander-customer-transaction-prediction/i2`）。`rule`（insight では `transfer`）の文と、元のコンペに特性 `leak_present` があるかも確かめる。
 - `docs/anti_patterns.md` と、`docs/hypotheses.md` で状態が「棄却」の行に、同じ案が無いかを見る。あれば足さない。条件が変わって試し直す価値があるなら、何が変わったかを備考に書いて人に判断してもらう。
 
 引いた結果は `docs/hypotheses.md` に1行ずつ足します。根拠（出典）の欄には insight か pattern の id を書きます（例: `birdclef-2024/i1`）。

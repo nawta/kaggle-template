@@ -2770,6 +2770,8 @@ def test_every_sql_statement_in_a_document_finds_rows_and_shows_how_far_to_trust
         assert rows, command
         if command in of_heuristics:
             assert SIGNS_OF_TRUST <= set(columns), command
+        if "c.category = " in command[1]:  # field_did is empty for a pattern, so its warning needs its own column
+            assert {"anti_pattern", "field_did"} <= set(columns), command
 
 
 @pytest.mark.parametrize("path", DATABASE_DOCUMENTS, ids=lambda path: path.name)
