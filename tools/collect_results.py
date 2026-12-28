@@ -167,7 +167,7 @@ def row_from_results(record: dict, exp: str | None = None, run: str | None = Non
     git = record.get("git", {}) or {}
     evaluator = record.get("evaluator", {}) or {}
     rows = f"{cv['n_scored']}/{cv['n_rows']}" if "n_scored" in cv and "n_rows" in cv else ""
-    return {
+    cells = {
         "exp": exp or name_exp,
         "run": run or name_run,
         "created": str(record.get("created_at", "")),
@@ -189,6 +189,8 @@ def row_from_results(record: dict, exp: str | None = None, run: str | None = Non
         "target_fp": str((record.get("target") or {}).get("fingerprint") or ""),
         "train_on": str(cv.get("train_on", "rest")),
     }
+    # 台帳のセルはすべて文字列にする。記録の中の値が文字列でなくても（壊れた記録の指標名など）、表を描くところで落とさない
+    return {column: str(value) for column, value in cells.items()}
 
 
 def unfinished_row(exp: str, run: str, status: dict) -> dict:

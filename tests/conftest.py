@@ -112,3 +112,37 @@ def unmodified_template():
         pytest.skip("competition/competition.toml の提出形式がサンプル実験と違う（別プロセスでは差し替えられない）")
     if REAL_VALIDATION != competition_config.DEFAULTS["validation"]:
         pytest.skip("competition/competition.toml に検証の切り方が書かれている（サンプル実験の kfold とは別）")
+
+
+@pytest.fixture
+def damaged_copies():
+    """results.json の項目を1つずつ壊した写しを作る関数を返す。(項目の名前, 入れた値, 壊した記録) を順に返す。
+
+    壊れた記録を読んだ検査が、例外で落ちたり、壊れた項目を見逃したりしないことを確かめるテストが使う。
+    """
+    replacements = (None, "x", 5, -1.5, True, [], {}, [1, "a"], {"a": 1}, float("nan"))
+    removed = object()
+
+    def fields(value, prefix=()):
+        if prefix:
+            yield prefix
+        if isinstance(value, dict):
+            for key, child in value.items():
+                yield from fields(child, (*prefix, key))
+
+    def copies(record):
+        for path in fields(record):
+            for value in (*replacements, removed):
+                damaged = copy.deepcopy(record)
+                node = damaged
+                for key in path[:-1]:
+                    node = node[key]
+                if value is removed:
+                    del node[path[-1]]
+                elif type(node[path[-1]]) is type(value) and node[path[-1]] == value:
+                    continue
+                else:
+                    node[path[-1]] = value
+                yield ".".join(path), "（項目なし）" if value is removed else repr(value), damaged
+
+    return copies

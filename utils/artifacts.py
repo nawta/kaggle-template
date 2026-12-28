@@ -56,7 +56,12 @@ RECORD_TYPES = {
     "oof": dict,
     "submission": dict,
 }
-CV_TYPES = {"used_folds": list, "all_folds": list}
+# 入れ子の項目の型。ハッシュは、ファイルを作らなかった実行では null になるので、None も記録として読む
+NESTED_TYPES = {
+    "cv": {"used_folds": list, "all_folds": list, "target_dtype": str},
+    "oof": {"sha256": (str, type(None))},
+    "submission": {"sha256": (str, type(None))},
+}
 
 
 class ArtifactError(ValueError):
@@ -215,8 +220,12 @@ def oof_targets(path, dtype: str = "") -> np.ndarray:
         frame = pd.read_csv(path, usecols=columns, float_precision="round_trip")
     values = frame[columns].to_numpy()
     if dtype not in ("", "str"):
+        try:
+            kind = np.dtype(dtype)
+        except (TypeError, ValueError) as exc:  # 型の名前でない文字列（壊れた記録）
+            raise ArtifactError(f"記録された正解の型（{dtype!r}）を型として読めません") from exc
         with np.errstate(invalid="ignore"):  # 欠損を整数にする警告。変わったかどうかは次の行で確かめる
-            restored = values.astype(dtype)
+            restored = values.astype(kind)
         if restored.dtype.kind in "iub" and not (restored == values).all():
             raise ArtifactError(f"{path.name} の正解に、記録された型（{dtype}）では表せない値があります")
         values = restored
@@ -367,9 +376,13 @@ def load_results(path) -> dict:
     if not isinstance(record, dict):
         raise ArtifactError(f"{path.name} の中身が記録の形をしていません")
     wrong = [key for key, kind in RECORD_TYPES.items() if key in record and not isinstance(record[key], kind)]
-    if "cv" not in wrong:
-        cv = record.get("cv", {})
-        wrong += [f"cv.{key}" for key, kind in CV_TYPES.items() if key in cv and not isinstance(cv[key], kind)]
+    for parent, kinds in NESTED_TYPES.items():
+        inner = record.get(parent, {}) if parent not in wrong else {}
+        wrong += [f"{parent}.{key}" for key, kind in kinds.items() if key in inner and not isinstance(inner[key], kind)]
+    if "not_comparable_reasons" not in wrong and not all(
+        isinstance(reason, str) for reason in record.get("not_comparable_reasons", [])
+    ):
+        wrong.append("not_comparable_reasons")
     if wrong:
         raise ArtifactError(f"{path.name} の項目の型が違います: {', '.join(wrong)}")
     return record

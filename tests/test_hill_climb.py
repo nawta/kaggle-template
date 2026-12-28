@@ -725,3 +725,51 @@ def test_a_member_whose_training_range_is_unknown_is_refused_in_time_ordered_com
     for member in (unknown, broken):
         refused = CliRunner().invoke(T.main, [str(a), str(member), "--name", "v2"])
         assert refused.exit_code == 2 and "date" in refused.output, refused.output
+
+
+def test_no_damaged_field_of_a_members_results_json_crashes_the_ensemble(
+    tmp_path, problem, monkeypatch, damaged_copies
+):
+    # 再発防止: 正解の型の欄が型の名前でないメンバーで、アンサンブルが TypeError で落ちた。
+    # 項目を1つずつ壊し、メンバーを読むところと確かめるところが、決まった形のエラーだけを返すことを確かめる
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    good = json.loads((b / "results.json").read_text())
+    crashed = []
+    read_by_the_ensemble = (
+        "cv",
+        "comparable",
+        "not_comparable_reasons",
+        "oof",
+        "folds",
+        "target",
+        "metric",
+        "evaluator",
+    )
+    for name, value, damaged in damaged_copies(good):
+        if not name.startswith(read_by_the_ensemble):
+            continue  # 設定や所要時間など、アンサンブルが読まない項目は省く（テストの時間を抑える）
+        (b / "results.json").write_text(json.dumps(damaged))
+        try:
+            _, loaded = T.load_runs([a, b])
+            T.member_facts([a, b], list(loaded), digest="digest000000", metric_name="rmse")
+        except (T.EnsembleError, A.ArtifactError):
+            pass  # main() が終了コード 2 と理由の表示に変える
+        except Exception as exc:  # 例外の種類を問わず、落ちたこと自体が不具合
+            crashed.append(f"{name} = {value}: {type(exc).__name__}: {exc}")
+    assert crashed == []
+
+
+def test_cli_refuses_a_member_whose_recorded_target_type_is_not_a_type(tmp_path, problem, monkeypatch):
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
+    record = json.loads((b / "results.json").read_text())
+    record["cv"]["target_dtype"] = "x"
+    (b / "results.json").write_text(json.dumps(record))
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    result = CliRunner().invoke(T.main, [str(a), str(b), "--name", "v1"])
+    assert result.exit_code == 2 and "正解の型" in result.output
+    assert not (tmp_path / "output/experiments/ensemble/v1").exists()

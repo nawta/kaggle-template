@@ -781,3 +781,58 @@ def test_leaderboard_scores_already_taken_from_another_competition_are_removed(t
     assert row["lb_public"] == "0.62" and "別のコンペ" not in output
     row, output = collect("0.078", lb_ledger(("other", "0.078"), ("mine", "0.078")))  # たまたま同じ値
     assert row["lb_public"] == "0.078" and "別のコンペ" not in output
+
+
+# 台帳の「比較可能」が頼っている項目。壊れていたら、比較可能のまま載せてはいけない
+CHECKED_FIELDS = (
+    "comparable",
+    "cv",
+    "cv.score",
+    "cv.used_folds",
+    "cv.all_folds",
+    "cv.n_rows",
+    "cv.n_scored",
+    "cv.target_dtype",
+    "folds",
+    "folds.fingerprint",
+    "target",
+    "target.fingerprint",
+    "oof",
+    "oof.sha256",
+)
+
+
+def test_no_damaged_field_of_results_json_stops_the_collection_or_stays_comparable(
+    tmp_path, monkeypatch, damaged_copies
+):
+    # 再発防止: 理由の一覧や指標の名前に文字列でない値がある記録1つで、集計全体が TypeError で止まった。
+    # 項目を1つずつ壊して `make results` を最後まで流し、落ちないことと、壊れた実行が比較可能に残らないことを確かめる
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    (tmp_path / "docs").mkdir()
+    exp_root = tmp_path / "output" / "experiments"
+    run_dir = real_run(exp_root, [0.0] * 4, [0.5] * 4)
+    # 正解の違う実行をもう1つ置く。系列が2つになり、系列の内訳の表まで描かれる
+    other = real_run(exp_root / "other", [1.0] * 4, [0.5] * 4)
+    other.parent.rename(exp_root / "exp002_b")
+    good = json.loads((run_dir / "results.json").read_text())
+
+    def collect():
+        done = CliRunner().invoke(T.main, [])
+        if done.exception is not None and not isinstance(done.exception, SystemExit):
+            raise done.exception
+        assert done.exit_code == 0, done.output
+        return next(r for r in T.read_tsv(tmp_path / T.RESULTS_TSV) if r["exp"] == "exp001_a")
+
+    assert collect()["comparable"] == "yes" and set(CHECKED_FIELDS) <= {n for n, _, _ in damaged_copies(good)}
+    crashed, slipped = [], []
+    for name, value, damaged in damaged_copies(good):
+        (run_dir / "results.json").write_text(json.dumps(damaged))
+        try:
+            row = collect()
+        except Exception as exc:  # 例外の種類を問わず、落ちたこと自体が不具合
+            crashed.append(f"{name} = {value}: {type(exc).__name__}: {exc}")
+            continue
+        if name in CHECKED_FIELDS and row["comparable"] == "yes" and (name, value) != ("folds.n_table", "None"):
+            slipped.append(f"{name} = {value}")
+    assert crashed == []
+    assert slipped == []

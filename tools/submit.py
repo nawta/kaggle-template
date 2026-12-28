@@ -470,7 +470,16 @@ def preflight(
 
     if results is not None:
         if credited:
-            info["exp"], _, info["run"] = str(results.get("exp_name", "")).partition("/")
+            # 実験と run の名前は、集計（tools/collect_results.py）と同じく、出力フォルダの名前から取る。
+            # 改名して残した古い実行は、中の exp_name が改名前のままなので、同じ名前の新しい実行に LB が付いてしまう
+            folder = (run or file.parent).resolve()
+            info["exp"], info["run"] = folder.parent.name, folder.name
+            recorded = str(results.get("exp_name") or "")
+            if recorded and recorded != f"{info['exp']}/{info['run']}":
+                warnings.append(
+                    f"results.json の exp_name は {recorded} ですが、台帳にはフォルダの名前"
+                    f"（{info['exp']}/{info['run']}）で記録します"
+                )
             info["cv"] = results.get("cv", {}).get("score", "")
         if not results.get("comparable", False):
             recorded = results.get("not_comparable_reasons") or []
@@ -495,6 +504,8 @@ def preflight(
             warnings.append("学習時点で評価器が凍結後に書き換えられていました。CV の値は他の実験と比較できません")
         elif state == "unfrozen":
             warnings.append("評価器が未凍結のまま学習した結果です（make freeze を検討）")
+        elif state != "frozen":
+            warnings.append("評価器の状態が記録されていません。凍結した評価器で学習した結果かどうかを確かめられません")
         if results.get("git", {}).get("dirty"):
             warnings.append("未コミットの変更がある状態で学習した結果です。再現できるようコミットを検討してください")
 

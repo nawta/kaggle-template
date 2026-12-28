@@ -1173,3 +1173,68 @@ def test_untracked_does_not_excuse_a_damaged_results_json(project, cli):
     result = invoke("--untracked")
     assert result.exit_code == 2 and "results.json を読めません" in result.output
     assert not calls and not (root / T.LEDGER_FILE).exists()
+
+
+# 事前検査が頼っている項目。壊れていたら、提出を通してはいけない
+CHECKED_FIELDS = (
+    "comparable",
+    "cv",
+    "cv.score",
+    "cv.used_folds",
+    "cv.all_folds",
+    "cv.n_rows",
+    "cv.n_scored",
+    "cv.target_dtype",
+    "folds",
+    "folds.fingerprint",
+    "target",
+    "target.fingerprint",
+    "oof",
+    "oof.sha256",
+    "submission",
+    "submission.sha256",
+)
+
+
+def test_no_damaged_field_of_results_json_crashes_or_slips_through_the_preflight(project, damaged_copies):
+    # 再発防止: ハッシュの欄が文字列でない記録で、事前検査が TypeError で落ちた（項目を1つずつ壊して確かめる）
+    _, run, _ = project
+    good = json.loads((run / "results.json").read_text())
+    assert check(project)[0] == [] and set(CHECKED_FIELDS) <= {name for name, _, _ in damaged_copies(good)}
+    crashed, slipped = [], []
+    for name, value, damaged in damaged_copies(good):
+        (run / "results.json").write_text(json.dumps(damaged))
+        try:
+            errors = check(project)[0]
+        except Exception as exc:  # 例外の種類を問わず、落ちたこと自体が不具合
+            crashed.append(f"{name} = {value}: {type(exc).__name__}: {exc}")
+            continue
+        if name in CHECKED_FIELDS and not errors:
+            slipped.append(f"{name} = {value}")
+    assert crashed == []
+    assert slipped == []
+
+
+def test_ledger_names_come_from_the_run_folder_like_the_results_table(project, monkeypatch):
+    # 再発防止: 改名して残した古い実行（中の exp_name は改名前のまま）の LB が、同じ名前の新しい実行に付いた
+    root, old, comp = project
+    kept = old.with_name("000_before_fix")
+    old.rename(kept)
+    warnings = check(project, file=kept / "submission.csv")[1]
+    assert any("exp001_x/000 " in w and "exp001_x/000_before_fix" in w for w in warnings)
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
+    monkeypatch.setattr(T, "_run_streaming", lambda args, on_line=None: (0, "Submission ref: 777\n"))
+    result = CliRunner().invoke(T.main, [str(kept / "submission.csv"), "-m", "baseline", "--execute"])
+    assert result.exit_code == 0, result.output
+    row = T.read_ledger(root / T.LEDGER_FILE)[0]
+    assert (row["exp"], row["run"]) == ("exp001_x", "000_before_fix")
+
+
+@pytest.mark.parametrize("state", [None, "x", ""])
+def test_a_run_with_no_recorded_evaluator_state_gets_a_warning(project, state):
+    _, run, _ = project
+    edit_results(run, evaluator={} if state is None else {"status": state})
+    errors, warnings, _ = check(project)
+    assert errors == [] and any("評価器の状態" in w and "記録" in w for w in warnings)

@@ -257,10 +257,31 @@ def test_results_record_the_hash_of_the_saved_oof(tmp_path):
         '{"cv": {"used_folds": 3}}',
         '{"comparable": "false"}',
         '{"not_comparable_reasons": "debug"}',
+        '{"not_comparable_reasons": [1, "debug"]}',
         '{"evaluator": 3}',
+        '{"submission": {"sha256": 5}}',
+        '{"oof": {"sha256": {"a": 1}}}',
+        '{"cv": {"target_dtype": 5}}',
     ],
 )
 def test_records_with_a_broken_inside_are_refused_when_read(tmp_path, content):
     (tmp_path / "results.json").write_text(content)
     with pytest.raises(A.ArtifactError, match="results.json"):
         A.load_results(tmp_path)
+
+
+def test_a_run_without_a_submission_file_records_no_hash_and_still_reads(tmp_path):
+    # 提出ファイルを作らない実行は、ハッシュの欄が null になる。壊れた記録として扱わない
+    (tmp_path / "results.json").write_text('{"submission": {"sha256": null}, "oof": {"sha256": null}}')
+    assert A.load_results(tmp_path)["submission"] == {"sha256": None}
+
+
+@pytest.mark.parametrize("dtype", ["x", "float128x", "int", "<U0x"])
+def test_a_recorded_target_type_that_is_not_a_type_is_refused(tmp_path, dtype):
+    # 再発防止: 型の名前でない文字列を numpy に渡して TypeError で落ち、アンサンブルがトレースバックで終わった
+    A.save_oof(tmp_path, [1, 2], np.array([0.0, 1.0]), np.array([0.1, 0.9]), np.array([0, 1]))
+    if dtype == "int":
+        assert A.oof_targets(tmp_path, dtype).dtype.kind == "i"  # 対照: 本物の型の名前は通る
+    else:
+        with pytest.raises(A.ArtifactError, match="正解の型"):
+            A.oof_targets(tmp_path, dtype)
