@@ -406,6 +406,15 @@ def test_patterns_are_searchable_and_report_their_support(root, kb, two_competit
     assert json.loads(kb("search", "--scope", "patterns", "--domain", "tabular", "--json")[1]) == []
 
 
+def test_the_text_of_a_pattern_names_each_of_its_categories(root, kb, two_competitions):
+    leaky = {**pattern(), "categories": ["postprocessing", "leak_exploitation"]}
+    write_json(root / "patterns" / f"{leaky['id']}.json", leaky)
+    for args in (("show", leaky["id"]), ("search", "test domain", "--scope", "patterns")):
+        code, out = kb(*args)
+        assert code == 0
+        assert "postprocessing, leak_exploitation" in out.splitlines()[0]
+
+
 def test_pattern_citing_a_missing_insight_fails_validation(root, kb, two_competitions):
     bad = pattern()
     bad["supporting_insights"] = ["bird-audio-2024/i7"]

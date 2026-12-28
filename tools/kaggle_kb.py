@@ -896,9 +896,10 @@ def render_solution(row: dict) -> str:
 
 
 def render_pattern(row: dict) -> str:
+    categories = ", ".join(row["categories"])
     domains = ", ".join(row["domains"]) or "all domains"
     lines = [
-        f"{row['id']}  [pattern · {row['n_supporting_competitions']} competitions · {domains}]",
+        f"{row['id']}  [pattern · {categories} · {row['n_supporting_competitions']} competitions · {domains}]",
         f"  {row['title']}",
         f"  {row['statement']}",
         f"  when:         {row['applies_when']}",
