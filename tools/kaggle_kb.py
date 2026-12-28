@@ -1650,6 +1650,8 @@ def run_statement(
     deadline = time.monotonic() + STATEMENT_SECONDS
     database.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in READING else sqlite3.SQLITE_DENY)
     database.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
+    if hasattr(database, "setlimit"):  # Python 3.11 and later. Before, one value can take up to 1 GB inside SQLite.
+        database.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, RESULT_SIZE)
     try:
         cursor = database.execute(statement)
         names = [column[0] for column in cursor.description or ()]
@@ -1664,6 +1666,11 @@ def run_statement(
                 )
             rows.append(row)
         return names, rows, sum(1 for _ in cursor)
+    except sqlite3.DataError as exc:
+        raise ResultTooLarge(
+            f"it builds one value of more than {RESULT_SIZE:,} bytes, which sql does not allow. Build a shorter value, or "
+            "run build-db and query the file with another program"
+        ) from exc
     except sqlite3.OperationalError as exc:
         if str(exc) != "interrupted":
             raise

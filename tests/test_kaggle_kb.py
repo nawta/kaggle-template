@@ -2116,6 +2116,22 @@ def test_sql_refuses_endless_rows_of_null(root, capsys, full_kb, small_sizes, ar
     assert captured.out == "" and "too large to print" in captured.err
 
 
+@pytest.mark.skipif(not hasattr(sqlite3.Connection, "setlimit"), reason="needs Connection.setlimit of Python 3.11")
+@pytest.mark.parametrize("args", [(), ("--json",)])
+@pytest.mark.parametrize("columns", ["{}", "length({})"])
+def test_sql_refuses_a_huge_value_before_sqlite_builds_it(root, capsys, full_kb, args, columns):
+    # The length alone is a short result, so only a limit inside SQLite can stop that statement.
+    huge, long = (
+        f"select {columns.format(value)} as c" for value in ("printf('%0900000000d', 1)", "printf('%09000d', 1)")
+    )
+    assert kaggle_kb.main(["--root", str(root), "sql", huge, *args]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert len(captured.err.splitlines()) == 1
+    assert "20,000,000 bytes" in captured.err and "build-db" in captured.err
+    assert full_kb("sql", long, *args)[0] == 0
+
+
 @pytest.mark.parametrize("args", [(), ("--json",)])
 def test_sql_does_not_count_the_rows_that_it_does_not_print_as_too_large(root, capsys, full_kb, small_sizes, args):
     small_sizes(2 * (7 + 3 + 1 + ("--json" in args)))  # JSON repeats the column name, which has 1 character
@@ -2148,7 +2164,7 @@ ENDLESS = "with recursive t(n) as (select 1 union all select n + 1 from t) selec
 )
 def test_sql_stops_a_statement_that_has_no_end(root, capsys, monkeypatch, full_kb, args):
     monkeypatch.setattr(kaggle_kb, "STATEMENT_SECONDS", 0.2)
-    monkeypatch.setattr(kaggle_kb, "RESULT_SIZE", 10**12)  # a fast machine reaches the real one before the time limit
+    monkeypatch.setattr(kaggle_kb, "RESULT_SIZE", 10**9)  # a fast machine reaches the real one before the time limit
     started = time.monotonic()
     assert kaggle_kb.main(["--root", str(root), "sql", *args]) == 2
     assert time.monotonic() - started < 10
