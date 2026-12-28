@@ -24,7 +24,7 @@ block() { # block <title> <command...>: run a command, keep the tail of its outp
   "$@" >"$TMP/out.txt" 2>&1 || code=$?
   {
     echo "## $title"
-    echo "command: $*"
+    echo "command: $*" | sed -e "s|$TMP|<tmp>|g" -e "s|$PWD|<repo>|g"
     echo "exit code: $code"
     grep -v -e 'PytestWarning' -e 'warnings.warn' -e 'OMP: Warning' -e 'rm_rf' "$TMP/out.txt" |
       sed -e "s|$TMP|<tmp>|g" -e "s|$PWD|<repo>|g" | tail -n "${TAIL:-6}"
