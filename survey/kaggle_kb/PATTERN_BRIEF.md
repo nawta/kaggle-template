@@ -102,9 +102,12 @@ The agents' reports are not the state of the files. Before the patterns of a pas
 1. `python3 tools/kaggle_kb.py validate` and `python3 tools/kaggle_kb.py index --check` exit 0.
 2. No pattern cites an insight without a `supported` or `partial` verdict. `validate` does not check this, so run it after every pass and after every change to verification files. It must print no rows:
    `python3 tools/kaggle_kb.py sql "select pi.pattern_id, pi.insight_id, i.verdict from pattern_insights pi join insights i on i.id = pi.insight_id where i.verdict not in ('supported', 'partial')"`
-3. `git diff HEAD -- survey/kaggle_kb/patterns` removes no id from a `supporting_insights` list unless the second reader named it, changes no `id`, and removes no `evidence` entry.
-4. No pattern is reported as blocked. Resolve each one first.
-5. Read every changed `statement` and at least one new pattern in full with the insights it cites. In the pass of 2026-12-29 an outside reviewer found a passage that said more than its insight in 4 of the 8 patterns it sampled, after the second reader had been through them.
+3. Every insight id that the text of a pattern names is in its `supporting_insights`, support and counterexample alike. On 2026-12-29 the texts named 38 insights that the lists did not hold. It must print no rows (the query assumes that no insight id ends in two digits):
+   `python3 tools/kaggle_kb.py sql "select p.id pattern, i.id insight from patterns p join insights i on instr(p.statement || ' ' || p.applies_when || ' ' || p.anti_pattern || ' ' || (select coalesce(group_concat(s.text, ' '), '') from pattern_steps s where s.pattern_id = p.id), i.id) > 0 where not exists (select 1 from pattern_insights c where c.pattern_id = p.id and c.insight_id = i.id)"`
+4. `git diff HEAD -- survey/kaggle_kb/patterns` removes no id from a `supporting_insights` list unless the second reader named it, changes no `id`, and removes no `evidence` entry.
+5. No pattern is reported as blocked. Resolve each one first.
+6. Have a reader from another model family check the new and changed sentences against the insights and verifier notes they rest on. On 2026-12-29 such a reader found 34 overstated passages in 27 of the 77 patterns of one pass, and 139 in 73 of the 103 older patterns, all after the second reader.
+7. Read every changed `statement` and at least one new pattern in full with the insights it cites.
 
 ## Fences
 
