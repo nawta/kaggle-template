@@ -1966,6 +1966,71 @@ def test_sql_json_refuses_two_columns_with_one_name(root, capsys, full_kb, colum
     assert full_kb("sql", f"select {columns} from insights")[0] == 0
 
 
+def test_write_ups_counts_the_different_ranks_that_have_one(root, full_kb):
+    ranks = {"repeated": ["1", "1", "1"], "with-words": ["1", "2", "13", "all solutions"], "unknown": ["?"], "none": []}
+    rows = [index_row(number, slug, solution_ranks=listed) for number, (slug, listed) in enumerate(ranks.items(), 1)]
+    (root / "queue" / "index.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    counted = dict(values(full_kb, "select slug, write_ups from queue"))
+    assert counted == {"repeated": 1, "with-words": 3, "unknown": 0, "none": 0}
+
+
+def test_the_database_queues_the_competitions_that_queue_offers(root, full_kb):
+    def queued():
+        offered = [row["slug"] for row in json.loads(full_kb("queue", "--json")[1])]
+        assert values(full_kb, "select slug from queue where status = 'queued'") == [(slug,) for slug in offered]
+        return offered
+
+    assert queued() == ["comp-c"]
+    (root / "competitions" / "comp-c.json").write_text("a record that is being written")
+    assert queued() == []
+
+
+def drop_optional_keys(schema, record, vocab):
+    """Drop each key, at any depth, that the schema accepts the record without. Returns the names of those keys."""
+    dropped = set()
+
+    def visit(part):
+        for key in list(part) if isinstance(part, dict) else ():
+            value = part.pop(key)
+            errors = []
+            schema(record, "", vocab, errors)
+            if errors:
+                part[key] = value
+                visit(value)
+            else:
+                dropped.add(key)
+        for item in part if isinstance(part, list) else ():
+            visit(item)
+
+    visit(record)
+    return dropped
+
+
+def test_a_record_without_its_optional_keys_does_not_break_the_database(root, full_kb):
+    edit_checks(root / "verification" / "bird-audio-2024.json", verdict="unverifiable", url=None)
+    vocab = json.loads((root / "taxonomy.json").read_text(encoding="utf-8"))
+    dropped = set()
+    for folder, schema in (("competitions", kaggle_kb.COMPETITION), ("patterns", kaggle_kb.PATTERN)):
+        for path in sorted((root / folder).glob("*.json")):
+            record = json.loads(path.read_text())
+            dropped |= drop_optional_keys(schema, record, vocab)
+            write_json(path, record)
+    index = root / "queue" / "index.jsonl"
+    rows = [json.loads(line) for line in index.read_text().splitlines()]
+    for row in rows:
+        dropped |= drop_optional_keys(kaggle_kb.QUEUE_ROW, row, vocab)
+    index.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    assert {"what_didnt_work", "stack", "note", "metric", "desc", "prize", "yml_offset"} <= dropped
+    assert full_kb("validate")[0] == 0
+
+    assert values(full_kb, "select slug, metric from queue order by slug") == [
+        ("bird-audio-2024", None),
+        ("comp-b", None),
+        ("comp-c", None),
+    ]
+    assert full_kb("build-db")[0] == 0
+
+
 def read_file(path, statement):
     with closing(sqlite3.connect(path)) as database:
         return database.execute(statement).fetchall()

@@ -1343,12 +1343,13 @@ def taxonomy_rows(kb: Kb) -> Iterable[dict]:
 
 def queue_rows(kb: Kb) -> Iterable[dict]:
     """The survey queue. An invalid record counts as recorded, because `queue` does not offer its competition either."""
-    recorded = set(kb.competitions) | {path.stem for path in kb.invalid_files("competitions")}
+    recorded = recorded_slugs(kb.root)
     for row in kb.queue:
         blocked = kb.blocked.get(row["slug"])
         yield {
+            "metric": None,
             **row,
-            "write_ups": len(row["solution_ranks"]),
+            "write_ups": len({int(rank) for rank in row["solution_ranks"] if rank.isdecimal()}),
             "status": "recorded" if row["slug"] in recorded else "blocked" if blocked else "queued",
             "blocked_reason": blocked["reason"] if blocked else None,
         }
