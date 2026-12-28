@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 import tracemalloc
+from collections import Counter
 from contextlib import closing
 from pathlib import Path
 
@@ -1326,6 +1327,8 @@ def test_the_readme_tree_names_every_file_and_folder_of_the_knowledge_base():
     "path, section, needed",
     [
         (".claude/skills/kaggle-kb/SKILL.md", "## 仮説に変える", ("docs/anti_patterns.md", "棄却", "未承認")),
+        (".claude/skills/kaggle-kb/SKILL.md", "## 読むときの注意", ("`sql`", "`competitions`", "`solutions`")),
+        ("survey/kaggle_kb/README.md", "### 経験則（heuristic）", ("候補", "`verdict`", "`leak_exploitation`", "許可")),
         (".claude/rules/kaggle-kb.md", "`taxonomy.json` に足す", ("保守", "調査")),
         ("survey/kaggle_kb/SURVEY_BRIEF.md", "## Fences", ("`taxonomy.json`", "maintainer")),
         (
@@ -1337,7 +1340,7 @@ def test_the_readme_tree_names_every_file_and_folder_of_the_knowledge_base():
         ("docs/kaggle_kb.md", "## 情報源と取得の制約", ("queue/index.jsonl", "作り直せません")),
         ("tools/kaggle_kb.py", "Related:", ("tests/test_kaggle_kb.py", "kaggle-kb/SKILL.md")),
     ],
-    ids=["skill", "rule", "survey-brief", "verify-brief", "agents", "design", "tool"],
+    ids=["skill", "skill-cautions", "heuristics", "rule", "survey-brief", "verify-brief", "agents", "design", "tool"],
 )
 def test_a_document_names_what_its_reader_has_to_check(path, section, needed):
     text = (REPO / path).read_text(encoding="utf-8")
@@ -1631,14 +1634,14 @@ def test_the_repo_knowledge_base_answers_statements_and_agrees_with_stats(capsys
     [
         (
             "select slug, year, kind, n_teams, leaderboard_note, survey_date, survey_model, sources_fetched, limitations "
-            "from competitions",
+            "from competitions order by slug",
             [
                 ("bird-audio-2024", 2024, "research", 974, None, "2026-12-27", "fable", 2, "none"),
                 ("credit-tabular-2018", 2018, "featured", 974, None, "2026-12-27", "fable", 2, "none"),
             ],
         ),
         (
-            "select * from competition_facets where slug = 'credit-tabular-2018'",
+            "select * from competition_facets where slug = 'credit-tabular-2018' order by facet, value",
             [
                 ("credit-tabular-2018", "domain", "finance"),
                 ("credit-tabular-2018", "domain", "tabular"),
@@ -1647,14 +1650,15 @@ def test_the_repo_knowledge_base_answers_statements_and_agrees_with_stats(capsys
             ],
         ),
         (
-            "select id, slug, rank, team, medal, score from solutions",
+            "select id, slug, rank, team, medal, score from solutions order by id",
             [
                 ("bird-audio-2024/r1", "bird-audio-2024", 1, "Team A", "gold", None),
                 ("credit-tabular-2018/r1", "credit-tabular-2018", 1, "Team A", "gold", None),
             ],
         ),
         (
-            "select kind, position, text from solution_points where solution_id = 'bird-audio-2024/r1'",
+            "select kind, position, text from solution_points where solution_id = 'bird-audio-2024/r1' "
+            "order by kind, position",
             [
                 ("key_point", 1, "Several rounds of relabeling the unlabeled soundscapes"),
                 ("stack", 1, "efficientnet"),
@@ -1663,7 +1667,7 @@ def test_the_repo_knowledge_base_answers_statements_and_agrees_with_stats(capsys
             ],
         ),
         (
-            "select * from sources where owner_id like 'bird-audio-2024%'",
+            "select * from sources where owner_id like 'bird-audio-2024%' order by owner_id",
             [
                 ("competition", "bird-audio-2024", 1, LEADERBOARD, "leaderboard", "fetched", None),
                 ("solution", "bird-audio-2024/r1", 1, WRITEUP, "kaggle_writeup", "fetched", None),
@@ -1671,7 +1675,7 @@ def test_the_repo_knowledge_base_answers_statements_and_agrees_with_stats(capsys
         ),
         ("select * from insight_ranks where insight_id = 'bird-audio-2024/i1'", [("bird-audio-2024/i1", 1)]),
         (
-            "select tag from insight_tags where insight_id = 'bird-audio-2024/i1'",
+            "select tag from insight_tags where insight_id = 'bird-audio-2024/i1' order by tag",
             [("domain adaptation",), ("noisy student",)],
         ),
         (
@@ -1679,14 +1683,14 @@ def test_the_repo_knowledge_base_answers_statements_and_agrees_with_stats(capsys
             [("bird-audio-2024/i1", 1, WRITEUP, None, "Section 'Main steps to success'")],
         ),
         ("select id, primary_category from patterns", [(pattern()["id"], "pseudo_labeling")]),
-        ("select position, text from pattern_steps", list(enumerate(pattern()["how_to_apply"], 1))),
+        ("select position, text from pattern_steps order by position", list(enumerate(pattern()["how_to_apply"], 1))),
         (
-            "select position, category from pattern_categories",
+            "select position, category from pattern_categories order by position",
             [(1, "pseudo_labeling"), (2, "ensembling_stacking")],
         ),
         ("select * from pattern_domains", [(pattern()["id"], "audio")]),
         (
-            "select insight_id from pattern_insights",
+            "select insight_id from pattern_insights order by insight_id",
             [("bird-audio-2024/i1",), ("credit-tabular-2018/i1",), ("credit-tabular-2018/i2",)],
         ),
         (
@@ -1695,7 +1699,7 @@ def test_the_repo_knowledge_base_answers_statements_and_agrees_with_stats(capsys
         ),
         ("select * from pattern_tags", [(pattern()["id"], "domain shift")]),
         (
-            "select * from queue",
+            "select * from queue order by slug",
             [
                 ("bird-audio-2024", "bird-audio-2024", 2024, "Featured", 1000, "AUC", 4, "recorded", None),
                 ("comp-b", "comp-b", 2024, "Featured", 1000, None, 0, "blocked", "No write-up could be read."),
@@ -1712,17 +1716,17 @@ VERDICT_COLUMNS = ("", "_note", "_url", "_date", "_model")
 
 
 @pytest.mark.parametrize(
-    "table, record, only_here",
+    "table, key, record, only_here",
     [
-        ("competitions", competition(), {"survey_date", "survey_model", "sources_fetched", "limitations"}),
-        ("solutions", competition()["solutions"][0], {"slug", "score"}),
-        ("insights", competition()["insights"][0], {"slug"} | {f"verdict{x}" for x in VERDICT_COLUMNS}),
-        ("patterns", pattern(), {"primary_category"}),
+        ("competitions", "slug", competition(), {"survey_date", "survey_model", "sources_fetched", "limitations"}),
+        ("solutions", "id", competition()["solutions"][0], {"slug", "score"}),
+        ("insights", "id", competition()["insights"][0], {"slug"} | {f"verdict{x}" for x in VERDICT_COLUMNS}),
+        ("patterns", "id", pattern(), {"primary_category"}),
     ],
     ids=["competitions", "solutions", "insights", "patterns"],
 )
-def test_a_column_has_the_name_and_the_value_of_its_field(full_kb, table, record, only_here):
-    row = select(full_kb, f"select * from {table}")[0]
+def test_a_column_has_the_name_and_the_value_of_its_field(full_kb, table, key, record, only_here):
+    row = select(full_kb, f"select * from {table} order by {key}")[0]
     shared = row.keys() & record.keys()
     assert row.keys() - shared - {"leaderboard_note"} == only_here
     assert {name: row[name] for name in shared} == {name: record[name] for name in shared}
@@ -2142,7 +2146,7 @@ def test_build_db_writes_the_database_that_sql_queries(root, full_kb):
     names = [name for (name,) in values(full_kb, "select name from sqlite_master where type in ('table', 'view')")]
     assert {"heuristics", "heuristic_competitions", "competitions", "queue"} < set(names)
     for name in names:
-        assert read_file(path, f"select * from {name}") == values(full_kb, f"select * from {name}")
+        assert Counter(read_file(path, f"select * from {name}")) == Counter(values(full_kb, f"select * from {name}"))
 
 
 def test_build_db_again_replaces_its_own_file_with_the_current_records(root, full_kb, tmp_path_factory):

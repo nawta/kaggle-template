@@ -76,7 +76,7 @@ insight は「差」1件です。次のフィールドを対で読みます。
 - 判定の範囲は `winners_did`、`impact`、`ranks` です。表示では `verifier: supported on winners_did, impact, ranks` となります。`field_did` を照合したときは、`show` が表示する検証メモに書いてあります。
 - `partial` と `unsupported` は、照合したときの記述への判定です。食い違いは、検証エージェントが判定と同時に直しています。
 - `stale` は、照合のあとで insight か、`ranks` が指すチームの順位・名前が書き換えられたという印です。照合していない insight と同じ扱いにしてください。
-- 判定が付くのは insight だけです。`what_separated_top`、`baseline`、`leaderboard_note`、`solutions` は調査エージェントの要約で、どの判定の対象にもなっていません。判定で訂正された主張が残っていることがあるので、仮説の根拠には insight を使ってください。`similar`、`show`、`INDEX.md` は、この範囲外の印（`no verdict covers …`、JSON では `outside_verdicts`）を付けて表示します。
+- 判定が付くのは insight だけです。`what_separated_top`、`baseline`、`leaderboard_note`、`solutions` は調査エージェントの要約で、どの判定の対象にもなっていません。判定で訂正された主張が残っていることがあるので、仮説の根拠には insight を使ってください。`similar`、`show`、`INDEX.md` は、この範囲外の印（`no verdict covers …`、JSON では `outside_verdicts`）を付けて表示します。`sql` の結果には、この印が付きません。
 
 ## データベースとして使う
 
@@ -93,7 +93,7 @@ python3 tools/kaggle_kb.py sql "select h.level, h.id, h.primary_category, h.verd
 python3 tools/kaggle_kb.py sql "select h.level, h.id, h.primary_category, h.verdict, h.evidence_level, h.rule from heuristics h join heuristic_domains d on d.level = h.level and d.id = h.id where d.domain = 'audio' order by h.level desc, h.id" --limit 100
 
 # 4. 判定で絞った insight。
-python3 tools/kaggle_kb.py sql "select id, impact, winners_did from insights where verdict = 'supported' and category = 'pseudo_labeling' and impact is not null"
+python3 tools/kaggle_kb.py sql "select id, impact, winners_did from insights where verdict = 'supported' and category = 'pseudo_labeling' and impact is not null order by id"
 
 # 5. 3位以内の解法が使ったものを、コンペの数が多い順に並べる。
 python3 tools/kaggle_kb.py sql "select lower(p.text) as stack, count(distinct s.slug) as competitions from solution_points p join solutions s on s.id = p.solution_id where p.kind = 'stack' and s.rank <= 3 group by lower(p.text) order by competitions desc" --limit 20
@@ -108,13 +108,20 @@ python3 tools/kaggle_kb.py build-db
 - `sql` は、読むだけの文を1つ実行します。書き込み、`ATTACH`、`PRAGMA` は断り、終了コード 2 で終わります。実行のたびに JSON から組み立てるので、結果はいつも今のレコードと一致します。
 - 終わらない文は 30 秒で止まり、終了コード 2 で終わります。Ctrl-C でも止まります。どちらも、途中までの結果は出しません。
 - `sql` の出力はタブ区切りです。50 行を超えると、残りの行数を最後の行に書きます。`--json` は全行を出します。`--limit N` は、どちらの行数も変えます。`--json` で行を切ったときは、残りの行数を標準エラー出力に書きます。
-- `build-db` は、pandas や DB Browser for SQLite など、ほかの道具で開くときに使います。書き出し先は `survey/kaggle_kb/kaggle_kb.sqlite` で、`--out` で変えられます。置き換えるのは `build-db` が作ったファイルだけです。
+- `build-db` は、pandas や DB Browser for SQLite など、ほかの道具で開くときに使います。書き出し先は `survey/kaggle_kb/kaggle_kb.sqlite` で、`--out` で変えられます。置き換えるのは `build-db` が作ったファイルだけです。中身は作った時点の写しなので、レコードを直したら作り直します。
+- 不正なファイルがあるときと、`queue/index.jsonl` が無いときは、残りだけでデータベースを作ります。`sql` は標準エラー出力で警告します。`build-db` は、入らなかったファイルを表示し、終了コード 1 で終わります。どのファイルが入らなかったかは、`skipped_files` の表にも残ります。
 
 **保存しているのは JSON だけです。** GitHub で差分を読み、マージするのも JSON です。`.sqlite` は JSON から作り直すファイルで、コミットしません。`.sqlite` に加えた変更は、次の `build-db` で消えます。
 
 ### 経験則（heuristic）
 
-経験則は、「どういうときに何をするか」を述べた、次のコンペでそのまま試せる規則です。`heuristics` ビューが、定石と insight を同じ列に並べます。水準は2つあります。
+経験則は、「どういうときに何をするか」を述べた、次のコンペで試す手の候補です。そのまま当てはめてよい規則ではありません。仮説にする前に、次の点を確かめます。
+
+- 条件が自分のコンペに合うか。条件は、定石では `applies_when` に、insight では `rule` の文の中に書いてあります。
+- 根拠を信じてよいか。insight の `verdict` が `not checked` か `stale` のもの、`evidence_level` が `memory` のもの、`contrast_basis` が `inferred` のものは、仮説として扱います。
+- `leak_exploitation` のカテゴリに入っていないか。入っている規則は、過去に起きたことの記録です。使ってよいという許可ではありません。
+
+`heuristics` ビューが、定石と insight を同じ列に並べます。水準は2つあります。
 
 | `level` | もとのレコード | `rule` | `field_did` | 根拠の列 |
 |---|---|---|---|---|
@@ -123,13 +130,13 @@ python3 tools/kaggle_kb.py build-db
 
 - `verdict` は、もとの insight の `winners_did`、`impact`、`ranks` への判定です。`rule` は照合していません。`field_did` を照合したときは、`insights` の `verdict_note` に書いてあります。
 - 定石を判定する検証エージェントはいないので、定石の `verdict` はいつも `not checked` です。`contrast_basis`、`evidence_level`、`confidence` は、定石では空（NULL）です。`evidence_level <> 'memory'` のように書くと、定石は1件も残りません。
-- `field_did` は「それ以外の参加者がやったこと」で、避けるべきこととは限りません。insight では、`contrast_basis` が `inferred` なら調査者の推測です。
+- `field_did` は「それ以外の参加者がやったこと」で、避けるべきこととは限りません。
 - `primary_category` は、定石では先頭のカテゴリです。カテゴリで絞るときは `heuristic_categories` をつなぎます。定石のカテゴリがすべて入っていて、`search --category` と同じものが見つかります。
 - ドメインで絞るときは `heuristic_domains` をつなぎます。`domains` が空の定石は全ドメイン向けという意味で、`pattern_domains` には行がありません。`heuristic_domains` には、そういう定石も全ドメイン分の行があります。insight のドメインは、そのコンペのドメインです。
 
 ### 表
 
-列の名前は、JSON のフィールド名に合わせてあります。`position` は、JSON のリストの中の順番で、1 から数えます。
+列の名前は、JSON のフィールド名に合わせてあります。`position` は、JSON のリストの中の順番で、1 から数えます。行の順番は決まっていないので、順番が要るときは `order by` を書きます。
 
 | 表 | 内容 |
 |---|---|

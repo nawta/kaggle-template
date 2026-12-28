@@ -1510,8 +1510,8 @@ SCHEMA_VERSION = 1
 def build_database(kb: Kb) -> Iterator[sqlite3.Connection]:
     """Load a Kb into a new in-memory SQLite database, as TABLES and VIEWS define it, and close it afterwards.
 
-    Rows go in sorted, so a statement without ORDER BY answers the same way after every build. A value that a record
-    lists twice is one row, so a join does not count it twice.
+    Rows go in sorted. SQLite still promises no order to a statement without ORDER BY. A value that a record lists
+    twice is one row, so a join does not count it twice. A table with `position` keeps both.
     """
     with closing(sqlite3.connect(":memory:")) as database:
         for name, (columns, rows_of) in TABLES.items():
@@ -1604,7 +1604,7 @@ def run_statement(
 ) -> tuple[list[str], list[tuple], int]:
     """Run one statement that only reads. Returns its column names, its first `limit` rows, and how many rows are left.
 
-    SQLite works in C, where Python does not see a Ctrl-C. The progress handler returns to Python every few thousand
+    SQLite works in C, where Python does not see a Ctrl-C. The progress handler returns to Python every 10,000
     steps. A Ctrl-C raised there reaches this function as an "interrupted" error, like the end of the time limit.
     """
     deadline = time.monotonic() + STATEMENT_SECONDS
