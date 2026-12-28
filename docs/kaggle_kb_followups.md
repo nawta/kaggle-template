@@ -457,3 +457,187 @@
 - i4 field_did still says rank 2 trained its detectors on one fused label set, but the verifier note on i4 quotes the rank 2 teammate as not applying WBF to the boxes of the MMDetection models. Insights are fenced, so it was not edited.
 - r5 stack still has the tag 'box-enlargement', although the corrected i1 says the x_min edit moves the left edge inward. The stack field was outside the brief, so it was left.
 - r2 what_didnt_work says local validation 'could not rank late changes'. Neither the insights nor the verifier notes confirm or refute this inference, so it was left.
+
+# 第5波で残った記述
+
+2026-12-29 に、第5波の 24 コンペを調査して照合した。照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。下は、そのとき直せずに残された記述（20 コンペ、41 件）。報告のうち、作業の状況を述べただけの 1 行は除いた。
+上の一覧と同じく、報告をそのまま載せている。Web の取得はしていないので、どれも未確認。
+`stanford-ribonanza-rna-folding` は照合が止まったので、突き合わせをしていない（下の「第5波の照合者が、直さずに報告した点」を参照）。
+
+## arc-prize-2026-arc-agi-2
+
+- solutions r2 summary says answers are 'chosen by first-place and second-place votes', while corrected i5 says grids were ranked by how many passes returned them. The two may describe the same rule; the record and notes do not settle it.
+- what_separated_top says the gold teams quantized 'to 3 or 4 bits', but the r13 summary gives 2.54 bits on average for DeepSeek V4.1 Flash. No check or correction covers this, so it was not changed.
+- what_separated_top says 'silver teams either' post-trained a 27B model (rank 30) or ran the large model 'at half the throughput' (rank 46). This leaves out silver rank 162 (NVARC plus an LLM stage), and 445 tokens/s is about 36% to 62% of the 713 to 1,240 range. No check or correction covers this, so it was not changed.
+
+## ariel-data-challenge-2025
+
+- solutions r1 what_didnt_work: 'so the author concludes this year's prior misses something in the synthetic data'. No insight or verifier note states that the author draws this conclusion. The notes only confirm the 0.000 ablation in 2024 and the 'extremely worrying' remark, so I left it unchanged.
+
+## bengaliai-speech
+
+- solutions r10 key_points: 'Cleaned data is called the most important step' sits beside the rank 10 quote in i4, which calls handling long audio and long sentences 'the most important thing'. The record and notes do not show whether the write-up says both.
+- solutions r24 key_points: 'Filtering the large external sets helped: 0.475 against 0.421' does not say which score belongs to the filtered run. WER is lower-is-better, so the order reads as if filtering hurt. No insight or verifier note covers these numbers.
+
+## chaii-hindi-and-tamil-question-answering
+
+- solutions r4: the summary says each of the four backbones was fine-tuned on SQuAD 2.0 for 1 to 3 epochs, while key_points names only InfoXLM, RemBERT and XLM-RoBERTa as gaining from it. The record and the notes do not say whether MuRIL-large had that stage, so both were left unchanged.
+
+## czii-cryo-et-object-identification
+
+- summary: 'most top teams report that they [external and simulated data] did not help'. No insight or check covers this. In the record, ranks 1 and 3 say so for external data and ranks 1 and 2 for simulated data, rank 8 reports about +0.01 LB from synthetic pretraining, and ranks 4, 5 and 11 state nothing, so 'most' may be too strong.
+- r2 summary: 'thresholded at 0.15 for every class to favour recall'. The i3 note says the rank 2 page does not say how the threshold was chosen, and the record does not show whether the page gives recall as the reason.
+- r11 key_points: the stated miss is given as not tuning the classifier's decision boundary on the public leaderboard, while the i3 note quotes a broader miss, 'to properly optimize our model on the public test dataset'. The notes do not show whether the page also names the classifier.
+
+## foursquare-location-matching
+
+- solutions r2, GBDT folds key point: 'the author says this leakage improved CV and public LB'. The verifier changed rank 2's other 'public' scores to plain LB because the page does not say public or private, but no note covers this sentence, so the record alone does not show whether 'public' is the author's word
+- what_separated_top: 'Ranks 3, 6 and 7 ... trained on all data with long schedules'. For rank 7, i2 says only one of five fold models was replaced by an all-data model. The verifier edited this passage and kept the wording, so it was left as it is
+
+## g2net-detecting-continuous-gravitational-waves
+
+- solutions r13 summary: 'The author published the large-kernel inference notebook about a week before the deadline' reads as if rank 13 wrote the public notebook 'G2NET large kernel inference' (laeyoung) that ranks 10 and 22 link. The record and the notes do not say whether it is the same notebook, so the sentence was left unchanged.
+
+## google-quest-challenge
+
+- survey.limitations (outside the fields assigned, not changed): 'the one account of a submission without post-processing is a blog post' still carries the old i1 claim. The i1 check says the blog confirms the missed trick but does not say that raw outputs were submitted.
+- solutions r45 stack (outside the fields assigned, not changed): the tag 'simple-average' still carries the old 'plain average' claim. The verifier narrowed it to an average by the title only, because the page body does not say how the four models were combined (i7).
+
+## human-protein-atlas-image-classification
+
+- Insight i6 field_did still says that ranks 5 and 12 'found' that 1024 or 2048 forced batches too small to help, while the verifier note on i6 says rank 12 only guesses this. Insights are fenced, so it was not edited, and the r12 field now follows the note instead of the insight text.
+- Top-level summary: 'several top teams report that they could not build a stable CV'. The record states this outright only for rank 3, and rank 8 reports a stable gap. No check covers the claim, so it was left as is.
+- baseline: 'Nearly every team fine-tuned an ImageNet backbone on 512x512 images ... and added the public HPAv18 images'. The survey counts quoted beside it (44 and 34 of 56 teams) cover the backbone and the loss, not the image size or HPAv18 use. No check covers the claim, so it was left as is.
+
+## humpback-whale-identification
+
+- solutions r4 summary: 'keypoint matching supplies the top-1 prediction' has no qualifier, while i8 says it did so wherever enough matches survived, for over 80% of the final top-1 predictions. The r4 key_points give the 80% figure and no check covers i8, so I left it.
+- solutions u1 summary: credits 0.954 to pseudo labels alone, as i6 does, while the u1 key_points credit pseudo labels plus a loss that suppresses new_whale responses. The record and notes do not settle which is right.
+
+## indoor-location-navigation
+
+- r9 sources: the note on the final submission notebook says 'Only the title was seen', while the corrected i5 says only its address names pseudo labeling. Source notes are outside the fields this pass covers, so it was not changed.
+
+## instant-gratification
+
+- r7 key point: 'the best of 2,000 gains 0.00077'. The i5 check note says its reading of the thread returned 0.0077 and calls the point not settled. The record and insight i5 both keep 0.00077, which fits the SD of 0.00025, so it was left unchanged.
+
+## jigsaw-multilingual-toxic-comment-classification
+
+- baseline and solutions r59 summary: both say rank 59's models were built on the public notebooks. The i5 note says this was not clear from the extract the verifier read, but insight i5 still states it, so the correct wording cannot be decided from the record.
+- solutions r6, what_didnt_work: 'the per-language post-processing that the other top write-ups describe' is broader than i2, where rank 6 says 'nearly all the top solutions' and only ranks 4, 5, 8 and 16 are cited. No check corrected i2, so it was left unchanged.
+- what_separated_top: 'Most of the field blended variants of one XLM-R large recipe' is broader than i1 and i5, which rest only on the silver write-ups that were read (ranks 21, 34, 43 and 59). No check narrowed this wording, so it was left unchanged.
+
+## llm-20-questions
+
+- what_separated_top: 'Among the alpha agents, the order was set by' vocabulary coverage and search speed is stronger than i4 and i6, which put rank 1's 1259.9 against 1228.2 inside the rating noise and say no source read describes how alpha agents below the gold zone ordered splits and guesses. No check or correction addresses this sentence, so it was not changed.
+- r21 summary says 'no keyword list', as i1 and i3 still do. The i1 verifier note says the rank 21 page mentions no keyword list either way. The insights were not corrected on this, so the summary was left in agreement with them.
+- r1 stack still has the tag 'alphabetical-bisection', although the i1 check found that rank 1's page does not mention alphabetical order; r45 stack has 'llm-agent', although its post does not describe the agent. The stack field was outside the fields this pass covers.
+
+## open-problems-multimodal
+
+- what_separated_top, not changed because i1 has no verdict: it gives the fall of the public 4th team to 29th as an example of the field following donor-grouped CV, but i1 and the r29 entry say that team split its data by batch.
+- what_separated_top, not changed because i1, i3 and i5 have no verdict: it says the teams that held or gained places used day-based or test-like validation, raw-count or single-cell inputs, and stacking. The record has exceptions: rank 88 gained 580 places with CatBoost alone, no ensemble and no raw-data features; rank 5 only used a weighted blend; rank 8 skipped the raw data.
+
+## physionet-ecg-image-digitization
+
+- leaderboard_note: 'Local validation ran 3 to 5 dB above the leaderboard for every team that reports both' conflicts with the record's own solution entries: rank 97 has CV 19.415 against 18.47 public (about 0.9 dB), and rank 24 has single-model validation of about 19.5 to 20 dB against about 19.1 to 19.5 public. No check or correction covers this claim, and the insights give the CV-to-leaderboard gap only for rank 4 (about 3.7 to 4.3 dB), so it was left unchanged. It needs a decision on narrowing it.
+
+## rfcx-species-audio-detection
+
+- insight i3 field_did still says rank 13 reached '0.943 public', although its own check note says the write-up does not name the board; insights are fenced, so not edited
+- what_separated_top says ranks 1, 4 and 9 'rescaled the species columns to the test label distribution'; i1 says rank 4 only multiplied classes 3 and 18. i1 was judged supported, so no correction covers this and it was left
+- what_separated_top says the silver teams used 'a one-class version of that rescaling or none'; i1 opens with the same wording but then reports that rank 38 scaled two classes (s3 and s7). The looseness is in the insight itself, so it was left
+- solutions r1 what_didnt_work lists hand-labeling species the detector had missed as 'diminishing returns' without the species 18 exception that i4 and the r1 key point give; the record does not settle whether the source words it that way
+
+## santa-2024
+
+- r3 summary ('The team says the start mattered most') and r3 key_points (the start was 'the most important one' for sample 5): the quote in i1 reads 'Gave best-starting points for Sample 3 and 4 and the most important sample 5', which seems to call the sample, not the start, most important. The record and notes do not settle it; the rank 3 page would have to be re-read.
+- r3 key_points: one says the three-category sorted start was the best for samples 3, 4 and 5, another says random parallel starts gave the best result for sample 3. This may be a difference between the team's two approaches; no insight or note resolves it.
+
+## stanford-covid-vaccine
+
+- what_separated_top opens with 'Almost everyone started from the same public AE-pretrained GNN notebook'. The baseline field names only ranks 1, 2, 3, 4, 6, 9 and 33 (7 of the 11 solutions listed), and rank 7 describes a custom architecture. No check or correction covers this sentence, so I left it unchanged.
+
+## uspto-explainable-ai
+
+- baseline: 'The silver write-ups read (ranks 28, 42, 47) ... scored about 0.41 to 0.50'. The leaderboard rows for these ranks were missing and the limitations field says their scores were not read; the rows seen only bound them between 0.64443 (rank 19) and 0.41049 (rank 49). The record does not show where 0.50 comes from.
+- solutions r28 key_points: 'no query is run against an index to count false positives'. The verifier note makes the 'page does not say that none was made' point for rank 42 only, so it is unclear whether rank 28's page supports the flat statement.
+- Insights i5 ('Rank 42 ran no search at all') and i7 ('never ran a query') still state flatly what the verifier note on i7 says the rank 42 page does not say. Insights are outside this pass, so they were not edited.
+
+# 第5波の照合者が、直さずに報告した点
+
+第5波の照合者（Opus）は、出典のページを読んで気づいたが直さなかった点を、作業の報告に書いた（13 コンペ、28 件）。上の一覧と違い、照合者がページを読んだうえでの指摘である。ただし、指摘の先の記述は直しておらず、別の読み手も確かめていない。
+報告の該当する部分をそのまま載せている。上の「第5波で残った記述」と同じ記述を指しているものがある（`chaii`、`jigsaw`、`rfcx`）。
+
+次の 4 コンペは、照合が終わっていない（未照合の insight は計 18 件）。
+
+- `stanford-ribonanza-rna-folding`（7 件すべて未照合）: 照合者の応答を、モデルの安全分類器が途中で止めた。照合ファイルは無い。別のモデルや別の手段でのやり直しはしていない。やり直すかどうかは、利用者が決める。
+- `open-problems-multimodal`（6 件）、`humpback-whale-identification`（4 件）、`image-matching-challenge-2024`（1 件）: 取得の上限（16 回）に達して止まった。照合者が、まだ読んでいないページを報告に挙げている（`logs/kaggle_kb_runs_2026-12-29.tsv` の行と、作業ログを参照）。
+
+## arc-prize-2026-arc-agi-2
+
+- （照合者）Left unchanged and not covered by a verdict: The r2 key point says the drafter was tuned on ARC3 traces; the page says ARC2 and ARC3.
+- （照合者）Left unchanged and not covered by a verdict: The rank 46 page gives both 7 and 9 lost tasks for the 3bpw checkpoint.
+
+## ariel-data-challenge-2025
+
+- （照合者）Left unchanged, outside the correction rules: The rank 14 write-up does not say its 5.77 score came after the deadline, but solutions r14 and survey.limitations say so.
+- （照合者）Left unchanged, outside the correction rules: In i1 field_did, rank 37's page says Optuna explored its hyperparameters, not that they scale the output.
+- （照合者）Left unchanged, outside the correction rules: Rank 45's page also lists an undefined blend weight of 0.55 next to the 0.3 cap.
+
+## chaii-hindi-and-tamil-question-answering
+
+- （照合者）Two points outside the insights, left unchanged in the record: The r4 summary says all four backbones were first fine-tuned on SQuAD 2.0. The fetched answer names InfoXLM, RemBERT and XLM-RoBERTa for that stage, not MuRIL.
+- （照合者）Two points outside the insights, left unchanged in the record: r21 key_points applies the CV 0.68 threshold to folds. The fetched answer says it applied to whole five-fold models.
+
+## foursquare-location-matching
+
+- （照合者）Left unchanged and worth a look: solution r2 names a member 'ria', while the pages read show 'rii' / no9more9ria10 as the 2nd place member and 'Ria~' (emiria) at 10th.
+
+## google-quest-challenge
+
+- （照合者）Left unchanged because no insight states it: the rank 22 solution summary and key point say each column was binned with pd.cut, but the page's code bins only the columns in its best_bin_dict.
+
+## humpback-whale-identification
+
+- （照合者）Problems I saw in unchecked insights and left unedited, for the next verifier: i1 impact says "Single classifiers at ranks 1 to 3". The rank 3 post does not say its 0.965-0.968 is a single model, and the pudae repository builds its submission from several similarity files.
+- （照合者）Problems I saw in unchecked insights and left unedited, for the next verifier: i5 says rank 2 trained every backbone at 512x512. Its README table has no score for seresnext101 at that size. It also gives no opinion on size, so "found the wide input better" is only a reading of the table.
+- （照合者）Problems I saw in unchecked insights and left unedited, for the next verifier: i4 says rank 9 set the threshold to about 30% new_whale. The post calls this "another way" to determine the threshold and does not clearly say it was the one used.
+- （照合者）Problems I saw in unchecked insights and left unedited, for the next verifier: what_separated_top says ranks 1 to 3 fed 2:1 crops. The rank 3 post gives no input shape, and its README lists image size 320.
+
+## image-matching-challenge-2024
+
+- （照合者）One error in i5 is known and left in place: rank 8's page says one image was rotated every 90 degrees and matched again after correction, but not that the rotation with the most matches is kept.
+- （照合者）Not checked: the claim in i7's title and field_did that Doppelgangers failed for ranks 1, 3, 4 and 5. The arXiv paper (rank 160), the rank 28 README and the public notebooks were also not read, so field_did claims resting on them are unchecked.
+
+## jigsaw-multilingual-toxic-comment-classification
+
+- （照合者）Left unchanged: baseline, the r59 summary and i5 field_did say rank 59's models were built on public notebooks. The page extract only says the notebooks were cited as sources of ideas.
+
+## open-problems-multimodal
+
+- （照合者）Likely corrections for the second run (record left unchanged, since there is no verdict yet): i6 impact says rank 88's rise is 'credited mainly to the integer day'. The author only writes 'I guess that was an important reason'. winners_did and the r88 summary and key point ('a key reason') may need the same softening.
+- （照合者）Likely corrections for the second run (record left unchanged, since there is no verdict yet): baseline says a public notebook put the winner at about 200th. His blog says he recalls not even making the top 200 at first.
+
+## rfcx-species-audio-detection
+
+- （照合者）Left unchanged because they do not follow from a correction: what_separated_top says rank 4 rescaled the species columns to the test distribution, but its write-up describes only multipliers on classes 3 and 18.
+- （照合者）Left unchanged because they do not follow from a correction: what_separated_top and i1 field_did call the silver version 'one-class', but rank 38 scaled two classes.
+- （照合者）Left unchanged because they do not follow from a correction: i3 field_did and solution r13 call rank 13's 0.943 public, but the write-up does not name the board.
+
+## stanford-ribonanza-rna-folding
+
+- （照合者）Two wording problems found but not corrected in the record: i3 and the rank 1 key point: the rank 1 page describes the SN weight as a sampling weight for drawing batch elements, not a loss weight, and says loss weighting by SN gave no improvement.
+- （照合者）Two wording problems found but not corrected in the record: The baseline field and the rank 3 key point say rank 3 took its folds from the public notebook, but the page only says the data was split in 4 folds similar to that notebook.
+
+## uspto-explainable-ai
+
+- （照合者）Left unchanged: the i6 title says the silver zone stayed on title words and CPC codes, while its own field_did names rank 12 as an exception and says rank 28 used abstract and claims keywords.
+
+## vesuvius-challenge-surface-detection
+
+- （照合者）Left unchanged and not confirmed: `baseline` credits the rank 18 deck with MedialSurfaceRecall loss and hysteresis, closing and dust-removal post-processing for the host baseline. Two reads of the deck found only 1200 epochs, Skeleton Recall loss, strong augmentation and unspecified post-processing.
+- （照合者）Left unchanged and not confirmed: The r1 summary and i4 field_did say the public leaderboard misled rank 1. The quotes I read say it 'trusted (overfitted) on probability fusion' and do not name the public leaderboard as the cause.
+- （照合者）Left unchanged and not confirmed: The rank 35 page gives 0.604 public and 0.587 private, which conflicts with the leaderboard's 0.60453. The record already notes this in its limitations.
+- （照合者）Left unchanged and not confirmed: The rank 113 page was not read. i1 cites it only as a search summary, in why_it_mattered.
