@@ -1394,7 +1394,7 @@ def queue_rows(kb: Kb) -> Iterable[dict]:
         yield {
             "metric": None,
             **row,
-            "write_ups": len({int(rank) for rank in row["solution_ranks"] if rank.isdecimal()}),
+            "write_ups": len({rank.lstrip("0") for rank in row["solution_ranks"] if rank.isdecimal()}),
             "status": "recorded" if row["slug"] in kb.recorded else "blocked" if blocked else "queued",
             "blocked_reason": blocked["reason"] if blocked else None,
         }

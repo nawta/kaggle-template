@@ -2198,11 +2198,19 @@ def test_sql_json_refuses_two_columns_with_one_name(root, capsys, full_kb, colum
 
 
 def test_write_ups_counts_the_different_ranks_that_have_one(root, full_kb):
-    ranks = {"repeated": ["1", "1", "1"], "with-words": ["1", "2", "13", "all solutions"], "unknown": ["?"], "none": []}
+    ranks = {
+        "repeated": ["1", "1", "1"],
+        "with-words": ["1", "2", "13", "all solutions"],
+        "padded": ["1", "01", "10"],
+        "endless": ["9" * 5000, "1"],  # int() refuses a text of more than 4300 digits on Python 3.11 and later
+        "unknown": ["?"],
+        "none": [],
+    }
     rows = [index_row(number, slug, solution_ranks=listed) for number, (slug, listed) in enumerate(ranks.items(), 1)]
     (root / "queue" / "index.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    assert full_kb("validate")[0] == 0
     counted = dict(values(full_kb, "select slug, write_ups from queue"))
-    assert counted == {"repeated": 1, "with-words": 3, "unknown": 0, "none": 0}
+    assert counted == {"repeated": 1, "with-words": 3, "padded": 2, "endless": 2, "unknown": 0, "none": 0}
 
 
 def test_the_database_queues_the_competitions_that_queue_offers(root, full_kb):
