@@ -55,7 +55,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 
 コンペのコードのバグは、落ちずに「信用できないスコア」を黙って作ります。次は例外なく守ります。
 
-1. **評価器を書き換えない。** 指標（`competition/metric.py`）・CV ループ（`utils/cv.py`）・fold（`utils/folds.py` と `output/folds/`）・結果の記録（`utils/artifacts.py`、`utils/runner.py`）は、凍結後はスコア改善のために触らない。バグを見つけたら編集せず、根拠を人に報告する。
+1. **評価器を書き換えない。** 指標（`competition/metric.py`）・CV ループ（`utils/cv.py`）・fold（`utils/folds.py` と `output/folds/`）・結果の記録（`utils/artifacts.py`、`utils/runner.py`）・集計と凍結（`tools/hill_climb.py`、`tools/collect_results.py`、`utils/evaluator.py`）は、凍結後はスコア改善のために触らない。バグを見つけたら編集せず、根拠を人に報告する。
 2. **fold は全実験で共有し、id で突き合わせる。** 実験ごとに分割を作り直さない。モデルの seed と fold の seed は別。
 3. **学習データに fit する処理は fold の中で行う。** 標準化、エンコーディング、補完、特徴選択、early stopping の止め時。
 4. **行を黙って落とさない。** OOF は全学習行ぶん揃える。落とすなら理由と件数を記録する。
@@ -74,14 +74,20 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 |---|---|
 | 評価器を書き換えない | `make freeze` のハッシュ、`.claude/hooks/protect_paths.py`（編集を拒否）、`.claude/hooks/guard_bash.py`（シェルからの書き換えに確認）、`make verify`、`results.json` の `evaluator` |
 | `input/` は読み取り専用 | `.claude/hooks/protect_paths.py`、`.claude/hooks/guard_bash.py` |
-| fold を共有する | `utils/folds.py`（条件が違う作り直し・書き換えられた表・group を無視した分割を拒否）、`results.json` の fingerprint、`tools/hill_climb.py`（fold が違う OOF を拒否） |
+| fold を共有する | `utils/folds.py`（条件が違う作り直し・書き換えられた表・作成条件の記録が無い表・group を無視した分割を拒否）、`utils/runner.py`（凍結中は、凍結の記録に無い fold 表を拒否）、`results.json` の fingerprint、`tools/hill_climb.py`（fold が違う OOF を拒否） |
+| データの構造に合った分割を使う | `utils/runner.py`（`competition/competition.toml` の `[validation]` に書いた項目と合わない実験を拒否） |
 | 行を落とさない・NaN を出さない | `utils/folds.py`（fold 表より少ない学習データを拒否）、`utils/cv.py` の検査、`utils/artifacts.py` |
 | 一部 fold の結果を比較に使わない | `results.json` の `comparable` と理由、`tools/collect_results.py`、`tools/submit.py` |
 | 土台が違う実験を比べない | `tools/collect_results.py` の系列（指標・評価器のコード・fold 表・正解・学習範囲）、`tools/hill_climb.py`（評価器や指標が今と違うメンバーを混ぜたら比較対象外）、セッション開始時の状態表示 |
+| 台帳の CV を成果物から確かめる | `tools/collect_results.py`（`oof.csv` から計算し直し、食い違う run と計算し直せない run を比較対象外にする。CV が変わった run の `status` を外す） |
 | 指標は1か所 | `utils/cv.py` の既定、`tests/test_metric.py`（手計算との一致） |
 | 提出・アップロードの前に確認 | ツールの dry-run 既定、`Makefile`（送るのは `-execute` のターゲットだけ。dry-run のターゲットは `KAGGLE_DRY_RUN_ONLY=1` を付け、ツールが `--execute` を断る）、`.claude/hooks/guard_bash.py`、`.claude/settings.json` の ask |
 | 提出形式の誤りで枠を捨てない | `utils/submission.py`（id は文字列で比較）、`tools/submit.py` の事前検査 |
-| 使った提出枠を記録から落とさない | `tools/submit.py`（受け付けられた行を読んだ時点で台帳に記録。台帳はロックして読み書き）、`tools/check_submission.py` |
+| 使った提出枠を記録から落とさない | `tools/submit.py`（受け付けられた行を読んだ時点で台帳に記録。台帳はロックして読み書き）、`tools/check_submission.py`（台帳に無い提出を足す） |
+| 提出枠の最後の1回を残す | `tools/submit.py`（残り1回のとき、`--use-last-slot` が無ければ不合格） |
+| ガードレールと提出台帳を確認なしに書き換えない | `.claude/hooks/protect_paths.py`、`.claude/hooks/guard_bash.py`（フック・許可の設定・提出台帳・送信と凍結のツール・`Makefile` の変更に確認） |
+| ガードのフックが黙って外れない | `.claude/settings.json` の `onFailure: block`（落ちたフックは操作を止める）、セッション開始時の自己点検 |
+| 自律ループの上限を超えない・ループ中に送信しない | `tools/loop_guard.py`（`make train` の前に、試行数・時間・評価器の凍結を確かめる）、`tools/_kaggle.py`（ループ中の `--execute` を断る）、`.claude/hooks/`（ループの終了と記録の変更に確認） |
 | 学習と推論を一致させる | `kernel/inference.py`（`pipeline.run`・学習の記録の設定・共有 fold 表を使い、どれを使ったかを表示）、`tools/push_kaggle.py` |
 | 落ちたジョブ・落ちた実行を成功扱いしない | `tools/run_bg.sh` の `EXIT=` 行、実行中の印（`run_status.json`）と台帳の「実行中か中断」、セッション開始時の状態表示 |
 | 整形と import 順 | `.claude/hooks/format_python.py`、`make lint`、CI |
@@ -172,7 +178,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 - **学習と推論の一致**: 前処理、特徴の順序と型、欠損とカテゴリの扱いが学習と推論で同じか。推論側（`kernel/`）に処理を書き写していないか。
 - **テストデータ**: テストの値・統計・行数をコードに埋め込んでいないか。推論時に存在しない列を使っていないか。
 - **スタッキングとアンサンブル**: 2段目が OOF 予測だけで学習しているか。fold が違う予測を混ぜていないか。重みを選んだデータで同じ重みを評価していないか。
-- **評価器**: `competition/metric.py`・`utils/cv.py`・`utils/folds.py`・`utils/artifacts.py`・`utils/runner.py`・fold 表への変更が、スコアを良く見せるためのものでないか。変更があれば理由と再凍結の記録があるか。
+- **評価器**: `competition/` の下の `.py`・`utils/cv.py`・`utils/folds.py`・`utils/artifacts.py`・`utils/runner.py`・`utils/evaluator.py`・`tools/hill_climb.py`・`tools/collect_results.py`・fold 表への変更が、スコアを良く見せるためのものでないか。変更があれば理由と再凍結の記録があるか。
 - **再現性**: seed が固定されているか。モデルの seed と fold の seed が混ざっていないか。設定・コミット・成果物（`results.json`・`oof.csv`）が保存されるか。
 - **失敗の扱い**: 例外を握りつぶして処理を続けていないか。NaN・空の結果・途中で落ちた実行が成功に見える経路がないか。debug や一部 fold の結果が比較や提出に使われないか。
 - **提出と外部への書き込み**: 提出・アップロードが dry-run 既定になっているか。提出ファイルが sample_submission と突き合わせて検査されるか。秘密情報（トークン、`.env`）がコードやログに出ていないか。
