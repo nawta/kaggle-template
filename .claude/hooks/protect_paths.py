@@ -12,12 +12,14 @@
 人に確認するもの（ask）:
   - competition/competition.toml   締切・提出回数・ルールなどの不変情報
   - .claude/settings.json, .claude/settings.local.json, .claude/hooks/   ガードレールと許可の設定
+  - docs/submissions.csv            提出台帳。今日の提出数を数える元
+  - tools/submit.py, utils/evaluator.py, Makefile など   dry-run の既定・提出上限・凍結を実装しているコード
 
 同じ場所を別の書き方で指しても止める: `input/` がデータ用ディスクへのシンボリックリンクの場合、
 リンク先の実体を直接指した場合、大文字小文字を区別しないファイルシステムで `Input/` と書いた場合。
 
 標準ライブラリだけで動く（古い Python 3 でも動く書き方にしてある）。フック自身の不具合で編集が
-止まらないよう、想定外のエラーでは何もせず通す。
+止まらないよう、想定外のエラーでは何もせず通す。ただし、入力の中に守っている場所の名前があれば人に確認する。
 人が評価器を直すときは、環境変数 KAGGLE_ALLOW_EVALUATOR_EDIT=1 を付けて Claude Code を起動する。
 """
 
@@ -25,12 +27,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 LOCK_FILE = "competition/evaluator.lock.json"
 ALLOW_ENV = "KAGGLE_ALLOW_EVALUATOR_EDIT"
-ASK_FILES = ("competition/competition.toml", ".claude/settings.json", ".claude/settings.local.json")
 
 MSG_INPUT = "input/ は生データ置き場で読み取り専用です。加工したデータは output/ か実験フォルダに書いてください。"
 MSG_LOCK = (
@@ -39,6 +41,50 @@ MSG_LOCK = (
 )
 MSG_COMPETITION = "コンペの不変情報（締切・提出回数・ルール）を書き換えようとしています。公式ページの記載と合っているか確認してください。"
 MSG_GUARDRAIL = "ガードレール（フックと許可の設定）自体を変更しようとしています。意図した変更か確認してください。"
+MSG_LEDGER = (
+    "提出台帳を直接書き換えようとしています。今日の提出数はこの台帳から数えるので、行が消えたり変わったりすると、"
+    "1日の提出上限を超えて提出できてしまいます。ふだんは tools/submit.py と tools/check_submission.py だけが書き込みます。"
+    "手で直す必要があるのか確認してください。"
+)
+MSG_ENFORCER = (
+    "提出・アップロードの前の確認（dry-run の既定、1日の提出上限）や評価器の凍結を実装しているファイルを"
+    "変更しようとしています。確認や上限が外れる変更になっていないか確認してください。"
+)
+MSG_ERROR = (
+    "編集先を判定できませんでした（protect_paths.py の想定外のエラー）。守っている場所（生データ・評価器・提出台帳・"
+    "ガードレールなど）の名前が入力に含まれているので、編集先を確認してください。"
+)
+
+HOOKS_DIR = ".claude/hooks"
+ASK_FILES = {
+    "competition/competition.toml": MSG_COMPETITION,
+    ".claude/settings.json": MSG_GUARDRAIL,
+    ".claude/settings.local.json": MSG_GUARDRAIL,
+    "docs/submissions.csv": MSG_LEDGER,
+    "tools/submit.py": MSG_ENFORCER,
+    "tools/push_kaggle.py": MSG_ENFORCER,
+    "tools/upload_model.py": MSG_ENFORCER,
+    "tools/_kaggle.py": MSG_ENFORCER,
+    "tools/evaluator_lock.py": MSG_ENFORCER,
+    "utils/evaluator.py": MSG_ENFORCER,
+    "Makefile": MSG_ENFORCER,
+}
+# 判定が途中で落ちたときに、入力の文字列から探す名前。評価器は utils/evaluator.py の DEFAULT_FILES と fold 表
+PROTECTED_NAMES = (
+    "input/",
+    "competition/",
+    "utils/cv.py",
+    "utils/folds.py",
+    "utils/artifacts.py",
+    "utils/runner.py",
+    "utils/evaluator.py",
+    "tools/hill_climb.py",
+    "tools/collect_results.py",
+    "output/folds/",
+    HOOKS_DIR + "/",
+    *ASK_FILES,
+)
+NAMES_PROTECTED = re.compile(r"(?<![\w.-])(?:" + "|".join(map(re.escape, PROTECTED_NAMES)) + ")", re.IGNORECASE)
 
 
 def project_root(payload: dict) -> Path:
@@ -120,22 +166,25 @@ def decide(path: Path, root: Path, env=None):
                     "評価器にバグがあると考える場合は、編集せずに根拠を人に報告し、判断を仰いでください。"
                     f"人が直すときは {ALLOW_ENV}=1 を付けて起動し、直したあと make refreeze REASON=... を実行します。",
                 )
-    if is_same_file(path, root / ASK_FILES[0]):
-        return ("ask", MSG_COMPETITION)
-    if any(is_same_file(path, root / rel) for rel in ASK_FILES[1:]) or is_inside(path, root / ".claude" / "hooks"):
+    for rel, reason in ASK_FILES.items():
+        if is_same_file(path, root / rel):
+            return ("ask", reason)
+    if is_inside(path, root / HOOKS_DIR):
         return ("ask", MSG_GUARDRAIL)
     return None
 
 
 def main() -> int:
+    # 標準入力の文字コードに任せると、ロケールが C のときに日本語を含む編集を読めない
+    raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
     try:
-        payload = json.load(sys.stdin)
+        payload = json.loads(raw)
         root = project_root(payload)
         path = target_path(payload, root)
         verdict = decide(path, root) if path is not None else None
-    except Exception as exc:  # フックの不具合で編集を止めない
+    except Exception as exc:  # フックの不具合で、関係のない編集を止めない
         sys.stderr.write(f"protect_paths: could not decide ({type(exc).__name__})\n")
-        return 0
+        verdict = ("ask", MSG_ERROR) if NAMES_PROTECTED.search(raw) else None
     if verdict is None:
         return 0
     decision, reason = verdict

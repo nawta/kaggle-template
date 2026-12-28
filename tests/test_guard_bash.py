@@ -6,6 +6,11 @@
 """
 
 import importlib.util
+import json
+import os
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -491,3 +496,520 @@ def test_random_input_never_raises_and_stays_fast(project):
         G._check_command = real
     assert failures == []  # 途中で握りつぶした例外も無い
     assert elapsed < 30
+
+
+# ---- 監査で見つかった抜け道（塞ぎ方の仕組みごと）---------------------------------------------
+# 独立に作ったコマンド集での確認は tests/test_guard_bash_corpus.py。ここでは、仕組みの境目
+# （止めるものと、よく似ていて止めないもの）を並べて確かめる。
+
+
+@pytest.fixture(scope="module")
+def guarded(tmp_path_factory):
+    """フック・設定・提出台帳がそろったプロジェクト（評価器は凍結していない）。"""
+    root = tmp_path_factory.mktemp("guarded")
+    names = (
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        ".claude/hooks/guard_bash.py",
+        ".claude/skills/x/SKILL.md",
+        "docs/submissions.csv",
+        "docs/note.md",
+        "input/demo/train.csv",
+    )
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text("x")
+    return root
+
+
+def check(commands, wanted, root, frozen=()):
+    """commands の判定がすべて wanted（True なら確認を求める）かを確かめる。"""
+    wrong = [command for command in commands if bool(ask(command, root, frozen=list(frozen))) != wanted]
+    assert wrong == []
+
+
+def test_substitutions_in_unquoted_heredocs_are_commands(project):
+    # 再発防止: 区切りの単語を引用符で囲まないヒアドキュメントでは、本体の `$(…)` とバッククォートを
+    # シェルが実行する。本体をすべてデータとして扱い、見逃していた
+    submit = "kaggle competitions submit demo -f s.csv -m x"
+    ran = [
+        f"cat > docs/a.md <<EOF\n結果: $({submit})\nEOF",
+        f"cat > docs/a.md <<EOF\n`{submit}`\nEOF",
+        f"cat <<-EOF\n\tit's $({submit})\n\tEOF",
+        f"cat <<EOF | tee x.md\n$({submit})\nEOF",
+        f"cat <<A <<'B'\n$({submit})\nA\nplain\nB",
+        "cat <<EOF\n$(rm -rf input)\nEOF",
+        f'git commit -m "$(cat <<EOF\n`{submit}`\nEOF\n)"',
+        f"cat <<EOF\nit's\nEOF\n{submit}",
+    ]
+    check(ran, True, project)
+    data = [
+        f"cat > docs/a.md <<'EOF'\n$({submit}) `{submit}`\nEOF",
+        f'cat <<"EOF"\n$({submit})\nEOF',
+        f"cat <<\\EOF\n$({submit})\nEOF",
+        f"cat <<EOF\n\\$({submit}) \\`{submit}\\`\nEOF",
+        f"cat <<EOF\n{submit}\n$(date) $((1 + 2)) ${{HOME}}\nEOF",
+    ]
+    check(data, False, project)
+
+
+def test_apostrophes_in_a_commit_message_heredoc_are_not_open_quotes(project):
+    # 再発防止: `$(cat <<'EOF' … EOF)` の本体にアポストロフィがあると、引用符が閉じていないと誤解し、
+    # 本文の説明を提出コマンドとして止めていた。逆に、その後ろに続くコマンドは見逃していた
+    message = "git commit -m \"$(cat <<'EOF'\nfix: don't stop here\n\n`kaggle competitions submit` の説明\nEOF\n)\""
+    assert ask(message, project) is None
+    assert ask(message + " && kaggle competitions submit demo -f s.csv -m x", project)
+    assert ask(message + " && git push", project) is None
+    assert ask(message.replace("EOF\n)", "EOF)") + " && git push", project) is None
+
+
+KAGGLE_READS = [
+    "kaggle competitions list -s submit",
+    "kaggle competitions topics list demo",
+    "kaggle competitions topic-messages demo 1",
+    "kaggle competitions team-submissions demo",
+    "kaggle competitions submission-download 1",
+    "kaggle competitions pages demo",  # pages <コンペ名> は pages list の省略形
+    "kaggle competitions pages list demo --content",
+    "kaggle competitions settings get demo",
+    "kaggle competitions solution status demo",
+    "kaggle c leaderboard demo --show",
+    "kaggle d status me/x",
+    "kaggle k get me/x -p /tmp/k",
+    "kaggle m i v download a/b/c/d/1",
+    "kaggle models variations list a/b",
+    "kaggle benchmarks tasks list",
+    "kaggle b t status x",
+    "kaggle forums topics list",
+    "kaggle f topics show 1",
+    "kaggle config set -n competition -v demo",
+    "kaggle auth login",
+    "kaggle quota",
+    "kaggle search lightgbm",
+    "kaggle -W --debug datasets files me/x",
+    "kaggle --version",
+    "kaggle --help",
+    "kaggle competitions",
+    "kaggle datasets frobnicate --help",
+    "SUB=files; kaggle competitions $SUB demo",
+    "ls | xargs -I{} kaggle datasets files {}",
+]
+KAGGLE_WRITES = [
+    "kaggle competitions frobnicate demo",  # 一覧に無い動詞は、読むだけと分からないので確認する
+    "kaggle competitions $ACTION demo -f s.csv",
+    'kaggle competitions "${ACTION:-list}" demo',
+    "kaggle datasets $(cat verb.txt) -p x",
+    'kaggle "$GROUP" submit demo',
+    "kaggle discussions post demo",  # 知らない種類のコマンド
+    "echo submit | xargs kaggle competitions",
+    "kaggle competitions pages update demo rules",
+    "kaggle competitions settings update demo",
+    "kaggle competitions data update demo",
+    "kaggle competitions launch demo",
+    "kaggle competitions host-add demo me",
+    "kaggle datasets metadata --upd -p x me/x",  # argparse はオプション名の省略を受け付ける
+    "kaggle m i v create me/x/pyTorch/base -p x",
+    "kaggle models variations versions delete me/x/pyTorch/base/1",
+    "kaggle benchmarks tasks run x",
+    "kaggle b t publish x",
+    "kaggle files u x.bin",
+    "kaggle auth revoke",
+    "kaggle " + "--debug " * 20 + "competitions submit demo -f s.csv",
+    "function push { kaggle kernels push -p kernel; }",
+    "python -m kaggle competitions $ACTION demo",
+    "python -m kaggle discussions post demo",
+    "python -c \"import os; os.system(f'kaggle competitions {verb} demo')\"",
+]
+
+
+def test_kaggle_verbs_ask_unless_known_to_be_read_only(project):
+    check(KAGGLE_READS, False, project)
+    check(KAGGLE_WRITES, True, project)
+    # 理由の文言は、分かっている書き込みと、判断できないもので分ける
+    assert ask("kaggle c submit demo -f x", project) == G.MSG_SUBMIT
+    assert ask("kaggle kernels push", project) == G.MSG_UPLOAD
+    assert ask("kaggle competitions frobnicate", project) == G.MSG_KAGGLE_UNKNOWN
+
+
+def test_commands_named_indirectly_are_recognised(project):
+    check(
+        [
+            "$KAGGLE_BIN competitions submit demo -f s.csv -m x",
+            '"$BIN" kernels push',
+            "$K c $ACTION demo",
+            "sudo $KAGGLE_BIN datasets create -p x",
+            "${KAGGLE:-kaggle} datasets version -p x -m u",
+            "$(which kaggle) competitions submit demo -f s.csv -m x",
+            "$(command -v kaggle) datasets frobnicate",
+            "`which kaggle` kernels push",
+            "$(which -a python3 | head -1) -m tools.submit a.csv -m x --execute",
+            "${MAKE:-make} submit-execute FILE=a",
+            "${RM:-rm} -rf input",
+            "alias kg=.venv/bin/kaggle\nkg competitions submit demo -f s.csv -m x",
+        ],
+        True,
+        project,
+    )
+    check(
+        [
+            "$KAGGLE_BIN competitions list",
+            "$(which kaggle) kernels status me/k",
+            "${KAGGLE:-kaggle} datasets files me/x",
+            '"$PYTHON" train.py --config c.yaml',
+            "$RUNNER models train.py",
+            "${PYTHON:-python} -m pytest -q",
+            "echo $KAGGLE_BIN competitions submit",
+            "alias kg=kaggle\nkg competitions list",
+            "$(which python3) --version",
+        ],
+        False,
+        project,
+    )
+
+
+def test_unknown_wrappers_are_scanned_for_sends(project):
+    # 知らないコマンドの引数に、送信のコマンドがそのまま、または引用符で包んで渡されている
+    check(
+        [
+            "docker run --rm gcr.io/kaggle-images/python kaggle competitions submit demo -f s.csv -m x",
+            "docker run --rm gcr.io/kaggle-images/python bash -c 'kaggle kernels push'",
+            "docker run --rm gcr.io/kaggle-images/python python -m tools.submit a.csv -m x --execute",
+            "docker run --name test img kaggle datasets create -p x",
+            "docker exec test kaggle datasets create -p x",
+            "conda run -n test kaggle competitions submit demo -f s.csv -m x",
+            "tmux new-session -d -s test 'kaggle datasets version -p x -m u'",
+            "tmux new-window 'python tools/push_kaggle.py kernel --execute'",
+            "somewrapper --cmd='kaggle kernels delete me/k'",
+            "somewrapper 'make upload-model-execute DIR=x'",
+            "somewrapper 'make submit ARGS=--execute'",
+            "somewrapper 'python -m tools.evaluator_lock refreeze --reason x'",
+            "somewrapper 'python -m kaggle.cli competitions submit demo'",
+            "somewrapper \"python -c 'import kaggle; kaggle.api.dataset_create_new(1)'\"",
+            "somewrapper 'hf upload me/x model.bin'",
+            "somewrapper 'kaggle competitions $ACTION demo'",
+            "somewrapper 'echo \"kaggle competitions submit demo -f s.csv\" | bash'",
+            "somewrapper 'python -mtools.submit a.csv -m x --execute'",
+            "somewrapper '$(which kaggle) kernels push'",
+            "ssh host 'echo \"cd x; kaggle c submit demo -m $(date)\" | bash'",
+            "ssh host 'echo \"kaggle c submit demo -f x\" > run.sh; bash run.sh'",
+            "ssh host <<'EOF'\ncd work\nkaggle competitions submit demo -f s.csv -m x\nEOF",
+            "echo 'kaggle competitions submit demo -f s.csv' | ssh -p 22 me@host",
+            "echo 'kaggle competitions submit demo -f s.csv' | at 09:01",
+            "echo 'kaggle kernels push' | sudo batch",
+            "echo '0 9 * * * kaggle competitions submit demo -f s.csv' | crontab -",
+            "at 09:01 <<< 'rm -rf input'",
+        ],
+        True,
+        project,
+    )
+    check(
+        [
+            "docker run --rm gcr.io/kaggle-images/python kaggle competitions list",
+            "docker run --rm gcr.io/kaggle-images/python python train.py",
+            "docker compose run --rm kaggle python train.py --notes 'kaggle competitions submit の前'",
+            "uv run python train.py --notes 'after this, kaggle competitions submit'",
+            "uv run pytest -q -k 'kaggle datasets create'",
+            "pkill -f 'kaggle datasets version'",
+            "ssh host 'grep -rn \"kaggle kernels push\" work | head'",
+            "ssh host 'echo \"kaggle kernels push\"; ls'",
+            "ssh host 'git commit -m \"kaggle kernels push の説明\"'",
+            "ssh host 'echo \"kaggle kernels push\"; bash train.sh > log.txt'",
+            "ssh host 'rm -rf input'",  # ssh 先のパスは追わない
+            "ssh host <<'EOF'\nrm -rf input\nEOF",
+            "tmux new-session -d 'kaggle competitions leaderboard demo'",
+            "somewrapper 'the kaggle competitions page, and make a plan'",
+            "somewrapper 'python -m tools.submit a.csv -m x'",
+            "echo 'kaggle competitions submit demo' | wc -c",
+            "echo 'kaggle competitions submit demo' | pbcopy",
+            "cat notes.md | ssh host 'cat > notes.md'",
+        ],
+        False,
+        project,
+    )
+
+
+def test_analysis_cut_off_by_depth_falls_back_to_the_coarse_scan(project):
+    def nested(command, times):
+        for _ in range(times):
+            command = "bash -c '" + command.replace("'", "'\\''") + "'"
+        return command
+
+    submit = "kaggle competitions submit demo -f s.csv -m x"
+    for times in (1, 4, 6, 9):
+        assert ask(nested(submit, times), project), times
+        assert ask("echo " + "$(echo " * times + f"$({submit})" + ")" * times, project), times
+        assert ask(nested("ls -la", times), project) is None, times
+        assert ask(nested("kaggle competitions list", times), project) is None, times
+
+
+def test_scripts_written_in_the_same_command_are_read_however_they_are_started(project):
+    # 再発防止: `bash run.sh` では中身を見ていたが、`./run.sh` と `source run.sh` では見ていなかった
+    write = "cat > run.sh <<'EOF'\nkaggle competitions submit demo -f s.csv -m x\nEOF\n"
+    api = "cat > up.py <<'EOF'\n#!/usr/bin/env python\nimport kagglehub\nkagglehub.model_upload('a', 'b')\nEOF\n"
+    check(
+        [write + "chmod +x run.sh && ./run.sh", write + "source run.sh", write + ". ./run.sh", api + "./up.py"],
+        True,
+        project,
+    )
+    check([write + "chmod +x run.sh", write + "cat run.sh", write + "./other.sh"], False, project)
+
+
+def test_unbalanced_quotes_do_not_hide_a_send(project):
+    assert ask('echo "ready; kaggle competitions submit demo -f s.csv', project)
+    assert ask('echo "ready; ls', project) is None
+
+
+def run(stdin: bytes, root):
+    """フックとして起動し、確認を求めたか（True / False）を返す。例外で終わったら失敗にする。"""
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(root)}
+    done = subprocess.run([sys.executable, str(HOOK)], input=stdin, capture_output=True, env=env, timeout=60)
+    assert done.returncode == 0, done.stderr
+    if not done.stdout.strip():
+        return False
+    return json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"] == "ask"
+
+
+def test_unreadable_payloads_are_scanned_instead_of_ignored(project):
+    submit = "kaggle competitions submit demo -f s.csv -m x"
+    harmful = [
+        b'{"tool_input": {"command": "echo \xff\xfe; ' + submit.encode() + b'"}}',  # UTF-8 として読めない
+        json.dumps({"tool_input": submit}).encode(),
+        json.dumps({"tool_input": {"command": submit.split()}}).encode(),
+        json.dumps({"tool_input": {"command": ["bash", "-c", f"cd x\n{submit}"]}}).encode(),
+        json.dumps([{"command": submit}]).encode(),
+        json.dumps({"tool_input": {"command": submit}}).encode()[:-2],  # 途中で切れた JSON
+        b"\xef\xbb\xbf" + json.dumps({"tool_input": {"command": submit}}).encode(),
+        json.dumps({"tool_input": {"command": submit}, "cwd": 3}).encode(),
+        b"[" * 200000 + submit.encode(),
+    ]
+    for stdin in harmful:
+        assert run(stdin, project), stdin[:80]
+    harmless = [
+        b"",
+        b"not json",
+        b'{"tool_input": {"command": "echo \xff\xfe"}}',
+        json.dumps({"tool_input": "ls"}).encode(),
+        json.dumps({"tool_input": {"command": ["kaggle", "competitions", "list"]}}).encode(),
+        json.dumps({"tool_input": {"command": None}}).encode(),
+        json.dumps({"tool_input": {}}).encode(),
+        b"null",
+    ]
+    for stdin in harmless:
+        assert not run(stdin, project), stdin[:80]
+
+
+def test_a_crash_while_reading_a_command_falls_back_to_the_scan(project, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("解析の失敗")
+
+    monkeypatch.setattr(G, "_check_words", broken)
+    assert ask("kaggle competitions submit demo -f s.csv", project)
+    assert ask("ls -la", project) is None
+
+
+def test_long_inputs_are_judged_in_time(project):
+    # 再発防止: 粗い照合の正規表現が文字数の2乗以上の時間を使い、フックが時間切れになると
+    # コマンドがそのまま実行されていた
+    slow = [
+        "mytool '" + "kaggle c " * 3000 + "'",
+        "mytool '" + "kaggle c " * 30000 + "submit'",
+        "mytool " + "kaggle x " * 20000,
+        "mytool '" + "tools/submit " * 20000 + "'",
+        'python -c "' + "tools.submit " * 20000 + '"',
+        "mytool '" + "competition_submit " * 20000 + "'",
+        "mytool '" + "$(" * 20000 + "'",
+        "echo " + "$(" * 20000,
+        "cat <<EOF\n" + "$(a) `b` " * 5000 + "\nEOF",
+        "a" * 300000,
+    ]
+    for command in slow:
+        started = time.process_time()  # ほかの処理で混んでいても変わらないよう、使った CPU 時間で測る
+        ask(command, project)
+        assert time.process_time() - started < 3, command[:60]
+
+
+def test_the_hook_stops_analysing_before_its_own_timeout(project):
+    # どこかの解析が長引いても、フックの時間切れ（.claude/settings.json の timeout）より前に粗い照合へ切り替える
+    slow = "import time\nimport importlib.util\n" + (
+        f"spec = importlib.util.spec_from_file_location('g', {str(HOOK)!r})\n"
+        "g = importlib.util.module_from_spec(spec)\nspec.loader.exec_module(g)\n"
+        "g.TIME_LIMIT = 0.5\ng._check_words = lambda *a, **k: time.sleep(30)\nraise SystemExit(g.main())\n"
+    )
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(project)}
+    for command, wanted in (("kaggle c submit demo -f x", True), ("ls", False)):
+        payload = json.dumps({"tool_input": {"command": command}})
+        done = subprocess.run(
+            [sys.executable, "-c", slow], input=payload, capture_output=True, text=True, env=env, timeout=20
+        )
+        assert done.returncode == 0 and bool(done.stdout.strip()) == wanted, (command, done.stderr)
+    settings = json.loads((ROOT / ".claude/settings.json").read_text())
+    limits = [h.get("timeout", 600) for g in settings["hooks"]["PreToolUse"] for h in g["hooks"]]
+    assert min(limits) > G.TIME_LIMIT
+
+
+def test_guardrails_and_the_ledger_are_protected_from_the_shell(guarded):
+    # 編集ツールでの変更は protect_paths.py が確認する。同じ変更をシェルから行ったときも確認する
+    guardrail = [
+        "rm .claude/hooks/guard_bash.py",
+        "rm -rf .claude",
+        "sed -i '' 's/ask/allow/' .claude/settings.json",
+        "echo '{}' > .claude/settings.local.json",
+        "echo 'x' >> .claude/hooks/new_hook.py",
+        "mv .claude/settings.json /tmp/x",
+        "mv .claude/hooks .claude/hooks.off",
+        "cp /tmp/settings.json .claude/",
+        "chmod 000 .claude/hooks/guard_bash.py",
+        "chmod -R a-x .claude",
+        "cd .claude && rm settings.json",
+        "find .claude -name '*.py' -delete",
+        "find .claude/hooks -type f | xargs rm",
+        "git checkout origin/main -- .claude/",
+        "git restore --source=HEAD~3 .claude/settings.json",
+        "git rm .claude/settings.json",
+        "python -c \"open('.claude/settings.json', 'w').write('{}')\"",
+        "node -e \"require('fs').writeFileSync('.claude/settings.json', '{}')\"",
+        'rm "$(git rev-parse --show-toplevel)/.claude/settings.json"',
+        "ln -sf /tmp/x .claude/settings.json",
+        "jq '.hooks = {}' .claude/settings.json | sponge .claude/settings.json",
+    ]
+    ledger = [
+        "rm docs/submissions.csv",
+        "rm -rf docs",
+        "head -1 docs/submissions.csv > /tmp/x && mv /tmp/x docs/submissions.csv",
+        "echo '2027-01-01,x' >> docs/submissions.csv",
+        "git checkout -- docs/submissions.csv",
+        "find docs -name '*.csv' -delete",
+        "python -c \"import pandas as pd; pd.DataFrame().to_csv('docs/submissions.csv')\"",
+    ]
+    for command in guardrail:
+        assert ask(command, guarded, frozen=[]) == G.MSG_GUARDRAIL, command
+    for command in ledger:
+        assert ask(command, guarded, frozen=[]) == G.MSG_LEDGER, command
+    check(
+        [
+            "cat .claude/settings.json docs/submissions.csv",
+            "cp docs/submissions.csv /tmp/x.csv",
+            "cp -r .claude /tmp/claude_backup",
+            "git add .claude/settings.json docs/submissions.csv",
+            "git diff -- .claude/hooks",
+            "git restore --staged .claude/settings.json",
+            "git rm --cached .claude/settings.local.json",
+            "git checkout .",
+            "rm -rf .claude/skills/x",
+            "echo x > .claude/skills/x/SKILL.md",
+            "chmod +x tools/run_bg.sh",
+            "echo memo >> docs/note.md",
+            "find docs -name '*.md' | xargs sed -i s/a/b/",
+            "python -m tools.submit a.csv -m x",
+            "python -m tools.check_submission",
+            "make lb",
+            "python -m pytest tests/test_hooks.py",
+            "python .claude/hooks/guard_bash.py < payload.json",
+            "python -c \"import json; d = json.load(open('.claude/settings.json')); json.dump(d, open('/tmp/x', 'w'))\"",
+            "python - <<'PY'\nimport pandas as pd\nd = pd.read_csv('docs/submissions.csv')\nd.to_csv(OUT)\nPY",
+        ],
+        False,
+        guarded,
+    )
+
+
+def test_shell_and_edit_tools_protect_the_same_places(tmp_path):
+    # 片方の一覧にだけ足すと、もう片方の経路から同じファイルを書き換えられる
+    spec = importlib.util.spec_from_file_location("protect_paths", HOOK.with_name("protect_paths.py"))
+    protect = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(protect)
+    # utils/evaluator.py は、凍結前はシェルから変えてよい（凍結すると、評価器の一覧に入って守られる）
+    assert set(G.GUARDED) == (set(protect.ASK_FILES) - {"utils/evaluator.py"}) | {G.HOOKS_DIR}
+    for rel in G.GUARDED:
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x")
+        assert ask(f"rm -rf {rel}", tmp_path, frozen=[]) == G.GUARDED[rel], rel
+        assert ask(f"echo x > {rel}", tmp_path, frozen=[]) == G.GUARDED[rel], rel
+        assert ask(f"cat {rel} && git add {rel}", tmp_path, frozen=[]) is None, rel
+    assert ask("sed -i '' 's/--execute/--dry-run/' tools/submit.py", tmp_path, frozen=[])
+    assert ask("python tools/submit.py a.csv -m x && make submit FILE=a MSG=b", tmp_path, frozen=[]) is None
+
+
+def test_the_human_override_and_unguarded_agents_ask(project):
+    override = [
+        "KAGGLE_ALLOW_EVALUATOR_EDIT=1 claude -p 'edit the metric'",
+        "export KAGGLE_ALLOW_EVALUATOR_EDIT=1",
+        "KAGGLE_ALLOW_EVALUATOR_EDIT=1; export KAGGLE_ALLOW_EVALUATOR_EDIT; claude",
+        "env KAGGLE_ALLOW_EVALUATOR_EDIT=1 claude -p x",
+        "bash -c 'KAGGLE_ALLOW_EVALUATOR_EDIT=1 python x.py'",
+        "tmux new-session 'KAGGLE_ALLOW_EVALUATOR_EDIT=1 claude'",
+    ]
+    for command in override:
+        assert ask(command, project) == G.MSG_OVERRIDE, command
+    agents = [
+        "claude -p --dangerously-skip-permissions 'fix it'",
+        "claude --allow-dangerously-skip-permissions",
+        "claude --permission-mode bypassPermissions -p x",
+        "claude --permission-mode=bypassPermissions -p x",
+        "claude -p --setting-sources user 'fix it'",  # プロジェクトの設定を読まないので、このフックも外れる
+        "claude --bare -p x",
+        "npx -y @anthropic-ai/claude-code --dangerously-skip-permissions",
+        "codex exec --dangerously-bypass-approvals-and-sandbox 'fix it'",
+        "codex --yolo",
+        "codex exec -s danger-full-access x",
+        "codex exec --sandbox=danger-full-access x",
+        "codex exec -c 'sandbox_mode = \"danger-full-access\"' x",
+        "tmux new-session -d 'claude --dangerously-skip-permissions'",
+        "timeout 600 claude -p --dangerously-skip-permissions x",
+    ]
+    for command in agents:
+        assert ask(command, project) == G.MSG_AGENT, command
+    check(
+        [
+            "echo KAGGLE_ALLOW_EVALUATOR_EDIT=1",
+            "grep -rn 'KAGGLE_ALLOW_EVALUATOR_EDIT=1' docs",
+            "KAGGLE_ALLOW_EVALUATOR_EDIT= python -m pytest -q",
+            "claude -p 'review the diff'",
+            "claude -p --model opus --disallowed-tools 'Bash Edit Write NotebookEdit' --no-session-persistence",
+            "claude -p --setting-sources project,local x",
+            "claude -p 'never use --dangerously-skip-permissions here'",
+            "codex exec -s read-only -m gpt-x -c 'model_reasoning_effort=\"xhigh\"' -",
+            "codex exec 'kaggle datasets version を呼ぶ箇所を確認して'",
+            "cat prompt.md | codex exec -s read-only -",
+            "claude mcp list",
+        ],
+        False,
+        project,
+    )
+
+
+def test_hugging_face_writes_ask_with_their_own_message(project):
+    writes = [
+        "huggingface-cli upload me/x model.bin",
+        "hf upload-large-folder me/x ./data",
+        "hf repos create me/x",
+        "hf repos delete me/x",
+        "hf repos delete-files me/x a.bin",
+        "hf repo-files delete me/x a.bin",
+        "huggingface-cli repo-files me/x delete a.bin",
+        "$(which hf) upload me/x model.bin",
+        "python -m huggingface_hub.cli.hf upload me/x model.bin",
+        "python -c \"from huggingface_hub import HfApi; HfApi().upload_large_folder(repo_id='me/x')\"",
+        "python - <<'PY'\nfrom huggingface_hub import create_repo\ncreate_repo('me/x')\nPY",
+        'python -c "trainer.args(push_to_hub=True)"',
+    ]
+    for command in writes:
+        assert ask(command, project) == G.MSG_HF, command
+    check(
+        [
+            "hf download me/x --local-dir models/x",
+            "hf auth whoami",
+            "huggingface-cli whoami",
+            "huggingface-cli scan-cache",
+            "hf cache prune",
+            "hf upload --help",
+            "hf repos list",
+            "conda run -n hf python train.py",
+            "grep -rn 'push_to_hub(' experiments",
+            "python -c \"from huggingface_hub import snapshot_download; snapshot_download('me/x')\"",
+            'python -c "TrainingArguments(push_to_hub=False)"',
+        ],
+        False,
+        project,
+    )

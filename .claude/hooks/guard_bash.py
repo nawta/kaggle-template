@@ -11,6 +11,9 @@
   - 評価器の再凍結、fold の作り直し   過去の CV と比較できなくなる
   - input/ の生データを消す・書き換えるコマンド
   - 凍結中の評価器ファイルをシェルから書き換えるコマンド
+  - ガードレール自体（.claude/hooks/、許可の設定、送信ツール）と提出台帳を、シェルから書き換える・消すコマンド
+  - 人だけが使う環境変数（KAGGLE_ALLOW_EVALUATOR_EDIT）の設定、確認を外した別エージェントの起動
+  - Hugging Face Hub への作成・アップロード・削除  リポジトリは既定で公開される
 
 dry-run（tools.submit を --execute なしで実行、など）と、読むだけのコマンドは確認なしで通す。
 
@@ -20,20 +23,25 @@ dry-run（tools.submit を --execute なしで実行、など）と、読むだ�
      中身は別のコマンドとして取り出す
   2. 単純なコマンドごとに、先頭から単語を見て「何のコマンドか」を決める。sudo や uv run のような
      前置きは読み飛ばす。grep や echo のような読むだけのコマンドは、引数の中身を見ない
-     （`grep -rn rm utils/` や `git commit -m "…kaggle competitions submit…"` で止めないため）
+     （`grep -rn rm utils/` や `git commit -m "…kaggle competitions submit…"` で止めないため）。
+     kaggle CLI は「読むだけ・手元に書くだけ」と分かっている動詞だけを通し、それ以外は確認する
   3. パスは、いまのディレクトリの候補すべてに対して解決する。`cd X` のあとは「X に移れた場合」と
      「移れなかった場合（元の場所）」の両方を候補にする（`cd X && …` の間だけは X だけを使う）。
      プロジェクトの場所がシンボリックリンクでも当たるよう、書かれたままのパスと実体のパスの両方で比べる
   4. find・xargs・`$(…)`・for・while read が扱うファイルは「どこから、どんな名前のものを拾うか」で
      判定する（`find . -name "*.pyc" -delete` は通し、`find . -name "*.csv" -delete` は確認する）
+  5. 手順 1〜4 で読み切れないところは、粗い照合（scan）で送信のコマンドだけを探す。知らないコマンドに
+     渡された文字列、深すぎる入れ子、閉じていない引用符、読めない入力、解析中のエラーや時間切れが対象
 
 追えないもの（ここをすり抜けた変更は、`make verify` のハッシュ照合と提出台帳で検出する）:
   - ファイルに書かれたスクリプトの中身（`bash run.sh`、`python clean.py`）。同じコマンドの中で
     ヒアドキュメントから書き出して実行するスクリプトだけは中身を見る
-  - 値の分からない変数、関数やエイリアスの定義、ssh 先やコンテナの中のパス
+  - 値の分からない変数、関数の引数、ssh 先やコンテナの中のパス
+  - 別のエージェントに渡す指示の文章（起動した先のガードとサンドボックスに任せる）
   - git の merge / pull / rebase / stash のように、履歴ごと作業ツリーを書き換える操作
 
-標準ライブラリだけで動く（古い Python 3 でも動く書き方にしてある）。想定外のエラーでは何もせず通す。
+標準ライブラリだけで動く（古い Python 3 でも動く書き方にしてある）。想定外のエラーで無関係な作業を
+止めないよう、粗い照合で送信のコマンドが見つからなければ通す。
 """
 
 from __future__ import annotations
@@ -43,17 +51,25 @@ import fnmatch
 import json
 import os
 import re
+import signal
 import sys
 
 LOCK_FILE = "competition/evaluator.lock.json"
 MAX_DEPTH = 4  # 入れ子（bash -c、$(…)、find -exec など）を追う深さ
 MAX_DIRS = 6  # いまのディレクトリの候補として覚えておく数
+TIME_LIMIT = 8.0  # 解析にかける秒数。フックの時間切れ（.claude/settings.json の timeout）より短くする
+
+HOOKS_DIR = ".claude/hooks"
+ALLOW_ENV = "KAGGLE_ALLOW_EVALUATOR_EDIT"  # protect_paths.py が見る環境変数
 
 MSG_SUBMIT = (
     "Kaggle への提出です。1日の提出枠を1つ使い、取り消せません。事前検査（make submit）の結果を確認しましたか。"
 )
 MSG_UPLOAD = "Kaggle へのアップロードです（Dataset / ノートブック）。送る内容と公開範囲を確認してください。"
 MSG_KAGGLE_WRITE = "Kaggle 上のデータを作成・更新・削除するコマンドです。内容を確認してください。"
+MSG_KAGGLE_UNKNOWN = (
+    "読むだけと確認できない kaggle コマンドです。提出やアップロードではないか、内容を確認してください。"
+)
 MSG_PUSH = "Kaggle へのアップロードです（コードまたは推論ノートブック）。dry-run の表示内容を確認しましたか。"
 MSG_MODEL = "学習済みモデルを Kaggle Dataset としてアップロードします。dry-run で送るファイルを確認しましたか。"
 MSG_REFREEZE = (
@@ -66,45 +82,136 @@ MSG_WORKTREE = (
     "凍結中の評価器を含む作業ツリーを、git が書き戻す可能性があるコマンドです。"
     "評価器は書き換えず、直す必要があるなら人に相談してください。"
 )
+MSG_GUARDRAIL = (
+    "ガードレール（フックと許可の設定）自体を、シェルから変更しようとしています。意図した変更か確認してください。"
+)
+MSG_LEDGER = (
+    "提出台帳（docs/submissions.csv）をシェルから書き換える・消す可能性があるコマンドです。"
+    "今日の提出数はこの台帳から数えます。"
+)
+MSG_ENFORCER = (
+    "提出・アップロードの前の確認や評価器の凍結を実装しているファイルを、シェルから変更しようとしています。"
+    "確認や上限が外れる変更になっていないか確認してください。"
+)
+MSG_COMPETITION = "コンペの不変情報（締切・提出回数・ルール）を、シェルから書き換えようとしています。"
+MSG_OVERRIDE = (
+    "評価器の編集を許可する環境変数（KAGGLE_ALLOW_EVALUATOR_EDIT）を設定するコマンドです。"
+    "この変数は、人が Claude Code を起動するときに付けるものです。"
+)
+MSG_AGENT = (
+    "確認やサンドボックスを外して、別のエージェントを起動するコマンドです。"
+    "起動した先では、このガードも人の確認も働きません。"
+)
+MSG_HF = (
+    "Hugging Face Hub への作成・アップロード・削除です。リポジトリは既定で公開され、取り消せません。"
+    "送る内容と公開範囲を確認してください。"
+)
 
 
-def msg_frozen(rel: str) -> str:
-    return (
+# 凍結していなくても、シェルからの書き換えを確認する場所。protect_paths.py が編集の前に確認するものと同じ
+# （utils/evaluator.py は、凍結すると評価器の一覧に入って守られるので、ここには書かない）
+GUARDED = {
+    HOOKS_DIR: MSG_GUARDRAIL,
+    ".claude/settings.json": MSG_GUARDRAIL,
+    ".claude/settings.local.json": MSG_GUARDRAIL,
+    "docs/submissions.csv": MSG_LEDGER,
+    "tools/submit.py": MSG_ENFORCER,
+    "tools/push_kaggle.py": MSG_ENFORCER,
+    "tools/upload_model.py": MSG_ENFORCER,
+    "tools/_kaggle.py": MSG_ENFORCER,
+    "tools/evaluator_lock.py": MSG_ENFORCER,
+    "Makefile": MSG_ENFORCER,
+    "competition/competition.toml": MSG_COMPETITION,
+}
+
+
+def msg_kept(rel: str) -> str:
+    return GUARDED.get(rel) or (
         f"凍結中の評価器（{rel}）をシェルから書き換える可能性があるコマンドです。"
         "評価器は書き換えず、直す必要があるなら人に相談してください。"
     )
 
 
-# ---- kaggle CLI（2.2.6 の一覧から）-------------------------------------------------
-KAGGLE_GROUPS = {
-    "competitions": ("pages", "data", "settings", "solution"),
-    "c": ("pages", "data", "settings", "solution"),
-    "datasets": (),
-    "d": (),
-    "kernels": (),
-    "k": (),
-    "models": ("instances", "variations", "versions"),
-    "m": ("instances", "variations", "versions"),
-    "files": (),
-    "f": (),
-    "benchmarks": ("tasks",),
-    "b": ("tasks",),
-    "config": (),
+# ---- kaggle CLI（2.2.6 の cli.py から）------------------------------------------------
+
+
+def _reads(words: str, **groups) -> dict:
+    """読むだけ、または手元のファイルに書くだけの動詞の表。値が None の動詞は、後ろに何が続いても通す。"""
+    return dict(dict.fromkeys(words.split()), **groups)
+
+
+_MODEL_VERSIONS = _reads("list files download init")
+_MODEL_INSTANCES = _reads("get list files init", versions=_MODEL_VERSIONS, v=_MODEL_VERSIONS)
+_BENCHMARK_TASKS = _reads("list status download log logs models")
+# グループ → 通してよい動詞。ここに無い動詞は、版が上がって増えた書き込みかもしれないので確認する。
+# "*" は「ほかの単語はすべて読むだけ」（`pages <コンペ名>` は `pages list <コンペ名>` の省略形）、False は書き込み
+KAGGLE_READS = {
+    "competitions": _reads(
+        "list files download submissions submission leaderboard team-submissions submission-limits "
+        "submission-download episodes replay logs hosts init topics topic-messages",
+        pages={"*": None, "create": False, "update": False, "delete": False},
+        settings=_reads("get"),
+        solution=_reads("status"),
+        data={},
+    ),
+    "datasets": _reads("list files download init metadata status topics"),  # metadata --update は別に見る
+    "kernels": _reads("list files get init pull output status logs topics"),
+    "models": _reads(
+        "get list init topics",
+        instances=_MODEL_INSTANCES,
+        i=_MODEL_INSTANCES,
+        variations=_MODEL_INSTANCES,
+        v=_MODEL_INSTANCES,
+    ),
+    "files": {},
+    "forums": _reads("list topics"),
+    "benchmarks": _reads("auth init quota topics leaderboard", tasks=_BENCHMARK_TASKS, t=_BENCHMARK_TASKS),
+    "config": _reads("view set unset"),
+    "auth": _reads("login print-access-token"),
+    "quota": None,
+    "search": None,
 }
-# Kaggle 側に書き込むサブコマンド。読むだけのもの（list / files / download / submissions / status /
-# logs / output / pull / init など）は含めない
-KAGGLE_WRITE_VERBS = {"create", "version", "push", "update", "delete", "upload", "publish", "launch", "host-add", "run"}
-# Kaggle の Python API で、Kaggle 側に書き込む関数
+KAGGLE_ALIASES = {
+    "c": "competitions",
+    "d": "datasets",
+    "k": "kernels",
+    "m": "models",
+    "f": "forums",
+    "b": "benchmarks",
+}
+KAGGLE_NAMES = {"kaggle", "kaggle.cli"}
+# 書き込みだと分かっている動詞。理由の文言を選ぶときと、文章の中かもしれない場所を粗く照合するときに使う
+KAGGLE_WRITE_VERBS = set("submit create version push update delete upload publish launch host-add run revoke".split())
+# Python の API で、Kaggle と Hugging Face Hub に書き込む関数
 KAGGLE_API_WRITE = re.compile(
     r"\b(competition_submit\w*|dataset_create_\w+|dataset_delete\w*|kernels_push\w*|kernel_push\w*"
     r"|models?_(?:instance_|instance_version_)?(?:create|update|delete)\w*|dataset_upload|model_upload"
-    r"|notebook_output_upload|upload_file)\s*\("
+    r"|notebook_output_upload)\s*\("
+)
+HF_API_WRITE = re.compile(
+    r"\b(?:(?:upload_file|upload_folder|upload_large_folder|create_repo|delete_repo|push_to_hub)\s*\("
+    r"|push_to_hub\s*=\s*True\b)"
+)
+HF_COMMANDS = {"hf", "huggingface-cli"}
+
+# ---- 別のエージェント ---------------------------------------------------------------
+AGENTS = {"claude", "claude-code", "codex"}
+# 人の確認、サンドボックス、プロジェクトのフックのどれかを外す指定（引数の一部として探す）
+AGENT_BYPASS = (
+    "dangerously-skip-permissions",
+    "bypassPermissions",
+    "--bare",
+    "--safe-mode",
+    "disableAllHooks",
+    "dangerously-bypass-approvals-and-sandbox",
+    "--yolo",
+    "danger-full-access",
 )
 
 TOOL = re.compile(r"(?:^|/)tools[./](submit|push_kaggle|upload_model|evaluator_lock|make_folds)(?:\.py)?$")
 TOOL_NAMES = ("submit", "push_kaggle", "upload_model", "evaluator_lock", "make_folds")
 # インタプリタに渡したコードの中で、送信系のツールを --execute 付きで呼んでいるか
-TOOL_IN_CODE = re.compile(r"tools[./](submit|push_kaggle|upload_model)\b.*--execute\b", re.S)
+TOOL_IN_CODE = re.compile(r"tools[./](submit|push_kaggle|upload_model)\b")
 MAKE_EXECUTE_TARGETS = {
     "submit-execute": MSG_SUBMIT,
     "push-code-execute": MSG_PUSH,
@@ -117,12 +224,24 @@ MAKE_VALUE_OPTIONS = "CfIoWl"  # 値を取る短いオプション（-C dir な�
 
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish"}
 INTERPRETERS = re.compile(r"^(python[\d.]*|pypy[\d.]*|perl|ruby|node)$")
-# 取りこぼしに備えた粗い照合（知らないコマンドに、引用符で包んで渡された提出コマンド）
-RAW_SUBMIT = re.compile(
-    r"\bkaggle\b[^\n;|&]*\b(competitions|c)\b[^\n;|&]*\bsubmit\b(?!-)"
-    r"|\bcompetition_submit\w*\s*\("
-    r"|tools[./]submit\b[^\n;|&]*--execute\b"
-)
+STDIN_RUNNERS = {"at", "batch", "crontab"}  # 標準入力に書かれたコマンドを、あとで実行するもの
+SSH_VALUE_OPTION = re.compile(r"^-[BbcDEeFIiJLlmOoPpQRSWw]$")  # ssh の、次の引数を値に取るオプション
+SPACED = re.compile(r"[\s(;|&]", re.A)  # 文字列に包んで渡されたコマンドかもしれない引数
+# 名前がその場に書いてあるコマンド: `$(which kaggle)` の中身と、`${KAGGLE:-kaggle}` の既定値
+_WHICH = r"(?:which|whence|command\s+-v|type\s+-[pP])\s+(?:-\w+\s+)*([\w./-]+)"
+WHICH = re.compile(r"\b" + _WHICH)
+DEFAULTED = re.compile(r"^\$\{\w+:?[-=]([\w./-]+)\}$")
+
+# ---- 粗い照合（scan）の単位 -----------------------------------------------------------
+# 引用符・括弧・カンマも単語の切れ目として扱う（JSON や Python のリストの中のコマンドも読むため）
+SCAN_TOKEN = re.compile(r"[;|&()`\n>]|[^\s;|&()`>'\"\\,{}\[\]<]+", re.A)
+SCAN_BREAKS = set(";|&()`\n>")
+SCAN_NAME = re.compile(r"[=:/@]")  # `--cmd=kaggle` や `/opt/bin/kaggle` から、最後の名前を取り出す
+NEAR = 6  # kaggle や hf の後ろで、動詞を探す単語の数（`models instances versions create` で4つ）
+CONTINUED = re.compile(r"\\\r?\n|\\\\\\n")  # 行継続（JSON の中では、改行も \\n と書かれる）
+WHICH_CALL = re.compile(r"(?:\$\(|`)\s*" + _WHICH + r"[^()`]*[)`]")  # `$(which kaggle)` は、名前だけに置き換えて読む
+ATTACHED = re.compile(r"^-[A-Za-z]*m(?=tools[./]|kaggle)")  # `python -mtools.submit` の `-m`
+ESCAPED = re.compile(r"\\[nrt]")  # JSON の文字列の中の改行やタブ
 
 # ---- インタプリタに渡したコードの見かた ----------------------------------------------
 STRING = re.compile(r"""(['"])((?:\\.|(?!\1).)*)\1""", re.S)
@@ -201,8 +320,12 @@ PLACEHOLDER = re.compile("\x00(\\d+)\x00")  # 置換や列挙の結果が入る�
 MAX_BRACE_VARIANTS = 64
 
 # ---- コマンドの分類 -----------------------------------------------------------------
-KEYWORDS = {"if", "then", "elif", "else", "fi", "do", "done", "while", "until", "!", "{", "}", "time", "case", "esac"}
+KEYWORDS = set("if then elif else fi do done while until ! { } time case esac function".split())
 PREFIXES = {"builtin", "command", "exec", "nohup"}
+# この後ろにコマンドが続くと分かっているもの。これ以外の知らない単語の後ろでは、読むだけのコマンドと同じ名前の
+# 単語（`docker exec test …`、`tmux new -s test …`）が出てきても、そこで打ち切らない
+WRAPPERS = KEYWORDS | PREFIXES | {"sudo", "env", "xargs", "parallel", "timeout", "nice", "stdbuf", "setsid"}
+ASSIGNING = {"export", "declare", "local", "readonly", "typeset"}
 DELETE_COMMANDS = {"rm", "rmdir", "unlink", "shred", "truncate"}
 COPY_COMMANDS = {"cp", "install", "ln", "rsync", "scp"}
 COMPRESSORS = {"gzip", "gunzip", "bzip2", "bunzip2", "xz", "unxz", "lzma", "compress", "uncompress"}
@@ -212,7 +335,23 @@ FILE_COMMANDS = (
     | COPY_COMMANDS
     | COMPRESSORS
     | KEEPING_COMPRESSORS
-    | {"mv", "tee", "dd", "sed", "sort", "uniq", "curl", "wget", "unzip", "tar", "zip", "awk", "gawk", "patch"}
+    | {
+        "mv",
+        "tee",
+        "sponge",
+        "dd",
+        "sed",
+        "sort",
+        "uniq",
+        "curl",
+        "wget",
+        "unzip",
+        "tar",
+        "zip",
+        "awk",
+        "gawk",
+        "patch",
+    }
 )
 # 読むだけ・表示するだけのコマンド。これが出てきたら、その引数はコマンドとして見ない
 READ_ONLY = set(
@@ -222,7 +361,7 @@ READ_ONLY = set(
         "readlink md5sum sha1sum sha256sum cksum nl od xxd hexdump strings cut tr jq yq column fold fmt rev "
         "tac seq yes sleep true false test [ [[ ps top free nvidia-smi pgrep printenv history man help alias "
         "set unset shopt ulimit umask wait jobs return exit break continue mkdir touch chmod chown gh pip "
-        "pip3 export declare local readonly typeset read for select function : source . "
+        "pip3 export declare local readonly typeset read for select : source . pytest ruff wandb kill pkill killall "
     ).split()
 )
 # find の -name に書かれていても、生データや評価器には当たらない名前（キャッシュ類）
@@ -257,11 +396,70 @@ def frozen_files(root) -> list:
 # ---- コマンド文字列を、単語・演算子・リダイレクトの列にする ---------------------------
 
 
+HEREDOC = re.compile(r"""<<(-?)[ \t]*(?:'([^'\n]*)'|"([^"\n]*)"|\\?([A-Za-z_][\w.-]*))""")
+
+
+def _heredoc(text: str, i: int, delimiter: str, strip: bool, inside: bool = False):
+    """text[i:] から始まるヒアドキュメントの (本体, その次の位置) を返す。
+
+    inside=True（`$(…)` の中）なら、`EOF)` のように閉じ括弧が続く行も区切りとみなす（bash も受け付ける）。
+    """
+    lines = []
+    while i < len(text):
+        end = text.find("\n", i)
+        end = len(text) if end == -1 else end
+        line = text[i:end]
+        bare = line.lstrip("\t") if strip else line
+        if inside and bare.startswith(delimiter + ")"):
+            return "\n".join(lines), end - len(bare) + len(delimiter)
+        i = min(end + 1, len(text))
+        if bare == delimiter:
+            break
+        lines.append(line)
+    return "\n".join(lines), i
+
+
+def _substitutions(body: str) -> list:
+    """引用符なしの区切りで始まるヒアドキュメントの本体で、シェルが実行する `$(…)` とバッククォートの中身。"""
+    out = []
+    i = 0
+    while i < len(body):
+        if body[i] == "\\":
+            i += 2
+        elif body.startswith("$(", i):
+            inner, i, _ = _balanced(body, i + 2)
+            out.append(inner)
+        elif body[i] == "`":
+            end = body.find("`", i + 1)
+            end = len(body) if end == -1 else end
+            out.append(body[i + 1 : end])
+            i = end + 1
+        else:
+            i += 1
+    return out
+
+
 def _balanced(text: str, start: int):
     """text[start:] から、対応する閉じ括弧までを返す。(中身, 閉じ括弧の次の位置, 閉じていたか)"""
     depth, i, n = 1, start, len(text)
+    waiting = []  # 本体がまだ出てきていないヒアドキュメント。本体の中の引用符と括弧は数えない
     while i < n:
         ch = text[i]
+        if text.startswith("<<", i):
+            here = None if text.startswith("<<<", i) else HEREDOC.match(text, i)
+            if here:
+                waiting.append((here.group(2) or here.group(3) or here.group(4) or "", bool(here.group(1))))
+            i = here.end() if here else i + (3 if text.startswith("<<<", i) else 2)
+            continue
+        if ch == "\n" and waiting:
+            i += 1
+            while waiting:
+                i = _heredoc(text, i, *waiting.pop(0), inside=True)[1]
+            continue
+        if ch == "#" and text[i - 1] in " \t\n":  # コメント
+            end = text.find("\n", i)
+            i = n if end == -1 else end
+            continue
         if ch == "\\":
             i += 2
             continue
@@ -289,6 +487,7 @@ def lex(command: str, registry: list):
     """コマンド文字列を [種類, 文字列] の列にする。例外は出さない。
 
     種類: word / op（; && || | |& & 改行 括弧）/ write / read（リダイレクトの相手）/ heredoc / herestring
+    heredoc だけは、3つ目に「本体の中でシェルが実行する置換」の目印の並びを持つ。
     引用符は外す。`#` から行末まではコメントとして捨てる。`$(…)`・バッククォート・プロセス置換の
     中身は registry に足し、単語の中には目印（\\0番号\\0）を残す。
     戻り値: (列, 引用符や括弧が閉じていなかったか)
@@ -297,8 +496,8 @@ def lex(command: str, registry: list):
     text = command.replace("\x00", "").replace("\\\n", "")
     items = []
     buf = []
-    state = {"started": False, "pending": None, "strip": False, "open": False}
-    waiting = []  # 本体をまだ読んでいないヒアドキュメント（区切りの単語, タブを外すか, items の要素）
+    state = {"started": False, "pending": None, "strip": False, "open": False, "quoted": False}
+    waiting = []  # 本体をまだ読んでいないヒアドキュメント（区切りの単語, タブを外すか, 本体を展開するか, items の要素）
     i, n = 0, len(text)
 
     def mark(inner: str) -> str:
@@ -309,9 +508,9 @@ def lex(command: str, registry: list):
         if state["started"]:
             word, kind = "".join(buf), state["pending"]
             if kind == "heredoc":
-                item = ["heredoc", ""]
+                item = ["heredoc", "", []]
                 items.append(item)
-                waiting.append((word, state["strip"], item))
+                waiting.append((word, state["strip"], not state["quoted"], item))
             elif kind == "dup-out":
                 if not (word.isdigit() or word == "-"):
                     items.append(["write", word])  # `>& file` は、標準出力と標準エラーをファイルへ送る
@@ -330,7 +529,7 @@ def lex(command: str, registry: list):
             del buf[:]  # `2>` の `2` はファイル記述子の番号で、引数ではない
             state["started"] = False
         flush()
-        state["pending"] = kind
+        state["pending"], state["quoted"] = kind, False
         return length
 
     def control(op: str) -> int:
@@ -341,6 +540,8 @@ def lex(command: str, registry: list):
 
     while i < n:
         ch = text[i]
+        if ch in "\\'\"":
+            state["quoted"] = True  # 区切りの単語に引用符があれば、ヒアドキュメントの本体は展開されない
         if ch == "\\" and i + 1 < n:
             buf.append(text[i + 1])
             state["started"] = True
@@ -403,17 +604,10 @@ def lex(command: str, registry: list):
             flush()
             i += 1
             while waiting:  # この行で始まったヒアドキュメントの本体を読む
-                delimiter, strip, item = waiting.pop(0)
-                lines = []
-                while i < n:
-                    end = text.find("\n", i)
-                    end = n if end == -1 else end
-                    line = text[i:end]
-                    i = min(end + 1, n)
-                    if (line.lstrip("\t") if strip else line) == delimiter:
-                        break
-                    lines.append(line)
-                item[1] = "\n".join(lines)
+                delimiter, strip, expands, item = waiting.pop(0)
+                item[1], i = _heredoc(text, i, delimiter, strip)
+                if expands:
+                    item[2] = [mark(inner) for inner in _substitutions(item[1])]
             state["pending"] = None
             items.append(["op", "\n"])
         elif ch == ";":
@@ -475,6 +669,7 @@ class Command:
         self.targets = []  # > や >> の宛先
         self.sources = []  # < の相手
         self.heredocs = []
+        self.expansions = []  # ヒアドキュメントの本体の中で実行される置換の目印
         self.herestrings = []
 
     def empty(self) -> bool:
@@ -485,7 +680,8 @@ def group(items: list) -> list:
     """lex の結果を、Command と括弧（"(" / ")"）の列にまとめる。"""
     out = []
     current = Command("")
-    for kind, text in items:
+    for item in items:
+        kind, text = item[0], item[1]
         if kind == "op":
             if not current.empty():
                 out.append(current)
@@ -503,6 +699,7 @@ def group(items: list) -> list:
             current.sources.append(text)
         elif kind == "heredoc":
             current.heredocs.append(text)
+            current.expansions += item[2]
         elif kind == "herestring":
             current.herestrings.append(text)
     if not current.empty():
@@ -553,19 +750,18 @@ def _real(path: str) -> str:
         return path
 
 
-def _same_file(a: str, b: str) -> bool:
-    """同じ場所か（大文字小文字を区別しないファイルシステムで、表記だけが違う場合を拾う）。"""
-    try:
-        return os.path.exists(a) and os.path.exists(b) and os.path.samefile(a, b)
-    except (OSError, ValueError):
-        return False
-
-
 def _is_dir(path: str) -> bool:
     try:
         return os.path.isdir(path)
     except (OSError, ValueError):
         return False
+
+
+def _listdir(path: str) -> list:
+    try:
+        return os.listdir(path)
+    except (OSError, ValueError):
+        return []
 
 
 def glob_relations(pattern: str, target: str) -> set:
@@ -634,12 +830,16 @@ class Scope:
         self.stack = []  # pushd で積んだ「移る前の候補」
         self.locked = bool(frozen)  # 評価器が凍結されているか
         self.input_forms = self._target_forms("input")
-        # 凍結の記録そのものは、凍結していなくても守る対象にする
-        self.frozen = {rel: self._target_forms(rel) for rel in [LOCK_FILE] + list(frozen)}
+        # 書き換えを確認するファイル。凍結の記録と GUARDED は、凍結していなくても守る
+        self.kept = {rel: self._target_forms(rel) for rel in [LOCK_FILE] + sorted(frozen) + list(GUARDED)}
         self.variables = {}  # `d=input; rm -rf $d` のように、同じコマンドの中で決まる変数
         self.registry = []  # 目印の番号 → 置換の中身（文字列）か、ファイルの集まり（Found）
         self.checked = set()  # 中身を調べ終えた置換の番号
         self.scripts = {}  # ヒアドキュメントから書き出したファイル → その中身
+        self.aliases = {}  # `alias kg=kaggle` で決めた名前 → 中身
+        # 同じパスを、守る対象の数だけ調べ直さないための控え
+        self.resolved = {}  # forms の結果
+        self.identities = {}  # パス → 装置番号と i ノード番号（無ければ None）
 
     def _target_forms(self, rel: str) -> list:
         forms = []
@@ -706,12 +906,26 @@ class Scope:
         """token が指す場所（候補のディレクトリごとに、書かれたままの形と実体の形）。"""
         if "\x00" in token:
             return []
-        text = os.path.expanduser(token)
-        forms = []
-        for base in self.active():
-            path = os.path.normpath(os.path.join(base, text))
-            forms += [path, _real(path)]
-        return _unique(forms)
+        key = (token, tuple(self.active()))
+        if key not in self.resolved:
+            text = os.path.expanduser(token)
+            forms = []
+            for base in self.active():
+                path = os.path.normpath(os.path.join(base, text))
+                forms += [path, _real(path)]
+            self.resolved[key] = _unique(forms)
+        return self.resolved[key]
+
+    def _same_file(self, a: str, b: str) -> bool:
+        """同じ場所か（大文字小文字を区別しないファイルシステムで、表記だけが違う場合を拾う）。"""
+        for path in (a, b):
+            if path not in self.identities:
+                try:
+                    status = os.stat(path)
+                    self.identities[path] = (status.st_dev, status.st_ino)
+                except (OSError, ValueError):
+                    self.identities[path] = None
+        return self.identities[a] is not None and self.identities[a] == self.identities[b]
 
     def _hits(self, token: str, targets: list, delete: bool, tree: bool) -> bool:
         """token が targets のどれかを指すか。
@@ -730,7 +944,7 @@ class Scope:
             return False
         for path in self.forms(token):
             for target in targets:
-                if path == target or _same_file(path, target):
+                if path == target or self._same_file(path, target):
                     return True
                 if tree and path.startswith(target + os.sep):
                     return True
@@ -743,12 +957,31 @@ class Scope:
             return True  # 展開できない変数を含むパスは、名前で安全側に判定する
         return self._hits(token, self.input_forms, delete, True)
 
-    def frozen_hit(self, token: str, delete: bool = False):
-        for rel in sorted(self.frozen):
-            # 凍結していないときは、凍結の記録そのものを指す操作だけを見る（上位のフォルダまでは守らない）
-            if self._hits(token, self.frozen[rel], delete and (self.locked or rel != LOCK_FILE), False):
+    def kept_hit(self, token: str, delete: bool = False):
+        """token が指す、書き換えを確認するファイル（ルートからの相対パス。無ければ None）。"""
+        for rel in self.kept:
+            if self._reaches(token, rel, delete):
                 return rel
         return None
+
+    def _reaches(self, token: str, rel: str, delete: bool) -> bool:
+        """token が self.kept の rel を指すか。delete=True なら、rel を含む上位のフォルダも当たりとする。"""
+        if rel == LOCK_FILE:
+            above = self.locked  # 凍結していないときは、凍結の記録そのものを指す操作だけを見る
+        elif rel in GUARDED:
+            # まだ無いファイルは、上位のフォルダを消しても失われない。`git checkout .` のような
+            # プロジェクト全体への操作は、評価器を凍結しているときだけ止める
+            above = os.path.exists(self.kept[rel][0]) and not self._covers_root(token)
+        else:
+            above = True
+        return self._hits(token, self.kept[rel], delete and above, rel == HOOKS_DIR)
+
+    def _covers_root(self, token: str) -> bool:
+        return any(
+            root == path or root.startswith(path.rstrip(os.sep) + os.sep)
+            for path in self.forms(token)
+            for root in self.roots
+        )
 
     def written(self, token: str, delete: bool = False):
         """token に書き込む・消すと問題になるなら、その理由を返す。"""
@@ -770,9 +1003,9 @@ class Scope:
         for variant in expand_braces(token):
             if self.touches_input(variant, delete):
                 return MSG_INPUT
-            rel = self.frozen_hit(variant, delete)
+            rel = self.kept_hit(variant, delete)
             if rel:
-                return msg_frozen(rel)
+                return msg_kept(rel)
         return None
 
     # -- 列挙されたファイルの集まりの判定 --
@@ -804,16 +1037,16 @@ class Scope:
                 return MSG_INPUT  # キャッシュ以外の名前（*.csv など）は、生データにも当たりうる
             if found.patterns and self._pattern_hits(origin, "input", found.patterns, inside=True):
                 return MSG_INPUT
-        for rel in sorted(self.frozen):
-            if not self._hits(origin, self.frozen[rel], self.locked or rel != LOCK_FILE, False):
+        for rel in self.kept:
+            if not self._reaches(origin, rel, True):
                 continue
             if not filtered:
-                return msg_frozen(rel)
-            base = os.path.basename(rel)
-            if found.names and any(fnmatch.fnmatch(base.lower(), name.lower()) for name in found.names):
-                return msg_frozen(rel)
-            if found.patterns and self._pattern_hits(origin, rel, found.patterns, inside=False):
-                return msg_frozen(rel)
+                return msg_kept(rel)
+            files = [os.path.basename(rel)] + (_listdir(self.kept[rel][0]) if rel == HOOKS_DIR else [])
+            if found.names and any(fnmatch.fnmatch(f.lower(), name.lower()) for f in files for name in found.names):
+                return msg_kept(rel)
+            if found.patterns and self._pattern_hits(origin, rel, found.patterns, inside=rel == HOOKS_DIR):
+                return msg_kept(rel)
         return None
 
     def _pattern_hits(self, origin: str, rel: str, patterns: list, inside: bool) -> bool:
@@ -979,24 +1212,168 @@ def lister_of_text(text: str, scope: Scope):
 # ---- コマンドごとの判定 --------------------------------------------------------------
 
 
-def _check_kaggle(rest: list):
-    """(理由, kaggle CLI の呼び出しとして読めたか) を返す。"""
-    args = list(rest)
-    while args and args[0].startswith("-"):
-        args = args[1:]
-    if not args or args[0] not in KAGGLE_GROUPS:
-        return None, False  # `docker compose run kaggle …` のように、kaggle が別の意味で出てきた
-    group_name, args = args[0], args[1:]
-    while args and args[0] in KAGGLE_GROUPS[group_name]:
-        args = args[1:]
-    verb = args[0] if args else ""
-    if "-h" in args or "--help" in args:
-        return None, True  # 使い方の表示だけ
+def _unresolved(word: str) -> bool:
+    """実行するまで値が決まらない単語か（変数、置換の目印、Python の式の代わりに入れた `?`）。"""
+    return "$" in word or "\x00" in word or word == "?"
+
+
+def _near(words: list, start: int) -> list:
+    """words[start:] の先頭から、オプション以外の単語を NEAR 個まで（1つのコマンドの切れ目まで）。"""
+    out = []
+    for index in range(start, len(words)):
+        if len(out) == NEAR or words[index] in SCAN_BREAKS:
+            break
+        if not words[index].startswith("-"):
+            out.append(words[index])
+    return out
+
+
+def _kaggle_call(near: list):
+    """kaggle の後ろの単語を読み、(グループ, 動詞, 通してよいか) を返す。kaggle CLI の呼び出しとして読めなければ None。"""
+    group_name = KAGGLE_ALIASES.get(near[0], near[0]) if near else ""
+    if group_name not in KAGGLE_READS:
+        return None
+    node, verb = KAGGLE_READS[group_name], ""
+    for word in near[1:]:
+        if node is None:
+            break
+        verb = word
+        node = False if _unresolved(verb) else node.get(verb, node.get("*", False))
+        if node is False:
+            return group_name, verb, False
+    return group_name, verb, True  # 動詞が足りないときは、使い方が表示されるだけ
+
+
+def _msg_kaggle(group_name: str, verb: str) -> str:
     if verb == "submit":
-        return MSG_SUBMIT, True
-    if verb in KAGGLE_WRITE_VERBS or (verb == "metadata" and "--update" in args):
-        return (MSG_UPLOAD if group_name in ("datasets", "d", "kernels", "k") else MSG_KAGGLE_WRITE), True
-    return None, True
+        return MSG_SUBMIT
+    if verb not in KAGGLE_WRITE_VERBS:
+        return MSG_KAGGLE_UNKNOWN
+    return MSG_UPLOAD if group_name in ("datasets", "kernels") else MSG_KAGGLE_WRITE
+
+
+def _check_kaggle(rest: list):
+    """kaggle CLI の呼び出しが、読むだけ（または手元に書くだけ）と分からなければ理由を返す。"""
+    near = _near(rest, 0)
+    if not near or "-h" in rest or "--help" in rest:  # 版や使い方の表示だけ
+        return None
+    call = _kaggle_call(near)
+    if call is None:
+        return MSG_KAGGLE_UNKNOWN  # 知らないグループ
+    group_name, verb, safe = call
+    # argparse はオプション名の省略（`--upd`）も受け付ける
+    if verb == "metadata" and any(arg.startswith("--u") for arg in rest):
+        return MSG_UPLOAD
+    return None if safe else _msg_kaggle(group_name, verb)
+
+
+def _kaggle_write(near: list):
+    """kaggle の呼び出しかどうか確かでない単語の並びが、書き込みの形をしていれば理由を返す（未知の動詞は数えない）。"""
+    call = _kaggle_call(near)
+    if call is None or call[2] or not (call[1] in KAGGLE_WRITE_VERBS or _unresolved(call[1])):
+        return None
+    return _msg_kaggle(call[0], call[1])
+
+
+def _hf_write(near: list):
+    """huggingface-cli / hf の後ろの単語が、Hub に書き込む形をしていれば理由を返す。"""
+    verb, after = near[0] if near else "", near[1:3]
+    writes = (
+        verb in ("upload", "upload-large-folder")
+        or (verb in ("repo", "repos") and after[:1] in (["create"], ["delete"], ["delete-files"]))
+        or (verb == "repo-files" and "delete" in after)
+    )
+    return MSG_HF if writes else None
+
+
+def _check_hf(rest: list):
+    return None if "-h" in rest or "--help" in rest else _hf_write(_near(rest, 0))
+
+
+def _check_api(code: str):
+    """Python のコードに、Kaggle か Hugging Face Hub へ書き込む呼び出しがあるか。"""
+    api = KAGGLE_API_WRITE.search(code)
+    if api:
+        return MSG_SUBMIT if "submit" in api.group(1) else MSG_UPLOAD
+    return MSG_HF if HF_API_WRITE.search(code) else None
+
+
+def _check_agent(rest: list):
+    """別のエージェントを、確認・サンドボックス・プロジェクトのフックのどれかを外して起動するか。"""
+    for i, arg in enumerate(rest):
+        # 空白を含む引数は指示の文章。設定の値（`-c 'sandbox_mode = "…"'`）だけは中を見る
+        if " " in arg and not (i and rest[i - 1] in ("-c", "--config", "--settings")):
+            continue
+        if any(flag in arg for flag in AGENT_BYPASS):
+            return MSG_AGENT
+    sources = _option_value(rest, "--setting-sources", "--setting-sources")
+    return MSG_AGENT if sources is not None and "project" not in sources else None
+
+
+def _overrides(word: str) -> bool:
+    """`KAGGLE_ALLOW_EVALUATOR_EDIT=1` の形か。"""
+    return word.startswith(ALLOW_ENV + "=") and word[len(ALLOW_ENV) + 1 :] not in ("", "0")
+
+
+def scan(text: str):
+    """文字列の中から、送信のコマンドらしい並びだけを粗く探し、あれば理由を返す。
+
+    シェルの文として読めないもの（JSON、別の言語のコード、壊れた引用符）も受け取る。単語を先頭から
+    1回だけ見るので、長い入力でも時間は長さに比例する。引用符の区別はしないが、読むだけのコマンド
+    （`grep "kaggle kernels push" …`）の引数は数えない。ファイルの操作は見ない。
+    """
+    text = WHICH_CALL.sub(r" \1 ", ESCAPED.sub("\n", CONTINUED.sub(" ", text)))
+    words = [ATTACHED.sub("", word) for word in SCAN_TOKEN.findall(text)]
+    head = True  # コマンドの先頭の単語か
+    quiet = None  # いまのコマンドが読むだけのものなら、その名前
+    held = None  # echo の引数に見つけた理由。実行する相手やファイルに渡されたら返す
+    piped = False  # 直前の切れ目がパイプか
+    follow = None  # 後ろの単語とあわせて判定するもの（tools/ のツール、make、エージェント）
+    for i, word in enumerate(words):
+        if word == ">":
+            if held and quiet:
+                return held
+            continue
+        if word in SCAN_BREAKS:
+            found = _check_api(words[i - 1] + "(") if word == "(" and i and not quiet else None
+            if found:
+                return found
+            head, quiet, piped = True, None, word == "|"
+            continue
+        name = SCAN_NAME.split(word)[-1]
+        if head and not (name in ASSIGNING or name in WRAPPERS or ASSIGNMENT.match(word) or word.startswith("-")):
+            head = False
+            if (
+                held
+                and piped
+                and (name in SHELLS or name in STDIN_RUNNERS or name == "ssh" or INTERPRETERS.match(name))
+            ):
+                return held
+            quiet = name if name in READ_ONLY or name == "git" else None
+        found = None
+        if _overrides(word):
+            found = MSG_OVERRIDE
+        elif name in KAGGLE_NAMES:  # 引用符の区別が無く、説明文の中かもしれないので、--help があっても見る
+            found = _kaggle_write(_near(words, i + 1))
+        elif name in HF_COMMANDS:
+            found = _hf_write(_near(words, i + 1))
+        elif TOOL.search(word):
+            follow = TOOL.search(word).group(1)
+        elif name in ("make", "gmake"):
+            follow = "make"
+        elif name in AGENTS:
+            follow = "agent"
+        elif follow == "make":
+            found = _check_make([word], {}) or (MSG_PUSH if word == "--execute" else None)
+        elif follow == "agent":
+            found = _check_agent([word])
+        elif follow:
+            found = _check_tool(follow, [word])
+        if found and not quiet:
+            return found
+        if found and quiet in ("echo", "printf"):
+            held = found
+    return None
 
 
 def _check_tool(name: str, rest: list):
@@ -1099,7 +1476,7 @@ def _check_files(name: str, args: list, scope: Scope, depth: int = 0):
             if name == "rsync" and any(arg.startswith("--delete") for arg in args):
                 reasons.append(scope.written(dest, delete=True))
         return _first(reasons)
-    if name == "tee":
+    if name in ("tee", "sponge"):
         return _first(scope.written(path) for path in paths)
     if name == "dd":
         return _first(scope.written(arg[3:]) for arg in args if arg.startswith("of="))
@@ -1195,11 +1572,13 @@ def _check_git(args: list, scope: Scope):
     sub, rest = rest[0], rest[1:]
     if sub == "clean":
         return MSG_CLEAN if ("x" in _flags(rest) or "X" in _flags(rest)) else None
-    if sub in ("checkout", "restore", "rm", "mv"):
+    staged = "--staged" in rest or "S" in _flags(rest)
+    index_only = "--cached" in rest or (staged and not ("--worktree" in rest or "W" in _flags(rest)))
+    if sub in ("checkout", "restore", "rm", "mv") and not index_only:
         for path in _paths(rest):  # `git checkout -- .` のように、フォルダごと書き戻す指定も見る
-            rel = scope.frozen_hit(path, delete=True)
+            rel = scope.kept_hit(path, delete=True)
             if rel:
-                return msg_frozen(rel)
+                return msg_kept(rel)
     if not scope.locked:
         return None
     if sub == "reset" and any(arg in ("--hard", "--merge", "--keep") for arg in rest):
@@ -1363,7 +1742,8 @@ def _py_targets(tree, assigned: dict):
                 shell.append(" ".join(word.text if word.text is not None else "?" for word in words))
             else:
                 value = _py_value(first, assigned)
-                shell += [value.text] if value.text is not None else value.parts
+                # 値の分からない部分は `?` でつないだ形でも見る（f"kaggle competitions {verb} …"）
+                shell += [value.text] if value.text is not None else value.parts + ["?".join(value.parts)]
         elif name in PY_DELETE and args:
             targets.append((_py_value(args[0], assigned), True))
         elif name in PY_MOVE and len(args) >= 2:
@@ -1385,7 +1765,10 @@ def _py_targets(tree, assigned: dict):
                 targets.append((receiver, True))
                 targets += [(_py_value(arg, assigned), False) for arg in args[:1]]
         elif method in PY_ARGUMENT_WRITE:
-            for arg in args + list(keywords.values()):
+            # json.dump(値, ファイル) の1つ目は書き込む値で、書き込み先ではない
+            for arg in (args[1:] or args if method == "dump" else args) + list(keywords.values()):
+                if isinstance(arg, ast.Call) and _py_name(arg.func) == "open":
+                    continue  # 開いた先のパスは、open の呼び出しとして別に見る
                 value = _py_value(arg, assigned)
                 if value.text is not None or value.parts:
                     targets.append((value, False))
@@ -1413,25 +1796,25 @@ def _check_python(code: str, scope: Scope, depth: int):
             return reason
         unknown = unknown or value.unknown
     if unknown:
-        # 書き込み先を辿れなかった（関数の引数や設定の値など）。コードが凍結中の評価器のパスを
-        # 名指ししているなら、それを書き換えている可能性が高いので確認する
+        # 書き込み先を辿れなかった（関数の引数や設定の値など）。コードが凍結中の評価器やガードレールのパスを
+        # 名指ししているなら、それを書き換えている可能性が高いので確認する（台帳や送信ツールは、読むだけのことも多いので除く）
         for node in ast.walk(tree):
             text = _py_text(node)
             if text and "\n" not in text and len(text) < 300 and not GLOB_CHARS.search(text):
-                rel = scope.frozen_hit(text)
-                if rel:
-                    return msg_frozen(rel)
+                rel = scope.kept_hit(text)
+                if rel and (rel not in GUARDED or rel.startswith(".claude/")):
+                    return msg_kept(rel)
     return None
 
 
 def _check_code(code: str, scope: Scope, depth: int, python: bool = False):
-    """インタプリタに渡したコードが、Kaggle へ送るか、input/ か凍結中の評価器に書き込みそうか。"""
-    tool = TOOL_IN_CODE.search(code)
+    """インタプリタに渡したコードが、外へ送るか、input/ や守っているファイルに書き込みそうか。"""
+    tool = TOOL_IN_CODE.search(code, 0, max(code.rfind("--execute"), 0))
     if tool:
         return MSG_SUBMIT if tool.group(1) == "submit" else MSG_PUSH
-    api = KAGGLE_API_WRITE.search(code)
+    api = _check_api(code)
     if api:
-        return MSG_SUBMIT if "submit" in api.group(1) else MSG_UPLOAD
+        return api
     if python:
         try:
             return _check_python(code, scope, depth)
@@ -1503,7 +1886,9 @@ def _check_interpreter(name: str, rest: list, cmd: Command, scope: Scope, depth:
     codes, module, script, after = _interpreter_parts(name, rest)
     if module:
         if module in ("kaggle", "kaggle.cli"):
-            return _check_kaggle(after)[0]
+            return _check_kaggle(after)
+        if module.startswith("huggingface_hub."):
+            return _check_hf(after)
         for tool in TOOL_NAMES:
             if module == "tools." + tool:
                 return _check_tool(tool, after)
@@ -1537,6 +1922,8 @@ def _shell_texts(name: str, rest: list, cmd: Command, scope: Scope, stdin_text: 
         return [(" ".join(rest), [])]
     if name == "watch":
         return [(" ".join(_paths(rest)), [])]
+    if name in STDIN_RUNNERS:
+        return [(text, []) for text in stdin_text]
     for i, arg in enumerate(rest[:-1]):
         if arg == "-c" or (arg.startswith("-") and not arg.startswith("--") and arg.endswith("c")):
             return [(rest[i + 1], rest[i + 2 :])]
@@ -1571,59 +1958,115 @@ def _fill(rest: list, mark: str, name: str) -> list:
     return list(rest) + [mark]
 
 
+def _named(token: str, scope: Scope) -> str:
+    """`$(which kaggle)` や `${KAGGLE:-kaggle}` のように、名前がその場に書いてあるコマンドならその名前。"""
+    match = PLACEHOLDER.search(token)
+    entry = scope.registry[int(match.group(1))] if match and int(match.group(1)) < len(scope.registry) else None
+    if isinstance(entry, str) and match.end() == len(token):
+        found = WHICH.search(entry)
+    else:
+        found = DEFAULTED.match(token)
+    # 既定値が読むだけのコマンドでも、変数に別のコマンドが入っているかもしれない
+    return found.group(1) if found and _base(found.group(1)) not in READ_ONLY else token
+
+
+def _reads_stdin(rest: list) -> bool:
+    """ssh に実行するコマンドが渡されていない（標準入力が、接続先のシェルで実行される）か。"""
+    words = [
+        arg for i, arg in enumerate(rest) if not arg.startswith("-") and not (i and SSH_VALUE_OPTION.match(rest[i - 1]))
+    ]
+    return len(words) <= 1
+
+
+def _check_one(argv: list, i: int, cmd: Command, scope: Scope, depth: int, env: dict, stdin_text: list, at_head, sends):
+    """argv[i] をコマンドの名前とみなして判定し、(知っているコマンドか, 理由) を返す。
+
+    at_head はその単語が確かにコマンドの位置にあるか。sends=True なら外へ送るコマンドだけを見て、ファイルの操作は見ない。
+    """
+    token = argv[i]
+    named = _named(token, scope)
+    name = _base(named)
+    tool = TOOL.search(token)
+    if tool:
+        return True, _check_tool(tool.group(1), argv[i + 1 :])
+    if at_head and scope.scripts:  # 書き出したばかりのスクリプトを、`./run.sh` や `source run.sh` で実行する
+        body = _script_body(argv[i + 1] if name in ("source", ".") and i + 1 < len(argv) else token, scope)
+        if body is not None:
+            return True, analyze(body, scope.child(), depth + 1) or scan(body)
+    if _overrides(token):
+        return True, MSG_OVERRIDE
+    if name in KAGGLE_NAMES:
+        if at_head or _kaggle_call(_near(argv, i + 1)) is not None:
+            return True, _check_kaggle(argv[i + 1 :])
+        return False, None  # `docker compose run kaggle …` のように、kaggle が別の意味で出てきた
+    if name in HF_COMMANDS:
+        return False, _hf_write(_near(argv, i + 1)) and _check_hf(argv[i + 1 :])
+    if name in AGENTS:
+        return True, _check_agent(argv[i + 1 :])
+    if name in ("make", "gmake"):
+        passed = {key: scope.variables[key] for key in MAKE_ARG_VARIABLES if key in scope.variables}
+        passed.update(env)
+        return True, _check_make(argv[i + 1 :], passed)
+    if INTERPRETERS.match(name):
+        return True, _check_interpreter(name, argv[i + 1 :], cmd, scope, depth, stdin_text)
+    if name in SHELLS or name in STDIN_RUNNERS or name in ("eval", "watch", "su", "script", "runuser"):
+        for text, positional in _shell_texts(name, argv[i + 1 :], cmd, scope, stdin_text):
+            inner = scope.child()
+            for index, value in enumerate(positional):
+                inner.variables[str(index)] = value
+            inner.variables["@"] = inner.variables["*"] = " ".join(positional[1:])
+            reason = analyze(text, inner, depth + 1)
+            if reason:
+                return True, reason
+        return name in SHELLS or name in ("eval", "watch"), None
+    if name == "ssh" and _reads_stdin(argv[i + 1 :]):
+        return False, scan("\n".join(stdin_text))  # 接続先のパスは追わないので、送信のコマンドだけを探す
+    if name in ("chmod", "chown"):
+        # 実行できない・読めないフックは働かない
+        hits = [scope.kept_hit(path, delete=True) for path in _paths(argv[i + 1 :])]
+        return True, MSG_GUARDRAIL if any((rel or "").startswith(".claude/") for rel in hits) else None
+    if name in READ_ONLY:
+        return True, None
+    if _unresolved(named):
+        return False, _kaggle_write(_near(argv, i + 1))
+    if sends:
+        return False, None
+    if name == "git":
+        return True, _check_git(argv[i + 1 :], scope)
+    if name == "find":
+        return True, _check_find(argv[i + 1 :], cmd, scope, depth)
+    if name in FILE_COMMANDS:
+        return True, _check_files(name, argv[i + 1 :], scope, depth)
+    return False, None
+
+
 def _check_words(argv: list, cmd: Command, scope: Scope, depth: int, stdin, env: dict, stdin_text=None):
     """単語の並びを先頭から見て、何のコマンドかを決めて判定する。"""
-    stdin_text = stdin_text or []
     i = 0
+    wrapped = False  # 知らない単語の後ろか（`docker run …`、`conda run -n test …`）
+    settled = False  # 知っているコマンドが見つかったか。それでも、イメージや環境の名前だったときに備えて送信だけは探す
     while i < len(argv):
-        token = argv[i]
-        name = _base(token)
-        rest = argv[i + 1 :]
+        name = _base(argv[i])
         if name in ("xargs", "parallel"):
-            filled = _fill(rest, scope.mark(stdin), name)
+            filled = _fill(argv[i + 1 :], scope.mark(stdin), name)
             if name == "parallel":  # `parallel 'gzip {}'` のように、コマンドを1つの文字列で渡した形
                 filled = [word for arg in filled for word in (arg.split() if " " in arg else [arg])]
             argv = argv[: i + 1] + filled
             i += 1
             continue
-        tool = TOOL.search(token)
-        if tool:
-            return _check_tool(tool.group(1), rest)
-        if name == "kaggle":
-            reason, known = _check_kaggle(rest)
-            if reason or known:
-                return reason
-        elif name in ("make", "gmake"):
-            passed = {key: scope.variables[key] for key in MAKE_ARG_VARIABLES if key in scope.variables}
-            passed.update(env)
-            return _check_make(rest, passed)
-        elif name == "git":
-            return _check_git(rest, scope)
-        elif name == "find":
-            return _check_find(rest, cmd, scope, depth)
-        elif name in FILE_COMMANDS:
-            return _check_files(name, rest, scope, depth)
-        elif INTERPRETERS.match(name):
-            return _check_interpreter(name, rest, cmd, scope, depth, stdin_text)
-        elif name in SHELLS or name in ("eval", "watch", "su", "script", "runuser"):
-            for text, positional in _shell_texts(name, rest, cmd, scope, stdin_text):
-                inner = scope.child()
-                for index, value in enumerate(positional):
-                    inner.variables[str(index)] = value
-                inner.variables["@"] = inner.variables["*"] = " ".join(positional[1:])
-                reason = analyze(text, inner, depth + 1)
-                if reason:
-                    return reason
-            if name in SHELLS or name in ("eval", "watch"):
-                return None
-        elif name in READ_ONLY:
-            return None
+        value = i > 0 and argv[i - 1].startswith("-")  # 直前のオプションの値かもしれない（`-s test`）
+        at_head = not (wrapped or value)
+        known, reason = _check_one(argv, i, cmd, scope, depth, env, stdin_text or [], at_head, settled)
+        if reason or (known and at_head):
+            return reason
+        if known and (not (wrapped and value) or name in SHELLS or INTERPRETERS.match(name)):
+            settled = True
+        wrapped = wrapped or not (value or name in WRAPPERS or argv[i].startswith("-") or ASSIGNMENT.match(argv[i]))
         i += 1
-    # 知っているコマンドが無かった。引用符で包んで渡された提出コマンドだけ、粗く探す
-    for token in argv:
-        if (" " in token or "(" in token) and RAW_SUBMIT.search(token):
-            return MSG_SUBMIT
-    return None
+    if settled:
+        return None
+    # 知っているコマンドが無かった。引用符で包んで渡された文字列の中に、送信のコマンドが無いかを探す
+    return scan("\n".join(token for token in argv if SPACED.search(token)))
 
 
 def _bind(argv: list, scope: Scope, stdin):
@@ -1636,7 +2079,7 @@ def _bind(argv: list, scope: Scope, stdin):
         assigned.append(match.groups())
         argv = argv[1:]
     env = {}
-    if argv and argv[0] in ("export", "declare", "local", "readonly", "typeset"):
+    if argv and argv[0] in ASSIGNING:
         assigned += [match.groups() for match in map(ASSIGNMENT.match, argv[1:]) if match]
         argv = []
     if argv:  # `X=1 cmd` の形。その cmd にだけ渡る（後ろのコマンドの展開には効かない）
@@ -1671,7 +2114,7 @@ def _stdin(cmd: Command, pipeline: list, loop_end, scope: Scope):
 
 def _check_command(cmd: Command, scope: Scope, depth: int, pipeline: list, loop_end):
     # 単語の中に入っていたコマンド置換（`$(…)`、バッククォート、プロセス置換）を先に調べる
-    for word in cmd.argv + cmd.targets + cmd.sources + cmd.herestrings:
+    for word in cmd.argv + cmd.targets + cmd.sources + cmd.herestrings + cmd.expansions:
         for match in PLACEHOLDER.finditer(word):
             index = int(match.group(1))
             entry = scope.registry[index] if index < len(scope.registry) else None
@@ -1695,7 +2138,13 @@ def _check_command(cmd: Command, scope: Scope, depth: int, pipeline: list, loop_
 
     stdin, stdin_text = _stdin(cmd, pipeline, loop_end, scope)
     argv, env = _bind(list(cmd.argv), scope, stdin)
+    if any(_overrides(ALLOW_ENV + "=" + values[ALLOW_ENV]) for values in (env, scope.variables) if ALLOW_ENV in values):
+        return MSG_OVERRIDE
     head = _strip_leading(argv)
+    if head[:1] == ["alias"]:
+        scope.aliases.update(match.groups() for match in map(ASSIGNMENT.match, head[1:]) if match)
+    elif head and head[0] in scope.aliases:
+        argv = scope.aliases[head[0]].split() + head[1:]
     if head[:1] in (["cd"], ["pushd"], ["popd"]):
         where = [arg for arg in head[1:] if not arg.startswith("-") or arg == "-"]
         if head[0] == "popd":
@@ -1753,8 +2202,8 @@ def _run(commands: list, scope: Scope, depth: int):
             scope.sure = None  # `cd X && …` の続きでなければ、cd が失敗していた場合も考える
         try:
             reason = _check_command(cmd, scope, depth, pipeline, loops.get(index))
-        except Exception:  # 1つのコマンドを読めなくても、残りのコマンドは調べる
-            reason = None
+        except Exception:  # 1つのコマンドを読めなくても、粗い照合だけはして、残りのコマンドも調べる
+            reason = scan("\n".join([" ".join(cmd.argv)] + cmd.heredocs + cmd.herestrings))
         if reason:
             return reason
         pipeline.append(cmd)
@@ -1762,8 +2211,10 @@ def _run(commands: list, scope: Scope, depth: int):
 
 
 def analyze(text: str, scope: Scope, depth: int):
-    if depth > MAX_DEPTH or not text:
+    if not text:
         return None
+    if depth > MAX_DEPTH:
+        return scan(text)
     items, unclosed = lex(text, scope.registry)
     reason = _run(group(items), scope, depth)
     if reason is None and unclosed and "\n" in text:
@@ -1773,7 +2224,7 @@ def analyze(text: str, scope: Scope, depth: int):
             reason = _run(group(items), scope.child(), depth + 1)
             if reason:
                 break
-    return reason
+    return scan(text) if reason is None and unclosed else reason
 
 
 def decide(command: str, frozen=None, root=None, cwd=None):
@@ -1787,15 +2238,40 @@ def decide(command: str, frozen=None, root=None, cwd=None):
     return analyze(command, scope, 0)
 
 
+class OutOfTime(BaseException):
+    """解析が TIME_LIMIT 秒を超えた（途中の `except Exception` で握りつぶされないよう BaseException にする）。"""
+
+
+def _expire(signum, frame) -> None:
+    raise OutOfTime
+
+
+def judge(raw: str):
+    """フックに渡された JSON を読んで判定する。想定した形でなければ例外を出す。"""
+    payload = json.loads(raw)
+    command = payload["tool_input"].get("command", "")
+    if not isinstance(command, str):
+        raise TypeError("command")
+    root = project_root()
+    return decide(command, frozen_files(root), root, payload.get("cwd") or None) if command else None
+
+
 def main() -> int:
+    raw = sys.stdin.buffer.read().decode("utf-8", "replace")
+    timer = hasattr(signal, "setitimer")  # Windows には無い
     try:
-        payload = json.load(sys.stdin)
-        command = str((payload.get("tool_input") or {}).get("command") or "")
-        root = project_root()
-        reason = decide(command, frozen_files(root), root, payload.get("cwd") or None) if command else None
-    except Exception as exc:  # フックの不具合でコマンドを止めない
+        if timer:
+            signal.signal(signal.SIGALRM, _expire)
+            signal.setitimer(signal.ITIMER_REAL, TIME_LIMIT)
+        try:
+            reason = judge(raw)
+        finally:
+            if timer:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+    except (Exception, OutOfTime) as exc:
+        # フックの不具合で無関係なコマンドは止めない。ただし、入力に送信のコマンドらしい並びがあれば確認する
         sys.stderr.write(f"guard_bash: could not decide ({type(exc).__name__})\n")
-        return 0
+        reason = scan(raw)
     if reason is None:
         return 0
     output = {

@@ -9,6 +9,7 @@
 短く・速く・標準ライブラリだけで動くようにしてある（集計はせず、既にあるファイルを読むだけ）。
 読めないファイルがあっても、その項目だけ「読めません」と出して残りは表示する
 （BOM 付きや別の文字コードで保存し直した台帳で、表示全体が消えないようにするため）。
+ガードのフック（guard_bash.py, protect_paths.py）が登録され、実際に確認を返すかもここで点検する。
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -28,6 +30,13 @@ LOCK_FILE = "competition/evaluator.lock.json"
 GENERATED_PREFIX = "output/"  # utils/evaluator.py と同じ。Git 管理外の生成物（fold 表）
 STAMP_LEN = len("20270101-000000_")  # tools/run_bg.sh がジョブ名の前に付ける時刻
 UNFINISHED = "unfinished"  # tools/collect_results.py と同じ。結果が無い（実行中か途中で落ちた）実行
+SETTINGS_FILE = ".claude/settings.json"
+GUARD_TIMEOUT = 5  # ガードの自己点検で、1つのフックの返事を待つ秒数
+# (フック, 対象のツール, 必ず確認が入るはずの入力)
+GUARDS = (
+    ("guard_bash.py", "Bash", {"command": "kaggle competitions submit -c x -f submission.csv -m x"}),
+    ("protect_paths.py", "Edit", {"file_path": SETTINGS_FILE}),
+)
 
 
 def read_text(path: Path) -> str:
@@ -146,6 +155,19 @@ def series_count(rows: list[dict]) -> int:
     return len({r.get("series") or "" for r in comparable_rows(rows)})
 
 
+def _process(pid: int) -> tuple[str, bytes] | None:
+    """(状態の文字, コマンドライン)。調べられなければ None。Linux は /proc、無い環境（macOS）は ps を使う。"""
+    proc = Path(f"/proc/{pid}")
+    try:
+        if proc.is_dir():
+            return (proc / "stat").read_text().rsplit(")", 1)[-1].split()[0], (proc / "cmdline").read_bytes()
+        ps = ["ps", "-ww", "-o", "stat=,args=", "-p", str(pid)]
+        out = subprocess.run(ps, capture_output=True, timeout=GUARD_TIMEOUT).stdout.strip()
+        return (out[:1].decode("ascii", "replace"), out) if out else None
+    except (OSError, IndexError, subprocess.SubprocessError):
+        return None
+
+
 def _alive(pid: int) -> bool:
     """tools/run_bg.sh が始めたジョブのプロセスが生きているか（ゾンビと PID の使い回しは除く）。"""
     try:
@@ -154,17 +176,11 @@ def _alive(pid: int) -> bool:
         return False  # 他人のプロセス = PID が使い回されている
     except OSError:
         return False
-    proc = Path(f"/proc/{pid}")
-    try:
-        if proc.is_dir():  # Linux だけ。無い環境（macOS）では kill の結果をそのまま使う
-            state = (proc / "stat").read_text().rsplit(")", 1)[-1].split()[0]
-            if state == "Z":
-                return False
-            if b"RUN_BG_BASE" not in (proc / "cmdline").read_bytes():  # tools/run_bg.sh の alive と同じ見分け方
-                return False
-    except (OSError, IndexError):
-        pass
-    return True
+    info = _process(pid)
+    if info is None:  # 調べる手段が無いときは kill の結果をそのまま使う
+        return True
+    state, command = info
+    return state != "Z" and b"RUN_BG_BASE" in command  # tools/run_bg.sh の alive と同じ見分け方
 
 
 def jobs(root: Path) -> tuple[list[str], list[str]]:
@@ -274,6 +290,55 @@ def _jobs(root: Path) -> list[str]:
     return lines
 
 
+def _guard_problem(root: Path, groups: list, script: str, tool: str, tool_input: dict) -> str | None:
+    """ガードのフックが働いていなければ、その理由を返す。登録を確かめ、実際に起動して確認が返るかを見る。"""
+    registered = any(
+        f".claude/hooks/{script}" in hook.get("command", "")
+        for group in groups
+        if group.get("matcher", "") in ("", "*") or re.fullmatch(group["matcher"], tool)
+        for hook in group.get("hooks", [])
+    )
+    if not registered:
+        return f"{SETTINGS_FILE} に {tool} 用の登録が無い"
+    payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input, "cwd": str(root)}
+    try:
+        done = subprocess.run(
+            [sys.executable, str(root / ".claude" / "hooks" / script)],
+            input=json.dumps(payload).encode("ascii"),
+            capture_output=True,
+            timeout=GUARD_TIMEOUT,
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(root)},
+        )
+    except subprocess.TimeoutExpired:
+        return "返事が無い"
+    if done.returncode != 0:
+        return f"起動に失敗（終了コード {done.returncode}）"
+    try:
+        decision = json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"]
+    except (ValueError, KeyError, TypeError):  # 出力なし = 何も確認せずに通した
+        decision = "allow"
+    return None if decision in ("ask", "deny") else "確認を求めない"
+
+
+def _guards(root: Path) -> list[str]:
+    """ガードの自己点検。フックは、無くなっても壊れても何も言わずに効かなくなるので、ここで知らせる。"""
+    problems = []
+    try:
+        groups = json.loads(read_text(root / SETTINGS_FILE))["hooks"]["PreToolUse"]
+        for script, tool, tool_input in GUARDS:
+            problem = _guard_problem(root, groups, script, tool, tool_input)
+            if problem:
+                problems.append(f"{script}: {problem}")
+    except Exception as exc:  # 点検できないときも「効いていない」として扱う
+        problems.append(f"{SETTINGS_FILE} の登録を確かめられない（{type(exc).__name__}）")
+    if not problems:
+        return ["- ガード: 有効（提出コマンドと設定の編集で、確認が入ることを点検済み）"]
+    return [
+        f"- ⚠ ガードが効いていません（{' / '.join(problems)}） — "
+        "提出・アップロード・削除の前に確認が入らない。人に報告し、直るまで実行しないこと"
+    ]
+
+
 def build(root: Path, today: date | None = None) -> str:
     lines = ["[kaggle-template] いまの状態（SessionStart フックが既存ファイルから作成）"]
     state: dict = {"comp": {}, "name": "", "greater": None}
@@ -296,6 +361,7 @@ def build(root: Path, today: date | None = None) -> str:
     section("コンペ（competition/competition.toml）", head)
     section("指標（competition/metric.py）", metric)
     section("評価器（competition/evaluator.lock.json）", lambda: [f"- 評価器: {evaluator_state(root)}"])
+    section("ガード（.claude/settings.json）", lambda: _guards(root))
     section("実験台帳（docs/results.tsv）", lambda: _ledger(root, state["greater"]))
     section("ジョブ（logs/runs/）", lambda: _jobs(root))
 

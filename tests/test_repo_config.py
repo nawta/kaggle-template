@@ -4,6 +4,7 @@
 といった、放っておくと静かに腐る部分を機械で確かめる。
 """
 
+import fnmatch
 import importlib.util
 import json
 import os
@@ -105,15 +106,104 @@ def test_settings_json_registers_existing_hooks_only():
     assert all(rule.startswith("Bash(") for rule in settings["permissions"]["ask"])
 
 
+def test_guard_hooks_fail_closed_and_every_hook_has_a_timeout():
+    # Claude Code は、フックが落ちたり時間切れになったりすると操作をそのまま通す。
+    # onFailure: block が付いたフックだけは止まる（2.1.295 以降。古い版はこの項目を無視する）
+    hooks = json.loads((ROOT / ".claude/settings.json").read_text())["hooks"]
+    for event, groups in hooks.items():
+        for hook in (h for g in groups for h in g["hooks"]):
+            assert 0 < hook["timeout"] <= 120, hook["command"]  # 既定は 600 秒
+            if event == "PreToolUse":
+                assert hook["onFailure"] == "block" and hook["timeout"] <= 30, hook["command"]
+            else:  # 状態の表示と整形は、失敗しても作業を止めない
+                assert "onFailure" not in hook, hook["command"]
+
+
+def load_guard():
+    spec = importlib.util.spec_from_file_location("guard_bash", ROOT / ".claude/hooks/guard_bash.py")
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    return guard
+
+
+def ask_rules() -> list[str]:
+    return json.loads((ROOT / ".claude/settings.json").read_text())["permissions"]["ask"]
+
+
+def asks_by_rule(command: str) -> bool:
+    return any(fnmatch.fnmatchcase(command, rule.removeprefix("Bash(").removesuffix(")")) for rule in ask_rules())
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "kaggle competitions submit demo -f s.csv -m x",
+        "kaggle c submit demo -f s.csv -m x",
+        "kaggle kernels push",  # 引数なしでも、いまのフォルダを送る
+        "kaggle kernels push -p kernel",
+        "kaggle k push",
+        "kaggle k push -p kernel",
+        "kaggle datasets create",
+        "kaggle datasets create -p tmp/x",
+        "kaggle d create",
+        "kaggle d create -p tmp/x",
+        "kaggle datasets version -p tmp/x -m u",
+        "kaggle d version -p tmp/x -m u",
+        "huggingface-cli upload me/x model.bin",
+        "hf upload me/x model.bin",
+        "make submit-execute",
+        "make push-code-execute",
+        "make push-kernel-execute",
+        "make upload-model-execute",  # DIR と TITLE は環境変数でも渡せる
+        "make upload-model-execute DIR=x TITLE=t",
+    ],
+)
+def test_plain_upload_commands_ask_by_the_settings_alone(command):
+    """フックが動かなくても、素直な書き方の送信コマンドは設定の ask だけで確認が入る。"""
+    assert asks_by_rule(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "kaggle kernels status me/k",
+        "kaggle kernels pull me/k -p x",
+        "kaggle datasets download me/x -p input/ext",
+        "kaggle datasets init -p tmp/x",
+        "kaggle competitions submissions demo",
+        "huggingface-cli whoami",
+        "hf download me/x",
+        "make push-kernel",
+        "make upload-model DIR=x TITLE=t",
+    ],
+)
+def test_settings_do_not_ask_for_reads_and_dry_runs(command):
+    assert not asks_by_rule(command)
+
+
+def test_sending_tools_called_directly_ask_by_the_settings_alone():
+    """フックが「送るツール」とみなすものと、設定の ask が、互いに抜けなく対応している。"""
+    guard = load_guard()
+    stems = [p.stem for p in (ROOT / "tools").glob("*.py")]
+    senders = {s for s in stems if guard.decide(f"python -m tools.{s} x --execute", root=ROOT) is not None}
+    assert senders >= {"submit", "push_kaggle", "upload_model"}
+    for name in sorted(senders):
+        for python in ("python", "python3", "uv run python"):
+            for call in (f"{python} -m tools.{name}", f"{python} tools/{name}.py"):
+                for args in ("--execute", "--execute a.csv -m v3", "a.csv -m v3 --execute", "a.csv --execute -m v3"):
+                    assert asks_by_rule(f"{call} {args}"), f"{call} {args}"
+                assert not asks_by_rule(f"{call} a.csv -m v3"), call  # dry-run は止めない
+    in_rules = {m.group(1) for m in map(re.compile(r"tools[./](\w+).*--execute").search, ask_rules()) if m}
+    assert in_rules == senders
+
+
 def test_every_way_of_sending_something_out_asks_first():
     """外へ送る make ターゲット（名前の末尾が -execute）は、設定の ask とフックの両方で確認が入る。"""
     makefile = (ROOT / "Makefile").read_text()
     senders = set(re.findall(r"^([a-z][\w-]*-execute):", makefile, re.M))
     assert senders == {"submit-execute", "push-code-execute", "push-kernel-execute", "upload-model-execute"}
-    ask = json.loads((ROOT / ".claude/settings.json").read_text())["permissions"]["ask"]
-    spec = importlib.util.spec_from_file_location("guard_bash", ROOT / ".claude/hooks/guard_bash.py")
-    guard = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(guard)
+    ask = ask_rules()
+    guard = load_guard()
     for target in senders:
         assert any(rule.startswith(f"Bash(make {target}") for rule in ask), target
         assert guard.decide(f"make {target} FILE=a MSG=b", root=ROOT) is not None, target

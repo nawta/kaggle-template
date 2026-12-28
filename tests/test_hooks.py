@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import date
@@ -109,6 +110,52 @@ def test_facts_and_guardrails_ask_for_confirmation(project, rel):
     assert out["permissionDecision"] == "ask"
 
 
+def test_submission_ledger_asks_because_the_daily_count_is_read_from_it(project):
+    for tool in ("Edit", "Write"):
+        out = run_hook("protect_paths.py", edit(project / "docs/submissions.csv", tool), project)[1]
+        assert out is not None and out["permissionDecision"] == "ask" and "提出台帳" in out["permissionDecisionReason"]
+    assert run_hook("protect_paths.py", edit(project / "docs/experiments.md"), project)[1] is None
+
+
+# 送信前の確認（dry-run の既定・1日の提出上限・評価器の凍結）を実装しているファイル
+ENFORCERS = [
+    "tools/submit.py",
+    "tools/push_kaggle.py",
+    "tools/upload_model.py",
+    "tools/_kaggle.py",
+    "tools/evaluator_lock.py",
+    "utils/evaluator.py",
+    "Makefile",
+]
+
+
+@pytest.mark.parametrize("rel", ENFORCERS)
+def test_code_that_enforces_the_confirmations_asks_before_it_is_edited(project, rel):
+    out = run_hook("protect_paths.py", edit(project / rel), project)[1]
+    assert out is not None and out["permissionDecision"] == "ask" and "dry-run" in out["permissionDecisionReason"]
+
+
+def test_every_tool_that_can_send_is_covered_by_the_edit_guard():
+    # --execute を受け取るツールを足したときに、編集の確認から漏れないようにする
+    decide = load("protect_paths").decide
+    senders = [p for p in (ROOT / "tools").glob("*.py") if '"--execute"' in p.read_text(encoding="utf-8")]
+    assert senders
+    for path in senders:
+        verdict = decide(path, ROOT, env={})
+        assert verdict is not None and verdict[0] in ("ask", "deny"), path.name
+
+
+def test_enforcing_code_listed_as_evaluator_is_still_denied_while_frozen(project):
+    # competition/experiment.toml で凍結の対象に足したファイルは、確認ではなく拒否のまま
+    (project / "utils/evaluator.py").write_text("# x\n")
+    (project / "competition/experiment.toml").write_text('[evaluator]\nfiles = ["utils/evaluator.py"]\n')
+    E.freeze(project)
+    target = edit(project / "utils/evaluator.py")
+    assert run_hook("protect_paths.py", target, project)[1]["permissionDecision"] == "deny"
+    override = run_hook("protect_paths.py", target, project, KAGGLE_ALLOW_EVALUATOR_EDIT="1")[1]
+    assert override["permissionDecision"] == "ask"
+
+
 def test_raw_data_behind_a_symlink_is_still_read_only(tmp_path):
     # input/ を容量のあるディスクへのリンクにしている環境。リンク越しでも、実体を直接指しても止める
     project = tmp_path / "project"
@@ -156,6 +203,53 @@ def test_broken_input_never_blocks_editing(project):
     (project / "competition").mkdir(exist_ok=True)
     (project / E.LOCK_FILE).write_text("{broken")
     assert run_hook("protect_paths.py", edit(project / "competition/metric.py"), project)[1] is None
+
+
+def test_unexpected_errors_ask_when_the_edit_names_a_protected_place(project):
+    # 形の違う凍結記録（JSON としては読める）では、凍結中かどうかを判定できない
+    (project / E.LOCK_FILE).write_text("[]")
+    out = run_hook("protect_paths.py", edit(project / "competition/metric.py"), project)[1]
+    assert (
+        out is not None and out["permissionDecision"] == "ask" and "判定できません" in out["permissionDecisionReason"]
+    )
+    assert run_hook("protect_paths.py", edit(project / "experiments/exp001_x/run.py"), project) == (0, None, "")
+
+
+@pytest.mark.parametrize(
+    ("rel", "asks"),
+    [
+        ("input/demo/train.csv", True),
+        ("Input/demo/train.csv", True),  # 大文字小文字を区別しない環境では同じ場所
+        (E.LOCK_FILE, True),
+        *((rel, True) for rel in E.DEFAULT_FILES),
+        ("output/folds/default.csv", True),
+        ("competition/competition.toml", True),
+        (".claude/settings.local.json", True),
+        (".claude/hooks/guard_bash.py", True),
+        ("docs/submissions.csv", True),
+        ("Makefile", True),
+        ("my_input/a.csv", False),
+        ("experiments/exp001_x/run.py", False),
+        ("docs/experiments.md", False),
+    ],
+)
+def test_unreadable_payload_asks_only_for_protected_places(project, rel, asks):
+    for name in (rel, str(project / rel)):
+        code, out, _ = run_hook("protect_paths.py", {"tool_input": [name]}, project)  # 想定と違う形の入力
+        assert code == 0 and (out is not None and out["permissionDecision"] == "ask") == asks, name
+
+
+def test_japanese_content_is_read_even_when_the_locale_is_ascii(project):
+    # 再発防止: 入力を標準入力の文字コードで読むと、日本語を含む編集で例外になり、そのまま通っていた
+    payload = edit(project / "input/a.csv") | {"note": "日本語"}
+    env = os.environ | {"CLAUDE_PROJECT_DIR": str(project), "PYTHONIOENCODING": "ascii"}
+    done = subprocess.run(
+        [sys.executable, str(HOOKS / "protect_paths.py")],
+        input=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        capture_output=True,
+        env=env,
+    )
+    assert json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny", done.stderr
 
 
 # ---- guard_bash ---------------------------------------------------------------
@@ -554,6 +648,81 @@ def test_session_card_keeps_the_other_sections_when_one_file_cannot_be_read(proj
     assert "守ること:" in text and "評価器（指標・CV ループ" in text
     monkeypatch.setattr(module, "jobs", lambda root: 1 / 0)
     assert "ジョブ（logs/runs/）: 読めません" in module.build(project)
+
+
+@pytest.fixture
+def guarded(project):
+    """本物のフックと設定を置いたプロジェクト。"""
+    shutil.copytree(HOOKS, project / ".claude" / "hooks", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(ROOT / ".claude" / "settings.json", project / ".claude" / "settings.json")
+    return project
+
+
+def guard_line(project, module=None) -> str:
+    text = (module or load("session_context")).build(project)
+    assert "- コンペ: " in text and "守ること:" in text  # ガードが壊れていても、残りの項目は出る
+    lines = [line for line in text.splitlines() if "ガード" in line]
+    assert len(lines) == 1, text
+    return lines[0]
+
+
+def test_session_card_says_the_guards_are_active(guarded):
+    line = guard_line(guarded)
+    assert "ガード: 有効" in line and "⚠" not in line
+
+
+def _unregister(project, script):
+    path = project / ".claude/settings.json"
+    settings = json.loads(path.read_text())
+    groups = settings["hooks"]["PreToolUse"]
+    settings["hooks"]["PreToolUse"] = [g for g in groups if script not in json.dumps(g)]
+    path.write_text(json.dumps(settings))
+
+
+def _narrow_matcher(project):
+    path = project / ".claude/settings.json"
+    path.write_text(path.read_text().replace('"matcher": "Bash"', '"matcher": "BashOutput"'))
+
+
+@pytest.mark.parametrize(
+    ("damage", "named"),
+    [
+        (lambda p: (p / ".claude/hooks/guard_bash.py").unlink(), "guard_bash.py"),
+        (lambda p: (p / ".claude/hooks/guard_bash.py").write_text("def broken(:\n"), "guard_bash.py"),
+        (lambda p: (p / ".claude/hooks/guard_bash.py").write_text("print('{}')\n"), "guard_bash.py"),  # 何も確認しない
+        (lambda p: _unregister(p, "guard_bash.py"), "guard_bash.py"),
+        (_narrow_matcher, "guard_bash.py"),
+        (lambda p: (p / ".claude/hooks/protect_paths.py").write_text("def broken(:\n"), "protect_paths.py"),
+        (lambda p: _unregister(p, "protect_paths.py"), "protect_paths.py"),
+        (lambda p: (p / ".claude/settings.json").unlink(), "settings.json"),
+        (lambda p: (p / ".claude/settings.json").write_text("{broken"), "settings.json"),
+        (lambda p: (p / ".claude/settings.json").write_text('{"hooks": []}'), "settings.json"),
+    ],
+    ids=[
+        "missing",
+        "syntax-error",
+        "never-asks",
+        "unregistered",
+        "wrong-matcher",
+        "edit-guard-syntax-error",
+        "edit-guard-unregistered",
+        "no-settings",
+        "broken-settings",
+        "odd-settings",
+    ],
+)
+def test_session_card_is_loud_when_a_guard_does_not_work(guarded, damage, named):
+    damage(guarded)
+    line = guard_line(guarded)
+    assert "⚠ ガードが効いていません" in line and named in line
+
+
+def test_session_card_does_not_wait_for_a_guard_that_hangs(guarded, monkeypatch):
+    module = load("session_context")
+    monkeypatch.setattr(module, "GUARD_TIMEOUT", 1)
+    (guarded / ".claude/hooks/guard_bash.py").write_text("import time\ntime.sleep(30)\n")
+    line = guard_line(guarded, module)
+    assert "⚠ ガードが効いていません" in line and "guard_bash.py" in line and "protect_paths.py" not in line
 
 
 def test_session_card_reads_a_ledger_written_by_an_older_version(project):
