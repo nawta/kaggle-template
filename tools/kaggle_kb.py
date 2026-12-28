@@ -19,6 +19,7 @@ import re
 import sqlite3
 import sys
 import time
+import unicodedata
 import uuid
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
@@ -1394,6 +1395,11 @@ def taxonomy_rows(kb: Kb) -> Iterable[dict]:
                 yield {"vocabulary": name, "key": key, "description": description}
 
 
+def plain_rank(rank: str) -> str:
+    """Write a rank in ASCII digits without leading zeros. int() refuses a text of more than 4300 digits."""
+    return "".join(str(unicodedata.decimal(digit)) for digit in rank).lstrip("0")
+
+
 def queue_rows(kb: Kb) -> Iterable[dict]:
     """The survey queue. An invalid record counts as recorded, because `queue` does not offer its competition either."""
     for row in kb.queue:
@@ -1401,7 +1407,7 @@ def queue_rows(kb: Kb) -> Iterable[dict]:
         yield {
             "metric": None,
             **row,
-            "write_ups": len({rank.lstrip("0") for rank in row["solution_ranks"] if rank.isdecimal()}),
+            "write_ups": len({plain_rank(rank) for rank in row["solution_ranks"] if rank.isdecimal()}),
             "status": "recorded" if row["slug"] in kb.recorded else "blocked" if blocked else "queued",
             "blocked_reason": blocked["reason"] if blocked else None,
         }
