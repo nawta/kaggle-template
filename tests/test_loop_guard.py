@@ -1,7 +1,10 @@
 """自律ループの上限（tools/loop_guard.py）と、ループ中の送信を断る仕組み（tools/_kaggle.py）のテスト。"""
 
+import json
 import os
+import shutil
 import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -136,34 +139,96 @@ def test_check_is_silent_and_passes_when_no_loop_is_active(project):
     assert result.exit_code == 0 and result.output == ""
 
 
-def test_check_refuses_once_the_trials_are_used_up_and_counts_crashed_ones(project):
-    run_trial(project, "exp000_old/001")  # ループの前からある実行は数えない
-    assert loop("start").exit_code == 0
-    assert loop("check").exit_code == 0
-
-    run_trial(project, "expA01_x/001")  # 落ちた試行。`make results` を流していなくても数える
-    assert loop("check").exit_code == 0 and "1/3" in loop("check").output
-    update_ledger()  # 台帳に載っても、二重には数えない
-    assert "1/3" in loop("check").output
-    # 印を置く前に落ちた試行は、台帳に付けた crash の行で数える
-    update_ledger("--mark", "expA01_x/002", "--status", "crash", "--note", "import で落ちた")
-    assert loop("check").exit_code == 0 and "2/3" in loop("check").output
-
-    run_trial(project, "expA02_y/001")
-    hit = loop("check")
-    assert hit.exit_code == 1 and "max_trials" in hit.output and "3/3" in hit.output
-    assert "wall_minutes" not in hit.output and "評価器" not in hit.output  # どの上限に当たったかが分かる
-
-
-def test_debug_runs_are_not_trials(project):
-    # /kaggle-experiment は、1試行ごとに make debug（1 fold の動作確認）を先に流す。
-    # 数えると、20 試行の予算で 10 試行しか回せない
+def test_each_passed_check_uses_one_trial_even_before_the_job_leaves_a_record(project):
+    # 再発防止: 台帳の行を数えるだけで枠を取らなかったので、最初のジョブが「実行中」の印を書く前に
+    # もう一度 make train を流すと、max_trials=1 でも両方が「0/1」で通った
+    set_budget(project, BUDGET.format(trials=1, minutes=60))
     loop("start")
-    run_trial(project, "expA01_x/001_debug")
-    run_trial(project, "expA01_x/001_seed=1_debug")
-    assert "0/3" in loop("check").output
-    run_trial(project, "expA01_x/001_seed=1")
-    assert "1/3" in loop("check").output
+    first, second = loop("check"), loop("check")
+    assert first.exit_code == 0 and "1/1" in first.output
+    assert second.exit_code == 1 and "max_trials" in second.output and "1/1" in second.output
+    assert "wall_minutes" not in second.output and "評価器" not in second.output  # どの上限に当たったかが分かる
+    assert loop("check").exit_code == 1 and "1/1" in loop("status").output  # 断った分は数えない
+
+
+def test_looking_at_the_status_does_not_use_a_trial(project):
+    loop("start")
+    loop("check")
+    assert "1/3" in loop("status").output and "1/3" in loop("status").output
+
+
+CHECK_REPEATEDLY = """
+import sys, time
+from pathlib import Path
+from click.testing import CliRunner
+from tools import loop_guard
+from utils import competition as C
+root, times = Path(sys.argv[1]), int(sys.argv[2])
+C.project_root = lambda: root
+print("ready", flush=True)
+sys.stdin.readline()  # 全員の準備ができてから、同時に始める
+print(sum(CliRunner().invoke(loop_guard.cli, ["check"]).exit_code == 0 for _ in range(times)))
+"""
+
+
+def test_concurrent_starts_never_get_more_trials_than_the_limit(project):
+    set_budget(project, BUDGET.format(trials=30, minutes=60))
+    loop("start")
+    workers = [
+        subprocess.Popen(
+            [sys.executable, "-c", CHECK_REPEATEDLY, str(project), "20"],
+            cwd=ROOT,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(4)
+    ]
+    for worker in workers:
+        assert worker.stdout.readline() == "ready\n"
+    for worker in workers:
+        worker.stdin.write("go\n")
+        worker.stdin.flush()
+    passed = [int(worker.communicate(timeout=120)[0]) for worker in workers]
+    assert sum(passed) == 30, passed  # 80 回試して、通るのは上限の 30 回だけ
+    assert "30/30" in loop("status").output
+
+
+def test_removing_old_runs_or_ledger_rows_does_not_give_trials_back(project):
+    # 再発防止: 「いまの行の数 − 始めたときの行の数」で数えていたので、古い実行を消すと使った数が減った
+    for name in ("exp000_old/001", "exp000_old/002"):
+        run_trial(project, name)
+    update_ledger()
+    loop("start")
+    for name in ("expA01_x/001", "expA01_x/002"):
+        assert loop("check").exit_code == 0
+        run_trial(project, name)
+    update_ledger()
+    shutil.rmtree(project / "output/experiments")
+    (project / collect_results.RESULTS_TSV).unlink()
+    assert "2/3" in loop("status").output
+    assert loop("check").exit_code == 0 and loop("check").exit_code == 1
+
+
+def test_whatever_happens_to_a_started_run_it_counts_once(project):
+    loop("start")
+    loop("check")  # 印を置く前（import など）に落ちた試行。台帳にも出力フォルダにも何も残らない
+    assert "1/3" in loop("status").output
+    update_ledger("--mark", "expA01_x/001", "--status", "crash", "--note", "import で落ちた")
+    assert "1/3" in loop("status").output  # 台帳に crash を付けても、二重には数えない
+    for _ in range(2):  # 同じ番号の流し直しも、学習を始めた回数だけ数える
+        loop("check")
+        run_trial(project, "expA01_x/001")
+    assert "3/3" in loop("status").output and loop("check").exit_code == 1
+
+
+def test_a_run_is_not_taken_for_a_debug_run_because_of_its_name(project):
+    # 再発防止: 名前が _debug で終わる実行を除いて数えていたので、上書きした値が名前の末尾に付く
+    # 本番の実行（exp.comment=no_debug → 001_comment=no_debug）も試行に入らなかった
+    loop("start")
+    loop("check")
+    run_trial(project, "expA01_x/001_comment=no_debug")
+    assert "1/3" in loop("status").output
 
 
 def test_check_refuses_once_the_time_is_up(project, clock):
@@ -191,9 +256,8 @@ def test_check_refuses_when_the_evaluator_is_not_the_one_the_loop_started_with(p
 def test_editing_the_budget_during_a_loop_does_not_extend_it(project, clock):
     loop("start")
     set_budget(project, BUDGET.format(trials=1000, minutes=100000))
+    assert [loop("check").exit_code for _ in range(4)] == [0, 0, 0, 1]
     clock.advance(60)
-    for n in range(3):
-        run_trial(project, f"expA01_x/{n:03d}")
     hit = loop("check")
     assert hit.exit_code == 1 and "3/3" in hit.output and "60/60 分" in hit.output
 
@@ -203,14 +267,14 @@ def test_editing_the_budget_during_a_loop_does_not_extend_it(project, clock):
 
 def test_stop_reports_what_was_used_and_why_it_ended(project, clock):
     loop("start")
-    run_trial(project, "expA01_x/001")
+    loop("check")
     clock.advance(10)
     early = loop("stop")
     assert early.exit_code == 0 and "1/3" in early.output and "10/60 分" in early.output
     assert "上限に達する前" in early.output
     assert loop("check").exit_code == 0 and loop("check").output == ""
 
-    loop("start")  # 次のループは、その時点の台帳から数え直す
+    loop("start")  # 次のループは 0 から数える
     assert "0/3" in loop("status").output
     clock.advance(60)
     late = loop("stop")
@@ -223,18 +287,118 @@ def test_status_and_stop_are_harmless_when_no_loop_is_active(project):
         assert result.exit_code == 0 and "動いていません" in result.output
 
 
-@pytest.mark.parametrize("text", ["", "{broken", "[]", "{}", '{"started_at": "昨日"}'])
+def assert_only_stop_clears(project, *names):
+    """使えない記録: ループ中として扱い、何が悪いかを示し、stop だけがそれを消せる。"""
+    before = (project / K.LOOP_STATE_FILE).read_bytes()
+    for command in ("check", "status", "start"):
+        result = loop(command)
+        assert result.exit_code == 1 and isinstance(result.exception, SystemExit), (command, result.exception)
+        for name in ("make loop-stop", *names):
+            assert name in result.output, (command, result.output)
+    assert (project / K.LOOP_STATE_FILE).read_bytes() == before
+    with pytest.raises(SystemExit):
+        K.refuse_execute_in_dry_run(True)
+    stopped = loop("stop")
+    assert stopped.exit_code == 0 and "終えました" in stopped.output, stopped.output
+    assert loop("start").exit_code == 0
+
+
+@pytest.mark.parametrize(
+    "text", ["", "{broken", "[]", "3", "[" * 100_000], ids=["empty", "broken", "list", "3", "deep"]
+)
 def test_an_unreadable_state_file_counts_as_an_active_loop(project, text):
     # 読めない記録を「ループ外」とみなすと、記録を壊すだけで上限と送信の禁止が外れる
     loop("start")
     (project / K.LOOP_STATE_FILE).write_text(text)
-    for command in ("check", "status", "start"):
-        result = loop(command)
-        assert result.exit_code == 1 and "make loop-stop" in result.output, (command, result.output)
-    with pytest.raises(SystemExit):
-        K.refuse_execute_in_dry_run(True)
-    assert loop("stop").exit_code == 0
-    assert loop("start").exit_code == 0
+    assert_only_stop_clears(project)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        # 再発防止: タイムゾーンの無い時刻で check も stop も TypeError になり、ループを終えられなかった
+        ("started_at", "2027-01-10T09:00:00"),
+        ("started_at", "昨日"),
+        ("started_at", 1799571600),
+        ("started_at", None),
+        ("max_trials", "3"),
+        ("max_trials", 0),
+        ("max_trials", 2.5),
+        ("max_trials", True),
+        ("wall_minutes", "60"),
+        ("wall_minutes", -1),
+        ("wall_minutes", float("inf")),
+        ("wall_minutes", float("nan")),
+        ("wall_minutes", 10**400),  # float に直せない整数
+        ("trials_used", -1),  # 負の数にすると、上限より多く試せる
+        ("trials_used", 0.5),
+        ("trials_used", "0"),
+        ("evaluator", None),
+        ("evaluator", ["世代 1"]),
+    ],
+)
+def test_a_state_file_with_an_unusable_value_says_which_one_and_can_be_stopped(project, field, value):
+    loop("start")
+    path = project / K.LOOP_STATE_FILE
+    path.write_text(json.dumps(json.loads(path.read_text()) | {field: value}))
+    assert_only_stop_clears(project, field)
+
+
+def test_a_state_file_with_missing_or_unknown_fields_says_which(project):
+    loop("start")
+    path = project / K.LOOP_STATE_FILE
+    state = json.loads(path.read_text())
+    used = state.pop("trials_used")
+    path.write_text(json.dumps(state | {"rows_at_start": used}))  # 前の版が書いた記録
+    assert_only_stop_clears(project, "trials_used", "rows_at_start")
+
+
+def test_stop_works_even_when_the_usage_cannot_be_measured(project):
+    loop("start")
+    (project / E.LOCK_FILE).write_text("{broken")  # 評価器の状態を確かめられない
+    assert loop("check").exit_code != 0
+    stopped = loop("stop")
+    assert stopped.exit_code == 0 and "終えました" in stopped.output
+    assert "動いていません" in loop("status").output
+
+
+def test_without_a_working_lock_nothing_starts_but_stop_still_works(project, monkeypatch):
+    import fcntl
+
+    def no_locks(*_):
+        raise OSError("ロックできないファイルシステム")
+
+    loop("start")
+    with monkeypatch.context() as patch:
+        patch.setattr(fcntl, "flock", no_locks)
+        refused = loop("check")
+        assert refused.exit_code == 1 and "ロック" in refused.output  # 枠を取れたことにして進まない
+        assert "0/3" in loop("status").output
+        assert loop("stop").exit_code == 0
+        assert loop("start").exit_code == 1
+        assert "動いていません" in loop("status").output
+
+
+def test_a_check_that_was_waiting_does_not_bring_back_a_stopped_loop(project, monkeypatch):
+    # check が「読んで、数えて、書く」間に stop が割り込むと、消した記録を check が書き戻してしまう
+    loop("start")
+    verify = E.verify
+    during = []
+
+    def stop_in_between(*args):  # 評価器を確かめている間（読んだあと、書く前）に、人が stop を実行した
+        if not during:
+            code = "from pathlib import Path; from utils import competition as C; from tools import loop_guard; "
+            code += f"C.project_root = lambda: Path({str(project)!r}); loop_guard.cli(['stop'])"
+            during.append(subprocess.Popen([sys.executable, "-c", code], cwd=ROOT, stdout=subprocess.PIPE, text=True))
+            with pytest.raises(subprocess.TimeoutExpired):
+                during[0].wait(timeout=3)  # check が終わるまで、stop は待っている
+        return verify(*args)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(E, "verify", stop_in_between)
+        assert loop("check").exit_code == 0
+    assert "1/3" in during[0].communicate(timeout=60)[0] and during[0].returncode == 0
+    assert "動いていません" in loop("status").output
 
 
 def test_an_interrupted_start_leaves_no_half_written_state(project, monkeypatch):
@@ -316,6 +480,14 @@ def test_make_train_starts_no_job_when_the_loop_guard_refuses(make, tmp_path):
     assert jobs() == []
     make("train", "EXP=exp000_sample")  # 止められなければ、いつもどおりジョブを始める
     assert jobs() == ["exp000_sample-001.cmd"]
+
+
+def test_only_make_train_uses_a_trial_and_make_debug_does_not(make):
+    # /kaggle-experiment は、1試行ごとに make debug（1 fold の動作確認）を先に流す。
+    # 数えると、20 試行の予算で 10 試行しか回せない。試行かどうかは、名前ではなく始め方で決まる
+    assert "tools.loop_guard" not in make("debug", "EXP=exp000_sample").stdout
+    train = make("train", "EXP=exp000_sample", "ARGS=exp.comment=no_debug").stdout
+    assert train.count("-m tools.loop_guard check") == 1
 
 
 def test_make_has_a_target_for_each_loop_command(make):
