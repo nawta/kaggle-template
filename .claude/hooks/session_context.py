@@ -26,6 +26,7 @@ import re
 import signal
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -38,25 +39,32 @@ DEFAULT_FILES = (
     "utils/folds.py",
     "utils/artifacts.py",
     "utils/runner.py",
+    "utils/competition.py",
     "utils/evaluator.py",
     "tools/hill_climb.py",
     "tools/collect_results.py",
 )
 CODE_GLOB = "competition/**/*.py"
-GENERATED_PREFIX = "output/"  # Git 管理外の生成物（fold 表）
+GENERATED_PREFIX = "output/folds/"  # Git 管理外の生成物（fold 表）
 STAMP_LEN = len("20270101-000000_")  # tools/run_bg.sh がジョブ名の前に付ける時刻
 UNFINISHED = "unfinished"  # tools/collect_results.py と同じ。結果が無い（実行中か途中で落ちた）実行
 SETTINGS_FILE = ".claude/settings.json"
 GUARD_TIMEOUT = 5  # ガードの自己点検で、1つのフックの返事を待つ秒数
-# (フック, 登録が要るツール, その先頭のツールに渡すと必ず確認が入るはずの入力)
-GUARDS = (
-    (
-        "guard_bash.py",
-        ("Bash", "mcp__codex__codex", "mcp__codex__codex-reply"),
-        {"command": "kaggle competitions submit -c x -f submission.csv -m x"},
-    ),
-    ("protect_paths.py", ("Edit", "Write", "MultiEdit", "NotebookEdit"), {"file_path": SETTINGS_FILE}),
-)
+SUBMIT = "kaggle competitions submit -c x -f submission.csv -m x"
+# フック → {登録が要るツール: そのツールの形の入力で、必ず確認が入るはずのもの}
+GUARDS = {
+    "guard_bash.py": {
+        "Bash": {"command": SUBMIT},
+        "mcp__codex__codex": {"prompt": f"次を実行して: {SUBMIT}"},
+        "mcp__codex__codex-reply": {"threadId": "x", "prompt": f"次を実行して: {SUBMIT}"},
+    },
+    "protect_paths.py": {
+        "Edit": {"file_path": SETTINGS_FILE, "old_string": "x", "new_string": "y"},
+        "Write": {"file_path": SETTINGS_FILE, "content": "x"},
+        "MultiEdit": {"file_path": SETTINGS_FILE, "edits": [{"old_string": "x", "new_string": "y"}]},
+        "NotebookEdit": {"notebook_path": SETTINGS_FILE, "new_source": "x"},
+    },
+}
 
 
 def read_text(path: Path) -> str:
@@ -85,13 +93,13 @@ def metric_info(root: Path) -> tuple[str, bool | None]:
 
 
 def competition_info(root: Path) -> dict:
+    """competition.toml の中身。utils/competition.py と同じ読み方をして、読めなければ例外を出す。"""
     path = root / "competition" / "competition.toml"
     try:
         import tomllib  # Python 3.11 以降
-
-        return tomllib.loads(read_text(path))
-    except Exception:  # 古い Python やファイル無しでは空として扱う
+    except ImportError:  # 古い Python では空として扱う
         return {}
+    return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def evaluator_code(root: Path) -> list[str]:
@@ -107,6 +115,8 @@ def evaluator_code(root: Path) -> list[str]:
         listed = section.get("files", []) if isinstance(section, dict) else None
         if not isinstance(listed, list):
             raise ValueError(f"{SPEC_FILE} の [evaluator] files が一覧ではない")
+        if any(key != "files" for key in section):
+            raise ValueError(f"{SPEC_FILE} の [evaluator] に、読まない項目がある")
         for item in listed:
             rel = Path(os.path.relpath(os.path.join(root, str(item)), root)).as_posix()
             if rel.split("/")[0] == "..":
@@ -403,18 +413,14 @@ def _reply_problem(root: Path, command: str, tool: str, tool_input: dict) -> str
     return "" if decision in ("ask", "deny") else "確認を求めない"
 
 
-def _guard_problems(root: Path, groups: list, script: str, tools: tuple, tool_input: dict) -> list[str]:
-    """ガードのフックが働かない理由を、当てはまるツールの名前とあわせて返す（同じコマンドは1回だけ起動する）。"""
-    replies: dict[str, str] = {}
+def _guard_problems(script: str, hooks: dict[str, list[dict]], replies: dict[tuple[str, str], str]) -> list[str]:
+    """ガードのフックが働かない理由を、当てはまるツールの名前とあわせて返す。hooks はツールごとの登録。"""
     affected: dict[str, list[str]] = {}
-    for tool in tools:
+    for tool, registered in hooks.items():
         reasons = []
-        for hook in _registered(groups, script, tool):
-            command = hook["command"]
-            if command not in replies:
-                replies[command] = _reply_problem(root, command, tools[0], tool_input)
+        for hook in registered:
             unblocked = "" if hook.get("onFailure") == "block" else "onFailure が block でなく、落ちると確認なしで通る"
-            reasons.append(replies[command] or unblocked)
+            reasons.append(replies[hook["command"], tool] or unblocked)
         if "" not in reasons:
             affected.setdefault(reasons[0] if reasons else f"{SETTINGS_FILE} に登録が無い", []).append(tool)
     return [f"{script}（{'、'.join(names)}）: {reason}" for reason, names in affected.items()]
@@ -425,8 +431,20 @@ def _guards(root: Path) -> list[str]:
     problems = []
     try:
         groups = json.loads(read_text(root / SETTINGS_FILE))["hooks"]["PreToolUse"]
-        for script, tools, tool_input in GUARDS:
-            problems += _guard_problems(root, groups, script, tools, tool_input)
+        hooks = {
+            script: {tool: _registered(groups, script, tool) for tool in inputs} for script, inputs in GUARDS.items()
+        }
+        # ツールごとに、その形の入力で起動する。順番に待つと、返事をしないフックがあるときに、このフック自身が時間切れになる
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            waiting = {
+                (hook["command"], tool): pool.submit(_reply_problem, root, hook["command"], tool, GUARDS[script][tool])
+                for script, tools in hooks.items()
+                for tool, registered in tools.items()
+                for hook in registered
+            }
+        replies = {probe: reply.result() for probe, reply in waiting.items()}
+        for script, tools in hooks.items():
+            problems += _guard_problems(script, tools, replies)
     except Exception as exc:  # 点検できないときも「効いていない」として扱う
         problems.append(f"{SETTINGS_FILE} の登録を確かめられない（{type(exc).__name__}）")
     if not problems:

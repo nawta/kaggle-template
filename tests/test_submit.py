@@ -144,10 +144,16 @@ def test_sample_must_be_configured_unless_validation_is_skipped(project):
 def test_evaluator_and_git_state_become_warnings(project):
     _, run, _ = project
     record = json.loads((run / "results.json").read_text())
-    record |= {"evaluator": {"status": "changed"}, "git": {"dirty": True}}
+    record |= {"evaluator": {"status": "unfrozen"}, "git": {"dirty": True}}
     (run / "results.json").write_text(json.dumps(record))
     errors, warnings, _ = check(project)
-    assert errors == []
+    assert errors == [] and any("未凍結" in w for w in warnings)
+    record["evaluator"]["status"] = (
+        "changed"  # 本物の実行なら comparable は false。true のままの記録は、つじつまが合わない
+    )
+    (run / "results.json").write_text(json.dumps(record))
+    errors, warnings, _ = check(project)
+    assert len(errors) == 1 and "評価器が凍結後に変更されている" in errors[0]
     assert any("書き換え" in w for w in warnings) and any("未コミット" in w for w in warnings)
 
 
@@ -581,10 +587,13 @@ def test_kernel_submission_gets_the_same_run_checks_as_a_file(project):
     kernel = {"file": root / "submission.csv", "kernel": "nawta/infer", "kernel_version": 3}
     errors, _, info = check(project, run=run, **kernel)
     assert errors == [] and (info["exp"], info["run"], info["cv"]) == ("exp001_x", "000", 0.4321)
-    edit_results(run, comparable=False, not_comparable_reasons=["debug 実行"], evaluator={"status": "changed"})
-    errors, warnings, _ = check(project, run=run, **kernel)
-    assert any("全 fold" in e for e in errors) and any("書き換え" in w for w in warnings)
+    edit_results(run, comparable=False, not_comparable_reasons=["debug 実行"], debug=True)
+    assert any("全 fold" in e for e in check(project, run=run, **kernel)[0])
     assert check(project, run=run, allow_partial=True, **kernel)[0] == []
+    # 評価器が変更されていた実行は、理由の欄に debug だけが書かれていても --allow-partial では外せない
+    edit_results(run, evaluator={"status": "changed"})
+    errors, warnings, _ = check(project, run=run, allow_partial=True, **kernel)
+    assert any("外せません" in e for e in errors) and any("書き換え" in w for w in warnings)
     assert any("results.json がありません" in e for e in check(project, run=root / "nowhere", **kernel)[0])
     assert any("--run" in e for e in check(project, untracked=True, **kernel)[0])  # --untracked では代えられない
 
@@ -1140,7 +1149,7 @@ def test_acceptance_line_is_found_after_the_upload_progress(cli):
 
 @pytest.fixture
 def unnumbered(project, monkeypatch):
-    """番号を表示しない CLI で提出する。送っている間に `make lb` が台帳へ足す行を渡せる。"""
+    """番号を表示しない CLI で提出する。送っている間に台帳へ足す行と、送っている間にすること（meanwhile）を渡せる。"""
     root, run, comp = project
     monkeypatch.setattr(T.C, "project_root", lambda: root)
     monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
@@ -1158,10 +1167,11 @@ def unnumbered(project, monkeypatch):
             "status": "pending",
         } | changes
 
-    def submit(*added_meanwhile):
+    def submit(*added_meanwhile, meanwhile=lambda: None):
         def send(args, on_line=None):
             for other in added_meanwhile:
                 T.append_ledger(ledger, other)
+            meanwhile()
             return 0, "Successfully submitted to demo\n"
 
         monkeypatch.setattr(T, "_run_streaming", send)
@@ -1175,7 +1185,8 @@ def unnumbered(project, monkeypatch):
 def test_unnumbered_submission_joins_the_row_make_lb_added_meanwhile(unnumbered):
     # 再発防止: 送っている間に `make lb` が番号付きの行を足すと、番号の無い行がもう1つでき、枠を2回分数えた
     submit, row, _ = unnumbered
-    rows = submit(row("777", status="complete", public_lb="0.44", note="補った行"))
+    accepted = {"seconds_ago": -5}  # 送り始めたあとに受け付けられた
+    rows = submit(row("777", **accepted, status="complete", public_lb="0.44", note="補った行"))
     assert [(r["ref"], r["status"], r["public_lb"], r["exp"], r["cv"]) for r in rows] == [
         ("777", "complete", "0.44", "exp001_x", "0.4321")
     ]
@@ -1188,7 +1199,63 @@ def test_unnumbered_submission_does_not_join_a_row_that_may_be_another_submissio
     assert [r["ref"] for r in submit()] == ["1", ""]
     others = [row("2", seconds_ago=600), row("3", message="other"), row("4", competition="other")]
     assert [r["ref"] for r in submit(*others)] == ["1", "", "2", "3", "4", ""]
-    assert [r["ref"] for r in submit(row("5"), row("6"))][-3:] == ["5", "6", ""]  # 候補が2つあれば決められない
+    both = [row(ref, seconds_ago=-5) for ref in ("5", "6")]
+    assert [r["ref"] for r in submit(*both)][-3:] == ["5", "6", ""]  # 候補が2つあれば決められない
+
+
+@pytest.fixture
+def make_lb(monkeypatch):
+    """`make lb` を、渡した提出（台帳の行の形）が Kaggle の提出一覧に出ているものとして実行する。"""
+
+    def run(*listed):
+        entries = [
+            {
+                "ref": sub["ref"],
+                "status": sub["status"],
+                "publicScore": sub.get("public_lb", ""),
+                "date": sub["submitted_at"],
+                "description": sub["message"],
+            }
+            for sub in listed
+        ]
+        done = subprocess.CompletedProcess([], 0, stdout=json.dumps(entries), stderr="")
+        monkeypatch.setattr(K, "run_kaggle", lambda args, timeout=None: done)
+        assert CliRunner().invoke(check_submission.main, ["demo"]).exit_code == 0
+
+    return run
+
+
+def test_a_row_that_was_there_before_sending_is_not_joined_when_it_gets_its_number_meanwhile(unnumbered, make_lb):
+    # 再発防止: 送る前からある番号の無い行に、送っている間に `make lb` が番号を付けると、今回の提出がその行に
+    # まとめられた。2回の提出が1行になって枠を少なく数え、前の提出の LB が今回の提出のものになった
+    submit, row, ledger = unnumbered
+    T.append_ledger(ledger, row("", seconds_ago=20))
+    earlier = row("100", seconds_ago=20, status="complete", public_lb="0.44")
+    rows = submit(meanwhile=lambda: make_lb(earlier))
+    assert [(r["ref"], r["status"], r["public_lb"]) for r in rows] == [("100", "complete", "0.44"), ("", "pending", "")]
+
+
+def test_the_new_row_is_joined_even_if_an_earlier_row_gets_its_number_at_the_same_time(unnumbered, make_lb):
+    submit, row, ledger = unnumbered
+    T.append_ledger(ledger, row("", seconds_ago=20))
+    earlier = row("100", seconds_ago=20, status="complete", public_lb="0.44")
+    rows = submit(meanwhile=lambda: make_lb(row("101", seconds_ago=-5), earlier))
+    assert [(r["ref"], r["public_lb"], r["file"] != "") for r in rows] == [("100", "0.44", False), ("101", "", True)]
+
+
+def test_a_submission_accepted_before_this_one_was_sent_is_not_joined(unnumbered, make_lb):
+    # 前の提出が「受け付けられたか不明」で台帳に無く、送っている間に `make lb` が初めて補った場合
+    submit, row, _ = unnumbered
+    rows = submit(meanwhile=lambda: make_lb(row("100", seconds_ago=20, status="complete", public_lb="0.44")))
+    assert [(r["ref"], r["public_lb"]) for r in rows] == [("100", "0.44"), ("", "")]
+
+
+def test_nothing_is_joined_when_an_earlier_row_can_no_longer_be_told_apart(unnumbered):
+    # 送っている間に、前の行の日時が書き換わった。残った行が前の提出のものか今回のものかを決められない
+    submit, row, ledger = unnumbered
+    T.append_ledger(ledger, row("", seconds_ago=20))
+    rows = submit(meanwhile=lambda: T.write_ledger(ledger, [row("100", seconds_ago=-5)]))
+    assert [r["ref"] for r in rows] == ["100", ""]
 
 
 # ---- --untracked と --allow-partial が外せる検査の範囲 -------------------------------------------------
@@ -1281,12 +1348,15 @@ CHECKED_FIELDS = (
 )
 
 
-def test_no_damaged_field_of_results_json_crashes_or_slips_through_the_preflight(project, damaged_copies):
-    # 再発防止: ハッシュの欄が文字列でない記録で、事前検査が TypeError で落ちた（項目を1つずつ壊して確かめる）
+def test_no_damaged_field_of_results_json_crashes_or_slips_through_the_preflight(project, cli, damaged_copies):
+    # 再発防止: ハッシュの欄が文字列でない記録で、事前検査が TypeError で落ちた（項目を1つずつ壊して確かめる）。
+    # cv.score が数値でない記録では、事前検査がエラーを返したのに、CLI が理由を表示する前に例外で落ちて、
+    # 終了コードが「受け付けられたか不明」の 1 になった
+    invoke, sent, _ = cli
     _, run, _ = project
     good = json.loads((run / "results.json").read_text())
     assert check(project)[0] == [] and set(CHECKED_FIELDS) <= {name for name, _, _ in damaged_copies(good)}
-    crashed, slipped = [], []
+    crashed, slipped, wrong = [], [], []
     for name, value, damaged in damaged_copies(good):
         (run / "results.json").write_text(json.dumps(damaged))
         try:
@@ -1296,8 +1366,19 @@ def test_no_damaged_field_of_results_json_crashes_or_slips_through_the_preflight
             continue
         if name in CHECKED_FIELDS and not errors:
             slipped.append(f"{name} = {value}")
+        dry_run = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline"])
+        assert sent == [], (name, value)
+        for mode, done in (("dry-run", dry_run), ("--execute", invoke())):
+            if not isinstance(done.exception, SystemExit | None):
+                crashed.append(f"{mode}: {name} = {value}: {done.exception!r}")
+            elif done.exit_code != (2 if errors else 0) or not all(error in done.output for error in errors):
+                wrong.append(f"{mode}: {name} = {value}: 終了コード {done.exit_code}、エラー {errors}")
+        if bool(sent) == bool(errors):
+            wrong.append(f"{name} = {value}: 送った回数 {len(sent)}、エラー {errors}")
+        sent.clear()
     assert crashed == []
     assert slipped == []
+    assert wrong == []
 
 
 def test_ledger_names_come_from_the_run_folder_like_the_results_table(project, monkeypatch):
@@ -1323,3 +1404,38 @@ def test_a_run_with_no_recorded_evaluator_state_gets_a_warning(project, state):
     edit_results(run, evaluator={} if state is None else {"status": state})
     errors, warnings, _ = check(project)
     assert errors == [] and any("評価器の状態" in w and "記録" in w for w in warnings)
+
+
+def test_a_debug_run_relabelled_as_comparable_is_refused(project):
+    # 再発防止: debug の実行の comparable だけを true に変えた記録が、事前検査を通った
+    _, run, _ = project
+    edit_results(run, debug=True)
+    for args in ({}, {"allow_partial": True}):
+        errors = check(project, **args)[0]
+        assert len(errors) == 1 and "debug 実行" in errors[0], (args, errors)
+
+
+def test_a_run_trained_before_a_validation_condition_was_written_is_refused(project, monkeypatch):
+    # 再発防止: group の列を書く前に、group を無視して学習した実行を提出できた
+    root, _, _ = project
+    monkeypatch.setattr(C, "project_root", lambda: root)
+    (root / "competition").mkdir()
+    (root / "competition" / "competition.toml").write_text('[validation]\ngroup_column = "patient"\n')
+    errors = check(project)[0]
+    assert len(errors) == 1 and "group_column" in errors[0]
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        {"evaluator": {"status": "changed", "generation": 1}},
+        {"folds": {"fingerprint": "x", "n_table": 9}},
+    ],
+)
+def test_allow_partial_does_not_excuse_what_the_record_itself_shows(project, state):
+    # 再発防止: 理由の欄に debug だけを書いた記録は、評価器が変更されていても --allow-partial で通った。
+    # 外せるかどうかは、書かれた理由だけでなく、記録の状態から分かる理由でも決める
+    _, run, _ = project
+    edit_results(run, comparable=False, not_comparable_reasons=["debug 実行"], debug=True, **state)
+    errors = check(project, allow_partial=True)[0]
+    assert errors and "--allow-partial では外せません" in errors[0]

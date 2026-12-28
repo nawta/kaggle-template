@@ -1104,6 +1104,18 @@ def test_shell_and_edit_tools_protect_the_same_places(tmp_path):
     assert ask("python tools/submit.py a.csv -m x && make submit FILE=a MSG=b", tmp_path, frozen=[]) is None
 
 
+@pytest.mark.parametrize("rel", ["utils/competition.py", "utils/cv.py"])
+def test_a_frozen_file_is_treated_as_the_evaluator_even_if_it_is_guarded_before_the_freeze(project, rel):
+    # utils/competition.py は凍結の前から確認する。凍結したあとの扱いが、ほかの評価器より緩くならないようにする
+    (project / "utils/competition.py").write_text("x")
+    names_it = f"python - <<'PY'\nimport sys\ntext = open('{rel}').read()\nopen(sys.argv[1], 'w').write(text)\nPY"
+    frozen = [*FROZEN, "utils/competition.py"]
+    for command in (f"echo x >> {rel}", f"git checkout HEAD~3 -- {rel}", names_it):
+        assert "凍結中の評価器" in (ask(command, project, frozen=frozen) or ""), command
+    assert ask(f"cat {rel}", project, frozen=frozen) is None
+    assert ask(names_it, project, frozen=[]) is None  # 凍結の前は、読むだけのことも多いので通す
+
+
 def test_letter_case_is_ignored_only_where_the_filesystem_ignores_it(guarded, monkeypatch):
     # 再発防止: macOS の既定のファイルシステムでは `Input/a.csv` は input/a.csv と同じファイルだが、文字列の
     # 違いだけで別の場所とみなしていた。区別する環境（多くの Linux）では、別の場所のまま扱う

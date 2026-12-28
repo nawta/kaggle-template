@@ -32,13 +32,14 @@ DEFAULT_FILES = (
     "utils/folds.py",
     "utils/artifacts.py",
     "utils/runner.py",
+    "utils/competition.py",  # [validation] の読み込みと綴りの検査。学習前の検査と「比較してよいか」がこれで決まる
     "utils/evaluator.py",
     "tools/hill_climb.py",
     "tools/collect_results.py",
 )
 CODE_GLOB = "competition/**/*.py"  # metric.py が import する補助ファイル
 FOLD_GLOB = "output/folds/*.csv"
-GENERATED_PREFIX = "output/"  # Git 管理外の生成物。別の環境では、最初の実行で作り直される
+GENERATED_PREFIX = "output/folds/"  # Git 管理外の生成物（fold 表）。別の環境では、最初の実行で作り直される
 
 # CLI の終了コード（nstack と揃える）
 EXIT_OK = 0
@@ -95,7 +96,10 @@ def evaluator_files(root: Path | None = None) -> list[str]:
     files += [f for f in code if f not in files]
     spec = root / SPEC_FILE
     if spec.exists():
-        section = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {})
+        try:
+            section = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {})
+        except ValueError as exc:
+            raise EvaluatorError(f"{SPEC_FILE} を TOML として読めません: {exc}") from exc
         listed = section.get("files", []) if isinstance(section, dict) else None
         if not isinstance(listed, list):
             raise EvaluatorError(f'{SPEC_FILE} の [evaluator] files は ["a.py", "b.py"] のような一覧にしてください')
@@ -130,8 +134,17 @@ def code_digest(root: Path | None = None) -> str:
 
 
 def read_lock(root: Path | None = None) -> dict | None:
+    """凍結の記録（まだ凍結していなければ None）。記録として読めなければ EvaluatorError。"""
     path = (root or project_root()) / LOCK_FILE
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    if not path.exists():
+        return None
+    try:
+        lock = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise EvaluatorError(f"凍結の記録（{LOCK_FILE}）を読めません: {exc}") from exc
+    if not isinstance(lock, dict):
+        raise EvaluatorError(f"凍結の記録（{LOCK_FILE}）を読めません: 形が違います")
+    return lock
 
 
 def freeze(root: Path | None = None, *, reason: str | None = None, refreeze: bool = False) -> dict:
@@ -210,7 +223,7 @@ def verify(root: Path | None = None) -> dict:
     try:
         differs = set(evaluator_files(root)) ^ set(lock.get("files", {}))
         changed += sorted(f for f in differs - set(changed) if not f.startswith(GENERATED_PREFIX))
-    except (EvaluatorError, ValueError):  # 対象の一覧（SPEC_FILE）を読めないので、増えていないとは言えない
+    except EvaluatorError:  # 対象の一覧（SPEC_FILE）を読めないので、増えていないとは言えない
         changed.append(SPEC_FILE)
     return {
         "status": "changed" if changed else "frozen",
@@ -266,8 +279,8 @@ def lock_tampering(ref: str, root: Path | None = None) -> str:
     """コミット ref の凍結の記録が、消されたか、再凍結を通さずに書き換えられていれば、その説明（無ければ空文字）。
 
     verify は今の記録と今のファイルを比べるだけなので、記録ごと消したり、ハッシュを手で合わせたりすると
-    気づけない。記録を書き換えてよいのは再凍結だけで、そのときは世代が上がり、前の履歴の後ろに、
-    理由と新しい files_digest のある項目が増える。ref は、今の内容の元になったコミット（祖先）にする。
+    気づけない。記録を書き換えてよいのは再凍結だけで、そのときは世代が1つ上がり、前の履歴の後ろに、
+    その世代の理由と新しい files_digest のある項目が1つ増える。ref は、今の内容の元になったコミット（祖先）にする。
     """
     root = root or project_root()
     base = lock_at(ref, root)
@@ -276,7 +289,7 @@ def lock_tampering(ref: str, root: Path | None = None) -> str:
     restore = f"`git checkout {ref} -- {LOCK_FILE}` で元の記録に戻"
     try:
         lock = read_lock(root)
-    except (OSError, ValueError):
+    except EvaluatorError:
         lock = None
     if not _is_lock(lock):
         return (
@@ -286,13 +299,18 @@ def lock_tampering(ref: str, root: Path | None = None) -> str:
     if lock == base:
         return ""
     kept = len(base["history"])
-    newest = lock["history"][-1] if len(lock["history"]) > kept else {}
+    added = lock["history"][kept:]
+    first = base["generation"] + 1
     expected = {
         f"世代が {base['generation']} から上がっていない": lock["generation"] > base["generation"],
         "前の履歴が残っていない": lock["history"][:kept] == base["history"],
-        "理由を書いた履歴が増えていない": bool(str(newest.get("reason") or "").strip()),
+        "上がった世代ごとに1件の履歴が増えていない": (
+            len(added) == lock["generation"] - base["generation"]
+            and [e.get("generation") for e in added] == list(range(first, first + len(added)))
+        ),
+        "増えた履歴に、理由の無いものがある": all(str(e.get("reason") or "").strip() for e in added),
         "最後の履歴の files_digest が、記録したハッシュと合わない": (
-            newest.get("files_digest") == _digest(lock["files"], with_folds=True)
+            bool(added) and added[-1].get("files_digest") == _digest(lock["files"], with_folds=True)
         ),
     }
     broken = [problem for problem, ok in expected.items() if not ok]

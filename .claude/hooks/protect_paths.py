@@ -14,7 +14,7 @@
   - .claude/settings.json, .claude/settings.local.json, .claude/hooks/   ガードレールと許可の設定
   - docs/submissions.csv            提出台帳。今日の提出数を数える元
   - output/autoloop.json            自律ループの記録。消す・書き換えると、上限と送信の禁止が外れる
-  - tools/submit.py, tools/loop_guard.py, Makefile など   dry-run の既定・提出とループの上限・凍結を実装しているコード
+  - tools/submit.py, tools/loop_guard.py, Makefile など   dry-run の既定・提出とループの上限・凍結・設定の検査を実装しているコード
 
 同じ場所を別の書き方で指しても止める: `input/` がデータ用ディスクへのシンボリックリンクの場合、
 リンク先の実体を直接指した場合、大文字小文字を区別しないファイルシステムで `Input/` と書いた場合。
@@ -52,8 +52,8 @@ MSG_LOOP = (
     "ふだんは tools/loop_guard.py だけが書き込み、終えるときは、人が結果を確認してから make loop-stop を実行します。"
 )
 MSG_ENFORCER = (
-    "提出・アップロードの前の確認（dry-run の既定、1日の提出上限）、自律ループの上限、評価器の凍結を実装しているファイルを"
-    "変更しようとしています。確認や上限が外れる変更になっていないか確認してください。"
+    "提出・アップロードの前の確認（dry-run の既定、1日の提出上限）、自律ループの上限、評価器の凍結、コンペの設定の検査を"
+    "実装しているファイルを変更しようとしています。確認や上限が外れる変更になっていないか確認してください。"
 )
 MSG_ERROR = (
     "編集先を判定できませんでした（protect_paths.py の想定外のエラー）。守っている場所（生データ・評価器・提出台帳・"
@@ -74,6 +74,7 @@ ASK_FILES = {
     "tools/loop_guard.py": MSG_ENFORCER,
     "output/autoloop.json": MSG_LOOP,
     "utils/evaluator.py": MSG_ENFORCER,
+    "utils/competition.py": MSG_ENFORCER,
     "Makefile": MSG_ENFORCER,
 }
 # 判定が途中で落ちたときに、入力の文字列から探す名前。評価器は utils/evaluator.py の DEFAULT_FILES と fold 表
@@ -84,6 +85,7 @@ PROTECTED_NAMES = (
     "utils/folds.py",
     "utils/artifacts.py",
     "utils/runner.py",
+    "utils/competition.py",
     "utils/evaluator.py",
     "tools/hill_climb.py",
     "tools/collect_results.py",

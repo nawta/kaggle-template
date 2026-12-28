@@ -98,7 +98,8 @@ MSG_LOOP = (
     "ループ中の送信の禁止が外れるので、人が結果を確認してから終えます。"
 )
 MSG_ENFORCER = (
-    "提出・アップロードの前の確認、自律ループの上限、評価器の凍結を実装しているファイルを、シェルから変更しようとしています。"
+    "提出・アップロードの前の確認、自律ループの上限、評価器の凍結、コンペの設定の検査を実装しているファイルを、"
+    "シェルから変更しようとしています。"
     "確認や上限が外れる変更になっていないか確認してください。"
 )
 MSG_COMPETITION = "コンペの不変情報（締切・提出回数・ルール）を、シェルから書き換えようとしています。"
@@ -117,7 +118,8 @@ MSG_HF = (
 
 
 # 凍結していなくても、シェルからの書き換えを確認する場所。protect_paths.py が編集の前に確認するものと同じ
-# （utils/evaluator.py は、凍結すると評価器の一覧に入って守られるので、ここには書かない）
+# （utils/evaluator.py は、凍結すると評価器の一覧に入って守られるので、ここには書かない。utils/competition.py は、
+# 提出と学習の前の検査が凍結の前から使うので書く）
 GUARDED = {
     HOOKS_DIR: MSG_GUARDRAIL,
     ".claude/settings.json": MSG_GUARDRAIL,
@@ -129,6 +131,7 @@ GUARDED = {
     "tools/_kaggle.py": MSG_ENFORCER,
     "tools/evaluator_lock.py": MSG_ENFORCER,
     "tools/loop_guard.py": MSG_ENFORCER,
+    "utils/competition.py": MSG_ENFORCER,
     "output/autoloop.json": MSG_LOOP,
     "Makefile": MSG_ENFORCER,
     "competition/competition.toml": MSG_COMPETITION,
@@ -136,7 +139,7 @@ GUARDED = {
 
 
 def msg_kept(rel: str) -> str:
-    return GUARDED.get(rel) or (
+    return (
         f"凍結中の評価器（{rel}）をシェルから書き換える可能性があるコマンドです。"
         "評価器は書き換えず、直す必要があるなら人に相談してください。"
     )
@@ -877,8 +880,9 @@ class Scope:
         self.stack = []  # pushd で積んだ「移る前の候補」
         self.locked = bool(frozen)  # 評価器が凍結されているか
         self.input_forms = self._target_forms("input")
-        # 書き換えを確認するファイル。凍結の記録と GUARDED は、凍結していなくても守る
-        self.kept = {rel: self._target_forms(rel) for rel in [LOCK_FILE] + sorted(frozen) + list(GUARDED)}
+        # 書き換えを確認するファイル。凍結の記録と GUARDED は、凍結していなくても守る。両方に当たるものは評価器として扱う
+        self.guarded = {rel: reason for rel, reason in GUARDED.items() if rel not in frozen}
+        self.kept = {rel: self._target_forms(rel) for rel in [LOCK_FILE] + sorted(frozen) + list(self.guarded)}
         self.variables = {}  # `d=input; rm -rf $d` のように、同じコマンドの中で決まる変数
         self.registry = []  # 目印の番号 → 置換の中身（文字列）か、ファイルの集まり（Found）
         self.checked = set()  # 中身を調べ終えた置換の番号
@@ -1017,11 +1021,15 @@ class Scope:
                 return rel
         return None
 
+    def why(self, rel: str) -> str:
+        """self.kept の rel を書き換える前に確認する理由。"""
+        return self.guarded.get(rel) or msg_kept(rel)
+
     def _reaches(self, token: str, rel: str, delete: bool) -> bool:
         """token が self.kept の rel を指すか。delete=True なら、rel を含む上位のフォルダも当たりとする。"""
         if rel == LOCK_FILE:
             above = self.locked  # 凍結していないときは、凍結の記録そのものを指す操作だけを見る
-        elif rel in GUARDED:
+        elif rel in self.guarded:
             # まだ無いファイルは、上位のフォルダを消しても失われない。`git checkout .` のような
             # プロジェクト全体への操作は、評価器を凍結しているときだけ止める
             exists = os.path.exists(self.kept[rel][0])
@@ -1061,7 +1069,7 @@ class Scope:
                 return MSG_INPUT
             rel = self.kept_hit(variant, delete)
             if rel:
-                return msg_kept(rel)
+                return self.why(rel)
         return None
 
     # -- 列挙されたファイルの集まりの判定 --
@@ -1097,12 +1105,12 @@ class Scope:
             if not self._reaches(origin, rel, True):
                 continue
             if not filtered:
-                return msg_kept(rel)
+                return self.why(rel)
             files = [os.path.basename(rel)] + (_listdir(self.kept[rel][0]) if rel == HOOKS_DIR else [])
             if found.names and any(fnmatch.fnmatch(f.lower(), name.lower()) for f in files for name in found.names):
-                return msg_kept(rel)
+                return self.why(rel)
             if found.patterns and self._pattern_hits(origin, rel, found.patterns, inside=rel == HOOKS_DIR):
-                return msg_kept(rel)
+                return self.why(rel)
         return None
 
     def _pattern_hits(self, origin: str, rel: str, patterns: list, inside: bool) -> bool:
@@ -1657,7 +1665,7 @@ def _check_git(args: list, scope: Scope):
         for path in _paths(rest):  # `git checkout -- .` のように、フォルダごと書き戻す指定も見る
             rel = scope.kept_hit(path, delete=True)
             if rel:
-                return msg_kept(rel)
+                return scope.why(rel)
     if not scope.locked:
         return None
     if sub == "reset" and any(arg in ("--hard", "--merge", "--keep") for arg in rest):
@@ -1881,8 +1889,8 @@ def _check_python(code: str, scope: Scope, depth: int):
             text = _py_text(node)
             if text and "\n" not in text and len(text) < 300 and not GLOB_CHARS.search(text):
                 rel = scope.kept_hit(text)
-                if rel and (rel not in GUARDED or rel.startswith(".claude/")):
-                    return msg_kept(rel)
+                if rel and (rel not in scope.guarded or rel.startswith(".claude/")):
+                    return scope.why(rel)
     return None
 
 

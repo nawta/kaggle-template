@@ -17,6 +17,8 @@
   - debug 実行や一部 fold だけの実行は「比較不可」としてベストの対象から外す
   - results.json の CV は信用せず、oof.csv から計算し直して一致したものだけを比較対象にする
     （自作の CV ループ、fold 平均、同じ名前の別の指標の値が、同じ系列に並ばないようにするため）
+  - 検証の切り方の条件（competition/competition.toml の [validation]）を書いたら、その条件を確かめて学習した
+    実行だけを比較対象にする（条件を書く前の、グループや時刻を無視した分割の CV が残らないようにするため）
   - 指標・評価器のコード・fold 表・正解・学習範囲のどれかが違う実験は「系列」が別になる。
     ベストは系列の中でだけ選び、系列をまたいで CV を比べない
   - 実験と run の名前は、results.json の中身ではなく出力フォルダの名前から取る
@@ -45,11 +47,11 @@ from utils.artifacts import (
     OOF_FILE,
     RESULTS_FILE,
     STATUS_FILE,
-    file_sha256,
     load_oof,
     load_results,
     oof_targets,
     pred_columns,
+    record_state_reasons,
     target_fingerprint,
 )
 from utils.folds import FOLD_COL, TRAIN_ONLY, fold_fingerprint
@@ -213,8 +215,6 @@ def _oof_mismatch(record: dict, oof: pd.DataFrame, y: np.ndarray) -> str:
     ids, fold = oof[oof.columns[0]], oof[FOLD_COL]
     used, every = set(cv["used_folds"]), set(cv["all_folds"])
     whole_table = n_table in (None, cv["n_rows"])
-    if record.get("comparable") and (used != every or not whole_table):
-        return "一部の fold か一部の行だけの実行が、比較可能と記録されている"
     if ids.duplicated().any():
         return "oof.csv の id が重複している"
     if len(oof) != cv["n_rows"]:
@@ -261,27 +261,51 @@ def _score_mismatch(cv: dict, score: float, by_fold: dict[str, float]) -> str:
     return next(filter(None, problems), "")
 
 
-def cv_problem(record: dict, run_dir: Path) -> str:
+def _split_problem(record: dict) -> str:
+    """いまの [validation] の条件で検証の切り方を確かめた実行だと言えなければ、その理由を返す（言えれば空文字）。
+
+    条件は、学習の前に utils/runner.py が確かめて folds.validation に残す。条件を書く前や変える前に学習した実行と、
+    自作のループの実行は、その条件に合っているかが分からない。
+    """
+    facts = C.load_competition().get("validation", {})
+    train_on = (record.get("cv") or {}).get("train_on")
+    if (time_column := facts.get("time_column")) and train_on != "past":
+        return (
+            f"時刻の列 {time_column} で検証を切るコンペなのに、未来の行でも学習している"
+            f"（train_on={train_on!r}。train_on='past' で学習し直すと比べられる）"
+        )
+    checked = (record.get("folds") or {}).get("validation") or {}
+    for key, value in facts.items():
+        if value and checked.get(key) != value:
+            return (
+                f"検証の切り方の条件 {key} = {value!r}（competition/competition.toml の [validation]）を確かめずに学習している"
+                f"（学習したときの {key}: {checked.get(key) or '条件なし'}。いまの条件で学習し直すと比べられる）"
+            )
+    return ""
+
+
+def cv_problem(record: dict, run_dir: Path, oof_csv: bytes | None = None) -> str:
     """results.json の CV を oof.csv から確かめ、信用できない理由を返す（確かめられれば空文字）。
 
     oof.csv が記録された実行の全行を持っていることを確かめてから、utils/cv.py の run_cv と同じように、
     回した fold の全行をまとめて competition/metric.py で採点し直す。fold ごとのスコアも同じように確かめる。
     正解は学習したときの型に戻す。
     予測が id と入れ替わっていても CV は同じになりうるので、最後に、学習のあとで書き換えられていないかも確かめる。
-    時刻で検証を切るコンペでは、未来の行で学習した実行（時刻の列を書く前の実行など）も信用しない。
+    いまの [validation] の条件を確かめずに学習した実行（条件を書く前の実行など）も信用しない（_split_problem）。
     debug や一部の fold だけの実行も、記録どおりなら空文字を返す（比べてよいかは comparable が別に持つ）。
+    比較可能と記録されているのに、debug などの比べられない理由がある記録は、つじつまが合わないので信用しない。
+    oof_csv には、読み込み済みの oof.csv の中身を渡せる（呼び出し側が使う中身と、ここで確かめる中身を同じにするため）。
     """
     from competition import metric
 
     cv = record.get("cv") or {}
     if _number(cv.get("score")) is None:
         return f"{RESULTS_FILE} に有限の CV が無い"
-    time_column = C.load_competition().get("validation", {}).get("time_column")
-    if time_column and cv.get("train_on") != "past":
-        return (
-            f"時刻の列 {time_column} で検証を切るコンペなのに、未来の行でも学習している"
-            f"（train_on={cv.get('train_on')!r}。train_on='past' で学習し直すと比べられる）"
-        )
+    against = dict.fromkeys([*(record.get("not_comparable_reasons") or []), *record_state_reasons(record)])
+    if record.get("comparable") and against:
+        return f"比較可能（comparable: true）と記録されているのに、比べられない理由がある（{'、'.join(against)}）"
+    if problem := _split_problem(record):
+        return problem
     oof_hash = (record.get("oof") or {}).get("sha256")
     if not (cv.get("target_dtype") and oof_hash):
         return (
@@ -289,8 +313,10 @@ def cv_problem(record: dict, run_dir: Path) -> str:
             "（この記録を始める前の版で学習した実行。学習し直すと比べられる）"
         )
     try:
-        oof = load_oof(run_dir)
-        y = oof_targets(run_dir, cv["target_dtype"])
+        # 1回だけ読み、採点もハッシュの照合も同じ中身で行う（途中で学習し直されても、別の実行の値が混ざらない）
+        content = (Path(run_dir) / OOF_FILE).read_bytes() if oof_csv is None else oof_csv
+        oof = load_oof(content)
+        y = oof_targets(content, cv["target_dtype"])
         if mismatch := _oof_mismatch(record, oof, y):
             return mismatch
         fold = oof[FOLD_COL].to_numpy()
@@ -301,7 +327,7 @@ def cv_problem(record: dict, run_dir: Path) -> str:
         pred = pred[:, 0] if pred.shape[1] == 1 else pred
         by_fold = {str(k): float(metric.score(y[fold == k], pred[fold == k])) for k in sorted(cv["used_folds"])}
         problem = _score_mismatch(cv, float(metric.score(y[scored], pred[scored])), by_fold)
-        rewritten = file_sha256(Path(run_dir) / OOF_FILE) != oof_hash
+        rewritten = hashlib.sha256(content).hexdigest() != oof_hash
     except Exception as exc:
         # 指標はコンペごとの実装なので、送出される例外の種類は決まっていない。1件の失敗で集計を止めず、理由を残す
         return f"oof.csv から CV を計算し直せない（{type(exc).__name__}: {exc}）"
@@ -569,12 +595,14 @@ def main(mark: str | None, status: str | None, note: str | None, lb: float | Non
     notes: list[str] = []
     try:
         slug = C.load_competition(root)["slug"]
-    except C.CompetitionError as exc:  # 検証の切り方を読み違えたまま「比較可能」と書かない
+        scanned = scan_results(root / "output" / "experiments")
+    except (C.CompetitionError, evaluator.EvaluatorError) as exc:
+        # 検証の切り方や評価器の対象を読み違えたまま「比較可能」と書かない
         raise click.ClickException(str(exc)) from exc
     submissions = read_ledger(root / LEDGER_FILE)
     rows = merge(
         read_tsv(tsv),
-        scan_results(root / "output" / "experiments"),
+        scanned,
         latest_lb(submissions, slug),
         notes,
         foreign=foreign_lb(submissions, slug),

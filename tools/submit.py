@@ -47,6 +47,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import NoReturn
@@ -56,7 +57,7 @@ import click
 from tools import _kaggle as K
 from utils import competition as C
 from utils import submission as S
-from utils.artifacts import RESULTS_FILE, file_sha256, load_results
+from utils.artifacts import RESULTS_FILE, file_sha256, load_results, record_state_reasons
 
 LEDGER_FILE = "docs/submissions.csv"
 LEDGER_COLUMNS = [
@@ -75,7 +76,8 @@ LEDGER_COLUMNS = [
     "note",
 ]
 KEPT_COLUMNS = ("submitted_at", "status", "public_lb", "private_lb")  # 先に補われた行にあれば、上書きしない
-CLOCK_SKEW = timedelta(minutes=1)  # 手元と Kaggle の時計のずれとして許す幅
+IDENTITY = ("submitted_at", "competition", "message")
+CLOCK_SKEW = timedelta(minutes=1)  # 手元より Kaggle の時計が進んでいるときに許す幅
 PARTIAL_REASONS = {"debug 実行", "一部の fold だけ"}  # --allow-partial で外せる理由（utils/artifacts.py が書く文言）
 REQUIRED_COLUMNS = ("submitted_at", "competition", "ref")  # 無いと、今日の提出数も同じ提出かどうかも分からない
 
@@ -208,6 +210,11 @@ def append_ledger(path: Path, row: dict) -> None:
         write_ledger(path, rows)
 
 
+def identity(row: dict) -> tuple[str, ...]:
+    """台帳の行を見分ける値。番号・状態・スコアは、あとから tools.check_submission が書き込むので使わない。"""
+    return tuple(row[key] for key in IDENTITY)
+
+
 def _put(rows: list[dict], known: dict | None, row: dict) -> None:
     """row を台帳の行に足す。同じ提出の行（known）があれば、その行に書き足す。"""
     if known is None:
@@ -218,19 +225,22 @@ def _put(rows: list[dict], known: dict | None, row: dict) -> None:
     known["note"] = "; ".join(text for text in notes if text)
 
 
-def append_unnumbered(path: Path, row: dict, *, started: datetime, seen: set[str]) -> str:
+def append_unnumbered(path: Path, row: dict, *, started: datetime, before: list[dict]) -> str:
     """番号（ref）を読めなかった提出の行を足し、番号が分かればそれを返す（分からなければ空文字）。
 
     送っている間に tools.check_submission が同じ提出を補っていれば、その行に書き足す。同じ提出とみなすのは、
-    送り始める前の台帳に無く（seen）、コンペとメッセージが同じで、受付時刻が送り始めてから今までの行が、
+    送り始める前の台帳（before）に無く、コンペとメッセージが同じで、受付時刻が送り始めてから今までの行が、
     1つだけのとき。決められなければ別の行にする（まとめ間違えると、使った提出枠を少なく数えるため）。
+    前からある行は、番号が後から付いても見分けられるよう、ツールが書き換えない列（IDENTITY）で比べる。
     """
-    since, until = started - CLOCK_SKEW, datetime.now(UTC) + CLOCK_SKEW
+    since, until = started.replace(microsecond=0), datetime.now(UTC) + CLOCK_SKEW  # 補った行の時刻は秒まで
+    earlier = Counter(identity(r) for r in before)
 
     def is_same(other: dict) -> bool:
         stamp = ledger_time(other["submitted_at"])
         return (
-            other["ref"] not in ("", *seen)
+            other["ref"] != ""
+            and identity(other) not in earlier
             and all(other[key] == row[key] for key in ("competition", "message"))
             and stamp is not None
             and since <= stamp <= until
@@ -238,7 +248,9 @@ def append_unnumbered(path: Path, row: dict, *, started: datetime, seen: set[str
 
     with ledger_lock(path):
         rows = read_ledger(path)
-        same = [r for r in rows if is_same(r)]
+        # 前からあった行が見当たらなければ（人が日時を直した、など）、残りのどれが新しい行かを決められない
+        lost = earlier - Counter(identity(r) for r in rows)
+        same = [] if lost else [r for r in rows if is_same(r)]
         known = same[0] if len(same) == 1 else None
         _put(rows, known, row)
         write_ledger(path, rows)
@@ -499,7 +511,11 @@ def preflight(
                 )
             info["cv"] = results.get("cv", {}).get("score", "")
         if not results.get("comparable", False):
-            recorded = results.get("not_comparable_reasons") or []
+            # 書かれた理由だけでなく、記録の状態（debug・回した fold・評価器・行数）から分かる理由も数える。
+            # 理由の欄に「debug 実行」だけを書いた記録が、評価器の変更まで --allow-partial で外せないようにする
+            recorded = list(
+                dict.fromkeys([*(results.get("not_comparable_reasons") or []), *record_state_reasons(results)])
+            )
             reasons = "、".join(recorded) or "記録なし"
             partial = bool(recorded) and PARTIAL_REASONS.issuperset(recorded)
             if partial and allow_partial:
@@ -682,7 +698,7 @@ def send_and_record(command: list[str], row: dict, ledger: Path) -> str:
     recorded: dict = {}  # 台帳に書けたら {"ref": 番号}、書けなかったら {"error": 例外}
     started = datetime.now(UTC)
     with ledger_lock(ledger):
-        seen = {r["ref"] for r in read_ledger(ledger)}
+        before = read_ledger(ledger)
 
     def record(ref: str) -> None:
         entry = row | {"submitted_at": datetime.now(UTC).isoformat(timespec="seconds"), "ref": ref}
@@ -690,7 +706,7 @@ def send_and_record(command: list[str], row: dict, ledger: Path) -> str:
             if ref:
                 append_ledger(ledger, entry)
             else:
-                ref = append_unnumbered(ledger, entry, started=started, seen=seen)
+                ref = append_unnumbered(ledger, entry, started=started, before=before)
             recorded["ref"] = ref
         except (OSError, LedgerError) as exc:
             recorded["error"] = exc
@@ -812,9 +828,6 @@ def main(
             use_last_slot=use_last_slot,
             remaining=remaining,
         )
-        full_message = compose_message(message, info)
-        command = build_command(slug, file, full_message, kernel=kernel, kernel_version=kernel_version)
-
         click.echo(f"コンペ      : {slug or '(未設定)'}")
         click.echo(f"ファイル    : {file}")
         click.echo(
@@ -840,6 +853,8 @@ def main(
             click.echo("事前検査で不合格のため提出しません", err=True)
             sys.exit(2)
 
+        full_message = compose_message(message, info)  # 不合格の記録では、CV が数値とは限らない
+        command = build_command(slug, file, full_message, kernel=kernel, kernel_version=kernel_version)
         click.echo("コマンド    : kaggle " + " ".join(repr(a) if " " in a else a for a in command))
         if not execute:
             click.echo("dry-run: 何も送っていません。内容を人間が確認してから --execute を付けて実行してください")

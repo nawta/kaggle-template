@@ -125,11 +125,24 @@ def collect_code_files(root: Path, exps: list[str]) -> list[Path]:
     """Dataset に入れるファイル（ルートからの相対パス）を集める。
 
     評価器の凍結対象が、最終的に送る一覧から欠けるときは止める。[evaluator] files で足されたものは
-    「凍結の対象」であって「送ってよいもの」とは限らないので、黙って足しも外しもしない。
+    「凍結の対象」であって「送ってよいもの」とは限らないので、黙って足しも外しもしない。凍結していれば、
+    凍結の記録にあるファイルが手元から消えていても（まだ作り直していない fold 表も）止める。
     """
     files = [p for p in _candidates(root, exps) if secret_reason(root, p) is None]
     shipped = {p.as_posix() for p in files}
-    missing = [rel for rel in E.evaluator_files(root) if (root / rel).is_file() and rel not in shipped]
+    try:
+        frozen = (E.read_lock(root) or {}).get("files", {})
+        covered = dict.fromkeys([*E.evaluator_files(root), *frozen])
+    except E.EvaluatorError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if gone := [rel for rel in frozen if not (root / rel).is_file()]:
+        raise click.ClickException(
+            f"凍結の記録（{E.LOCK_FILE}）にあるファイルが手元にありません: {', '.join(gone)}。"
+            "このまま送ると、Kaggle 側の評価器のハッシュか fold 表が、凍結したものと変わります。"
+            "コードは Git から戻し、fold 表は凍結した環境の output/folds/ からコピーしてください"
+            "（要らなくなったファイルなら、人が確かめてから再凍結して記録から外す）"
+        )
+    missing = [rel for rel in covered if (root / rel).is_file() and rel not in shipped]
     if missing:
         raise click.ClickException(
             f"評価器の凍結対象のうち、Kaggle へ送る束に入らないファイルがあります: {', '.join(missing)}。"

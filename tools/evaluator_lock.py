@@ -10,7 +10,7 @@
   python -m tools.evaluator_lock refreeze --reason "指標のバグ修正"
   python -m tools.evaluator_lock verify [--strict] [--base <コミット>]
 
-終了コード: 0 正常 / 1 エラー（--strict で未凍結、--base のコミットを読めない場合を含む） /
+終了コード: 0 正常 / 1 エラー（--strict で未凍結、--base のコミットや凍結の記録・対象の一覧を読めない場合を含む） /
             5 凍結後に書き換えあり（--base のコミットにあった記録の削除と、再凍結を通さない書き換えを含む）
 """
 
@@ -27,7 +27,18 @@ from utils import evaluator as E
 NO_BASE = re.compile(r"(0{40}|0{64})?")
 
 
-@click.group()
+class _Group(click.Group):
+    """どのコマンドでも、評価器を確かめられない理由（EvaluatorError）を表示して終わる。"""
+
+    def invoke(self, ctx: click.Context) -> object:
+        try:
+            return super().invoke(ctx)
+        except E.EvaluatorError as exc:
+            click.echo(f"エラー: {exc}", err=True)
+            sys.exit(E.EXIT_ERROR)
+
+
+@click.group(cls=_Group)
 def cli() -> None:
     """指標・CV ループ・fold・結果の記録を「評価器」として固定する。"""
 
@@ -63,11 +74,7 @@ def status() -> None:
 @click.option("--reason", default=None, help="凍結の理由（履歴に残る）")
 def freeze(reason: str | None) -> None:
     """初回の凍結。"""
-    try:
-        lock = E.freeze(reason=reason)
-    except E.EvaluatorError as exc:
-        click.echo(f"エラー: {exc}", err=True)
-        sys.exit(E.EXIT_ERROR)
+    lock = E.freeze(reason=reason)
     click.echo(f"凍結しました（世代 {lock['generation']}、{len(lock['files'])} ファイル）")
 
 
@@ -75,11 +82,7 @@ def freeze(reason: str | None) -> None:
 @click.option("--reason", required=True, help="再凍結の理由（必須。履歴に残る）")
 def refreeze(reason: str) -> None:
     """評価器を直したあとの再凍結。世代が上がり、以前の結果とは比較できなくなる。"""
-    try:
-        lock = E.freeze(reason=reason, refreeze=True)
-    except E.EvaluatorError as exc:
-        click.echo(f"エラー: {exc}", err=True)
-        sys.exit(E.EXIT_ERROR)
+    lock = E.freeze(reason=reason, refreeze=True)
     click.echo(f"再凍結しました（世代 {lock['generation']}）。これより前の世代の CV とは比較しないでください")
 
 
@@ -90,15 +93,9 @@ def verify(strict: bool, base: str | None) -> None:
     """凍結後に書き換えられていないか確かめる。"""
     if base is not None and NO_BASE.fullmatch(base):
         click.echo("比べるコミットがないので、凍結の記録の削除と書き換えは調べません")
-    elif base is not None:
-        try:
-            tampering = E.lock_tampering(base)
-        except E.EvaluatorError as exc:
-            click.echo(f"エラー: {exc}", err=True)
-            sys.exit(E.EXIT_ERROR)
-        if tampering:
-            click.echo(f"エラー: {tampering}", err=True)
-            sys.exit(E.EXIT_CHANGED)
+    elif base is not None and (tampering := E.lock_tampering(base)):
+        click.echo(f"エラー: {tampering}", err=True)
+        sys.exit(E.EXIT_CHANGED)
     state = E.verify()
     _print_state(state)
     if state["status"] == "changed":

@@ -99,7 +99,7 @@ def test_partial_and_debug_runs_are_not_comparable(tmp_path, override):
 def test_two_samples_share_folds_and_can_be_ensembled_and_collected(tmp_path, monkeypatch):
     _, linear = run("exp000_sample", tmp_path)
     _, boosted = run("expA00_sample", tmp_path)
-    base, preds = hill_climb.load_runs([linear, boosted])
+    base, preds, _ = hill_climb.load_runs([linear, boosted])
     y = base[["target"]].to_numpy()
     weights, blended, _ = hill_climb.hill_climb(y, preds, metric.score, metric.GREATER_IS_BETTER)
     singles = [metric.score(y[:, 0], p[:, 0]) for p in preds.values()]

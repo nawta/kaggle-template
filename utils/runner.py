@@ -85,14 +85,17 @@ def run_name(choice: str, overrides=(), *, debug: bool | None = None) -> str:
     return f"{name}_debug" if is_debug else name
 
 
-def _check_split_against_facts(data: ExperimentData, fold_path, fold_strategy: str, train_on: str) -> None:
+def _check_split_against_facts(data: ExperimentData, fold_path, fold_strategy: str, train_on: str) -> dict[str, str]:
     """実験の分割が、コンペの事実（competition.toml の [validation]）と合っているかを確かめる。
 
     分割方法は実験ごとの設定で決まるので、group や時系列の構造があるデータを kfold で回しても
     ほかの検査には掛からず、良すぎる CV が「比較可能」として残る。空の項目は確かめない。
+    戻り値は、照合した条件（空の項目は空文字）。results.json に残し、あとで条件を書いたり変えたりしたときに、
+    その条件では確かめていない実行を見分ける（tools/collect_results.py の cv_problem）。
     """
     facts = competition_config.load_competition().get("validation", {})
-    required, group_column, time_column = (facts.get(k) or "" for k in ("strategy", "group_column", "time_column"))
+    checked = {key: facts.get(key) or "" for key in ("strategy", "group_column", "time_column")}
+    required, group_column, time_column = checked.values()
     table = Path(fold_path)
     made_with = load_folds_meta(table).get("strategy", "記録なし") if table.exists() else fold_strategy
     if required and (fold_strategy != required or made_with != required):
@@ -117,6 +120,7 @@ def _check_split_against_facts(data: ExperimentData, fold_path, fold_strategy: s
             f"時刻の列 {time_column}（competition/competition.toml の [validation]）を "
             "ExperimentData(times=...) に渡してください。渡さないと、fold 番号が時刻の順かを確かめられません"
         )
+    return checked
 
 
 def run_experiment(
@@ -168,7 +172,7 @@ def run_experiment(
             "比べる相手のいない別の分割の CV が「凍結中」の結果として残ります。凍結した fold 表を使うか、"
             "分割を増やすと人が決めたのなら、tools/make_folds.py で表を作ってから make refreeze REASON=... で凍結に加えてください"
         )
-    _check_split_against_facts(data, fold_path, fold_strategy, train_on)
+    validation = _check_split_against_facts(data, fold_path, fold_strategy, train_on)
     assignment = load_or_make_folds(
         fold_path,
         data.train_ids,
@@ -243,6 +247,7 @@ def run_experiment(
         debug=debug,
         git=git_state,
         evaluator_state=evaluator_state,
+        validation=validation,
         extra={"submission_error": repr(submission_error)} if submission_error else None,
     )
     if submission_error is not None:

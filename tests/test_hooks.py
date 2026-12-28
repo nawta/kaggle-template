@@ -14,6 +14,7 @@ import pytest
 
 from tools import collect_results
 from tools import submit as submit_tool
+from utils import competition
 from utils import evaluator as E
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -136,6 +137,7 @@ ENFORCERS = [
     "tools/_kaggle.py",
     "tools/evaluator_lock.py",
     "utils/evaluator.py",
+    "utils/competition.py",
     "Makefile",
 ]
 
@@ -426,8 +428,11 @@ def test_shell_writes_to_frozen_evaluator_files_ask(project):
         "find output -type f -delete",
         "python -c \"from pathlib import Path; Path('utils/cv.py').write_text('x')\"",
     ]
-    for command in writes:  # 凍結前は対象外
-        assert run_hook("guard_bash.py", {"tool_input": {"command": command}}, project)[1] is None, command
+    # 凍結前は対象外。ただし utils/ や *.py をまとめて消すと、凍結前から守る utils/competition.py も消える
+    both = ("rm -rf utils", "rm utils/*.py")
+    for command in writes:
+        out = run_hook("guard_bash.py", {"tool_input": {"command": command}}, project)[1]
+        assert (out is not None) == (command in both), command
     E.freeze(project)
     for command in writes:
         out = run_hook("guard_bash.py", {"tool_input": {"command": command}}, project)[1]
@@ -646,6 +651,7 @@ def test_session_card_and_verify_agree_on_evaluator_files_added_or_dropped_after
         "competition/.ipynb_checkpoints/metric-checkpoint.py",  # Jupyter の控え。import されない
         "experiments/late.py",
         "output/folds/late.csv",  # 増えた fold 表は、使おうとした実験の側で止まる
+        "output/late.py",
     ):
         path = project / rel
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -657,6 +663,10 @@ def test_session_card_and_verify_agree_on_evaluator_files_added_or_dropped_after
     spec = project / E.SPEC_FILE
     spec.write_text('[evaluator]\nfiles = ["./postprocess.py", "competition/metric.py", "output/folds/late.csv"]\n')
     agree(["postprocess.py"])
+    # 例外は fold 表だけ。output/ のほかの場所にあるファイルを足したら、評価器の変更として扱う
+    (project / "output/helper.py").write_text("x\n")
+    spec.write_text('[evaluator]\nfiles = ["output/helper.py"]\n')
+    agree(["output/helper.py"])
     # 凍結のあとで、評価器の既定の一覧に加わったファイル
     spec.unlink()
     for rel in E.DEFAULT_FILES:
@@ -689,6 +699,8 @@ def test_session_card_and_verify_agree_when_the_evaluator_list_cannot_be_read(pr
         "[evaluator]\nfiles = 42\n",
         "[evaluator]\nfiles = false\n",
         '[evaluator]\nfiles = "competition/metric.py"\n',
+        '[evaluator]\nfile = ["a.py"]\n',  # files の綴り違い。足したつもりのファイルが凍結に入っていない
+        "[evaluator]\nfiles = []\nextra = 1\n",
         'evaluator = "bad"\n',
     ):
         spec.write_text(text)
@@ -806,6 +818,28 @@ def test_session_card_keeps_the_other_sections_when_one_file_cannot_be_read(proj
     assert "守ること:" in text and "評価器（指標・CV ループ" in text
     monkeypatch.setattr(module, "jobs", lambda root: 1 / 0)
     assert "ジョブ（logs/runs/）: 読めません" in module.build(project)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b'slug = "demo"\n[schedule\n',
+        b'\xef\xbb\xbfslug = "demo"\n',  # BOM 付き。提出や学習のツールも TOML として読めずに止まる
+        'slug = "demo"\ntitle = "日本語"\n'.encode("cp932"),
+    ],
+    ids=["syntax-error", "bom", "another-encoding"],
+)
+def test_session_card_says_when_the_competition_settings_cannot_be_read(project, content):
+    # 再発防止: 構文エラーがあると、まだ何も書いていないときと同じ「未設定」と出て、締切と今日の提出数も黙って消えた
+    path = project / competition.CONFIG_FILE
+    path.write_bytes(content)
+    with pytest.raises(competition.CompetitionError):
+        competition.load_competition(project)
+    text = load("session_context").build(project)
+    assert "コンペ（competition/competition.toml）: 読めません" in text and "未設定" not in text
+    assert "評価器: 未凍結" in text and "守ること:" in text
+    path.unlink()  # ファイルがまだ無いのは、読めないのとは違う
+    assert "コンペ: 未設定" in load("session_context").build(project)
 
 
 @pytest.fixture
@@ -926,6 +960,45 @@ def test_session_card_names_what_is_missing_in_the_wiring(guarded, script, chang
     assert other not in line  # 壊れていないほうは挙げない
     if script == "protect_paths.py" and "matcher" in changes:
         assert f"（{named}）" in line  # 登録の無いツールだけを挙げる
+
+
+# 入力の決まった項目だけを見て、確認を返すフック
+ASKS_WHEN = """import json, sys
+if {wanted!r} in json.load(sys.stdin)["tool_input"].get({key!r}, ""):
+    print(json.dumps({{"hookSpecificOutput": {{"hookEventName": "PreToolUse", "permissionDecision": "ask"}}}}))
+"""
+
+
+@pytest.mark.parametrize(
+    ("script", "key", "wanted", "silent"),
+    [
+        ("guard_bash.py", "command", "competitions submit", "mcp__codex__codex、mcp__codex__codex-reply"),
+        ("guard_bash.py", "prompt", "competitions submit", "Bash"),
+        ("protect_paths.py", "file_path", ".claude/settings.json", "NotebookEdit"),
+        ("protect_paths.py", "notebook_path", ".claude/settings.json", "Edit、Write、MultiEdit"),
+    ],
+)
+def test_session_card_checks_each_tool_with_the_input_that_tool_sends(guarded, script, key, wanted, silent):
+    # 再発防止: どのツールの点検にも Bash の入力を渡し、結果をコマンドごとに使い回していたので、
+    # Codex の MCP ツールの入力では確認しないフックも「有効」と表示した
+    (guarded / ".claude/hooks" / script).write_text(ASKS_WHEN.format(key=key, wanted=wanted))
+    line = guard_line(guarded)
+    assert "⚠ ガードが効いていません" in line and f"{script}（{silent}）: 確認を求めない" in line
+
+
+def test_the_guard_check_ends_before_the_session_hook_times_out_even_if_every_guard_hangs(guarded, monkeypatch):
+    # 時間切れになると、状態の表示が丸ごと出ない。ツールの数だけ順番に待つと、登録した timeout を超える
+    module = load("session_context")
+    settings = json.loads((guarded / ".claude/settings.json").read_text())
+    limit = settings["hooks"]["SessionStart"][0]["hooks"][0]["timeout"]
+    for script in ("guard_bash.py", "protect_paths.py"):
+        (guarded / ".claude/hooks" / script).write_text("import time\ntime.sleep(60)\n")
+    scale = 5  # 実際より短い時間で確かめる
+    monkeypatch.setattr(module, "GUARD_TIMEOUT", module.GUARD_TIMEOUT / scale)
+    started = time.monotonic()
+    line = guard_line(guarded, module)
+    assert time.monotonic() - started < limit / scale
+    assert "guard_bash.py（Bash、" in line and "protect_paths.py（Edit、" in line and "返事が無い" in line
 
 
 @pytest.mark.parametrize("wrapped", [False, True])

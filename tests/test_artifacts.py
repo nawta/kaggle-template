@@ -1,5 +1,6 @@
 import hashlib
 import json
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
@@ -144,7 +145,9 @@ def test_results_json_explains_why_a_run_is_not_comparable(tmp_path):
 
     ok = save(n_fold_table=12, target_fp="t", fold_fingerprint="f")
     assert ok["comparable"] is True and ok["not_comparable_reasons"] == []
-    assert ok["folds"] == {"fingerprint": "f", "n_table": 12} and ok["target"] == {"fingerprint": "t"}
+    assert ok["folds"] == {"fingerprint": "f", "n_table": 12, "validation": None} and ok["target"] == {
+        "fingerprint": "t"
+    }
     assert len(ok["evaluator"]["digest"]) == 12
 
     changed = save(evaluator_state={"status": "changed", "generation": 1, "changed": ["utils/cv.py"], "missing": []})
@@ -211,7 +214,7 @@ def test_results_describe_the_saved_oof_when_the_caller_gives_no_fingerprints(tm
     ids = np.array([f"{i:03d}" for i in range(12)])
     A.save_oof(tmp_path, ids, y, cv.oof, folds)
     rec = json.loads(A.save_results(tmp_path, exp_name="x/000", cv=cv, root=tmp_path).read_text())
-    assert rec["schema_version"] == 4 and rec["cv"]["target_dtype"] == "float64"
+    assert rec["schema_version"] == 5 and rec["cv"]["target_dtype"] == "float64"
     assert rec["folds"]["fingerprint"] == fold_fingerprint(pd.DataFrame({"id": ids, "fold": folds}))
     assert rec["target"]["fingerprint"] == A.target_fingerprint(ids, y)
 
@@ -273,6 +276,9 @@ def test_results_record_the_hash_of_the_saved_oof(tmp_path):
         '{"submission": {"sha256": 5}}',
         '{"oof": {"sha256": {"a": 1}}}',
         '{"cv": {"target_dtype": 5}}',
+        '{"folds": {"validation": "group"}}',
+        '{"debug": "false"}',
+        '{"test_pred": {"sha256": 5}}',
     ],
 )
 def test_records_with_a_broken_inside_are_refused_when_read(tmp_path, content):
@@ -281,10 +287,55 @@ def test_records_with_a_broken_inside_are_refused_when_read(tmp_path, content):
         A.load_results(tmp_path)
 
 
-def test_a_run_without_a_submission_file_records_no_hash_and_still_reads(tmp_path):
-    # 提出ファイルを作らない実行は、ハッシュの欄が null になる。壊れた記録として扱わない
-    (tmp_path / "results.json").write_text('{"submission": {"sha256": null}, "oof": {"sha256": null}}')
-    assert A.load_results(tmp_path)["submission"] == {"sha256": None}
+def test_a_run_that_wrote_only_its_record_still_reads(tmp_path):
+    # 再発防止: 正解の型が未設定の実行（oof.csv を残さない自作ループ）の null を、壊れた記録として扱っていた
+    cv = replace(make_cv()[-1], target_dtype="")
+    A.save_results(tmp_path, exp_name="x/000", cv=cv, root=tmp_path)
+    rec = A.load_results(tmp_path)
+    assert rec["cv"]["target_dtype"] is None and rec["folds"]["validation"] is None
+    assert rec["oof"] == rec["test_pred"] == rec["submission"] == {"sha256": None}
+
+
+def test_results_record_the_hash_of_the_test_predictions(tmp_path):
+    # アンサンブルが、混ぜるテスト予測が CV と同じ実行のものかを確かめるのに使う
+    _, _, cv = make_cv()
+    path = A.save_test_pred(tmp_path, np.arange(5), cv.test_pred)
+    A.save_results(tmp_path, exp_name="x/000", cv=cv, root=tmp_path)
+    assert A.load_results(tmp_path)["test_pred"] == {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+@pytest.mark.parametrize(
+    ("use_folds", "settings", "reason"),
+    [
+        (None, {"debug": True}, "debug 実行"),
+        ([0], {}, "一部の fold だけ"),
+        (None, {"evaluator_state": {"status": "changed", "digest": "d"}}, "評価器が凍結後に変更されている"),
+        (None, {"n_fold_table": 20}, "学習データの一部の行だけ"),
+        (None, {"n_fold_table": 12}, None),
+    ],
+)
+def test_the_state_of_a_record_says_why_it_cannot_be_compared(tmp_path, use_folds, settings, reason):
+    # comparable と理由の一覧を書き換えても、実行の状態（debug など）からは同じ理由が分かる
+    cv = make_cv(use_folds)[-1]
+    A.save_results(tmp_path, exp_name="x/000", cv=cv, root=tmp_path, **settings)
+    rec = A.load_results(tmp_path)
+    expected = [] if reason is None else [reason]
+    assert rec["not_comparable_reasons"] == expected
+    assert A.record_state_reasons(rec | {"comparable": True, "not_comparable_reasons": []}) == expected
+
+
+def test_the_state_of_any_readable_record_can_be_asked(tmp_path, damaged_copies):
+    # 提出の事前検査が、壊れた記録でも例外で落ちずに理由を出せるように
+    A.save_results(tmp_path, exp_name="x/000", cv=make_cv()[-1], root=tmp_path)
+    good = json.loads((tmp_path / "results.json").read_text())
+    for _, _, damaged in damaged_copies(good):
+        (tmp_path / "results.json").write_text(json.dumps(damaged))
+        try:
+            record = A.load_results(tmp_path)
+        except A.ArtifactError:
+            continue
+        assert all(isinstance(reason, str) for reason in A.record_state_reasons(record))
+    assert A.record_state_reasons({}) == []
 
 
 @pytest.mark.parametrize("dtype", ["x", "float128x", "int", "<U0x"])

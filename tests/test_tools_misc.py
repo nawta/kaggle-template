@@ -218,8 +218,36 @@ def test_make_folds_cli_stops_on_a_misspelled_setting(fold_project):
     stopped = CliRunner().invoke(make_folds.main, args)
     assert stopped.exit_code == 2 and "group_col" in stopped.output and "group_column" in stopped.output
     assert not (fold_project / "output/folds").exists()
-    write_settings(fold_project, '[validation]\ngroup_column = "g"\n')
+    write_settings(fold_project, '[validation]\nstrategy = "kfold"\n')
     assert CliRunner().invoke(make_folds.main, args).exit_code == 0
+
+
+@pytest.mark.parametrize(
+    ("facts", "choice", "named"),
+    [
+        ('strategy = "group"', ["kfold"], ["strategy", "group", "kfold"]),
+        ('group_column = "g"', ["kfold"], ["group_column", "--group-col g"]),
+        ('group_column = "g"', ["group", "--group-col", "y"], ["group_column", "--group-col g"]),
+        ('time_column = "date"', ["kfold"], ["time_column", "date", "save_folds"]),
+        ('strategy = "time"\ntime_column = "date"', ["kfold"], ["time_column", "date", "save_folds"]),
+    ],
+)
+def test_make_folds_cli_refuses_a_split_the_competition_forbids(fold_project, facts, choice, named):
+    # 再発防止: [validation] に反する分割でも表ができ、凍結したあとの学習で初めて止まった
+    write_settings(fold_project, f"[validation]\n{facts}\n")
+    args = ["--train", str(fold_project / "train.csv"), "--id-col", "id", "--n-splits", "2"]
+    for force in ([], ["--force"]):
+        refused = CliRunner().invoke(make_folds.main, [*args, "--strategy", *choice, *force])
+        assert refused.exit_code == 2 and isinstance(refused.exception, SystemExit), refused.output
+        assert all(text in refused.output for text in named), refused.output
+    assert not (fold_project / "output/folds").exists()
+
+
+def test_make_folds_cli_makes_the_split_the_competition_asks_for(fold_project):
+    write_settings(fold_project, '[validation]\nstrategy = "group"\ngroup_column = "g"\n')
+    args = ["--train", str(fold_project / "train.csv"), "--id-col", "id", "--strategy", "group", "--group-col", "g"]
+    made = CliRunner().invoke(make_folds.main, args)
+    assert made.exit_code == 0, made.output
 
 
 # ---- evaluator_lock CLI -------------------------------------------------------
@@ -239,6 +267,38 @@ def test_evaluator_cli_exit_codes(fold_project):
     assert run(evaluator_lock.cli, ["refreeze", "--reason", "指標のバグ修正"]).exit_code == 0
     status = run(evaluator_lock.cli, ["status"])
     assert "世代 2" in status.output and "指標のバグ修正" in status.output
+
+
+@pytest.mark.parametrize(
+    ("rel", "text"),
+    [
+        (E.SPEC_FILE, '[evaluator]\nfile = ["a.py"]\n'),
+        (E.SPEC_FILE, "[evaluator]\nfiles = 42\n"),
+        (E.SPEC_FILE, "[evaluator\n"),
+        (E.LOCK_FILE, "{"),
+    ],
+    ids=["misspelled-key", "wrong-type", "not-toml", "broken-lock"],
+)
+def test_evaluator_files_that_cannot_be_read_end_the_tools_with_the_reason(
+    fold_project, code_project, rel, text, monkeypatch
+):
+    # 再発防止: [evaluator] の書き間違いが、理由の表示ではなくトレースバックになった
+    monkeypatch.setattr(push_kaggle.C, "project_root", lambda: code_project)
+    monkeypatch.setattr(K, "kaggle_username", lambda default=None: "nawta")
+    monkeypatch.setattr(K, "run_kaggle", lambda *a, **k: pytest.fail("送信してはいけない"))
+    assert fold_project == code_project
+    (code_project / E.LOCK_FILE).unlink()
+    (code_project / rel).write_text(text)
+    for tool, args in (
+        (evaluator_lock.cli, ["status"]),
+        (evaluator_lock.cli, ["freeze"]),
+        (evaluator_lock.cli, ["refreeze", "--reason", "x"]),
+        (push_kaggle.cli, ["code", "--exp", "exp001_x"]),
+        (push_kaggle.cli, ["code", "--exp", "exp001_x", "--execute"]),
+    ):
+        done = CliRunner().invoke(tool, args)
+        assert done.exit_code == 1 and isinstance(done.exception, SystemExit), (args, done.exception)
+        assert rel in done.output, (args, done.output)
 
 
 # ---- push_kaggle --------------------------------------------------------------
@@ -311,6 +371,55 @@ def test_code_bundle_stops_when_an_evaluator_file_is_withheld_as_a_secret(code_p
     with pytest.raises(click.ClickException) as excinfo:
         push_kaggle.collect_code_files(code_project, ["exp001_x"])
     assert "experiments/exp001_x/settings.py" in excinfo.value.message
+
+
+FROZEN_IN_BUNDLE = (
+    "utils/cv.py",
+    "competition/metric.py",
+    "experiments/exp001_x/pipeline.py",
+    "output/folds/default.csv",
+)
+
+
+@pytest.fixture
+def frozen_code_project(code_project):
+    """評価器を凍結した code_project（凍結の記録のファイルは、どれも Kaggle へ送る束に入る）。"""
+    for rel in E.DEFAULT_FILES:
+        (code_project / rel).parent.mkdir(parents=True, exist_ok=True)
+        (code_project / rel).write_text("")
+    (code_project / E.SPEC_FILE).write_text('[evaluator]\nfiles = ["experiments/exp001_x/pipeline.py"]\n')
+    (code_project / E.LOCK_FILE).unlink()
+    assert set(FROZEN_IN_BUNDLE) <= set(E.freeze(code_project)["files"])
+    return code_project
+
+
+def test_code_bundle_carries_everything_the_freeze_recorded(frozen_code_project):
+    shipped = {p.as_posix() for p in push_kaggle.collect_code_files(frozen_code_project, ["exp001_x"])}
+    assert set(E.read_lock(frozen_code_project)["files"]) <= shipped
+
+
+@pytest.mark.parametrize("rel", FROZEN_IN_BUNDLE)
+def test_nothing_is_pushed_while_a_frozen_file_is_gone(frozen_code_project, monkeypatch, rel):
+    # 再発防止: 手元にあるファイルだけを確かめていたので、消えた評価器や、まだ作り直していない fold 表は、欠けたまま
+    # 送れた。推論側は fold 表が無いと作り直すので、学習と違う分割になりうる
+    (frozen_code_project / rel).unlink()
+    monkeypatch.setattr(push_kaggle.C, "project_root", lambda: frozen_code_project)
+    monkeypatch.setattr(K, "kaggle_username", lambda default=None: "nawta")
+    monkeypatch.setattr(K, "run_kaggle", lambda *a, **k: pytest.fail("送信してはいけない"))
+    for extra in ([], ["--execute"]):
+        done = CliRunner().invoke(push_kaggle.cli, ["code", "--exp", "exp001_x", *extra])
+        assert done.exit_code == 1 and isinstance(done.exception, SystemExit), done.output
+        assert rel in done.output and E.LOCK_FILE in done.output
+        assert not any(other in done.output for other in FROZEN_IN_BUNDLE if other != rel)
+
+
+def test_code_bundle_stops_when_a_frozen_file_is_no_longer_listed(frozen_code_project):
+    # 凍結のあとで一覧から外したファイル。本体は手元に残っているが、選んだ実験の外にあるので束に入らない
+    (frozen_code_project / E.SPEC_FILE).unlink()
+    assert push_kaggle.collect_code_files(frozen_code_project, ["exp001_x"])
+    with pytest.raises(click.ClickException) as excinfo:
+        push_kaggle.collect_code_files(frozen_code_project, ["exp002_y"])
+    assert "experiments/exp001_x/pipeline.py" in excinfo.value.message
 
 
 def test_code_files_cover_shared_code_and_the_chosen_experiment_only():

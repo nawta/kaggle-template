@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
@@ -9,7 +10,8 @@ from tools import collect_results as T
 from tools.submit import write_ledger
 from utils import artifacts as A
 from utils.cv import run_cv
-from utils.folds import fold_fingerprint
+from utils.folds import FoldError, fold_fingerprint, save_folds
+from utils.runner import ExperimentData, run_experiment
 
 
 def result(
@@ -770,18 +772,155 @@ def test_swapped_predictions_are_found_even_when_the_score_is_the_same(tmp_path)
     assert "確かめられない" in T.cv_problem(record, run_dir)
 
 
-def test_runs_trained_before_the_time_column_was_written_are_not_comparable(tmp_path, monkeypatch):
-    # 再発防止: 時刻の列を書く前に既定の "rest" で学習した実行が、書いたあとも比較・提出できた
+# ---- [validation] の条件を書く前に学習した実行 ----
+
+
+@pytest.fixture
+def facts(tmp_path, monkeypatch):
+    """仮のプロジェクトの competition.toml の [validation] を書き換える関数。"""
     monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
-    old = real_run(tmp_path / "output" / "experiments", [0.0] * 4, [0.5] * 4)
-    record = A.load_results(old)
-    assert T.cv_problem(record, old) == ""
     (tmp_path / "competition").mkdir()
-    (tmp_path / "competition" / "competition.toml").write_text('[validation]\ntime_column = "date"\n')
-    problem = T.cv_problem(record, old)
-    assert "date" in problem and "past" in problem
-    record["cv"]["train_on"] = "past"
-    assert T.cv_problem(record, old) == ""
+
+    def write_facts(**values):
+        lines = [f'{key} = "{value}"' for key, value in values.items()]
+        (tmp_path / "competition" / "competition.toml").write_text("\n".join(["[validation]", *lines]) + "\n")
+
+    return write_facts
+
+
+def train(tmp_path, folds, *, strategy, **kwargs):
+    """共通の流れ（utils/runner.py）で 8 行を学習し、実行のフォルダを返す。fold 表は strategy ごとに分ける。"""
+    ids, data_args = np.arange(8), {key: kwargs.pop(key) for key in ("groups", "times") if key in kwargs}
+    table = tmp_path / "folds" / f"{strategy}.csv"
+    save_folds(pd.DataFrame({"id": ids, "fold": folds}), table, meta={"strategy": strategy})
+    run_dir = tmp_path / "exp" / "exp001_a" / "000"
+    run_experiment(
+        exp_name="exp001_a/000",
+        output_dir=run_dir,
+        data=ExperimentData(train_ids=ids, y=np.arange(8.0), **data_args),
+        fit_predict=lambda tr, va, fold: np.zeros(len(va)),
+        seed=0,
+        fold_path=table,
+        fold_strategy=strategy,
+        **kwargs,
+    )
+    return run_dir
+
+
+PATIENTS = [0, 0, 1, 1, 2, 2, 3, 3]
+SPLIT_PATIENTS = {"folds": [0, 1] * 4, "strategy": "kfold"}  # どの患者も、学習側と検証側に分かれる
+FUTURE_IN_TRAINING = {"folds": [-1, -1, 0, 0, 1, 1, 1, 1], "strategy": "time", "train_on": "past"}
+DATES = [10, 11, 1, 2, 3, 4, 5, 6]  # 常に学習側の行（fold = -1）が、どの検証の行よりもあとの時刻
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "old", "given", "good"),
+    [
+        ("strategy", "group", SPLIT_PATIENTS, {}, {"folds": PATIENTS, "strategy": "group"}),
+        ("group_column", "patient", SPLIT_PATIENTS, {"groups": PATIENTS}, {"folds": PATIENTS, "strategy": "group"}),
+        (
+            "time_column",
+            "date",
+            FUTURE_IN_TRAINING,
+            {"times": DATES},
+            FUTURE_IN_TRAINING | {"folds": [1] * 2 + [-1] * 2 + [0] * 4},
+        ),
+    ],
+)
+def test_runs_trained_before_a_validation_condition_was_written_are_not_comparable(
+    tmp_path, facts, key, value, old, given, good
+):
+    # 再発防止: 条件を書く前に、それに反する分割で学習した実行が、書いたあとも「比較可能」で、提出もできた。
+    # 時刻の列は train_on="past" の記録だけを見ていたので、時刻の順を確かめていない（未来の行で学習した）実行が通った
+    facts()
+    run_dir = train(tmp_path, **old)
+    assert T.cv_problem(A.load_results(run_dir), run_dir) == ""
+    facts(**{key: value})
+    problem = T.cv_problem(A.load_results(run_dir), run_dir)
+    assert key in problem and value in problem and "学習し直す" in problem
+    (row,) = T.scan_results(tmp_path / "exp")
+    assert (row["comparable"], row["not_comparable_reasons"]) == ("no", problem)
+    with pytest.raises(FoldError):  # 同じ分割で新しく学習しようとしても止まる
+        train(tmp_path, **old, **given)
+    given = {"groups": PATIENTS, **given} if key == "strategy" else given
+    again = train(tmp_path, **good, **given)
+    assert T.cv_problem(A.load_results(again), again) == ""  # 条件に合う分割で学習し直せば、また比べられる
+    facts()
+    assert T.cv_problem(A.load_results(again), again) == ""  # 条件を消しても、確かめた実行は使える
+
+
+def test_a_run_checked_against_another_value_of_the_condition_is_not_comparable(tmp_path, facts):
+    facts(group_column="user")
+    run_dir = train(tmp_path, folds=PATIENTS, strategy="group", groups=PATIENTS)
+    assert T.cv_problem(A.load_results(run_dir), run_dir) == ""
+    facts(group_column="patient")
+    problem = T.cv_problem(A.load_results(run_dir), run_dir)
+    assert "group_column" in problem and "user" in problem and "patient" in problem
+
+
+def test_a_run_from_a_custom_loop_was_never_checked_against_the_conditions(tmp_path, facts):
+    facts()
+    run_dir = real_run(tmp_path / "exp", [0.0] * 4, [0.5] * 4)  # save_results を直接呼ぶ
+    assert T.cv_problem(A.load_results(run_dir), run_dir) == ""
+    facts(group_column="patient")
+    assert "group_column" in T.cv_problem(A.load_results(run_dir), run_dir)
+
+
+def test_runs_that_train_on_later_rows_are_told_how_to_retrain(tmp_path, facts):
+    # 再発防止: 時刻の列を書く前に既定の "rest" で学習した実行が、書いたあとも比較・提出できた
+    facts()
+    run_dir = real_run(tmp_path / "exp", [0.0] * 4, [0.5] * 4)
+    facts(time_column="date")
+    problem = T.cv_problem(A.load_results(run_dir), run_dir)
+    assert "date" in problem and "train_on='past'" in problem
+
+
+# ---- つじつまの合わない記録 ----
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"debug": True}, "debug 実行"),
+        ({"evaluator": {"status": "changed", "digest": "d"}}, "評価器が凍結後に変更されている"),
+        ({"not_comparable_reasons": ["メンバー a/000 が比較対象外"]}, "メンバー a/000 が比較対象外"),
+        ({"debug": True, "not_comparable_reasons": ["debug 実行"]}, "debug 実行"),
+    ],
+)
+def test_a_record_that_calls_itself_comparable_against_its_own_state_is_refused(tmp_path, changes, reason):
+    # 再発防止: debug の実行の comparable だけを true に変えた記録が、集計・提出・アンサンブルを通った
+    run_dir = real_run(tmp_path, [0.0] * 4, [0.5] * 4)
+    record = A.load_results(run_dir) | changes
+    assert T.cv_problem(record | {"comparable": False}, run_dir) == ""  # 記録どおりに比較対象外なら、CV は確かめられる
+    problem = T.cv_problem(record, run_dir)
+    assert "comparable" in problem and problem.count(reason) == 1
+    (run_dir / "results.json").write_text(json.dumps(record))
+    assert (scan_one(tmp_path)["comparable"], scan_one(tmp_path)["not_comparable_reasons"]) == ("no", problem)
+
+
+def test_a_custom_loop_that_kept_no_oof_is_told_that_its_cv_cannot_be_verified(tmp_path):
+    # 再発防止: 正解の型の null を壊れた記録とみなしていたので、「CV を確かめられない」という本当の理由が出なかった
+    run_dir = real_run(tmp_path, [0.0] * 4, [0.5] * 4)
+    (run_dir / "oof.csv").unlink()
+    cv = replace(run_cv(np.zeros(4), np.array([0, 1, 0, 1]), lambda tr, va, k: np.zeros(len(va))), target_dtype="")
+    A.save_results(run_dir, exp_name="exp001_a/000", cv=cv, git={})
+    row = scan_one(tmp_path)
+    assert row["comparable"] == "no" and "確かめられない" in row["not_comparable_reasons"]
+
+
+def test_collection_stops_on_a_misspelled_evaluator_setting_with_its_name(tmp_path, monkeypatch):
+    # 再発防止: 合わない実行が1つあると、[evaluator] の綴り間違いがトレースバックになった
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(T.evaluator, "project_root", lambda: tmp_path)
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "competition").mkdir()
+    write(tmp_path / "output" / "experiments", "exp001_a/000", result("exp001_a/000", 0.25))
+    write_oof(tmp_path / "output" / "experiments" / "exp001_a" / "000", 0.5)
+    (tmp_path / "competition" / "experiment.toml").write_text('[evaluator]\nfile = ["a.py"]\n')
+    done = CliRunner().invoke(T.main, [])
+    assert done.exit_code == 1 and isinstance(done.exception, SystemExit)
+    assert "[evaluator]" in done.output and "file" in done.output
+    assert not (tmp_path / T.RESULTS_TSV).exists()
 
 
 def test_collection_stops_on_a_misspelled_setting_and_leaves_the_ledger(tmp_path, monkeypatch):

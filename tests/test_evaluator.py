@@ -142,6 +142,31 @@ def test_the_recording_code_is_part_of_the_evaluator():
     assert {"utils/artifacts.py", "utils/runner.py"} <= set(E.DEFAULT_FILES)
 
 
+def test_the_code_that_reads_the_validation_settings_is_frozen_too():
+    # [validation] の読み込みと綴りの検査。学習前の検査も台帳の「比較してよいか」も、この結果で決まる
+    assert "utils/competition.py" in E.DEFAULT_FILES
+
+
+def test_only_fold_tables_are_exempt_from_the_freeze_under_output(project):
+    # 再発防止: fold 表のための例外が output/ 全体に効き、[evaluator] files に書いた output/ のコードを
+    # 足しても、書き換えても、消しても「凍結中」のままで、digest も変わらなかった
+    helper = project / "output/helper.py"
+    helper.parent.mkdir()
+    helper.write_text("CLIP = 0.0\n")
+    E.freeze(project)
+    before = E.code_digest(project)
+    (project / E.SPEC_FILE).write_text('[evaluator]\nfiles = ["output/helper.py"]\n')
+    assert E.verify(project)["changed"] == ["output/helper.py"]
+    listed = E.code_digest(project)
+    E.freeze(project, refreeze=True, reason="補助コードを評価器に加える")
+    helper.write_text("CLIP = 0.5\n")
+    assert E.verify(project)["changed"] == ["output/helper.py"]
+    assert len({before, listed, E.code_digest(project)}) == 3
+    helper.unlink()
+    state = E.verify(project)
+    assert (state["changed"], state["missing"]) == (["output/helper.py"], [])
+
+
 def test_empty_experiment_toml_list_falls_back_to_defaults(project):
     (project / "competition/experiment.toml").write_text("[evaluator]\nfiles = []\n")
     assert E.evaluator_files(project) == list(E.DEFAULT_FILES)
@@ -430,6 +455,33 @@ def test_a_refreeze_record_damaged_by_hand_is_caught(project, repo, tamper):
     base = commit()
     edit_metric(project, "# 公式の定義に合わせてバグを修正\n")
     E.freeze(project, refreeze=True, reason="指標のバグ修正")
+    edit_lock(project, tamper)
+    assert verify().exit_code == E.EXIT_OK
+    result = verify("--base", base)
+    assert result.exit_code == E.EXIT_CHANGED and "手で書き換え" in result.output
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        lambda lock: lock["history"].pop(1),
+        lambda lock: lock["history"][1].update(reason=" "),
+        lambda lock: lock["history"][1].pop("reason"),
+        lambda lock: lock["history"].insert(1, dict(lock["history"][1])),
+        lambda lock: lock.update(generation=10**12),
+        lambda lock: lock["history"][1].update(generation=3),
+    ],
+    ids=["entry-dropped", "blank-reason", "no-reason", "entry-doubled", "generation-skipped", "entry-renumbered"],
+)
+def test_every_generation_since_the_base_needs_its_own_reason(project, repo, tamper):
+    # 再発防止: 最後の履歴だけを見ていたので、世代 1 から 3 へ履歴1件で上げた記録や、途中の理由を消した記録が通った
+    commit, verify = repo
+    E.freeze(project)
+    base = commit()
+    for text in ("# 修正 2\n", "# 修正 3\n"):
+        edit_metric(project, text)
+        E.freeze(project, refreeze=True, reason="指標のバグ修正")
+    assert verify("--base", base).exit_code == E.EXIT_OK
     edit_lock(project, tamper)
     assert verify().exit_code == E.EXIT_OK
     result = verify("--base", base)

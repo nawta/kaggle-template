@@ -1,8 +1,8 @@
 """共有 fold 表を作る CLI。
 
 設計ドキュメント: docs/agentic_kaggle.md（「共有 fold」）
-関連: utils/folds.py（本体）, utils/evaluator.py（作った表は凍結対象になる）, utils/competition.py（設定の綴りの検査）,
-      tests/test_tools_misc.py
+関連: utils/folds.py（本体）, utils/evaluator.py（作った表は凍結対象になる）, utils/competition.py（[validation] の条件）,
+      utils/runner.py（同じ条件を学習の前にも確かめる）, tests/test_tools_misc.py
 
 使い方（リポジトリのルートで）:
   python -m tools.make_folds --train input/<slug>/train.csv --id-col id \
@@ -22,6 +22,26 @@ import pandas as pd
 from utils import competition as C
 from utils import evaluator as E
 from utils import folds as F
+
+
+def forbidden_split(facts: dict, strategy: str, group_col: str | None) -> str:
+    """作ろうとしている分割が、コンペの条件（competition.toml の [validation]）と合わなければ、その理由（合えば空文字）。
+
+    合わない表は、作れても学習の前に utils/runner.py が止める。凍結したあとで気づくことにならないよう、作る前に確かめる。
+    """
+    required, group_column, time_column = (facts.get(k) or "" for k in ("strategy", "group_column", "time_column"))
+    by_hand = "このツールでは作れないので、fold 列を自分で作り、utils.folds.save_folds で保存してください"
+    if time_column:
+        return f"[validation] の time_column は {time_column} です。時刻の順に切る分割は、{by_hand}"
+    if required and strategy != required:
+        fix = f"--strategy {required} を指定してください" if required in F.STRATEGIES else by_hand
+        return f"[validation] の strategy は {required} ですが、--strategy は {strategy} です。{fix}"
+    if group_column and group_col != group_column:
+        return (
+            f"[validation] の group_column は {group_column} ですが、--group-col は {group_col or '指定なし'} です。"
+            f"--group-col {group_column} と、group を守る --strategy（{' か '.join(F.GROUP_STRATEGIES)}）を指定してください"
+        )
+    return ""
 
 
 @click.command()
@@ -49,9 +69,12 @@ def main(
 ) -> None:
     root = E.project_root()
     try:
-        C.load_competition(root)  # [validation] の綴りが違うまま分割を作ると、間違った表が凍結まで進む
-    except C.CompetitionError as exc:
+        facts = C.load_competition(root)["validation"]
+    except C.CompetitionError as exc:  # [validation] の綴りが違うまま分割を作ると、間違った表が凍結まで進む
         click.echo(f"エラー: {exc}", err=True)
+        sys.exit(2)
+    if reason := forbidden_split(facts, strategy, group_col):
+        click.echo(f"エラー: {C.CONFIG_FILE} の {reason}", err=True)
         sys.exit(2)
     out = root / "output" / "folds" / f"{name}.csv"
     frozen = out.resolve() in E.frozen_paths(root)

@@ -416,6 +416,18 @@ def test_a_misspelled_setting_stops_the_training_before_any_fold_is_made(tmp_pat
         run(tmp_path)
 
 
+def test_the_conditions_a_run_was_checked_against_are_recorded(tmp_path, validation):
+    # あとで条件を書いたり変えたりしたときに、確かめていない実行を集計・提出・アンサンブルが見分けるのに使う
+    run(tmp_path)
+    empty = {"strategy": "", "group_column": "", "time_column": ""}
+    assert results(tmp_path)["folds"]["validation"] == empty
+    facts = {"strategy": "group", "group_column": "patient_id", "time_column": ""}
+    validation(**facts)
+    grouped = make_data(groups=np.repeat(np.arange(10), 4))
+    run(tmp_path, data=grouped, fold_strategy="group", fold_path=tmp_path / "folds" / "group.csv")
+    assert results(tmp_path)["folds"]["validation"] == facts
+
+
 def test_groups_must_be_passed_when_the_competition_has_groups(tmp_path, validation):
     grouped = make_data(groups=np.repeat(np.arange(10), 4))
     run(tmp_path, data=grouped, fold_strategy="group")
