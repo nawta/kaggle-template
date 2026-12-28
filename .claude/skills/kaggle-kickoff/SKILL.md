@@ -49,6 +49,7 @@ argument-hint: "[コンペの slug または URL]"
    ```
    時系列などの独自分割は、fold 列を自分で作って `utils.folds.save_folds` に渡す（先頭ブロックは fold=-1）。
 3. 表示された fold ごとの行数と目的変数の平均を確認する。
+4. 決めた切り方を `competition/competition.toml` の `[validation]` に書く（編集時に確認が入る）。分割方法（`strategy`）、まとまりの列（`group_column`）、時刻の列（`time_column`）のうち、このコンペに当てはまるものを埋める。書いた項目は実験のたびに `utils/runner.py` が確かめ、合わない実験は学習の前に止まる。空のままだと、グループや時刻を無視した分割でも通る。
 
 ### 5. ベースラインを通す
 

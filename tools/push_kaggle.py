@@ -107,8 +107,19 @@ def _candidates(root: Path, exps: list[str]) -> list[Path]:
     files: set[Path] = set()
     for pattern in CODE_GLOBS:
         files.update(p.relative_to(root) for p in root.glob(pattern) if p.is_file())
-    # 評価器のハッシュの対象は必ず送る。欠けると Kaggle 側のハッシュがローカルと変わり、run が別の系列になる
-    files.update(Path(rel) for rel in E.evaluator_files(root) if (root / rel).is_file())
+    # 評価器のハッシュの対象は必ず送る。欠けると Kaggle 側のハッシュがローカルと変わり、run が別の系列になる。
+    # 既定の対象（コードと fold 表）は送る。[evaluator] files で足されたものは「凍結の対象」であって
+    # 「送ってよいもの」とは限らないので、束に入っていなければ、黙って足しも外しもせずに止める
+    always = {*E.DEFAULT_FILES, *(p.relative_to(root).as_posix() for p in root.glob(E.CODE_GLOB))}
+    files.update(Path(rel) for rel in always if (root / rel).is_file())
+    shipped = {p.as_posix() for p in files}
+    extras = [rel for rel in E.evaluator_files(root) if (root / rel).is_file() and rel not in shipped]
+    if extras:
+        raise click.ClickException(
+            "評価器の凍結対象（competition/experiment.toml の [evaluator] files）に、Kaggle へ送るコードの範囲に無い"
+            f"ファイルがあります: {', '.join(extras)}。このまま送ると Kaggle 側の評価器のハッシュがローカルと変わり、"
+            "run が別の系列になります。送ってよいコードなら utils/ か competition/ に置き、送れないものなら凍結対象から外してください。"
+        )
     for exp in exps:
         if not EXP_NAME.match(exp) or ".." in exp:
             raise click.ClickException(f"--exp は experiments/ 直下のフォルダ名にしてください: {exp!r}")

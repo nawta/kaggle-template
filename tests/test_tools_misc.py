@@ -14,6 +14,7 @@ from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
 
+import click
 import pandas as pd
 import pytest
 from click.testing import CliRunner
@@ -207,6 +208,21 @@ def test_code_bundle_ships_every_file_the_evaluator_digest_covers():
     shipped = {p.as_posix() for p in push_kaggle.collect_code_files(ROOT, ["exp000_sample"])}
     covered = {rel for rel in E.evaluator_files(ROOT) if (ROOT / rel).is_file()}
     assert covered - shipped == set()
+
+
+def test_code_bundle_stops_when_the_evaluator_lists_a_file_outside_the_code_set(code_project):
+    # [evaluator] files は凍結の対象を足すための一覧で、送ってよいファイルの一覧ではない。
+    # 実験記録や検証用のデータを凍結に足しただけで、Kaggle へ送る束に入ってはいけない。
+    # 黙って外すと Kaggle 側のハッシュが変わるので、名前を示して止める
+    (code_project / "docs").mkdir()
+    (code_project / "docs/experiments.md").write_text("private notes\n", encoding="utf-8")
+    (code_project / "competition/experiment.toml").write_text(
+        '[evaluator]\nfiles = ["docs/experiments.md", "utils/cv.py"]\n', encoding="utf-8"
+    )
+    with pytest.raises(click.ClickException) as excinfo:
+        push_kaggle.collect_code_files(code_project, ["exp001_x"])
+    assert "docs/experiments.md" in excinfo.value.message
+    assert "utils/cv.py" not in excinfo.value.message
 
 
 def test_code_files_cover_shared_code_and_the_chosen_experiment_only():
