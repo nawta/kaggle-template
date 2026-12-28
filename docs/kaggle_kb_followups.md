@@ -352,7 +352,7 @@
 
 # 第4波で残った記述
 
-2026-12-29 に、第4波の 24 コンペを調査して照合した。照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。下は、そのとき直せずに残された記述（21 コンペ、41 件）。
+2026-12-29 に、第4波の 24 コンペを調査して照合した。照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。下は、そのとき直せずに残された記述（21 コンペ、40 件）。報告のうち、作業の状況を述べただけの 1 行は除いた。
 上の一覧と同じく、報告をそのまま載せている。Web の取得はしていないので、どれも未確認。
 
 ## aptos2019-blindness-detection
@@ -443,7 +443,6 @@
 
 ## UBC-OCEAN
 
-- No summary field repeats a claim in its pre-correction form: the verifier had already corrected what_separated_top (rank 4, the 65 and 7 heads), the r5 summary and the r6 key point. No file was edited; the validate gate exits 0 with no stale verdict line. The items below are mismatches that no correction covers, so they were left as they are.
 - what_separated_top, last sentence: 'the silver teams read had no Other examples and relied on confidence thresholds' is looser than i3 field_did. i3 says they trained no Other class, that rank 13 also used a Faiss nearest-neighbor distance rule, and that rank 38 tried the bevacizumab slides as Other without benefit. The verifier did not flag or change this point.
 - what_separated_top, first sentence: 'The gold teams worked on ... TMAs at another magnification and the Other class' is broader than the insights. i1 says rank 6 cut patches from both image types in the same way, and i3 says rank 2 saw no significant gain from an Other class. No check narrowed this sentence.
 - solutions r14 summary: 'One ImageNet DenseNet201 backbone'. The i2 verifier note says the rank 14 page names DenseNet201 but not ImageNet weights, and marks this as not judged. The i2 insight text still says 'ImageNet DenseNet201', so changing only the summary would make the two disagree. Settling it needs the source page or an edit to the insight.
