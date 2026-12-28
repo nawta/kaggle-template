@@ -21,7 +21,7 @@
   "n_teams": 4185,
   "summary": "Submit a LoRA adapter of rank at most 32 for Nemotron-3-Nano-30B. The host runs it in a fixed vLLM harness (temperature 0.0, max_tokens 7680, no tools, no internet) on hidden rule-induction puzzles: each prompt shows a few input-output examples of a hidden transformation and asks for the output of a new input. The 9,500 training puzzles fall into bit manipulation (16.9%), cipher, gravity, numeral and unit conversion (about 16.7% each), numeric equations (7.7%) and cryptarithm (8.7%). The whole computation has to be written out token by token inside the completion budget, and the hidden test was small enough that one problem moved the score by 0.004.",
   "baseline": "The common approach came from the Open Progress Prize write-up of Tong Hui Kang (April 2026, public LB 0.84 to 0.85, code released): deterministic per-category solvers emit chain-of-thought traces for the 9,500 training puzzles, and a rank-32 LoRA is trained on them with plain SFT. Its solvers covered 100% of the four easy categories, 85.1% of bit manipulation and about 8% of cryptarithm (87.7% overall). Ranks 3, 4, 6, 18 and 158 all say they started from it. Public training notebooks and packaged public adapters clustered at 0.85 to 0.86 (search summary). That is the bronze to low silver zone: the rank 256 bronze team submitted a public adapter, and rank 158 scored 0.86 private.",
-  "what_separated_top": "Almost everyone trained the same kind of model (SFT of a rank-32 LoRA on solver-written traces), so the gap came from the ceiling of the two hard categories. The top six worked out how the bit manipulation puzzles were generated and lifted solver coverage from 85% to 97-99%, ranks 1, 3 and 6 turned cryptarithm into a memorized catalog plus a short search (8% to 24-43% of the category), and they trained on fresh generator output with traces compressed to fit 7,680 tokens. They also judged changes on local validation by category, while teams at the gold boundary steered by a public leaderboard of about 250 problems.",
+  "what_separated_top": "Almost everyone trained the same kind of model (SFT of a rank-32 LoRA on solver-written traces), so the gap came from the ceiling of the two hard categories. Ranks 1, 2, 4 and 6 described the bit manipulation puzzles better and lifted solver coverage from 85% to 94-99%, ranks 1, 3 and 6 turned cryptarithm into a memorized catalog plus a short search (8% to 24-43% of the category), and ranks 1, 2, 3 and 6 trained mainly on generated or augmented problems. Ranks 1 and 3 shortened their traces with hex notation to fit more rules and search into 7,680 tokens. Ranks 1, 2, 3 and 6 also judged changes on local validation, while rank 18, the last gold team, steered by a public leaderboard of about 250 problems.",
   "leaderboard_note": "Private scores: rank 1 0.920 and rank 2 0.908 (from the write-ups; the leaderboard extract dropped ranks 1 to 3), ranks 3 and 4 0.900, ranks 5 and 6 0.896, ranks 7 and 8 0.888, rank 10 0.880, ranks 11 to 15 0.872, gold cutoff (rank 18) 0.868. Ranks 19 to 30 (silver) also scored 0.868 and ranks 31 to 49 scored 0.864, so one problem (0.004) separated gold from silver. The bronze cutoff was not read; the rank 158 write-up reports 0.86. Shake-up: the rank 6 team was 2nd on public; rank 2 went from public 0.884 to private 0.908; rank 3 reports a public wall at 0.86 and one submission with public 0.85 and private 0.90; rank 18 selected public 0.876 / private 0.868 over an unselected private 0.880. The 15 final submissions of rank 25 scored 0.864 to 0.872 on private. Rank 1 notes that generation at temperature 0.0 was not fully deterministic, and rank 158 reports about 0.01 to 0.02 variation between identical submissions.",
   "sources": [
     {
@@ -91,7 +91,7 @@
       "summary": "SFT of a rank-32 LoRA with Unsloth on train.csv plus about 360,000 programmatically generated problems with solver-written traces. The team decided per category what the model should memorize and what it should compute: a memorized signature catalog plus DFS for cryptarithm, and HEX-compressed bit strings plus a repair step against a catalog of valid rule sequences for bit manipulation. First on both public and private.",
       "key_points": [
         "Cryptarithm: the model memorizes a catalog of 4,205 unique signatures with candidate digit assignments and runs DFS from those candidates; solver 42.94% and model 38.09% on cryptarithm deduce; this reached public 0.89 / private 0.908",
-        "Bit manipulation: bit strings of length 4+ written in HEX cut median generated tokens from 6,771 to 4,888 (27.8%), and the freed budget pays for repairing the selected 8-rule sequence against a catalog of 5,238 valid sequences; with extra training public 0.91 / private 0.920",
+        "Bit manipulation: bit strings of length 4+ written in HEX cut median generated tokens from 6,771 to 4,888 (27.8%), and the freed budget covers transformations that the original solution had given up on; a separate step repairs the selected 8-rule sequence against a catalog of 5,238 valid sequences; with extra training public 0.91 / private 0.920",
         "Synthetic data: about 220,000 main samples (890.1M tokens) plus 140,000 extra samples (590.7M tokens), with bit manipulation and cryptarithm the largest categories",
         "Solver within budget against trained model on train.csv: bit manipulation 97.50% / 93.45%, equation numeric deduce 95.47% / 95.30%, text cipher 100% / 99.49%, overall 93.16% / 92.00%",
         "Validation on a 15% split of train.csv (1,424 samples); the public LB was treated as a noisy signal",
@@ -128,7 +128,7 @@
       "summary": "A solo entry trained only on code-generated synthetic problems (57,600 examples, 159M tokens, 1 epoch) with plain cross-entropy SFT on Megatron-Bridge, and used all of train.csv as validation. The largest gain was a hypothesized generator for bit manipulation that covers about 99% of the problems. The equation symbol category was left almost untouched at 0.096.",
       "key_points": [
         "Bit manipulation: a hypothesized generator solves about 99% against 85% for the public solver; synthetic trace accuracy 0.9906, LoRA accuracy 0.9732",
-        "Switching the training backend from Tinker to Megatron-Bridge with nothing else changed raised bit manipulation from 0.81 to 0.89 (ceiling 0.91 at that time); the author blames the lossy SVD conversion of Tinker adapters to PEFT format",
+        "In one run, switching the training backend from Tinker to Megatron-Bridge with nothing else changed raised bit manipulation from 0.81 to 0.89 (ceiling 0.91 at that time); the author blames the lossy SVD conversion of Tinker adapters to PEFT format",
         "All training data is synthetic, so the 9,500 problems of train.csv serve as validation: overall 0.9107 for the traces and 0.9074 for the LoRA",
         "An error-correction loop in the text cipher traces raised accuracy from about 98.5% to about 99.5% with the same data",
         "Gains flatten after about 80M tokens; 4x A100 80GB for about 11 hours",
@@ -160,7 +160,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "SFT on deterministic traces from problem-specific solvers, built on the public traces of llkh0a and Hui Kang. A two-stage schedule first drills the cryptarithm lookup tables into the adapter and then trains on the full traces, so that memorization and execution are learned separately. The author trusted a stratified 10% hold-out while the public LB stayed at 0.86.",
+      "summary": "SFT on deterministic traces from problem-specific solvers, built on the public traces of llkh0a and Hui Kang. A two-stage schedule first drills the cryptarithm lookup tables into the adapter and then trains on the full traces, so that memorization and execution are learned separately. A stratified 10% hold-out tracked the private scores, while the public LB showed a wall at 0.86.",
       "key_points": [
         "Two-stage training: stage 1 memorization drills (44,136 examples, 25.2 hours), stage 2 full traces from the stage 1 LoRA (72,377 examples, 299M tokens, 32.7 hours); post-competition ablation 16/17 against 12/17 held-out cryptarithm problems and private 0.900 against 0.888",
         "Validation: about 10% held out, stratified by category (954 rows), with augmented samples derived from validation rows excluded from training; final 863/954 against 864 for the deterministic solver",
@@ -190,11 +190,11 @@
           "access": "fetched"
         }
       ],
-      "summary": "A low-budget entry (about $120 of compute, 11 hours for the final run) that rewrote the public progress-prize traces to be trainable under five stated principles and checked them with automated audits. It found that 99.4% of bit manipulation problems map to five templates and solved them from two anchor bit positions. The training set was only 27,700 examples.",
+      "summary": "A low-budget entry (about $120 of compute, 11 hours for the final run) that rewrote the public progress-prize traces for bit manipulation to be trainable under five stated principles and describes automated audits for two of them. It found that 99.4% of bit manipulation problems map to five templates and solved them from two anchor bit positions. The training set was only 27,700 examples.",
       "key_points": [
         "Bit manipulation reduces to 5 templates (Majority, Choice, M5, C3, C4) over shifted and rotated leaves; the anchor-based reasoner gets 1593/1602 (99.4%)",
-        "Five trace principles: no hidden compute, locality, causal consistency, reference integrity, fewer uniform rules, enforced by automated audits",
-        "With the same training budget the original public traces were about 82% accurate and the refined traces over 95% with about 2,500 examples",
+        "Five trace principles: no hidden compute, locality, causal consistency, reference integrity, fewer uniform rules; automated audits are described for reference integrity and locality",
+        "With the same amount of training the original public bit manipulation traces were about 82% accurate and the refined traces over 95% with about 2,500 examples",
         "A cheap greedy next-token match served as validation: about 80% token match corresponded to over 95% generation match",
         "Rank-32 LoRA with lm_head and untied MoE experts, Cut Cross-Entropy, LR 2e-4 cosine, batch 16"
       ],
@@ -224,7 +224,7 @@
         "Per-domain public LB probes: the target domain gets real traces and every other domain is trained to output a dummy answer, which gives a pure per-domain signal",
         "Full train.csv as validation, on the argument that a 10% hold-out of 950 samples is not reliable enough",
         "Bit manipulation reasoner solves 1508/1602 and the LLM 1480 after synthetic training; the model calculates only in hex digits",
-        "Cryptarithm DFS solves 240/654 deduce problems under the token limit at best; the 0.5B dataset raised solved cryptarithm train problems from 150 to 241",
+        "Cryptarithm DFS solves 240/654 deduce problems under the token limit at best; the 0.5B dataset, which also added problems of the other categories, raised solved cryptarithm train problems from 150 to 241",
         "Bit manipulation made up 66% to 69% of the training tokens"
       ],
       "what_didnt_work": [
@@ -258,7 +258,7 @@
         "Bit manipulation without arithmetic: pick the input bits for each output bit by minimal bit flips, deduce the gate from a truth table, backtrack on collisions",
         "Single-bit tokenization of binary strings avoids arbitrary chunking by the tokenizer",
         "Dynamic loss masking, applied to train the model to hypothesize, self-evaluate and backtrack (the extract gives no detail of what is masked)",
-        "Over 96% accuracy on a 64-row bit manipulation validation set, with synthetic sets of 15k and 200k samples",
+        "Over 96% validation accuracy on bit manipulation, with synthetic sets of 15k and 200k samples",
         "Gold with the symbolic equation category expected at zero"
       ],
       "what_didnt_work": [
@@ -279,9 +279,9 @@
           "access": "fetched"
         }
       ],
-      "summary": "The last gold place. The team extended the open tonghuikang/nemotron pipeline with larger search budgets, a few more rules and a small synthetic set, trained on the full data without a local validation set, and used the public LB as its validation signal. Its selected submission was an SVD fusion of two adapters, and its best private model (0.880) was not selected.",
+      "summary": "The last gold place. The team extended the open tonghuikang/nemotron pipeline with larger search budgets, a few more rules and a small synthetic set, trained on the full data without building a local validation set early enough, and used the public LB as its validation signal. Its selected submission was an SVD fusion of two adapters, and its best private model (0.880) was not selected.",
       "key_points": [
-        "No local validation set; the write-up calls this the biggest mistake and says the top six teams had stronger validation discipline and more systematic synthetic data",
+        "No local validation set was built early enough; the write-up calls this the biggest mistake and says the top six teams had stronger validation discipline and more systematic synthetic data",
         "Synthetic data (400 bit manipulation, 1,400 equation numeric deduce, 1,400 cryptarithm deduce problems) was tried once and dropped because public fell from 0.872 to 0.868, while private rose from 0.864 to 0.872",
         "Selected an SVD fusion of two adapters with public 0.876 and private 0.868; the unselected expv006 had public 0.864 and private 0.880",
         "LoRA fusion: rescale each adapter by alpha/r, average the two updates, project back to rank 32 by truncated SVD",
@@ -395,16 +395,16 @@
   "insights": [
     {
       "id": "nvidia-nemotron-model-reasoning-challenge/i1",
-      "title": "Working out how the bit manipulation puzzles were generated raised solver coverage from 85% to 97-99% of the category",
+      "title": "Working out how the bit manipulation puzzles were generated raised solver coverage from 85% to 94-99% of the category",
       "category": "data_understanding",
       "gap_type": "domain_insight",
-      "winners_did": "Rank 2 hypothesized the generator of the bit manipulation puzzles and reports a solver that covers about 99% (trace accuracy 0.9906, LoRA 0.9732). Rank 4 found that 99.4% of the problems map to five templates over shifted and rotated inputs and solved 1593/1602 from two anchor bit positions. Rank 1 repaired the selected 8-rule sequence against a catalog of 5,238 valid sequences (solver 97.50%, model 93.45%). Rank 6 solved 1508/1602 with a template search, and rank 7 reports over 96% with truth-table deduction and backtracking.",
+      "winners_did": "Rank 2 hypothesized the generator of the bit manipulation puzzles and reports a solver that covers about 99% (trace accuracy 0.9906, LoRA 0.9732). Rank 4 found that 99.4% of the problems map to five templates over shifted and rotated inputs and solved 1593/1602 from two anchor bit positions. Rank 1 repaired the selected 8-rule sequence against a catalog of 5,238 valid sequences (solver 97.50%, model 93.45%). Rank 6 solved 1508/1602 (94.1%) with a template search. Rank 7, which does not say that it worked out the generator and gives no solver coverage, reports over 96% validation accuracy with truth-table deduction and backtracking.",
       "field_did": "The public progress-prize pipeline, which most teams and notebooks trained on, covered 85.1% (1364/1602) of bit manipulation and ran out of tokens on long compositions. Its author (rank 25, silver) reorganized the trace for the final but did not build a generator, and says in hindsight that a synthetic bit manipulation dataset with guaranteed answers would have been enough for gold. Rank 18, the last gold, reached 1456/1602 locally with rule additions to the same pipeline.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Bit manipulation is 16.9% of the problems, and the four easy categories were near 100% for everybody, so the 12 to 14 points of headroom in this one category were worth about 2 points of total accuracy. That is five times the 0.004 step that separated gold from silver, and it could only be reached by a better description of the data, not by a better training recipe.",
-      "impact": "Bit manipulation solver coverage 85.1% (public baseline) against 97.50% (rank 1), about 99% (rank 2) and 99.4% (rank 4); rank 2 LoRA accuracy 0.9732 on the category",
+      "impact": "Bit manipulation solver coverage 85.1% (public baseline) against 97.50% (rank 1), about 99% (rank 2), 99.4% (rank 4) and 94.1% (rank 6); rank 2 LoRA accuracy 0.9732 on the category",
       "transfer": "When the puzzles of a benchmark come from a hidden program, reconstruct the family of rules the generator can emit for each category and measure deterministic solver coverage per category as the ceiling, before spending time on the training recipe.",
-      "ranks": [1, 2, 4, 6, 7],
+      "ranks": [1, 2, 4, 6],
       "evidence": [
         {
           "url": "https://www.kaggle.com/competitions/nvidia-nemotron-model-reasoning-challenge/writeups/2nd-place-solution",
@@ -420,6 +420,16 @@
           "url": "https://www.kaggle.com/competitions/nvidia-nemotron-model-reasoning-challenge/writeups/1st-place-solution",
           "quote": "Repair means replacing the selected sequence from the baseline procedure with a nearby valid sequence",
           "note": "Solver against model table, bit manipulation 97.50% / 93.45%"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nvidia-nemotron-model-reasoning-challenge/writeups/2nd-public-6th-private-place-solution",
+          "quote": "Our final submission reasoner solves 1508 / 1602 problems from train.csv.",
+          "note": "Template search over shift values"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nvidia-nemotron-model-reasoning-challenge/writeups/7th-place-solution-solving-bitmanipulation-via-st",
+          "quote": "achieving **>96% validation accuracy**",
+          "note": "Truth tables and backtracking; no statement about the generator, no coverage of the 1,602 training problems"
         },
         {
           "url": "https://www.kaggle.com/competitions/nvidia-nemotron-model-reasoning-challenge/writeups/lb25-progress-prize-improvements",
@@ -440,7 +450,7 @@
       "title": "Cryptarithm was split into a lookup table memorized by the adapter and a short consistency search in the trace",
       "category": "problem_framing",
       "gap_type": "novel_idea",
-      "winners_did": "Rank 1 had the model memorize a catalog of 4,205 unique signatures with candidate digit assignments and run DFS from those candidates, which gave 38.09% model accuracy on cryptarithm deduce (solver 42.94%) and public 0.89 / private 0.908 before its bit manipulation work. Rank 3 trained in two stages, memorization drills first (44,136 examples) and full traces second, so that recall and execution were learned separately. Rank 6 used a DFS with a reversed-mode retry that solves up to 240/654 deduce problems under the token limit.",
+      "winners_did": "Rank 1 had the model memorize a catalog of 4,205 unique signatures with candidate digit assignments and run DFS from those candidates, which gave 38.09% model accuracy on cryptarithm deduce (solver 42.94%) and public 0.89 / private 0.908 before the repair step for bit manipulation was added. Rank 3 trained in two stages, memorization drills first (44,136 examples) and full traces second, so that recall and execution were learned separately. Rank 6 used a DFS with a reversed-mode retry that solves up to 240/654 deduce problems under the token limit.",
       "field_did": "The public baseline solved 8.2% of cryptarithm deduce (54/659) and 6.7% of the guess cases. Its author (rank 25, silver) reports no progress: a trace meant to guess better than random made the model repeat guesses. Rank 158 (silver) oversampled symbol arithmetic x8 and got memorization with 0% on held-out twins. Rank 7 did not train on the category at all. Rank 2 also left equation symbol at 0.096 and still placed 2nd, so the idea was not required for the top three.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Cryptarithm is 8.7% of the problems and a blind search over digit assignments does not fit into 7,680 generated tokens. A LoRA can store a mapping from the visible pattern of a problem to a few candidates, which costs no tokens at inference, and the trace then only has to check candidates against the equations. Teaching recall and execution in one pass failed for rank 3 until the two were separated.",
@@ -479,10 +489,10 @@
     },
     {
       "id": "nvidia-nemotron-model-reasoning-challenge/i3",
-      "title": "Writing bit strings in HEX cut trace length by about a quarter and paid for search and repair steps inside the 7,680-token limit",
+      "title": "Writing bit strings in HEX cut trace length by about a quarter and paid for more rules and a wider search inside the 7,680-token limit",
       "category": "input_representation",
       "gap_type": "engineering_under_constraints",
-      "winners_did": "Rank 1 converted bit strings of length 4 or more to HEX, which cut the median generated tokens from 6,771 to 4,888 (27.8%), and spent the freed budget on repairing the rule sequence. Rank 3 used hex notation for about 25% fewer tokens and added a MAJ search with the room. Rank 6 trained the model to calculate only in hex digits.",
+      "winners_did": "Rank 1 converted bit strings of length 4 or more to HEX, which cut the median generated tokens from 6,771 to 4,888 (27.8%), and spent the freed budget on transformations that the original public solution had given up on. Rank 3 used hex notation for about 25% fewer tokens and added a MAJ search with the room. Rank 6 trained the model to calculate only in hex digits.",
       "field_did": "The public progress-prize traces could not finish long compositions inside the budget, and their author lists this as unsolved. The top teams describe hex as their own addition to those traces, so the baseline notation being binary is inferred from that. Rank 158 (silver) shortened traces the other way, by removing steps (4,829 to 1,077 tokens for numeric problems), and truncated outputs rose from 10% to 51%. Rank 7 took the opposite representation, one token per bit, and also reached over 96% on the category, so a tokenizer-aware alphabet mattered more than hex as such.",
       "contrast_basis": "public_baseline",
       "why_it_mattered": "The answer counts only if the whole computation and the boxed answer fit into max_tokens 7680, and the harder bit manipulation rules need candidate search and verification on top of the basic procedure. A denser alphabet shortens every line of the trace without removing a computation step, while deleting steps hides computation that the adapter then cannot reproduce.",
@@ -519,14 +529,14 @@
     },
     {
       "id": "nvidia-nemotron-model-reasoning-challenge/i4",
-      "title": "Traces were audited for learnability (no hidden computation, operands next to each step), not only for reaching the right answer",
+      "title": "Traces were designed for learnability (no hidden computation, operands next to each step), not only for reaching the right answer",
       "category": "llm_prompting_finetuning",
       "gap_type": "better_execution",
-      "winners_did": "Rank 4 rewrote the public traces under five principles (no hidden compute, locality, causal consistency, reference integrity, fewer uniform rules) and enforced them with automated audits; at the same training budget the original traces were about 82% accurate and the refined ones over 95% with about 2,500 examples. Rank 2 treats the adapter as a computer that executes the trace and says that designing accurate and learnable traces mattered more than the training scheme; an error-correction loop in its cipher trace moved accuracy from about 98.5% to 99.5%.",
-      "field_did": "Rank 158 (silver) had solvers that answer all 9,500 training puzzles, but the adapter trained on its clean 700-token solver traces barely moved, and the author found about 40% of those traces asserted results without deriving them. Its score rose to 0.84 only on borrowed verbose traces and stopped at 0.86. Rank 18 (last gold) says it treated the model as a calculator to be taught fixed algorithms and concludes that a trace must be a learnable trajectory, not a record that a solver ran.",
+      "winners_did": "Rank 4 rewrote the public bit manipulation traces under five principles (no hidden compute, locality, causal consistency, reference integrity, fewer uniform rules) and describes automated audits for two of them, reference integrity and locality; with the same amount of training the original bit manipulation traces were about 82% accurate and the refined ones over 95% with about 2,500 examples. Rank 2 thinks of the adapter as a computer that manages storage and compute, and says that designing accurate and learnable traces was more important than training on more than about 80M tokens; an error-correction loop in its cipher trace moved accuracy from about 98.5% to 99.5%.",
+      "field_did": "Rank 158 (silver) had solvers that answer all 9,500 training puzzles, but the adapter trained on its clean 700-token solver traces barely moved, and the author found about 40% of those traces asserted results without deriving them. Its score rose to 0.84 only on verbose traces, most of them borrowed, together with a ported public training recipe, and stopped at 0.86. Rank 18 (last gold) says it treated the model as a calculator to be taught fixed algorithms and concludes that a trace must be a learnable trajectory, not a record that a solver ran.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Decoding is greedy and single-pass, and a rank-32 adapter can only learn steps where each token follows from nearby visible context by a small rule. A step that jumps to a result is fitted as memorization of the training puzzle, which shows up as correct training answers and wrong answers on new operands.",
-      "impact": "Rank 4: about 82% with the original public traces against over 95% with refined traces at the same training budget (about 2,500 examples). Rank 158: 0.76 to 0.84 after replacing clean solver traces with verbose ones",
+      "impact": "Rank 4, bit manipulation: about 82% with the original public traces against over 95% with refined traces at the same amount of training (about 2,500 examples). Rank 158: 0.76 to 0.84 after replacing clean solver traces with verbose ones and porting a public training recipe in the same step",
       "transfer": "When training a model on solver-written chain-of-thought, test every trace for whether each emitted token can be derived from text already on the page, and reject traces that are only answer-correct, before scaling the data.",
       "ranks": [2, 4],
       "evidence": [
@@ -555,11 +565,11 @@
     },
     {
       "id": "nvidia-nemotron-model-reasoning-challenge/i5",
-      "title": "Top teams judged changes on local validation of 950 to 9,500 problems by category, while gold-boundary teams steered by a public leaderboard of about 250 problems",
+      "title": "Top teams judged changes on local validation of 950 to 9,500 problems by category, while the last gold team steered by a public leaderboard of about 250 problems",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 3 held out about 10% stratified by category (954 rows), kept augmented copies of those rows out of training, and trusted it while the public LB sat at a 0.86 wall. Rank 1 validated on a 15% split (1,424 samples) and treated the public LB as noisy. Rank 2 trained only on synthetic problems so that all 9,500 training problems were validation. Rank 6 validated on the full training set and probed the public LB one domain at a time by training the other domains to output a dummy answer.",
-      "field_did": "Rank 18 (last gold) built no local validation set and used the public LB as its validation signal; it dropped synthetic data after one try because public fell from 0.872 to 0.868 while private rose from 0.864 to 0.872, and it selected a submission with public 0.876 / private 0.868 over one with private 0.880. It names this as its biggest mistake. The baseline author (rank 25, silver) had no held-out set at the midpoint, and his 15 final submissions spread over 0.864 to 0.872 on private. Rank 158 found that gains in its notebook evaluation did not reach the leaderboard.",
+      "winners_did": "Rank 3 held out about 10% stratified by category (954 rows), kept augmented copies of those rows out of training, and reports that this set tracked the private scores but not the public LB, which showed a wall at 0.86. Rank 1 validated on a 15% split (1,424 samples) and treated the public LB as noisy. Rank 2 trained only on synthetic problems so that all 9,500 training problems were validation. Rank 6 validated on the full training set and probed the public LB one domain at a time by training the other domains to output a dummy answer.",
+      "field_did": "Rank 18 (last gold) did not build a local validation set early enough and used the public LB as its validation signal; it dropped synthetic data after one try because public fell from 0.872 to 0.868 while private rose from 0.864 to 0.872, and it selected a submission with public 0.876 / private 0.868 over one with private 0.880. It names this as its biggest mistake. The baseline author (rank 25, silver) had no held-out set at the midpoint, and his 15 final submissions spread over 0.864 to 0.872 on private. Rank 158 found that gains in its notebook evaluation did not reach the leaderboard.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "One hidden problem is 0.004 of the score, identical submissions moved by 0.01 to 0.02, and ranks 19 to 49 sat 0 to 0.004 below the gold cutoff. A public score difference of one or two problems therefore carried no information, and it pointed the wrong way for rank 18. A local set of a thousand or more problems, read per category, could tell a real gain in one puzzle family from noise.",
       "impact": "Rank 3: a submission with public 0.85 scored 0.90 private. Rank 18: selected public 0.876 / private 0.868 while an unselected model scored private 0.880",
@@ -603,11 +613,11 @@
       "title": "Fresh problems from per-category generators (160M to 1.5B tokens) replaced re-reading and duplicating the 9,500 training puzzles",
       "category": "synthetic_data_generation",
       "gap_type": "data_advantage",
-      "winners_did": "Rank 1 generated about 220,000 main samples (890.1M tokens) plus 140,000 extra samples (590.7M tokens), weighted to bit manipulation and cryptarithm. Rank 6 trained on 0.25B and 0.5B tokens with bit manipulation at 66% to 69% of tokens. Rank 3 used 72,377 samples (299M tokens), 59.63% of them cryptarithm. Rank 2 trained on 57,600 generated examples (159M tokens) and nothing else.",
+      "winners_did": "Rank 1 generated about 220,000 main samples (890.1M tokens) plus 140,000 extra samples (590.7M tokens), weighted to bit manipulation and cryptarithm. Rank 6 trained on 0.25B and 0.5B tokens with bit manipulation at 66% to 69% of tokens. Rank 3 used 72,377 samples (299M tokens) in its final stage, 59.63% of them cryptarithm, a mix of newly built problems and augmented versions of given ones. Rank 2 trained on 57,600 generated examples (159M tokens) and nothing else.",
       "field_did": "The public baseline wrote traces only for the 9,500 given problems (27.85M training tokens in the winning midpoint run). Its author (rank 25, silver) added generators only for the four easy categories and duplicated the rare buckets of the hard ones, and says a generator would have been better. Rank 18 tried 3,200 synthetic problems once and dropped them after a public LB dip. Rank 158 trained 267 steps on about 9,500 examples and saw aggressive oversampling turn into memorization. Rank 256 submitted a public adapter. Rank 4 is the exception among the top teams: 27,700 examples were enough with more learnable traces.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "A generator gives a correct answer and trace by construction, can sample a rare rule combination as often as needed with new operands each time, and leaves the given puzzles free to serve as validation. Repeating the same few puzzles of a rare bucket teaches their answers and not the rule.",
-      "impact": "Rank 6: the 0.5B-token set raised solved cryptarithm training problems from 150 to 241 against the 0.25B set. Rank 2 reports diminishing returns after about 80M tokens",
+      "impact": "Rank 6: the 0.5B-token set raised solved cryptarithm training problems from 150 to 241 against the 0.25B set (the 0.5B set also added problems of the other categories, so its effect is not isolated). Rank 2 reports diminishing returns after about 80M tokens",
       "transfer": "When the training set is procedurally generated and rare rule types decide the score, write a generator per category and oversample the hard categories with new instances, not copies; keep the original items for validation.",
       "ranks": [1, 2, 3, 6],
       "evidence": [
@@ -646,13 +656,13 @@
       "title": "Training the LoRA in the layout that the evaluator loads avoided the lossy SVD conversion of the public Tinker pipeline",
       "category": "training_recipe",
       "gap_type": "better_execution",
-      "winners_did": "Rank 2 moved from Tinker to Megatron-Bridge with nothing else changed and bit manipulation accuracy rose from 0.81 to 0.89; the author attributes the difference to the lossy SVD conversion of Tinker adapters to PEFT format. Ranks 3 and 4 trained the submission-format adapter directly on one RTX PRO 6000 (rank 32, lm_head LoRA, MoE experts untied) and used Cut Cross-Entropy to fit micro-batch 4. Rank 1 trained natively with Unsloth.",
+      "winners_did": "In one run of rank 2, moving from Tinker to Megatron-Bridge with nothing else changed raised bit manipulation accuracy from 0.81 to 0.89 (trace ceiling 0.91 at that time); the author attributes the difference to the lossy SVD conversion of Tinker adapters to PEFT format, while a Megatron-Bridge LoRA maps to PEFT exactly. Ranks 3 and 4 trained a rank-32 LoRA (lm_head included, MoE experts untied, Cut Cross-Entropy, micro-batch 4) on an RTX PRO 6000, and rank 1 trained with Unsloth. Rank 4 notes that it used no Tinker API, but none of these three write-ups mentions the SVD conversion or compares backends.",
       "field_did": "The public progress-prize pipeline trained on Tinker and converted the result by merging gate_proj and x_proj into in_proj with an SVD from rank 64 to 32 that keeps about 75% of the singular mass. Its author lists the resulting training-serving misalignment (missing boxed answers, repetition, skipped template words) as unsolved. The rank 256 bronze team submitted a public Tinker adapter and measured about 21% relative Frobenius error at rank 32 on a synthetic fused matrix. Rank 6 still used Tinker for fast late-stage training and placed 6th, so the conversion loss was a handicap and not a ceiling.",
       "contrast_basis": "public_baseline",
       "why_it_mattered": "The traces work only if the adapter executes every token exactly, and a single slip in a 5,000-token computation gives a wrong answer. An approximation error introduced after training cannot be seen in the training loss, so it shows up only as easy problems that fail at inference.",
-      "impact": "Rank 2: bit manipulation accuracy 0.81 to 0.89 from the backend switch alone",
+      "impact": "Rank 2: bit manipulation accuracy 0.81 to 0.89 from the backend switch alone, in one run",
       "transfer": "When the submission format differs from the format of the training service, check on a held-out set that the converted artifact reproduces training-time accuracy, and switch to training in the served format if it does not.",
-      "ranks": [2, 3, 4],
+      "ranks": [2],
       "evidence": [
         {
           "url": "https://www.kaggle.com/competitions/nvidia-nemotron-model-reasoning-challenge/writeups/2nd-place-solution",

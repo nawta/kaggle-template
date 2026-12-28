@@ -25,7 +25,7 @@
   "n_teams": 1849,
   "summary": "Given a Chatbot Arena battle (one or more user prompts and the responses of two anonymous LLMs), predict the probabilities that the user preferred model A, model B, or called a tie. Human preference labels are noisy, conversations run to thousands of tokens, and the notebook had to finish in 9 hours on two T4 GPUs without internet, which capped inference at roughly two or three 8B-9B models. Days before the deadline a label leak was found in a public host notebook, so the host replaced the private test set with unpublished data and reran every submission.",
   "baseline": "The common starting point was emiz6413's public pair of notebooks: gemma-2-9b-it with a sequence-classification head, 4-bit QLoRA, trained on the competition data. Rank 16 reports it at 0.941 on the old public leaderboard with its TTA flag off and 0.926 with it on (log loss, lower is better). Ranks 16 and 26 both state that they built on it; rank 26 took it to 0.893 public and 0.98728 on the final leaderboard. Where the unmodified notebook placed was not established.",
-  "what_separated_top": "The gold teams gave an 8B-9B classifier more preference signal than the roughly 55k competition rows plus 21k deduplicated extra rows held: rank 1 distilled the fold logits of Llama3-70B and Qwen2-72B teachers into Gemma2-9B, ranks 2, 3, 4, and 9 soft-labeled 30k to 500k+ extra conversation pairs, and ranks 2, 3, 5, 9, and 13 started from reward models or pretrained on public preference data. The silver teams read at ranks 16 and 26 tuned the public Gemma-2 QLoRA recipe on the labeled data only (LoRA capacity, max length, swap TTA, truncation side); rank 21 is the exception, with pseudo labels on 100k UltraFeedback rows.",
+  "what_separated_top": "The gold teams gave an 8B-9B classifier more preference signal than the roughly 55k competition rows plus 21k deduplicated extra rows held: rank 1 distilled the fold logits of Llama3-70B and Qwen2-72B teachers into Gemma2-9B, ranks 2, 3, 4, and 9 soft-labeled 30k to 500k+ extra conversation pairs, and ranks 2, 3, 5, 9, and 13 started from reward models or pretrained on public preference data. The silver teams read at ranks 16 and 26 tuned the public Gemma-2 QLoRA recipe on the labeled data only (LoRA capacity, max length, swap TTA, truncation side); rank 21 is the exception, with pseudo labels on a selection of the 100k UltraFeedback rows.",
   "leaderboard_note": "Final scores are on the replacement test set and are log loss, lower is better. Rank 1 scored 0.96898, rank 2 0.97425, rank 5 0.98129. Gold reached rank 13 (0.98392); rank 14, the first silver row, shows the same 0.98392. Rank 49 (silver) scored 0.99076; the silver and bronze cutoffs were not read. The same submissions scored about 0.10 lower on the old public leaderboard (rank 9: 0.881 public, 0.9828 final; rank 26: 0.893 public, 0.98728 final), so the new test data was harder for everyone; no source read explains why. Among the teams read, the old public order held: 0.868 to 0.881 public for ranks 1, 2, 3, and 9, 0.885 for rank 16, 0.891 for rank 21, 0.893 for rank 26. Most top rows carry '(no leak)' in the team name; the pages read do not define the tag.",
   "sources": [
     {
@@ -106,7 +106,7 @@
       ],
       "summary": "Trained Llama3-70B and Qwen2-72B (QLoRA) and Gemma2-9B (LoRA) as 3-class sequence classifiers in 5 folds, then distilled the teachers' logits over the training set into Gemma2-9B. The LoRA weights of the five student folds were averaged into one model, merged, quantized to 8-bit with GPTQ, and run with TTA at max length 2000. The final submission is a single 9B model.",
       "key_points": [
-        "The author names distillation from the larger models as the most important part; 5-fold CV log loss was 0.876 for Qwen2-72B, 0.875 for Llama3-70B, and 0.867 for the distilled Gemma2-9B, as the write-up reports them",
+        "The author names distillation from the larger models as the most important part; the mean of the five per-fold CV values it lists is 0.876 for Qwen2-72B, 0.875 for Llama3-70B, and 0.867 for the distilled Gemma2-9B",
         "Each fold trains on 4/5 of the Kaggle train data plus the 33k set and validates on 1/5 of the Kaggle data; the teachers then give logits for the training set, and the student adds a distillation loss (KL divergence, per the author's comments) at lr 5e-5",
         "Before fine-tuning, all three models get one post-pretraining epoch at lr 1e-5 on the 'ut' dataset from a public discussion, which the author describes as slightly inaccurate 3-class data",
         "LoRA on all linear layers with r=64 and alpha=128, max length 1024, 2 epochs, global batch size 64, on 8 x A100 80G",
@@ -272,7 +272,7 @@
         "Pretraining on reward data was the largest gain: the write-up says it boosted scores by up to 20 points on CV and the public leaderboard",
         "The idea came from studying RewardBench: RLHFlow models trained on UltraFeedback-like data did well when fine-tuned",
         "Binary win/loss labels and all of UltraFeedback were enough; MSE on reward-score differences, other data subsets, and keeping the head had little effect (keeping the head was a tiny bit worse)",
-        "Two models from one configuration, one trained and run on the swapped order, give diversity and replace TTA; local single-fold log loss about 0.880 for one model and 0.873 for the blend",
+        "Two models from one configuration, one trained and run on the swapped order, give some diversity, and the write-up describes the swapped one as its TTA; local single-fold log loss about 0.880 for one model and 0.873 for the blend",
         "Inference in INT8 via bitsandbytes with float16 compute, sorted by length, half of the data on each T4; the final submission used a 4k context for safety on the rerun",
         "Trained with H2O LLM Studio"
       ],
@@ -406,12 +406,12 @@
           "note": "A team member's comment under the rank 1 write-up: knowledge distillation mostly overfit for them."
         }
       ],
-      "summary": "An ensemble of two Gemma2-9b-it models at max length 4096. Targets are 0.5 x the competition label + 0.5 x an out-of-fold soft label, and a selection of 100k UltraFeedback rows and the 33k set were pseudo-labeled and treated like competition data. One model also reads rounded text statistics written into the prompt. Every strategy was tested only on full runs of 20 hours or more.",
+      "summary": "An ensemble of two Gemma2-9b-it models at max length 4096. Targets are 0.5 x the competition label + 0.5 x an out-of-fold soft label, and a selection of the 100k UltraFeedback rows and the 33k set were pseudo-labeled and treated like competition data. One model also reads rounded text statistics written into the prompt. Every strategy was tested only on full runs of 20 hours or more.",
       "key_points": [
         "The largest gain came from relabeling the training data with out-of-fold soft labels and pseudo-labeling the external data; no number is given",
         "Model 1: public 0.90292, old private 0.90803, fit on all data with no local validation. Model 2: public 0.90100, old private 0.90749, local validation 0.898",
         "Rounded text statistics in the prompt (length, sentence and paragraph statistics, repetition and punctuation density) did better on ties and slightly worse on winner predictions",
-        "The 33k and 100k external sets gave some gain but mostly stability between validation and the leaderboard",
+        "The external data (the 33k set and a selection of the 100k UltraFeedback rows) gave some gain but mostly stability between validation and the leaderboard",
         "Dynamic padding and dynamic batch sizing (about 18% extra speed-up) made 2 x 4096-token inference feasible",
         "Validation was always fold 0 of a six-fold split, which turned out to be the hardest fold; local validation and the public leaderboard differed by under 0.01",
         "Public score went from 0.897 to 0.891 on the final day, mostly because long trainings finished"
@@ -501,11 +501,11 @@
       "title": "Distilling the fold logits of Llama3-70B and Qwen2-72B teachers into one Gemma2-9B won by 0.005 over a field that trained 9B models on the hard labels",
       "category": "knowledge_distillation",
       "gap_type": "scale_compute",
-      "winners_did": "Rank 1 fine-tuned Llama3-70B and Qwen2-72B with QLoRA in 5 folds on 8 x A100 80G, took their logits over the training set, and trained Gemma2-9B with a KL distillation loss added to the label loss. The LoRA weights of the five student folds were averaged into one adapter, so the submission was a single 8-bit 9B model with TTA.",
+      "winners_did": "Rank 1 fine-tuned Llama3-70B and Qwen2-72B with QLoRA in 5 folds on 8 x A100 80G, took their logits over the training set, and trained Gemma2-9B with a KL distillation loss added during fine-tuning (the author mentions at least three losses and names only this one). The LoRA weights of the five student folds were averaged into one adapter, so the submission was a single 8-bit 9B model with TTA.",
       "field_did": "Rank 16 (silver) trained Gemma2-9B LoRA directly on the human labels and reports CV 0.878 for its best single model, on its own split. Rank 26 did the same from the public notebook. A member of the rank 21 team says knowledge distillation mostly overfit for them. Inside the gold zone, rank 13 distilled from a single Gemma 27B without success and says an ensemble of large teachers would have been better; ranks 2 and 3 could not make gemma-2-27b train well enough to keep it.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The inference limit of 9 hours on two T4s admits 8B-9B models only, and a human vote is a noisy single draw of a preference. Teacher logits from 70B-class models are a smoother and better-informed target than the vote, so the student gets the larger models' judgment without paying for them at inference, and weight averaging keeps five folds inside one model's time budget.",
-      "impact": "5-fold CV log loss as the write-up reports it: Qwen2-72B 0.876, Llama3-70B 0.875, distilled Gemma2-9B 0.867. Final 0.96898 against 0.97425 for rank 2 and 0.98392 at the gold cutoff. The write-up gives no run of the student without distillation.",
+      "impact": "Mean of the five per-fold CV values that the write-up lists: Qwen2-72B 0.876, Llama3-70B 0.875, distilled Gemma2-9B 0.867. Final 0.96898; the leaderboard shows 0.97425 for rank 2 and 0.98392 at the gold cutoff. The write-up gives no run of the student without distillation.",
       "transfer": "When the inference budget caps model size but training compute does not, train the largest models that fit your training hardware as out-of-fold teachers and distill their logits into the deployable size before adding more small models. Use several strong teachers; one mid-size teacher did not work for rank 13.",
       "ranks": [1],
       "evidence": [
@@ -529,15 +529,15 @@
     },
     {
       "id": "lmsys-chatbot-arena/i2",
-      "title": "Soft-labeling 30k to 500k+ extra conversation pairs, many built from LMSYS-1M prompts, with a first-stage ensemble and retraining on them",
+      "title": "Soft-labeling 30k to 500k+ extra conversation pairs, many built from LMSYS-1M prompts, with a first-stage model or ensemble and retraining on them",
       "category": "pseudo_labeling",
       "gap_type": "data_advantage",
-      "winners_did": "Rank 2 pseudo-labeled 240k pairs (110k from lmsys-1m, 130k from other datasets) with its stage 1 ensemble, trained on them, then fine-tuned again on the labeled data. Rank 3 generated about 500k response pairs from diverse LLMs on LMSYS-1M prompts with vLLM and soft-labeled them with an ensemble of baselines. Rank 9 sampled about 45k two-response pairs from lmsys-chat-1m, and rank 4 pseudo-labeled 30,000 UltraFeedback samples.",
-      "field_did": "Ranks 16 and 26 (silver) trained only on the competition rows plus the 21k deduplicated rows of the public 33k set, as the public notebook did; a commenter who reports 101st place says his approach matched rank 9's except for the chat-1m pseudo labels. The idea was not exclusive to gold and did not work for everyone: rank 21 (silver) pseudo-labeled 100k UltraFeedback rows and calls relabeling its largest gain, rank 13 (gold) lists pseudo-labeling as not working, rank 5 (gold) used none, and rank 16 saw no CV gain from 100k soft-labeled lmsys-1M pairs when he tried it after the competition.",
+      "winners_did": "Rank 2 pseudo-labeled 240k pairs (110k from lmsys-1m, 130k from other datasets) with its stage 1 ensemble, trained on them, then fine-tuned again on the labeled data. Rank 3 generated about 500k response pairs from diverse LLMs on LMSYS-1M prompts with vLLM and soft-labeled them with an ensemble of baselines. Rank 9 sampled about 45k two-response pairs from lmsys-chat-1m, and rank 4 pseudo-labeled 30,000 UltraFeedback samples with its single stage 1 model.",
+      "field_did": "Ranks 16 and 26 (silver) trained only on the competition rows plus the 21k deduplicated rows of the public 33k set, as the public notebook did; a commenter who reports 101st place says his approach matched rank 9's except for the chat-1m pseudo labels. The idea was not exclusive to gold and did not work for everyone: rank 21 (silver) pseudo-labeled a selection of the 100k UltraFeedback rows and calls relabeling its largest gain, rank 13 (gold) lists pseudo-labeling as not working, rank 5 (gold) used none, and rank 16 saw no CV gain from 100k soft-labeled lmsys-1M pairs when he tried it after the competition.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Only about 76k labeled battles existed, while the host's public LMSYS-1M set held about a million conversations without paired responses or votes. Pairs built on those prompts are in-domain inputs, and an ensemble's soft label carries the vote distribution, including the tie mass, that a single human vote hides.",
       "impact": "Rank 3: public 0.880 with pseudo labels against roughly 0.895 without, for the Gemma2 reward model. Rank 9: public 0.887 to 0.881 for two Gemma2 models. Rank 2: single-model validation 0.891 and 0.899 in stage 1 (no TTA) against 0.884 and 0.890 in stage 3; the TTA setting of the stage 3 numbers is not stated.",
-      "transfer": "When unlabeled inputs from the same source as the test set are public (here raw prompts without paired responses or votes), build training pairs from them, label them with the probabilities of your best ensemble, pretrain on them, and finish on the real labels. Size matters: the gains reported here came from 45k to 500k pairs with ensemble labels.",
+      "transfer": "When unlabeled inputs from the same source as the test set are public (here raw prompts without paired responses or votes), build training pairs from them, label them with the probabilities of your best ensemble, pretrain on them, and finish on the real labels. Size matters: the gains reported here came from 45k to 500k pairs; ranks 2 and 3 labeled theirs with an ensemble.",
       "ranks": [2, 3, 4, 9],
       "evidence": [
         {
@@ -561,6 +561,10 @@
         {
           "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
           "note": "Author comment: post-competition pseudo-labeling of 100k lmsys-1M pairs gave no CV gain."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/cast-no-leak-4th-place-solution",
+          "note": "30,000 UltraFeedback samples labeled by the stage 1 model, then a new model trained from scratch."
         }
       ],
       "evidence_level": "primary",
@@ -572,7 +576,7 @@
       "title": "Starting from reward models or pretraining on public preference data such as UltraFeedback, instead of fine-tuning a chat model directly",
       "category": "pretraining_transfer",
       "gap_type": "domain_insight",
-      "winners_did": "Rank 5 studied RewardBench, saw that RLHFlow models did well when fine-tuned, and pretrained gemma-2-9b on UltraFeedback with binary win/loss labels before the competition fine-tune. Rank 3 fine-tuned from FsfairX-Gemma2-RM and the RLHFlow pair-preference LLaMA3-8B. Rank 2 used ArmoRM-Llama3-8B as one of its two final models, rank 9 initialized Llama3-8b from the RLHFlow pair-preference model, and rank 13 ran two binary pretraining stages on about 700k and about 900k preference pairs. Rank 1 ran one post-pretraining epoch on an extra 3-class dataset.",
+      "winners_did": "Rank 5 studied RewardBench, saw that RLHFlow models did well when fine-tuned, and pretrained gemma-2-9b on public reward data, mostly UltraFeedback, with binary win/loss labels before the competition fine-tune. Rank 3 fine-tuned from FsfairX-Gemma2-RM and the RLHFlow pair-preference LLaMA3-8B. Rank 2 used ArmoRM-Llama3-8B as one of its two final models, rank 9 initialized Llama3-8b from the RLHFlow pair-preference model, and rank 13 ran two binary pretraining stages on about 700k and about 900k preference pairs. Rank 1 ran one post-pretraining epoch on an extra 3-class dataset.",
       "field_did": "The public notebook and ranks 16 and 26 (silver) fine-tuned gemma-2-9b-it from the instruct checkpoint, and the self-reported rank 52 repository used gemma-2-9b and llama-3.1-8b the same way. Rank 16 did try UltraFeedback pretraining and says it did not help; he kept the same head and suspects that was the difference, though rank 5 found keeping the head only a tiny bit worse.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Predicting which response a person prefers is the task reward models are trained for, and far more pairwise preference data exists in public than the competition supplied. A backbone that already ranks responses needs the competition data only to learn the Arena population and the tie class.",
@@ -597,6 +601,18 @@
         {
           "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/dont-shake-pls-26th-solution-for-lmsys-chatbot-are",
           "quote": "Our final model was developed from the public notebook of Gemma-2-9b in 4-bit"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/rist-pref-no-leak-2nd-place-solution",
+          "note": "ArmoRM-Llama3-8B is one of the two final models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "note": "Llama3-8b starts from RLHFlow's pair-preference reward model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+          "note": "One epoch on the 3-class 'ut' dataset at lr 1e-5 before fine-tuning."
         }
       ],
       "evidence_level": "primary",
@@ -608,7 +624,7 @@
       "title": "Removing A/B position bias in training (both orders in one step, or a second model trained on swapped data) instead of only swap TTA on one model",
       "category": "augmentation",
       "gap_type": "better_execution",
-      "winners_did": "Rank 2 put every sample and its swapped copy into the same optimizer step (full swap). Ranks 5 and 9 trained a second copy of the same model on data with responses A and B swapped and ensembled the two in place of TTA. Rank 13 trained one model on AB and predicted on BA and the other the reverse.",
+      "winners_did": "Rank 2 put every sample and its swapped copy into the same optimizer step (full swap). Ranks 5 and 9 trained a second copy of the same model on data with responses A and B swapped and blended the two, one order per model: rank 9 did so instead of TTA, and rank 5 describes the swapped-order model as its TTA. Rank 13 trained one model on AB and predicted on BA and the other the reverse.",
       "field_did": "The public notebook shipped with its TTA flag off. Rank 26 (silver) trained on one order, used swap TTA at inference, and lists the dual model trained on swapped data as an idea it did not test. Rank 16 (silver) used TTA with two different Gemma2 models. Swap TTA itself was common in both groups: ranks 3 and 4 used it too.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The label is antisymmetric in the order of the two responses, and a model trained on one order learns a position preference. Swap TTA averages that bias out but doubles the inference cost for the same weights, while a second model trained on the swapped order costs the same time and adds the diversity of another training run.",
@@ -631,6 +647,18 @@
         {
           "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
           "quote": "Use TTA! Change `tta = False` to `tta = True` boosts `LB 0.941 => 0.926`"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/team-danube-5th-place-solution-team-danube",
+          "note": "One run on the original order and one on the swapped order, blended."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/gpt2-chatbot-which-trusted-cv-13th-place-solution-",
+          "note": "AB-trained model predicts on BA and the reverse, combined by weighted average."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "note": "Swap TTA worth about 0.007, depending on the backbone."
         }
       ],
       "evidence_level": "primary",
@@ -642,10 +670,10 @@
       "title": "Keeping the end of the conversation under truncation instead of the tokenizer's default cut from the right",
       "category": "input_representation",
       "gap_type": "domain_insight",
-      "winners_did": "Ranks 9 and 13 truncated from the left so the last turns survive, rank 4 wrote a template that cuts the last round proportionally (about 20% of the remaining tokens for the prompt and 40% for each response), and rank 3 kept the first 2 and last 2 turns of long conversations. Rank 16 (silver) made the same change and measured it.",
-      "field_did": "The public notebook that most of the field started from truncated from the right, which removes the end of the input; rank 16 measured the switch from that default. Rank 26 (silver) replaced it with its own proportional scheme, so this gap is against the public baseline, not against the silver teams read.",
+      "winners_did": "Ranks 9 and 13 truncated from the left, which keeps the last turns, rank 4 wrote a template that cuts the last round proportionally (about 20% of the remaining tokens for the prompt and 40% for each response), and in one of rank 3's two pipelines (Raja's LLaMA baseline) conversations over 4 turns kept the first 2 and last 2 turns, while his teammate Mark did no such turn selection. Rank 16 (silver) made the same change and measured it.",
+      "field_did": "The public notebook that most of the field started from truncated from the right, as rank 16's wording implies, which removes the end of the input; rank 16 measured the switch to the left. Rank 26 (silver) replaced it with its own proportional scheme, so this gap is against the public baseline, not against the silver teams read.",
       "contrast_basis": "public_baseline",
-      "why_it_mattered": "The voter judges after reading the final responses, and with the prompt first and the two responses after it, right truncation removes response B first. Rank 13 argues that keeping the end simulates how a person skims the history.",
+      "why_it_mattered": "The voter judges after reading the final responses, and with the prompt first and the two responses after it, right truncation removes response B first. Rank 13 also interleaves the turns, which it says better simulates how a person skims the history.",
       "impact": "Rank 16: public 0.890 to 0.885 from left instead of right truncation. Rank 13: about 0.01 CV for its whole prompt strategy, of which left truncation is one part.",
       "transfer": "When inputs exceed the context you can afford and the label depends on the latest part of a sequence, decide explicitly which side to drop and test it early; for paired responses, split the budget so neither response is cut away entirely.",
       "ranks": [3, 4, 9, 13, 16],
@@ -657,27 +685,35 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/gpt2-chatbot-which-trusted-cv-13th-place-solution-",
-          "quote": "This better simulates how a person would skim through conversation history."
+          "quote": "I truncated the input from the left (the start of the conversation)"
         },
         {
           "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/cast-no-leak-4th-place-solution",
           "quote": "it can reasonably truncate the last round of the conversation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "note": "truncation_side = left; 256 x 6 tokens in training and 256 x 7 at inference."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "note": "Raja's baseline keeps the first 2 and last 2 turns; Mark did no turn truncation."
         }
       ],
       "evidence_level": "primary",
-      "confidence": "high",
+      "confidence": "medium",
       "tags": ["truncation", "left truncation", "truncation side", "max length", "multi-turn", "token budget", "prompt template"]
     },
     {
       "id": "lmsys-chatbot-arena/i6",
-      "title": "Giving the adapter far more capacity than the public QLoRA notebook: no frozen layers, all linear modules, rank 64 and up, or full fine-tuning",
+      "title": "Giving the adapter more capacity than the public QLoRA notebook (r=16, freeze=16): no frozen layers, all linear modules, rank 32 and up, or full fine-tuning",
       "category": "training_recipe",
       "gap_type": "better_execution",
-      "winners_did": "Ranks 1, 3, and 9 put LoRA on all linear layers with ranks from 32 to 128, rank 4 used r=64 on seven module types with no frozen layers, and rank 2 trained all parameters in BF16 with Kahan summation. Rank 16 (silver) followed the same direction up to rank 1024 with alpha 4 and published each step.",
+      "winners_did": "Ranks 1, 3 (Mark's model), and 9 put LoRA on all linear layers with r=64, r=64, and r=32 (Gemma2) or 128 (Llama3), rank 4 used r=64 on seven module types with no frozen layers, and rank 2 trained all parameters in BF16 with Kahan summation. Rank 16 (silver) followed the same direction up to rank 1024 with alpha 4 and published each step.",
       "field_did": "The public notebook used a smaller adapter with frozen layers and fewer target modules, as rank 16's list of changes from it shows, and scored 0.926 with TTA. Rank 26 (silver) raised the rank to 128 on five module types.",
       "contrast_basis": "public_baseline",
       "why_it_mattered": "A chat model has to become a calibrated 3-class judge of long paired texts, which is a large change of behavior; a small adapter on a few attention matrices of the upper layers underfits it. Log loss rewards every gain in calibration, so the extra capacity shows directly.",
-      "impact": "Rank 16, public leaderboard: 0.926 to 0.913 from r=64, alpha=16, and no frozen layers; 0.913 to 0.903 from adding the down, up, o, and gate projections at alpha=4; rank 1024 about 0.002 better than rank 16. A commenter there reports 0.923 to 0.903 from full fine-tuning. Rank 13 reports about 0.02 from rsLoRA.",
+      "impact": "Rank 16, public leaderboard: 0.926 to 0.913 from r=64, alpha=16, and no frozen layers; 0.913 to 0.903 from adding the down, up, o, and gate projections at alpha=4; rank 1024 about 0.002 better than rank 16. A commenter there reports 0.923 to 0.903 from full fine-tuning (with TTA and max length 2048), while rank 16 himself got no CV or leaderboard gain from it. Rank 13 reports about 0.02 from rsLoRA.",
       "transfer": "When a public LoRA baseline exists for a task that changes what the backbone outputs, first sweep adapter capacity (target modules, frozen layers, rank, and the alpha to rank ratio) before changing data or architecture; the public settings are often chosen to fit a free GPU, not to score.",
       "ranks": [1, 2, 3, 4, 9, 16],
       "evidence": [
@@ -697,22 +733,34 @@
           "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/gpt2-chatbot-which-trusted-cv-13th-place-solution-",
           "quote": "which provided a significant performance boost of around 0.02 from the start",
           "note": "On rsLoRA."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "note": "Mark: QLoRA r=64, alpha=16, all linear layers worked best. Raja's baseline: r=32; target layers not stated."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/cast-no-leak-4th-place-solution",
+          "note": "r=64, alpha=16, seven module types, freeze_layers 0."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "note": "All linear layers; Gemma2 r=32, alpha=64; Llama3 r=128, alpha=128."
         }
       ],
       "evidence_level": "primary",
-      "confidence": "high",
+      "confidence": "medium",
       "tags": ["lora rank", "lora alpha", "target modules", "freeze layers", "qlora", "full fine-tuning", "rslora", "adapter capacity"]
     },
     {
       "id": "lmsys-chatbot-arena/i7",
-      "title": "8-bit or fp16 inference with length-sorted, padding-free batches bought 3k to 4k tokens of context and a second model on two T4s",
+      "title": "8-bit or fp16 inference with length-aware or padding-free batches bought 3k to 4k tokens of context and a second model on two T4s",
       "category": "efficiency_engineering",
       "gap_type": "engineering_under_constraints",
-      "winners_did": "Rank 2 ran 7B-9B models in fp16 on two T4s with sequences concatenated without padding and Triton kernels taken from lightllm and lmdeploy, at up to about 4340 tokens. Ranks 1, 5, and 9 moved from 4-bit to 8-bit (GPTQ or bitsandbytes) because it was faster with no drop in score, sorted by length, and set batch size by token count; rank 5 says two models fit at 8k tokens. Ranks 16 and 21 (silver) did the 8-bit or dynamic-batching part as well.",
+      "winners_did": "Rank 2 ran 7B-9B models in fp16 on two T4s with sequences concatenated without padding and Triton kernels taken from lightllm and lmdeploy, at up to about 4340 tokens. Rank 9 used 8-bit instead of 4-bit quantization for speed, saw no drop in score, and set batch size by token length. Rank 5 ran INT8 with bitsandbytes, sorted by length, and says two models fit at 8k tokens (it submitted 4k). Rank 1 submitted an 8-bit GPTQ model at 2000 tokens and gives no reason for the format. Rank 16 (silver) also moved to 8-bit, and rank 21 (silver) used dynamic padding and batch sizing.",
       "field_did": "The public notebook ran Gemma-2-9b in 4-bit. Rank 26 (silver) kept 4-bit for a single model and lists 8-bit quantization as an idea it did not test. Inside the gold zone, rank 3 names as a regret that it did not learn in time that 8-bit was faster, which cost it proper TTA on Gemma2, and rank 9 could run its third model only on part of the test set.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "With 9 hours on two T4s, every saved second converts into a longer context, a swap pass, or a second model, each of which was worth 0.001 to 0.007 log loss here. 4-bit weights are smaller but slower to run than 8-bit, so the default that the public notebook chose for memory was not the fastest one.",
-      "impact": "Rank 16: 0.894 to 0.893 from max length 3072 made possible by 8-bit inference, then 0.893 to 0.891 from TTA with a second Gemma2. Rank 21: dynamic batch sizing about 18% faster on top of dynamic padding. Rank 3: swap TTA worth about 0.007 that it could not fully afford.",
+      "impact": "Rank 16: 8-bit about 10% faster than 4-bit; 0.894 to 0.893 from max length 3072 made possible by 8-bit inference, then 0.893 to 0.891 from TTA with a second Gemma2. Rank 21: dynamic batch sizing about 18% faster on top of dynamic padding. Rank 3: swap TTA worth about 0.007 that it could not fully afford.",
       "transfer": "When a notebook time limit decides how many models and tokens you can run, benchmark quantization formats for speed and not only memory, sort inputs by length, size batches by token count, and split the data across the GPUs before designing the ensemble.",
       "ranks": [1, 2, 5, 9, 16, 21],
       "evidence": [
@@ -735,6 +783,18 @@
         {
           "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/dont-shake-pls-26th-solution-for-lmsys-chatbot-are",
           "note": "4-bit model; 8-bit quantization listed as untested."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
+          "note": "8-bit is 10% faster than 4-bit; it avoided the timeout at max length 3072."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+          "note": "8-bit GPTQ with TTA at length 2000; longer inputs timed out."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "note": "Regret about not finding in time that 8-bit was faster; swap TTA about 0.007."
         }
       ],
       "evidence_level": "primary",

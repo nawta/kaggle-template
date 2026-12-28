@@ -24,9 +24,9 @@
   ],
   "metric": "RSNA Lumbar Metric (the queue index calls it RSNA Lumbar Metric 71549): a sample-weighted log loss over three severity classes, lower is better. Rank 6 reports it as the mean of four parts: spinal canal stenosis, neural foraminal narrowing, subarticular stenosis, and an any-severe-spinal term. The overview page did not return the definition, so the class weights are not recorded here; rank 3 trained with cross-entropy weights 1, 2, 4 for normal/mild, moderate, severe.",
   "n_teams": 1874,
-  "summary": "Grade three degenerative conditions of the lumbar spine (spinal canal stenosis, left and right neural foraminal narrowing, left and right subarticular stenosis) at five disc levels from L1/L2 to L5/S1 as normal/mild, moderate or severe, 25 targets per MRI study, from three series types (sagittal T1, sagittal T2/STIR, axial T2). The finding occupies a small region of a few slices in a whole-spine study, each series type shows a different condition best, the number and ordering of slices and of axial series varies between studies, the severe class is rare, and both the severity labels and the level coordinates contain errors (several teams found levels mislabeled by one).",
+  "summary": "Grade three degenerative conditions of the lumbar spine (spinal canal stenosis, left and right neural foraminal narrowing, left and right subarticular stenosis) at five disc levels from L1/L2 to L5/S1 as normal/mild, moderate or severe, 25 targets per MRI study, from three series types (sagittal T1, sagittal T2/STIR, axial T2). The finding occupies a small region of a few slices in a whole-spine study, each series type shows a different condition best, the number and ordering of slices and of axial series varies between studies, the severe class is rare, and both the severity labels and the level coordinates contain errors (rank 24 found vertebrae mislabeled, usually off by one level).",
   "baseline": "The public starting point named by the rank 75 team was itsuki9180's baseline and submission notebook: ten evenly spaced slices per series type stacked on the channel axis into one (30, 512, 512) input, an EfficientNet backbone and one fully connected layer with 75 outputs, with no localization. Whole-image variants of it sat far from the medals in what was read: rank 75's attention MIL on whole slices scored 0.55 public before the team added crops, and a full-slice 'sandwich' input is quoted at 0.47 public in the rank 27 write-up. The shared tools that most write-ups build on were hengck23's 2D-to-3D DICOM projection notebook, a public two-stage demo workflow thread, and brendanartley's Lumbar Coordinate Pretraining Dataset. A YOLOv8 detector whose box classes encode level and severity finished rank 67 (0.43 public, 0.49 private).",
-  "what_separated_top": "Cropping around localized disc levels was necessary but not what split gold from silver: every medal team read did it. The gold teams differed in how much they got out of the crops: they trained the grading model to tolerate localization error (jittered slice index and coordinates at ranks 1, 2 and 6), pooled all levels and both sides into one sample space instead of specializing models (ranks 3 and 5), supervised the per-slice attention with auxiliary losses (ranks 1, 3, 4), mapped sagittal level keypoints onto axial slices through DICOM geometry (ranks 1, 2, 3, 6), and combined 15 to 30 models with stackers or losses aimed at the weighted log loss (ranks 4, 5, 6). Ranks 2 and 3 also removed or corrected mislabeled samples, though rank 1 won without reporting any cleaning.",
+  "what_separated_top": "Cropping around localized disc levels was necessary but not what split gold from silver: every medal team read did it except rank 67, which has no second stage. The gold teams differed in how much they got out of the crops: they trained the grading model to tolerate localization error (jittered slice index and coordinates at ranks 1 and 2), pooled all levels and both sides into one sample space (rank 3) or modeled only the conditions of one level together (rank 5), trained attention-pooled slice encoders with auxiliary losses (on the attention scores at rank 1, in the spinal canal classifier only at rank 3, not defined at rank 4), mapped sagittal level keypoints onto axial slices through DICOM geometry (ranks 1, 2, 3, 6), and finished with stackers (ranks 4 and 6, the latter trained on the metric) or a head fine-tuned on the weighted log loss (rank 5). Ranks 2 and 3 also removed or corrected mislabeled samples, though rank 1 won without reporting any cleaning.",
   "leaderboard_note": "Private scores: rank 1 0.388936, rank 2 0.389591, rank 3 0.391374, rank 13 (last gold) 0.412100, rank 14 (first silver) 0.413442, rank 49 0.481395. The leaderboard extract stops at rank 49 and omits rows 7 and 11, so the silver cutoff (rank 93 by the medal rule) and the bronze cutoff (rank 187) were not read; rank 67 reports 0.49. Every team that reports both scores shows private about 0.05 worse than public (rank 6: 0.355 to 0.401, rank 7: 0.35 to 0.40, rank 27: 0.39 to 0.44, rank 67: 0.43 to 0.49), a uniform offset. Rank movement between public and private was not established.",
   "sources": [
     {
@@ -130,12 +130,12 @@
           "note": "Yuji's inference notebook, named in the search summary as an ensemble of small models."
         }
       ],
-      "summary": "A four-person ensemble; only Ian Pan's part was read. It localizes the slice per level with CNN-transformer models that predict both the distance to the target slice and a slice label, regresses keypoints in 2D, then grades 3-channel crops with simple 2D CNNs trained on 27 jittered crops per target and averaged over the same 27 crops at test time. Spinal canal stenosis is predicted from both sagittal T2 and axial T2, and the team retrained on data with high-error samples removed in the last week.",
+      "summary": "A four-person ensemble; only Ian Pan's part was read. It localizes the slice per level with CNN-transformer models that predict both the distance to the target slice and a slice label, regresses keypoints in 2D, then grades 3-channel crops with simple 2D CNNs trained on 27 jittered crops per target and aggregated over those crops by median or mean at test time. Spinal canal stenosis is predicted from both sagittal T2 and axial T2, and the team retrained on data with noisy samples removed as a last-minute step.",
       "key_points": [
         "27 crops per target (3 slice offsets times 9 in-plane offsets) used for training and aggregated by median or mean at inference; Ian says this improved performance significantly and lists it first among his top three elements",
         "Spinal canal stenosis graded from both sagittal T2 and axial T2 crops, averaged with weight 1 and 0.5 (equal weights made little difference)",
-        "Noise reduction in the final week: per a search summary of Yuji's section, samples whose label differed from the ensemble out-of-fold prediction (CV 0.3687) by 0.8 or more were removed and the classifiers retrained; Ian reports a notable LB improvement and had expected none",
-        "Axial slices are labeled into 11 level classes, and a length-5 vector of distances to the sagittal T2 canal levels (mapped with hengck23's code) is concatenated to each slice embedding, which fixed frequent off-by-one level errors",
+        "Noise reduction as a last-minute step: per a search summary of Yuji's section, not confirmed on the page, samples whose label differed from the ensemble out-of-fold prediction (CV 0.3687) by 0.8 or more were removed and the classifiers retrained; Ian reports a notable LB improvement and had expected none",
+        "Axial slices are labeled into 11 level classes, and a length-5 vector of distances to the sagittal T2 canal levels (mapped with hengck23's code) is concatenated to each slice embedding, which significantly improved predictions that were often off by one level",
         "Slice selection differs by series: minimum predicted distance was better for foraminal, maximum classification score for subarticular",
         "Simple 2D CNNs were the best single models; attention pooling and CLAM-style MIL models (maxvit_tiny_tf_512, coatnet_1_rw_224, NFNet-0, CSN-ResNet101) were added for diversity",
         "Ian's part alone: CV 0.3805, public LB 0.35"
@@ -179,11 +179,11 @@
       "summary": "CenterNet keypoint detectors (EfficientNet-B6 on sagittal, B4 on axial) crop each disc level, axial slices are assigned to levels through real-world coordinates, and two generic classifiers grade the crops: a Center Classifier for spinal canal stenosis and a Side Classifier for foraminal and subarticular stenosis. Each classifier is a 2D encoder with attention over 15 sagittal T1, 15 sagittal T2 and 10 axial slices, and the final submission averages 30 models.",
       "key_points": [
         "No model is specialized by disc level or side: every level is an independent sample (five times the data per condition) and left and right are unified by reversing the sagittal slice order and flipping the axial image (ten times the data for the side conditions)",
-        "All coordinate annotations were manually reviewed and wrong ones corrected after forum threads reported label noise; the sagittal detector also used the external Coordinate Pretraining Dataset and pseudo labels on the rest of the competition data",
-        "Auxiliary losses on the other conditions' severity and on slice-level predictions, and cross-entropy weights 1, 2, 4 that favor the severe class",
+        "\"All annotations\" were manually reviewed and wrong ones corrected after forum threads reported label noise, as stated in the section on the disc-level keypoint detector; the sagittal detector also used the external Coordinate Pretraining Dataset and pseudo labels on the rest of the competition data",
+        "Auxiliary losses on the other conditions' severity and on slice-level predictions in the Center Classifier, and cross-entropy weights 1, 2, 4 that favor the severe class",
         "Best single pair CV 0.3858, 30-model simple average CV 0.3643",
         "Temperature scaling with T = 0.91 on the spinal canal stenosis logits and flip TTA on axial images",
-        "Validation by StratifiedGroupKFold on study_id, stratified by the number of moderate-or-worse findings per study",
+        "Validation by a stratified k-fold grouped by study_id, stratified by the number of moderate-or-worse findings per study",
         "Crop size and crop method made almost no difference; soft pseudo labels for severity were kept only for diversity"
       ],
       "what_didnt_work": [
@@ -235,9 +235,9 @@
       ],
       "summary": "Two members built independent keypoint and grading pipelines and combined them by stacking. One member's multi-view, multi-condition model encodes crops from all three series with a 2D backbone, a transformer encoder and attention pooling; the other's single-view, single-condition 2.5D CNNs grade patches normalized by keypoint geometry. The outputs go to an MLP stacker guided by Nelder-Mead weights and to LightGBM and XGBoost stackers.",
       "key_points": [
-        "Stacking instead of averaging: an MLP with a skip connection learns the residual on top of the Nelder-Mead-optimized blend, plus one LightGBM and XGBoost model per level",
+        "Stacking instead of averaging: an MLP with a skip connection learns the residual on top of the Nelder-Mead-optimized blend, plus LightGBM and XGBoost stackers applied to each level separately",
         "The foraminal stacker takes the outputs for all three conditions, while the gradient-boosted stackers use only inputs of the same condition; predictions for other targets did not help there",
-        "For the multi-view model, attention pooling on the features before the transformer with an auxiliary loss is named as the key technique for training it",
+        "For the multi-view model, attention pooling on the features before the transformer with an auxiliary loss is named as a key technique for training it",
         "Patches are normalized by anatomy: sagittal crop scale from the mean distance between the five level keypoints, axial patches warped by an affine transform that puts the left and right keypoints at fixed positions",
         "Axial levels come from a 2.5D CNN plus LSTM on 128 x 128 slices, sagittal keypoints from UNet-style models trained on the shared Lumbar Coordinate Dataset",
         "Backbones caformer_s18, resnetrs50, rdnet_tiny, maxxvitv2_nano with several slice-sampling schemes for diversity"
@@ -284,7 +284,7 @@
         "Two-step training: first train without class weights to maximize AUC, then freeze the backbone and fine-tune only the head with the weighted competition loss; training with the weighted loss from the start overfit and gave poor AUC",
         "CutMix with p = 1.0 gave the highest AUC among flip, rotate, brightness, contrast, blur and mixup",
         "Heatmap labels are expanded with a Gaussian in x and y and halved for each slice away from the target in z, which sped up convergence and improved slice accuracy; a 2D UNet with a transformer or LSTM beat a 3D UNet on the slice axis",
-        "The best private score came from running stage 2 on the output of each stage-1 model separately and averaging, which the authors call TTA-like",
+        "The best private score came from an ensemble over the stage-1 models that the authors compare to test-time augmentation",
         "ConvNeXt beat RegNet and EfficientNet in stage 2; bigger backbones did not help"
       ],
       "what_didnt_work": [
@@ -331,11 +331,11 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "Three pipelines on a shared four-fold split: a sagittal-only CoAtNet crop model with RNN heads (about 0.42 private alone), a per-level axial and sagittal 2.5D EfficientNetV2 pipeline, and a study-level model that stacks axial, sagittal T1 and sagittal T2 crops of one disc into a 288 x 288 x 9 cube. All logits are concatenated and passed to an MLP that directly optimizes the competition metric.",
+      "summary": "Three pipelines with a common four-fold cross-validation approach: a sagittal-only CoAtNet crop model with RNN heads (about 0.42 private alone), a per-level axial and sagittal 2.5D EfficientNetV2 pipeline, and a study-level model that stacks axial, sagittal T1 and sagittal T2 crops of one disc into a 288 x 288 x 9 cube. All logits are concatenated and passed to an MLP that directly optimizes the competition metric.",
       "key_points": [
         "The final aggregator is an MLP on the concatenated logits of every model, trained on the competition metric, and it worked best when each target was treated independently with shared logit-layer weights",
         "The team trusted its four-fold CV over the public LB and expected a small shake-up: CV 0.382, public 0.355, private 0.401",
-        "Augmenting the target coordinate position (and random instance-range shifts) was very effective for crop localization",
+        "One of the three models lists, among its augmentations, shifting the target coordinate position, called very effective for the localization of crops, and a random shift of the crop's start and end slice; whether the grader or the localizer was trained this way is not stated",
         "Sagittal keypoints came from SpineNet points corrected for one-disc shifts and then retrained; series whose labels lay far from the SpineNet prediction were excluded",
         "Classifiers used cross-entropy tuned for AUC with MixUp; adding more frames and three RNN heads (left, right, centre) gave further gains",
         "The study-level 3D model drops one view with 10% probability and adds an auxiliary severe spinal canal stenosis loss"
@@ -663,7 +663,7 @@
       "title": "Training the grader on jittered slice indices and crop positions made it tolerate stage-1 localization error",
       "category": "augmentation",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 shifted the crop by plus or minus 10 px and the slice index by plus or minus 2 before cropping, with a probability set from each stage-1 model's measured error rate, and calls the slice shift crucial. Rank 2 trained on 27 crops per target (3 slice offsets times 9 in-plane offsets) and averaged the same 27 crops at inference. Rank 6 reports that augmenting the target coordinate position was very effective and also shifted the slice range. Rank 5 reached its best private score by running stage 2 on each stage-1 model's coordinates separately and averaging, though plain random plus or minus 1 slice shifts gave it no significant gain.",
+      "winners_did": "Rank 1 shifted the crop by plus or minus 10 px and the slice index by plus or minus 2 before cropping, with a probability set from each stage-1 model's measured error rate, and calls the slice shift crucial. Rank 2 trained on 27 crops per target (3 slice offsets times 9 in-plane offsets) and aggregated the predictions of those crops by median or mean at inference. Rank 6 lists, among the augmentations of one of its three models, that augmenting the target coordinate position was very effective for the localisation of crops, and a random shift of the start and end slice of the crop; it does not say whether the grader or the localizer was trained this way. Rank 5 reached its best private score with an ensemble over the stage-1 models that it compares to test-time augmentation, though plain random plus or minus 1 slice shifts gave it no significant gain.",
       "field_did": "None of the silver write-ups read describes perturbing the crop location or slice index: rank 24 crops at the detected centre and applies fixed millimetre offsets for the other conditions, rank 31 crops at the YOLO box, rank 75 crops 100 x 100 at the YOLOv8 location, and rank 67 has no second stage. Their graders were trained on crops from one localization and tested on crops from the same detector's errors.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "Rank 1's best slice model hits the exact annotated slice only 71% of the time and is one slice off in 27% of cases. A grader trained only on perfectly centred crops meets a shifted input in more than a quarter of test cases, so matching the training distribution to the stage-1 error removes a train-test gap that the pipeline itself creates.",
@@ -690,7 +690,7 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/two-people-5th-place-solution",
-          "note": "Lists random plus or minus 1 z-shifts as not significantly helpful, and the TTA-like averaging over stage-1 models as the best private ensemble."
+          "note": "Lists random plus or minus 1 z-shifts as not significantly helpful, and the TTA-like ensemble over stage-1 models as the best private ensemble."
         }
       ],
       "evidence_level": "primary",
@@ -711,14 +711,13 @@
       "title": "One level-agnostic and side-agnostic grader, with left and right unified by flipping, multiplied the training samples five to ten times",
       "category": "problem_framing",
       "gap_type": "better_execution",
-      "winners_did": "Rank 3 treated the slices of any disc level as an independent sample and made left and right equivalent by reversing the sagittal slice order and flipping the axial image, which it counts as five times the data for spinal canal stenosis and ten times for the side conditions; its list of failures includes models specialized per level, models specialized per side, and multi-level models. Rank 2's crop models grade one target crop at a time. Rank 5 restricted sequence modeling to the conditions of one level instead of all 25 targets and reports a significant gain.",
+      "winners_did": "Rank 3 treated the slices of any disc level as an independent sample and made left and right equivalent by reversing the sagittal slice order and flipping the axial image, which it counts as five times the data for spinal canal stenosis and ten times for the side conditions; its list of failures includes models specialized per level, models specialized per side, and multi-level models. Rank 2's crop models also grade one target crop at a time, but its write-up does not say that levels or sides share one model. Rank 5 restricted sequence modeling to the conditions of one level instead of all 25 targets and reports a significant gain.",
       "field_did": "Rank 31 pretrained one model and then fine-tuned a separate model for each lumbar level. Rank 75 and the public baseline predicted all levels and conditions of a study in one forward pass, so each study was a single sample. Two silver teams used part of the idea: rank 24 flipped right-side images for subarticular stenosis, and rank 27 found that position encodings should not distinguish sides.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Studies are few relative to the 25 targets and the severe class is rare. The appearance of a stenosis depends little on which level or side it is at, so pooling turns each study into 5 to 10 samples per condition and gives every model the rare severe cases of all levels, where per-level models split them five ways.",
       "impact": null,
       "transfer": "When the same judgment is made at several anatomical positions or symmetric sides and positives are rare, first try one shared model on position-normalized crops with mirrored sides, and treat position-specific models as the alternative to test, not the default.",
       "ranks": [
-        2,
         3,
         5
       ],
@@ -754,7 +753,7 @@
       "title": "Ranks 2 and 3 removed or corrected mislabeled samples, but rank 1 won without cleaning and a silver team fixed labels too",
       "category": "data_cleaning_relabeling",
       "gap_type": "data_advantage",
-      "winners_did": "Rank 3 manually reviewed every coordinate annotation and corrected the wrong ones after forum threads reported label noise. Rank 2 removed training samples in its last week and retrained; a search summary of Yuji's section gives the rule as a gap of 0.8 or more between the label and the ensemble out-of-fold prediction (CV 0.3687). Ian Pan of the same team had expected no gain and then ranked the step among his top three. Rank 6 corrected SpineNet keypoints for one-disc shifts and excluded series whose labels lay far from them, yet lists denoising techniques among what did not help.",
+      "winners_did": "Rank 3 manually reviewed \"all annotations\" and corrected the wrong ones by hand after forum threads reported label noise; it says so in the section on its disc-level keypoint detector. Rank 2 removed noisy training samples as a last-minute step and retrained; the part of its write-up that could be read does not give the removal rule. Ian Pan of the same team had expected no gain and then ranked the step among his top three. Rank 6 corrected SpineNet keypoints for one-disc shifts and excluded series whose labels lay far from them, yet lists denoising techniques among what did not help.",
       "field_did": "Rank 27 states that explicitly labeled crops were trusted as given, and ranks 31, 67 and 75 describe no label review at all. The practice was not exclusive to gold: silver rank 24 corrected vertebra labels that were off by one level over several iterations, and rank 1 reports no cleaning. So label cleaning is a measured gain for rank 2, not a clean line between gold and the field.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "The annotations came from more than 50 volunteer readers, and a level label shifted by one disc trains both the localizer and the grader on the wrong anatomy. With a weighted log loss, a confidently wrong severe label costs a lot both in training and in the validation score used to pick models.",
@@ -770,7 +769,7 @@
         {
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/ianpan-kevin-yuji-bartley-2nd-place-solution",
           "quote": "I thought the models could learn through the noise and that removing these samples would not change anything.",
-          "note": "Highlights section by Ian Pan. The 0.8 threshold is from a search summary of Yuji's section of the same page, which the proxy did not return."
+          "note": "Highlights section by Ian Pan. It refers to 'the noise reduction step described by Yuji', whose section the proxy did not return. A search summary gives the rule as a gap of 0.8 or more to the out-of-fold prediction; not confirmed."
         },
         {
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/sonyspine-s-tkmn-moyashii-3rd-place-solution",
@@ -803,10 +802,10 @@
     },
     {
       "id": "rsna-2024-lumbar-spine-degenerative-classification/i5",
-      "title": "Mapping sagittal level keypoints onto axial slices through DICOM geometry fixed off-by-one level errors that a per-view localizer makes",
+      "title": "Mapping sagittal level keypoints onto axial slices through DICOM geometry reduced off-by-one level errors that a per-view localizer makes",
       "category": "domain_knowledge",
       "gap_type": "domain_insight",
-      "winners_did": "Rank 2 projected the sagittal T2 canal keypoints into the axial series with hengck23's mapping code and concatenated a length-5 vector of distances to those levels to each axial slice embedding, which it says significantly improved subarticular level assignment. Rank 3 converted disc keypoints to real-world coordinates and assigned an axial slice to a level where it intersects the segment between adjacent vertebrae. Rank 1 followed hengck23's projection method for the axial slice index, and rank 6 used a sagittal-to-axial level mapping. Ranks 2, 3 and 6 then graded spinal canal stenosis from sagittal and axial crops together.",
+      "winners_did": "Rank 2 projected the sagittal T2 canal keypoints into the axial series with hengck23's mapping code and concatenated a length-5 vector of distances to those levels to each axial slice embedding, which it says significantly improved subarticular level assignment. Rank 3 converted disc keypoints to real-world coordinates and assigned an axial slice to a level where it intersects the segment between adjacent vertebrae. Rank 1 followed hengck23's projection method for the axial slice index, and rank 6 used a sagittal-to-axial level mapping. For spinal canal stenosis, rank 2 combined predictions from sagittal T2 and axial T2 crops, rank 3 fed sagittal and axial slices to one classifier, and rank 6 did so in one of its three models.",
       "field_did": "Rank 24 localized only on sagittal T2/STIR and placed the other regions by average millimetre offsets, and names as its own miss that it should have used those keypoints to zoom in on the locations in the other views. Rank 31 detected levels independently in each series with YOLO. The projection notebook was public, and silver rank 27 used it, so access to the idea was not the difference; rank 4 reached gold with a learned 2.5D CNN plus LSTM level classifier on axial slices instead.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "An axial slice shows one disc with no neighbors in view, so an image-only model cannot tell L3/L4 from L4/L5 and is often off by one level, which sends a crop of the wrong disc to the grader. The sagittal view shows all five levels at once, and the DICOM position and orientation tags give the exact transform between the two series.",
@@ -822,7 +821,7 @@
         {
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/ianpan-kevin-yuji-bartley-2nd-place-solution",
           "quote": "Using both sagittal T2 and axial T2 series to predict spinal canal stenosis",
-          "note": "Subarticular section: mapped sagittal T2 distances concatenated to the slice embedding fixed frequent off-by-one level errors."
+          "note": "Subarticular section: mapped sagittal T2 distances concatenated to the slice embedding significantly improved predictions that were often off by one level."
         },
         {
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/sonyspine-s-tkmn-moyashii-3rd-place-solution",
@@ -831,6 +830,14 @@
         {
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/this-is-spinal-tap-24th-place-solution-for-the-rsn",
           "note": "Hindsight section: should have used the sagittal T2/STIR keypoints to zoom in on locations in the other views."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/avengers-1st-place-solution",
+          "note": "Borrows hengck23's DICOM 2D-to-3D projection method for the axial instance_number."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/nvspine-6th-place-solution",
+          "note": "Maps the xyz position of the sagittal T2 series to the z-position of the axial series; model 3 takes axial, sagittal T1 and sagittal T2 crops of one disc."
         }
       ],
       "evidence_level": "primary",
@@ -848,10 +855,10 @@
     },
     {
       "id": "rsna-2024-lumbar-spine-degenerative-classification/i6",
-      "title": "Per-slice encoders pooled by attention needed auxiliary supervision to pay off",
+      "title": "Per-slice encoders pooled by attention were trained with auxiliary losses at three gold teams",
       "category": "multitask_auxiliary",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 replaced a plain 2.5D grader with attention-based MIL over the cropped slices (public 0.37 to 0.35) and then added a bi-LSTM and auxiliary cross-entropy losses on the attention scores (0.35 to 0.33 together with ensembling). Rank 3 added auxiliary losses for the other conditions' severity and for slice-level predictions to its 2D encoder plus attention models. Rank 4 names attention pooling before the transformer with an auxiliary loss as the key technique for training its multi-view model. Rank 6 added an auxiliary severe spinal canal stenosis loss.",
+      "winners_did": "Rank 1 replaced a plain 2.5D grader with attention-based MIL over the cropped slices (public 0.37 to 0.35) and then added a bi-LSTM and auxiliary cross-entropy losses on the attention scores (0.35 to 0.33 together with ensembling). Rank 3 added auxiliary losses for the other conditions' severity and for slice-level predictions to its Center Classifier (spinal canal stenosis), a 2D encoder plus attention; it mentions none for the Side Classifier. Rank 4 names attention pooling before the transformer with an auxiliary loss as a key technique for training its multi-view model, without defining the loss. Rank 6 added an auxiliary severe spinal canal stenosis loss to its study-level 3D model, which is not described as pooling slices by attention.",
       "field_did": "Slice-wise encoders with attention were known in the field: rank 75 found attention the best of bi-LSTM, GRU and attention for MIL, and rank 24 used time-distributed CNNs. Neither describes an auxiliary loss on the attention or on slices; rank 75 reports that one attention block after the encoder did not beat the baseline. The public baseline stacked slices as channels. Among gold teams the plain alternative also worked: rank 2's best single models were simple 3-channel 2D CNNs.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "With a few thousand crops and only a study-level severity label, an unsupervised attention layer has little signal to learn which slice carries the finding. The annotated slice index and the grades of the neighboring conditions are free extra targets that tell the attention where to look and regularize the encoder.",
@@ -860,8 +867,7 @@
       "ranks": [
         1,
         3,
-        4,
-        6
+        4
       ],
       "evidence": [
         {
@@ -880,6 +886,10 @@
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/brightskies-75th-place-solution",
           "quote": "the attention mechanism achieved the best results",
           "note": "MIL without auxiliary losses; one attention block after the encoder did not beat the baseline."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/nvspine-6th-place-solution",
+          "quote": "Additionally a loss is predicted for having a severe spinal_canal_stenosis condition in any of the 5 IVDs"
         }
       ],
       "evidence_level": "primary",
@@ -896,11 +906,11 @@
     },
     {
       "id": "rsna-2024-lumbar-spine-degenerative-classification/i7",
-      "title": "Gold teams aimed the last layer at the weighted log loss: metric-trained stackers, a head fine-tuned on the weighted loss, temperature scaling",
+      "title": "Gold teams aimed training or the last layer at the weighted log loss: a metric-trained MLP, a head fine-tuned on the weighted loss, temperature scaling",
       "category": "metric_optimization",
       "gap_type": "better_execution",
-      "winners_did": "Rank 6 fed the logits of all its models to an MLP trained directly on the competition metric, one target at a time. Rank 4 stacked with an MLP that learns a residual on top of Nelder-Mead blend weights, plus LightGBM and XGBoost per level. Rank 5 first trained for AUC without class weights, then froze the backbone and fine-tuned only the head on the weighted competition loss, because weighted training from the start overfit. Rank 3 trained with class weights 1, 2, 4 and sharpened the spinal canal logits with temperature 0.91. Rank 2 trained each crop model on a sample-weighted log loss.",
-      "field_did": "Rank 67 submitted detector confidences as probabilities: the maximum YOLOv8 box confidence per condition, level and severity, divided by the sum, and scored 0.49 private against 0.39 to 0.41 for the gold teams. The Siamese write-up of unknown rank likewise divided similarity scores by their sum. Rank 75's cascade of binary models looked good on its local score and failed on both leaderboards. Rank 24 trained with weighted cross-entropy and in hindsight wanted a larger ensemble; no stacking or calibration step is described at ranks 24, 27, 31 or 75.",
+      "winners_did": "Rank 6 fed the logits of all its models to an MLP trained directly on the competition metric, one target at a time. Rank 4 stacked with an MLP that learns a residual on top of Nelder-Mead blend weights, plus LightGBM and XGBoost stackers applied to each level separately; it does not say which loss or metric they optimize. Rank 5 first trained for AUC without class weights, then froze the backbone and fine-tuned only the head on the weighted competition loss, because weighted training from the start overfit. Rank 3 trained with class weights 1, 2, 4 and sharpened the spinal canal logits with temperature 0.91. Rank 2 trained each crop model on a sample-weighted log loss.",
+      "field_did": "Rank 67 submitted detector confidences as probabilities: the maximum YOLOv8 box confidence per condition, level and severity, divided by the sum, and scored 0.49 private against 0.39 to 0.41 for the gold teams. The Siamese write-up of unknown rank likewise divided similarity scores by their sum. Rank 75's cascade of binary models looked good on its local score and failed on both leaderboards. Rank 24 trained with weighted cross-entropy and in hindsight wanted a larger ensemble; its master model merges all outputs of a level, but it describes no calibration step. No stacking or calibration step is described at ranks 27, 31 or 75.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The metric is a log loss in which severe cases weigh more and an any-severe term is added, so it rewards calibrated probabilities on the rare class more than ranking quality. A stacker or a head fitted on out-of-fold predictions with the metric itself corrects each model's calibration per target, which plain averaging of differently trained models does not.",
       "impact": null,
@@ -928,6 +938,15 @@
         {
           "url": "https://github.com/DaoyuanLi2816/rsna-2024-lumbar-spine",
           "quote": "These are aggregated by taking the maximum value within each condition_level_severity grouping"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/sonyspine-s-tkmn-moyashii-3rd-place-solution",
+          "quote": "sharpening the predicted probabilities",
+          "note": "Temperature 0.91 on the spinal canal stenosis logits; cross-entropy weights [1.0, 2.0, 4.0]."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/ianpan-kevin-yuji-bartley-2nd-place-solution",
+          "quote": "The loss was a sample-weighted log loss similar to the competition metric."
         }
       ],
       "evidence_level": "primary",
@@ -949,7 +968,7 @@
       "title": "Public scores ran about 0.03 better than CV and private about 0.05 worse than public for every team that reports them, so CV was the instrument to steer by",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 6 shared one four-fold split across the team, expected a small shake-up from earlier RSNA competitions and trusted CV over the public LB (CV 0.382, public 0.355, private 0.401). Rank 7 reports the same pattern (CV 0.373, public 0.35, private about 0.40). Rank 3 validated with StratifiedGroupKFold on study_id stratified by the number of moderate-or-worse findings and reports its choices in CV (best pair 0.3858, 30-model average 0.3643). Rank 2's member reports CV 0.3805 against public 0.35.",
+      "winners_did": "Rank 6 used a common four-fold cross-validation approach within the team, expected a small shake-up from earlier RSNA competitions and trusted CV over the public LB (CV 0.382, public 0.355, private 0.401). Rank 7 reports the same pattern (CV 0.373, public 0.35, private about 0.40). Rank 3 validated with a stratified k-fold grouped by study_id and stratified by the number of moderate-or-worse findings and reports its choices in CV (best pair 0.3858, 30-model average 0.3643). Rank 2's member reports CV 0.3805 against public 0.35.",
       "field_did": "Rank 75 reports its milestones in public LB scores (0.55, 0.43, 0.42), kept a change that gave a minor public gain with no clear CV change, and had a cascade model whose local score of 0.38 did not carry over to either leaderboard. Ranks 24, 31 and 67 state no validation result. The private-minus-public offset was the same size at silver (rank 27: 0.39 to 0.44, rank 67: 0.43 to 0.49), so no team read was hurt by a reordering; how many public-LB chasers dropped in rank was not established.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "A constant offset between public and private does not reorder models, but it means the public score cannot be compared with CV in absolute terms, and with a loss dominated by rare severe cases a small public difference is weak evidence. Teams that compared models on grouped, stratified out-of-fold predictions over all training studies could also fit stackers and noise filters on them.",
@@ -972,11 +991,15 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/sonyspine-s-tkmn-moyashii-3rd-place-solution",
-          "note": "Validation: StratifiedGroupKFold with groups = study_id; ensemble CV 0.3643."
+          "note": "Validation: stratified k-fold with groups = study_id; ensemble CV 0.3643."
         },
         {
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/brightskies-75th-place-solution",
           "note": "Progress reported in public scores; the cascade scored 0.38 locally and failed on the leaderboards."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/ianpan-kevin-yuji-bartley-2nd-place-solution",
+          "quote": "My part of the model had CV of 0.3805 and LB of 0.35."
         }
       ],
       "evidence_level": "primary",

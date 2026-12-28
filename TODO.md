@@ -8,7 +8,7 @@
 - [ ] kaggle_kb: 過去コンペの調査を続ける（69 / 729 コンペ。残りは `python3 tools/kaggle_kb.py queue`。1コンペあたり調査と照合で約 21〜32 万トークン）
 - [ ] kaggle_kb: 第3波（2021〜2026 年から各 4 件、計 24 コンペ）の照合をやり直す。レコードは書けた（解法 264、insight 172）が、照合の途中で中継（`r.jina.ai`）が HTTP 403 を返し、147 件が `unverifiable`、12 件が未照合になった。判定が付いたのは 13 件（支持 4、細部を訂正 9）。後半の 5 コンペ（`tensorflow-great-barrier-reef`、`ranzcr-clip-catheter-line-classification`、`us-patent-phrase-to-phrase-matching`、`sartorius-cell-instance-segmentation`、`feedback-prize-2021`）は、検索結果の要約に基づく insight が多いので、調査からやり直す
 - [ ] kaggle_kb: 中継を使うエージェントを同時に何体まで動かせるかは測っていない。第3波は 8 体で 43 分後に拒否が始まり、約 40 分続いた。第2波は同じ 8 体で起きていない。やり直しは 4 体までにし、3 体続けて拒否を報告したら止める
-- [ ] kaggle_kb: データベースとして引けるようにする（ブランチ `feat/kaggle-kb-db`）。正本は JSON のまま、そこから SQLite を作る `build-db` と、SQL で引く `sql` を足す。heuristics（経験則）は、定石と insight の `transfer` をまとめたビューにする
+- [ ] kaggle_kb: データベース化（`sql`・`build-db`・`heuristics`）で、直さずに残したもの（`docs/kaggle_kb.md` の「この版に入れていないもの」）。巨大な値1つを作る文と、長い値を1行に並べる文は、SQLite が作り終えてから断る（測定で最大 2.7 GB と 2.9 GB）。`build-db` を同時に2つ動かすと、あとに終わったほうが残る。`queue` は 4,300 桁を超える順位で例外になる（`priority()` の `int()`、元からある）。Windows では動かしていない。Linux は PR の CI で確かめる
 - [ ] kaggle_kb: 判定が `partial` の insight（216 件）は、照合者が文面を直したあと、別のモデルが確かめていない（既存の 22 コンペで測ると、`partial` 101 件のうち 98 件で文面が変わり、3 件は変わっていない）。照合の予算切れで未照合の insight が 10 件（6 コンペ）ある。306 件の照合は、主張ごとにチームのページを選ぶ規則を入れる前の指示書で行った
 - [ ] kaggle_kb: レコードの要約と、insight を引用する定石 35 件は、訂正後の insight と突き合わせて直した（Web の取得なし）。この突き合わせは誰も確かめていない。出典が要るとして残った記述が 89 件ある（`docs/kaggle_kb_followups.md`）。定石そのものの外部の根拠（年次レポートなど）は照合していない
 - [ ] kaggle_kb: 照合の判定は `winners_did`・`impact`・`ranks` だけを扱う。`field_did`（上位以外が何をしたか）を扱う判定の欄は無い
@@ -46,6 +46,7 @@
 - [ ] Bash のガードで追っていないもの: ファイルに書かれたスクリプトの中身、`git merge` / `pull` / `rebase` / `stash pop`、find の `-maxdepth`（`docs/agentic_kaggle.md` の「シェルコマンドの判定」）
 - [ ] Codex 用にスキルを `.agents/skills/` へ同期する仕組み（いまは `AGENTS.md` の表から SKILL.md を読む）
 - [ ] 終了済みコンペ1つでの通し検証（データ配置から提出ファイル生成まで）
+- [ ] kaggle_kb のデータベース化で入れていないもの: `.sqlite` のコミット、全文検索の索引（`search` が順位付けをしている）、GitHub で読むための Markdown の一覧、CI からのデータベースの配布、別のレコードとして書き起こした経験則（定石と insight の `transfer` をビューにまとめる形にした）
 - [ ] P1（個人情報と個人設定を外す）は見送り: 個人で使うテンプレートなので残す
 - [ ] `--mark keep` に、監査エージェント（`score-skeptic`）の判定の記録を求める。いまは文章の手順だけ
 - [ ] アンサンブルのメンバー選びと名前のやり直しによる過学習（`--min-delta` の既定が 0）
@@ -89,6 +90,7 @@
 - [x] スキーマ（`survey/kaggle_kb/taxonomy.json`）、検証・検索 CLI（`tools/kaggle_kb.py`）、テスト、調査・照合・定石の指示書
 - [x] コンペの一覧 729 件（調査キュー）、45 コンペのレコード（解法 534、insight 316）、定石 59 件。全 45 コンペの insight を出典と照合（支持 90、細部を訂正 216、未照合 10、出典に無い主張 0）
 - [x] スキル `/kaggle-kb` と、`/kaggle-kickoff`・`/kaggle-research`・`/kaggle-retro` からの導線
+- [x] データベースとして引く: `sql`（JSON から毎回組み立てた SQLite に、読むだけの文を1つ流す）、`build-db`（同じ内容を `.sqlite` に書き出す）、経験則のビュー `heuristics`（定石と、insight の `transfer`）。保存しているのは JSON だけで、`.sqlite` はコミットしない。4モデルのレビューを3回かけた（指摘 48 件。1件ごとの状態は `docs/guardrail_audit/findings_status_kb_db.tsv`）
 
 ### ブラッシュアップ（2026-12、Issue 2〜14）
 

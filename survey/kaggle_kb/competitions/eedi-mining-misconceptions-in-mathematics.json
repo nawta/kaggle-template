@@ -32,7 +32,7 @@
   "n_teams": 1446,
   "summary": "For each wrong answer (distractor) of a multiple-choice maths question, rank 25 of 2,587 misconception descriptions, of which exactly one is correct. Train has 1,868 questions, and 964 of the misconceptions (about 38%) have no training example, while the hidden test leans heavily on those unseen misconceptions. The notebook had to finish in 9 hours on two T4 GPUs without internet, so how large an LLM could be used was decided by quantization and inference engineering.",
   "baseline": "The public pipeline was retrieve then rerank: a LoRA-tuned embedding retriever (SFR-Embedding-2_R, later anhvth226's public Qwen-14B-AWQ retriever notebook) followed by a zero-shot Qwen2.5-32B-AWQ reranker served with vLLM that repeatedly picks one of up to 9 candidates (the aerdem4 and jagatkiran logits-processor-zoo notebooks). Its own scores were not established. The rank 31 team built on exactly these two notebooks and added a LoRA-tuned reranker, scoring 0.554 public and 0.514 private before its one change, which is silver-zone. A dense cluster at 0.511 to 0.513 private (ranks 39 to 49) may be forks of the public pipeline; that reading is the surveyor's inference.",
-  "what_separated_top": "The top teams treated the test as a shifted label distribution, in which most answers point to misconceptions with no training example (about three quarters by rank 3's leaderboard probe). They generated LLM-written questions for those misconceptions with quality control (ranks 1, 2, 4, 5, 7, 8), validated on splits or subsets that mimic the shift (ranks 1, 4, 5), and ranks 3, 4, and 7 rescaled scores toward unseen misconceptions. Ranks 1 and 2 additionally fit quantized 72B rerankers and chain-of-thought distillation into the 9-hour limit, while the silver and non-medal teams read kept a retriever plus one 32B reranker trained on the competition data only.",
+  "what_separated_top": "The top teams treated the test as a shifted label distribution, in which most answers point to misconceptions with no training example (about three quarters by rank 3's leaderboard probe). They trained on LLM-written questions, aimed at those misconceptions (ranks 4, 5, 7, 8) or filtered by an LLM judge (ranks 1, 2), validated on splits or subsets that mimic the shift (ranks 1, 4, 5), and ranks 3, 4, and 7 rescaled scores toward unseen misconceptions. Ranks 1 and 2 additionally fit quantized 72B rerankers and chain-of-thought distillation into the 9-hour limit, while the silver and non-medal teams read kept a retriever plus one 32B reranker trained on the competition data only.",
   "leaderboard_note": "Private scores: rank 1 0.63881, rank 3 0.60248, gold cutoff (rank 12) 0.56429, rank 13 0.56133, rank 49 0.51083; the bronze cutoff was not established. Most scores fell from public to private (rank 2: 0.622 to 0.604, rank 3: 0.670 to 0.602, rank 5: 0.653 to 0.597). Reported rank moves: public 2nd to private 7th, public 7th to 9th, public 9th to 11th, public 14th to 26th.",
   "sources": [
     {
@@ -113,9 +113,9 @@
       "summary": "A retrieve-and-rerank cascade in which larger Qwen2.5 models look at fewer candidates: a LoRA-tuned LLM retriever keeps 32 to 64 candidates, a 14B pointwise ranker keeps 8, a 32B pointwise ranker keeps 5, and a 72B listwise ranker orders those 5. Training rests on 10.6k Claude-generated MCQs judged by GPT-4o, labels from 72B teacher rerankers on that synthetic data, and chain-of-thought traces distilled from Claude 3.5 Sonnet into fine-tuned Qwen reasoners.",
       "key_points": [
         "Private ablation of the 14B reranker: competition data only 0.495; with 1 to 2 few-shot examples 0.531; with distillation / pseudo labels from Qwen2.5-72B teachers on the synthetic examples 0.575; with 24 negatives and 2x synthetic data 0.596; with CoT 0.615; adding the 32B reranker 0.625; adding the 72B listwise reranker 0.638",
-        "Synthetic data: misconceptions were clustered by co-occurrence in validation predictions, Claude 3.5 Sonnet wrote 5 new MCQs per cluster from 4 to 5 reference MCQs, and GPT-4o scored each wrong answer 0 to 10 as a judge; the result is 10.6k MCQs over 4,791 misconceptions, including 4k+ new misconceptions deduplicated against the host pool with gte-base (merge above 0.995, drop 0.95 to 0.995)",
+        "Synthetic data: misconceptions were clustered by co-occurrence in validation predictions, Claude 3.5 Sonnet wrote 5 new MCQs per cluster from 4 to 5 reference MCQs, and GPT-4o scored each wrong answer 0 to 10 as a judge; the result is 10.6k MCQs, which with the 1.8k competition MCQs cover 4,791 misconceptions, many of them (4k+ before deduplication) invented by the LLM; new misconceptions were deduplicated against the host pool with gte-base (merge above 0.995, drop 0.95 to 0.995)",
         "Validation was GroupKFold on ConstructId; a split by QuestionId was overly optimistic and GroupKFold on SubjectId overly pessimistic",
-        "CoT: about 6k Claude 3.5 Sonnet reasoning traces trained Qwen2.5-Math-7B, 14B, and 32B reasoners that write a CoT at inference with vLLM; the 72B listwise ranker sees 3 CoTs and up to 5 reference examples",
+        "CoT: about 6k Claude 3.5 Sonnet reasoning traces trained Qwen2.5-Math-7B, Qwen2.5-14B, and Qwen2.5-32B reasoners that write a CoT at inference with vLLM; the 72B listwise ranker sees 3 CoTs and up to 5 reference examples",
         "Final list: positions 1 to 5 from the 72B, 6 to 8 from the 32B, 9 to 25 from the 14B",
         "Retrievers: LoRA r=64, MultipleNegativesRankingLoss, batch 128, temperature 0.01, one demonstration per misconception per batch, pretraining on all synthetic data; chosen for recall, not MAP@25. The best encoder-only ensemble scored 0.524 public and 0.475 private",
         "AutoAWQ quantization with a task-specific calibration set for each model"
@@ -173,7 +173,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "An ensemble of LLM retrievers (Linq-Embed-Mistral and two Qwen2.5-14B) followed by listwise rerankers applied in sliding windows: Qwen2.5-14B on ranks 8 to 17, then Qwen2.5-72B and Llama-3.3-70B on ranks 1 to 10. Training used three generations of synthetic questions filtered by a gpt-4o-mini quality score, LLM-written explanations of each misconception, and CoT explanations of the student's mistake.",
+      "summary": "An ensemble of LLM retrievers (Linq-Embed-Mistral and two Qwen2.5-14B) followed by listwise rerankers applied in sliding windows: Qwen2.5-14B on ranks 8 to 17, then Qwen2.5-72B and Llama-3.3-70B on ranks 1 to 10. Training used three generations of synthetic questions filtered by a gpt-4o-mini quality score, LLM-written explanations of each misconception, and CoT explanations of the student's mistake (for reranking and the Mistral retriever, not for the Qwen retrievers).",
       "key_points": [
         "Reranking ablation (private / public): retriever ensemble only 0.513 / 0.530; with Qwen14B 0.568 / 0.583; Qwen72B alone 0.593 / 0.582; Qwen14B + Qwen72B + Llama70B 0.596 / 0.609; with the 14B window on ranks 8 to 17, 0.604 / 0.622",
         "The 72B reranker first scored worse on the public leaderboard; the team trusted its validation score, kept it, and it gave the strongest private score",
@@ -227,7 +227,7 @@
           "note": "Inference notebook."
         }
       ],
-      "summary": "The public Qwen-14B embedder plus one more Qwen-14B embedder retrieve 35 candidates, and a Qwen-32B-instruct-AWQ reranker with an ensemble of 6 LoRAs reranks them. The decisive step is a post-processing 'magic boost': the probability of every misconception unseen in train is multiplied by a constant tuned until unseen misconceptions make up 75% of first-ranked predictions.",
+      "summary": "The public Qwen-14B embedder plus one more Qwen-14B embedder retrieve 35 candidates, and a Qwen-32B-instruct-AWQ reranker with an ensemble of 6 LoRAs follows. The decisive step is a post-processing 'magic boost': the probability of every misconception unseen in train is multiplied by a constant tuned until unseen misconceptions make up 75% of first-ranked predictions.",
       "key_points": [
         "Magic boost: public 0.590 to 0.658 and private 0.564 to 0.600",
         "The ratio came from leaderboard probing: with one prediction per question, seen-only predictions scored 0.154 and unseen-only 0.444, so the author guessed a seen-to-unseen ratio of about 1:3 in the test set",
@@ -276,7 +276,7 @@
       "key_points": [
         "Post-processing: scores of misconceptions that exist in train are multiplied by 0.40, the coefficient with the best public score",
         "Retrieval takes 25 candidates from all misconceptions and 15 more from those absent from train",
-        "Qwen2.5-72B-Instruct-AWQ generated about 8,000 questions for misconceptions absent from train, with 100 randomly sampled training questions in each prompt; 2,500 of them in the third reranker raised fold-1 MAP@25 from 0.653 to 0.664 and the private score by 0.01",
+        "Qwen2.5-72B-Instruct-AWQ generated about 8,000 questions for misconceptions absent from train, with 100 randomly sampled training questions in each prompt; the third reranker, trained with 2,500 of them and with more negatives (1:19 against 1:9), had fold-1 MAP@25 0.664 against 0.653, and ensembling it raised the private score by 0.01",
         "Validation was 5-fold GroupKFold by QuestionId with a separate score on the validation misconceptions absent from training (0.601 against 0.653 overall for reranker fold 1)",
         "Increasing in-batch negatives was critical for the retriever: 47 negatives for the 14B and 255 for the 32B; MAP@25 0.511 (14B) and 0.554 (32B), recall@25 0.923 and 0.926",
         "Qwen2.5-32B wrote a misconception text from the question and answer, appended to the retriever input"
@@ -316,11 +316,11 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "A small bi-encoder (stella_en_1.5B_v5 with LoRA) retrieves widely, and a Qwen2.5-32B listwise reranker scores 104 candidates in two batches of 52, each candidate labeled with a single-token letter. Inputs carry a short explanation of the wrong answer written by Qwen2.5-32B, and gemini-1.5-pro generated one problem for each misconception without training data.",
+      "summary": "A small bi-encoder (stella_en_1.5B_v5 with LoRA) retrieves widely, and a Qwen2.5-32B listwise reranker scores 104 candidates in two batches of 52, each candidate labeled with a single-token letter. Inputs carry a short explanation of the correct and the wrong answer written by Qwen2.5-32B, and gemini-1.5-pro generated one problem for each misconception without training data.",
       "key_points": [
         "Listwise reranker over 52 single-token labels (A-Z, a-z) plus NA; 52x1 candidates scored CV 0.623 / public 0.627 / private 0.572 and 52x2 scored 0.626 / 0.633 / 0.581",
         "Validation moved from GroupKFold by QuestionId, which scored well locally and poorly on the leaderboard, to GroupKFold by SubjectId (local CV 0.626 against LB 0.633)",
-        "Knowledge distillation: Qwen2.5-32B writes an explanation of at most 200 words for the incorrect answer; about +0.04 CV for the bi-encoder and +0.01 for the reranker",
+        "Knowledge distillation: Qwen2.5-32B writes an explanation of at most 200 words covering the correct answer and the cause of the incorrect one; about +0.04 CV for the bi-encoder and +0.01 for the reranker",
         "Synthetic problems from gemini-1.5-pro (4-shot) for MisconceptionIds without training problems; few-shot examples from the most similar misconception names gave +0.011 to +0.014 over random examples",
         "Reranking the top 104 with a 32B model gave high recall although the retriever was weak",
         "Fold ensembles (public / private): one fold 0.644 / 0.581, two folds 0.650 / 0.590, three folds 0.653 / 0.597",
@@ -371,7 +371,7 @@
           "note": "Detailed post on pipeline 1 by a team member."
         }
       ],
-      "summary": "A rank-vote ensemble of three retriever plus reranker pipelines, all with Qwen2.5-32B-AWQ LoRA rerankers served by vLLM and differing in output format (40 single-token options, binary yes/no, 9 options). Unseen misconceptions were covered with GPT-4o-mini, Gemma2 27B, and Qwen2.5-32B synthetic data, and a post-processing step boosts the rank of missing misconceptions. The team was 2nd on the public leaderboard and 7th on private.",
+      "summary": "A rank-vote ensemble of three retriever plus reranker pipelines, all with Qwen2.5-32B rerankers served by vLLM (AWQ and LoRA are stated for the first two) and differing in output format (40 single-token options, binary yes/no, 9 options). Unseen misconceptions were covered with GPT-4o-mini, Gemma2 27B, and Qwen2.5-32B synthetic data, and a post-processing step boosts the rank of missing misconceptions. The team was 2nd on the public leaderboard and 7th on private.",
       "key_points": [
         "Three pipelines voted with rank scores 1/i over the top 25",
         "Retrievers are SFR-Embedding-2_R with 100 hard negatives, trained on original plus synthetic data for unknown misconceptions; one retriever alone scored 0.378 public",
@@ -642,14 +642,14 @@
     },
     {
       "id": "eedi-mining-misconceptions-in-mathematics/i2",
-      "title": "LLM-generated questions targeted at misconceptions with no training example, filtered by an LLM judge, covered the part of the label space the test set drew from",
+      "title": "LLM-generated questions widened the training coverage of misconceptions: ranks 4, 5, 7, and 8 aimed them at misconceptions without a training example, ranks 1 and 2 filtered them with an LLM judge",
       "category": "synthetic_data_generation",
       "gap_type": "data_advantage",
-      "winners_did": "Rank 1 had Claude 3.5 Sonnet write 5 MCQs per misconception cluster and GPT-4o judge them, for 10.6k MCQs over 4,791 misconceptions. Rank 2 ran three generations of questions, solved them with Qwen-math, and kept those that gpt-4o-mini scored above 2 of 5. Rank 4 generated about 8,000 questions for misconceptions absent from train with Qwen2.5-72B and 100 training examples per prompt. Rank 5 generated one problem per unseen misconception with gemini-1.5-pro, with few-shot examples from the most similar misconception names. Rank 7 filled unknown misconceptions with GPT-4o-mini, Gemma2 27B, and Qwen2.5-32B, and rank 8 added 983 ChatGPT samples for missing misconceptions.",
-      "field_did": "The write-ups of rank 26 (silver), rank 31 (silver), and rank 164 (no medal) describe training on the competition data only; rank 31 used the unseen misconceptions only as reranker negatives. This is not a clean split, though: rank 2 believes most participants used synthetic questions, and rank 3 (gold) found about 2,000 GPT-4-mini samples gave no significant gain. What the top teams add is targeting of unseen misconceptions, quality filtering, and prompts with many or similar examples.",
+      "winners_did": "Rank 1 had Claude 3.5 Sonnet write 5 MCQs per cluster of related misconceptions and GPT-4o judge them, for 10.6k MCQs; with the 1.8k competition MCQs they cover 4,791 misconceptions, many of them (4k+ before deduplication) invented by the LLM and not in the host's pool. Rank 2 ran three generations of questions, solved them with Qwen-math, and kept those that gpt-4o-mini scored above 2 of 5; its write-up does not say that they were aimed at unseen misconceptions. Rank 4 generated about 8,000 questions for misconceptions absent from train with Qwen2.5-72B and 100 training examples per prompt. Rank 5 generated one problem per unseen misconception with gemini-1.5-pro, with few-shot examples from the most similar misconception names. Rank 7 filled unknown misconceptions with GPT-4o-mini, Gemma2 27B, and Qwen2.5-32B, and rank 8 added 983 ChatGPT samples for missing misconceptions.",
+      "field_did": "The write-ups of rank 26 (silver), rank 31 (silver), and rank 164 (no medal) describe training on the competition data only; rank 31 used the unseen misconceptions only as reranker negatives. This is not a clean split, though: rank 2 believes most participants used synthetic questions, and rank 3 (gold) found about 2,000 GPT-4-mini samples gave no significant gain. What the top teams add is targeting of unseen misconceptions (ranks 4, 5, 7, and 8), quality filtering (ranks 1 and 2 only), and prompts with many or similar examples (ranks 4 and 5).",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "964 of the 2,587 misconceptions have no training question and the test set leans on them, so a retriever or reranker trained only on the competition data never sees a positive example for most test labels. Generated questions give each unseen misconception at least one positive. Quality matters because a generated wrong answer that does not actually follow from the misconception is a noisy label; rank 1's first simple prompts produced low-quality MCQs.",
-      "impact": "Rank 8: a single retriever went from about 0.3 to 0.49 public with synthetic data. Rank 4: 2,500 generated samples in one reranker gave fold-1 MAP@25 0.653 to 0.664 and +0.01 private. Rank 5: similar-name few-shot selection gave +0.011 to +0.014 over random examples.",
+      "impact": "Rank 8: a single retriever went from about 0.3 to 0.49 public with synthetic data. Rank 4: the reranker trained with 2,500 generated samples had fold-1 MAP@25 0.664 against 0.653 for the ones without, but it also used more negatives (1:19 against 1:9), and ensembling it gave +0.01 private. Rank 5: similar-name few-shot selection gave +0.011 to +0.014 over random examples; no score without synthetic data is given.",
       "transfer": "When many target classes have no labeled example but each has a text description, generate training items per uncovered class with a strong LLM, put real examples (similar ones, or many) in the prompt, score the output with an LLM judge and drop the low scores, and measure the effect on a validation subset of classes held out from training.",
       "ranks": [
         1,
@@ -682,6 +682,14 @@
         {
           "url": "https://speakerdeck.com/kuto5046/kaggle-eedikonpezhen-rifan-ri",
           "note": "The recap deck calls generating questions and answers for unseen misconceptions the most important of the three purposes of data generation it lists (slide 30)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/writeups/ebi-ktr-5th-place-solution",
+          "note": "Synthetic data section and a reply by the author: one gemini-1.5-pro problem per misconception without problems, and +0.011 to +0.014 for similar-name over random few-shot examples."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/writeups/terekaerumasahmet-private-7th-public-2nd-place-sol",
+          "note": "Pipeline overview: unknown misconceptions filled with GPT-4o-mini (pipeline 1) and with Gemma2 27B and Qwen2.5 32B (pipeline 2). No filtering and no score gain is described."
         }
       ],
       "evidence_level": "primary",
@@ -745,6 +753,10 @@
           "url": "https://speakerdeck.com/kuto5046/kaggle-eedikonpezhen-rifan-ri",
           "quote": "Some tricks for training LLM Recall Model: CV 0.490, LB 0.352",
           "note": "Entry in the recap deck's reference list, a Kaggle discussion."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/writeups/takoi-charmq-kami-4th-place-solution",
+          "note": "Validation and reranker sections: GroupKFold by QuestionId, fold-1 MAP@25 0.653 overall and 0.601 on misconceptions absent from the training data."
         }
       ],
       "evidence_level": "primary",
@@ -814,14 +826,14 @@
     },
     {
       "id": "eedi-mining-misconceptions-in-mathematics/i5",
-      "title": "An LLM-written explanation of the student's error, added to retriever and reranker inputs, distilled reasoning into the pipeline",
+      "title": "An LLM-written explanation of the student's error, added to retriever or reranker inputs, distilled reasoning into the pipeline",
       "category": "knowledge_distillation",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 had Claude 3.5 Sonnet write about 6k reasoning traces on how a student reaches the wrong answer, fine-tuned Qwen2.5 7B, 14B, and 32B reasoners on them, and fed their CoTs to the rerankers. Rank 2 generated a step-by-step explanation with Qwen2.5-32B-AWQ for retrieval and reranking, and also had a 70B-class LLM expand each misconception description. Rank 5 added an explanation of at most 200 words from Qwen2.5-32B to both stages. Rank 4 appended a Qwen2.5-32B-generated misconception text to the retriever input.",
+      "winners_did": "Rank 1 had Claude 3.5 Sonnet write about 6k reasoning traces on how a student reaches the wrong answer, fine-tuned Qwen2.5-Math-7B, Qwen2.5-14B, and Qwen2.5-32B reasoners on them, and fed their CoTs to the rerankers. Rank 2 generated a step-by-step explanation with Qwen2.5-32B-AWQ for reranking and for its Mistral retriever, left it out of its Qwen retrievers because of inference time, and also had a 70B-class LLM expand each misconception description. Rank 5 added an explanation of at most 200 words from Qwen2.5-32B, covering the correct answer and the cause of the wrong one, to both stages. Rank 4 appended a Qwen2.5-32B-generated misconception text to the retriever input.",
       "field_did": "The lower-ranked write-ups read feed the raw question, answers, and misconception name to both stages. Rank 26 tried concatenating other high-ranking misconceptions or the other options and reports that neither worked; ranks 31 and 164 describe no generated reasoning. Among the gold teams, ranks 3 and 8 do not describe it either. An early public notebook is titled as zero-shot with an LLM feature at LB 0.180 (title seen in a search result only), so the idea was probably public and the gap is in execution on fine-tuned models.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "The question text and the misconception description share few words; what links them is the faulty reasoning step. Writing that step out turns the retrieval into matching one description of an error against another, and it lets a smaller ranker reuse reasoning done once by a larger model.",
-      "impact": "Rank 1: private 0.596 to 0.615 for the 14B reranker with CoT. Rank 5: about +0.04 CV for the bi-encoder and +0.01 for the reranker. Rank 2: misconception augmentation about 2 to 4% for the retriever; CoT doubles inference time for the 14B and 32B retrievers.",
+      "impact": "Rank 1: private 0.596 to 0.615 for the 14B reranker with CoT. Rank 5: about +0.04 CV for the bi-encoder and +0.01 for the reranker. Rank 2: misconception augmentation about 2 to 4% for the retriever; CoT would have doubled inference time for the 14B and 32B retrievers, so its Qwen retrievers ran without it.",
       "transfer": "When a query and its target label are linked by an unstated reasoning step, generate that step with an LLM and add it to the inputs of the retriever and the reranker; where inference time is short, enrich the label side offline, which costs nothing at submission.",
       "ranks": [
         1,
@@ -846,6 +858,10 @@
         {
           "url": "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/writeups/monnu-26th-place-solution-public-14th",
           "note": "List of what did not work: concatenating other high-ranking misconceptions and other options."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/writeups/takoi-charmq-kami-4th-place-solution",
+          "note": "Retriever section: misconceptions generated with Qwen2.5-32B-instruct were added to the input text of both retrievers; no gain is reported."
         }
       ],
       "evidence_level": "primary",
@@ -866,7 +882,7 @@
       "title": "Relabeling the synthetic questions with 72B teacher rerankers was the largest single gain for the winner's 14B reranker (+0.044 private)",
       "category": "pseudo_labeling",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 trained Qwen2.5-Math-72B and Qwen2.5-72B rerankers on the competition data only, used them to label the synthetic examples, and trained the 14B and 32B pointwise rankers on those soft labels.",
+      "winners_did": "Rank 1 trained Qwen2.5-Math-72B and Qwen2.5-72B rerankers on the competition data only, used them to generate pseudo labels for the synthetic examples, and trained the 14B pointwise ranker, and the 32B one in the same way, on the competition plus pseudo-labeled data.",
       "field_did": "The configuration without the idea is rank 1's 14B reranker with few-shot examples and no teacher labels, at 0.531 private. No other write-up read describes relabeling generated data with a teacher: ranks 4, 5, and 8 used the generated question with the misconception it was generated for as the label, and rank 2 filtered by a gpt-4o-mini quality score. No source shows whether lower-ranked teams tried it.",
       "contrast_basis": "ablation",
       "why_it_mattered": "A generated wrong answer often fits several neighboring misconceptions or misses the intended one, so the generator's label is noisy. A strong teacher gives a graded score over candidates, which both corrects those labels and passes the 72B's ranking ability to models small enough to rank dozens of candidates in the time limit.",
@@ -895,10 +911,10 @@
     },
     {
       "id": "eedi-mining-misconceptions-in-mathematics/i7",
-      "title": "Fine-tuning the LLM reranker and reranking 35 to 104 candidates replaced the public zero-shot 32B reranker over a short list",
+      "title": "Fine-tuning the LLM reranker, and in most gold teams reranking 32 to 104 candidates, replaced the public zero-shot 32B reranker over a short list",
       "category": "llm_prompting_finetuning",
       "gap_type": "better_execution",
-      "winners_did": "Every gold team read LoRA-tuned its rerankers and reranked a long list: rank 1 32 to 64 candidates, rank 2 QLoRA rerankers on 22,000 records with randomized top-N prompts, rank 3 six LoRAs over 35 candidates, rank 4 three 32B rerankers over up to 40 candidates (25 plus 15 unseen), rank 5 a listwise 32B over 104 candidates in two batches of 52 single-token labels, rank 7 40 single-token options run twice over 60 candidates, rank 8 a 32B over 40 candidates with Wise-FT on the LoRA merge.",
+      "winners_did": "Every gold team read used LoRA- or QLoRA-tuned rerankers, and all but rank 2 took a long list from the retriever: rank 1 32 to 64 candidates, rank 3 six LoRAs behind 35 retrieved candidates, rank 4 three 32B rerankers behind up to 40 retrieved candidates (25 plus 15 unseen), rank 5 a listwise 32B over 104 candidates in two batches of 52 single-token labels, rank 7 in its first pipeline 40 single-token options run twice over 60 candidates, rank 8 a 32B over 40 candidates with Wise-FT on the LoRA merge. Rank 2 is the exception on length: its rerankers, QLoRA-tuned on 22,000 records with randomized top-N prompts, reordered only the top 17.",
       "field_did": "The public notebook ran a quantized Qwen2.5-32B zero-shot, asking it repeatedly to pick one of up to 9 candidates. Rank 164 used that reranker from the public notebook behind its own retriever. Rank 31 fine-tuned it but kept the 9-candidate format and only 25 retrieved candidates, so the reranker could reorder but never add recall. Rank 26 is the exception in the silver zone: it fine-tuned a yes/no reranker over 160 candidates and still lacked the other ingredients.",
       "contrast_basis": "public_baseline",
       "why_it_mattered": "Rank 4 reports recall@25 of 0.923 to 0.926 for its 14B and 32B retrievers, so a reranker limited to a short list inherits the retriever's misses. A tuned reranker over a longer list recovers them, and rank 5 reached gold with a weak 1.5B retriever this way. Single-token option labels make a long listwise pass a single forward step.",
@@ -938,6 +954,18 @@
         {
           "url": "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/discussion/551415",
           "note": "Rank 164 took its reranker from the public notebook."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/writeups/mth-101-1st-place-detailed-solution",
+          "note": "Reranker section: the 14B ranker processes all 32 to 64 retrieved candidates; LoRA r=64 for the pointwise rankers (the method for the 72B is not stated)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/writeups/waseda-pochi-3rd-place-solution-with-magic-boost",
+          "note": "Retrieval of 35 misconceptions per question and an ensemble of 6 LoRAs on Qwen-32B-instruct-AWQ."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/eedi-mining-misconceptions-in-mathematics/writeups/terekaerumasahmet-private-7th-public-2nd-place-sol",
+          "note": "Pipeline 1: 40 options run on [:40] and [20:] of 60 candidates. LoRA is stated for pipelines 1 and 2; pipeline 3 reranks with 9 options and names no LoRA."
         }
       ],
       "evidence_level": "primary",

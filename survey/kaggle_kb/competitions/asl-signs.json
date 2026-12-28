@@ -18,8 +18,8 @@
   "n_teams": 1165,
   "summary": "Classify one of 250 isolated American Sign Language signs from a variable-length sequence of MediaPipe Holistic landmarks (543 points per frame for face, hands and pose) recorded by 21 signers. The submission is a TensorFlow Lite model that must stay under 40 MB and average under 100 ms per video, so the model, its preprocessing and any ensemble all have to fit a mobile budget. Models are trained from scratch on noisy landmark data and overfit easily, and hand landmarks are missing in many frames.",
   "baseline": "The common base was the public transformer notebooks by Mark Wijkhuizen (GISLR TF Data Processing & Transformer Training) and hengck23 (LB 0.73 single fold transformer): a subset of hand, lip and pose landmarks, the sequence resized to a fixed length, a small transformer encoder trained with label smoothing. Rank 44 calls the best public notebook public LB 0.73, and the notebook page of Mark Wijkhuizen shows private 0.8067. That is below rank 49 (private 0.846), the lowest write-up read; the bronze cutoff was not read. Tuned and ensembled versions of this transformer reached the silver zone (ranks 14, 28, 44 and 49).",
-  "what_separated_top": "Ranks 1 to 4 did not stay with the public transformer: they put convolution over the time axis (1D CNN, or a 2D CNN on the landmark sequence as an image) into the model, and ranks 2 to 4 blended structurally different models. Ranks 2 and 6 rewrote layers natively for TFLite, which left latency for their ensembles under the 100 ms limit, and rank 1 moved its pipeline from PyTorch to TensorFlow. Top teams also trained for 300 to 400 epochs from scratch under stacked regularization (drop path, dropout 0.8, AWP, SWA) and hard augmentation that cuts or recombines body parts. The silver teams read tuned the public transformer for 50 to 140 epochs with light augmentation and ensembled seeds of one model. Architecture alone did not decide it: ranks 5, 6 and 8 won gold with transformers only, on augmentation and regularization.",
-  "leaderboard_note": "Private scores: rank 1 0.8929, rank 4 0.8824, rank 5 0.8809, rank 8 0.8732, rank 12 (last gold) 0.8699, rank 13 (first silver) 0.8690, rank 28 0.8583, rank 49 0.8464. The bronze cutoff was not read. Every team that reports both numbers scored about 0.08 higher on private than on public (rank 1 single model 0.80 to 0.88, rank 3 Conv1D ensemble 0.7948 to 0.8711, rank 4 0.7999 to 0.8824, rank 6 single model 0.795 to 0.877). No write-up read reports a shake-up in rank.",
+  "what_separated_top": "Ranks 1 to 4 did not stay with the public transformer: they put convolution over the time axis (1D CNN, or a 2D CNN on the landmark sequence as an image) into the model, and ranks 2 to 4 blended structurally different models. Ranks 2 and 6 rewrote layers natively for TFLite, which left latency for their ensembles under the 100 ms limit, and rank 1 moved its pipeline from PyTorch to TensorFlow. Ranks 1, 4 and 8 also trained for 300 to 400 epochs from scratch, rank 1 with drop path, dropout 0.8 and AWP and rank 4 with stochastic depth and SWA. Ranks 1, 2, 3, 6 and 8 used hard augmentation that cuts or recombines body parts or resamples time. The silver teams read tuned the public transformer for 50 to 140 epochs with light augmentation and ensembled copies of one transformer. Architecture alone did not decide it: ranks 5, 6 and 8 won gold with transformers only, on augmentation and regularization.",
+  "leaderboard_note": "Private scores: rank 1 0.8929, rank 4 0.8824, rank 5 0.8809, rank 8 0.8732, rank 12 (last gold) 0.8699, rank 13 (first silver) 0.8690, rank 28 0.8583, rank 49 0.8464. The bronze cutoff was not read. Every team that reports both numbers scored about 0.08 higher on private than on public (rank 1 single model 0.80 to 0.88, rank 3 Conv1D ensemble 0.7948 to 0.8711, rank 4 0.7999 to 0.8824, rank 6 best model 0.795 to 0.877). No write-up read reports a shake-up in rank.",
   "sources": [
     {
       "url": "https://www.kaggle.com/competitions/asl-signs/leaderboard",
@@ -234,7 +234,7 @@
         "Blending a fixed-length and a variable-length model: private 0.8766 and public 0.7945, against about 0.865 and 0.784 for single models and 0.8722 for two fixed-length seeds",
         "Six fixed-length models scored private 0.8774; the mixed six-model submission scored 0.8824",
         "CleanLab on probabilities from a 21-fold participant split removed about 5,000 samples: +0.003 for single models (B0 0.8721 against A0 0.8661 private), little gain in the ensemble",
-        "CleanLab was applied to only 2 of the 6 members because of the gap between CV and LB, by the text; the score table marks 3 of the 6 in the best submission as cleaned",
+        "By the text CleanLab was applied to only 2 of the 6 members, and a gap between CV and LB made the author cautious; the score table marks 3 of the 6 in the best submission as cleaned",
         "Global max pooling; switching to global average pooling gave a significant drop",
         "300 epochs with SWA after epoch 15, AdamW, ArcMarginProduct with margin 0, label smoothing 0.5, stochastic depth up to 0.5 in an 18-layer head with tied parameters",
         "3-fold participant CV; frames with no detected hand are dropped"
@@ -244,7 +244,7 @@
         "Gating such as Gated Linear Unit in place of max pooling",
         "Shorter or longer receptive fields for the variable-length model",
         "An ensemble of fixed-length models only",
-        "CleanLab on every ensemble member: the author suspects the cleaned data reduces diversity"
+        "CleanLab gave little gain in the ensemble: the author suspects the cleaned data reduces diversity"
       ],
       "stack": ["1d-cnn", "global-max-pooling", "cleanlab", "swa", "arcmargin", "label-smoothing", "stochastic-depth", "adamw"]
     },
@@ -297,7 +297,7 @@
       "summary": "A two-model ensemble of an MLP landmark encoder followed by a DeBERTa-style transformer over frames, trained from scratch with a rewritten attention layer. Each model is the student of a three-model mean teacher scheme and a soup of the last 10 checkpoints, and the two differ in input length (25 and 80), width and teacher size.",
       "key_points": [
         "A running list from LB 0.72 to 0.795: DeBERTa in place of BERT +0.015 CV, flip augmentation +0.015 CV, a better feature extractor +0.01 CV, an ensemble of two distilled models +0.005, different input and model sizes +0.005, centering before the MLP +0.004",
-        "Best single model CV 0.749, public 0.795, private 0.877",
+        "Best model CV 0.749, public 0.795, private 0.877; the page does not say clearly whether it is a single model",
         "Mean teacher with knowledge distillation: three models train together and only the distilled one runs at inference",
         "Augmentation: flip, rotation up to 60 degrees, resize 0.7 to 1.3, start and end crop, scheduled Manifold Mixup, face CutMix across signers and hand-fill in the first half of training",
         "A smaller first transformer made a two-model blend possible; Nobuco in place of ONNX then cut latency from 45 to 38 ms per iteration, which let the team improve the ensemble",
@@ -519,13 +519,13 @@
       "title": "Training from scratch for 300 to 400 epochs became possible by stacking drop path, heavy late dropout, AWP or SWA",
       "category": "training_recipe",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 trained 400 epochs with drop path 0.2, dropout 0.8 after pooling and AWP (lambda 0.2), the last two switched on after epoch 15. Rank 4 trained 300 epochs with SWA from epoch 15 and stochastic depth up to 0.5 in the head. Rank 8 trained about 300 epochs under sequence cutout. Rank 5 lists AWP, random frame masking and EMA.",
+      "winners_did": "Rank 1 trained 400 epochs with drop path 0.2, dropout 0.8 after pooling and AWP (lambda 0.2), the last two switched on after epoch 15. Rank 4 trained 300 epochs with SWA from epoch 15 and stochastic depth up to 0.5 in the head. Rank 8 trained about 300 epochs under sequence cutout. Rank 5 also lists AWP, random frame masking and EMA against overfitting, without giving its number of epochs.",
       "field_did": "Ranks 14, 28, 44 and 49 trained 50 to 140 epochs with dropout and label smoothing as the main regularizers. Rank 44 cut the 250 epochs of the public notebook to 120 and removed its random frame masking, rank 49 trained 50 epochs, and rank 14 picked 100 epochs on the LB. Ranks 28 and 49 report that SWA did not work for them, and none of the four mentions AWP or drop path. Rank 6 is an exception among the gold teams: 100 epochs, with weight decay 0.4 and mean teacher distillation.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The models start from random weights on landmark data from 21 signers, so they memorize signers long before they have converged. Regularization strong enough to keep the validation score rising lets a small model, which is all the latency limit allows, keep improving for hundreds of epochs.",
       "impact": null,
       "transfer": "When a small model is trained from scratch on limited data from few subjects, add drop path, late dropout and AWP (or SWA or EMA) first and then extend the schedule to several hundred epochs; judge the regularizers at the long schedule, not at 50 epochs.",
-      "ranks": [1, 4, 5, 8],
+      "ranks": [1, 4, 8],
       "evidence": [
         {
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/hoyeol-sohn-1st-place-solution-1dcnn-combined-with",
@@ -543,6 +543,14 @@
         {
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/rb-49th-place-silver-solution",
           "note": "Rank 49: 50 epochs, SWA could not be made to work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-signs/writeups/darragh-8th-place-solution-close-but-no-cigar",
+          "note": "Rank 8: trained for ~300 epochs; sequence cutout made it hard to overfit"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-signs/writeups/in-the-prize-line-5th-place-solution-with-code",
+          "note": "Rank 5: AWP, random mask of frames, EMA; no epoch count"
         }
       ],
       "evidence_level": "primary",
@@ -558,9 +566,9 @@
       "field_did": "Rank 44 found benefit only from frame drop-out and time-scale augmentation (about +0.0005) and reports that rotation, scale and shift did not work. Rank 49 lists horizontal flip as its only augmentation and files affine augmentation under things that did not work, because it improved CV and private LB and not public LB. Rank 28 used flip, rotation within 13 degrees and temporal interpolation of 75% to 125%.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "With 21 signers the model can identify the person from face shape and hand proportions. Swapping parts between samples of one sign and blanking parts over time breaks that shortcut and also imitates the missed detections of MediaPipe, which is what the hidden signers produce.",
-      "impact": "Rank 5: CV 0.76 to 0.78 from augmentation. Rank 6: +0.015 CV from flip alone. Rank 3: 'significant increase' from part mixing, no number. Rank 44: about +0.0005 from its augmentation.",
+      "impact": "Rank 5: CV 0.76 to 0.78 from augmentation, of which it names only flip and concatenation. Rank 6: +0.015 CV from flip alone. Rank 3: 'significant increase' from part mixing, no number. Rank 44: about +0.0005 from its augmentation.",
       "transfer": "When the training set has few subjects and the input is a set of body-part keypoints, build augmentations that recombine parts across samples of the same class and that drop whole parts over time spans, and tune them together with a longer schedule; weak geometric jitter alone can look useless at a short schedule.",
-      "ranks": [1, 2, 3, 5, 6, 8],
+      "ranks": [1, 2, 3, 6, 8],
       "evidence": [
         {
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/sabaisabai-3rd-place-solution",
@@ -574,7 +582,7 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/in-the-prize-line-5th-place-solution-with-code",
-          "note": "CV 0.76 to 0.78 from augmentations"
+          "note": "CV 0.76 to 0.78 from augmentations; it names only flip and concatenation"
         },
         {
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/chris-deotte-44th-place-silver-how-to-improve-best",
@@ -584,6 +592,18 @@
         {
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/rb-49th-place-silver-solution",
           "note": "Rank 49: affine augmentation listed under what did not work, with the remark that it helped CV and private LB"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-signs/writeups/hoyeol-sohn-1st-place-solution-1dcnn-combined-with",
+          "note": "Random resample 0.5x to 1.5x, random affine, random cutout"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-signs/writeups/2nd-place-solution-google-isolated-sign-language-r",
+          "note": "Parts replaced from same-class samples, mixup, time and frequency masking, all listed as CNN specific"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-signs/writeups/6th-place-solution-transformer-tweaking-madness",
+          "note": "Face CutMix from another signer doing the same sign, hand-fill, scheduled Manifold Mixup; flip CV +0.015"
         }
       ],
       "evidence_level": "primary",
@@ -620,6 +640,14 @@
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/chris-deotte-44th-place-silver-how-to-improve-best",
           "quote": "the easiest way to boost CV LB for NN is to ensemble NN with multiple copies of itself",
           "note": "Rank 44, the contrast side"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-signs/writeups/sabaisabai-3rd-place-solution",
+          "note": "Six Conv1D models and two versions of transformers; different point combinations; 32 frames, 96 for one model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-signs/writeups/6th-place-solution-transformer-tweaking-madness",
+          "note": "Two-model ensemble with max_len 25 and 80; different input, model and teacher size CV +0.005"
         }
       ],
       "evidence_level": "primary",
@@ -656,6 +684,10 @@
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/bilzard-14th-place-solution-publicly-shared-transf",
           "quote": "FP16 quantization made model size about 1/2, without losing model accuracy.",
           "note": "Rank 14, the contrast side"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-signs/writeups/hoyeol-sohn-1st-place-solution-1dcnn-combined-with",
+          "note": "Switched from PyTorch to TensorFlow for TFLite compatibility; about 1.85M parameters per model"
         }
       ],
       "evidence_level": "primary",
@@ -670,7 +702,7 @@
       "winners_did": "Rank 4 ran CleanLab (filter_by both) on posterior probabilities from a 21-fold participant split and removed about 5,000 samples. Its text says that two of the six members of the final submission used the cleaned set, while its score table marks three of the six in the best submission (B0, B1 and E) as cleaned. Cleaned single models scored higher on private (0.8721 against 0.8661, and 0.8688 against 0.8653).",
       "field_did": "Rank 28 removed about 5% of the samples (roughly 4,000) found from the angles between ArcFace sub-class vectors and retrained, with no gain. Rank 49 removed clips with too many or too few frames, with no gain, and concluded only after the deadline that the private test data is much less noisy than the training set. The gold team at rank 6 tried relabeling and also saw no gain.",
       "contrast_basis": "lower_rank_writeup",
-      "why_it_mattered": "The training recordings contain wrong or unusable signs while the private test set appears cleaner, so a model that fits the noise loses accuracy on clean test data. The gain is small and shrinks in an ensemble: rank 4 suspects that cleaned members are less diverse, and held the method to two members because of the gap between CV and LB.",
+      "why_it_mattered": "The training recordings contain wrong or unusable signs while the private test set appears cleaner, so a model that fits the noise loses accuracy on clean test data. The gain is small and shrinks in an ensemble: rank 4 suspects that cleaned members are less diverse. It also saw a gap between CV and LB and chose not to be overconfident in the method.",
       "impact": "+0.003 for single models by the author's estimate; private 0.8661 to 0.8721 (fixed-length) and 0.8653 to 0.8688 (variable-length) in the score table. Little gain in the ensemble.",
       "transfer": "When labels are noisy and the test set is likely cleaner than train, filter with a confident-learning tool on out-of-fold probabilities from group folds and compare cleaned against uncleaned single models; keep both kinds in the ensemble so that cleaning does not remove its diversity.",
       "ranks": [4],
@@ -699,13 +731,13 @@
       "title": "Folds grouped by signer gave a CV that tracked the public leaderboard, while random folds read about 0.10 too high",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 1 used participant-split 5-fold CV and reports CV about 0.80 next to public LB 0.80 for its single model. Rank 6 used stratified 4-fold grouped by signer, calls the CV to LB correlation great, and credits each step of its climb to a CV gain. Rank 4 used 3-fold participant CV and limited CleanLab to two ensemble members because of the gap it saw between CV and LB.",
+      "winners_did": "Rank 1 used participant-split 5-fold CV and reports CV about 0.80 next to public LB 0.80 for its single model. Rank 6 used stratified 4-fold grouped by signer, calls the CV to LB correlation great, and gives a CV gain for most steps of its climb. Rank 4 also used 3-fold participant CV, but reports that a gap between CV and LB appeared.",
       "field_did": "This is the surveyor's reading, not a sourced gap. Rank 2 used 8 random folds and reports single-fold CV 0.898 against an LB of about 0.80, and still placed second by computing ensemble weights on one fold. Among the silver teams, rank 14 chose its epoch count on the LB, rank 44 trained every model on 100% of the data and relied on the validation of the public notebook, and ranks 28 and 49 do not describe their split. No write-up read reports a loss from an ungrouped split.",
       "contrast_basis": "inferred",
       "why_it_mattered": "The grouped scores match the public leaderboard and the random-fold score does not, which indicates that the test signers are not the training signers; a random split lets the model score on signers it has seen and hides overfitting to the person. A grouped CV that matches the leaderboard makes gains of 0.004 to 0.015 measurable offline, which matters when every submission also has to pass a TFLite conversion.",
       "impact": "Rank 1: grouped CV 0.80, public 0.80, private 0.88. Rank 6: grouped CV 0.749, public 0.795, private 0.877. Rank 2: random-fold CV 0.898, LB about 0.80.",
       "transfer": "When the data comes from a few subjects and the test subjects are new, group the folds by subject from the first experiment and check once that CV and public LB move together; expect an absolute offset between public and private (here about 0.08) and do not read it as shake-up.",
-      "ranks": [1, 4, 6],
+      "ranks": [1, 6],
       "evidence": [
         {
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/hoyeol-sohn-1st-place-solution-1dcnn-combined-with",
@@ -713,11 +745,15 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/6th-place-solution-transformer-tweaking-madness",
-          "note": "Stratified 4-fold grouped by signer; best single model CV 0.749, public 0.795, private 0.877"
+          "note": "Stratified 4-fold grouped by signer; best model CV 0.749, public 0.795, private 0.877"
         },
         {
           "url": "https://www.kaggle.com/competitions/asl-signs/writeups/2nd-place-solution-google-isolated-sign-language-r",
           "note": "8 random folds; EfficientNet-B0 single-fold CV 0.898, LB about 0.80"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-signs/writeups/ohkawa3-4th-place-solution",
+          "note": "3-fold participant CV; the CleanLab section says that a gap between CV and LB appeared"
         }
       ],
       "evidence_level": "primary",

@@ -29,7 +29,7 @@
   "n_teams": 3802,
   "summary": "Predict five dry-biomass values (Dry_Green_g, Dry_Dead_g, Dry_Clover_g, GDM_g, Dry_Total_g) from one 2000x1000 top-view photo of a pasture quadrat. Only 357 labeled training images exist, taken in four Australian states and clustered by sampling date, the targets are zero-inflated and tied by sums (GDM = green + clover, total = GDM + dead), and the score is a weighted R2 in which Dry_Total_g counts 0.5 and GDM_g 0.2. Public scores ran about 0.10 above private scores for every team and no validation scheme tracked the private set.",
   "baseline": "The common approach was a DINOv3 ViT (Large or Huge+) on the left and right halves of the image, with pooled features joined by concatenation, a FiLM layer or a Mamba fusion block and fed to regression heads. The write-ups say this is what the public notebooks did: rank 1 calls the split similar to 'most excellent open-source notebooks', rank 3 calls the Mamba fusion what 'everyone was using', rank 20 took FiLM from public notebooks. Rank 7 reports that one such model with 5 folds scores 0.76 public and 0.65 private, which is already above the gold cutoff of 0.644, so the whole medal zone sat within about 0.04 of the baseline. Fixed scale factors on clover and dead also circulated: rank 2 credits a discussion comment for the idea, and ranks 1 and 4 use identical factors. Public notebooks were not opened in this survey.",
-  "what_separated_top": "Almost every medal team fine-tuned DINOv3 on half images, so the backbone did not separate the field. The gold teams that explain their gains got them from adapting to the test set (test-time training on pseudo-labeled test images at ranks 1 and 7, per-state and per-target rescaling at rank 2), from treating biomass as a density summed over patch tokens instead of a regression on a pooled vector (ranks 2 and 5), from pooling frozen patch tokens four ways instead of by the mean alone (rank 13), and from one auxiliary idea at rank 1 (interval classification heads, +0.03). Teams that led the public leaderboard with frozen-feature blends or heads tuned on public score fell from public ranks 10, 11 and 17 to private ranks 36, 76 and 146.",
+  "what_separated_top": "Almost every medal team fine-tuned DINOv3 on half images, so the backbone did not separate the field. The gold teams that explain their gains got them from adapting to the test set (test-time training on pseudo-labeled test images at ranks 1 and 7, per-state and per-target rescaling at rank 2), from treating biomass as a density over patch tokens instead of a regression on a pooled vector (rank 5, which sums it, and half of the models at rank 2, which average it), from pooling frozen patch tokens four ways instead of by the mean alone (rank 13), and from one auxiliary idea at rank 1 (interval classification heads, +0.03). Teams that led the public leaderboard with frozen-feature blends or heads tuned on public score fell from public ranks 10, 11 and 17 to private ranks 36, 76 and 146.",
   "leaderboard_note": "Private: rank 1 about 0.67 to 0.68 (its write-up gives 0.67; the row is missing from the leaderboard extract), rank 2 0.67558, rank 4 0.66177, rank 10 0.65089, gold cutoff (rank 17) 0.64424, rank 49 (silver) 0.63400. The bronze cutoff was not established. Public scores were about 0.10 higher (0.76 to 0.78 public against 0.64 to 0.68 private). Shake-up was large: public top 10 to private 36, public 11th to private 76, public 17th to private 146, public 25th to private 20, and a search summary reports one team rising from public 105th to private 26th.",
   "sources": [
     {
@@ -105,7 +105,7 @@
         "Post-processing: clover x 0.8, dead x 1.1 above 20 and x 0.9 below 10, GDM and total averaged 50/50 with the sums of their parts; described as slightly helpful"
       ],
       "what_didnt_work": [
-        "Semi-supervised schemes other than hard pseudo-labeling",
+        "Semi-supervised schemes other than hard pseudo-labeling (none beat it)",
         "Physical constraints, or predicting some heads and computing the remaining biomass",
         "One model per species",
         "Removing dropout (dropout was clearly better)",
@@ -142,18 +142,18 @@
           "access": "fetched"
         }
       ],
-      "summary": "A solo ensemble of eight DINOv3 ViT-Large and ViT-Huge models that predict clover, dead and green only, half of them with a DPT head (from SegDINO) that outputs a density heatmap per 16x16 patch. Training adds Qwen Image Edit synthetic images whose labels come from a model trained on the original set. A state classifier and per-state, per-target scale factors found on the public leaderboard are applied after the ensemble.",
+      "summary": "A solo ensemble of eight DINOv3 ViT-Large and ViT-Huge models that predict clover, dead and green only, half of them with a DPT head (from SegDINO) that outputs a density heatmap per 16x16 patch. Training adds Qwen Image Edit synthetic images whose labels come from a model trained on the original set (zero for bare-soil images). A state classifier and per-state, per-target scale factors found on the public leaderboard are applied after the ensemble.",
       "key_points": [
-        "Per-state scale factors (for example WA clover 0.80, dead 0.80, green 0.97; Vic clover 0.85) plus dead set to 0 when the state classifier gives WA above 0.75: public 0.76822 to 0.77937, private 0.66153 to 0.67558",
-        "Framed as density estimation: a DPT head on DINOv3 blocks [4, 11, 17, 23] gives a per-patch heatmap that is summed, at 2048x1024 input",
-        "Synthetic images (weather changes, gravel, bare soil) lowered the public score with rule-based labels and became usable once pseudo-labeled by a model trained on the original data",
+        "Per-state scale factors (for example WA clover 0.80, dead 0.80, green 0.97; Vic clover 0.85) plus dead set to 0 when the state classifier gives WA above 0.75: public 0.76822 to 0.77839, private 0.66153 to 0.67558",
+        "Framed as density estimation: a DPT head on DINOv3 blocks [4, 11, 17, 23] gives a per-patch heatmap that is average-pooled per half image, and the halves are added, at 2048x1024 input",
+        "Synthetic images (weather changes, gravel, bare soil) lowered the public score in the first experiments and were used in the final models once pseudo-labeled by a model trained on the original data",
         "Separate checkpoints per target (green at epoch 15, clover and dead at epoch 26): public 0.76128 to 0.76731, private 0.64744 to 0.65615",
         "RandomResizedCrop and RandomErasing are called crucial; Mixup and CutMix (alpha 0.4) helped CV and public",
         "Accepted that the state-stratified 5-fold split leaks and judged models on the public leaderboard; submitted one final with and one without the post-processing as a hedge",
-        "ViT-L models scored higher on public and ViT-H higher on private; the ensemble before scaling (0.66153 private) was below the best single model (0.67156)"
+        "ViT-L models scored higher on public and ViT-H higher on private; the ensemble before scaling (0.66153 private) was below a single model that the write-up links (0.67156)"
       ],
       "what_didnt_work": [
-        "Synthetic data with rule-based labels instead of pseudo labels",
+        "Synthetic data in the first experiments, before pseudo-labeling (how it was labeled is not stated)",
         "MSE, BCE and log-transformed targets",
         "Five targets, or clover, total and GDM as the three targets",
         "DINOv2, XCiT, SigLIP, PE spatial and ConvNeXt-Large backbones",
@@ -294,11 +294,11 @@
       ],
       "summary": "A density-only head on DINOv3 patch tokens: a 1x1 convolution (1280 to 5 channels, 6,405 parameters), Softplus, and a sum over all patches. Each image is split into halves that are trained as separate samples with halved labels. Six DINOv3 Large and Huge+ models at 864 to 960 px, two seeds each, are averaged with no post-processing.",
       "key_points": [
-        "Dense patch-token density head against a CLS global feature on the same pipeline: CV 0.79 to 0.81, public 0.73 to 0.75, private 0.64 to 0.66",
+        "Dense patch-token density head against a global feature on the same pipeline: CV 0.79 to 0.81, public 0.73 to 0.75, private 0.64 to 0.66",
         "Left and right halves as separate samples with halved labels doubled the data and beat the two-stream concatenation of public notebooks on DINOv3, EVA02-CLIP and SigLIP",
         "Head-only training for 5 epochs, then gradual unfreezing from the last blocks up to 50% of the backbone, with backbone LR rising from 1e-5 to 3e-5 and no scheduler",
         "Higher resolution improved CV and LB consistently (224 up to 960 px); Huge+ at 864 px needed 76 GB of VRAM",
-        "StratifiedGroupKFold with groups from a public discussion post gave a CV-LB correlation the author calls very stable; two seeds per model to check that gains generalize",
+        "StratifiedGroupKFold with groups from a public discussion post gave a CV-LB correlation the author calls very stable; two seeds per model to verify that the models generalize",
         "DINOv3 dense 0.66 private against SigLIP 0.55 and EVA02-CLIP 0.584 on the same pipeline",
         "SmoothL1 on five targets plus a consistency loss for the two sum relations"
       ],
@@ -673,7 +673,7 @@
       "title": "Retraining on hard pseudo labels of the hidden test set inside the submission run, then anchoring back on the labeled data",
       "category": "pseudo_labeling",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 pseudo-labeled the test set at inference with four diverse single models, trained two DINOv3-Large models on train plus test, took an SWA of the last epochs and fine-tuned it on the training set alone for several epochs, then repeated the round to train two DINOv3-Base models and blended Large 0.4 with Base 0.6. Only hard pseudo labels worked for them. Rank 7 post-processed its ensemble predictions (clover x 0.8, values below 0.2 set to zero), retrained its best single-stream fold on train plus test for 12 epochs with SWA over the last 4, and blended that model at 0.8.",
+      "winners_did": "Rank 1 pseudo-labeled the test set at inference with four diverse single models, trained two DINOv3-Large models on train plus test, took an SWA of the last epochs and fine-tuned it on the training set alone for several epochs, then repeated the round to train two DINOv3-Base models and blended Large 0.4 with Base 0.6. None of the other semi-supervised schemes it tried beat direct hard pseudo labels. Rank 7 post-processed its ensemble predictions (clover x 0.8, values below 0.2 set to zero), retrained its best single-stream fold on train plus test for 12 epochs with SWA over the last 4, and blended that model at 0.8.",
       "field_did": "The rank 146 team (silver, public 17th) tried online training on the test set, could not make it work and names it as the trick it expects mattered. The silver write-ups at ranks 20, 36 and 76 describe no use of the test images. The idea was not unknown at the top either: rank 2 dropped it as too slow for the run time and rank 3 lists it as failed.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "There are only 357 labeled images and the test set differs from them (public scores sat about 0.10 above private for everyone), so even noisy labels on the test images add in-domain data that a few hundred training photos cannot supply. The final pass on clean labels keeps the model from drifting toward its own errors.",
@@ -687,7 +687,7 @@
         {
           "url": "https://www.kaggle.com/competitions/csiro-biomass/writeups/1st-place-solution",
           "quote": "Online training during testing brought us a gain of >0.02.",
-          "note": "Section on pseudo-labeling at test time; the list of failed ideas says only hard pseudo-labeling worked"
+          "note": "Section on pseudo-labeling at test time; the list of failed ideas says no other semi-supervised scheme beat hard pseudo-labeling"
         },
         {
           "url": "https://www.kaggle.com/competitions/csiro-biomass/writeups/8th-place-solution-singledual-ttt",
@@ -719,19 +719,18 @@
     },
     {
       "id": "csiro-biomass/i2",
-      "title": "Biomass predicted as a density per patch token and summed over the image, instead of regressed from one pooled feature vector",
+      "title": "Biomass predicted as a density per patch token and aggregated over the image, instead of regressed from one pooled feature vector",
       "category": "problem_framing",
       "gap_type": "novel_idea",
-      "winners_did": "Rank 5 dropped the CLS token and put a 1x1 convolution with Softplus on the DINOv3 patch tokens, summing the per-patch outputs to the five targets, and trained each half image as its own sample with half the label. Rank 2 treated the task as density estimation with a DPT head that outputs a heatmap per 16x16 patch. Rank 13 kept the backbone frozen but pooled the patch tokens four ways (mean, max, min, signed GeM) from three depths and three scales.",
-      "field_did": "The configuration without the idea is one global feature per half image (the CLS token or a mean over patches), concatenated or fused and passed to regression heads. Rank 5 says many public notebooks used this two-stream concatenation and that its halved-label density model beat it on three backbones. The idea was not exclusive to gold: rank 20 (silver) also found heads on tile-level features better than heads on mean-pooled features, rank 10 (gold) reports that patch tokens did not work for it, and the unranked team's UNet with a summed three-channel map was much worse.",
+      "winners_did": "Rank 5 dropped the CLS token and put a 1x1 convolution with Softplus on the DINOv3 patch tokens, summing the per-patch outputs to the five targets, and trained each half image as its own sample with half the label. Rank 2 treated the task as density estimation: four of its eight models use a DPT head that outputs a heatmap with one value per 16x16 patch, which is average-pooled per half image before the two halves are added.",
+      "field_did": "The configuration without the idea is one global feature per half image (the CLS token or a mean over patches), concatenated or fused and passed to regression heads. Rank 5 says many public notebooks used this two-stream concatenation and that its halved-label density model beat it on three backbones. The idea was not exclusive to gold: rank 20 (silver) also found heads on tile-level features better than heads on mean-pooled features, rank 10 (gold) reports that patch tokens did not work for it, rank 13 (gold) did without a density and fitted Ridge models on frozen patch tokens pooled four ways (0.64833 private against 0.60662 with mean pooling only), and the unranked team's UNet with a summed three-channel map was much worse.",
       "contrast_basis": "ablation",
       "why_it_mattered": "Dry biomass is additive over the ground area in the photo, so a model that sums local estimates has the right structure built in, uses every patch as a weak training signal on a 357-image dataset, and needs only a few thousand head parameters. A single pooled vector averages away where the clover and dead material are.",
-      "impact": "Rank 5, same pipeline: CLS global feature CV 0.79 / public 0.73 / private 0.64, dense patch features 0.81 / 0.75 / 0.66. Rank 13: mean pooling only 0.72056 public / 0.60662 private, four poolings 0.75696 / 0.64833.",
+      "impact": "Rank 5, same pipeline: global feature CV 0.79 / public 0.73 / private 0.64, dense patch features 0.81 / 0.75 / 0.66. Rank 2 gives no comparison on one pipeline: its DPT models score 0.62650 to 0.66569 private, its other four 0.63349 to 0.66731.",
       "transfer": "When the target is an additive quantity over the image area (mass, count, cover) and the backbone has strong dense features, predict a non-negative value per patch and sum it, and compare that against the pooled-feature head before adding fusion modules.",
       "ranks": [
         2,
-        5,
-        13
+        5
       ],
       "evidence": [
         {
@@ -755,7 +754,7 @@
         }
       ],
       "evidence_level": "primary",
-      "confidence": "high",
+      "confidence": "medium",
       "tags": [
         "density estimation",
         "patch tokens",
@@ -772,11 +771,11 @@
       "title": "Per-state and per-target rescaling of clover and dead predictions to correct the bias of the test set",
       "category": "postprocessing",
       "gap_type": "domain_insight",
-      "winners_did": "Rank 2 trained a state classifier (over 98% accurate) and applied scale factors per state and target that it found on the public leaderboard (for example WA clover 0.80, dead 0.80; Vic clover 0.85), set dead to 0 for images classified as WA, and clipped to the training maxima. Ranks 1 and 4 multiplied clover by 0.8 and dead by 1.1 above 20 g and 0.9 below 10 g; rank 4 also set dead to 0 and total to GDM for WA. Rank 3 rescaled clover and dead, and rank 7 applied clover x 0.8 before pseudo-labeling.",
+      "winners_did": "Rank 2 trained a state classifier (over 98% accurate) and applied scale factors per state and target that it found on the public leaderboard (for example WA clover 0.80, dead 0.80; Vic clover 0.85), set dead to 0 for images whose WA probability exceeds 0.75, and clipped to the training maxima. Ranks 1 and 4 multiplied clover by 0.8 and dead by 1.1 above 20 g and 0.9 below 10 g; rank 4 also set dead to 0 and total to GDM for WA. Rank 3 rescaled clover and dead, and rank 7 applied clover x 0.8 before pseudo-labeling.",
       "field_did": "Rank 20 (silver) describes no post-processing. Rank 36 (silver, public top 10) describes none. Rank 76 (silver, public 11th) only clipped to [0, 200] g and enforced green + dead <= total. Rank 146 (silver, public 17th) replaced the manual scale with a learned clover-existence gate. Among gold teams rank 5 describes none, and rank 13's constraint projection raised its public score but lowered private by 0.0015.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Clover and dead are zero-inflated and their share depends on state and season, so a model trained on 357 images regresses them toward the training mean while the test set has a different mix (rank 3 says the clover distribution of the test set looked different, and ranks 2 and 4 set dead to 0 for WA, which implies that the WA training images carry no dead material). A scale factor per state corrects that offset directly. The factors were tuned on the public leaderboard and transferred because the private set shared the bias, which is why rank 2 kept one final submission without them.",
-      "impact": "Rank 2: public 0.76822 to 0.77937 and private 0.66153 to 0.67558 for the same ensemble. Rank 3: under 0.01 on public. Rank 1: slightly helpful, no number.",
+      "impact": "Rank 2: public 0.76822 to 0.77839 and private 0.66153 to 0.67558 for the same ensemble. Rank 3: under 0.01 on public. Rank 1: slightly helpful, no number. Rank 2's text gives 0.77937 for the public score after rescaling; its results table gives 0.77839.",
       "transfer": "When some targets are zero-inflated, depend on a group that a classifier can recover from the image (site, state, season), and the test set appears to have a different group mix, test per-group scale factors or zeroing rules on the leaderboard, and keep one final submission without them in case the private split does not share the bias.",
       "ranks": [
         1,
@@ -827,7 +826,7 @@
       "title": "Auxiliary classification heads over seven biomass intervals next to the regression heads, borrowed from crowd counting",
       "category": "multitask_auxiliary",
       "gap_type": "novel_idea",
-      "winners_did": "Rank 1 added five classification heads that predict which of seven count intervals the value falls in, with interval borders derived from the training set in the manner of UEPNet (ICCV 2021), trained with cross-entropy at weight 0.3 next to SmoothL1 regression. The team reports it as its largest single gain and as consistent between CV, public and private.",
+      "winners_did": "Rank 1 added five classification heads that predict which of seven count intervals the value falls in, with interval borders derived from the training set in the manner of UEPNet (ICCV 2021), trained with cross-entropy at weight 0.3 next to SmoothL1 regression. The team reports a gain of about 0.03 on both public and private and calls it highly consistent with its CV.",
       "field_did": "Rank 1 states that this differs from most solutions. None of the other twelve write-ups read uses interval classification. The auxiliary targets the field tried were the metadata columns (height, NDVI, species, state): ranks 2, 5 and 7 report no gain from them, rank 3 dropped its metadata head, and rank 10 kept height, NDVI and a species flag in two of three models without reporting a gain.",
       "contrast_basis": "winner_statement",
       "why_it_mattered": "The targets are right-skewed, with errors that grow with the value. A coarse interval class gives the shared features a training signal that is equally strong for small and large quadrats and is less sensitive to label noise than a regression loss on 357 images. The metadata targets describe the paddock rather than the amount of biomass, which may be why they did not help.",
@@ -868,11 +867,11 @@
       "title": "Augmentations that copy how the photos vary (camera distance, date stamps, flash dots) and that reorder the image without changing its biomass",
       "category": "augmentation",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 added a scale augmentation that shrinks the image by 0.85 to 1.0 onto a black background to mimic different cameras. Rank 2 calls RandomResizedCrop and RandomErasing crucial and added Mixup and CutMix. Rank 5 found RandomResizedCrop helpful and attributes it to varying camera distance. Rank 3 cut the image into four vertical strips, permuted them and swapped the halves. Rank 10 pasted synthetic red dots and date stamps like those in the training photos; rank 4 instead inpainted the date stamps away.",
+      "winners_did": "Rank 1 added a scale augmentation that shrinks the image by 0.85 to 1.0 onto a black background to mimic different cameras. Rank 2 calls RandomResizedCrop and RandomErasing crucial and added Mixup and CutMix. Rank 5 found RandomResizedCrop helpful and suggests varying camera distance as the reason. Rank 3 cut the image into four vertical strips, permuted them and swapped the halves. Rank 10 pasted synthetic red dots and date stamps like those in the training photos; rank 4 instead inpainted the date stamps away.",
       "field_did": "Rank 146 (silver, public 17th) used resize, flips, 90-degree rotation and a mild ColorJitter only. Rank 36 (silver, public top 10) trained heads on frozen embeddings and mentions vertical flips only; rank 76's README describes no training augmentation. The evidence is mixed inside the gold zone: rank 7 used only flips and color changes and found Mixup and CutMix unhelpful, and rank 5 found RandomGridShuffle unhelpful. Rank 20 (silver) had its own tiling augmentation with a small gain.",
       "contrast_basis": "lower_rank_writeup",
-      "why_it_mattered": "With 357 photos from a few dates and cameras, the model can key on capture conditions. The gains from these augmentations showed mostly on the private set and not on CV or public, which suggests the private images differ in exactly those conditions.",
-      "impact": "Rank 1 scale augmentation: +0.01 on PB (0.64 to 0.65 at 1024 px) with no change on LB. Rank 10 artifact augmentation: +0.01 private, none on CV or public. Ranks 2, 3 and 5 give no numbers.",
+      "why_it_mattered": "With 357 photos from a few dates and cameras, the model can key on capture conditions. At ranks 1 and 10 the gain showed on the private set and not on public, which suggests the private images differ in exactly those conditions.",
+      "impact": "Rank 1 scale augmentation: +0.01 on PB (0.64 to 0.65 at 1024 px) with no change on LB. Rank 10 artifact augmentation: +0.01 private, none on CV or public. Ranks 2, 3 and 5 give no numbers; rank 2 says its crop and erasing augmentations improved CV and public.",
       "transfer": "When a small image set comes from few capture sessions, list the nuisance factors visible in the photos (distance, stamps, lighting artifacts) and write one augmentation for each, and do not drop one only because CV and the public score stay flat.",
       "ranks": [
         1,
@@ -918,15 +917,15 @@
     },
     {
       "id": "csiro-biomass/i6",
-      "title": "Generated images became useful training data only when a model trained on real data labeled them",
+      "title": "Generated images became usable training data after a model trained on real data labeled them",
       "category": "synthetic_data_generation",
       "gap_type": "better_execution",
-      "winners_did": "Rank 2 edited training photos with Qwen Image Edit (seasonal weather, added gravel and rocks, grass removed to bare soil). With labels assigned by rule, the synthetic images consistently lowered the public score. The author then labeled them with a model trained on the original set and trained the final models on original plus pseudo-labeled synthetic data.",
+      "winners_did": "Rank 2 edited training photos with Qwen Image Edit (seasonal weather, added gravel and rocks, grass removed to bare soil). In its first experiments the synthetic images consistently lowered the public score; the write-up does not say how they were labeled then, and names the ground truth of edited images as the main challenge. The author then labeled them with a model trained on the original set (the bare-soil images have their targets set to 0) and trained the final models on the combined data.",
       "field_did": "Rank 36 (silver) added Nano Banana samples, saw the public score drop and treated the idea as failed; after the deadline it found that this variant had its best private score. The unranked team converted images to all-dead with Banana Pro, assigned the summed biomass to dead by rule, and got worse results. Rank 3 (gold) lists its synthetic dataset as not working.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "An image editor changes how much vegetation is visible in ways a labeling rule cannot predict, so rule-based labels inject label noise into a 357-image set. Pseudo labels from a real-data model stay consistent with what is in the edited image, so the synthetic set adds scene variety (weather, soil, stones) without contradicting the real labels.",
       "impact": null,
-      "transfer": "When an image-editing model is used to widen a small regression dataset, do not carry the original label over or set it by rule: label the edited images with a model trained on the real data, and judge the result on more than the public score.",
+      "transfer": "When an image-editing model is used to widen a small regression dataset, do not carry the original label over: label the edited images with a model trained on the real data (a rule is enough only where the edit fixes the answer, as zero for bare soil), and judge the result on more than the public score.",
       "ranks": [
         2
       ],
@@ -963,11 +962,11 @@
       "title": "No validation scheme tracked the private set, and public top-20 pipelines selected on public score or image-level folds fell to ranks 36, 76 and 146 while gold teams hedged",
       "category": "submission_selection_risk",
       "gap_type": "risk_management",
-      "winners_did": "Rank 2 submitted one final with and one without its public-tuned post-processing. Rank 3 gave up on CV after a month and put 19 models from several architectures and CV schemes into the final blend as protection. Rank 5 trained every model with two seeds to check that a gain was real and grouped folds as a public discussion post advised, which it says made CV and LB agree. Ranks 1, 7 and 10 also grouped folds by state and sampling date, and ranks 1 and 10 kept changes that agreed across CV and the leaderboard.",
+      "winners_did": "Rank 2 submitted one final with and one without its public-tuned post-processing. Rank 3 gave up on CV after a month and put 19 models from several architectures and CV schemes into the final blend as protection. Rank 5 trained and evaluated with two seeds to verify that its models generalize and grouped folds as a public discussion post advised, which it says made CV and LB agree. Ranks 1 and 10 also built folds from state and sampling date, and rank 7 grouped by sampling date. Rank 10 saw CV and LB as correlated and tried to improve both; rank 1 lists a ranking loss with a strong CV and a poor LB among its failures.",
       "field_did": "Rank 36 (public top 10) reports only public scores for a weighted blend of five frozen-feature pipelines and judged its synthetic data on the public score. Rank 76 (public 11th) used folds grouped by image, which its README says do not separate dates or regions, and fit per-target blend weights on the same out-of-fold predictions. Rank 146 (public 17th) used date-grouped folds that matched public and, in the author's words, had nothing to do with private. Rank 20 built ensembles without knowing which parts helped. The split is not clean: rank 4 (gold) picked its final by highest public score and credits luck, rank 13 (gold) used shuffled KFold, and rank 2 judged models on the public score while accepting a leaky split.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Public scores were about 0.10 higher than private for every team and the whole gold zone spans 0.03, so differences of 0.01 on the public leaderboard carried little information. Head designs and blend weights tuned to that signal fit the public images, while seeds, broad ensembles and an untuned second submission average the noise out.",
-      "impact": "Public rank about 10 to private 36, public 11 to private 76, public 17 to private 146. Rank 2's hedge covered a step worth +0.014 private had it failed. Ensembles were not always the safe side: rank 2's ensemble before scaling scored 0.66153 private against 0.67156 for its best single model, and rank 20's ensembles scored 0.64 against 0.65.",
+      "impact": "Public rank about 10 to private 36, public 11 to private 76, public 17 to private 146. Rank 2's hedge covered a step worth +0.014 private had it failed. Ensembles were not always the safe side: rank 2's ensemble before scaling scored 0.66153 private against 0.67156 for a single model it links, and rank 20's ensembles scored 0.64 against 0.65.",
       "transfer": "When the training set has a few hundred samples from a handful of sessions and the public and private scores of early submissions disagree with CV, group folds by session, repeat every comparison over seeds, treat a public gain of the size of the seed noise as no gain, and split the two final submissions between the public-tuned pipeline and one without the public-tuned step.",
       "ranks": [
         1,

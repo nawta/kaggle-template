@@ -21,7 +21,7 @@
   "n_teams": 1608,
   "summary": "Predict utility_agent1, the average outcome in [-1, 1] of one Monte-Carlo tree search variant playing against another in a board game, from tabular features that describe the game's rules plus the two agent configuration strings. Training covers 1,373 rulesets, while the test set holds 74 newly written games with no overlap with train, so every test row is an unseen group and CV grouped by ruleset still ran about 0.01 to 0.07 RMSE below the leaderboard. Test rows arrive through an evaluation API in batches of 100 inside a 9-hour notebook without internet.",
   "baseline": "Public notebooks (yunsuxiaozi's MCTS Starter, the DeepTables NN by yekenot, 'OOF predictions as features' by andreasbis, litsea's FE LightGBM) trained CatBoost, LightGBM and a DeepTables NN on the organizer's features with GroupKFold by GameRulesetName, added readability scores or TF-IDF of the rule text, and multiplied predictions by a constant above 1 before clipping. Rank 4 lists their single scores as 0.427 to 0.437 public and 0.435 to 0.443 private, which is worse than rank 49 (0.42883 private). No write-up read describes a public notebook with flip augmentation; the notebooks themselves were not opened. The bronze cutoff was not read.",
-  "what_separated_top": "Almost every gold team read here (ranks 2, 3, 5, 6, 7) doubled the training data by swapping agent1 and agent2 and negating the target, an antisymmetry that no write-up read describes the public notebooks as using and that rank 30 almost discarded because it made CV worse while improving the leaderboard. Rank 1 won without it by running a 15-second MCTS search on each game's starting position inside the notebook and feeding the result as features (about 0.045 CV and 0.012 LB), and by generating 484 extra rulesets. Because train and test games differed while public and private rows came from the same new games, the submissions that were aligned with the public leaderboard beat the CV-selected ones for ranks 2, 4 and 6, and rank 30 names its trust in CV as the reason it missed gold.",
+  "what_separated_top": "Almost every gold team read here (ranks 2, 3, 5, 6, 7) trained on a copy of the data with agent1 and agent2 swapped and the target negated, an antisymmetry that no write-up read describes the public notebooks as using and that rank 30 almost discarded because it made CV worse while improving the leaderboard. Rank 1 won without it by running a 15-second MCTS search on each game's starting position inside the notebook and feeding the result as features (about 0.045 CV and 0.012 LB), and by generating 484 extra rulesets. Because train and test games differed while public and private rows came from the same new games, the submissions that were aligned with the public leaderboard beat the CV-selected ones for ranks 2, 4 and 6, and rank 30 names its trust in CV as the reason it missed gold.",
   "leaderboard_note": "Private RMSE: rank 1 0.4178 and rank 2 0.41996 (both from the write-ups, the rows were missing from the leaderboard extract), rank 4 0.42192, rank 5 0.42224, rank 6 0.42283, rank 12 0.42564 (gold), rank 14 0.42611 (silver), rank 30 0.42771, rank 49 0.42883 (silver). The bronze cutoff was not read. Shake-up was small at the top: ranks 1 to 3 were unchanged and rank 10 did not move, while rank 14 fell 10 places, rank 35 fell 24, and rank 43 rose 151. The organizers assigned rows at random 40/60 to public and private and then moved 10 hand-picked games entirely to private, for about 35/65.",
   "sources": [
     {
@@ -96,7 +96,7 @@
         "Dropped 43 features whose recomputed values differed from the organizer's, likely a Ludii version discrepancy: 0.001 to 0.002 CV",
         "LightGBM with boosting=dart: about 0.004 CV and 0.003 LB for LightGBM alone, at 5 to 10 times the training time. TabM with piecewise linear embeddings was the best single model in CV (0.352)",
         "GroupKFoldShuffle by ruleset name; Optuna on 5 folds and one seed, then the top configurations rechecked on 10 folds and 3 seeds",
-        "The 'Trust CV' ensemble (weights by Nelder-Mead on CV) scored 0.4178 private against 0.4190 for the 'Trust LB' ensemble, although the public leaderboard disliked CV-tuned weights"
+        "The 'Trust CV' ensemble (weights by Nelder-Mead on CV) scored 0.4178 private against 0.4190 for the 'Trust LB' ensemble, and it was the better of the two on the public leaderboard as well"
       ],
       "what_didnt_work": [
         "Scale-and-clip post-processing from public notebooks: tuned to CV, it hurt the LB",
@@ -275,9 +275,9 @@
           "note": "Reached through https://www.kaggle.com/c/um-game-playing-strength-of-mcts-variants/discussion/549617"
         }
       ],
-      "summary": "A blend of LightGBM (10 folds) and a PyTorch reimplementation of the public DeepTables NN (5 folds) with weights 1 and 0.75. Both use flip augmentation with flipped-row TTA, products and ratios of the top 20 numeric features, and a linear a*x+b correction fitted on OOF predictions.",
+      "summary": "A blend of LightGBM (10 folds) and a PyTorch reimplementation of the public DeepTables NN (5 folds) with weights 1 and 0.75. The write-up describes flip augmentation and flipped-row TTA for the solution as a whole, without naming the models, and adds products and ratios of the top 20 numeric features, and a linear a*x+b correction fitted on OOF predictions.",
       "key_points": [
-        "Flip augmentation with TTA: about 0.01 on the LB",
+        "Flip augmentation (agents, AdvantageP1 and label): about 0.01 on the LB. TTA with flipped data was used too, and the write-up gives no separate gain for it",
         "Products and ratios of the top 20 numeric features (ranked by a depth-6 LightGBM) improved CV and LB a lot; 25 x 25 hurt the LB",
         "GroupKFold by Game stratified by label, chosen on the belief that new games dominate the test set",
         "Strong regularization: reg_lambda 10 for LightGBM, random_strength 10 for CatBoost",
@@ -338,11 +338,11 @@
           "note": "Reached through https://www.kaggle.com/c/um-game-playing-strength-of-mcts-variants/discussion/549889. The title says 33rd; the index lists the write-up at rank 32, and the leaderboard extract shows another team at rank 33 and no row at 32."
         }
       ],
-      "summary": "A blend of two CatBoost models on LudRules-derived features and arithmetic combinations of important features, with GroupKFold by GameRulesetName and a clip taken from public code. There is no flip augmentation. Features and metrics were chosen by their effect on the public leaderboard.",
+      "summary": "A blend of two CatBoost models on LudRules-derived features and arithmetic combinations of important features, with GroupKFold by GameRulesetName and a clip taken from public code. The write-up describes no flip augmentation. Features and metrics were chosen by their effect on the public leaderboard.",
       "key_points": [
         "Two CatBoost models (5 and 10 folds) blended with weights 0.3825 and 0.7225",
         "Features extracted from LudRules, arithmetic combinations of high-importance features, zero-importance features removed",
-        "No data augmentation, which a commenter points out",
+        "The write-up describes no data augmentation, which a commenter points out",
         "Feature and metric choices were made by their effect on the public LB"
       ],
       "what_didnt_work": [],
@@ -376,11 +376,11 @@
   "insights": [
     {
       "id": "um-game-playing-strength-of-mcts-variants/i1",
-      "title": "Swapping agent1 and agent2 and negating the target doubled the training data through the antisymmetry of the matchup",
+      "title": "Training on rows with agent1 and agent2 swapped and the target negated exploited the antisymmetry of the matchup",
       "category": "augmentation",
       "gap_type": "novel_idea",
-      "winners_did": "Ranks 2, 3, 5, 6 and 7 created a second copy of every row with agent1 and agent2 swapped and utility_agent1 negated. Ranks 2, 3 and 5 also set AdvantageP1 to 1 - AdvantageP1; rank 6 inverted the Balance column as well and found that removing the inversion of AdvantageP1 lowered his score. Rank 2 added a dummy for augmented rows. Rank 30 used it as well, late.",
-      "field_did": "The rank 32 silver solution trained two CatBoost models on the original rows only, and the eleven public notebooks that rank 4 blended were not described as using a flip. Rank 30 tried the flip in early October, saw CV get worse by 0.005, did not submit it and almost abandoned it, and found only later that it improved the LB by 0.006. Rank 1 says he overlooked the trick and that it explains how the other top teams nearly matched him.",
+      "winners_did": "Ranks 2, 3, 5, 6 and 7 trained on a copy of the rows with agent1 and agent2 swapped and utility_agent1 inverted, rank 3 in its first stage only, and rank 5 in one of its two members' pipelines as far as the write-up says. All five also inverted AdvantageP1 (ranks 2 and 3 give the formula 1 - AdvantageP1); rank 6 inverted the Balance column as well and found that removing the inversion of AdvantageP1 lowered his score. Rank 2 added a dummy for augmented rows. Rank 30 changed the same four columns as rank 7, late.",
+      "field_did": "The rank 32 silver write-up describes two CatBoost models and no augmentation, and the eleven public notebooks that rank 4 blended were not described as using a flip. Rank 30 tried the flip in early October, saw CV get worse by 0.005, did not submit it and almost abandoned it, and found only later that it improved the LB by 0.006. Rank 1 says he overlooked the trick and that it explains how the other top teams nearly matched him.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The target is the first agent's utility against the second, so the mirrored matchup is a valid extra sample apart from the first-player advantage. With only 1,373 rulesets in train and entirely new games in test, doubling the agent-pair coverage per game is the likely reason it helped: agent effects transfer to new games, while game-specific patterns do not. No write-up tests this mechanism.",
       "impact": "about 0.01 on the LB for rank 7; LB better by 0.006 with CV worse by 0.005 for rank 30; called the big breakthrough by rank 2 without a number",
@@ -418,6 +418,16 @@
           "url": "https://www.kaggle.com/competitions/um-game-playing-strength-of-mcts-variants/writeups/james-day-1st-place-solution",
           "quote": "I completely overlooked the flip/inversion data augmentation trick",
           "note": "Closing remarks of the rank 1 write-up"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/um-game-playing-strength-of-mcts-variants/writeups/senkin13-3rd-place-solution-two-stage-flip-augment",
+          "quote": "change the AdvantageP1 to 1-AdvantageP1",
+          "note": "Flip description: agent pair, AdvantageP1 and utility_agent1 change, the other columns stay"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/um-game-playing-strength-of-mcts-variants/writeups/d-mensemble-5th-place-solution",
+          "quote": "Created augmented training rows by switching agent1-agent2, inverting advantage and utility label.",
+          "note": "In the CatBoost part of one member; the other member's part mentions no augmentation"
         }
       ],
       "evidence_level": "primary",
@@ -429,7 +439,7 @@
       "title": "Running a 15-second MCTS search on each game's starting position inside the notebook produced the strongest features of the competition",
       "category": "feature_engineering",
       "gap_type": "domain_insight",
-      "winners_did": "Rank 1 bundled the Ludii player with his notebook and, for every game in train and test, ran a tree search equivalent to the organizer's UCB1Tuned-0.6-Random200-true agent for about 15 seconds on the starting position. The search's evaluation and its speed (actions and iterations per second) became features. Inference kept 18 GB of the 30 GB of RAM for the searches.",
+      "winners_did": "Rank 1 linked his code against the Ludii player's MCTS implementation and, for every game in train and test, ran a tree search equivalent to the organizer's UCB1Tuned-0.6-Random200-true agent for about 15 seconds on the starting position. The search's evaluation and its speed (actions and iterations per second) became features. Inference kept 18 GB of the 30 GB of RAM for the searches.",
       "field_did": "None of the other nine write-ups read (ranks 2 to 7, 30, 32, 37) computed anything by playing the game. They used the organizer's precomputed concept features, the agent strings, and text features of the rule descriptions such as TF-IDF or readability scores.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "The target depends on how balanced the game is between the two seats. A short search by a non-random agent estimates that balance the way the MCTS agents under study play, and the author rates 15 seconds of it as roughly as good as an hour of simulated matches. It can be computed for unseen test games because the rules are part of each test row.",
@@ -546,6 +556,11 @@
           "url": "https://www.kaggle.com/competitions/um-game-playing-strength-of-mcts-variants/discussion/549661",
           "quote": "There was no overlap in games (or \"game-rulesets\") between training and test data.",
           "note": "Organizers on the test games and the public/private split"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/um-game-playing-strength-of-mcts-variants/writeups/senkin13-3rd-place-solution-two-stage-flip-augment",
+          "quote": "creating a stable cv lb pipeline(lb is more important)",
+          "note": "TF-IDF max_features tried by LB score; the 1.12 multiplier improved the LB by 0.002"
         }
       ],
       "evidence_level": "primary",
@@ -554,10 +569,10 @@
     },
     {
       "id": "um-game-playing-strength-of-mcts-variants/i6",
-      "title": "The flipped matchup was used a second time at inference, as a sign-flipped TTA average or as a stage-1 prediction fed into stage 2",
+      "title": "The flipped matchup was used a second time at inference, as a TTA blend of both orientations or as a stage-1 prediction fed into stage 2",
       "category": "tta_inference",
       "gap_type": "better_execution",
-      "winners_did": "Ranks 2, 5 and 7 predicted each test row in both orientations and combined the original prediction with the negated prediction of the flipped row. Rank 3 trained a stage-1 model on the flipped rows only, predicted the original rows with it, and gave that out-of-fold prediction to stage 2 as a feature, which he preferred to adding the flipped rows to the training set.",
+      "winners_did": "Ranks 2, 5 and 7 predicted each test row in both orientations and combined the two predictions. Rank 5 blended them with a plain mean. Rank 2 multiplied the flipped prediction by -1 and gave it its own ensemble weight, but left the flipped predictions of the neural networks out of the CV-weighted ensemble. Rank 7 says only that he combined the flipped data at test time. Rank 3 trained a stage-1 model on the flipped rows only, predicted the original rows with it, and gave that out-of-fold prediction to stage 2 as a feature, which he preferred to adding the flipped rows to the training set.",
       "field_did": "The configuration without the idea is a flip-augmented model that predicts each test row once. Rank 6 measured the TTA at 0.001 to 0.002 and left it out of his final submission, and rank 30 does not report it. Teams without flip augmentation (rank 32 and the public notebook blend of rank 4) had no second orientation to use.",
       "contrast_basis": "ablation",
       "why_it_mattered": "Tree models do not learn the antisymmetry exactly from augmented data, so the two orientations give different predictions for the same matchup and their signed average removes part of the variance at no training cost.",
@@ -578,6 +593,16 @@
         {
           "url": "https://www.kaggle.com/competitions/um-game-playing-strength-of-mcts-variants/writeups/vadim-timakin-the-6th-place-solution-cv-0-39",
           "note": "TTA measured at 0.001 to 0.002 and not used in the final submission"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/um-game-playing-strength-of-mcts-variants/writeups/richard-u-2nd-place-solution",
+          "quote": "with the augmented one flipped back by multiplication of -1",
+          "note": "Two predictions per model; the flipped ones of the NN models were excluded from the CV-weighted ensemble"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/um-game-playing-strength-of-mcts-variants/writeups/gezi-7th-solution-ensemble-of-tree-nn",
+          "quote": "I also used test time TTA by combining flipped data.",
+          "note": "Does not say how the two predictions were combined"
         }
       ],
       "evidence_level": "primary",

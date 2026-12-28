@@ -82,7 +82,7 @@
         "Divisions were mined up to 515 training examples against 151 in the original ground truth; round 2 added 2,492 out-of-fold hard negatives",
         "Linker fork head scores 137 options per parent (no child, 16 single children, 120 pairs) split into a 'kind' step and a 'who' step, because one softmax over the 120 pairs drowned the rare division decision",
         "5-fold CV on original GT: Soon Net alone 0.9288, full pipeline 0.9575; division Jaccard 0.3738 to 0.4857 and edge Jaccard 0.8914 to 0.9089 when the linker is added",
-        "Pseudo labels from a 5-fold, 4x flip-TTA average over 195 movies plus 150 external Ultrack crops, kept only when the public twoPass tracker builds a track longer than 3 frames from them",
+        "Pseudo labels from a 5-fold, 4x flip-TTA average over 195 movies plus 150 external Ultrack crops, limited to high-confidence detections from which the public twoPass tracker builds a track longer than 3 frames",
         "Greedy decode with no edge threshold: accept an option when log p(option) - log p(no child) > 0, best first; then line-fit smoothing that leaves divisions alone, a division refractory rule, 1-frame gap closing and pruning of tracks under 3 frames"
       ],
       "what_didnt_work": [
@@ -217,7 +217,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "The temporal 3D U-Net of the host baseline, pretrained on four public ZebraHub datasets, with a retrained transformer linker that has four heads: link score, 16-dimensional identity vector, new-cell score and division score. Tracking is a six-step chain of ILP solves in which detection confidence is a cell cost, a strict first solve fixes which divisions are allowed, and later solves fill gaps. The author hand-checked about 1,000 predicted divisions and added 462 as training samples.",
+      "summary": "The temporal 3D U-Net of the host baseline with a retrained transformer linker, pretrained on four public ZebraHub datasets (the write-up does not say which parts). The linker has four heads: link score, 16-dimensional identity vector, new-cell score and division score. Tracking is a six-step chain of ILP solves in which detection confidence is a cell cost, a strict first solve fixes which divisions are allowed, and later solves fill gaps. The author hand-checked about 1,000 predicted divisions and added 462 as training samples.",
       "key_points": [
         "New-cell and division heads on the linker: +0.020 public, +0.024 private",
         "Detection confidence as an ILP cell cost: +0.008 public, +0.020 private",
@@ -297,7 +297,7 @@
         "The second final pick came from a different post-processing family as a hedge; a variant that was +0.003 on public over it was -0.018 on private"
       ],
       "what_didnt_work": [
-        "A detector trained with unannotated background as negatives: +0.002 public, -0.019 private",
+        "A detector trained with unannotated background as negatives, plus a retrained linker: +0.002 public, -0.019 private",
         "Fine-tuning the public checkpoints on all 199 movies and swapping them in: -0.002 to -0.008 public",
         "A linker trained on all 199 movies instead of the 159-movie split: -0.005 public, -0.002 private",
         "A 2.5D resnet34d detector as a fourth member, seed replicas, EMA checkpoints, a partial-label loss, more linking candidates, full-resolution input"
@@ -318,7 +318,7 @@
           "note": "The proxy returned an empty body for this address twice; the text was read through https://www.kaggle.com/c/biohub-cell-tracking-during-development/writeups/10th-place-solution-grandmaster-powered-agentic-a"
         }
       ],
-      "summary": "A pipeline built by coding agents (Claude, Codex and a Kaggle agent) under the direction of experienced competitors and validated leave-one-embryo-out from the start. Full-resolution 3D U-Net detectors trained on synthetic then real data with three pseudo-label rounds, a self-supervised DINO-based appearance embedding, a HOCT-style edge transformer, an ILP node filter with Hungarian assignment, and a ConvNeXt-Tiny division gate. It ranked 1838th on the public board and 10th on private.",
+      "summary": "A pipeline built by coding agents (Claude, Codex and a Kaggle agent) under the direction of experienced competitors and validated leave-one-embryo-out. Full-resolution 3D U-Net detectors trained on synthetic then real data with three pseudo-label rounds, a self-supervised DINO-based appearance embedding, a HOCT-style edge transformer, an ILP node filter with Hungarian assignment, and a ConvNeXt-Tiny division gate. It ranked 1838th on the public board and 10th on private.",
       "key_points": [
         "Leave-one-embryo-out CV with two folds (0.8824 on 6bba, 0.9241 on 44b6, macro 0.903); public 0.937, private 0.948",
         "Pseudo labels in three rounds: earlier detections are low-weight positives and are excluded from negatives, on the rule that an unannotated cell is not background",
@@ -469,7 +469,7 @@
       "title": "Top teams validated on embryos or movies their models had never seen; the field scored post-processing in-sample on public checkpoints trained on all 199 movies and tuned to a one-embryo public board",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 4 used the official evaluator on out-of-fold detections plus train-on-one-embryo, test-on-the-other checks after finding that same-embryo validation over-rated detector changes. Rank 10 used leave-one-embryo-out CV from the start and accepted a public rank of 1838. Rank 9 held out 40 movies, judged its own models only on those, and judged anything touching the public checkpoints on the leaderboard because those checkpoints had been trained on the held-out movies. Ranks 2 and 3 used movie-level folds with both embryos on each side and say so; their models were at least out-of-fold, and rank 3 still fell from 0.977 public to 0.967 private.",
+      "winners_did": "Rank 4 used the official evaluator on out-of-fold detections plus train-on-one-embryo, test-on-the-other checks after finding that same-embryo validation over-rated detector changes. Rank 10 used two-fold leave-one-embryo-out CV, which it calls the correct way to validate here, and finished 1838th on public and 10th on private. Rank 9 held out 40 movies, judged its own models only on those, and judged anything touching the public checkpoints on the leaderboard because those checkpoints had been trained on the held-out movies. Ranks 2 and 3 used movie-level folds with both embryos on each side and say so; their models were at least out-of-fold, and rank 3 still fell from 0.977 public to 0.967 private.",
       "field_did": "Ranks 23, 41, 224 and 347 built on the x138 / pilkwang notebooks, whose networks had seen every training movie, so any local score was in-sample for the detector and linker. Rank 23 found this in a checkpoint audit, and its leave-one-embryo-out check halved the post-processing gain (+0.022 to +0.011). Rank 224 built a cross-embryo harness late and still chose its final pick by a public difference of 0.0001. A post-mortem author on the same public base went from 0.950 public to 0.912-0.914 private.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Public and private test sets were each a single unseen embryo, and the private one was much sparser and dimmer than the public one. A public checkpoint trained on all training movies makes every local holdout optimistic, and the public board measured only how well shared post-processing fit one embryo, so both signals the field had pointed the wrong way.",
@@ -505,6 +505,14 @@
         {
           "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/discussion/749714",
           "note": "Post-mortem: private embryo at 60-100 cells per frame against 160-260 public; author's shared-base submissions 0.950 public, 0.912-0.914 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/2nd-place-solution",
+          "note": "Five movie-level folds with both embryos in training and validation; 'this was not an embryo-held-out split'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/3rd-place-solution",
+          "note": "Five-fold video-level CV with both embryos across the folds; 0.977 public, 0.967 private"
         }
       ],
       "evidence_level": "primary",
@@ -516,11 +524,11 @@
       "title": "Gold teams trained their own detectors and linkers; the silver and bronze write-ups kept the shared public checkpoints frozen and edited the graph afterwards",
       "category": "training_recipe",
       "gap_type": "better_execution",
-      "winners_did": "Ranks 1, 2, 3, 4, 6 and 10 trained every network themselves with their own target design. Rank 5 retrained the host baseline's temporal 3D U-Net with ZebraHub pretraining and a new four-head linker. Rank 9 kept the public tracker but blended in six detectors and a linker trained from scratch, and shows that this, not the post-processing, carried its private score.",
+      "winners_did": "Ranks 1, 2, 3, 4, 6 and 10 trained their own detectors and linking models with their own target design. Some parts started from outside weights or designs: rank 3 uses a pretrained 2D encoder, rank 4 retrained the baseline's linker architecture, and rank 10 reuses a U-Net pretrained on 2018 Data Science Bowl nuclei and a pretrained ConvNeXt-Tiny. Rank 5 pretrained on ZebraHub and trained a four-head linker. Rank 9 kept the public tracker but blended in six detectors, their coordinate offsets and its own linker (the host baseline's architecture fed with its detectors' features), and its ablation shows that these models together carried its private score.",
       "field_did": "Rank 347 retrained none of the public networks, rank 23 added only post-processing stages, rank 224 refit one small coordinate head, and rank 41 began fine-tuning the public detectors four days before the deadline. Rank 23 measured that 87% of the remaining edge headroom was detection failure but had no validation it trusted for changing the detector. Rank 347's own detector reached 0.27 to 0.38 on the leaderboard and was dropped. Ranks 41 and 224 both name 'train earlier / spend compute on detector and linker' as what they would change.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The public checkpoints were fit to two training embryos and degraded on the sparse, dim private embryo, and no amount of graph repair restores cells the detector never proposed. Self-trained models could be cross-validated honestly, ensembled for diversity and shaped for the sparse labels. The fork-based write-ups read ended at 0.920 to 0.939 private while the eight gold pipelines read, all with self-trained models, scored 0.948 or more. Training was not a free win: the own-model attempts at ranks 224 and 347 scored far below the public checkpoints and were abandoned.",
-      "impact": "Rank 9 ablation: the same pipeline without its own models 0.963 public / 0.926 private, with them 0.967 / 0.949 (+0.004 public, +0.023 private). Rank 41: fine-tuned detectors -0.010 to -0.012 public, +0.005 to +0.007 private. x138 unchanged 0.917 private; best fork-based write-up read (rank 23) 0.939.",
+      "impact": "Rank 9 ablation: the same pipeline without its own models (detectors, offsets and linker removed together) 0.963 public / 0.926 private, with them 0.967 / 0.949 (+0.004 public, +0.023 private). Rank 41: fine-tuned detectors -0.010 to -0.012 public, +0.005 to +0.007 private. x138 unchanged 0.917 private; best fork-based write-up read (rank 23) 0.939.",
       "transfer": "When a strong public checkpoint dominates the leaderboard and the test distribution differs from train, start training your own model in the first weeks even if it scores below the public one at first. A model you trained can be validated out-of-fold and diversified; a frozen public model can only be post-processed, and those gains shrink under shift.",
       "ranks": [1, 2, 3, 4, 5, 6, 9, 10],
       "evidence": [
@@ -547,6 +555,34 @@
         {
           "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/224th-place-out-of-sample-validation-and-what-did",
           "note": "'Would do differently' item 2: spend compute on the detector and linker rather than post-processing"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/1st-place-solution",
+          "note": "Own fine-tuned detector (5-fold) and own Soon Net and linker"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/2nd-place-solution",
+          "note": "Own target design, one model per fold in each bank"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/3rd-place-solution",
+          "note": "Own detectors, flow, matcher and division models; a pretrained 2D encoder"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/4th-place-solution",
+          "note": "Own models on all 199 movies; the baseline's linker architecture retrained; the public heatmap U-Net left out"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/5th-place-3d-u-net-transformer-linker-multi-s",
+          "note": "ZebraHub pretraining and a linker with four outputs"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/6th-place-solution",
+          "note": "Own detector-and-linker networks with three-state targets"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/10th-place-solution-grandmaster-powered-agentic-a",
+          "note": "Own detectors, with a U-Net pretrained on 2018 Data Science Bowl nuclei and a pretrained ConvNeXt-Tiny"
         }
       ],
       "evidence_level": "primary",
@@ -628,14 +664,14 @@
     },
     {
       "id": "biohub-cell-tracking-during-development/i5",
-      "title": "Unannotated voxels were treated as unknown, and pseudo labels were accepted only after the tracker confirmed them; pseudo-labeling the public checkpoints without that filter gave the field nothing",
+      "title": "Unannotated voxels were not treated as plain background, and ranks 1, 4 and 6 passed pseudo labels through the tracker; the lower-ranked write-ups report no gain from pseudo labels",
       "category": "pseudo_labeling",
       "gap_type": "better_execution",
-      "winners_did": "Ranks 2, 3, 4 and 6 gave the detection loss three states: annotated cell, verified background (dark, or far from any blob candidate), and unknown with zero weight. Ranks 1, 4, 6 and 10 then pseudo-labelled the unannotated 97% of cells with a filter at track level: rank 1 kept detections that the tracker joined into tracks longer than 3 frames, rank 4 kept tracks with at least 50% of nodes confirmed by the ground-truth-only model, and rank 6 took topology from the full ILP solution and used teacher probability as the loss weight.",
-      "field_did": "Rank 41 lists pseudo labels among its neutral-or-negative attempts, rank 23 found self-training and test-time training gave worse recall at equal peak count, and rank 224 reports that fine-tuning the public weights with Ultrack / ZebraHub pseudo labels gave no leaderboard gain. These were single-detector pseudo labels applied to a frozen-architecture public checkpoint. Rank 9's ablation shows the cost of the naive target: a detector trained with unannotated background as negatives gained 0.002 on public and lost 0.019 on private.",
+      "winners_did": "Ranks 2, 3, 4 and 6 gave the detection loss three states: annotated cell, background identified from the image (dark at ranks 4 and 6, away from unmatched blob candidates at rank 3), and unknown. Ranks 2, 3 and 6 left the unknown voxels out of the loss, while rank 4 kept a very weak push towards background on them. Ranks 1, 4, 6 and 10 then pseudo-labelled unannotated cells, and ranks 1, 4 and 6 did so through the tracker: rank 1 kept high-confidence detections that the tracker joined into tracks longer than 3 frames, rank 4 kept tracks with at least 50% of nodes confirmed by the ground-truth-only model, and rank 6 took topology from the ILP solution and used teacher probability as the loss weight. Rank 10 describes no track filter: it added pseudo labels as low-weight positives and excluded them from the negatives.",
+      "field_did": "Rank 41 lists pseudo labels among its neutral-or-negative attempts, rank 23 found self-training and test-time training gave worse recall at equal peak count, and rank 224 reports that fine-tuning the public weights with Ultrack / ZebraHub pseudo labels gave no leaderboard gain. Ranks 41 and 224 do not say how their pseudo labels were made or filtered. Rank 9's ablation shows the cost of the naive target: a detector trained with unannotated background as negatives, together with a retrained linker, gained 0.002 on public and lost 0.019 on private.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Only about 3% of cells are annotated, so 'not annotated' is almost always a real cell. Treating it as background teaches the detector to suppress dim cells, which is exactly what the sparse, dim private embryo was made of. A detection that persists along a plausible track is far more reliable than a single-frame confidence threshold, so track-level filtering lets pseudo labels add recall without adding the false nodes the metric penalises.",
-      "impact": "Rank 4: track-confirmed pseudo labels +0.004 public, +0.011 private. Rank 6: first teacher-to-student round +0.008 validation. Rank 9: unannotated-as-negative detector +0.002 public, -0.019 private.",
+      "impact": "Rank 4: track-confirmed pseudo labels +0.004 public, +0.011 private. Rank 6: first teacher-to-student round +0.008 validation. Rank 9: unannotated-as-negative detector plus a retrained linker +0.002 public, -0.019 private.",
       "transfer": "When annotations are sparse points on a densely populated image, mask the loss wherever you cannot verify background, and generate pseudo labels from the output of the whole pipeline (after tracking or other global consistency), not from per-frame detector confidence. Check any 'background as negative' variant on a held-out group that is dimmer or sparser than train.",
       "ranks": [1, 2, 3, 4, 6, 10],
       "evidence": [
@@ -665,6 +701,18 @@
         {
           "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/41st-place-post-processing-a-fine-tuned-detector",
           "note": "Older attempts: pseudo labels neutral or negative"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/1st-place-solution",
+          "note": "High-confidence detections, public twoPass tracker, minimum track length above 3"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/3rd-place-solution",
+          "note": "Regions within 6 µm of unmatched DoG candidates excluded from the loss"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/224th-place-out-of-sample-validation-and-what-did",
+          "note": "Fine-tuning public weights with pseudo labels showed no leaderboard gain"
         }
       ],
       "evidence_level": "primary",
@@ -680,7 +728,7 @@
       "field_did": "The public pipeline ran the ILP with three hand-set constants (appearance 0, disappearance 2, division 1.2) and a detection threshold, followed by a chain of heuristic repairs with their own thresholds. Ranks 41, 224 and 347 swept those knobs: rank 41 found every sweep within +-0.0005, rank 224 found most within +-0.002 and reports another competitor's ten single-knob tests all losing on the leaderboard, and rank 347's gradient-boosted link re-ranker, applied after the solve, added 0.0002.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The metric penalises over-predicted nodes and scores edges only where ground truth exists, so the right decision for a weak detection depends on whether it completes a track, not on a global threshold. Costs that vary per candidate let the solver keep a faint cell in one place and drop it in another; constants tuned on the dense public embryo were wrong for the sparse private one.",
-      "impact": "Rank 5: detection confidence as ILP cell cost +0.008 public, +0.020 private; two-pass ILP +0.003 / +0.007. Rank 6: per-member edge re-scorer +0.004 to +0.007 per model. Rank 4: edge model with the transformer linker features +0.005 on the leaderboard. Rank 3's joint optimization is not separated from its division models (0.902 to 0.964 together).",
+      "impact": "Rank 5: detection confidence as ILP cell cost +0.008 public, +0.020 private; two-pass ILP +0.003 / +0.007. Rank 6: per-member edge re-scorer +0.004 to +0.007 per model. Rank 4: the version of the transformer linker trained on all 199 movies, used as a feature of the edge model, +0.005 on the leaderboard although it looked worth almost nothing locally. Rank 3's joint optimization is not separated from its division models (0.902 to 0.964 together).",
       "transfer": "When a tracking or assignment pipeline ends in an ILP or Hungarian step with hand-set costs, replace the constants with calibrated per-candidate probabilities (detection confidence as node cost, a learned edge model as link cost) before sweeping thresholds. If threshold sweeps move the score by less than its noise, the constants are not where the gain is.",
       "ranks": [1, 3, 4, 5, 6],
       "evidence": [
@@ -706,6 +754,14 @@
         {
           "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/347th-place-solution",
           "note": "Gradient-boosted link re-ranker +0.0002 end to end; parameter changes with confidence intervals across zero"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/1st-place-solution",
+          "note": "Greedy decode on the margin of the fork head over 'no child', no threshold on edge scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/4th-place-solution",
+          "note": "47-feature LightGBM edge reward and per-node division cost 6 - 16*s in the ILP; +0.005 for the linker version trained on all 199 movies"
         }
       ],
       "evidence_level": "primary",

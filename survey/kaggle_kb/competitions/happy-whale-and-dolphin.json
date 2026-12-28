@@ -95,22 +95,22 @@
         {
           "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/discussion/320192",
           "kind": "kaggle_writeup",
-          "access": "not_accessed",
-          "note": "The reader proxy returned HTTP 403. What this record says about the write-up itself comes from the third-party summary in the competition-level sources."
+          "access": "fetched",
+          "note": "Read through r.jina.ai during the verification on 2026-12-28, after the survey itself had been refused with HTTP 403."
         }
       ],
-      "summary": "Two pipelines (one per member) of EfficientNet-B5 to B7 and EfficientNetV2-L at 768 to 1024 px with sub-center ArcFace and a dynamic margin, trained on crops drawn at random from five box sources plus the uncropped image. Predictions average a kNN retrieval and the classifier logits per model, and the final models were trained on all data plus two rounds of test pseudo labels.",
+      "summary": "Two pipelines (one per member) of EfficientNet-B5 to B7 and EfficientNetV2-L at 768 to 1024 px with sub-center ArcFace and a dynamic margin, trained on crops drawn at random from five box sources plus the uncropped image. Predictions blend a kNN retrieval and the classifier logits per model, and the final models were trained on all data plus two rounds of test pseudo labels.",
       "key_points": [
         "Bounding box mix augmentation: each training image takes a box at random from public fullbody 0.60, own YOLOv5 fullbody 0.15 to 0.20, backfin 0.05 to 0.15, own backfin 0 to 0.05, Detic 0.05, and no crop 0.05. About +0.01 local validation in both pipelines, which the team notes is the gap between private rank 1 and rank 4",
-        "Two rounds of test pseudo labeling before the final training (round 1 at confidence 0.5). A third-party summary of the write-up puts private at 0.85959 before and 0.87579 after the two rounds, which ran on the last two days",
+        "Two rounds of test pseudo labeling before the final training (round 1 at confidence 0.5). Private went from 0.85959 to 0.87062 with the first, on the day before the deadline, and to 0.87579 with the second, on the final day",
         "ArcFace scale s (10 to 80) and margin_power (-0.8 to -0.05) searched with Optuna TPE on EfficientNet-B0/B1 at 256 px on one fold, about one hour per trial on one V100, and kept unchanged for the larger models (B5 to B7)",
-        "Post-processing averages kNN and logit predictions for each model, then ensembles models; test-time averaging of the two fullbody box variants adds about 0.001 per model",
+        "Post-processing blends kNN and logit predictions for each model (kNN share 0.5, raised to 0.8 after pseudo labeling), then ensembles models; test-time averaging of the two fullbody box variants adds about 0.001 per model",
         "Separate learning rates for the backbone and the ArcFace head (1e-4 and 1e-3 in the published config)",
         "Final models train on the whole train set with no held-out fold. After the deadline a single EfficientNet-B7 would have ranked 3rd and B6 plus B7 would have won"
       ],
       "what_didnt_work": [
         "The team's own YOLOv5 fullbody boxes scored lower than Jan Bre's public fullbody boxes when used alone",
-        "Treating horizontally flipped images as separate identities, the trick from the 2019 humpback competition, was rejected in favor of plain flip augmentation (third-party summary of the write-up)",
+        "Treating horizontally flipped images as separate identities, the trick from the 2019 humpback competition, was rejected in favor of plain flip augmentation",
         "Optuna's default MedianPruner did worse than no pruning",
         "The team says it did not verify that the tuned hyperparameters were the difference from other teams"
       ],
@@ -156,7 +156,7 @@
       ],
       "summary": "A single architecture, tf_efficientnet_l2_ns at 768 px with adaptive-margin ArcFace on fullbody crops, improved by four rounds of test pseudo labeling and a last-day switch to YOLOX crops. Four EfficientNet-L2 models from different rounds were ensembled, and new_individual was inserted at a fixed cosine threshold of 0.5.",
       "key_points": [
-        "Pseudo labeling, four retrainings after an initial model on train data only (the deck calls these rounds 1 to 5), keeping test predictions with confidence at or above 0.8: single-model private 0.81233, 0.84965, 0.86017, 0.86257, 0.86320 and public 0.84642 to 0.88745",
+        "Pseudo labeling, four retrainings after an initial model on train data only (the deck calls these rounds 1 to 5), keeping test predictions with confidence at or above 0.8: single-model private 0.81233, 0.84965, 0.86017, 0.86257, 0.86320 and public 0.84642 to 0.88745, with the best public score, 0.88909, in round 4",
         "A YOLOX fullbody detector trained on the last day, then five epochs of fine-tuning on its crops: 0.86320 to 0.87028 private and 0.88745 to 0.89176 public",
         "EfficientNet-L2 at 768 px fits batch 16 on one RTX 3090 with mixed precision and gradient checkpointing; SGD, cosine decay with warmup, 20 epochs, horizontal flip and RandAugment (N=2, M=9)",
         "Four-model ensemble (round 3 at 1024, round 4 at 768, round 5 on YOLOX crops, round 5 on the original image stacked with the crop) scored 0.87262 private against 0.87028 for the best single model",
@@ -208,7 +208,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "Separate body and fin models (backbone, GeM pooling, BNNeck, ArcFace or AdaFace) whose embeddings are concatenated for cosine retrieval. The body crops come from a YOLOv5 detector that the team retrained after re-annotating its failures, and body and fin ensembles pseudo-label the test set in alternation. Models are ensembled within a fold of a 10-fold split, and folds are combined by re-ranking.",
+      "summary": "Separate body and fin models (backbone, GeM pooling, BNNeck, ArcFace or AdaFace) whose embeddings are concatenated for cosine retrieval. The body crops come from a YOLOv5 detector that the team retrained after re-annotating its failures, and the body ensemble, then the combined body and fin ensemble, pseudo-label the test set iteratively. Models are ensembled within a fold of a 10-fold split, and folds are combined by re-ranking.",
       "key_points": [
         "Salient-body cropping, called one of the major gains: YOLOv5 trained on about 5,000 hand-annotated bodies, then train images with zero boxes, several boxes, or a score under 0.4 were re-annotated and the detector retrained",
         "For test images with zero or several boxes, multi-resolution inference and a cosine match of each box crop to training features chose the box",
@@ -248,16 +248,16 @@
         {
           "url": "https://www.kaggle.com/c/happy-whale-and-dolphin/discussion/320040",
           "kind": "kaggle_writeup",
-          "access": "search_summary",
-          "note": "The reader proxy returned HTTP 403. Content comes from web search summaries of this page, from the third-party evidence map, and from rank 2's review of this solution."
+          "access": "fetched",
+          "note": "Read through r.jina.ai during the verification on 2026-12-28, after the survey itself had been refused with HTTP 403."
         }
       ],
-      "summary": "YOLOv5 crops with a 20% margin feed DOLG-style CNNs, ConvNeXt being the strongest, trained with dynamic-margin ArcFace and separate individual and species heads. Three rounds of pseudo labeling and a new_individual threshold set per species complete the pipeline. Known only through search summaries and other teams' accounts.",
+      "summary": "YOLOv5 crops with a 20% margin feed DOLG-style CNNs, ConvNeXt being the strongest, trained with dynamic-margin ArcFace and separate individual and species heads. Three rounds of pseudo labeling and a new_individual threshold set per species complete the pipeline.",
       "key_points": [
-        "Three rounds of pseudo labeling; the round-3 single-model average is reported as 0.865",
-        "Per-species new_individual thresholds: relative offsets from CV, overall level from the public leaderboard because the final models were trained on all data. Public 0.882-0.883 to 0.888 (search summary); rank 2's review gives 0.82 to 0.88",
+        "Three rounds of pseudo labeling; the average single-model public LB was 0.855, 0.862, and 0.865",
+        "Per-species new_individual thresholds: relative offsets from CV, overall level from the public leaderboard because the final models were trained on all data. Public 0.882 or 0.883 to 0.888, by the write-up; rank 2's review says 0.82 to 0.88",
         "Dynamic-margin ArcFace and DOLG carried over from the team's Google Landmark solutions",
-        "Public box annotations were corrected and YOLOv5 retrained repeatedly (rank 2's review)",
+        "YOLOv5 trained on a public notebook's box predictions as labels, with wrong low-confidence examples removed or fixed, for nine rounds",
         "An ensemble of 15 species heads labels the species of the test images"
       ],
       "what_didnt_work": [
@@ -333,11 +333,11 @@
         {
           "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/writeups/nk35jk-14th-place-solution",
           "kind": "kaggle_writeup",
-          "access": "search_summary",
-          "note": "The reader proxy returned HTTP 403. Content comes from web search summaries of this page. Old thread address: https://www.kaggle.com/c/happy-whale-and-dolphin/discussion/320407"
+          "access": "fetched",
+          "note": "Read through r.jina.ai during the verification on 2026-12-28, after the survey itself had been refused with HTTP 403. Old thread address: https://www.kaggle.com/c/happy-whale-and-dolphin/discussion/320407"
         }
       ],
-      "summary": "The first team outside gold. Separate ArcFace models on fullbody crops at 640 and backfin crops at 448 (EfficientNet-B7 and ConvNeXt-L, fixed margin 0.5, scale 25) are ensembled by averaging cosine matrices between test features and ArcFace class weights, with one global new_individual threshold. Known only through search summaries.",
+      "summary": "The first team outside gold. Separate ArcFace models on fullbody crops at 640 and backfin crops at 448 (EfficientNet-B7 and ConvNeXt-L, fixed margin 0.5, scale 25) are ensembled by averaging cosine matrices between test features and ArcFace class weights, with one global new_individual threshold.",
       "key_points": [
         "Crop choice drove large gains, in the order original image, Detic crops, fullbody, fullbody plus backfin; three YOLOv5 detectors",
         "Pseudo labels came from only about the top 30% of predictions; the author considers this too little data and too few iterations",
@@ -392,13 +392,13 @@
         {
           "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/writeups/liuzhangzhen-36-place-solution",
           "kind": "kaggle_writeup",
-          "access": "search_summary",
-          "note": "The reader proxy returned HTTP 403. Content comes from a web search summary. Old thread address: https://www.kaggle.com/c/happy-whale-and-dolphin/discussion/319812"
+          "access": "fetched",
+          "note": "Read through r.jina.ai during the verification on 2026-12-28, after the survey itself had been refused with HTTP 403. Old thread address: https://www.kaggle.com/c/happy-whale-and-dolphin/discussion/319812"
         }
       ],
-      "summary": "Fin and body crops from a yolov5x6 detector trained over 10 folds, with a public-notebook style ArcFace model on which three changes mattered: dynamic margins, BatchNorm before the L2-normalized dense layer, and frozen BatchNorm for EfficientNet-B6. Known only through a search summary.",
+      "summary": "Fin and body crops from a yolov5x6 detector trained over 10 folds, with a public-notebook style ArcFace model on which three changes mattered: dynamic margins, BatchNorm before the L2-normalized dense layer, and frozen BatchNorm for EfficientNet-B6.",
       "key_points": [
-        "Dynamic margins from the Google Landmark paper (arXiv 2010.05350), tuned by hand in the range 0.05 to 0.6: about +0.02 public",
+        "Dynamic margins from the Google Landmark paper (arXiv 2010.05350), with ranges tested between 0.05 and 0.6: about +0.02 public",
         "BatchNorm ahead of the dense layer with L2 normalization, taken from a public discussion: about +0.02 public",
         "FreezeBN for EfficientNet-B6, taken from a public discussion: about +0.01 public",
         "Kept the best 5 of 10 detector folds, one for training crops and the rest for test-time augmentation"
@@ -538,11 +538,11 @@
       "title": "Two to four rounds of test-set pseudo-labeling, retraining the large model on train plus confident test predictions each round",
       "category": "pseudo_labeling",
       "gap_type": "better_execution",
-      "winners_did": "Rank 2 retrained EfficientNet-L2 on pseudo labels four times: predict test IDs, keep predictions with confidence at or above 0.8, retrain on train plus pseudo-labeled test. Its deck counts five rounds, but round 1 is the initial model trained on train data only. Rank 1 ran two rounds (round 1 at confidence 0.5) before its final training. Rank 3 alternated body and fin ensembles, lowering the threshold each round and leaving out test images predicted as new_individual. Rank 4 ran three rounds, according to a search summary of its write-up.",
-      "field_did": "The rank 81 README describes no pseudo labeling at all. Rank 28 pseudo-labeled part of the test set once. Rank 14 used only about the top 30% of predictions and names too little pseudo-label data and too few iterations as a shortfall (search summary of its write-up).",
+      "winners_did": "Rank 2 retrained EfficientNet-L2 on pseudo labels four times: predict test IDs, keep predictions with confidence at or above 0.8, retrain on train plus pseudo-labeled test. Its deck counts five rounds, but round 1 is the initial model trained on train data only. Rank 1 ran two rounds (round 1 at confidence 0.5) before its final training. Rank 3 labeled test with the body ensemble at a high threshold, relabeled it with the combined body and fin ensemble at a lower one, iterated, and left out test images predicted as new_individual. Rank 4 ran three rounds, each training on all of train plus the pseudo-labeled test set.",
+      "field_did": "The rank 81 README describes no pseudo labeling at all. Rank 28 pseudo-labeled part of the test set once. Rank 14 used only about the top 30% of predictions and names too little pseudo-label data and too few iterations as a shortfall.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "9,258 of 15,587 individuals have one training image, and the 27,956 test images are more than half the size of train. Confident test matches multiply the examples of rare individuals under test-time conditions, and each round raises the precision of the next round's labels.",
-      "impact": "Rank 2 single model, private: 0.81233, 0.84965, 0.86017, 0.86257, 0.86320 over its rounds 1 to 5, where round 1 has no pseudo labels (public 0.84642 to 0.88745). Rank 1: private 0.85959 to 0.87579 over its two rounds, per a third-party summary of its write-up.",
+      "impact": "Rank 2 single model, private: 0.81233, 0.84965, 0.86017, 0.86257, 0.86320 over its rounds 1 to 5, where round 1 has no pseudo labels (public 0.84642 to 0.88745, with the best public score, 0.88909, in round 4). Rank 1 submissions, private: 0.85959 to 0.87062 with the first round and 0.87579 with the second. Rank 4: average single-model public LB 0.855, 0.862, 0.865 over its three rounds.",
       "transfer": "When the test set is large relative to train and most classes have one or two examples, plan compute for at least three pseudo-label rounds over the whole test set, with a confidence filter and with open-set (new class) predictions excluded.",
       "ranks": [1, 2, 3, 4],
       "evidence": [
@@ -572,15 +572,21 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/writeups/nk35jk-14th-place-solution",
-          "note": "Rank 14 on its limited pseudo labeling, from a search summary."
+          "note": "Rank 14 on its limited pseudo labeling."
         },
         {
           "url": "https://www.kaggle.com/c/happy-whale-and-dolphin/discussion/320040",
-          "note": "Rank 4's three rounds, from a search summary."
+          "quote": "Average single model's public LB in 3 pseudo label rounds are 0.855, 0.862, 0.865",
+          "note": "Rank 4's write-up: pseudo-label steps and scores."
         },
         {
           "url": "https://github.com/ZetaLx/Kaggle-Happywhale",
           "note": "Rank 28: one pseudo-labeling pass over part of the test set."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/discussion/320192",
+          "quote": "The second round of pseudo labeling on the final day also improved the score (0.89680/0.87579).",
+          "note": "Rank 1's own write-up: both pseudo-label rounds with public/private scores."
         }
       ],
       "evidence_level": "primary",
@@ -592,7 +598,7 @@
       "title": "Re-annotating detector failures and retraining the cropper, instead of consuming the public crop datasets as given",
       "category": "data_cleaning_relabeling",
       "gap_type": "better_execution",
-      "winners_did": "Rank 3 trained YOLOv5 on about 5,000 hand-annotated bodies, re-annotated the train images with zero boxes, several boxes, or a score under 0.4, retrained, and resolved multi-box test images by a cosine match to training features. Rank 4 corrected the public box annotations and retrained YOLOv5 repeatedly (rank 2's review). Rank 2 trained a YOLOX fullbody detector on the last day and fine-tuned its model for five epochs on the new crops.",
+      "winners_did": "Rank 3 trained YOLOv5 on about 5,000 hand-annotated bodies, re-annotated the train images with zero boxes, several boxes, or a score under 0.4, retrained, and resolved multi-box test images by a cosine match to training features. Rank 4 started from a public notebook's box predictions as labels, removed or fixed the wrong ones among the low-confidence out-of-fold examples, and retrained YOLOv5, for nine rounds. Rank 2 trained a YOLOX fullbody detector on the last day and fine-tuned its model for five epochs on the new crops.",
       "field_did": "Rank 2 reports that many teams, itself included until the final day, trained on the public fullbody crop dataset unchanged. The evidence is mixed: rank 1 found the public fullbody boxes better than its own YOLOv5 boxes when used alone and kept them at weight 0.60, and rank 36 trained a 10-fold yolov5x6 detector and judged the payoff small.",
       "contrast_basis": "winner_statement",
       "why_it_mattered": "Every later stage sees only the crop. A missed or wrong box on an individual with one image removes its only training example or sends the wrong animal to retrieval, and crop errors compound through the pseudo-label rounds.",
@@ -616,7 +622,12 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/writeups/liuzhangzhen-36-place-solution",
-          "note": "Counter-evidence: rank 36 judged its 10-fold detector a small payoff, from a search summary."
+          "note": "Counter-evidence: rank 36 judged its 10-fold detector a small payoff."
+        },
+        {
+          "url": "https://www.kaggle.com/c/happy-whale-and-dolphin/discussion/320040",
+          "quote": "We iterate this for 9 rounds.",
+          "note": "Rank 4's write-up, detector section."
         }
       ],
       "evidence_level": "primary",
@@ -652,11 +663,11 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/writeups/nk35jk-14th-place-solution",
-          "note": "Rank 14's fixed margin and run time, from a search summary."
+          "note": "Rank 14's fixed margin and run time."
         },
         {
           "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/writeups/liuzhangzhen-36-place-solution",
-          "note": "Rank 36's hand-tuned dynamic margin, from a search summary."
+          "note": "Rank 36's hand-tuned dynamic margin."
         }
       ],
       "evidence_level": "primary",
@@ -665,10 +676,10 @@
     },
     {
       "id": "happy-whale-and-dolphin/i5",
-      "title": "Averaging kNN-over-train-embeddings scores with the ArcFace classifier logits for each model before ensembling",
+      "title": "Blending kNN-over-train-embeddings scores with the ArcFace classifier logits for each model before ensembling",
       "category": "postprocessing",
       "gap_type": "novel_idea",
-      "winners_did": "Rank 1's ensemble step computes two predictions per model, a kNN retrieval against training embeddings and the classification-head logits, averages them, then ensembles the models. The output file is named after a new_individual ratio and a threshold.",
+      "winners_did": "Rank 1's ensemble step computes two predictions per model, a kNN retrieval against training embeddings and the classification-head logits, blends them, then ensembles the models. The kNN share was 0.5 and was raised to 0.8 after pseudo labeling. The write-up gives the reason: kNN was much better than the logits in CV but only slightly better on the public leaderboard. The new_individual threshold was set so that 16.5% of first predictions are new_individual.",
       "field_did": "Ranks 28 and 81 ranked candidates by kNN on training embeddings only. Rank 14 used only the cosine between test features and the ArcFace class weights, and rank 2 only cosine-similarity retrieval. Each used one of the two views.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The class-weight vector and the stored training embeddings are two different estimates of where an individual sits in embedding space, and they disagree most on rare individuals and unusual views. Averaging them is a two-view ensemble from one forward pass. The sources give no ablation, so the size of the gain is unknown.",
@@ -695,7 +706,12 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/writeups/nk35jk-14th-place-solution",
-          "note": "Rank 14's similarity to ArcFace weights, from a search summary."
+          "note": "Rank 14's similarity to ArcFace weights."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/discussion/320192",
+          "quote": "we mixed the prediction of knn and logit with knn_ratio=0.5",
+          "note": "Rank 1's own write-up: blend ratios, the reason for the blend, and the new_individual ratio of 0.165."
         }
       ],
       "evidence_level": "primary",
@@ -711,17 +727,18 @@
       "field_did": "Rank 14 inserted new_individual with one global threshold and concedes that per-species thresholds would have been better. Rank 81 used one threshold per model, between 0.5 and 0.6. The idea was not required at the top: rank 2 placed second with a fixed cosine threshold of 0.5 and no species-specific rule.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "MAP@5 pays full credit for new_individual only in first place on an unseen animal and costs rank positions elsewhere, and similarity distributions differ by species. One cutoff over-calls new individuals for hard species and under-calls them for easy ones.",
-      "impact": "Public 0.882-0.883 to 0.888 for rank 4, from a search summary of its write-up. Rank 2's review of the same solution gives public 0.82 to 0.88 instead, and the write-up itself was not readable, so the size of the gain is unsettled.",
+      "impact": "Public 0.882 or 0.883 to 0.888 for rank 4, by its own write-up, for the per-species offsets and the leaderboard-tuned level together. No private figure is given. Rank 2's review of the same solution says public 0.82 to 0.88, which the write-up does not support.",
       "transfer": "When one open-set threshold is applied across heterogeneous groups (species, sites, devices), fit the threshold per group on out-of-fold predictions and use the leaderboard only for the shared level.",
       "ranks": [4],
       "evidence": [
         {
           "url": "https://www.kaggle.com/c/happy-whale-and-dolphin/discussion/320040",
-          "note": "Rank 4's per-species thresholds and the public score change, from a search summary."
+          "quote": "boosted our public LB from 0.882 or 0.883 to 0.888",
+          "note": "Rank 4's write-up: CV offsets, leaderboard-tuned level, and the public score change."
         },
         {
           "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/writeups/nk35jk-14th-place-solution",
-          "note": "Rank 14 on its global threshold, from a search summary."
+          "note": "Rank 14 on its global threshold."
         },
         {
           "url": "https://speakerdeck.com/rist/2nd-place-solution-happywhale-whale-and-dolphin-identification",
@@ -733,8 +750,8 @@
           "note": "Rank 81 README."
         }
       ],
-      "evidence_level": "secondary",
-      "confidence": "low",
+      "evidence_level": "primary",
+      "confidence": "medium",
       "tags": ["new_individual", "open-set", "threshold", "per-species threshold", "unknown class", "map@5", "novelty detection"]
     },
     {
@@ -779,11 +796,11 @@
       "title": "The deciding pipeline stages were added in the last two days, while a silver soloist had stopped at an early ensemble",
       "category": "teamwork_process",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 ran its two pseudo-label rounds on the day before the deadline and on the final day, according to a third-party summary of its write-up. Rank 2 trained a new YOLOX detector on the last day and fine-tuned on its crops.",
+      "winners_did": "Rank 1 submitted its first pseudo-label round on the day before the deadline and its second on the final day. Rank 2 trained a new YOLOX detector on the last day and fine-tuned on its crops.",
       "field_did": "The rank 72 soloist began ensembling early, reached the edge of the gold zone, ran out of ideas, and watched the rank fall while others improved. The author names this as what the competition taught.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The gold cutoff rose daily in the final week because late stages still moved private by 0.007 (rank 2's YOLOX crops) to 0.016 (rank 1's two pseudo-label rounds together), far more than ensembling: rank 2's four-model ensemble added 0.002 over its best single model.",
-      "impact": "Rank 1 private 0.85959 before and 0.87579 after its two last rounds (third-party summary); 0.85959 is below rank 4's 0.86517. Rank 2's last-day YOLOX fine-tune: 0.86320 to 0.87028 private.",
+      "impact": "Rank 1 private 0.85959 before its two late rounds, 0.87062 after the first, and 0.87579 after the second, by its own write-up; 0.85959 is below rank 4's 0.86517. Rank 2's last-day YOLOX fine-tune: 0.86320 to 0.87028 private.",
       "transfer": "When each new pipeline stage (a pseudo-label round, a crop source) still moves the score by 0.01, reserve compute and submissions for the final days and postpone ensembling, which here was worth about 0.002.",
       "ranks": [1, 2],
       "evidence": [
@@ -803,6 +820,11 @@
         {
           "url": "https://preferred.jp/ja/blog/tech/kaggle-happywhale-1st-10th-solution/",
           "note": "The gold cutoff rose sharply in the final week."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/happy-whale-and-dolphin/discussion/320192",
+          "quote": "The second round of pseudo labeling on the final day also improved the score (0.89680/0.87579).",
+          "note": "Rank 1's own write-up: the first round's gain on the day before the deadline, the second on the final day."
         }
       ],
       "evidence_level": "primary",
@@ -813,7 +835,7 @@
   "survey": {
     "date": "2026-12-28",
     "model": "claude-fable-5-2",
-    "sources_fetched": 13,
-    "limitations": "The reader proxy (r.jina.ai) returned HTTP 403 on all ten attempts spread over the session, so no Kaggle page was read directly: no leaderboard, overview, discussion list, or write-up thread. Ranks 1, 2, 3, and 10 were read from the teams' own blog posts, slide decks, and code READMEs; ranks 4, 14, and 36 only through web search summaries of their write-ups; the leaderboard scores and the metric through search summaries and third-party pages. The rank 3 team name and score come from a search summary, and the rank 1 figures 0.85959 to 0.87579 from a third-party evidence map. The write-ups at ranks 6, 7, 8, 11, 18, 19, 22, 29, 30, and 49 were not read. The bronze cutoff and the finishing position of public-notebook blends were not established. The host paper (Patton et al. 2023) was downloaded but its PDF text could not be decoded."
+    "sources_fetched": 17,
+    "limitations": "During the survey the reader proxy (r.jina.ai) returned HTTP 403 on all ten attempts spread over the session, so no Kaggle page was read directly: no leaderboard, overview, discussion list, or write-up thread. Ranks 1, 2, 3, and 10 were read from the teams' own blog posts, slide decks, and code READMEs; ranks 4, 14, and 36 only through web search summaries of their write-ups; the leaderboard scores and the metric through search summaries and third-party pages. The rank 3 team name and score come from a search summary, and the rank 1 figures 0.85959 to 0.87579 from a third-party evidence map. The write-ups at ranks 6, 7, 8, 11, 18, 19, 22, 29, 30, and 49 were not read. The bronze cutoff and the finishing position of public-notebook blends were not established. The host paper (Patton et al. 2023) was downloaded but its PDF text could not be decoded. The verification on 2026-12-28 later read the write-ups of ranks 1, 4, 14, and 36 through the proxy; the sentences above on those four describe the survey only."
   }
 }

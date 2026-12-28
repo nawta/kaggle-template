@@ -19,7 +19,7 @@
   "n_teams": 1315,
   "summary": "Transcribe fingerspelled phrases, addresses, phone numbers and URLs into characters from MediaPipe hand, face and pose landmarks of smartphone videos recorded by over 100 Deaf signers. The submission is a single TensorFlow Lite model under 40 MB that must finish inference on the hidden test set in under 5 hours, so model depth, decoding strategy and ensembling all compete for the same budget. The data is dirty: the dataset card says clip boundaries are not accurate, and the winner estimates that about 10% of the sequences are corrupted.",
   "baseline": "Public notebooks reused the 1st place network of the earlier isolated-sign competition (Conv1D plus Transformer blocks) with a CTC head (Rohith Ingilela's notebook) or a small encoder-decoder transformer (Mark Wijkhuizen's notebook). Version 17 of the CTC notebook scored CV 0.689 and LB 0.697 with 128 frames, 50 epochs and TFRecords that removed every frame without a hand. The rank 109 team (bronze zone) started from the encoder-decoder notebook at LB 0.659 and ended at public 0.713, private 0.665. The rank 449 author followed the CTC notebook for about 100 epochs. A constant-string submission (anokas, '2 a-e -aroe') scored 0.157.",
-  "what_separated_top": "The gold teams rebuilt the model the way speech recognition does: deep encoders (12 to 24 layers of Squeezeformer, Conformer or Conv1D-Transformer blocks) trained for 300 to 1500 epochs under heavy time-axis augmentation, and at ranks 1, 2 and 4 an autoregressive decoder made usable by corrupting its input tokens and made affordable by KV caching, so that two or three models fit in one 40 MB TFLite graph. The field ran the public CTC notebook with small changes. Three settings of that notebook alone (frames without hands removed, 128 frames, 50 epochs) cost about 0.07: fixing them took rank 42 from LB 0.697 to 0.763, and to 0.770 with one augmentation and a fallback rule.",
+  "what_separated_top": "The top five rebuilt the model the way speech recognition does, with deep encoders (12 to 24 layers of Squeezeformer, Conformer, Transformer or Conv1D-Transformer blocks). Every gold team read trained for 300 to 1500 epochs under heavy time-axis augmentation, and ranks 9 and 12 did so with shallower, wider networks. Ranks 1, 2 and 4 added an autoregressive decoder made usable by corrupting its input tokens and made affordable by cached decoding, so that two or three models fit in one 40 MB TFLite graph. The field ran the public CTC notebook with small changes. Four settings of that notebook together (frames without hands removed, 128 frames, a smaller batch and learning rate, 50 epochs) cost about 0.07: changing them took rank 42 from LB 0.697 to 0.763, and to 0.770 with one augmentation and a fallback rule.",
   "leaderboard_note": "Private scores from the leaderboard extract: rank 5 0.792, rank 9 0.787, gold cutoff (rank 12) 0.779, first silver (rank 13) 0.777, rank 17 0.774, rank 49 0.737. Ranks 1 to 4 were missing from the extract; rank 2 reports public 0.82 and private 0.81 in its write-up. The bronze cutoff was not read; rank 109 reports private 0.665. Public to private drops among the teams that report both: rank 2 0.82 to 0.81, rank 12 0.794 to 0.779, rank 109 0.713 to 0.665. Rank 9's best private submission (0.788) was not selected because it was lower on public. Kaggle's recap says some teams were disqualified when the leaderboard was cleaned.",
   "sources": [
     {
@@ -104,7 +104,7 @@
         "Decoder over CTC +0.003, and CTC did not help even as an auxiliary loss; decoder-input masking +0.003",
         "Augmentation: CutMix along time within the same signer, finger dropout and face/pose dropout +0.005 each, plus time resizing, affine, flip and masking",
         "Learned confidence head: replacing low-confidence or very short sequences with the dummy phrase '2 a-e -aroe' +0.006, and +0.002 over simple rules",
-        "4 folds split by signer, mostly only fold 0 tracked; CV and public LB correlated almost perfectly early on; training in fp32 with fp16 TF-Lite inference costs about 0.01 between CV and LB",
+        "4 folds split by signer, mostly only fold 0 tracked; CV and public LB correlated almost perfectly early on, and later CV gains showed less on the LB; training in fp32 with fp16 TF-Lite inference costs about 0.01 between CV and LB",
         "Supplemental data used lightly, one sample per phrase group (500 groups) per epoch: CV 0.838 to 0.839"
       ],
       "what_didnt_work": [
@@ -206,15 +206,15 @@
           "note": "Old URL: https://www.kaggle.com/c/asl-fingerspelling/discussion/434983"
         }
       ],
-      "summary": "An ensemble of two encoder-decoder models, each a 12-layer adapted Conformer (dimension 144, kernel 65) with a 2-layer transformer decoder, trained with cross-entropy for 300 epochs and then with a few epochs of minimum word error rate (MWER) training. Inference is a cached beam search in TFLite with beam 5 to 6, and samples with almost no hand frames get a constant string.",
+      "summary": "An ensemble of two encoder-decoder models, each a 12-layer adapted Conformer (dimension 144, kernel 65) with a 2-layer transformer decoder, trained with cross-entropy for 300 epochs and then with a few epochs of minimum word error rate (MWER) training. Inference is a cached beam search in TFLite with beam 5 to 6, and short samples with almost no hand frames get a constant string.",
       "key_points": [
         "Random single-token replacement on the decoder input +0.008 on smaller models; masking the decoder input added nothing on top of it",
         "Constant prediction for low-information samples +0.005 on local, public and private, 'as much as the whole beam search'",
         "Cached beam search +0.005 on the final ensemble with a linear length penalty of 0.15; beam 6 sometimes exceeded the 5 h limit",
         "MWER fine-tuning on top-4 beam hypotheses weighted by edit distance: +0.001 to +0.002 with beam search, about +0.005 with greedy decoding",
-        "Deeper models worked better than wider ones; a small decoder mattered because autoregressive decoding is expensive; the two models nearly hit 40 MB",
+        "Deeper models worked better than wider ones; a small decoder mattered because autoregressive decoding is expensive; the two models reached the 40 MB limit",
         "Masking up to 60% of frames worked better than masking whole sequences; supplemental data only in the first 100 of 300 epochs",
-        "Experiments ran on one fold with shallower models and about 20% of the data"
+        "Most experiments ran on one fold with shallower models and about 20% of the data"
       ],
       "what_didnt_work": [
         "CTC as an auxiliary loss",
@@ -223,7 +223,7 @@
         "Single-token deletions and insertions (minor effect, if any)",
         "Wider models"
       ],
-      "stack": ["conformer", "transformer-decoder", "encoder-decoder", "mwer", "beam-search", "kv-cache", "label-smoothing", "radam", "tflite"]
+      "stack": ["conformer", "transformer-decoder", "encoder-decoder", "mwer", "beam-search", "cached-decoding", "label-smoothing", "radam", "tflite"]
     },
     {
       "id": "asl-fingerspelling/r5",
@@ -250,7 +250,7 @@
         "Self-supervised Data2vec 2.0 pretraining on the competition landmarks (Small: 437 epochs, Large: 109 epochs), then CTC fine-tuning (Small 830 epochs, Large 65 epochs)",
         "DeiT-style hard-label distillation from Large to Small with separate heads for KD and CTC; sharing one head hurt",
         "Supplemental data helped only together with CutMix, about +0.01 on CV and LB",
-        "GroupKFold by participant gave CV/LB mismatches; a single random 5% holdout tracked the public LB",
+        "GroupKFold by participant gave CV/LB mismatches; with a single random 5% holdout, CV and public LB improved together",
         "Hands only gave public 0.757 early on; adding pose and lips improved the score and reduced overfitting",
         "Y axis rescaled by the average aspect ratio so that rotation is applied correctly, before normalization"
       ],
@@ -374,7 +374,7 @@
       ],
       "summary": "The public CTC notebook (version 17, CV 0.689, LB 0.697) with no change to the architecture. The author kept about half of the frames without hands, lengthened the input from 128 to 216 frames, raised batch size and learning rate, trained 200 instead of 50 epochs, and added one time-resize augmentation and a constant-prediction rule, reaching LB 0.770.",
       "key_points": [
-        "The public TFRecords removed every frame without hands; keeping about 50% of them gave 'a huge boost' and LB 0.760 (0% versus 50% or 100% tested, 50% best)",
+        "The public TFRecords removed every frame without hands; keeping about 50% of them gave 'a huge boost', with no separate score (0% versus 50% or 100% tested, 50% best)",
         "FRAME_LEN 128 to 216, batch 32 to 128, learning rate 1e-3 to 4e-3, epochs 50 to 200: LB 0.763 with the frame change",
         "Resizing the sequence to 50-150% of its length with probability 0.2: +0.004",
         "Replacing predictions shorter than 3 characters with the constant baseline string: +0.004",
@@ -448,14 +448,14 @@
   "insights": [
     {
       "id": "asl-fingerspelling/i1",
-      "title": "Keeping the frames without detected hands, and enough input frames, was worth about 0.06 over the public preprocessing",
+      "title": "Keeping the frames without detected hands, and enough input frames, was the core of a 0.066 gain over the public notebook",
       "category": "data_understanding",
       "gap_type": "data_advantage",
-      "winners_did": "Rank 3 kept every frame, including those where MediaPipe found no hand, and resized to 320 frames. Rank 9 thinned frames without hands only when a sequence exceeded its length limit and found the maximum frame length the most important preprocessing setting. Rank 42 (silver) changed only this in the public notebook: it kept about half of the frames without hands and raised FRAME_LEN from 128 to 216.",
+      "winners_did": "Rank 3 kept every frame, including those where MediaPipe found no hand, and resized to 320 frames. Rank 9 thinned frames without hands only when a sequence exceeded its length limit and found the maximum frame length the most important preprocessing setting. Rank 42 (silver) left the architecture of the public notebook alone: it kept about half of the frames without hands, raised FRAME_LEN from 128 to 216, and trained 200 instead of 50 epochs with a larger batch and learning rate.",
       "field_did": "The public CTC notebook built its TFRecords by removing all frames without hands and cut sequences to 128 frames; that notebook scored LB 0.697. The rank 449 author followed it and names the frames without hands as an important thing he missed. A comment by hengck23 (rank 32) under the rank 42 write-up says 128 frames is too short and truncates the end of predictions.",
       "contrast_basis": "lower_rank_writeup",
-      "why_it_mattered": "A CTC model can emit at most one character per output step, so dropping frames shortens fast sequences below what their phrase needs, and it changes the apparent frame rate differently from clip to clip. Frames where the hand detector failed still carry timing and face or pose context. Rank 42 did no EDA and says the mechanism is a guess; the score change is measured.",
-      "impact": "Rank 42: public notebook LB 0.697 (CV 0.689) to LB 0.760 with about 50% of the frames without hands kept, and 0.763 with the frame-length and training changes",
+      "why_it_mattered": "A CTC model can emit at most one character per output step, so dropping frames shortens fast sequences below what their phrase needs, and it changes the apparent frame rate differently from clip to clip. Frames where the hand detector failed still carry timing and face or pose context. Rank 42 did no EDA and says the mechanism is a guess; the measured 0.066 covers the frame changes and the longer training together.",
+      "impact": "Rank 42: public notebook LB 0.697 (CV 0.689) to LB 0.763 with four changes together (about 50% of the frames without hands kept, FRAME_LEN 216, larger batch and learning rate, 200 epochs). The write-up calls the kept frames 'a huge boost' but gives no separate score for them.",
       "transfer": "When a public preprocessing pipeline filters frames or rows by a detector's output (missing landmarks, missing boxes), retrain once with the filter off and once at half strength before any modeling work, and check that the input length cap does not truncate the longest targets.",
       "ranks": [3, 9, 42],
       "evidence": [
@@ -467,7 +467,7 @@
         {
           "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/chris-deotte-silver-lb-0-770-two-lines-of-code",
           "quote": "The TF Records made by linked notebook removes all frames without hands.",
-          "note": "LB 0.697 to 0.760; comments by gezi and hengck23 on missing-hand frames and the 128-frame length"
+          "note": "LB 0.697 to 0.763 for four changes together; comments by gezi and hengck23 on missing-hand frames and the 128-frame length"
         },
         {
           "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/aaryam-sharma-449th-position-solution-for-google-a",
@@ -480,7 +480,7 @@
         }
       ],
       "evidence_level": "primary",
-      "confidence": "high",
+      "confidence": "medium",
       "tags": ["missing landmarks", "nan frames", "frame filtering", "max length", "truncation", "ctc input length", "mediapipe", "preprocessing bug"]
     },
     {
@@ -531,7 +531,7 @@
       "field_did": "The public notebooks and the teams built on them kept the shallow Conv1D-Transformer design of the previous winner: rank 42 changed no architecture, rank 449 read about Squeezeformer but did not try it because the high-scoring public submissions did not use it, and rank 17 (silver) used a 6-layer Conformer. Two gold teams also stayed shallow and wide (rank 9 six blocks and 10.5M parameters, rank 12 15.5M parameters), and they made it up with 500 to 1500 epochs.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The 40 MB limit caps parameters, not layers, and with fp16 weights a narrow model can be made much deeper inside the same file. Depth was only usable together with strong regularization and long schedules, which is why the public recipe did not show its benefit. Rotary embeddings replaced the relative positional encoding that slowed training.",
-      "impact": "Rank 2: deeper and wider model with pose, public 0.76 to 0.79 and private 0.74 to 0.78, its largest gain. Rank 1: Squeezeformer over the previous 1st place net +0.005 CV; rotary attention about 2x faster training.",
+      "impact": "Rank 2: deeper and wider model with pose, public 0.76 to 0.79 and private 0.74 to 0.78, its largest gain. Rank 1: Squeezeformer over the previous 1st place net roughly +0.005 (the write-up does not name the score); rotary attention about 2x faster training.",
       "transfer": "When a size limit binds and the inherited architecture came from an easier, shorter-sequence task, spend the parameter budget on depth at a smaller width first, and borrow the encoder from the closest mature field (here ASR) instead of tuning the inherited one.",
       "ranks": [1, 2, 3, 4, 5],
       "evidence": [
@@ -565,7 +565,7 @@
       "title": "Ranks 1, 2 and 4 made an autoregressive decoder work by corrupting its input tokens and keeping it to one or two cached layers",
       "category": "model_architecture",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 used a 2-layer transformer decoder with masked decoder inputs and an auxiliary decoder on the reversed sequence. Rank 2 trained CTC and attention heads jointly and decoded with both (CTC weight 0.3), with random token replacement on the decoder input at p=0.2 and a single decoder layer. Rank 4 used a 2-layer decoder with random single-token replacement, cached beam search and MWER fine-tuning. All three cached keys and values so that step-by-step decoding fit the 5 hour limit.",
+      "winners_did": "Rank 1 used a 2-layer transformer decoder with masked decoder inputs and an auxiliary decoder on the reversed sequence. Rank 2 trained CTC and attention heads jointly and decoded with both (CTC weight 0.3), with random token replacement on the decoder input at p=0.2 and a single decoder layer. Rank 4 used a 2-layer decoder with random single-token replacement, cached beam search and MWER fine-tuning. Ranks 1 and 2 cached keys and values to speed up step-by-step decoding, and rank 4 describes its beam search as cached.",
       "field_did": "Rank 17 (silver) tried autoregressive transformers, saw them overfit the phrases strongly, found no fix and stayed with CTC. Rank 3 could not get seq2seq to work in TensorFlow and rank 5 found encoder-decoder no better than its CTC encoder. Rank 109 built on the public encoder-decoder notebook, describes no corruption of the decoder input, and scored private 0.665. A comment by rank 3 under the winner's write-up says most teams used CTC-only encoders.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The phrases come from a limited pool, so a teacher-forced decoder learns to continue memorized phrases from its own previous tokens instead of reading the encoder; the winner says the model learns to classify more than to decode character by character. Replacing or masking input tokens forces it back onto the encoder output. A decoder also allows logit averaging across models at each step, which CTC outputs in TFLite did not.",
@@ -602,10 +602,10 @@
     },
     {
       "id": "asl-fingerspelling/i5",
-      "title": "Two or three models ensembled inside the single 40 MB TFLite graph by averaging logits at every decoding step",
+      "title": "Two or three models ensembled inside the 40 MB TFLite limit, at ranks 1 and 2 by averaging outputs at every decoding step",
       "category": "ensembling_stacking",
       "gap_type": "engineering_under_constraints",
-      "winners_did": "Rank 1 exported two full-data seeds as one fp16 TF-Lite model and averaged their logits at each decoder step, with decoder early stopping and KV caching to stay at 4.5 of the 5 hours. Rank 2 averaged three attention models per step and used CTC prefix scores to combine CTC and attention outputs. Rank 4 ensembled two encoder-decoder models that nearly hit 40 MB.",
+      "winners_did": "Rank 1 exported two full-data seeds as one fp16 TF-Lite model and averaged their logits at each decoder step, with decoder early stopping and KV caching to stay at 4.5 of the 5 hours. Rank 2 averaged three attention models per step and used CTC prefix scores to combine CTC and attention outputs. Rank 4 ensembled two encoder-decoder models that reached the 40 MB limit; its write-up does not say how their outputs are combined.",
       "field_did": "None of the other write-ups read (ranks 3, 5, 9, 12, 17, 42, 109 and 449) describes an ensemble. Rank 9 (gold) says it found no workable way to ensemble with CTC loss in TFLite. Rank 449 spent its size budget on 8-bit quantization-aware training of one larger model, which could not run in time above 24 million parameters.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "The submission is one model file with hard limits on size and time, so an ensemble has to be traded against model size, and CTC paths from different models cannot be averaged frame by frame after greedy collapse. An autoregressive decoder gives a per-step distribution over the same next character for every model, which makes averaging trivial once the per-step cost is cut by caching.",
@@ -623,7 +623,7 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/flg-4th-place-solution-conformer-encoder-decoder-e",
-          "note": "Two encoder-decoder models, nearly at the 40 MB limit"
+          "note": "Two encoder-decoder models, at the 40 MB limit; the way they are combined is not stated"
         },
         {
           "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/rob-gilles-rafi-9th-place-solution",
@@ -636,14 +636,14 @@
     },
     {
       "id": "asl-fingerspelling/i6",
-      "title": "Temporal CutMix of landmark sequences, within one signer or along CTC-segmentation alignments",
+      "title": "Temporal CutMix of landmark sequences, within one signer or with labels taken from CTC-segmentation alignments",
       "category": "augmentation",
       "gap_type": "novel_idea",
-      "winners_did": "Rank 1 cut and joined two sequences along time, only between samples of the same signer, and joined their labels. Rank 5 first trained a large CTC model, used CTC segmentation to align characters to frames, and then spliced sequences at those alignments, retraining the teacher in a noisy-student manner.",
+      "winners_did": "Rank 1 cut and joined two sequences along time, only between samples of the same signer, and joined their labels. Rank 5 first trained a large CTC model, used CTC segmentation to align characters to frames, and then inserted a random part of one sequence into another with those pseudo-aligned labels, retraining the teacher in a noisy-student manner.",
       "field_did": "None of the write-ups read at ranks 12, 17, 42, 109 and 449 mixes sequences; they used the previous winner's resample, affine, flip and masking set. Rank 9 had a pseudo-label CutMix working but dropped it because its TFRecords had to be rebuilt after every change, and rank 3 planned CutMix and never tried it.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "The phrase pool is limited, so models memorize whole phrases. Splicing sequences creates character strings that are not in the pool and forces the model to read characters locally. Rank 5 reports that the supplemental data only helped once CutMix was on.",
-      "impact": "Rank 5: about +0.02, and supplemental data about +0.01 on CV and LB only together with CutMix. Rank 1: +0.005 CV.",
+      "impact": "Rank 5: about +0.02, and supplemental data about +0.01 on CV and LB only together with CutMix. Rank 1: roughly +0.005 (the write-up does not name the score).",
       "transfer": "When sequence targets come from a small pool of phrases and the model memorizes them, splice training sequences along time with their labels; if frame-level alignment is missing, get it from a first CTC model with forced alignment, and keep the data pipeline online so that the augmentation survives preprocessing changes.",
       "ranks": [1, 5],
       "evidence": [
@@ -673,7 +673,7 @@
       "title": "Unreadable clips get a constant string tuned to the edit-distance metric, chosen at rank 1 by a learned confidence head",
       "category": "metric_optimization",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 added a linear confidence head and replaced the output with the dummy phrase '2 a-e -aroe' when confidence was below 0.15 or the sequence had fewer than 15 frames. Rank 4 did the same for samples with almost no hand frames, rank 9 for short sequences with short predictions, rank 17 appended ' -aero' to predictions of 4 or fewer characters, and rank 42 replaced predictions under 3 characters.",
+      "winners_did": "Rank 1 added a linear confidence head and replaced the output with the dummy phrase '2 a-e -aroe' when confidence was below 0.15 or the sequence had fewer than 15 frames. Rank 4 used a constant for short samples with almost no hand frames (under 50 frames and under 5 with a hand), rank 9 for short sequences with short predictions, rank 17 appended ' -aero' to predictions of 4 or fewer characters, and rank 42 replaced predictions under 3 characters.",
       "field_did": "Without the step, the decoded output of a corrupted clip is kept as it is. The idea was public (anokas's constant-string baseline, LB 0.157) and was used down to rank 42; the bronze-zone and no-medal write-ups read (ranks 109 and 449) list no post-processing, and the gold write-ups of ranks 2, 5 and 12 do not mention it.",
       "contrast_basis": "ablation",
       "why_it_mattered": "The winner estimates that about 10% of the sequences are corrupted, and the metric sums edit distance over all characters. On a clip with no usable signal, a constant built from the most frequent characters at the typical length earns more expected credit than an empty or near-empty decode. The learned confidence finds more of those clips than a length rule does.",
@@ -697,6 +697,16 @@
         {
           "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/joai-109th-place-solution-1dconv-transformer-augme",
           "note": "No post-processing described"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/rob-gilles-rafi-9th-place-solution",
+          "quote": "we found it was better to just replace them with a fill word",
+          "note": "Under 30 frames and a prediction of 6 or fewer characters"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/17th-solution-conformer-ctcloss-500-epoch-training",
+          "quote": "Post-processing (+0.003 in CV and LB) by:",
+          "note": "Appends ' -aero' when the prediction has 4 or fewer characters"
         }
       ],
       "evidence_level": "primary",
@@ -708,10 +718,10 @@
       "title": "One cheap holdout that tracked the leaderboard was enough; signer-grouped K-fold was not needed and for rank 5 it disagreed with the LB",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 1 made 4 signer-split folds but mostly tracked fold 0 and reports near-perfect CV to public LB correlation, then trained the final seeds on all data. Rank 5 dropped GroupKFold by participant after CV/LB mismatches and used a random 5% holdout that moved with the public LB. Rank 9 validated on one parquet file, rank 12 on the first 3,000 samples with a five-signer check that showed no overfitting, and rank 4 experimented on one fold with about 20% of the data.",
+      "winners_did": "Rank 1 made 4 signer-split folds but mostly tracked fold 0 and reports near-perfect CV to public LB correlation at the start, with later CV gains showing less on the LB, then trained the final seeds on all data. Rank 5 dropped GroupKFold by participant after CV/LB mismatches and used a random 5% holdout, and reports consistent improvements on both CV and public LB. Rank 9 validated on one parquet file, rank 12 on the first 3,000 samples with a five-signer check that showed no overfitting, and rank 4 ran most experiments on one fold with about 20% of the data.",
       "field_did": "Rank 109 built 5 folds grouped by phrase type and participant, ran a 3-hour evaluation on raw validation data and still saw no strong correlation with the LB, so it tuned on the public LB; its score fell from 0.713 public to 0.665 private. Rank 449 used one holdout with no check against the LB.",
       "contrast_basis": "lower_rank_writeup",
-      "why_it_mattered": "Each experiment cost hundreds of epochs, so a full K-fold per idea was unaffordable; the top teams confirmed once that a single split agreed with the LB and then spent the compute on long runs. The top teams that report both scores lost only 0.01 to 0.015 from public to private, so the public LB was a usable second signal. One known gap: rank 1 measured about 0.01 between fp32 validation and fp16 TF-Lite inference.",
+      "why_it_mattered": "Each experiment cost hundreds of epochs, so a full K-fold per idea was unaffordable; ranks 1, 5 and 9 report that their split agreed with the LB, at least early on, and the compute went to long runs. The top teams that report both scores lost only 0.01 to 0.015 from public to private, so the public LB was a usable second signal. One known gap: rank 1 puts a drop of about 0.01 from CV to LB down to training in fp32 and running TF-Lite in fp16.",
       "impact": null,
       "transfer": "When one training run takes a day, validate on a single fixed holdout, confirm with two or three submissions that it moves with the leaderboard, and evaluate the exported (quantized) model at least once so that the conversion loss is known.",
       "ranks": [1, 5, 9, 12],
@@ -726,11 +736,21 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/darragh-dieter-1st-place-solution-improved-squeeze",
-          "note": "4 folds by signer, fold 0 tracked; CV and public LB correlated nearly perfectly early on; fp32 versus fp16 gap of about 0.01"
+          "note": "4 folds by signer, fold 0 tracked; CV and public LB correlated nearly perfectly early on, less later; drop of about 0.01 from CV to LB with fp16 inference"
         },
         {
           "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/joai-109th-place-solution-1dconv-transformer-augme",
           "quote": "And even with all the effort, I still didn't see strong correlation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/greysnow-12th-solution-full-reproducible-solution-",
+          "quote": "For validation, I used the first 3,000 samples.",
+          "note": "Five-signer check: no overfitting after 1000 epochs; agreement with the LB is not stated"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/flg-4th-place-solution-conformer-encoder-decoder-e",
+          "quote": "most of my experiments used only one fold to train with smaller models",
+          "note": "About 20% of the data for most of the competition"
         }
       ],
       "evidence_level": "primary",

@@ -29,7 +29,7 @@
   "n_teams": 1305,
   "summary": "Classify each chest radiograph study as negative for pneumonia, typical, indeterminate, or atypical for COVID-19, and draw boxes around lung opacities on each image, with a one-pixel 'none' box for images without findings. The training set has only 6,054 studies and 6,334 images, the appearance classes are hard to tell apart, and one mAP score mixes the study-level classes with the image-level boxes, so every solution chains a classifier and a detector. Private scores were compressed: 0.635 at rank 1 against 0.611 at rank 49.",
   "baseline": "The shared recipe was an ImageNet-pretrained EfficientNet study-level classifier (rank 47 says the public notebooks used EfficientNet-B7) plus YOLOv5 opacity detectors merged with WBF, and a 'none' score taken from a classifier. A public EfficientNetV2-L plus Cascade R-CNN MMDetection inference notebook was also in circulation, and rank 30 fused it into its own detector. An auxiliary segmentation task built from the boxes was described in a public discussion thread during the competition. The silver solutions read here (ranks 30 and 47) are built from this recipe. Where the unmodified public notebooks placed was not established.",
-  "what_separated_top": "The gold teams read here mostly started from chest X-ray pretraining (CheXpert, NIH ChestX-ray14, RSNA pneumonia) instead of ImageNet weights, ensembled several detector families at 640 to 1024 pixels instead of YOLOv5 alone, and tied the two tasks together by scaling box confidences with the classifier's 'none' probability. Rank 1 added repeated pseudo labeling on the public test set and on external chest X-ray sets, and a hand-annotated lung detector to crop the classifier input. The margins were small, and rank 5 reached gold with ImageNet weights only.",
+  "what_separated_top": "The gold teams read here mostly started from chest X-ray pretraining (CheXpert, NIH ChestX-ray14, RSNA pneumonia) instead of ImageNet weights, and ranks 1, 2, 3, and 5 trained several detector families at 512 to 1333 pixels instead of YOLOv5 alone. Ranks 3 and 5 tied the two tasks together by merging the classifier's 'none' output into the box confidences. Rank 1 added repeated pseudo labeling on the public test set and on external chest X-ray sets, and a hand-annotated lung detector to crop the classifier input. The margins were small, and rank 5 reached gold with ImageNet weights only.",
   "leaderboard_note": "From search summaries of the leaderboard, not a fetched page: private rank 1 0.635, ranks 2 and 3 0.634, rank 6 0.628, rank 13 (first silver) 0.623, rank 19 0.621, rank 27 0.617, rank 41 0.613, rank 49 0.611. The bronze cutoff was not established. The private leaderboard uses about 71% of the test set. Private scores ran 0.01 to 0.02 below public (rank 1: 0.658 public, 0.635 private). Rank 6 was 33rd on public with 0.636, and rank 30 reports a higher public score of 0.644.",
   "sources": [
     {
@@ -130,7 +130,6 @@
         "chestx-ray14",
         "rsna-pneumonia",
         "lung-crop",
-        "wbf",
         "tta"
       ]
     },
@@ -196,8 +195,8 @@
         {
           "url": "https://www.kaggle.com/competitions/siim-covid19-detection/writeups/aillis-yuji-ian-3rd-place-solution",
           "kind": "kaggle_writeup",
-          "access": "search_summary",
-          "note": "Read only through web search summaries. The index lists rank 3 at https://www.kaggle.com/c/siim-covid19-detection/discussion/263654, and the redirect was not confirmed."
+          "access": "fetched",
+          "note": "Fetched by the verifier. The record was first written from search summaries of this page. The index lists rank 3 at https://www.kaggle.com/c/siim-covid19-detection/discussion/263654, and the redirect was not confirmed."
         },
         {
           "url": "https://github.com/yujiariyasu/siim_covid19_detection",
@@ -207,7 +206,7 @@
       ],
       "summary": "Two members built separate classifier and detector pipelines and blended them. The classifiers are hybrid classification-segmentation networks with 'none' as a fifth class, one member crops the input to the lung region, and box confidences are scaled by the image-level 'none' probability.",
       "key_points": [
-        "Box confidence is multiplied by (1 - image-level none prediction)^0.4, named in a search summary as the largest post-processing gain. The none score is 0.7 x classifier none + 0.3 x (1 - max box confidence)",
+        "Box confidence is multiplied by (1 - image-level none prediction)^0.4, which improved the score the most among the per-image variants the team tried. The none score is 0.7 x classifier none + 0.3 x (1 - max box confidence)",
         "Hybrid classifier-segmenters: EfficientNet-B6 with DeepLabV3+ and Swin Transformer with FPN, with ellipses drawn from the boxes as mask targets, BCE loss, and classification and segmentation weighted 1:1 (search summary)",
         "One member's study-level input is cropped to the region given by a lung segmentation model trained on VinBigData and by detector boxes with confidence above 0.3, with a 100-pixel margin (search summary). The README confirms a lung-field mask step used for cropping",
         "Detection: YOLOv5 l6 and l, EfficientDet, and an MMDetection Swin Transformer, with RSNA Pneumonia Detection pretraining and WBF at IoU 0.6",
@@ -287,12 +286,12 @@
           "access": "search_summary"
         }
       ],
-      "summary": "A gold solution without any external chest X-ray data. Eleven EfficientNet study-level models with attention heads and an auxiliary segmentation loss, trained with noisy labels from out-of-fold predictions, plus five detector types, with a power ensemble that merges the binary 'none' classifier with the detection confidences.",
+      "summary": "A gold solution without any external chest X-ray data. Eleven EfficientNet study-level models with attention heads and an auxiliary segmentation loss, trained with noisy labels, mostly from out-of-fold predictions, plus five detector types, with a power ensemble that merges the binary 'none' classifier with the detection confidences.",
       "key_points": [
         "All models start from timm ImageNet weights, and no external X-ray data was used",
         "Post-processing that merges binary classifier predictions with detection predictions through a power ensemble gave +0.004 on the leaderboard and also raised OOF. Mean, weighted average, and geometric mean were worse",
         "Study-level loss: 4-class BCE + (0.75 Lovasz + 0.25 BCE) on an auxiliary segmentation head. The image-level binary EfficientNet-B6 has two segmentation heads, after block 3 and block 6",
-        "Noisy Student style training: each model is trained on noisy labels from another model's out-of-fold predictions",
+        "Noisy Student style training: V2-L, B5, B7, and the binary B6 are trained on noisy labels from out-of-fold predictions of an EfficientNet model, and V2-M on labels from PCAM pooling and a DANet attention map in stage 1",
         "Detectors, 5 folds each: EfficientDet-D5 512, EfficientDet-D3 896, YOLOv5l6 640, YOLOv5x 640, RetinaNet ResNeXt-101 64x4d 1333x800. D3 and the YOLOv5 models add pseudo labels from the public test set",
         "Study level is the mean of 11 models (EfficientNetV2-M, V2-L, B5, B7 at 512 to 1024) blended 0.85 to 0.15 with the 5-fold V2-M. Weights were chosen by validation score and diversity",
         "The none score is a weighted average of the binary B6 and the study-level negative prediction of V2-M"
@@ -335,8 +334,8 @@
         {
           "url": "https://www.kaggle.com/competitions/siim-covid19-detection/writeups/quanta-ai-lab-6th-place-solution",
           "kind": "kaggle_writeup",
-          "access": "search_summary",
-          "note": "Read only through a web search summary. Old address: https://www.kaggle.com/c/siim-covid19-detection/discussion/264858"
+          "access": "fetched",
+          "note": "Fetched by the verifier. The record was first written from a search summary of this page. Old address: https://www.kaggle.com/c/siim-covid19-detection/discussion/264858"
         }
       ],
       "summary": "One backbone, EfficientNet-B7, for both tasks, with no architecture ensemble beyond 5 folds. The classifier is pretrained as a multi-task classifier on many public chest X-ray sets, the Faster R-CNN detector is pretrained on RSNA pneumonia, and the detector attends to the feature pyramid of the trained classifier. The team rose from 33rd on public to 6th on private.",
@@ -405,7 +404,7 @@
         {
           "url": "https://www.kaggle.com/c/siim-covid19-detection/discussion/263701",
           "kind": "kaggle_writeup",
-          "access": "search_summary"
+          "access": "fetched"
         },
         {
           "url": "https://github.com/ChenYingpeng/pl-siim-covid19-detection",
@@ -414,7 +413,7 @@
           "note": "Study-level code. The README gives only run instructions."
         }
       ],
-      "summary": "Known through search summaries of the write-up. A 4-class study-level classifier with a segmentation head on masks derived from the boxes, retrained with pseudo labels from the test set and from the external RICORD and BIMCV sets, and YOLOv5 variants for the image level.",
+      "summary": "First written from search summaries of the write-up, which the verifier later fetched. A 4-class study-level classifier with a segmentation head on masks derived from the boxes, retrained with pseudo labels from the test set and from the external RICORD and BIMCV sets, and YOLOv5 variants for the image level.",
       "key_points": [
         "Study-level model: 4-class classification plus an auxiliary segmentation task on box-derived masks, with BiTemperedLogisticLoss for classification and 0.9 BCE + 0.1 Lovasz for the auxiliary loss",
         "A second training round adds pseudo labels from the test set and from RICORD and BIMCV, the two sets that rank 1 left out as duplicates of the SIIM data",
@@ -594,6 +593,18 @@
           "url": "https://github.com/benihime91/SIIM-COVID19-DETECTION-KAGGLE",
           "quote": "Our models were pretrained on imagenet and didn’t use any external x-ray data",
           "note": "Counterexample: rank 5"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/siim-covid19-detection/writeups/aillis-yuji-ian-3rd-place-solution",
+          "quote": "I also pretrained these models on the RSNA 2018 dataset (images with opacity only)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/siim-covid19-detection/writeups/quanta-ai-lab-6th-place-solution",
+          "note": "Lists CXR14 + CheXpert among the multi-task classification pretraining datasets, and RSNA pneumonia for detection pretraining"
+        },
+        {
+          "url": "https://github.com/lorenzo-park/kaggle-solution-siim-fisabio-rsna-covid19-detection",
+          "quote": "For NIH CHEST X-ray dataset pretraining, run the below"
         }
       ],
       "evidence_level": "primary",
@@ -611,10 +622,10 @@
     },
     {
       "id": "siim-covid19-detection/i2",
-      "title": "Several detector families at 640 to 1024 pixels fused by WBF, where the field stayed inside the YOLOv5 family",
+      "title": "Several detector families at 512 to 1333 pixels, where a silver team stayed inside the YOLOv5 family",
       "category": "ensembling_stacking",
       "gap_type": "ensemble_diversity",
-      "winners_did": "Rank 1 fused YOLOv5x6, EfficientDet-D7, and two Faster R-CNN FPN models (ResNet200d at 768, ResNet101d at 1024). Rank 2 trained YOLOv5, YOLOX, and EfficientDet-D5. Rank 3 fused YOLOv5, EfficientDet, and an MMDetection Swin Transformer detector with WBF at IoU 0.6. Rank 5 used EfficientDet-D5 and D3, YOLOv5l6 and x, and a RetinaNet with ResNeXt-101 at 1333x800.",
+      "winners_did": "Rank 1 ensembled YOLOv5x6, EfficientDet-D7, and two Faster R-CNN FPN models (ResNet200d at 768, ResNet101d at 1024), and its README does not say how the boxes were merged. Rank 2 trained YOLOv5, YOLOX, and EfficientDet-D5. Rank 3 fused YOLOv5, EfficientDet, and an MMDetection Swin Transformer detector with WBF at IoU 0.6. Rank 5 used EfficientDet-D5 and D3, YOLOv5l6 and x, and a RetinaNet with ResNeXt-101 at 1333x800.",
       "field_did": "Rank 47 (silver) ensembled only YOLOv5 x6, l6, and m6 at 512 and writes that its models were highly correlated because they came from the same family, which it names as its regret. The bronze solution fused YOLOv5s at 256, YOLOv5x at 512, and EfficientDet-D3 at 512. Rank 30 (silver) added one public Cascade R-CNN notebook to two YOLOv5 models for +0.002 public.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Opacities are diffuse and their extent is fuzzy, and rank 1's single detectors all sat between 0.58 and 0.60 mAP@0.5. Anchor-based, anchor-free, and two-stage detectors make different localization errors, which WBF averages out, while three sizes of one YOLOv5 model repeat the same errors.",
@@ -646,6 +657,11 @@
         {
           "url": "https://github.com/hungk64it1x/SIIM-Covid-19",
           "quote": "I've trained 5 fold yolov5s 256 image size, 5 fold yolov5x 512 image size"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/siim-covid19-detection/writeups/aillis-yuji-ian-3rd-place-solution",
+          "quote": "I mixed my yolov5 with Ian's effdet and mmdet Swin Transformer models in wbf.",
+          "note": "IoU threshold 0.6 was the best. EfficientDet at 512 and 640, Swin RepPoints at 512 to 768"
         }
       ],
       "evidence_level": "primary",
@@ -671,7 +687,7 @@
       "field_did": "Rank 47 (silver) also reused the study-level negative confidence as the none score (+0.003 on the leaderboard), but its attempt to calibrate confidences to filter 'none' did not work and it left the box confidences untouched. Rank 30 (silver) trained a separate 2-class model for the none score and describes no change to the box confidences. The bronze README has no rule that links the two outputs.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The metric is one mAP over the study classes, the opacity boxes, and the none boxes, so box confidences are ranked across all images. A classifier sees the whole image and is better at saying whether any opacity exists, so its none probability reorders boxes across images in a way a detector's own confidences do not.",
-      "impact": "+0.004 on the leaderboard for rank 5. Rank 3 calls its rescaling its largest post-processing gain without a number (search summary).",
+      "impact": "+0.004 on the leaderboard for rank 5, public or private not stated. Rank 3 says its rescaling improved the score the most among the per-image variants it tried, without a number.",
       "transfer": "When one ranking metric scores both an image-level 'no finding' decision and per-image boxes, multiply box confidences by a power of the classifier's probability that a finding exists, and tune the exponent and the none-score blend on out-of-fold predictions.",
       "ranks": [
         3,
@@ -685,7 +701,7 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/siim-covid19-detection/writeups/aillis-yuji-ian-3rd-place-solution",
-          "note": "Search summary: conf x (1 - none)^0.4 and none = 0.7 x classifier + 0.3 x (1 - max conf)"
+          "note": "Post-processing: conf x (1 - none)^0.4 and none = 0.7 x classifier + 0.3 x (1 - max conf)"
         },
         {
           "url": "https://kozistr.tech/2021-08-09-covid19-detection/",
@@ -709,7 +725,7 @@
       "title": "Repeated pseudo labeling of the public test set and external chest X-ray sets with strict selection rules",
       "category": "pseudo_labeling",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 generated soft class labels and segmentation masks for the public test set, retrained from the previous checkpoint on train plus public test, and repeated the round until the public leaderboard stopped improving. For detection it pseudo-labeled external chest X-ray sets, kept only images with negative < 0.3 and a COVID class above 0.7, kept the 2 most confident boxes per image, and used those images as a warm-up before the final training on SIIM boxes. Rank 5 trained its classifiers on noisy labels from out-of-fold predictions and three detectors with public-test pseudo labels. Rank 11 added pseudo labels from the test set, RICORD, and BIMCV.",
+      "winners_did": "Rank 1 generated soft class labels and segmentation masks for the public test set, retrained from the previous checkpoint on train plus public test, and repeated the round until the public leaderboard stopped improving. For detection it pseudo-labeled external chest X-ray sets, kept only images with negative < 0.3 and a COVID class above 0.7, kept the 2 most confident boxes per image, and used those images as a warm-up before the final training on SIIM boxes. Rank 5 trained its classifiers on noisy labels, taken from out-of-fold predictions for all of them except EfficientNetV2-M (attention maps of a first stage), and three detectors with public-test pseudo labels. Rank 11 added pseudo labels from the test set, RICORD, and BIMCV.",
       "field_did": "Rank 47 (silver) lists external data with pseudo labeling under what did not work and trained on the labeled set only. The bronze README mentions no pseudo labels. The technique was not exclusive to gold and not uniformly useful: rank 30 (silver) trained YOLOv5 with pseudo labels on train and public test, and rank 3 dropped pseudo labeling because it gave no CV gain.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The labeled set is small and the public test images are available in the notebook, so labels from an ensemble add in-distribution data. External sets differ from SIIM, so the confidence filter and the cap of two boxes keep label noise from the pseudo-labeled images low, and using them only as a warm-up keeps the final weights fitted to real SIIM boxes.",
@@ -732,7 +748,7 @@
         },
         {
           "url": "https://www.kaggle.com/c/siim-covid19-detection/discussion/263701",
-          "note": "Search summary of the rank 11 write-up"
+          "note": "Study level: pseudo labels on the SIIM, test, RICORD, and BIMCV sets. Image level: yolotrs-384 with test-set pseudo labels"
         },
         {
           "url": "https://kozistr.tech/2021-08-09-covid19-detection/",
@@ -821,6 +837,11 @@
         {
           "url": "https://github.com/yujiariyasu/siim_covid19_detection",
           "note": "README, Yuji's part: lung-field segmentation masks (mask_train) generated for cropping"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/siim-covid19-detection/writeups/aillis-yuji-ian-3rd-place-solution",
+          "quote": "I used the lung Segmentator trained by VinBigData datasets",
+          "note": "Yuji's study-level part, with the crop box padded by 100 pixels"
         }
       ],
       "evidence_level": "primary",
@@ -839,7 +860,7 @@
       "title": "A change that left the public score at 0.633 added 0.004 on private, and the team that kept it rose from 33rd to 6th",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 6 split 5 folds by patient ID and kept fixed feature attention in its detector. Its validation mAP@0.5 improved in 4 of 5 folds, by 0.003 to 0.010, and fell by 0.0004 in the fifth. The README does not say what the decision rested on. On the leaderboard the change did nothing on public (0.633 to 0.633) and moved private from 0.621 to 0.625. With flip TTA the team finished at 0.636 public, 33rd, and 0.628 private, 6th.",
+      "winners_did": "Rank 6 split 5 folds, by patient ID where one is present, and kept fixed feature attention in its detector. Its validation mAP@0.5 improved in 4 of 5 folds, by 0.003 to 0.010, and fell by 0.0004 in the fifth. The README does not say what the decision rested on. On the leaderboard the change did nothing on public (0.633 to 0.633) and moved private from 0.621 to 0.625. With flip TTA the team finished at 0.636 public, 33rd, and 0.628 private, 6th.",
       "field_did": "This is the team's own ablation: the configuration without the idea scored 0.633 public and 0.621 private. No source read shows another team using fixed feature attention. On leaderboard trust, rank 30 (silver) reports a higher public score, 0.644, than rank 6 and finished 24 places lower, and rank 1 used the public leaderboard as the stopping rule for its pseudo-label rounds and lost 0.023 from public to private while staying first. Whether lower teams selected on the public leaderboard is not stated in any source read.",
       "contrast_basis": "ablation",
       "why_it_mattered": "The public leaderboard covered about 29% of a small test set and ranks 13 to 49 spanned only 0.012 on private, so a public difference of a few thousandths was within noise. A change judged by fold validation could carry a gain that the public board did not show.",
@@ -856,7 +877,7 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/siim-covid19-detection/writeups/quanta-ai-lab-6th-place-solution",
-          "note": "Search summary: the team was 33rd on public and did not expect the rise"
+          "note": "33rd on public and 6th on private. The author was very surprised by the rise"
         },
         {
           "url": "https://github.com/arthurhekunchen/SIIM-FISABIO-RSNA-COVID-19-Detection-Solution",
@@ -879,7 +900,7 @@
   "survey": {
     "date": "2026-12-28",
     "model": "claude-fable-5-2",
-    "sources_fetched": 15,
-    "limitations": "The reader proxy returned HTTP 403 on all eight attempts over about 20 minutes, so no Kaggle page was read: not the leaderboard, the overview, the discussion list, or any write-up. The record rests on the teams' own GitHub READMEs, one blog copy of a write-up (rank 47), and web search summaries of the Kaggle write-ups for ranks 3, 5, 6, 9, and 11. The write-ups of ranks 1, 2, 4, and 8 were not read at all, and the READMEs of ranks 2, 3, 4, 8, and 11 are short, so those solutions are incomplete and list no negative results. Leaderboard scores, the team names 'A Team' and '[Aillis] Yuji & Ian', and the assignment of the nvnnghia repository to 'A Team' come from search summaries. 'Quanta AI Lab' is read from the write-up URL. The team names of ranks 8 and 11 and the final rank of the bronze solution were not established, and rank 30 is the rank its README title gives. Medals are derived from Kaggle's rule for 1,305 teams (gold to rank 12, silver to rank 65, bronze to rank 130). The metric name comes from the index because the overview was not fetched, and the no_internet trait is from recall of how code competitions ran in 2021. The rank 30 README also mentions a Faster R-CNN backbone pretrained on CheXpert and ChestX-ray14 in wording close to the rank 1 README, so its use of external pretraining is unclear. A paper by a bronze team (PMC9579535) was blocked by a browser check. The rank 19, 24, 27, and 32 write-ups listed by the index were not reached."
+    "sources_fetched": 18,
+    "limitations": "The reader proxy returned HTTP 403 on all eight attempts over about 20 minutes, so no Kaggle page was read: not the leaderboard, the overview, the discussion list, or any write-up. The record rests on the teams' own GitHub READMEs, one blog copy of a write-up (rank 47), and web search summaries of the Kaggle write-ups for ranks 3, 5, 6, 9, and 11. The write-ups of ranks 1, 2, 4, and 8 were not read at all, and the READMEs of ranks 2, 3, 4, 8, and 11 are short, so those solutions are incomplete and list no negative results. Leaderboard scores, the team names 'A Team' and '[Aillis] Yuji & Ian', and the assignment of the nvnnghia repository to 'A Team' come from search summaries. 'Quanta AI Lab' is read from the write-up URL. The team names of ranks 8 and 11 and the final rank of the bronze solution were not established, and rank 30 is the rank its README title gives. Medals are derived from Kaggle's rule for 1,305 teams (gold to rank 12, silver to rank 65, bronze to rank 130). The metric name comes from the index because the overview was not fetched, and the no_internet trait is from recall of how code competitions ran in 2021. The rank 30 README also mentions a Faster R-CNN backbone pretrained on CheXpert and ChestX-ray14 in wording close to the rank 1 README, so its use of external pretraining is unclear. A paper by a bronze team (PMC9579535) was blocked by a browser check. The rank 19, 24, 27, and 32 write-ups listed by the index were not reached. Later on 2026-12-28 the verifier read the Kaggle write-ups of ranks 3, 6, and 11 through the proxy. Only the claims listed in the verification file were checked against them."
   }
 }

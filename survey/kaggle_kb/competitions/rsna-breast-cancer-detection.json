@@ -26,7 +26,7 @@
   "n_teams": 1687,
   "summary": "Predict the probability of cancer for each breast (patient and laterality) in a screening mammography exam from BreastScreen Victoria and Emory University, given several high-resolution DICOM images per breast. Positives are rare (roughly 2% of images, a figure derived from rank 1's counts and not read on a competition page), the label belongs to the breast and not to the single image, and pF1 rewards binarized predictions and moves by several hundredths with the threshold. Submissions were notebooks without internet and a 9-hour run time, so DICOM decoding and model count had to fit the limit.",
   "baseline": "The public starting points named by the teams read were Theo Viel's EfficientNetV2-S baseline with fast DALI inference (credited by ranks 2 and 31), Vladimir Slaykovskiy's PyTorch notebook titled 'aux targets + weighted loss + thres' with a rule-based 'cut off empty space' crop (rank 10 calls its own baseline similar to it), awsaf49's cropped 2048x1024 ROI dataset with TensorFlow EfficientNet training code (the base of rank 31), and Remek Kinas's public breast ROI annotations (used by ranks 1 and 3). These are single-image CNNs with mean or max aggregation per breast and a tuned threshold. Single models of that kind scored 0.41 to 0.45 private in the write-ups read (rank 10's EfficientNetV2-S 0.41 without auxiliary loss, rank 31's image models 0.44), which is at or below the score of rank 49 (0.45); the bronze cutoff was not read. In the end-of-competition thread a rank 125 commenter says a public 0.52 submission made three months earlier was never improved on despite CV gains, and a rank 140 commenter also reports 0.52 (both ranks are in the bronze zone by Kaggle's medal rule).",
-  "what_separated_top": "No single technique separated the gold zone. The gold teams read combined detector-cropped inputs at 1536 pixels or more, unweighted BCE with a controlled share of positives per batch, and for most of them either external mammography data or a model that reads all views of a breast, and then took the threshold and the final submissions from out-of-fold CV of a blend instead of the public leaderboard. Public scores ran 0.05 to 0.15 above private, and the winner and ranks 3, 6 and 20 all report unselected submissions that would have changed their place, so part of the final order was luck.",
+  "what_separated_top": "No single technique separated the gold zone. Of the seven gold write-ups read, six trained at least some models at 1536 pixels or more and five used a trained breast detector for crops; ranks 1, 5, 6 and 10 used unweighted BCE, three of them with a controlled share of positives per batch; ranks 1, 2, 3 and 5 used external mammography data, and ranks 3, 4 and 6 a model that reads several views of a breast. Ranks 1, 3 and 4 took a threshold from out-of-fold CV, and rank 3 chose its final blends on CV and a simulated private split instead of the public score, while rank 6 weighed the public score too. Public scores ran 0.05 to 0.15 above private, ranks 3, 6 and 20 report unselected submissions that would have changed their place, and the winning score came from a second threshold (0.31) that the author calls fortunate, so part of the final order was luck.",
   "leaderboard_note": "Private scores are shown with two decimals: rank 1 0.55 (from the winner's own table; the row was missing from the leaderboard extract), rank 2 0.53, rank 6 0.52, rank 7 0.51, rank 9 0.50, ranks 10 to 13 0.49 (gold ends at rank 13), ranks 14 to 17 0.49 (silver), rank 20 0.48, rank 26 0.47, rank 49 0.45. The bronze cutoff was not read. Public scores were far higher than private: rank 3's selected blends 0.67 public and 0.51 and 0.53 private, rank 1 0.61 and 0.55, rank 6's single multi-view model 0.64 and 0.46, rank 10 0.54 and 0.49, rank 20 0.61 and 0.48. In the end-of-competition thread a rank 443 participant reports a big shake-up in the silver and bronze zones and a late entrant reports moving 634 places.",
   "sources": [
     {
@@ -127,7 +127,7 @@
         "External data (VinDr-Mammo, MiniDDSM, CMMD, CDD-CESM, BMCD: 34,341 samples, 4,691 positive, 9,135 patients) raised OOF pF1 from 0.4921 to 0.5161 and private from 0.53 to 0.56 in the author's ablation",
         "Single-image ConvNeXt-small (fb_in22k_ft_in1k_384) at 2048x1024 with max global pooling, EMA, drop_rate 0.5 and drop_path_rate 0.2, SGD for 24 to 30 epochs",
         "Sampler upsamples positives to about 1:7 with at least one positive per batch of 8, which the author calls important to stabilize training",
-        "YOLOX-nano at 416x416 trained on 571 annotated images (AP 96.26) for the ROI crop, with Otsu thresholding and then the full image as fallbacks",
+        "YOLOX-nano at 416x416 trained on 521 annotated images and validated on 50 (AP 96.26) for the ROI crop, with Otsu thresholding and then the full image as fallbacks",
         "3 to 7 checkpoints per fold picked by hand, then a grid over 525 combinations on OOF binarized pF1 (0.4951 worst, 0.5187 best)",
         "Threshold 0.34 from OOF; the same ensemble at thresholds 0.31, 0.34, 0.37 and 0.40 scored private 0.55, 0.53, 0.52 and 0.50",
         "The author writes that many teams had better models that they did not select, and that CV was inconsistent across folds"
@@ -229,9 +229,9 @@
           "note": "Fetched through the old address https://www.kaggle.com/c/rsna-breast-cancer-detection/discussion/391208. The page did not report a redirect; the writeups address comes from a web search result with the same title and content."
         }
       ],
-      "summary": "Seven full-fit models on one shared preprocessing (coarse CNN crop, PIL Lanczos resize to 1152, random 1024 crop): five EfficientNets with a 1D-CNN over backbone features that outputs one prediction per breast, and two CNN plus DeiT-Tiny transformers that read the four views of a patient. The binary threshold came from CV of the blend, and the team did not start blending until the last days.",
+      "summary": "Seven full-fit models on one shared preprocessing (coarse CNN crop, PIL Lanczos resize to 1152, random 1024 crop): five EfficientNets with a 1D-CNN that combines the backbone features of the images of a breast into one feature vector, and two CNN plus DeiT-Tiny transformers that read the four views of a patient. The binary threshold came from CV of the blend, and the team did not start blending until the last days.",
       "key_points": [
-        "Breast-level head: a 1D-CNN (filter size 2) over per-image backbone features, trained 9 epochs and then 2 more with the backbone frozen",
+        "Breast-level feature combination: a 1D-CNN (filter size 2) turns per-image backbone features into one feature vector per breast, trained 9 epochs and then 2 more with the backbone frozen",
         "Patient-level model: SE-ResNeXt50 or ConvNeXt-Tiny feature maps of L-CC, L-MLO, R-CC and R-MLO projected to 4x16x16 tokens for a DeiT-Tiny transformer, one prediction per breast",
         "The same preprocessing and resize for all models, which let more models fit in the run time; a linear window regardless of the DICOM metadata function to cut processing time",
         "An auxiliary segmentation loss, with masks from a YOLOv7 trained on CBIS, improved time to convergence a lot",
@@ -298,7 +298,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "ConvNeXt v1 models that read both views of a breast (multi-view, multi-view fusion, and multi-view multi-lateral variants) at 1024x512 or 1536x768, trained with vanilla BCE, auxiliary heads and EMA, and monitored with area under the precision-recall curve instead of pF1. Inference is a three-stage cascade in which later models run only on the cases that earlier models leave as suspicious. No external data in the final pipeline.",
+      "summary": "ConvNeXt v1 models that read both views of a breast (multi-view, multi-view fusion, and multi-view multi-lateral variants) at 1024x512 or 1536x768, trained with vanilla BCE, auxiliary losses and EMA, and monitored with area under the precision-recall curve instead of pF1. Inference is a three-stage cascade in which later models run only on the cases that earlier models leave as suspicious. No external data in the final pipeline.",
       "key_points": [
         "Stepwise rejection: models 1 and 2 run on all test data and the bottom 25% are set to 0; model 3 runs on the remaining 75% and the bottom 40% of those are set to 0; model 4 runs on the remaining 45%",
         "Multi-view fusion at 1536x768 reached CV 0.525 (public 0.63, private 0.48) against CV 0.488 (public 0.59, private 0.46) for the plain multi-view model at the same size",
@@ -489,13 +489,13 @@
     },
     {
       "id": "rsna-breast-cancer-detection/i2",
-      "title": "Gold teams picked final submissions on CV of many-model blends and treated the public score as noise, though no rule found their best private submission",
+      "title": "Rank 3 picked its final blends on CV over a higher public score and rank 4 kept away from public-score feedback, though no selection rule found the best private submission",
       "category": "submission_selection_risk",
       "gap_type": "risk_management",
-      "winners_did": "Rank 3 took what it calls a conservative strategy: two 11-model blends with weights set by fold count, chosen on CV (0.549 and 0.554) and a simulated private split, passing over two submissions with public 0.68. Rank 4 did not blend until the last days so as not to be distracted by public scores, and its two best CV blends were also its two best public ones. Rank 6 selected on CV and public together and left out its best private submission (0.53).",
+      "winners_did": "Rank 3 took what it calls a conservative strategy: two 11-model blends with weights set by fold count, chosen on CV (0.549 and 0.554) and a simulated private split, passing over two submissions with public 0.68. Rank 4 did not blend until the last days so as not to be distracted by public scores, and its two best CV blends were also its two best public ones. Rank 6 left out its best private submission (0.53) because its CV and public scores were both lower than those of the selected ones, so the public score counted there.",
       "field_did": "Rank 31 (silver) reports a selected submission with public 0.59 and private 0.46 while its submission with CV 0.55 and public 0.52 scored private 0.48; the write-up does not say why the second did not count. Rank 26 selected a threshold fitted to the public score. The sources also show the limit of the rule: rank 20 (silver) selected on CV 0.555 and 0.547, both picks scored 0.48 at the low end of its own blends, and it says the best-public choice would have placed in the top 8.",
       "contrast_basis": "lower_rank_writeup",
-      "why_it_mattered": "Public pF1 sat 0.05 to 0.15 above private and ranked submissions differently (a rank 31 comment attributes this to highly imbalanced data with a small share used for the public leaderboard; the split size was not read), so chasing it could cost 0.02 or more. CV was noisy too (rank 1 calls it inconsistent across folds), so selection on CV kept blends inside a band of about 0.48 to 0.55 and did not pick the top of it: ranks 1, 3, 6 and 20 all name unselected submissions that scored higher.",
+      "why_it_mattered": "Public pF1 sat 0.05 to 0.15 above private and ranked submissions differently (a rank 31 comment attributes this to highly imbalanced data with a small share used for the public leaderboard; the split size was not read), so chasing it could cost 0.02 or more. CV was noisy too (rank 1 calls it inconsistent across folds), so selection on CV kept blends inside a band of about 0.48 to 0.55 and did not pick the top of it: ranks 3, 6, 20 and 31 all name unselected submissions that scored higher, and rank 1 says that many teams had better models that they did not select.",
       "impact": "Rank 3: selected blends public 0.67, private 0.51 and 0.53, with 14 unselected submissions above 0.55 private. Rank 20: CV-selected picks 0.48 private against a best of 0.52 and an average of 0.495 among its blends with CV above 0.5. Rank 31: 0.46 selected against 0.48 available.",
       "transfer": "When the public split holds few positives and the metric is thresholded, choose both final submissions from CV of equal-weight blends of many models, make the two picks differ in model family or threshold, and expect a spread of several hundredths that no selection rule removes.",
       "ranks": [3, 4, 6],
@@ -568,6 +568,10 @@
         {
           "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/chenglu-26th-solution",
           "note": "States that no external dataset was used."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/team-fr-team-20th-place-solution",
+          "note": "External data of two members: CBIS and VinDr pseudo-labels raised one CV by about 0.02; VinDr gave the other no boost over CBIS."
         }
       ],
       "evidence_level": "primary",
@@ -576,13 +580,13 @@
     },
     {
       "id": "rsna-breast-cancer-detection/i4",
-      "title": "Six of the seven gold write-ups read trained at 1536 pixels or more on the long side, most on crops from a trained breast detector",
+      "title": "Six of the seven gold write-ups read trained at least some models at 1536 pixels or more on the long side, most on crops from a trained breast detector",
       "category": "input_representation",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 used 2048x1024 crops from a YOLOX-nano trained on 571 annotated images. Rank 2 pretrained at 1280x1280 and fine-tuned at 1536x1536, with a Faster R-CNN trained on about 300 hand-drawn boxes to crop the training and external images (the final submission ran without cropping). Rank 3 used YOLOX crops at a fixed 1.6:1 ratio resized to 1536x960 or 1280x800, rank 5 YOLOX crops at 1536x1024, rank 6 YOLOX and rule-based crops at 1536x768, and rank 10 rule-based crops at 1536x960.",
+      "winners_did": "Rank 1 used 2048x1024 crops from a YOLOX-nano trained on 521 annotated images (50 more for validation). Rank 2 pretrained at 1280x1280 and fine-tuned at 1536x1536, with a Faster R-CNN trained on about 300 hand-drawn boxes to crop the training and external images (the final submission ran without cropping). Rank 3 used YOLOX crops at a fixed 1.6:1 ratio resized to 1536x960 or 1280x800, rank 5 YOLOX crops at 1536x1024, rank 6 trained on YOLOX and rule-based crops at 1536x768 for some models and 1024x512 for others (rule-based crops only at inference), and rank 10 used rule-based crops at 1536x960 and 1536x768.",
       "field_did": "The public material named in the sources was smaller or rule-based: a discussion summary lists public cropped PNG datasets at 256 to 1024 pixels (seen only as a search summary), the reference public notebook used a rule-based 'cut off empty space' crop, and a rank 59 participant says a 24 GB machine limited training to 1024 with small batches. This is not a clean separator: ranks 26 and 31 (silver) also trained at 1536 to 2048, and rank 4 won gold with 1024 crops and reports that higher resolution and a trained ROI extractor did not help.",
       "contrast_basis": "public_baseline",
-      "why_it_mattered": "Ranks 2 and 10 argue that the cancer signal is in tissue texture, which downsampling removes. Cropping to the breast spends the pixels on tissue instead of background and lets a fixed aspect ratio keep the scale constant; rank 6 adds that the tighter YOLOX crops seemed to reduce overfitting.",
+      "why_it_mattered": "Rank 2 states that resolution plays a crucial role in detecting cancer, without giving a reason; that downsampling removes fine tissue detail is an inference, not a statement of the write-ups. Cropping to the breast spends the pixels on tissue instead of background and lets a fixed aspect ratio keep the scale constant; rank 6 adds that the tighter YOLOX crops seemed to reduce overfitting.",
       "impact": null,
       "transfer": "When the finding is a small texture pattern in a very large medical image, first crop to the organ with a small detector trained on a few hundred boxes, then raise the input size until CV stops improving, and budget inference time for it before adding models.",
       "ranks": [1, 2, 3, 5, 6, 10],
@@ -604,7 +608,7 @@
         {
           "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/slow-start-10th-place-solution",
           "quote": "I considered that the task of this competition was more about texture than about the shape of the image.",
-          "note": "What worked: large image size."
+          "note": "Image sizes 1536x960 and 1536x768 with rule-based ROI. The quote explains an augmentation border mode, not the image size."
         },
         {
           "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/cdi-4th-place-solution",
@@ -613,6 +617,14 @@
         {
           "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/discussion/390794",
           "note": "Comment by Mr.Fire (rank 59) on training at 1024 with small batches."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/racers-5th-place-solution",
+          "note": "YOLOX breast boxes, crops resized to 1536x1024."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/chiral-mistrals-6th-place-solution-multi-view-mult",
+          "note": "Results table with input sizes 1024x512 and 1536x768; YOLOX and rule-based crops mixed in training."
         }
       ],
       "evidence_level": "primary",
@@ -624,7 +636,7 @@
       "title": "Three of the top six predicted per breast with a model that reads all views (CNN+LSTM, 1D-CNN head, four-view transformer) instead of averaging image scores",
       "category": "problem_framing",
       "gap_type": "domain_insight",
-      "winners_did": "Rank 3 trained multi-view CNN+LSTM models on multiple-instance-learning lines and weighted them above its image-level models in the better final blend. Rank 4 put a 1D-CNN over per-image backbone features to output one prediction per breast and added CNN plus DeiT-Tiny models that read the four views of a patient. Rank 6 built ConvNeXt multi-view, multi-view fusion and multi-lateral models.",
+      "winners_did": "Rank 3 trained multi-view CNN+LSTM models on multiple-instance-learning lines and weighted them above its image-level models in the better final blend. Rank 4 used a 1D-CNN to combine per-image backbone features into one feature vector per breast and added CNN plus DeiT-Tiny models that read the four views of a patient. Rank 6 built ConvNeXt multi-view, multi-view fusion and multi-lateral models.",
       "field_did": "The configuration without the idea is a single-image classifier whose scores are averaged or max-pooled per breast. Rank 3's blend dominated by such models scored private 0.51 against 0.53 for the LSTM-heavy one. That configuration was also the choice of ranks 1, 5 and 10 (gold) and of ranks 26 and 31 (silver) and of the public notebooks, so it did not bar a team from gold: rank 5 tried a multi-image transformer and MVCCL and failed, rank 2's dual-view model scored private 0.52 against 0.53 for its single-view model, and one rank 20 member used bi-view MVCCL and finished silver.",
       "contrast_basis": "ablation",
       "why_it_mattered": "The label is given per breast, so an image of a cancerous breast may show nothing; a breast-level model does not have to fit those images as positives. Rank 26 met the same problem from the other side by deleting high-confidence false negatives (+0.03 to 0.04 CV). Rank 3 measured a second effect: the LSTM output is far less sensitive to the binarization threshold than a mean of image scores.",
@@ -709,10 +721,10 @@
     },
     {
       "id": "rsna-breast-cancer-detection/i7",
-      "title": "Auxiliary heads on BIRADS, density, biopsy, invasive and similar train-only labels regularized the cancer classifier",
+      "title": "Five of the seven gold teams read trained on auxiliary targets (BIRADS, density, biopsy and similar labels, or lesion masks) beside the cancer label",
       "category": "multitask_auxiliary",
       "gap_type": "better_execution",
-      "winners_did": "Rank 2 added heads for BIRADS, density, difficult negative case, view and invasive at weight 0.1. Rank 10 added ten metadata targets at weight 1.0. Rank 6 added age, biopsy and other heads. Rank 5 pretrained on VinDr with BIRADS, density and lesion heads. Rank 4 used an auxiliary segmentation loss with masks from a detector trained on CBIS.",
+      "winners_did": "Rank 2 added heads for BIRADS, density, difficult negative case, view and invasive at weight 0.1. Rank 10 added ten metadata targets at weight 1.0. Rank 6 added auxiliary losses on age, biopsy and other targets that it does not list, and says they improved performance. Rank 5 pretrained on VinDr with BIRADS, density and lesion heads. Rank 4 used an auxiliary segmentation loss with masks from a detector trained on CBIS.",
       "field_did": "The configuration without the idea is the same backbone with the cancer head only: rank 10's EfficientNetV2-S scored CV 0.424 and private 0.41 that way. The idea was public, since the reference notebook has 'aux targets' in its title, so the field had access to it. Rank 26 (silver) states that it used no auxiliary losses and rank 31 (silver) describes none; rank 1 won without them.",
       "contrast_basis": "ablation",
       "why_it_mattered": "With about 2% positives the cancer label alone gives little gradient signal; BIRADS, density and biopsy are correlated findings labeled on many more images, so they shape the features and, in rank 4's words, speed up convergence. Rank 10 questions whether site-specific targets such as site_id would transfer to other hospitals.",
@@ -731,11 +743,19 @@
         {
           "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/cdi-4th-place-solution",
           "quote": "Auxiliary loss improved time to convergence a lot.",
-          "note": "Model type 2, stage 1."
+          "note": "Auxiliary segmentation loss with masks from a YOLOv7 trained on CBIS; the quote stands in the section on model type 1."
         },
         {
           "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/chenglu-26th-solution",
           "note": "States that auxiliary losses were not used."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/racers-5th-place-solution",
+          "note": "Stage 1: multi-task pretraining on VinDr with BIRADS, density and lesion classification."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-breast-cancer-detection/writeups/chiral-mistrals-6th-place-solution-multi-view-mult",
+          "note": "States that auxiliary loss (age, biopsy, etc.) improved the performance."
         }
       ],
       "evidence_level": "primary",

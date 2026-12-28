@@ -24,7 +24,7 @@
   "n_teams": 1412,
   "summary": "Recognize 37 social and non-social behaviors (26 pair actions, 11 solo actions) of co-housed mice from pose keypoints tracked in top-down video, and submit them as segments of agent, target, action, start frame and stop frame. The data comes from about 20 labs that differ in tracker, tracked body parts, frame rate, number of mice and the set of behaviors they annotate, and each video annotates only some mouse pairs and behaviors, so a missing label is unknown, not negative. The score is averaged per lab, so a small lab weighs as much as a large one, and one lab (AdaptableSnail) had known label errors on its 25 fps videos, one of which stayed in the private test set.",
   "baseline": "The common starting point was Mahdi Ravaghi's public XGBoost notebook: hand-built distance and speed features per frame, binary XGBoost classifiers per action, and a probability threshold. Rank 7 measured its per-lab, per-action version of it at CV 0.475, public 0.477, private 0.450, which it places at rank 88 (bronze zone). Rank 9's first per-action XGBoost scored public 0.474 and private 0.458. Rank 6 says that GBDT notebooks were the only public notebooks with reasonable scores, and rank 19 says there were barely any deep learning solutions in public when it joined. Rank 17 reached silver (0.497) with an extended fork of the same notebook.",
-  "what_separated_top": "Gold teams trained one sequence network over all labs on agent-centric, lab-invariant inputs, masked the loss for behaviors a video does not annotate, and most of them blended that network with per-lab GBDT models; the field ran per-lab GBDT forks of the public XGBoost notebook or per-lab networks and stayed near private 0.45 to 0.50. Rank 1 led rank 2 by 0.045 and, by the organizers' account, was the only top team that extracted features with self-supervised graph networks. Inside the gold zone the order from rank 2 down was decided by whether a team acted on the known label error in the AdaptableSnail 25 fps test video, worth 0.009 to 0.014 private.",
+  "what_separated_top": "Ranks 2 to 7 trained one sequence network over all labs, most of them on agent-centric or lab-invariant inputs, and ranks 3 to 7 masked behaviors that a video does not annotate; ranks 3, 4, 7 and 9 combined networks with GBDT models, while ranks 2, 5 and 6 used networks only; the field ran per-lab GBDT forks of the public XGBoost notebook or per-lab networks and stayed near private 0.45 to 0.50. Rank 1 led rank 2 by 0.045 and, by the organizers' account, was the only top team that extracted features with self-supervised graph networks. Inside the gold zone the order from rank 2 down was decided by whether a team acted on the known label error in the AdaptableSnail 25 fps test video, worth 0.009 to 0.014 private.",
   "leaderboard_note": "Private scores: rank 1 0.57473, rank 2 0.530 (from its write-up), rank 3 0.52901, rank 4 0.52758, rank 6 0.52524, rank 7 0.52311, gold cutoff (rank 12) 0.50957, first silver (rank 13) 0.50783, rank 49 0.45993. The bronze cutoff was not read. Every team that reports both numbers scored 0.02 to 0.04 lower on private than on public (rank 7 0.562 to 0.523, rank 9 0.540 to 0.514, rank 2 0.542 to 0.521 before its AdaptableSnail fix). Rank 2 rose from public 8th to private 2nd, rank 12 from public 13th to private 12th. Rank 7 showed after the deadline that deleting its predictions for the one AdaptableSnail 25 fps test video lifts its private score from 0.523 to 0.535, which would be rank 2.",
   "sources": [
     {
@@ -120,7 +120,7 @@
           "note": "Recap talk by team member Takato Yoshikawa (DeNA), in Japanese."
         }
       ],
-      "summary": "Two networks shared by all labs, one for the 11 solo actions and one for the 26 pair actions, read 512-frame windows of distance, speed and acceleration features with a 16-dimensional lab embedding. Five variants (multi-scale 1D CNN with Bi-GRU or Transformer, and a SqueezeFormer) are averaged, and thresholds per lab and action pick at most one action per frame. The team repaired the AdaptableSnail 25 fps training labels by hand and rescaled the predicted frames for that data in one final submission, which moved it from the equivalent of private 9th to 2nd.",
+      "summary": "Two networks shared by all labs, one for the 11 solo actions and one for the 26 pair actions, read 512-frame windows of distance, speed and acceleration features with a 16-dimensional lab embedding. Five variants (multi-scale 1D CNN with Bi-GRU or Transformer, and a SqueezeFormer) are averaged, and thresholds per lab and action pick at most one action per frame. The team converted the frames of the AdaptableSnail 25 fps training labels, reassigned the mouse IDs by hand, and rescaled the predicted frames for that data in one final submission, which moved it from the equivalent of private 9th to 2nd.",
       "key_points": [
         "AdaptableSnail 25 fps handling: start and stop frames multiplied by 30/25 at test time, private 0.521 to 0.530 (+0.009); the recap says the submission without it was equivalent to private 9th",
         "For training, the 25 fps labels were converted and the mouse IDs were reassigned by hand after watching the tracking videos, which improved both CV and LB; no pattern was found in the wrong IDs",
@@ -224,9 +224,9 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "A network-only solution: a TransformerConv GNN models the interaction between the mice in a frame, then a 4-block Squeezeformer processes each mouse's trajectory separately in its own egocentric frame, and a pairwise or Relation Network head scores every agent and target pair. The input is about 58 hand-built features per mouse with no raw coordinates, one model covers all labs, and the final submission averages 23 models.",
+      "summary": "A network-only solution: a TransformerConv GNN models the interaction between the mice in a frame, then a 4-block Squeezeformer processes each mouse's trajectory separately (one model family uses an egocentric view of all features), and a pairwise or Relation Network head scores every agent and target pair. The input is about 58 hand-built features per mouse with no raw coordinates, one model covers all labs, and the final submission averages 23 models.",
       "key_points": [
-        "GNN over mice followed by per-mouse egocentric temporal processing is called one of the most important improvements; an earlier ensemble of six single-fold models without the GNN was around 16th place",
+        "GNN over mice followed by separate temporal processing per mouse is called one of the most important improvements; an earlier ensemble of six single-fold models without the GNN, with all mice's features mixed into one vector, was around 16th place",
         "No raw coordinates: velocities, accelerations, jerks, heading, body curvature, inter-mouse distances and approach angles on a 6-keypoint master skeleton normalized by pix_per_cm",
         "Focal loss (gamma 2.0) with class weights by action length, behavior masks restrict the loss to labeled behaviors, biased sampling of action-rich 512-frame windows",
         "High dropout (0.1 to 0.35) and model diversity (interleaved GNN and Squeezeformer layers, with and without edge features, egocentric variant) credited for transfer across labs",
@@ -296,13 +296,13 @@
           "note": "The author's thread 'Wow, Removing AdaptableSnail fps=25 Wins 2nd Place!', with comments by ranks 3, 4 and 11 and by Kaggle staff."
         }
       ],
-      "summary": "Ten CNN-Transformer networks trained on all 15 test labs together, with invariant inputs and three-valued targets (positive, negative, masked), at four time scales from 64 to 512 frames. An XGBoost model per lab and action is stacked on the networks' out-of-fold predictions plus the public notebook's features. The author made no adjustment for the AdaptableSnail 25 fps test video and showed afterwards that deleting those predictions would have scored 0.535, rank 2.",
+      "summary": "Ten CNN-Transformer networks trained on all 15 test labs together, with invariant inputs and three-valued targets (positive, negative, masked), at four time scales from 64 to 512 frames. An XGBoost model per lab and action is trained on one out-of-fold prediction set from each of the three network families plus the public notebook's features, and blended with the network ensemble. The author made no adjustment for the AdaptableSnail 25 fps test video and showed afterwards that deleting those predictions would have scored 0.535, rank 2.",
       "key_points": [
         "Targets per action: 1 when annotated, 0 when the video's behaviors_labeled lists the action but no annotation exists, masked from the loss when the action is not listed",
         "Invariant inputs: agent-centric coordinates, quantile min-max scaling with pixels_per_cm, or inter-mouse distances; six shared body parts after renaming hips and laterals",
         "Augmentation called a 'huge boost': frame rate changed to 15 or 60, rotation, x and y scale, horizontal flip with left/right relabeling, body-part dropout",
         "Local CV on the 15 test labs only (MABe22, CalMS21 and CRIM13 excluded) tracked the public LB closely: XGB CV 0.475 against public 0.477",
-        "Ensemble of 10 networks: CV 0.546, public 0.551, private 0.518; XGBoost stacked on top: CV 0.559, public 0.562, private 0.523",
+        "Ensemble of 10 networks: CV 0.546, public 0.551, private 0.518; with the stacked XGBoost blended in: CV 0.559, public 0.562, private 0.523",
         "The XGBoost stage alone scored CV 0.528, public 0.536, private 0.508; the per-lab, per-action version of the public notebook scored private 0.450 (rank 88)",
         "Deleting predictions for the AdaptableSnail 25 fps test video: private 0.523 to 0.535; that lab's F1 was CV 0.542, public 0.510, private 0.128"
       ],
@@ -334,7 +334,7 @@
       "key_points": [
         "Combining GBDT and TCN was 'the crucial part': GBDT ensemble public 0.511 / private 0.492, TCN ensemble 0.515 / 0.489, both together 0.540 / 0.514",
         "XGBoost per action 0.474 public / 0.458 private; per action and lab 0.501 / 0.482",
-        "Nested F1 for model and ensemble selection: ensemble CV is inflated because it is optimized directly, and the nested check said more models were better, which held on private (up to 12 models 0.515, with pair tournament 0.516) although the 6-model ensemble was best on public",
+        "Nested F1 for model selection: the author calls the ensemble CV highly inflated because it is optimized directly, yet that CV favored more models, which held on private (up to 12 models 0.515, with pair tournament 0.516) although the 6-model ensemble was best on public; the write-up gives no separate nested score per ensemble",
         "TCN augmentation: horizontal flip about +0.02 PR-AUC, dropping whole landmark groups, widening or thinning the body, spatial cutout",
         "5-fold split by video, balanced for positive segment duration per action and lab; checkpoints selected by PR-AUC",
         "Post-processing: temporal smoothing +0.001 to 0.003, pairwise threshold tournament for frames where two actions pass +0.002 to 0.004, strided inference (stride 7) with rotating offsets",
@@ -470,7 +470,7 @@
       "title": "Deleting or rescaling predictions for the one test video with a publicly known label error decided the order of the gold zone",
       "category": "data_understanding",
       "gap_type": "risk_management",
-      "winners_did": "A forum thread during the competition showed that the AdaptableSnail lab's 25 fps videos carry labels timed as if they were 30 fps, plus swapped mouse IDs. Rank 2 relabeled that training data by hand and, in one of its final submissions, multiplied the predicted start and stop frames for that data by 30/25. Ranks 3 and 4 dropped the 25 fps videos; rank 4 says skipping them improved CV. The rank 2 team's recap says rank 1 also deleted those predictions (secondhand).",
+      "winners_did": "A forum thread during the competition showed that the AdaptableSnail lab's 25 fps videos carry labels timed as if they were 30 fps, plus swapped mouse IDs. Rank 2 converted the label frames of that training data, reassigned the mouse IDs by hand after watching the videos and, in one of its final submissions, multiplied the predicted start and stop frames for that data by 30/25. Ranks 3 and 4 dropped the 25 fps videos; rank 4 says skipping them improved CV. The rank 2 team's recap says rank 1 also deleted those predictions (secondhand).",
       "field_did": "Rank 7 left its submission unchanged because it expected the host to fix or remove the video, and names this as what cost it rank 2. Rank 9 says it noticed the issue late and had no time to act. A rank 11 commenter did not drop the predictions either. The public baseline and rank 17 excluded the 25 fps videos from training only, and their write-ups describe no change to the test predictions.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The metric averages the F score per lab, so one lab is about a fifteenth of the total whatever its size. Predictions timed for 30 fps against the labels of that video were mostly wrong, and rank 7's score on the lab fell from 0.510 public to 0.128 private. The host had said that 25 fps data was not in the test set, which was wrong, and Kaggle staff judged the issue below the threshold for a correction, so only teams that acted on their own kept the points.",
@@ -503,10 +503,10 @@
     },
     {
       "id": "MABe-mouse-behavior-detection/i2",
-      "title": "One network trained on all labs, with a lab embedding or per-lab fine-tuning, instead of a separate model per lab",
+      "title": "One network trained on all labs instead of a separate network per lab",
       "category": "problem_framing",
       "gap_type": "data_advantage",
-      "winners_did": "Ranks 2, 3, 5, 6 and 7 trained their networks on all labs together, with the lab as an embedding or metadata input and thresholds per lab and action. Rank 4 and the second pipeline of rank 6 trained on all labs first and then fine-tuned per lab. Rank 7 states the reason: the strength of a network here is transfer from one lab to another.",
+      "winners_did": "Ranks 2, 3, 6 and 7 trained their networks on all labs together with thresholds per lab and action, and rank 5 describes one unified network for the different labs. Ranks 2, 3 and 6 also gave the network the lab as an embedding; ranks 5 and 7 mention no lab input, and rank 7 aimed for inputs that do not depend on the lab. Rank 4 and the second pipeline of rank 6 trained on all labs first and then fine-tuned per lab. Rank 7 states the reason: the strength of a network here is transfer from one lab to another.",
       "field_did": "Rank 19 trained a separate network ensemble for every lab, never tested a general model and calls that a mistake. Rank 26 trained per dataset and found that its one cross-dataset model, weak alone, helped the small datasets when stacked. Rank 17 and the public XGBoost baseline used lab-specific boosting models. For trees the per-lab split was not the weakness: rank 9 measured per-lab XGBoost above per-action XGBoost, and rank 12 took the last gold place with per-lab tabular models only.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Labs differ widely in size, and the metric gives each lab the same weight, so small labs decide as much of the score as large ones. A sequence network trained on one small lab overfits, while a shared network learns motion patterns from the large labs and reuses them. The organizers' paper reaches the same reading: training data volume was the strongest driver of performance.",
@@ -535,6 +535,22 @@
         {
           "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/9th-place-gold",
           "note": "Score table: XGBoost per action 0.474 / 0.458, per action and lab 0.501 / 0.482 (public / private)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/2nd-place-solution",
+          "note": "16-channel lab embedding; thresholds per lab and action"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/3rd-place-solution",
+          "note": "Input data combined for all labs, lab code through an embedding layer, thresholds by lab and action"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/4th-place-solution-xgb-nn-ensemble",
+          "note": "Training on all labs together, then fine-tuned for each lab"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/5th-place-gnn-egocentric-squeezeformer",
+          "note": "A unified network for different labs and body parts; no lab input or per-lab threshold described"
         }
       ],
       "evidence_level": "primary",
@@ -571,6 +587,14 @@
         {
           "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/3rd-place-solution",
           "quote": "Not allowed actions are masked out."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/4th-place-solution-xgb-nn-ensemble",
+          "note": "Masked BCE: no backpropagation on NaN targets"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/5th-place-gnn-egocentric-squeezeformer",
+          "note": "Only the behaviors labeled in the current video contribute to the loss"
         }
       ],
       "evidence_level": "primary",
@@ -579,14 +603,14 @@
     },
     {
       "id": "MABe-mouse-behavior-detection/i4",
-      "title": "Blending or stacking a sequence network with per-lab GBDT on hand-built features beat either family alone by more than the width of the gold zone",
+      "title": "Combining sequence networks with GBDT on hand-built features beat either family alone, by 0.022 private at rank 9 and 0.005 at rank 7",
       "category": "ensembling_stacking",
       "gap_type": "ensemble_diversity",
-      "winners_did": "Rank 9 built a GBDT ensemble (XGBoost, LightGBM, CatBoost per action and lab) and a TCN ensemble that scored about the same, and combining them was its largest step. Rank 7 stacked an XGBoost per lab and action on the out-of-fold predictions of ten networks plus the public notebook's features. Rank 3 blended LSTM and XGBoost versions, and rank 4 chose per lab among two XGBoost pipelines and a network. Three gold teams did without it: ranks 2, 5 and 6 used networks only, and rank 2 notes afterwards that most top teams had added GBDT.",
+      "winners_did": "Rank 9 built a GBDT ensemble (XGBoost, LightGBM, CatBoost per action and lab) and a TCN ensemble that scored about the same, and combining them was its largest step. Rank 7 trained an XGBoost per lab and action on one out-of-fold prediction set from each of its three network families plus the public notebook's features, and blended it with its ensemble of ten networks. Rank 3 blended LSTM and XGBoost versions, and rank 4 chose per lab among two XGBoost pipelines and a network. Three gold teams did without it: ranks 2, 5 and 6 used networks only, and rank 2 notes afterwards that most top teams had added GBDT.",
       "field_did": "Rank 17 extended the public XGBoost notebook with more features and tuned post-processing and used no network (0.497, silver). Rank 19 used per-lab networks and no GBDT (0.494, silver). Rank 12 reached the last gold place with five tabular model families and no sequence network (0.510). The public XGBoost notebook in rank 7's per-lab version scored 0.450, rank 88.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The two families err differently. A tree on window statistics per lab and action fits lab-specific definitions of a behavior and copes with small labs, while a network over a long window trained on all labs captures temporal structure and transfers between labs. Rank 9's two ensembles scored alike on private, 0.492 and 0.489, yet their combination reached 0.514.",
-      "impact": "Rank 9, public / private: GBDT ensemble 0.511 / 0.492, TCN ensemble 0.515 / 0.489, combined 0.540 / 0.514. Rank 7: ensemble of 10 networks private 0.518, with stacked XGBoost 0.523 (CV 0.546 to 0.559); the XGBoost stage alone 0.508.",
+      "impact": "Rank 9, public / private: GBDT ensemble 0.511 / 0.492, TCN ensemble 0.515 / 0.489, combined 0.540 / 0.514. Rank 7: ensemble of 10 networks private 0.518, with the stacked XGBoost added 0.523 (CV 0.546 to 0.559); the stacked XGBoost alone 0.508.",
       "transfer": "When both GBDT on engineered window features and a sequence network are viable on a per-frame task, build both to a similar score before tuning either further, and combine them per group and class with weights or a stacker fitted on out-of-fold predictions.",
       "ranks": [3, 4, 7, 9],
       "evidence": [
@@ -606,6 +630,22 @@
         {
           "url": "https://speakerdeck.com/yu4u/kagglekonpeteisiyon-mabe-challenge-social-action-recognition-in-mice-zhen-rifan-ri",
           "note": "Rank 6 recap: only GBDT public notebooks scored reasonably, top teams all used time-series models, adding GBDT to an ensemble gave a large gain"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/3rd-place-solution",
+          "note": "Several versions of NN and XGB blended; XGBoost based on the best public notebook"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/4th-place-solution-xgb-nn-ensemble",
+          "note": "Per lab, the model with the best CV among two XGBoost pipelines and a network; majority voting for three labs"
+        },
+        {
+          "url": "https://www.docswell.com/s/DeNA_Tech/Z8W439-2026-02-25-154748",
+          "note": "Rank 2 recap: the team left GBDT out, most teams had added it to the ensemble"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/5th-place-gnn-egocentric-squeezeformer",
+          "note": "Every model described is a neural network"
         }
       ],
       "evidence_level": "primary",
@@ -614,14 +654,14 @@
     },
     {
       "id": "MABe-mouse-behavior-detection/i5",
-      "title": "Agent-centric inputs without raw coordinates, with flip, rotation and time-scale augmentation, made the cross-lab sequence networks work",
+      "title": "Agent-centric or lab-invariant inputs, with flip, rotation and time-scale augmentation, made the cross-lab sequence networks work",
       "category": "augmentation",
       "gap_type": "better_execution",
-      "winners_did": "Rank 7 fed agent-centric or quantile-scaled coordinates and distances, and augmented with frame-rate change (30 fps to 15 or 60), rotation, x and y scaling, horizontal flip with left/right relabeling and body-part dropout. Rank 9 found horizontal flip its largest and easiest gain for the TCN, with landmark-group dropout, body-width scaling and spatial cutout. Rank 6 rotated coordinates into the agent's body frame, quadrupled the data with flips and added random rotation. Rank 5 used no raw coordinates and processed each mouse in an egocentric frame after a GNN over the mice. Rank 2 used relative distances with noise, time stretching, left/right flip and Mixup.",
+      "winners_did": "Rank 7 fed agent-centric or quantile-scaled coordinates and distances, and augmented with frame-rate change (30 fps to 15 or 60), rotation, x and y scaling, horizontal flip with left/right relabeling and body-part dropout. Rank 9 found horizontal flip its largest and easiest gain for the TCN, with landmark-group dropout, body-width scaling and spatial cutout. Rank 6 rotated coordinates into the agent's body frame, quadrupled the data with flips and added random rotation. Rank 5 used no raw coordinates and processed each mouse separately over time after a GNN over the mice; one of its model families saw all features from an egocentric view, and some models had very light feature scaling, noise and keypoint dropout. Rank 2 used relative distances with noise, time stretching, left/right flip and Mixup.",
       "field_did": "The configuration without the idea is a network or tree on lab-specific features with little or no augmentation. Rank 19 (silver) did use invariant features on 4 body parts, but Gaussian noise was its only augmentation. Rank 17 (silver) and the public XGBoost notebook rely on hand-built distance and speed features with no augmentation, and rank 9 found that flip does not help GBDT.",
       "contrast_basis": "ablation",
       "why_it_mattered": "Arena size, camera, tracker and frame rate differ between labs, so absolute positions and pixel speeds mean different things in each lab and a shared network would memorize the lab. Body-frame inputs remove that, and geometric and temporal augmentation multiply the few examples of rare behaviors in small labs.",
-      "impact": "Rank 9: horizontal flip about +0.02 PR-AUC for the TCN. Rank 5: an earlier ensemble of six models without the GNN and egocentric processing was around 16th place, the final solution 5th. Rank 7 calls augmentation a 'huge boost' without a number.",
+      "impact": "Rank 9: horizontal flip about +0.02 PR-AUC for the TCN. Rank 5: an earlier ensemble of six single-fold models that had no GNN and mixed the features of all mice into one vector was around 16th place, the final solution 5th; this compares architectures and does not isolate the inputs or the augmentation. Rank 7 calls augmentation a 'huge boost' without a number.",
       "transfer": "When pose or trajectory data comes from different cameras and arenas, express every keypoint in the subject's own body frame, drop absolute coordinates, and add mirror flips with left/right label swaps, rotation and playback-speed changes before changing the architecture.",
       "ranks": [2, 5, 6, 7, 9],
       "evidence": [
@@ -640,6 +680,14 @@
         {
           "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/19th-place-4-body-parts-invariant-features-with",
           "note": "Invariant features, Gaussian noise as the only augmentation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/2nd-place-solution",
+          "note": "Distance, speed and acceleration inputs; noise, time stretching, frame shift, left/right flip and Mixup"
+        },
+        {
+          "url": "https://speakerdeck.com/yu4u/kagglekonpeteisiyon-mabe-challenge-social-action-recognition-in-mice-zhen-rifan-ri",
+          "note": "Rank 6: rigid transform to the body frame (slide 17), flips to 4x data and random rotation (slide 27)"
         }
       ],
       "evidence_level": "primary",
@@ -651,11 +699,11 @@
       "title": "CV restricted to the labs in the test set, with thresholds and ensemble members chosen on folds they were not fitted on",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 7 scored local CV only on the 15 labs of the test set, excluding MABe22, CalMS21 and CRIM13, and reports a near perfect relationship with the public LB (XGBoost CV 0.475, public 0.477). Ranks 2 and 6 built stratified folds from test labs only and kept the other labs in training. Rank 9 split by video, selected models by a nested F1 in which a fold's threshold is fitted on the other folds, and used it to decide the ensemble size against the public LB. Rank 12 fitted thresholds and blend weights on video-level out-of-fold predictions and reports good agreement between CV and LB.",
+      "winners_did": "Rank 7 scored local CV only on the 15 labs of the test set, excluding MABe22, CalMS21 and CRIM13, and reports a near perfect relationship with the public LB (XGBoost CV 0.475, public 0.477). Rank 2 built stratified folds from test labs only and always kept CalMS21 and CRIM13 in training. Rank 6 used 5 folds split by video and stratified by lab, and evaluated only on test labs. Rank 9 split by video, selected models by a nested F1 in which a fold's threshold is fitted on the other folds, and allowed as many models as possible because CV favored more models, although its 6-model ensemble was best on the public LB. Rank 12 fitted thresholds and blend weights on video-level out-of-fold predictions and reports good agreement between CV and LB.",
       "field_did": "The silver write-ups read do not describe a validation design. Rank 17 mentions only improved cross-validation stability and tunes three post-processing parameters with Optuna without saying on which data they are checked. Rank 19 states only K-fold with K=5 and K=3. No source read reports a team that lost places by following the public LB, so the size of this gap in the field is not established.",
       "contrast_basis": "cross_writeup_absence",
       "why_it_mattered": "The score is a thresholded F averaged over about 80 lab and action pairs, many with few positive frames, so a threshold or a blend weight per pair that is tuned and scored on the same folds looks better than it is. Scoring on training-only labs adds behaviors that the test never contains. All teams that report both numbers lost 0.02 to 0.04 from public to private, so small public differences were not reliable.",
-      "impact": "Rank 9, public / private: 6-model ensemble 0.540 / 0.514, up to 12 models 0.539 / 0.515, with pair tournament 0.538 / 0.516. The nested check ranked them in the private order while the public LB reversed it.",
+      "impact": "Rank 9, public / private: 6-model ensemble 0.540 / 0.514, up to 12 models 0.539 / 0.515, with pair tournament 0.538 / 0.516. Its CV (0.556, 0.558, 0.560), which the author calls highly inflated, ranked them in the private order while the public LB reversed it. The write-up gives no separate nested score per ensemble.",
       "transfer": "When thresholds or blend weights are fitted per group and class on out-of-fold data, report a nested score (fit on the other folds, score on the held-out fold) and choose the ensemble by it. Score CV only on the groups that the test set contains.",
       "ranks": [2, 6, 7, 9, 12],
       "evidence": [
@@ -674,6 +722,14 @@
         {
           "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/key-improvements-in-our-solution-a-technical-summ",
           "note": "Rank 17: no validation scheme described"
+        },
+        {
+          "url": "https://speakerdeck.com/yu4u/kagglekonpeteisiyon-mabe-challenge-social-action-recognition-in-mice-zhen-rifan-ri",
+          "note": "Rank 6, slide 15: stratified k-fold (k=5) by video with the lab as target, evaluation only on labs in the test set"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/MABe-mouse-behavior-detection/writeups/12th-place-solution",
+          "note": "Video-level folds, thresholds and ensemble weights fitted on OOF, 'good CV-LB correlation'"
         }
       ],
       "evidence_level": "primary",
