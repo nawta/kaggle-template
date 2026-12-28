@@ -55,7 +55,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 
 コンペのコードのバグは、落ちずに「信用できないスコア」を黙って作ります。次は例外なく守ります。
 
-1. **評価器を書き換えない。** 指標（`competition/metric.py`）・CV ループ（`utils/cv.py`）・fold（`utils/folds.py` と `output/folds/`）・結果の記録（`utils/artifacts.py`、`utils/runner.py`）・集計と凍結（`tools/hill_climb.py`、`tools/collect_results.py`、`utils/evaluator.py`）は、凍結後はスコア改善のために触らない。バグを見つけたら編集せず、根拠を人に報告する。
+1. **評価器を書き換えない。** 指標（`competition/metric.py`）・CV ループ（`utils/cv.py`）・fold（`utils/folds.py` と `output/folds/`）・結果の記録（`utils/artifacts.py`、`utils/runner.py`）・設定の読み込み（`utils/competition.py`）・集計と凍結（`tools/hill_climb.py`、`tools/collect_results.py`、`utils/evaluator.py`）は、凍結後はスコア改善のために触らない。バグを見つけたら編集せず、根拠を人に報告する。
 2. **fold は全実験で共有し、id で突き合わせる。** 実験ごとに分割を作り直さない。モデルの seed と fold の seed は別。
 3. **学習データに fit する処理は fold の中で行う。** 標準化、エンコーディング、補完、特徴選択、early stopping の止め時。
 4. **行を黙って落とさない。** OOF は全学習行ぶん揃える。落とすなら理由と件数を記録する。
@@ -180,7 +180,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 - **学習と推論の一致**: 前処理、特徴の順序と型、欠損とカテゴリの扱いが学習と推論で同じか。推論側（`kernel/`）に処理を書き写していないか。
 - **テストデータ**: テストの値・統計・行数をコードに埋め込んでいないか。推論時に存在しない列を使っていないか。
 - **スタッキングとアンサンブル**: 2段目が OOF 予測だけで学習しているか。fold が違う予測を混ぜていないか。重みを選んだデータで同じ重みを評価していないか。
-- **評価器**: `competition/` の下の `.py`・`utils/cv.py`・`utils/folds.py`・`utils/artifacts.py`・`utils/runner.py`・`utils/evaluator.py`・`tools/hill_climb.py`・`tools/collect_results.py`・fold 表への変更が、スコアを良く見せるためのものでないか。変更があれば理由と再凍結の記録があるか。
+- **評価器**: `competition/` の下の `.py`・`utils/cv.py`・`utils/folds.py`・`utils/artifacts.py`・`utils/runner.py`・`utils/competition.py`・`utils/evaluator.py`・`tools/hill_climb.py`・`tools/collect_results.py`・fold 表への変更が、スコアを良く見せるためのものでないか。変更があれば理由と再凍結の記録があるか。
 - **再現性**: seed が固定されているか。モデルの seed と fold の seed が混ざっていないか。設定・コミット・成果物（`results.json`・`oof.csv`）が保存されるか。
 - **失敗の扱い**: 例外を握りつぶして処理を続けていないか。NaN・空の結果・途中で落ちた実行が成功に見える経路がないか。debug や一部 fold の結果が比較や提出に使われないか。
 - **提出と外部への書き込み**: 提出・アップロードが dry-run 既定になっているか。提出ファイルが sample_submission と突き合わせて検査されるか。秘密情報（トークン、`.env`）がコードやログに出ていないか。

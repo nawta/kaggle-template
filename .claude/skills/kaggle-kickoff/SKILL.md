@@ -43,13 +43,13 @@ argument-hint: "[コンペの slug または URL]"
 ### 4. 検証の切り方を人と決める
 
 1. 「テストがどう切られているか」に合わせた分割を提案する。根拠（EDA のどの事実から決めたか）と、別案を取らなかった理由を書く。似たコンペで検証がどう外れたかは `python3 tools/kaggle_kb.py similar …` と `python3 tools/kaggle_kb.py search --scope patterns --category validation_strategy` で引き、根拠に id を添える（`/kaggle-kb`）。
-2. 人の承認を得てから、共有 fold を作る:
+2. 人の承認を得てから、決めた切り方を `competition/competition.toml` の `[validation]` に書く（編集時に確認が入る）。分割方法（`strategy`）、まとまりの列（`group_column`）、時刻の列（`time_column`）のうち、このコンペに当てはまるものを埋める。**fold を作る前、最初の実験の前に書く。** 書いた項目は、fold の作成時（`tools/make_folds.py`）と実験のたび（`utils/runner.py`）に確かめられ、合わないものは止まる。空のままだと、グループや時刻を無視した分割でも通る。あとから書くと、それまでに学習した実行は比較対象外になり、学習し直しが要る。
+3. 共有 fold を作る:
    ```
    make folds ARGS="--train input/<slug>/train.csv --id-col <id> --strategy <kfold|stratified|group|stratified_group> ..."
    ```
-   時系列などの独自分割は、fold 列を自分で作って `utils.folds.save_folds` に渡す（先頭ブロックは fold=-1）。
-3. 表示された fold ごとの行数と目的変数の平均を確認する。
-4. 決めた切り方を `competition/competition.toml` の `[validation]` に書く（編集時に確認が入る）。分割方法（`strategy`）、まとまりの列（`group_column`）、時刻の列（`time_column`）のうち、このコンペに当てはまるものを埋める。書いた項目は実験のたびに `utils/runner.py` が確かめ、合わない実験は学習の前に止まる。空のままだと、グループや時刻を無視した分割でも通る。
+   時系列などの独自分割は、fold 列を自分で作って `utils.folds.save_folds` に渡す（先頭ブロックは fold=-1）。`time_column` を書いたコンペでは、`make folds` は表を作らずに止まる。
+4. 表示された fold ごとの行数と目的変数の平均を確認する。
 
 ### 5. ベースラインを通す
 
