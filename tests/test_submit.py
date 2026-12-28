@@ -94,7 +94,8 @@ def test_format_problems_block_the_submission(project):
 
 def test_partial_runs_are_blocked_unless_explicitly_allowed(project):
     _, run, _ = project
-    record = json.loads((run / "results.json").read_text()) | {"comparable": False}
+    partial = {"comparable": False, "not_comparable_reasons": ["一部の fold だけ"]}
+    record = json.loads((run / "results.json").read_text()) | partial
     (run / "results.json").write_text(json.dumps(record))
     assert any("全 fold" in e for e in check(project)[0])
     assert check(project, allow_partial=True)[0] == []
@@ -504,7 +505,7 @@ def test_kernel_submission_gets_the_same_run_checks_as_a_file(project):
     kernel = {"file": root / "submission.csv", "kernel": "nawta/infer", "kernel_version": 3}
     errors, _, info = check(project, run=run, **kernel)
     assert errors == [] and (info["exp"], info["run"], info["cv"]) == ("exp001_x", "000", 0.4321)
-    edit_results(run, comparable=False, evaluator={"status": "changed"})
+    edit_results(run, comparable=False, not_comparable_reasons=["debug 実行"], evaluator={"status": "changed"})
     errors, warnings, _ = check(project, run=run, **kernel)
     assert any("全 fold" in e for e in errors) and any("書き換え" in w for w in warnings)
     assert check(project, run=run, allow_partial=True, **kernel)[0] == []
@@ -864,8 +865,7 @@ def test_recorded_reasons_are_shown_for_a_run_that_is_not_comparable(project):
     edit_results(run, comparable=False, not_comparable_reasons=reasons)
     errors = check(project)[0]
     assert len(errors) == 1 and all(reason in errors[0] for reason in reasons) and "debug" not in errors[0]
-    errors, warnings, _ = check(project, allow_partial=True)
-    assert errors == [] and any(all(reason in w for reason in reasons) for w in warnings)
+    assert check(project, allow_partial=True)[0] == errors
 
 
 def test_run_that_does_not_say_whether_it_is_comparable_is_refused(project):
@@ -1016,3 +1016,139 @@ def test_kernel_version_and_run_that_were_paired_differently_before_are_warned(p
     assert len(other_run) == 1 and "nawta/infer/3" in other_run[0] and "exp002_y/001" in other_run[0]
     unrelated = {"exp": "exp002_y", "run": "001", "kernel": "nawta/infer/2"}
     assert warnings(unrelated, same_run, same_run | {"kernel": "nawta/infer/2", "competition": "other"}) == []
+
+
+# ---- 送信の直前の確認、受け付けの文言、番号の無い提出の対応づけ ---------------------------------------------
+
+
+def test_loop_that_starts_after_the_first_check_stops_the_submission(cli, project, monkeypatch):
+    # 再発防止: ループ中かどうかはロックを待つ前に1回見るだけで、待っている間にループが始まっても送った
+    invoke, calls, root = cli
+
+    def loop_starts_meanwhile(slug):  # ロックを取ったあと、送るまでの間に呼ばれる
+        (root / T.K.LOOP_STATE_FILE).write_text("{}")
+        return 2
+
+    monkeypatch.setattr(T, "remaining_from_kaggle", loop_starts_meanwhile)
+    result = invoke()
+    assert result.exit_code == 2 and calls == [] and not (root / T.LEDGER_FILE).exists()
+
+
+@pytest.mark.parametrize(
+    "output",
+    [
+        "Not successfully submitted\n",
+        "Unsuccessfully submitted\n",
+        "The file was not successfully submitted to demo\n",
+        "Error: Successfully submitted to demo expected\n",
+    ],
+)
+def test_failure_text_that_contains_the_success_words_is_not_an_acceptance(cli, output):
+    # 再発防止: 文言が含まれているかだけを見ていたので、失敗の文でも受け付けられたことになった
+    invoke, _, root = cli
+    result = invoke(output=output)
+    assert result.exit_code == 1 and "分かりません" in result.output and not (root / T.LEDGER_FILE).exists()
+
+
+def test_acceptance_line_is_found_after_the_upload_progress(cli):
+    invoke, _, root = cli
+    result = invoke(output="100%|####| 1.2k/1.2k [00:01<00:00]\nSuccessfully submitted to demo\n")
+    assert result.exit_code == 0 and len(T.read_ledger(root / T.LEDGER_FILE)) == 1
+
+
+@pytest.fixture
+def unnumbered(project, monkeypatch):
+    """番号を表示しない CLI で提出する。送っている間に `make lb` が台帳へ足す行を渡せる。"""
+    root, run, comp = project
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T.C, "load_competition", lambda _root=None: comp)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
+    ledger = root / T.LEDGER_FILE
+    message = "exp001_x/000 cv=0.4321 | baseline"
+
+    def row(ref, seconds_ago=0, **changes):
+        stamp = datetime.fromtimestamp(datetime.now(UTC).timestamp() - seconds_ago, UTC).isoformat(timespec="seconds")
+        return {
+            "submitted_at": stamp,
+            "competition": "demo",
+            "message": message,
+            "ref": ref,
+            "status": "pending",
+        } | changes
+
+    def submit(*added_meanwhile):
+        def send(args, on_line=None):
+            for other in added_meanwhile:
+                T.append_ledger(ledger, other)
+            return 0, "Successfully submitted to demo\n"
+
+        monkeypatch.setattr(T, "_run_streaming", send)
+        result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", "--execute"])
+        assert result.exit_code == 0, (result.output, result.exception)
+        return T.read_ledger(ledger)
+
+    return submit, row, ledger
+
+
+def test_unnumbered_submission_joins_the_row_make_lb_added_meanwhile(unnumbered):
+    # 再発防止: 送っている間に `make lb` が番号付きの行を足すと、番号の無い行がもう1つでき、枠を2回分数えた
+    submit, row, _ = unnumbered
+    rows = submit(row("777", status="complete", public_lb="0.44", note="補った行"))
+    assert [(r["ref"], r["status"], r["public_lb"], r["exp"], r["cv"]) for r in rows] == [
+        ("777", "complete", "0.44", "exp001_x", "0.4321")
+    ]
+
+
+def test_unnumbered_submission_does_not_join_a_row_that_may_be_another_submission(unnumbered):
+    # 取り違えて1行にまとめると、使った枠を少なく数える。はっきりしないときは、別の行として残す
+    submit, row, ledger = unnumbered
+    T.append_ledger(ledger, row("1"))  # 送る前からある。同じメッセージで、すぐ前に出した別の提出
+    assert [r["ref"] for r in submit()] == ["1", ""]
+    others = [row("2", seconds_ago=600), row("3", message="other"), row("4", competition="other")]
+    assert [r["ref"] for r in submit(*others)] == ["1", "", "2", "3", "4", ""]
+    assert [r["ref"] for r in submit(row("5"), row("6"))][-3:] == ["5", "6", ""]  # 候補が2つあれば決められない
+
+
+# ---- --untracked と --allow-partial が外せる検査の範囲 -------------------------------------------------
+
+
+def test_untracked_changed_file_is_not_blocked_by_the_cv_of_a_run_it_is_not_credited_to(project):
+    # 再発防止: CV を結び付けない提出なのに、CV を確かめられない以前の実行のフォルダからは出せなかった
+    _, run, _ = project
+    record = json.loads((run / "results.json").read_text())
+    edit_results(run, cv=record["cv"] | {"score": 0.25})
+    assert any("0.25" in e for e in check(project, untracked=True)[0])  # 実行が書いたままのファイルは、CV が結び付く
+    (run / "submission.csv").write_text("id,target\n1,0.2\n2,0.2\n3,0.2\n")
+    errors, _, info = check(project, untracked=True)
+    assert errors == [] and (info["exp"], info["cv"]) == ("", "")
+    edit_results(run, comparable=False, not_comparable_reasons=["debug 実行", "一部の fold だけ"])
+    assert any("debug 実行" in e for e in check(project, untracked=True)[0])
+
+
+@pytest.mark.parametrize(
+    "reasons",
+    [
+        ["メンバー exp001_a/000 の CV を信用できない（oof.csv の id が重複している）"],
+        ["メンバー exp001_a/000 が比較対象外（一部の fold だけ）"],
+        ["一部の fold だけ", "評価器が凍結後に変更されている"],
+        [],
+    ],
+)
+def test_allow_partial_excuses_only_a_run_on_part_of_the_folds(project, reasons):
+    # 再発防止: 理由を問わず外れたので、確かめられないメンバーを混ぜたアンサンブルも提出できた
+    _, run, _ = project
+    edit_results(run, comparable=False, not_comparable_reasons=reasons)
+    errors = check(project, allow_partial=True)[0]
+    assert len(errors) == 1 and all(reason in errors[0] for reason in reasons)
+
+
+def test_use_of_allow_partial_is_noted_in_the_ledger(project, cli):
+    invoke, _, root = cli
+    ledger = root / T.LEDGER_FILE
+    assert invoke("--allow-partial").exit_code == 0
+    assert T.read_ledger(ledger)[0]["note"] == ""  # 全 fold の実行では、使ったことにならない
+    ledger.unlink()
+    save_run(project[1], 0.4321, used=(0,))
+    assert invoke("--allow-partial").exit_code == 0
+    note = T.read_ledger(ledger)[0]["note"]
+    assert "--allow-partial" in note and "一部の fold だけ" in note

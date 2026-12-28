@@ -46,7 +46,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import click
@@ -73,6 +73,8 @@ LEDGER_COLUMNS = [
     "note",
 ]
 KEPT_COLUMNS = ("submitted_at", "status", "public_lb", "private_lb")  # 先に補われた行にあれば、上書きしない
+CLOCK_SKEW = timedelta(minutes=1)  # 手元と Kaggle の時計のずれとして許す幅
+PARTIAL_REASONS = {"debug 実行", "一部の fold だけ"}  # --allow-partial で外せる理由（utils/artifacts.py が書く文言）
 REQUIRED_COLUMNS = ("submitted_at", "competition", "ref")  # 無いと、今日の提出数も同じ提出かどうかも分からない
 
 
@@ -186,14 +188,45 @@ def append_ledger(path: Path, row: dict) -> None:
     ref = row.get("ref")
     with ledger_lock(path):
         rows = read_ledger(path)
-        known = next((r for r in rows if ref and r["ref"] == ref), None)
-        if known is None:
-            rows.append(row)
-        else:
-            notes = [known["note"]] if row.get("note", "") in known["note"] else [known["note"], row["note"]]
-            known |= {k: v for k, v in row.items() if v not in ("", None) and not (k in KEPT_COLUMNS and known[k])}
-            known["note"] = "; ".join(text for text in notes if text)
+        _put(rows, next((r for r in rows if ref and r["ref"] == ref), None), row)
         write_ledger(path, rows)
+
+
+def _put(rows: list[dict], known: dict | None, row: dict) -> None:
+    """row を台帳の行に足す。同じ提出の行（known）があれば、その行に書き足す。"""
+    if known is None:
+        rows.append(row)
+        return
+    notes = [known["note"]] if row.get("note", "") in known["note"] else [known["note"], row["note"]]
+    known |= {k: v for k, v in row.items() if v not in ("", None) and not (k in KEPT_COLUMNS and known[k])}
+    known["note"] = "; ".join(text for text in notes if text)
+
+
+def append_unnumbered(path: Path, row: dict, *, started: datetime, seen: set[str]) -> str:
+    """番号（ref）を読めなかった提出の行を足し、番号が分かればそれを返す（分からなければ空文字）。
+
+    送っている間に tools.check_submission が同じ提出を補っていれば、その行に書き足す。同じ提出とみなすのは、
+    送り始める前の台帳に無く（seen）、コンペとメッセージが同じで、受付時刻が送り始めてから今までの行が、
+    1つだけのとき。決められなければ別の行にする（まとめ間違えると、使った提出枠を少なく数えるため）。
+    """
+    since, until = started - CLOCK_SKEW, datetime.now(UTC) + CLOCK_SKEW
+
+    def is_same(other: dict) -> bool:
+        stamp = ledger_time(other["submitted_at"])
+        return (
+            other["ref"] not in ("", *seen)
+            and all(other[key] == row[key] for key in ("competition", "message"))
+            and stamp is not None
+            and since <= stamp <= until
+        )
+
+    with ledger_lock(path):
+        rows = read_ledger(path)
+        same = [r for r in rows if is_same(r)]
+        known = same[0] if len(same) == 1 else None
+        _put(rows, known, row)
+        write_ledger(path, rows)
+    return known["ref"] if known else ""
 
 
 def annotate_ledger(path: Path, ref: str, note: str) -> None:
@@ -207,6 +240,15 @@ def annotate_ledger(path: Path, ref: str, note: str) -> None:
                 return
 
 
+def ledger_time(text: str) -> datetime | None:
+    """台帳の日時を読む。読めないときと、時差が無い（どの日の提出か決まらない）ときは None。"""
+    try:
+        stamp = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return stamp if stamp.tzinfo else None
+
+
 def submissions_today(rows: list[dict], competition: str, now: datetime | None = None) -> int:
     """台帳から数えた今日（UTC）の提出数。Kaggle の提出枠は UTC 0時にリセットされる。
 
@@ -218,11 +260,8 @@ def submissions_today(rows: list[dict], competition: str, now: datetime | None =
     for number, row in enumerate(rows, start=1):
         if row["competition"] not in ("", competition):
             continue
-        try:
-            stamp = datetime.fromisoformat(row["submitted_at"])
-        except ValueError:
-            stamp = None
-        if stamp is None or stamp.tzinfo is None:
+        stamp = ledger_time(row["submitted_at"])
+        if stamp is None:
             unreadable.append(f"{number} 件目 {row['submitted_at']!r}（{row.get('message') or 'メッセージなし'}）")
         elif stamp.astimezone(UTC).date() == today:
             used += 1
@@ -419,18 +458,22 @@ def preflight(
             info["exp"], _, info["run"] = str(results.get("exp_name", "")).partition("/")
             info["cv"] = results.get("cv", {}).get("score", "")
         if not results.get("comparable", False):
-            reasons = "、".join(results.get("not_comparable_reasons") or []) or "記録なし"
-            if allow_partial:
+            recorded = results.get("not_comparable_reasons") or []
+            reasons = "、".join(recorded) or "記録なし"
+            partial = bool(recorded) and PARTIAL_REASONS.issuperset(recorded)
+            if partial and allow_partial:
                 warnings.append(
                     f"比較対象外の実行です（理由: {reasons}）。CV を他の実験と比べないでください（--allow-partial）"
                 )
+                notes.append(f"--allow-partial: {reasons}")
             else:
                 errors.append(
                     f"この実行は比較対象外です（理由: {reasons}）。理由を直し、全 fold で回し直してから提出してください"
-                    "（意図的なら --allow-partial）"
+                    + ("（意図的なら --allow-partial）" if partial else "（--allow-partial では外せません）")
                 )
-        # 台帳の集計と同じ判定。results.json の CV は信用せず、oof.csv から計算し直して確かめる
-        if problem := cv_problem(results, run or file.parent):
+        # 台帳の集計と同じ判定。results.json の CV は信用せず、oof.csv から計算し直して確かめる。
+        # CV を結び付けない提出（--untracked）では、確かめる CV が無い
+        if credited and (problem := cv_problem(results, run or file.parent)):
             errors.append(f"この実行の CV を信用できないので提出しません: {problem}")
         state = results.get("evaluator", {}).get("status")
         if state == "changed":
@@ -535,6 +578,10 @@ def build_command(
     return cmd
 
 
+# 受け付けられたときに CLI が出す行。文の途中の一致（Not successfully submitted など）は数えない
+ACCEPTED = re.compile(r"^\s*successfully submitted to\b", re.IGNORECASE | re.MULTILINE)
+
+
 def parse_submission_ref(output: str) -> str:
     match = re.search(r"Submission ref:\s*(\d+)", output)
     return match.group(1) if match else ""
@@ -583,10 +630,17 @@ def send_and_record(command: list[str], row: dict, ledger: Path) -> str:
     受け付けを確認できないとき（1）と、受け付けられたのに台帳へ書けないとき（4）は、その終了コードで終わる。
     """
     recorded: dict = {}  # 台帳に書けたら {"ref": 番号}、書けなかったら {"error": 例外}
+    started = datetime.now(UTC)
+    with ledger_lock(ledger):
+        seen = {r["ref"] for r in read_ledger(ledger)}
 
     def record(ref: str) -> None:
+        entry = row | {"submitted_at": datetime.now(UTC).isoformat(timespec="seconds"), "ref": ref}
         try:
-            append_ledger(ledger, row | {"submitted_at": datetime.now(UTC).isoformat(timespec="seconds"), "ref": ref})
+            if ref:
+                append_ledger(ledger, entry)
+            else:
+                ref = append_unnumbered(ledger, entry, started=started, seen=seen)
             recorded["ref"] = ref
         except (OSError, LedgerError) as exc:
             recorded["error"] = exc
@@ -605,7 +659,7 @@ def send_and_record(command: list[str], row: dict, ledger: Path) -> str:
         sys.exit(1)
     ref = recorded.get("ref") or parse_submission_ref(output)
     # 終了コード 0 だけでは受け付けられたと言えない（kaggle CLI は、失敗しても 0 で終わることがある）
-    if not ref and (code != 0 or "successfully submitted" not in output.lower()):
+    if not ref and (code != 0 or not ACCEPTED.search(output)):
         say(
             f"提出が受け付けられたか分かりません（終了コード {code}。提出の番号を読めませんでした）。"
             "台帳には記録していません。もう一度提出する前に、`make lb`"
@@ -615,6 +669,7 @@ def send_and_record(command: list[str], row: dict, ledger: Path) -> str:
         sys.exit(1)
     if not recorded:
         record(ref)  # 番号の行だけを読めなかった場合（CLI の表示が変わったなど）も、提出済みとして残す
+        ref = recorded.get("ref", ref)
     if "error" in recorded:
         say(
             f"提出は受け付けられましたが、台帳に記録できませんでした（{recorded['error']}）。"
@@ -647,7 +702,11 @@ def send_and_record(command: list[str], row: dict, ledger: Path) -> str:
     default=None,
     help="元になった学習の実行（output/experiments/<exp>/<run>）。--kernel のときと、ファイルが実行のフォルダの外にあるときは必須",
 )
-@click.option("--allow-partial", is_flag=True, help="debug / 一部 fold の結果でも提出する")
+@click.option(
+    "--allow-partial",
+    is_flag=True,
+    help="debug / 一部 fold の結果でも提出する（ほかの理由は外せない。台帳のメモに残る）",
+)
 @click.option("--skip-validation", is_flag=True, help="sample_submission との形式検査を省く")
 @click.option(
     "--untracked",
@@ -741,6 +800,7 @@ def main(
             "kernel": f"{kernel}/{kernel_version}" if kernel else "",
             "note": info["note"],
         }
+        K.refuse_execute_in_dry_run(execute)  # ロックを待つ間に自律ループが始まっていたら、送らない
         ref = send_and_record(command, row, ledger)
 
     if not ref:
