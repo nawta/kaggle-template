@@ -1225,6 +1225,19 @@ def test_a_missing_queue_file_is_reported_and_not_shown_as_an_empty_queue(root, 
     assert json.loads(capsys.readouterr().out) == []
 
 
+@pytest.mark.parametrize("args", [("stats",), ("stats", "--json")])
+def test_stats_says_that_it_counted_no_queue_when_the_file_is_missing(root, capsys, two_competitions, args):
+    def run(*args):
+        code = kaggle_kb.main(["--root", str(root), *args])
+        return code, capsys.readouterr().err
+
+    warning = run("queue")[1]
+    assert "index.jsonl" in warning
+    assert run(*args) == (0, warning)
+    (root / "queue" / "index.jsonl").write_text("")
+    assert run(*args) == (0, "")
+
+
 def _taxonomy_without_categories():
     taxonomy = json.loads((REAL_ROOT / "taxonomy.json").read_text(encoding="utf-8"))
     del taxonomy["categories"]

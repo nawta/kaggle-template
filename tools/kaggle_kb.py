@@ -1251,6 +1251,7 @@ def cmd_index(kb: Kb, args: argparse.Namespace) -> int:
 
 
 def cmd_stats(kb: Kb, args: argparse.Namespace) -> int:
+    warn_of_missing_files(kb)
     records = list(kb.competitions.values())
     insights = [insight for rec in records for insight in rec["insights"]]
     indexed = {row["slug"] for row in kb.queue}
