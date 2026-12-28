@@ -1,0 +1,23 @@
+{
+  "id": "stack-on-the-predictions-of-neighbouring-items-in-the-group",
+  "title": "Give the second stage the first-stage predictions of an item's neighbours and group, not only its own",
+  "statement": "When the scored rows sit in ordered or related groups (the discourse elements of one essay, consecutive steps of one player pair, the targets under one anchor), several top teams train a second stage that sees the first-stage predictions of a row's neighbours and of its group next to its own: a GBDT on lags, leads, rolling statistics and group aggregates of the predictions, a sequence model over the group's predictions, or the group members' scores written into the input of a second transformer. The plain alternatives in the same competitions are a weighted average of the models and a moving average over the sequence.",
+  "applies_when": "The labels inside a group are correlated: ratings of the elements of one essay, contact over runs of consecutive steps, similarity scores of the targets that share an anchor. Feedback Prize Effectiveness: ranks 1 to 5 trained second stages on the transformer predictions (LightGBM or XGBoost with essay-level aggregates, neighbor labels, lead and lag features or per-essay mean and std; an LSTM over the elements of an essay at rank 5 and an LSTM on the stage-1 probabilities at rank 3); rank 5's single deberta-v3-large went from CV 0.5937 to 0.5817 and from 0.587 to 0.576 private over its LSTM and XGBoost stages, rank 2 gained about 0.004 on CV and LB and rank 1 about 0.003 to 0.005 (feedback-prize-effectiveness/i2). NFL Player Contact Detection: rank 1 trained an XGBoost on the blended probability at 20 neighbouring steps for player-player and 30 steps for player-ground contact (about +0.005 and +0.04 CV), rank 4's most important features were rolling statistics of the CNN predictions over 5, 11 and 21 steps, and rank 9 fed every model's predictions shifted from -13 to +13 steps; silver rank 41 applied a moving average, and rank 19's late ablation of lag and group features of its stage-2 score gave 0.7738 to 0.7773 private (nfl-player-contact-detection/i4). US Patent: rank 2 wrote each sibling target's out-of-fold score into the input of a second transformer and reports 0.001 or more for a single model (us-patent-phrase-to-phrase-matching/i5). The step does not separate by itself. In Feedback Prize Effectiveness silver ranks 23 and 29 also stacked with a GBDT, and rank 6 reached gold with a plain weighted average. In NFL gold rank 3 had no second stage, and rank 2's second stage took lags of the pair distance, not of the predictions. In US Patent, by the record, silver rank 24's LightGBM on per-anchor aggregates of out-of-fold predictions did not work and rank 31 found second-stage stacking worse than hill climbing.",
+  "how_to_apply": [
+    "Produce the first-stage predictions out of fold, on folds that are grouped soundly; Feedback Prize Effectiveness rank 3 and US Patent rank 2 state that their second-stage inputs were out-of-fold.",
+    "For each row add the predictions of its neighbours (lags and leads, or a window: 5 to 30 steps in the NFL records) and aggregates over its group (mean, std, count).",
+    "Train a small GBDT on that table or a small sequence model over the group's predictions, and set the window per target type where the types behave differently, as NFL rank 1 did for its two contact types.",
+    "Where the first stage is a transformer that already reads the group, try writing the first-stage scores of the group members into its input and retraining, with out-of-fold scores for train rows and first-stage predictions for test rows (US Patent rank 2).",
+    "Compare with a moving average and with the plain blend on the same folds, also on top of a single model (Feedback Prize Effectiveness rank 5)."
+  ],
+  "anti_pattern": "Blending the models row by row and stopping there, or smoothing a sequence of predictions with a fixed moving average, while the labels of neighbouring rows are correlated.",
+  "domains": [],
+  "categories": ["ensembling_stacking", "postprocessing", "feature_engineering"],
+  "supporting_insights": [
+    "feedback-prize-effectiveness/i2",
+    "nfl-player-contact-detection/i4",
+    "us-patent-phrase-to-phrase-matching/i5"
+  ],
+  "evidence": [],
+  "tags": ["second stage", "stacking with context", "neighbor predictions", "lag lead features of predictions", "rolling statistics of predictions", "group aggregates", "lstm stacker", "gbdt stacker", "moving average", "sequence of predictions", "oof scores as input text", "スタッキング", "2段階"]
+}

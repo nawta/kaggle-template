@@ -1,8 +1,8 @@
 {
   "id": "audit-what-preprocessing-and-the-tokenizer-remove",
   "title": "Audit what inherited preprocessing and the tokenizer remove before the model sees the input",
-  "statement": "When a pipeline inherits cleaning, filtering or tokenization from a public notebook or from an older model family, some top teams check what it deletes (line breaks, case, punctuation, rare tokens, numbers and formulas in a parsed corpus, frames that a detector rejected) and put it back, as a special token, a lookup fallback, or by redoing the step or switching it off. Keep a preprocessing step only if it wins on validation.",
-  "applies_when": "Text for a pretrained encoder where layout may carry the target (essays, spans that follow paragraphs): the DeBERTa tokenizer drops newlines, and splitting on whitespace drops them before the tokenizer runs. A move from TF-IDF models to transformers with the old cleaning still in place. Frozen word vectors and a test set with unseen tokens. A public pipeline that filters rows or frames by a detector's output. One signal: a backbone family scores below a weaker one for no visible reason (feedback-prize-2021/i6). The gain is uneven across the records. In Feedback Prize 2021 it was about 0.035 on one model for rank 4, yet rank 1 lists paragraph information in the input among the things that did not help, and silver ranks 33 and 55 kept the line breaks too. In Feedback Prize ELL the reports differ: rank 8 moved one model from 0.44 to 0.43 without saying whether that is CV or leaderboard, rank 4 reports CV +0.001, and rank 49 saw CV improve by 0.005 with a worse leaderboard score, though it worked in the ensemble (feedback-prize-english-language-learning/i6). In Quora a rank 13 member says the rank 3 lookup gave his team nothing, and rank 1 lists spelling correction among the things that did not work (quora-insincere-questions-classification/i1).",
+  "statement": "When a pipeline inherits cleaning, filtering or tokenization from a public notebook, from the host or from an older model family, some top teams check what it deletes (line breaks, case, punctuation, rare tokens, numbers and formulas in a parsed corpus, frames that a detector rejected) and put it back, as a special token, a lookup fallback, or by redoing the step or switching it off. Keep a preprocessing step only if it wins on validation.",
+  "applies_when": "Text for a pretrained encoder where layout may carry the target (essays, spans that follow paragraphs): the DeBERTa tokenizer drops newlines, and splitting on whitespace drops them before the tokenizer runs. A move from TF-IDF models to transformers with the old cleaning still in place. Frozen word vectors and a test set with unseen tokens. A public pipeline that filters rows or frames by a detector's output. Labels that were produced from the raw string, while the public kernels normalize it: in Tweet Sentiment Extraction the kernels that ranks 2, 15 and 48 started from fed ' '.join(text.split()) to the model, which removes the repeated spaces. Rank 13 kept the extra whitespace and split punctuation tokens such as '...' and '!!' into single characters, so that a span can end inside them; these were among ten changes that took one RoBERTa-base from private 0.713 to 0.726, and their share is not separated. Rank 15 switched from normalized to raw text on the last day and gained 0.007 on CV and LB (tweet-sentiment-extraction/i3). A calibration pipeline from the host: in the Ariel Data Challenge 2024 rank 1 switched off the organizers' hot pixel processing, on the assumption that it discards information, and moved from public 0.6948 to 0.7104 and private 0.7086 to 0.7206 while the training score barely changed; rank 3 also kept the hot pixels, but gold ranks 2 and 5 still inpainted or interpolated flagged pixels (ariel-data-challenge-2024/i2). Popular image preprocessing: in APTOS 2019 rank 7 tested Ben's color preprocessing, CLAHE, dropping the red channel and spherical unwarping and found that none beat the images as they are, rank 2 found no boost from Ben's preprocessing, and ranks 1 and 5 used a plain resize or a crop of the black background, while rank 4 took gold with two models on Ben's-preprocessed data (aptos2019-blindness-detection/i4). One signal: a backbone family scores below a weaker one for no visible reason (feedback-prize-2021/i6). The gain is uneven across the records. In Feedback Prize 2021 it was about 0.035 on one model for rank 4, yet rank 1 lists paragraph information in the input among the things that did not help, and silver ranks 33 and 55 kept the line breaks too. In Feedback Prize ELL the reports differ: rank 8 moved one model from 0.44 to 0.43 without saying whether that is CV or leaderboard, rank 4 reports CV +0.001, and rank 49 saw CV improve by 0.005 with a worse leaderboard score, though it worked in the ensemble (feedback-prize-english-language-learning/i6). In Quora a rank 13 member says the rank 3 lookup gave his team nothing, and rank 1 lists spelling correction among the things that did not work (quora-insincere-questions-classification/i1).",
   "how_to_apply": [
     "Decode the tokenized input of a few samples and compare it with the raw text. Do the same for every filter in the data loader.",
     "Map dropped layout characters to a new special token and resize the embeddings ('[PARAGRAPH]' at ELL rank 8, '[BR]' at Feedback 2021 rank 9), and build token labels from character offsets instead of whitespace-split words. Feedback 2021 rank 4: one-fold bigbird 0.595 public / 0.609 private with word_ids labels against 0.630 / 0.644 with offset_mapping labels, and DeBERTa-v2 and v3 from about 0.68 CV to 0.7019 and 0.7038 after the tokenizer patch.",
@@ -22,7 +22,10 @@
     "jigsaw-toxic-severity-rating/i5",
     "quora-insincere-questions-classification/i1",
     "asl-fingerspelling/i1",
-    "kaggle-llm-science-exam/i2"
+    "kaggle-llm-science-exam/i2",
+    "tweet-sentiment-extraction/i3",
+    "aptos2019-blindness-detection/i4",
+    "ariel-data-challenge-2024/i2"
   ],
   "evidence": [],
   "tags": [
@@ -35,6 +38,9 @@
     "oov",
     "embedding coverage",
     "preprocessing audit",
+    "whitespace",
+    "raw text",
+    "color preprocessing",
     "前処理"
   ]
 }

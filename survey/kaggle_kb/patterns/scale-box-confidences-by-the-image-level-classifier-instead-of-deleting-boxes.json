@@ -1,0 +1,22 @@
+{
+  "id": "scale-box-confidences-by-the-image-level-classifier-instead-of-deleting-boxes",
+  "title": "Under a detection AP that ranks boxes across images, scale box confidences by an image-level classifier instead of deleting boxes",
+  "statement": "When one average-precision metric ranks the boxes of all test images together and also scores a 'no finding' prediction per image, several top teams scale the box confidences by an image-level classifier's probability (that a finding is present, or that the box's own class is), some of them raised to a small power, and do not describe deleting the boxes of images judged normal; several also give the 'no finding' prediction a soft score. The public alternative in VinBigData thresholds a 2-class classifier and deletes all boxes of the images it calls normal; the silver write-ups cited here (VinBigData rank 33, SIIM COVID-19 ranks 30 and 47) use a classifier for removal or for the 'no finding' score and describe no working change to the box confidences.",
+  "applies_when": "The metric is an average precision computed over the whole submission, so that the order of boxes across images counts, and an image-level classifier for 'no finding' exists or can be trained. VinBigData: on the same detections rank 3 scored 0.315 public / 0.292 private with removal by the public 2-class notebook, 0.319 / 0.295 with multiplication by the 2-class score, 0.332 / 0.305 with the class-14 score of its multi-label classifier, and 0.348 / 0.305 with each class's own score, applied only where that class score is below a threshold set per class from the validation AUC. Rank 6 multiplied each confidence by Prob(unhealthy)^0.2 and added a 'No finding' row with Prob(healthy) to every image, going from CV 0.36 and 0.191 / 0.219 for the detector alone to CV 0.47 and 0.266 / 0.297; no source separates its two steps. Rank 7 multiplied by the class probability and the finding probability, each to the power 0.1 (vinbigdata-chest-xray-abnormalities-detection/i3). SIIM COVID-19: rank 3 multiplied every box confidence by (1 - none prediction)^0.4, which it says improved the score most among the per-image variants it tried, and rank 5 merged its binary classifier with the detection confidences through a power ensemble for +0.004 on the leaderboard; silver rank 47 reused the study-level negative confidence as the none score (+0.003) but could not make a calibration of the box confidences work, and silver rank 30 describes no change to the box confidences (siim-covid19-detection/i3). Not every gold team in VinBigData used the step: rank 2's ensemble still included the public 2-class filter, rank 4 reports no classifier and scored 'No finding' with one minus its highest box confidence, and rank 1 reports that filtering boxes with a multi-label classifier reduced its score.",
+  "how_to_apply": [
+    "Train an image-level classifier with a 'no finding' output: SIIM COVID-19 rank 3 added 'none' as a fifth class to its study-level classifiers, and VinBigData rank 3 used a multi-label classifier.",
+    "Multiply each box confidence by a power of the probability that a finding is present. Exponents in the records: 0.4 (SIIM COVID-19 rank 3), 0.2 (VinBigData rank 6), 0.1 each on the class and the finding probability (VinBigData rank 7).",
+    "Try the classifier's score for the box's own class in place of the image-level score; for VinBigData rank 3 this raised public from 0.332 to 0.348 and left private at 0.305.",
+    "Write the 'no finding' row on every image with a soft score: the classifier's probability, or a blend such as 0.7 x classifier none + 0.3 x (1 - max box confidence) at SIIM COVID-19 rank 3.",
+    "Compare with hard removal on the same detections, as VinBigData rank 3 did."
+  ],
+  "anti_pattern": "Thresholding the image-level classifier and deleting every box of the images it calls normal, with a single 'No finding' row of confidence 1, as the public 2-class filter notebook did; or using the classifier only for the 'none' score and leaving the detector's confidences as they are.",
+  "domains": ["medical_imaging", "image"],
+  "categories": ["postprocessing", "metric_optimization", "ensembling_stacking"],
+  "supporting_insights": [
+    "vinbigdata-chest-xray-abnormalities-detection/i3",
+    "siim-covid19-detection/i3"
+  ],
+  "evidence": [],
+  "tags": ["box confidence rescaling", "2-class filter", "no finding", "none class", "classifier times detector", "power ensemble", "map", "average precision", "soft filtering", "chest x-ray", "後処理", "物体検出"]
+}
