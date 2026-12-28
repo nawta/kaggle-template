@@ -139,6 +139,7 @@ python3 tools/kaggle_kb.py build-db
 | `patterns`、`pattern_steps`、`pattern_categories`、`pattern_domains`、`pattern_insights`、`pattern_evidence`、`pattern_tags` | 定石と、その手順、カテゴリ、ドメイン、根拠の insight、外部の出典、タグ |
 | `taxonomy` | 列挙値と、その説明 |
 | `queue` | 調査キュー。`status` は `recorded`（レコードがある）、`queued`、`blocked` のどれか。`write_ups` は writeup がある順位の数（重複と、`all solutions`、`?` は数えない） |
+| `skipped_files` | データベースに入らなかったものがあるファイルと、その最初の問題。1行も無ければ、全部入っている |
 | `heuristics`、`heuristic_competitions`、`heuristic_categories`、`heuristic_domains` | 経験則と、その根拠のコンペ、カテゴリ、当てはまるドメイン（ビュー） |
 
 ## ディレクトリ構成

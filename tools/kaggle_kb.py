@@ -553,8 +553,7 @@ def load(root: Path, vocab: dict) -> Kb:
             kb.patterns[pattern["id"]] = pattern
             kb.files.append(path)
 
-    if not queue_index(root).is_file():
-        kb.warnings.append((queue_index(root), "missing, so there is no survey queue. Restore it from git"))
+    kb.warnings.extend(missing_queue(root).items())
     kb.queue = list(read_jsonl(kb, queue_index(root), QUEUE_ROW))
     kb.blocked = {row["slug"]: row for row in read_jsonl(kb, root / "queue" / "blocked.jsonl", BLOCKED_ROW)}
     return kb
@@ -588,6 +587,19 @@ def check_pattern(pattern: dict, stem: str, kb: Kb, errors: list) -> None:
 
 def queue_index(root: Path) -> Path:
     return root / "queue" / "index.jsonl"
+
+
+def missing_queue(root: Path) -> dict[Path, str]:
+    """What is wrong when the queue file is absent, by its path. No command may show that as an empty queue."""
+    path = queue_index(root)
+    return {} if path.is_file() else {path: "missing, so there is no survey queue. Restore it from git"}
+
+
+def warn_of_missing_queue(root: Path) -> bool:
+    problems = missing_queue(root)
+    for path, problem in problems.items():
+        print(f"{path} is {problem}", file=sys.stderr)
+    return bool(problems)
 
 
 def supporting_competitions(pattern: dict) -> set[str]:
@@ -1121,8 +1133,7 @@ def recorded_slugs(root: Path) -> set[str]:
 
 
 def cmd_queue(kb: Kb, args: argparse.Namespace) -> int:
-    if not queue_index(kb.root).is_file():
-        print(f"{queue_index(kb.root)} is missing, so there is no survey queue. Restore it from git", file=sys.stderr)
+    if warn_of_missing_queue(kb.root):
         return 1
     for path in kb.invalid_files("competitions"):
         print(f"not offered, because its record exists but is invalid: {path}", file=sys.stderr)
@@ -1203,11 +1214,22 @@ def index_markdown(kb: Kb) -> str:
     return "\n".join(lines) + "\n"
 
 
-def report_skipped_files(kb: Kb) -> int:
+def skipped_files(kb: Kb) -> dict[Path, str]:
+    """Each file that load() rejected, with the first problem it found there.
+
+    Part of such a file can still be in use: the valid checks of a verification file, and the valid rows of a queue file.
+    """
+    problems: dict[Path, str] = {}
+    for path, problem in kb.errors:
+        problems.setdefault(path, problem)
+    return problems
+
+
+def report_skipped_files(problems: dict[Path, str]) -> int:
     """Name each file that a generated file leaves out. Returns the exit code of the command that generated it."""
-    for skipped in kb.invalid_files():
-        print(f"skipped an invalid file: {skipped}")
-    return 1 if kb.errors else 0
+    for path, problem in sorted(problems.items()):
+        print(f"skipped all or part of {path}: {problem}")
+    return 1 if problems else 0
 
 
 def cmd_index(kb: Kb, args: argparse.Namespace) -> int:
@@ -1223,7 +1245,7 @@ def cmd_index(kb: Kb, args: argparse.Namespace) -> int:
             print("\n".join(str(file) for file in [path, *kb.files]))
             return 0
         print(f"wrote {path}")
-    return report_skipped_files(kb)
+    return report_skipped_files(skipped_files(kb))
 
 
 def cmd_stats(kb: Kb, args: argparse.Namespace) -> int:
@@ -1355,6 +1377,15 @@ def queue_rows(kb: Kb) -> Iterable[dict]:
         }
 
 
+def left_out_of_the_database(kb: Kb) -> dict[Path, str]:
+    return {**skipped_files(kb), **missing_queue(kb.root)}
+
+
+def skipped_rows(kb: Kb) -> Iterable[dict]:
+    for path, problem in left_out_of_the_database(kb).items():
+        yield {"file": path.relative_to(kb.root).as_posix(), "problem": problem}
+
+
 # Someone who opens the database in another program sees the schema and no README, so the schema says how far a verdict
 # reaches. SQLite keeps these comments in sqlite_master.
 VERDICT_REACH = f"judges {', '.join(VERDICT_COVERS)} of the insight"
@@ -1432,6 +1463,7 @@ TABLES: dict[str, tuple[str, Callable[[Kb], Iterable[dict]]]] = {
         "status TEXT, blocked_reason TEXT",
         queue_rows,
     ),
+    "skipped_files": ("file TEXT PRIMARY KEY, problem TEXT", skipped_rows),
 }
 
 # A heuristic is a when-then rule that a competitor can act on. Patterns and insights both state one.
@@ -1546,7 +1578,7 @@ def cmd_build_db(kb: Kb, args: argparse.Namespace) -> int:
         for name in ("competitions", "solutions", "insights", "patterns", "heuristics")
     ]
     print(f"wrote {target}: {', '.join(counts)}")
-    return report_skipped_files(kb)
+    return report_skipped_files(left_out_of_the_database(kb))
 
 
 READING = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
@@ -1557,6 +1589,7 @@ def tab_separated(row: Iterable[object]) -> str:
 
 
 def cmd_sql(kb: Kb, args: argparse.Namespace) -> int:
+    warn_of_missing_queue(kb.root)
     database = build_database(kb)
     database.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in READING else sqlite3.SQLITE_DENY)
     try:
@@ -1732,7 +1765,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"warning: no valid competition record under {args.root}/competitions", file=sys.stderr)
     if kb.errors and args.command not in ("validate", "seal"):
         files = len(kb.invalid_files())
-        print(f"warning: skipped {files} invalid files. Run: python3 tools/kaggle_kb.py validate", file=sys.stderr)
+        print(
+            f"warning: skipped all or part of {files} invalid files. Run: python3 tools/kaggle_kb.py validate",
+            file=sys.stderr,
+        )
     return args.run(kb, args)
 
 

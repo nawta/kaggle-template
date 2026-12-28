@@ -930,6 +930,7 @@ def _python39():
 @pytest.mark.skipif(_python39() is None, reason="no Python 3.9 on this machine")
 def test_the_tool_runs_on_the_oldest_python_the_readme_names(root, two_competitions, write_checks):
     assert "Python 3.9" in (REAL_ROOT / "README.md").read_text(encoding="utf-8")
+    (root / "queue" / "index.jsonl").write_text("")
     old = (_python39(),)
     for args in (
         ("seal", str(write_checks())),
@@ -937,7 +938,7 @@ def test_the_tool_runs_on_the_oldest_python_the_readme_names(root, two_competiti
         ("validate",),
         ("build-db",),
         ("search", "pseudo labels", "--json"),
-        ("sql", "select id from heuristics", "--json"),
+        ("sql", "select id from heuristics order by id", "--json"),
     ):
         done = run_tool(root, *args, python=old)
         assert done.returncode == 0, done.stderr
@@ -2059,12 +2060,73 @@ def test_build_db_again_replaces_its_own_file_with_the_current_records(root, ful
     assert [entry.name for entry in path.parent.iterdir()] == ["kb.db"]
 
 
+SKIPPED = "select file, problem from skipped_files order by file"
+NO_QUEUE = "missing, so there is no survey queue. Restore it from git"
+
+
 def test_build_db_keeps_the_valid_records_and_exits_non_zero_when_it_skipped_one(root, full_kb):
+    assert values(full_kb, SKIPPED) == []
     edit_record(root, _set(["year"], "2024"))
     code, out = full_kb("build-db")
     assert code == 1
-    assert "skipped an invalid file" in out and "bird-audio-2024.json" in out
-    assert read_file(root / "kaggle_kb.sqlite", "select slug from competitions") == [("credit-tabular-2018",)]
+    assert "competitions/bird-audio-2024.json" in out
+    path = root / "kaggle_kb.sqlite"
+    assert read_file(path, "select slug from competitions") == [("credit-tabular-2018",)]
+    # The checks of this competition go with its record.
+    assert [file for file, _ in read_file(path, SKIPPED)] == [
+        "competitions/bird-audio-2024.json",
+        "patterns/adapt-to-test-domain-with-pseudo-labels.json",
+        "verification/bird-audio-2024.json",
+    ]
+
+
+def test_skipped_files_names_a_file_whose_valid_part_is_in_the_database(root, capsys, full_kb):
+    path = root / "verification" / "bird-audio-2024.json"
+    verification = json.loads(path.read_text())
+    verification["checks"] += [check(insight_id="bird-audio-2024/i7"), check(insight_id="bird-audio-2024/i8")]
+    write_json(path, verification)
+    with (root / "queue" / "index.jsonl").open("a") as file:
+        file.write("not json\n")
+    first_problem = {}
+    for line in full_kb("validate")[1].splitlines():
+        name, _, problem = line.partition(": ")
+        if name.startswith(str(root)):
+            first_problem.setdefault(Path(name).relative_to(root).as_posix(), problem)
+    assert sorted(first_problem) == ["queue/index.jsonl", "verification/bird-audio-2024.json"]
+
+    assert values(full_kb, SKIPPED) == sorted(first_problem.items())
+    assert values(full_kb, "select verdict from insights where id = 'bird-audio-2024/i1'") == [("supported",)]
+    assert values(full_kb, "select count(*) from queue") == [(3,)]
+    code, out = full_kb("build-db")
+    assert code == 1
+    for name, problem in first_problem.items():
+        assert any("part of" in line and name in line and problem in line for line in out.splitlines())
+
+
+def test_a_missing_queue_file_is_not_shown_as_an_empty_queue_by_the_database(root, capsys, full_kb):
+    index = root / "queue" / "index.jsonl"
+    index.unlink()
+    capsys.readouterr()
+
+    def run(*args):
+        code = kaggle_kb.main(["--root", str(root), *args])
+        return code, *capsys.readouterr()
+
+    code, out, err = run("sql", "select count(*) as rows from queue")
+    assert (code, out) == (0, "rows\n0\n")
+    assert err == run("queue")[2] and "index.jsonl" in err
+    assert values(full_kb, SKIPPED) == [("queue/index.jsonl", NO_QUEUE)]
+
+    code, out, _ = run("build-db")
+    assert code == 1
+    assert any("queue/index.jsonl" in line and NO_QUEUE in line for line in out.splitlines())
+    assert read_file(root / "kaggle_kb.sqlite", SKIPPED) == [("queue/index.jsonl", NO_QUEUE)]
+    assert read_file(root / "kaggle_kb.sqlite", "select count(*) from competitions") == [(2,)]
+
+    index.write_text("")
+    assert run("sql", "select count(*) as rows from queue") == (0, "rows\n0\n", "")
+    assert values(full_kb, SKIPPED) == []
+    assert run("build-db")[0] == 0
 
 
 def _text_file(path):
