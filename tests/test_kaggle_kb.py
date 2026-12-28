@@ -1608,6 +1608,17 @@ def test_the_database_counts_what_stats_counts(full_kb):
     assert (stats["competitions"], stats["solutions"], stats["insights"], stats["patterns"]) == (2, 2, 3, 1)
 
 
+def test_stats_counts_a_repeated_domain_once(root, full_kb):
+    edit_record(root, _set(["domains"], ["audio", "tabular", "audio"]))
+    assert assert_the_database_agrees_with_stats(full_kb)["by_domain"] == {"audio": 1, "tabular": 2, "finance": 1}
+
+
+def test_stats_does_not_count_a_competition_as_blocked_once_it_has_a_record(root, full_kb):
+    assert assert_the_database_agrees_with_stats(full_kb)["queue"] == {"indexed": 3, "surveyed": 1, "blocked": 1}
+    write_json(root / "competitions" / "comp-b.json", competition("comp-b"))
+    assert assert_the_database_agrees_with_stats(full_kb)["queue"] == {"indexed": 3, "surveyed": 2, "blocked": 0}
+
+
 def test_the_repo_knowledge_base_answers_statements_and_agrees_with_stats(capsys):
     def run(*args):
         return kaggle_kb.main(list(args)), capsys.readouterr().out

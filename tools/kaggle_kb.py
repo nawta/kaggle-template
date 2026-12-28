@@ -1258,7 +1258,7 @@ def cmd_stats(kb: Kb, args: argparse.Namespace) -> int:
         "solutions": sum(len(rec["solutions"]) for rec in records),
         "insights": len(insights),
         "patterns": len(kb.patterns),
-        "by_domain": dict(Counter(domain for rec in records for domain in rec["domains"]).most_common()),
+        "by_domain": dict(Counter(domain for rec in records for domain in dict.fromkeys(rec["domains"])).most_common()),
         "by_year": dict(sorted(Counter(rec["year"] for rec in records).items())),
         "by_category": dict(Counter(insight["category"] for insight in insights).most_common()),
         "by_gap_type": dict(Counter(insight["gap_type"] for insight in insights).most_common()),
@@ -1271,7 +1271,7 @@ def cmd_stats(kb: Kb, args: argparse.Namespace) -> int:
         "queue": {
             "indexed": len(indexed),
             "surveyed": len(indexed & set(kb.competitions)),
-            "blocked": len(indexed & set(kb.blocked)),
+            "blocked": len(indexed & set(kb.blocked) - recorded_slugs(kb.root)),
         },
     }
     if args.json:
