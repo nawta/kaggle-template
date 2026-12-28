@@ -83,22 +83,25 @@ insight は「差」1件です。次のフィールドを対で読みます。
 `search` は、検索語に合うものを順位付きで数件返します。数を数えるとき、条件をいくつもつなぐとき、全件を並べるときは、SQL で引きます。
 
 ```bash
-# 1. あるカテゴリの経験則。定石、insight の順に並ぶ。
-python3 tools/kaggle_kb.py sql "select level, id, competitions, verdict, rule, field_did from heuristics where primary_category = 'validation_strategy' order by level desc, competitions desc"
+# 1. あるカテゴリの経験則。定石、insight の順に並ぶ。定石は、2つ目以降のカテゴリでも見つかる。
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.competitions, h.verdict, h.rule, h.contrast_basis, h.field_did from heuristics h join heuristic_categories c on c.level = h.level and c.id = h.id where c.category = 'validation_strategy' order by h.level desc, h.competitions desc, h.id" --limit 100
 
 # 2. ある特性を持つコンペで見つかった経験則。seen_in は、根拠のコンペのうち、その特性を持つものの数。
-python3 tools/kaggle_kb.py sql "select h.level, h.id, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc"
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.primary_category, h.verdict, h.evidence_level, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc, h.id"
 
-# 3. 判定で絞った insight。
+# 3. あるドメインに当てはまる経験則。全ドメイン向けの定石も出る。
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.primary_category, h.verdict, h.evidence_level, h.rule from heuristics h join heuristic_domains d on d.level = h.level and d.id = h.id where d.domain = 'audio' order by h.level desc, h.id" --limit 100
+
+# 4. 判定で絞った insight。
 python3 tools/kaggle_kb.py sql "select id, impact, winners_did from insights where verdict = 'supported' and category = 'pseudo_labeling' and impact is not null"
 
-# 4. 3位以内の解法が使ったものを、コンペの数が多い順に並べる。
+# 5. 3位以内の解法が使ったものを、コンペの数が多い順に並べる。
 python3 tools/kaggle_kb.py sql "select lower(p.text) as stack, count(distinct s.slug) as competitions from solution_points p join solutions s on s.id = p.solution_id where p.kind = 'stack' and s.rank <= 3 group by lower(p.text) order by competitions desc" --limit 20
 
-# 5. 表とビューの定義。
+# 6. 表とビューの定義。
 python3 tools/kaggle_kb.py sql "select name, sql from sqlite_master where sql is not null"
 
-# 6. 同じ内容を SQLite のファイルに書き出す。
+# 7. 同じ内容を SQLite のファイルに書き出す。
 python3 tools/kaggle_kb.py build-db
 ```
 
@@ -120,7 +123,8 @@ python3 tools/kaggle_kb.py build-db
 - `verdict` は、もとの insight の `winners_did`、`impact`、`ranks` への判定です。`rule` は照合していません。`field_did` を照合したときは、`insights` の `verdict_note` に書いてあります。
 - 定石を判定する検証エージェントはいないので、定石の `verdict` はいつも `not checked` です。`contrast_basis`、`evidence_level`、`confidence` は、定石では空（NULL）です。`evidence_level <> 'memory'` のように書くと、定石は1件も残りません。
 - `field_did` は「それ以外の参加者がやったこと」で、避けるべきこととは限りません。insight では、`contrast_basis` が `inferred` なら調査者の推測です。
-- `primary_category` は、定石では先頭のカテゴリです。2つ目以降は `pattern_categories` にあります。
+- `primary_category` は、定石では先頭のカテゴリです。カテゴリで絞るときは `heuristic_categories` をつなぎます。定石のカテゴリがすべて入っていて、`search --category` と同じものが見つかります。
+- ドメインで絞るときは `heuristic_domains` をつなぎます。`domains` が空の定石は全ドメイン向けという意味で、`pattern_domains` には行がありません。`heuristic_domains` には、そういう定石も全ドメイン分の行があります。insight のドメインは、そのコンペのドメインです。
 
 ### 表
 
@@ -135,7 +139,7 @@ python3 tools/kaggle_kb.py build-db
 | `patterns`、`pattern_steps`、`pattern_categories`、`pattern_domains`、`pattern_insights`、`pattern_evidence`、`pattern_tags` | 定石と、その手順、カテゴリ、ドメイン、根拠の insight、外部の出典、タグ |
 | `taxonomy` | 列挙値と、その説明 |
 | `queue` | 調査キュー。`status` は `recorded`（レコードがある）、`queued`、`blocked` のどれか。`write_ups` は writeup がある順位の数 |
-| `heuristics`、`heuristic_competitions` | 経験則と、その根拠のコンペ（ビュー） |
+| `heuristics`、`heuristic_competitions`、`heuristic_categories`、`heuristic_domains` | 経験則と、その根拠のコンペ、カテゴリ、当てはまるドメイン（ビュー） |
 
 ## ディレクトリ構成
 

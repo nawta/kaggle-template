@@ -1795,6 +1795,42 @@ def test_heuristics_has_no_column_that_promises_more_than_it_holds(root, capsys,
     assert f"no such column: {column}" in capsys.readouterr().err
 
 
+def assert_the_heuristic_views_find_what_search_finds(kb):
+    taxonomy = json.loads((REAL_ROOT / "taxonomy.json").read_text(encoding="utf-8"))
+    for facet, vocabulary in (("category", "categories"), ("domain", "domains")):
+        rows = values(kb, f"select level, {facet}, id from heuristic_{vocabulary}")
+        for level in ("pattern", "insight"):
+            for value in taxonomy[vocabulary]:
+                flags = ("--scope", f"{level}s", f"--{facet}", value, "--limit", "100000", "--json")
+                found = sorted(hit["id"] for hit in json.loads(kb("search", *flags)[1]))
+                assert sorted(row[2] for row in rows if row[:2] == (level, value)) == found, (level, value)
+
+
+def test_a_category_or_a_domain_finds_the_same_rules_in_sql_as_in_search(root, full_kb):
+    everywhere = {
+        **pattern(),
+        "id": "trust-local-validation",
+        "domains": [],
+        "categories": ["validation_strategy", "ensembling_stacking", "ensembling_stacking"],
+    }
+    write_json(root / "patterns" / "trust-local-validation.json", everywhere)
+    edit_record(root, _set(["domains"], ["audio", "tabular", "audio"]))
+    assert full_kb("validate")[0] == 0
+    assert_the_heuristic_views_find_what_search_finds(full_kb)
+    second_category = "select id from heuristic_categories where level = 'pattern' and category = 'ensembling_stacking'"
+    assert sorted(values(full_kb, second_category)) == [(pattern()["id"],), ("trust-local-validation",)]
+    another_domain = "select id from heuristic_domains where level = 'pattern' and domain = 'graph'"
+    assert values(full_kb, another_domain) == [("trust-local-validation",)]
+
+
+def test_the_repo_rules_are_the_same_in_sql_and_in_search(capsys, monkeypatch):
+    loaded = kaggle_kb.load(REAL_ROOT, kaggle_kb.read_taxonomy(REAL_ROOT)[0])
+    monkeypatch.setattr(kaggle_kb, "load", lambda root, vocab: loaded)  # the many commands below load it once
+    assert_the_heuristic_views_find_what_search_finds(
+        lambda *args: (kaggle_kb.main(list(args)), capsys.readouterr().out)
+    )
+
+
 HEURISTICS_WITH_TRAIT = (
     "select h.level, h.id from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id "
     "join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = '{}' order by h.level, h.id"

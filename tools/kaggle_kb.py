@@ -1433,6 +1433,19 @@ VIEWS = {
         FROM pattern_insights JOIN insights ON insights.id = pattern_insights.insight_id
         UNION ALL
         SELECT 'insight', id, slug FROM insights""",
+    "heuristic_categories": """
+        SELECT DISTINCT 'pattern' AS level, pattern_id AS id, category FROM pattern_categories
+        UNION ALL
+        SELECT 'insight', id, category FROM insights""",
+    # A pattern that names no domain applies to every domain, as pattern_docs() tells search.
+    "heuristic_domains": """
+        SELECT 'pattern' AS level, pattern_id AS id, domain FROM pattern_domains
+        UNION ALL
+        SELECT 'pattern', patterns.id, taxonomy.key FROM patterns JOIN taxonomy ON taxonomy.vocabulary = 'domains'
+        WHERE patterns.id NOT IN (SELECT pattern_id FROM pattern_domains)
+        UNION ALL
+        SELECT 'insight', insights.id, facets.value FROM insights JOIN competition_facets AS facets
+        ON facets.slug = insights.slug AND facets.facet = 'domain'""",
     "heuristics": """
         SELECT 'pattern' AS level, id, primary_category, title, statement AS rule, applies_when,
             anti_pattern AS field_did, NULL AS contrast_basis, NULL AS impact, NULL AS slug,

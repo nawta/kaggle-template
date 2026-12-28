@@ -28,9 +28,10 @@ python3 tools/kaggle_kb.py search --category validation_strategy --trait high_sh
 # コンペをまたぐ定石（pattern）。条件、手順、やりがちな失敗が出る
 python3 tools/kaggle_kb.py search "public leaderboard trust" --scope patterns
 
-# 経験則（heuristic）。定石と insight を「どういうときに何をするか」の1行に揃えて、全件から SQL で引く
-python3 tools/kaggle_kb.py sql "select level, id, competitions, verdict, rule, field_did from heuristics where primary_category = 'validation_strategy' order by level desc, competitions desc"
-python3 tools/kaggle_kb.py sql "select h.level, h.id, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc"
+# 経験則（heuristic）。定石と insight を「どういうときに何をするか」の1行に揃えて、全件から SQL で引く。順に、カテゴリ、特性、ドメインで絞る例
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.competitions, h.verdict, h.rule, h.contrast_basis, h.field_did from heuristics h join heuristic_categories c on c.level = h.level and c.id = h.id where c.category = 'validation_strategy' order by h.level desc, h.competitions desc, h.id" --limit 100
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.primary_category, h.verdict, h.evidence_level, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc, h.id"
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.primary_category, h.verdict, h.evidence_level, h.rule from heuristics h join heuristic_domains d on d.level = h.level and d.id = h.id where d.domain = 'audio' order by h.level desc, h.id" --limit 100
 
 # 1件を全部読む（コンペ、解法、insight、pattern のどの id でもよい）
 python3 tools/kaggle_kb.py show birdclef-2024/i1
