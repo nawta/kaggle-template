@@ -728,6 +728,77 @@ def test_unknown_wrappers_are_scanned_for_sends(project):
     )
 
 
+def test_commands_after_an_unread_script_are_still_looked_at(project):
+    # 再発防止: `bash tools/run_bg.sh start x -- kaggle …` を「中身の分からないスクリプト = 問題なし」と
+    # 判定し、後ろの単語を見ていなかった。run_bg.sh は、このリポジトリで長いコマンドを流すときの正規の書き方
+    submit = "kaggle competitions submit demo -f s.csv -m x"
+    background = "tools/run_bg.sh start x --"
+    check(
+        [
+            f"bash {background} {submit}",
+            f"bash {background} python -m tools.submit a.csv -m x --execute",
+            f"bash {background} make submit-execute FILE=a.csv MSG=x",
+            f"bash {background} bash -c '{submit}'",
+            f"bash {background} rm -rf input",
+            f"sh -x ./{background} {submit}",
+            f"{background} {submit}",
+            "tools/run_bg.sh start test -- rm -rf input",  # ジョブ名が、読むだけのコマンドと同じ
+            f"python wrapper.py -- {submit}",
+            f"python3 -m wrapper -- {submit}",
+            f"uv run python wrapper.py {submit}",
+            f"bash wrapper.sh {submit}",
+            f"bash wrapper.sh '{submit}'",
+            f"node wrapper.js -- {submit}",
+            # -c は、スクリプト名より前にあるときだけシェルの指定
+            f"bash -ec '{submit}'",
+            f"bash -ce '{submit}'",
+            f"bash -c -e '{submit}'",
+            f"bash --norc -o pipefail -c '{submit}'",
+        ],
+        True,
+        project,
+    )
+    check(
+        [
+            "bash scripts/submit.sh output/exp001/submission.csv",
+            f"bash {background} python -m experiments.exp001_x.run exp=001",
+            f"bash {background} grep -rn '{submit}' docs",
+            "bash tools/run_bg.sh status",
+            "bash tools/run_bg.sh tail submit",
+            "bash train.sh -c configs/exp001.yaml -s 1",
+            "bash -n scripts/submit.sh",
+            f"python train.py --notes '{submit} の前'",  # スクリプトへの引数の文章
+            f"python -m experiments.exp001_x.run exp.notes='{submit} の前'",
+            "python -m pytest -q -k submit",
+        ],
+        False,
+        project,
+    )
+
+
+def test_kaggle_as_a_package_name_is_not_a_command(project):
+    # 再発防止: パッケージ名の並び（`uv add kaggle datasets …`）を kaggle CLI の未知の動詞とみなして止めていた
+    check(
+        [
+            "uv add kaggle datasets transformers",
+            "uv pip install kaggle datasets transformers",
+            "python -m pip install kaggle datasets transformers",
+            "conda install -c conda-forge kaggle datasets pandas",
+        ],
+        False,
+        project,
+    )
+    check(
+        [
+            "uv run kaggle datasets frobnicate",
+            "uv add kaggle && uv run kaggle datasets frobnicate",
+            "uv add kaggle datasets && kaggle datasets create -p x",
+        ],
+        True,
+        project,
+    )
+
+
 def test_analysis_cut_off_by_depth_falls_back_to_the_coarse_scan(project):
     def nested(command, times):
         for _ in range(times):

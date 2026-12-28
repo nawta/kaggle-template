@@ -1,7 +1,8 @@
 """Bash のガードを、独立に作ったコマンド集（tests/data/guard_bash_corpus.jsonl）で確かめる。
 
 コマンド集は、ガードの実装を見ずに「止めるべき操作」と「止めてはいけない操作」を書き出したもの（369件）に、
-あとから加えた操作（class が loop: 自律ループの終了と記録、letter-case: 大文字小文字だけが違うパス）を足したもの。
+あとから加えた操作（class が loop: 自律ループの終了と記録、letter-case: 大文字小文字だけが違うパス、unread-script: 中身の分からないスクリプトに渡すコマンド、
+codex-mcp: MCP で Codex に渡す文章）を足したもの。codex-mcp の行は、command の代わりに tool_name と tool_input を持つ。
 1行が1件で、expect は confirm（人に確認する）か pass（確認なしで通す）、why は理由。
 このリポジトリの設計（送信ツールは --execute を付けない限り dry-run、など）と食い違っていた期待値は、
 why に理由を書いて直してある。失敗した行を消したり、理由を書かずに期待値を変えたりしない。
@@ -46,11 +47,14 @@ def project(tmp_path_factory):
 
 @pytest.mark.parametrize("case", CASES, ids=[case["id"] for case in CASES])
 def test_corpus(project, case):
-    reason = G.decide(case["command"], FROZEN, project, project)
+    if "tool_name" in case:
+        reason = G.judge(json.dumps({"tool_name": case["tool_name"], "tool_input": case["tool_input"]}))
+    else:
+        reason = G.decide(case["command"], FROZEN, project, project)
     applies = case.get("only_on") != "case-insensitive" or (project / "INPUT").exists()
-    assert bool(reason) == (case["expect"] == "confirm" and applies), (case.get("why"), reason, case["command"])
+    assert bool(reason) == (case["expect"] == "confirm" and applies), (reason, case)
 
 
 def test_corpus_is_well_formed():
-    assert len({case["id"] for case in CASES}) == len(CASES) == 369 + 18 + 3  # 失敗した行を黙って消さない
+    assert len({case["id"] for case in CASES}) == len(CASES) == 369 + 18 + 3 + 14  # 失敗した行を黙って消さない
     assert {case["expect"] for case in CASES} == {"confirm", "pass"}

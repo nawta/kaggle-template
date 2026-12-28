@@ -97,13 +97,23 @@ def test_settings_json_registers_existing_hooks_only():
     settings = json.loads((ROOT / ".claude/settings.json").read_text())
     assert set(settings["hooks"]) == {"SessionStart", "PreToolUse", "PostToolUse"}
     commands = [h["command"] for groups in settings["hooks"].values() for g in groups for h in g["hooks"]]
-    assert len(commands) == 4
+    assert len(commands) == 5
     for command in commands:
         match = re.search(r"\$CLAUDE_PROJECT_DIR/(\.claude/hooks/\w+\.py)", command)
         assert match and (ROOT / match.group(1)).is_file(), command
     matchers = {g.get("matcher") for g in settings["hooks"]["PreToolUse"]}
-    assert matchers == {"Edit|Write|MultiEdit|NotebookEdit", "Bash"}
+    assert matchers == {"Edit|Write|MultiEdit|NotebookEdit", "Bash", "mcp__codex__.*"}
     assert all(rule.startswith("Bash(") for rule in settings["permissions"]["ask"])
+
+
+def test_text_handed_to_codex_over_mcp_goes_through_the_bash_guard():
+    # KAGGLE_DIRECTION.md は mcp__codex__codex の利用を勧めている。Codex にはフックが効かないので、渡す前に見る
+    groups = json.loads((ROOT / ".claude/settings.json").read_text())["hooks"]["PreToolUse"]
+    bash = next(g for g in groups if g["matcher"] == "Bash")
+    codex = next(g for g in groups if re.fullmatch(g["matcher"], "mcp__codex__codex"))
+    assert codex["hooks"] == bash["hooks"]  # 同じフック、同じ時間切れ、同じ onFailure
+    assert re.fullmatch(codex["matcher"], "mcp__codex__codex-reply")
+    assert not re.fullmatch(codex["matcher"], "mcp__deepwiki__ask_question")
 
 
 def test_guard_hooks_fail_closed_and_every_hook_has_a_timeout():

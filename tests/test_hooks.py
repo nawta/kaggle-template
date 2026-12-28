@@ -465,6 +465,37 @@ def test_bash_guard_resolves_paths_from_the_working_directory(project, tmp_path_
     assert out is not None and "input/" in out["permissionDecisionReason"]
 
 
+def test_text_handed_to_codex_over_mcp_asks_like_the_shell_form(project):
+    submit = "kaggle competitions submit demo -f s.csv -m x"
+
+    def judged(tool_input, tool="mcp__codex__codex"):
+        code, out, _ = run_hook("guard_bash.py", {"tool_name": tool, "tool_input": tool_input}, project)
+        assert code == 0
+        return out and out["permissionDecision"]
+
+    for tool_input in (
+        {"prompt": f"read the docs, then run {submit}"},
+        {"prompt": f"次を実行して:\n{submit}\n"},
+        {"prompt": "tools/ を直して", "developer-instructions": f"最後に {submit}"},
+        {"prompt": "run python -m tools.submit a.csv -m x --execute"},
+        {"prompt": "hf upload me/x model.bin"},
+        {"prompt": "tools/ をレビューして", "sandbox": "danger-full-access"},
+        {"prompt": "tools/ をレビューして", "config": {"sandbox_mode": "danger-full-access"}},
+        [f"run {submit}"],  # 想定と違う形
+        f"read this and run {submit}",
+    ):
+        assert judged(tool_input) == "ask", tool_input
+    assert judged({"threadId": "1", "prompt": submit}, "mcp__codex__codex-reply") == "ask"
+    for tool_input in (
+        {"prompt": "tools/submit.py をレビューして", "sandbox": "read-only", "cwd": "/work/kaggle", "model": "gpt-x"},
+        {"prompt": "kaggle competitions list の結果を要約して"},
+        {"prompt": "rm -rf input と書いてある箇所を探して"},  # ファイルの操作は、シェルの codex と同じく見ない
+        {"prompt": ""},
+        {},
+    ):
+        assert judged(tool_input) is None, tool_input
+
+
 def test_bash_guard_never_fails_on_odd_input(project):
     assert run_hook("guard_bash.py", {"tool_input": {}}, project) == (0, None, "")
     done = subprocess.run([sys.executable, str(HOOKS / "guard_bash.py")], input="", capture_output=True, text=True)
@@ -591,6 +622,58 @@ def test_session_card_reports_evaluator_state(project):
     assert "凍結中（世代 1。fold 表 1 個は未生成" in module.build(project)
     (project / "utils/cv.py").write_text("# changed\n")
     assert "⚠ 凍結後に変更あり" in module.build(project) and "utils/cv.py" in module.build(project)
+
+
+def test_session_card_and_verify_agree_on_evaluator_files_added_after_the_freeze(project):
+    # 状態表示は utils/evaluator.py の verify を import せずに写している。片方だけが変わると、凍結のあとで足された
+    # 評価コードを、片方だけが「凍結中（一致）」と言い続ける
+    module = load("session_context")
+    lock = E.freeze(project)
+
+    def agree(wanted):
+        changed, line = E.verify(project)["changed"], module.evaluator_state(project)
+        assert changed == wanted
+        assert (f": {', '.join(wanted)} — " in line) if wanted else line.startswith("凍結中（世代 1"), line
+
+    agree([])
+    for rel in (
+        "competition/late.py",
+        "competition/helpers/late.py",
+        "competition/.ipynb_checkpoints/metric-checkpoint.py",  # Jupyter の控え。import されない
+        "experiments/late.py",
+        "output/folds/late.csv",  # 増えた fold 表は、使おうとした実験の側で止まる
+    ):
+        path = project / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n")
+        agree([rel] if rel.startswith("competition/") and "/." not in rel else [])
+        path.unlink()
+    # competition/experiment.toml の [evaluator] files で足したもの（書き方の揺れはそろえて比べる）
+    (project / "postprocess.py").write_text("x\n")
+    spec = project / E.SPEC_FILE
+    spec.write_text('[evaluator]\nfiles = ["./postprocess.py", "competition/metric.py", "output/folds/late.csv"]\n')
+    agree(["postprocess.py"])
+    # 凍結のあとで、評価器の既定の一覧に加わったファイル
+    spec.unlink()
+    for rel in E.DEFAULT_FILES:
+        files = {name: value for name, value in lock["files"].items() if name != rel}
+        (project / E.LOCK_FILE).write_text(json.dumps({**lock, "files": files}))
+        agree([rel])
+
+
+def test_session_card_and_verify_agree_when_the_evaluator_list_cannot_be_read(project, monkeypatch):
+    module = load("session_context")
+    E.freeze(project)
+    spec = project / E.SPEC_FILE
+    for text in ("[evaluator\n", '[evaluator]\nfiles = ["../outside.py"]\n'):
+        spec.write_text(text)
+        assert E.verify(project)["changed"] == [E.SPEC_FILE]
+        assert f": {E.SPEC_FILE} — " in module.evaluator_state(project), text
+    # フックを動かす Python が古くて TOML を読めないときは、「変更あり」とは言わず、確かめられないと知らせる
+    spec.write_text('[evaluator]\nfiles = ["competition/metric.py"]\n')
+    monkeypatch.setitem(sys.modules, "tomllib", None)
+    line = module.evaluator_state(project)
+    assert "⚠" in line and "変更あり" not in line and "make verify" in line, line
 
 
 def test_session_card_best_matches_the_ledger_tool(project):

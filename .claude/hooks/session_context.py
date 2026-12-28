@@ -27,7 +27,20 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 LOCK_FILE = "competition/evaluator.lock.json"
-GENERATED_PREFIX = "output/"  # utils/evaluator.py と同じ。Git 管理外の生成物（fold 表）
+# ここから GENERATED_PREFIX までは utils/evaluator.py と同じ値（食い違いは tests/test_hooks.py が見つける）
+SPEC_FILE = "competition/experiment.toml"
+DEFAULT_FILES = (
+    "competition/metric.py",
+    "utils/cv.py",
+    "utils/folds.py",
+    "utils/artifacts.py",
+    "utils/runner.py",
+    "utils/evaluator.py",
+    "tools/hill_climb.py",
+    "tools/collect_results.py",
+)
+CODE_GLOB = "competition/**/*.py"
+GENERATED_PREFIX = "output/"  # Git 管理外の生成物（fold 表）
 STAMP_LEN = len("20270101-000000_")  # tools/run_bg.sh がジョブ名の前に付ける時刻
 UNFINISHED = "unfinished"  # tools/collect_results.py と同じ。結果が無い（実行中か途中で落ちた）実行
 SETTINGS_FILE = ".claude/settings.json"
@@ -74,6 +87,23 @@ def competition_info(root: Path) -> dict:
         return {}
 
 
+def evaluator_code(root: Path) -> list[str]:
+    """utils/evaluator.py の evaluator_files と同じ一覧（fold 表を除く）。一覧を読めなければ例外を出す。"""
+    files = list(DEFAULT_FILES)
+    code = (path.relative_to(root) for path in root.glob(CODE_GLOB))
+    files += sorted(path.as_posix() for path in code if not any(part.startswith(".") for part in path.parts))
+    spec = root / SPEC_FILE
+    if spec.exists():
+        import tomllib  # Python 3.11 以降。無ければ「確かめられない」と表示する
+
+        for item in tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {}).get("files") or []:
+            rel = Path(os.path.relpath(os.path.join(root, str(item)), root)).as_posix()
+            if rel.split("/")[0] == "..":
+                raise ValueError(f"プロジェクトの外: {item}")
+            files.append(rel)
+    return [rel for rel in dict.fromkeys(files) if not rel.startswith(GENERATED_PREFIX)]
+
+
 def evaluator_state(root: Path) -> str:
     """utils/evaluator.py の verify と同じ判定を、import せずに行う。"""
     lock_path = root / LOCK_FILE
@@ -91,8 +121,19 @@ def evaluator_state(root: Path) -> str:
         elif hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             changed.append(rel)
     generation = lock.get("generation", 1)
+    unread = ""
+    try:  # 凍結のあとで増えた評価器のファイル
+        changed += [rel for rel in evaluator_code(root) if rel not in lock.get("files", {})]
+    except ImportError:
+        unread = (
+            f"⚠ この Python では {SPEC_FILE} を読めず、増えたファイルを確かめられない（make verify で確かめること）"
+        )
+    except ValueError:  # 一覧が壊れているので、増えていないとは言えない（verify と同じ扱い）
+        changed.append(SPEC_FILE)
     if changed:
         return f"⚠ 凍結後に変更あり（世代 {generation}）: {', '.join(changed)} — CV を比較する前に人に報告すること"
+    if unread:
+        return f"{unread}。凍結の記録にあるファイルは一致（世代 {generation}）"
     if missing:
         return f"凍結中（世代 {generation}。fold 表 {len(missing)} 個は未生成で、最初の実行で作り直される）"
     return f"凍結中（世代 {generation}）"

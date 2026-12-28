@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse フック（Bash）: 取り消せない操作の前に、人の確認を挟む。
+"""PreToolUse フック（Bash と、Codex の MCP ツール）: 取り消せない操作の前に、人の確認を挟む。
 
 設計ドキュメント: docs/agentic_kaggle.md（「ガードレール」）
 関連: .claude/settings.json（登録）, .claude/hooks/protect_paths.py（ファイル編集側）,
@@ -37,7 +37,7 @@ dry-run（tools.submit を --execute なしで実行、など）と、読むだ�
 
 追えないもの（ここをすり抜けた変更は、`make verify` のハッシュ照合と提出台帳で検出する）:
   - ファイルに書かれたスクリプトの中身（`bash run.sh`、`python clean.py`）。同じコマンドの中で
-    ヒアドキュメントから書き出して実行するスクリプトだけは中身を見る
+    ヒアドキュメントから書き出して実行するスクリプトだけは中身を見る。渡した引数の中の送信のコマンドは探す
   - 値の分からない変数、関数の引数、ssh 先やコンテナの中のパス
   - claude に渡す指示の文章（起動した先でも、このフックが働く。フックを外す指定は確認する）
   - git の merge / pull / rebase / stash のように、履歴ごと作業ツリーを書き換える操作
@@ -233,6 +233,10 @@ MAKE_ARG_VARIABLES = ("ARGS", "FILE", "EXP", "RUNS", "NUM", "DIR", "NAME", "JOB"
 MAKE_VALUE_OPTIONS = "CfIoWl"  # 値を取る短いオプション（-C dir など）
 
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish"}
+SHELL_VALUE_OPTIONS = {"--rcfile", "--init-file"}  # シェルの、次の引数を値に取る長いオプション
+INSTALLERS = {"add", "install"}  # この後ろの kaggle は、パッケージの名前かもしれない（`uv add kaggle datasets`）
+OPAQUE = "opaque"  # _check_one の返す値: 中身の分からないスクリプト。後ろの単語に、送信のコマンドが無いかだけを見る
+CODEX_TOOLS = "mcp__codex__"  # Codex の MCP ツールの名前の先頭
 INTERPRETERS = re.compile(r"^(python[\d.]*|pypy[\d.]*|perl|ruby|node)$")
 STDIN_RUNNERS = {"at", "batch", "crontab"}  # 標準入力に書かれたコマンドを、あとで実行するもの
 SSH_VALUE_OPTION = re.compile(r"^-[BbcDEeFIiJLlmOoPpQRSWw]$")  # ssh の、次の引数を値に取るオプション
@@ -1942,30 +1946,31 @@ def _interpreter_parts(name: str, rest: list):
 
 
 def _check_interpreter(name: str, rest: list, cmd: Command, scope: Scope, depth: int, stdin_text: list):
+    """(知っているコードか, 理由) を返す。中身の分からないモジュールとスクリプトは OPAQUE。"""
     python = name.startswith(("python", "pypy"))
     codes, module, script, after = _interpreter_parts(name, rest)
     if module:
         if module in ("kaggle", "kaggle.cli"):
-            return _check_kaggle(after)
+            return True, _check_kaggle(after)
         if module.startswith("huggingface_hub."):
-            return _check_hf(after)
+            return True, _check_hf(after)
         for tool in TOOL_NAMES:
             if module == "tools." + tool:
-                return _check_tool(tool, after)
-        return None
+                return True, _check_tool(tool, after)
+        return OPAQUE, None
     if script:
         for tool in TOOL_NAMES:  # `cd tools && python submit.py --execute` のように、場所を移ってから起動した場合
             wanted = [os.path.join(root, "tools", tool + ".py") for root in scope.roots]
             if any(scope.fold(form) in map(scope.fold, wanted) for form in scope.forms(scope.expand(script))):
-                return _check_tool(tool, after)
+                return True, _check_tool(tool, after)
         body = _script_body(script, scope)
-        return _check_code(body, scope, depth, python) if body is not None else None
+        return (OPAQUE, None) if body is None else (True, _check_code(body, scope, depth, python))
     if not codes:
         codes = stdin_text  # 標準入力から読むコード（ヒアドキュメントなど）
     reasons = [_check_code(code, scope, depth, python) for code in codes]
     if name == "perl" and _in_place(name, rest):
         reasons.append(_check_files(name, rest, scope, depth))
-    return _first(reasons)
+    return True, _first(reasons)
 
 
 def _script_body(path: str, scope: Scope):
@@ -1976,25 +1981,40 @@ def _script_body(path: str, scope: Scope):
     return None
 
 
-def _shell_texts(name: str, rest: list, cmd: Command, scope: Scope, stdin_text: list):
-    """シェルなどが文字列として実行するコマンドの一覧 [(文字列, 位置引数の並び), ...]。"""
+def _shell_options(rest: list):
+    """シェルの引数を (短いオプションの文字, 残りの引数) に分ける。オプションは、スクリプト名の前にあるものだけ。"""
+    letters = ""
+    i = 0
+    while i < len(rest) and rest[i][:1] in ("-", "+") and len(rest[i]) > 1:
+        arg = rest[i]
+        i += 1
+        if arg == "--":
+            break
+        if arg.startswith("--"):
+            i += arg in SHELL_VALUE_OPTIONS
+            continue
+        letters += arg[1:] if arg[0] == "-" else ""
+        i += arg[-1] in "oO"  # `-euo pipefail`、`-O extglob`
+    return letters, rest[i:]
+
+
+def _shell_texts(name: str, rest: list, scope: Scope, stdin_text: list):
+    """シェルなどが文字列として実行するコマンドの一覧 [(文字列, 位置引数の並び), ...]。スクリプトの中身が分からなければ None。"""
     if name == "eval":
         return [(" ".join(rest), [])]
     if name == "watch":
         return [(" ".join(_paths(rest)), [])]
     if name in STDIN_RUNNERS:
         return [(text, []) for text in stdin_text]
-    for i, arg in enumerate(rest[:-1]):
-        if arg == "-c" or (arg.startswith("-") and not arg.startswith("--") and arg.endswith("c")):
-            return [(rest[i + 1], rest[i + 2 :])]
-    if name not in SHELLS:
-        return []
-    scripts = [arg for arg in rest if not arg.startswith("-")]
-    if any(arg.startswith("-") and not arg.startswith("--") and "s" in arg[1:] for arg in rest):
-        scripts = []  # `bash -s -- 引数`: スクリプトは標準入力から読み、残りは位置引数
-    if scripts:
-        body = _script_body(scripts[0], scope)
-        return [(body, scripts)] if body is not None else []
+    if name not in SHELLS:  # su・script・runuser。-c は、利用者名などの後ろにも書ける
+        at = rest.index("-c") if "-c" in rest[:-1] else None
+        return [] if at is None else [(rest[at + 1], rest[at + 2 :])]
+    letters, operands = _shell_options(rest)
+    if "c" in letters:
+        return [(operands[0], operands[1:])] if operands else []
+    if operands and operands[0] != "-" and "s" not in letters:  # `bash -s -- 引数` は、標準入力から読む
+        body = _script_body(operands[0], scope)
+        return None if body is None else [(body, operands)]
     return [(text, []) for text in stdin_text]  # スクリプトの指定が無ければ、標準入力を実行する
 
 
@@ -2039,7 +2059,7 @@ def _reads_stdin(rest: list) -> bool:
 
 
 def _check_one(argv: list, i: int, cmd: Command, scope: Scope, depth: int, env: dict, stdin_text: list, at_head, sends):
-    """argv[i] をコマンドの名前とみなして判定し、(知っているコマンドか, 理由) を返す。
+    """argv[i] をコマンドの名前とみなして判定し、(知っているコマンドか, 理由) を返す（スクリプトの起動では OPAQUE も返す）。
 
     at_head はその単語が確かにコマンドの位置にあるか。sends=True なら外へ送るコマンドだけを見て、ファイルの操作は見ない。
     """
@@ -2057,7 +2077,9 @@ def _check_one(argv: list, i: int, cmd: Command, scope: Scope, depth: int, env: 
         return True, MSG_OVERRIDE
     if name in KAGGLE_NAMES:
         if at_head or _kaggle_call(_near(argv, i + 1)) is not None:
-            return True, _check_kaggle(argv[i + 1 :])
+            reason = _check_kaggle(argv[i + 1 :])
+            package = reason == MSG_KAGGLE_UNKNOWN and INSTALLERS.intersection(argv[:i])
+            return True, None if package else reason
         return False, None  # `docker compose run kaggle …` のように、kaggle が別の意味で出てきた
     if name in HF_COMMANDS:
         return False, _hf_write(_near(argv, i + 1)) and _check_hf(argv[i + 1 :])
@@ -2071,9 +2093,12 @@ def _check_one(argv: list, i: int, cmd: Command, scope: Scope, depth: int, env: 
         passed.update(env)
         return True, _check_make(argv[i + 1 :], passed)
     if INTERPRETERS.match(name):
-        return True, _check_interpreter(name, argv[i + 1 :], cmd, scope, depth, stdin_text)
+        return _check_interpreter(name, argv[i + 1 :], cmd, scope, depth, stdin_text)
     if name in SHELLS or name in STDIN_RUNNERS or name in ("eval", "watch", "su", "script", "runuser"):
-        for text, positional in _shell_texts(name, argv[i + 1 :], cmd, scope, stdin_text):
+        texts = _shell_texts(name, argv[i + 1 :], scope, stdin_text)
+        if texts is None:
+            return False, None  # 中身の分からないスクリプト。`docker run …` のような知らないコマンドと同じに扱う
+        for text, positional in texts:
             inner = scope.child()
             for index, value in enumerate(positional):
                 inner.variables[str(index)] = value
@@ -2117,10 +2142,14 @@ def _check_words(argv: list, cmd: Command, scope: Scope, depth: int, stdin, env:
             argv = argv[: i + 1] + filled
             i += 1
             continue
+        if name == "run_bg.sh" and argv[i + 1 : i + 2] == ["start"] and "--" in argv[i + 2 :]:
+            argv = argv[argv.index("--", i + 2) + 1 :]  # tools/run_bg.sh start <名前> -- <コマンド…>
+            i, wrapped, settled = 0, False, False
+            continue
         value = i > 0 and argv[i - 1].startswith("-")  # 直前のオプションの値かもしれない（`-s test`）
         at_head = not (wrapped or value)
         known, reason = _check_one(argv, i, cmd, scope, depth, env, stdin_text or [], at_head, settled)
-        if reason or (known and at_head):
+        if reason or (known is True and at_head):
             return reason
         if known and (not (wrapped and value) or name in SHELLS or INTERPRETERS.match(name)):
             settled = True
@@ -2309,9 +2338,21 @@ def _expire(signum, frame) -> None:
     raise OutOfTime
 
 
+def _strings(value) -> list:
+    """JSON の値に含まれる文字列（入れ子の中も）。"""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, list):
+        return [text for item in value for text in _strings(item)]
+    return [value] if isinstance(value, str) else []
+
+
 def judge(raw: str):
     """フックに渡された JSON を読んで判定する。想定した形でなければ例外を出す。"""
     payload = json.loads(raw)
+    if str(payload.get("tool_name", "")).startswith(CODEX_TOOLS):  # シェルの `codex exec …` と同じ検査をする
+        texts = _strings(payload["tool_input"])
+        return _check_agent(texts) or scan("\n".join(texts), prose=True)
     command = payload["tool_input"].get("command", "")
     if not isinstance(command, str):
         raise TypeError("command")
@@ -2334,7 +2375,7 @@ def main() -> int:
     except (Exception, OutOfTime) as exc:
         # フックの不具合で無関係なコマンドは止めない。ただし、入力に送信のコマンドらしい並びがあれば確認する
         sys.stderr.write(f"guard_bash: could not decide ({type(exc).__name__})\n")
-        reason = scan(raw)
+        reason = scan(raw, prose=CODEX_TOOLS in raw)
     if reason is None:
         return 0
     output = {
