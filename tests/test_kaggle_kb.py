@@ -1970,7 +1970,8 @@ def test_sql_json_prints_every_row_unless_the_caller_sets_a_limit(root, capsys, 
         return [row["i"] for row in json.loads(out)], err
 
     assert run() == (list(range(1, 61)), "")
-    assert run("--limit", "60") == (list(range(1, 61)), "")
+    for enough in ("60", "10000000000"):
+        assert run("--limit", enough) == (list(range(1, 61)), "")
     rows, err = run("--limit", "2")
     assert rows == [1, 2]
     assert len(err.splitlines()) == 1 and "58 more rows" in err and "--limit 60" in err

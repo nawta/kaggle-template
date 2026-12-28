@@ -24,6 +24,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
+from itertools import islice
 from pathlib import Path
 
 DEFAULT_ROOT = Path(__file__).resolve().parent.parent / "survey" / "kaggle_kb"
@@ -1602,7 +1603,8 @@ TEXT_ROWS = 50
 def run_statement(
     database: sqlite3.Connection, statement: str, limit: int | None
 ) -> tuple[list[str], list[tuple], int]:
-    """Run one statement that only reads. Returns its column names, its first `limit` rows, and how many rows are left.
+    """Run one statement that only reads. Returns its column names, its first `limit` rows (all when None), and how
+    many rows are left.
 
     SQLite works in C, where Python does not see a Ctrl-C. The progress handler returns to Python every 10,000
     steps. A Ctrl-C raised there reaches this function as an "interrupted" error, like the end of the time limit.
@@ -1612,7 +1614,7 @@ def run_statement(
     database.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
     try:
         cursor = database.execute(statement)
-        rows = cursor.fetchall() if limit is None else cursor.fetchmany(limit)
+        rows = list(islice(cursor, limit))
         return [column[0] for column in cursor.description or ()], rows, sum(1 for _ in cursor)
     except sqlite3.OperationalError as exc:
         if str(exc) != "interrupted":
