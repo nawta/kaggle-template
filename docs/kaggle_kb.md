@@ -116,7 +116,7 @@
 
 | 仕組み | 防ぐもの |
 |---|---|
-| `kaggle_kb.py validate` | 型の誤り、未知の列挙値、キーの綴り間違い、id の重複と形の誤り、レコードの `sources` にない URL の引用、`ranks` に挙げたチームの取得済みの出典を引用していない `primary`、id と食い違う順位、参加チーム数を超える順位、`solutions` に無い順位を挙げた insight、取得した出典の数と合わない `sources_fetched`、引用していないページに基づく判定、別のコンペのスレッドに基づく判定、チームを含まない以前の形のハッシュ、1つの insight への二重の判定、照合したときに `unsupported` だった insight を引用した pattern（照合のあとで書き換えたものを含む）、判定を読めない insight を引用した pattern、1つのコンペだけに基づく pattern、一覧の slug の重複、壊れた `taxonomy.json` |
+| `kaggle_kb.py validate` | 型の誤り、UTF-8 に書けない文字列（`\ud800` のようなサロゲートの片方）、UTF-8 で読めないファイル、未知の列挙値、キーの綴り間違い、id の重複と形の誤り、レコードの `sources` にない URL の引用、`ranks` に挙げたチームの取得済みの出典を引用していない `primary`、id と食い違う順位、参加チーム数を超える順位、`solutions` に無い順位を挙げた insight、取得した出典の数と合わない `sources_fetched`、引用していないページに基づく判定、別のコンペのスレッドに基づく判定、チームを含まない以前の形のハッシュ、1つの insight への二重の判定、照合したときに `unsupported` だった insight を引用した pattern（照合のあとで書き換えたものを含む）、判定を読めない insight を引用した pattern、1つのコンペだけに基づく pattern、一覧の slug の重複、壊れた `taxonomy.json` |
 | `kaggle_kb.py seal` | 照合のあとで insight か `ranks` の指すチームが書き換えられても、前の判定が残ること |
 | [VERIFY_BRIEF.md](../survey/kaggle_kb/VERIFY_BRIEF.md) による検証 | 出典に書かれていない主張と数値。判定は `supported`、`partial`、`unsupported`、`unverifiable` |
 | `kaggle_kb.py index --check` | `INDEX.md` の更新漏れと、不正なファイルが黙って一覧から抜けること |
@@ -134,7 +134,7 @@
 - `primary` の検査が見るのは、`ranks` のうち1チーム以上のページを引用しているかどうかです。`ranks` に5チームあって1チームしか読んでいなくても通ります。第三者のブログを `solutions[].sources` に置いた場合も、ツールは書き手を見分けられません。
 - 古い住所の照合は、`note` の自由記述に頼っています。同じコンペの別のスレッドの住所が `note` に書いてあると、それも writeup の住所とみなします。
 - `lower_rank_writeup` の警告は、下位の解法がレコードにあるかどうかだけを見ます。insight がその解法を引用しているかは見ません。
-- レビューの提案のうち、取り入れていないもの: 書き込みの途中で落ちたときに元の内容を守る書き方（一時ファイルに書いて置き換える）、UTF-8 で読めない `queue/*.jsonl` があるときに全コマンドがトレースバックで止まること、空の `--slug`、控えのファイル（`.bak`）への `seal`。
+- レビューの提案のうち、取り入れていないもの: 書き込みの途中で落ちたときに元の内容を守る書き方（一時ファイルに書いて置き換える）、空の `--slug`、控えのファイル（`.bak`）への `seal`。
 - `validate` の「verified competitions」は、照合ファイルがあるコンペの数です。全 insight を照合したコンペの数ではありません。
 - 公開 writeup のないコンペ、古いコンペは `secondary` と `memory` の割合が高くなります。`stats` の `by_evidence_level` で確認できます。
 - レコードは英語です。出典が英語で、検索語も英語の技術用語になるためです。

@@ -625,18 +625,21 @@ def supporting_competitions(pattern: dict) -> set[str]:
 def read_jsonl(kb: Kb, path: Path, schema: Check) -> list[dict] | None:
     """Return the valid rows of a file, or None when there is no such file."""
     try:
-        content = path.read_text(encoding="utf-8")
+        lines = path.read_bytes().splitlines()
     except FileNotFoundError:
         return None
+    except OSError as exc:
+        kb.errors.append((path, f"not readable: {exc}"))
+        lines = []
     kb.loaded.add(path.resolve())
     rows = []
     first_line: dict[str, int] = {}
-    for line_number, line in enumerate(content.splitlines(), 1):
+    for line_number, line in enumerate(lines, 1):
         if not line.strip():
             continue
         try:
-            row = json.loads(line)
-        except json.JSONDecodeError as exc:
+            row = json.loads(line.decode("utf-8"))
+        except ValueError as exc:  # not UTF-8, or not JSON
             kb.errors.append((path, f"line {line_number}: not valid JSON: {exc}"))
             continue
         errors: list[str] = []

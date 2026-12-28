@@ -2337,6 +2337,42 @@ def test_a_taxonomy_that_utf8_cannot_store_is_reported(root, capsys, edit):
     assert captured.out == "" and "taxonomy.json: traits: " in captured.err
 
 
+@pytest.mark.parametrize(
+    "name, table", [("index.jsonl", "queue"), ("blocked.jsonl", "queue where blocked_reason > ''")]
+)
+def test_a_queue_line_that_is_not_utf8_is_an_error_of_its_file(root, full_kb, name, table):
+    path = root / "queue" / name
+    rows = values(full_kb, f"select count(*) from {table}")
+    path.write_bytes(b'{"slug": "caf\xe9"}\n' + path.read_bytes())
+    code, out = full_kb("validate")
+    assert code == 1
+    assert f"{path}: line 1: " in out and "utf-8" in out
+    assert [file for file, _ in values(full_kb, SKIPPED)] == [f"queue/{name}"]
+    assert values(full_kb, f"select count(*) from {table}") == rows
+    assert full_kb("search", "pseudo labels")[0] == 0
+    assert full_kb("build-db")[0] == 1
+
+
+def _in_another_encoding(path):
+    path.write_bytes(path.read_text().encode("utf-16"))
+
+
+def _a_folder_in_its_place(path):
+    path.unlink()
+    path.mkdir()
+
+
+@pytest.mark.parametrize("damage", [_in_another_encoding, _a_folder_in_its_place])
+def test_a_queue_file_that_cannot_be_read_at_all_is_an_error_of_that_file(root, full_kb, damage):
+    path = root / "queue" / "index.jsonl"
+    damage(path)
+    code, out = full_kb("validate")
+    assert code == 1
+    assert {line.split(": ")[0] for line in out.splitlines()[:-1]} == {str(path)}
+    assert [file for file, _ in values(full_kb, SKIPPED)] == ["queue/index.jsonl"]
+    assert full_kb("build-db")[0] == 1
+
+
 def test_seal_keeps_a_file_that_it_could_not_write_back(root, full_kb):
     path = root / "verification" / "bird-audio-2024.json"
     verification = json.loads(path.read_text())
