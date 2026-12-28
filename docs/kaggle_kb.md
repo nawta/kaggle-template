@@ -91,6 +91,8 @@
 
 **カテゴリとドメインで絞る答えを、`search` と揃えた。** 定石はカテゴリをいくつも持ち、`domains` が空なら全ドメイン向けです。`heuristics` の1つの列だけで絞ると、2つ目以降のカテゴリの定石と、全ドメイン向けの定石が抜けます。そこで `heuristic_categories` と `heuristic_domains` のビューを置き、`heuristics` の列は `primary_category` という名前にしました。`taxonomy.json` の全部の値について、ビューと `search` が同じ id を返すことをテストで確かめています。
 
+**1行だけを読む人に、危ない規則だと分かるようにした。** 2つ目以降のカテゴリで見つかった定石は、`primary_category` だけを見ると、`leak_exploitation` に入っていることが分かりません。そこで `categories` に、カテゴリの全部を並べます。文書に載せた、`heuristics` を読む文は、どれも `categories`、`verdict`、`evidence_level`、`contrast_basis` を出します。例を足したときに列を忘れると、テストが落ちます。定石の `anti_pattern`（避けること）と insight の `field_did`（それ以外の参加者がやったこと）は、意味が違うので列を分けました。
+
 **定石の `verdict` を、空にせず `not checked` にした。** 空（NULL）だと、`verdict <> 'unsupported'` と書いただけで、定石が1件も残りません。
 
 **文を 30 秒で止める。** SQLite は C で動くので、終わらない文の実行中は、Python に Ctrl-C が届きません。progress handler で1万手順ごとに Python へ戻り、Ctrl-C と制限時間を調べます。制限時間は定数 `STATEMENT_SECONDS` です。30 秒のあいだにもメモリーは埋まるので、出すために持つ行のメモリー量の見積もりが、合計で定数 `RESULT_SIZE`（約 20 MB）を超えたときも、そこで読むのをやめます。見積もりは、1行ごとと1セルごとの決まった量に、セルの文字数を足したものです。文字数だけを数えると、空のセルや短い数値の行が続く文を止められません。

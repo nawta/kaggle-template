@@ -1791,7 +1791,7 @@ def build_parser() -> argparse.ArgumentParser:
     build_db.set_defaults(run=cmd_build_db)
 
     sql = commands.add_parser("sql", help="run one reading SQL statement on a database built from the current files")
-    sql.add_argument("statement", help="such as: select id, rule from heuristics where level = 'pattern'")
+    sql.add_argument("statement", help="such as: select * from heuristics where id = 'birdclef-2024/i1'")
     sql.add_argument("--json", action="store_true")
     sql.add_argument(
         "--limit",

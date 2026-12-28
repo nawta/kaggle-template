@@ -1323,12 +1323,28 @@ def test_the_readme_tree_names_every_file_and_folder_of_the_knowledge_base():
     assert {entry for entry in entries if f" {entry} " not in tree} == set()
 
 
+# What to read of a heuristic, and the verdicts that leave it a hypothesis.
+BEFORE_USE = (
+    "`applies_when`",
+    "`anti_pattern`",
+    "`categories`",
+    "`verdict`",
+    "`stale`",
+    "`unverifiable`",
+    "`unsupported`",
+)
+
+
 @pytest.mark.parametrize(
     "path, section, needed",
     [
         (".claude/skills/kaggle-kb/SKILL.md", "## 仮説に変える", ("docs/anti_patterns.md", "棄却", "未承認")),
-        (".claude/skills/kaggle-kb/SKILL.md", "## 読むときの注意", ("`sql`", "`competitions`", "`solutions`")),
-        ("survey/kaggle_kb/README.md", "### 経験則（heuristic）", ("候補", "`verdict`", "`leak_exploitation`", "許可")),
+        (
+            ".claude/skills/kaggle-kb/SKILL.md",
+            "## 読むときの注意",
+            ("`sql`", "`competitions`", "`solutions`", *BEFORE_USE),
+        ),
+        ("survey/kaggle_kb/README.md", "### 経験則（heuristic）", ("候補", "`leak_exploitation`", "許可", *BEFORE_USE)),
         (".claude/rules/kaggle-kb.md", "`taxonomy.json` に足す", ("保守", "調査")),
         ("survey/kaggle_kb/SURVEY_BRIEF.md", "## Fences", ("`taxonomy.json`", "maintainer")),
         (
@@ -2450,17 +2466,50 @@ def test_git_ignores_the_database_and_a_leftover_of_an_interrupted_build():
 DATABASE_DOCUMENTS = [REAL_ROOT / "README.md", REPO / ".claude" / "skills" / "kaggle-kb" / "SKILL.md"]
 
 
-@pytest.mark.parametrize("path", DATABASE_DOCUMENTS, ids=lambda path: path.name)
-def test_every_sql_statement_in_a_document_finds_rows(path, capsys):
-    commands = [
+# What a reader needs to see in a row before the rule in it becomes a hypothesis.
+SIGNS_OF_TRUST = {"categories", "verdict", "evidence_level", "contrast_basis"}
+
+
+def sql_commands(path):
+    """The arguments of each `sql` command that a document prints."""
+    return [
         shlex.split(line)[2:]
         for line in path.read_text(encoding="utf-8").splitlines()
         if line.startswith("python3 tools/kaggle_kb.py sql ")
     ]
-    assert len(commands) >= 2
+
+
+@pytest.mark.parametrize("path", DATABASE_DOCUMENTS, ids=lambda path: path.name)
+def test_every_sql_statement_in_a_document_finds_rows_and_shows_how_far_to_trust_a_rule(path, capsys):
+    commands = sql_commands(path)
+    of_heuristics = [command for command in commands if " heuristics" in command[1]]
+    assert len(of_heuristics) >= 4
+    assert any("select * from heuristics where id = " in command[1] for command in of_heuristics)
     for command in commands:
         assert kaggle_kb.main(command) == 0, command
-        assert len(capsys.readouterr().out.splitlines()) > 1, command
+        out = capsys.readouterr().out
+        if "--json" in command:
+            rows = json.loads(out)
+            columns = [name for row in rows[:1] for name in row]
+        else:
+            header, *rows = out.splitlines()
+            columns = header.split("\t")
+        assert rows, command
+        if command in of_heuristics:
+            assert SIGNS_OF_TRUST <= set(columns), command
+
+
+@pytest.mark.parametrize("path", DATABASE_DOCUMENTS, ids=lambda path: path.name)
+def test_an_order_in_a_document_puts_no_two_rows_in_the_same_place(path, capsys):
+    """Among rows in the same place, a LIMIT would let SQLite choose which ones to print."""
+    ordered = [command[1] for command in sql_commands(path) if " order by " in command[1]]
+    assert len(ordered) >= 3
+    for statement in ordered:
+        assert kaggle_kb.main(["sql", statement, "--json"]) == 0
+        rows = json.loads(capsys.readouterr().out)
+        terms = statement.split(" order by ")[1].split(", ")
+        columns = [term.split()[0].split(".")[-1] for term in terms]
+        assert Counter(tuple(row[column] for column in columns) for row in rows).most_common(1)[0][1] == 1, statement
 
 
 def test_the_readme_names_every_table_and_view(full_kb):

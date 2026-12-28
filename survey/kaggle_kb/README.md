@@ -84,24 +84,29 @@ insight は「差」1件です。次のフィールドを対で読みます。
 
 ```bash
 # 1. あるカテゴリの経験則。定石、insight の順に並ぶ。定石は、2つ目以降のカテゴリでも見つかる。
-python3 tools/kaggle_kb.py sql "select h.level, h.id, h.competitions, h.verdict, h.rule, h.contrast_basis, h.field_did from heuristics h join heuristic_categories c on c.level = h.level and c.id = h.id where c.category = 'validation_strategy' order by h.level desc, h.competitions desc, h.id" --limit 100
+#    competitions が 0 の定石は、insight ではなく外部の出典（outside_evidence 件）に基づく。
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.categories, h.verdict, h.evidence_level, h.contrast_basis, h.competitions, h.outside_evidence, h.rule, h.field_did from heuristics h join heuristic_categories c on c.level = h.level and c.id = h.id where c.category = 'validation_strategy' order by h.level desc, h.competitions desc, h.id" --limit 100
 
 # 2. ある特性を持つコンペで見つかった経験則。seen_in は、根拠のコンペのうち、その特性を持つものの数。
-python3 tools/kaggle_kb.py sql "select h.level, h.id, h.primary_category, h.verdict, h.evidence_level, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc, h.id"
+#    根拠の insight が無い定石（competitions が 0）は、どのコンペにも結び付かないので、ここには出ない。
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.categories, h.verdict, h.evidence_level, h.contrast_basis, count(*) as seen_in, h.rule from heuristics h join heuristic_competitions c on c.level = h.level and c.id = h.id join competition_facets f on f.slug = c.slug where f.facet = 'trait' and f.value = 'high_shakeup' group by h.level, h.id order by seen_in desc, h.level desc, h.id"
 
 # 3. あるドメインに当てはまる経験則。全ドメイン向けの定石も出る。
-python3 tools/kaggle_kb.py sql "select h.level, h.id, h.primary_category, h.verdict, h.evidence_level, h.rule from heuristics h join heuristic_domains d on d.level = h.level and d.id = h.id where d.domain = 'audio' order by h.level desc, h.id" --limit 100
+python3 tools/kaggle_kb.py sql "select h.level, h.id, h.categories, h.verdict, h.evidence_level, h.contrast_basis, h.rule from heuristics h join heuristic_domains d on d.level = h.level and d.id = h.id where d.domain = 'audio' order by h.level desc, h.id" --limit 100
 
-# 4. 判定で絞った insight。
+# 4. 1件の経験則を、全部の列で読む。定石を使う前に、applies_when（合う条件）と anti_pattern（避けること）を読む。
+python3 tools/kaggle_kb.py sql "select * from heuristics where id = 'mirror-the-test-split-in-validation'" --json
+
+# 5. 判定で絞った insight。
 python3 tools/kaggle_kb.py sql "select id, impact, winners_did from insights where verdict = 'supported' and category = 'pseudo_labeling' and impact is not null order by id"
 
-# 5. 3位以内の解法が使ったものを、コンペの数が多い順に並べる。
-python3 tools/kaggle_kb.py sql "select lower(p.text) as stack, count(distinct s.slug) as competitions from solution_points p join solutions s on s.id = p.solution_id where p.kind = 'stack' and s.rank <= 3 group by lower(p.text) order by competitions desc" --limit 20
+# 6. 3位以内の解法が使ったものを、コンペの数が多い順に並べる。
+python3 tools/kaggle_kb.py sql "select lower(p.text) as stack, count(distinct s.slug) as competitions from solution_points p join solutions s on s.id = p.solution_id where p.kind = 'stack' and s.rank <= 3 group by lower(p.text) order by competitions desc, stack" --limit 20
 
-# 6. 表とビューの定義。
+# 7. 表とビューの定義。
 python3 tools/kaggle_kb.py sql "select name, sql from sqlite_master where sql is not null"
 
-# 7. 同じ内容を SQLite のファイルに書き出す。
+# 8. 同じ内容を SQLite のファイルに書き出す。
 python3 tools/kaggle_kb.py build-db
 ```
 
@@ -117,9 +122,9 @@ python3 tools/kaggle_kb.py build-db
 
 経験則は、「どういうときに何をするか」を述べた、次のコンペで試す手の候補です。そのまま当てはめてよい規則ではありません。仮説にする前に、次の点を確かめます。
 
-- 条件が自分のコンペに合うか。条件は、定石では `applies_when` に、insight では `rule` の文の中に書いてあります。
-- 根拠を信じてよいか。insight の `verdict` が `not checked` か `stale` のもの、`evidence_level` が `memory` のもの、`contrast_basis` が `inferred` のものは、仮説として扱います。
-- `leak_exploitation` のカテゴリに入っていないか。入っている規則は、過去に起きたことの記録です。使ってよいという許可ではありません。
+- 条件が自分のコンペに合うか。条件は、定石では `applies_when` に、insight では `rule` の文の中に書いてあります。定石では、`anti_pattern`（避けること）も読みます。上の一覧の例は、どちらの列も出しません。例4で1件ずつ読みます。
+- 根拠を信じてよいか。insight の `verdict` が `not checked`、`stale`、`unverifiable`（出典を読めなかった）、`unsupported`（出典が支持しなかった）のもの、`evidence_level` が `memory` のもの、`contrast_basis` が `inferred` のものは、仮説として扱います。
+- `categories` に `leak_exploitation` が入っていないか。入っている規則は、過去に起きたことの記録です。使ってよいという許可ではありません。
 
 `heuristics` ビューが、定石と insight を同じ列に並べます。水準は2つあります。
 
