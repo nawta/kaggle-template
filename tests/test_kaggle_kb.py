@@ -1338,7 +1338,8 @@ def test_the_readme_tree_names_every_file_and_folder_of_the_knowledge_base():
     tree = (REAL_ROOT / "README.md").read_text(encoding="utf-8").split("```text\n")[1].split("```")[0]
 
     def visible(folder):
-        return [path for path in folder.iterdir() if not path.name.startswith(".")]
+        beside_a_database = (".sqlite-journal", ".sqlite-wal", ".sqlite-shm")
+        return [path for path in folder.iterdir() if path.name[0] != "." and not path.name.endswith(beside_a_database)]
 
     entries = {path.name + ("/" if path.is_dir() else "") for path in visible(REAL_ROOT) if path.name != "queue"}
     entries |= {f"queue/{path.name}" for path in visible(REAL_ROOT / "queue")}
@@ -2686,7 +2687,7 @@ def test_validate_and_index_ignore_a_database_in_the_root(root, full_kb):
 
 def test_git_ignores_the_database_and_a_leftover_of_an_interrupted_build():
     names = ("kaggle_kb.sqlite", ".0f3a-kaggle_kb.sqlite")
-    paths = [str(REAL_ROOT / name) for name in names]
+    paths = [str(REAL_ROOT / f"{name}{ending}") for name in names for ending in ("", "-journal", "-wal", "-shm")]
     done = subprocess.run(["git", "check-ignore", *paths], cwd=REPO, capture_output=True, text=True)
     assert done.stdout.splitlines() == paths, done.stderr
 
