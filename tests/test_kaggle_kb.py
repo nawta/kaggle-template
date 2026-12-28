@@ -886,7 +886,7 @@ def test_equal_scores_keep_record_order_in_every_process(root):
         insight = copy.deepcopy(competition()["insights"][0])
         insight.update(
             id=f"bird-audio-2024/i{number}",
-            tags=[word for word, count in zip(words, ordered, strict=True) for _ in range(count)],
+            tags=[words[i] for i, count in enumerate(ordered) for _ in range(count)],
         )
         rec["insights"].append(insight)
     write_json(root / "competitions" / "bird-audio-2024.json", rec)
