@@ -62,7 +62,7 @@ You are the independent check on records that another agent wrote. The records c
    - `seal` does not renew a stale verdict. Check the insight against its source again, write the new verdict without `content_hash`, and seal.
    - If you deleted an insight or gave an `unsupported` verdict, the gate is a full `python3 tools/kaggle_kb.py validate`, because a pattern may cite that insight. When it names a pattern file, leave the pattern as it is and report the file and the insight id as `ISSUES`. Editing the insight does not lift this. Only a new check with another verdict does.
 
-Budget: about one fetch per cited page plus the repeat calls of step 3, at most twelve calls per competition. If the budget runs out, give every insight with an unread claim no check and say how many in your report.
+Budget: about one fetch per cited page plus the repeat calls of step 3, at most sixteen calls per competition. With a limit of twelve, 13 of the 24 verifiers of the third wave ran out one or two pages short, and a second run had to finish their records. If the budget runs out, give every insight with an unread claim no check, and name in your report the page that each of them still needs.
 
 ## Fences
 
