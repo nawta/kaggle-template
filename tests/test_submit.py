@@ -1,3 +1,5 @@
+import errno
+import fcntl
 import json
 import shutil
 import subprocess
@@ -10,6 +12,8 @@ import pandas as pd
 import pytest
 from click.testing import CliRunner
 
+from tools import _kaggle as K
+from tools import check_submission
 from tools import submit as T
 from utils import artifacts as A
 from utils import competition as C
@@ -452,6 +456,78 @@ def test_ledger_write_failure_after_acceptance_is_reported_loudly(cli, monkeypat
     assert "台帳に記録できませんでした" in result.output and "777" in result.output
 
 
+@pytest.mark.parametrize("output", ["Submission ref: 777\n", "Successfully submitted to demo\n"])
+def test_the_way_back_named_after_a_ledger_failure_really_restores_the_row(cli, monkeypatch, output):
+    # 再発防止: 終了コード 4 の案内は「行を手で足す」、提出のスキルは `make lb` と、別々の手順を教えていた
+    invoke, _, root = cli
+    ledger = root / T.LEDGER_FILE
+    with monkeypatch.context() as broken:
+        broken.setattr(T, "write_ledger", lambda path, rows: (_ for _ in ()).throw(OSError(28, "No space left")))
+        result = invoke("--skip-validation", output=output)
+    assert result.exit_code == 4 and not ledger.exists()
+    assert "make lb" in result.output and "python -m tools.check_submission demo" in result.output
+    # Kaggle の提出一覧には出ている。案内どおりに実行すると、台帳に戻る
+    listed = [{"ref": 777, "fileName": "submission.csv", "status": "pending", "date": datetime.now(UTC).isoformat()}]
+    listed[0]["description"] = "exp001_x/000 cv=0.4321 | baseline"
+    done = subprocess.CompletedProcess([], 0, stdout=json.dumps(listed), stderr="")
+    monkeypatch.setattr(K, "run_kaggle", lambda args, timeout=None: done)
+    assert CliRunner().invoke(check_submission.main, ["demo"]).exit_code == 0
+    (row,) = T.read_ledger(ledger)
+    assert (row["ref"], row["exp"], row["run"], row["cv"]) == ("777", "exp001_x", "000", "0.4321")
+    assert T.submissions_today([row], "demo") == 1
+    # 一覧から戻らない項目は、書き足す内容まで案内する
+    assert "--skip-validation" not in row["note"] and "note: --skip-validation" in result.output
+
+
+def test_a_row_that_make_lb_restores_in_full_asks_for_nothing_by_hand(cli, monkeypatch):
+    invoke, _, _ = cli
+    monkeypatch.setattr(T, "append_ledger", lambda path, row: (_ for _ in ()).throw(OSError(28, "No space left")))
+    result = invoke()
+    assert result.exit_code == 4 and "make lb" in result.output and "書き足して" not in result.output
+
+
+@pytest.mark.parametrize("broken", ["no-flock", "no-lock-file"])
+def test_a_lock_that_cannot_be_taken_means_not_sent(cli, monkeypatch, broken):
+    # 再発防止: ロックの使えないファイルシステムではトレースバックと終了コード 1（受け付けられたか不明）で終わった
+    invoke, calls, root = cli
+
+    def flock(handle, flags):
+        raise OSError(errno.ENOTSUP, "Operation not supported")
+
+    if broken == "no-flock":
+        monkeypatch.setattr(fcntl, "flock", flock)
+        cause = "Operation not supported"
+    else:
+        (root / "output" / ".submit-demo.lock").mkdir()
+        cause = "Is a directory"
+    result = invoke()
+    assert result.exit_code == 2 and isinstance(result.exception, SystemExit), result.output
+    assert "提出していません" in result.output and "ロック" in result.output and cause in result.output
+    assert calls == [] and not (root / T.LEDGER_FILE).exists()
+
+
+def test_a_failure_while_sending_is_not_mistaken_for_a_lock_failure(cli, monkeypatch):
+    # 送り始めたあとの OSError を「提出していません」と伝えると、二重に提出してしまう
+    invoke, _, _ = cli
+    monkeypatch.setattr(T, "send_and_record", lambda *args: (_ for _ in ()).throw(OSError(5, "Input/output error")))
+    result = invoke()
+    assert isinstance(result.exception, OSError) and "提出していません" not in result.output
+
+
+def test_a_misspelled_setting_stops_the_submission_before_anything_is_sent(project, monkeypatch):
+    root, run, _ = project
+    monkeypatch.setattr(T.C, "project_root", lambda: root)
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 2)
+    monkeypatch.setattr(T, "_run_streaming", lambda *a, **k: pytest.fail("提出してはいけない"))
+    settings = root / C.CONFIG_FILE
+    settings.parent.mkdir()
+    settings.write_text('slug = "demo"\n[submission]\ndaily_limt = 1\n')
+    for extra in ([], ["--execute"]):
+        result = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline", *extra])
+        assert result.exit_code == 2 and isinstance(result.exception, SystemExit), result.output
+        assert "daily_limt" in result.output and "daily_limit" in result.output and "提出していません" in result.output
+
+
 def test_concurrent_appends_keep_every_row(tmp_path):
     # 提出と `make lb`、あるいは2つの端末からの提出が重なっても、行が失われない
     import threading
@@ -555,6 +631,12 @@ def test_untracked_submission_leaves_a_note_in_the_ledger(project, cli):
     assert result.exit_code == 0, result.output
     row = T.read_ledger(root / T.LEDGER_FILE)[0]
     assert "--untracked" in row["note"] and (row["exp"], row["cv"]) == ("", "")
+
+
+def test_use_of_skip_validation_is_noted_in_the_ledger(cli):
+    invoke, _, root = cli
+    assert invoke("--skip-validation").exit_code == 0
+    assert "--skip-validation" in T.read_ledger(root / T.LEDGER_FILE)[0]["note"]
 
 
 def test_last_slot_needs_an_explicit_flag_which_is_noted_in_the_ledger(cli, monkeypatch):
@@ -1180,6 +1262,9 @@ CHECKED_FIELDS = (
     "comparable",
     "cv",
     "cv.score",
+    "cv.fold_scores",
+    "cv.fold_mean",
+    "cv.fold_std",
     "cv.used_folds",
     "cv.all_folds",
     "cv.n_rows",

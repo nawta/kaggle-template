@@ -99,6 +99,11 @@ def evaluator_files(root: Path | None = None) -> list[str]:
         listed = section.get("files", []) if isinstance(section, dict) else None
         if not isinstance(listed, list):
             raise EvaluatorError(f'{SPEC_FILE} の [evaluator] files は ["a.py", "b.py"] のような一覧にしてください')
+        if unknown := sorted(key for key in section if key != "files"):
+            # 綴りを間違えた項目を無視すると、足したつもりのファイルが凍結から外れたままになる
+            raise EvaluatorError(
+                f"{SPEC_FILE} の [evaluator] に、読まない項目があります: {', '.join(unknown)}（書けるのは files だけ）"
+            )
         files += [f for f in (_checked_relative(str(item), root) for item in listed) if f not in files]
     tables = sorted(p.relative_to(root).as_posix() for p in root.glob(FOLD_GLOB))
     return files + [t for t in tables if t not in files]

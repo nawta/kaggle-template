@@ -323,7 +323,8 @@ def save_results(
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     state = dict(evaluator_state) if evaluator_state is not None else evaluator.verify(root)
-    state.setdefault("digest", evaluator.code_digest(root))
+    if "digest" not in state:
+        state["digest"] = evaluator.code_digest(root)
     row_subset = n_fold_table is not None and cv.n_rows != n_fold_table
     reasons = not_comparable_reasons(
         cv, debug=debug, evaluator_state=state, row_subset=row_subset, extra=not_comparable

@@ -72,11 +72,15 @@ def save_run(
     if results:
         used = sorted(int(f) for f in np.unique(folds) if f >= 0)
         scored = np.asarray(folds) >= 0
+
+        def score(rows):
+            return 0.5 if pred1.ndim == 2 else rmse(y1[rows], pred1[rows])
+
         cv = CVResult(
             oof=pred1,
             test_pred=None,
-            fold_scores=dict.fromkeys(used, 0.5),
-            cv_score=0.5 if pred1.ndim == 2 else rmse(y1[scored], pred1[scored]),
+            fold_scores={fold: score(np.asarray(folds) == fold) for fold in used},
+            cv_score=score(scored),
             used_folds=used,
             all_folds=used,
             n_rows=len(folds),
@@ -491,6 +495,8 @@ def test_integer_labels_reach_the_metric_with_their_own_type(tmp_path, monkeypat
     assert record["extra"]["cv_optimistic"] <= min(record["extra"]["single_scores"].values()) + 1e-12
     assert saved["target"].tolist() == y.tolist() and len(A.pred_columns(saved)) == k
     assert record["target"]["fingerprint"] == A.load_results(a)["target"]["fingerprint"]
+    # 書いたアンサンブルは、台帳の検査（fold ごとのスコアも）を通る
+    assert collect_results.cv_problem(record, out) == ""
 
 
 def test_rows_that_are_never_validated_stay_out_of_the_weights_and_the_score(tmp_path, problem, monkeypatch):
@@ -511,6 +517,7 @@ def test_rows_that_are_never_validated_stay_out_of_the_weights_and_the_score(tmp
     assert saved["pred"].isna().tolist() == (folds == -1).tolist()  # 未検証の行は空のまま
     assert (record["cv"]["n_rows"], record["cv"]["n_scored"]) == (len(folds), len(folds) - 40)
     assert record["cv"]["used_folds"] == [0, 1, 2, 3] and set(record["cv"]["fold_scores"]) == {"0", "1", "2", "3"}
+    assert collect_results.cv_problem(record, out) == ""
     scored = folds != -1
     assert record["cv"]["score"] == pytest.approx(rmse(y[scored, 0], saved["pred"].to_numpy()[scored]))
     # 学習範囲もメンバーと同じ値で記録され、台帳で同じ系列に並ぶ
@@ -773,3 +780,16 @@ def test_cli_refuses_a_member_whose_recorded_target_type_is_not_a_type(tmp_path,
     result = CliRunner().invoke(T.main, [str(a), str(b), "--name", "v1"])
     assert result.exit_code == 2 and "正解の型" in result.output
     assert not (tmp_path / "output/experiments/ensemble/v1").exists()
+
+
+def test_a_misspelled_setting_stops_the_ensemble_with_its_name(tmp_path, problem, monkeypatch):
+    # 再発防止: 設定の綴り間違いで、理由の前にトレースバックが出た
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"])
+    b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
+    (tmp_path / "competition").mkdir(exist_ok=True)
+    (tmp_path / "competition" / "competition.toml").write_text('[validation]\ngroup_col = "g"\n')
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    result = CliRunner().invoke(T.main, [str(a), str(b), "--name", "v1"])
+    assert result.exit_code == 2 and not isinstance(result.exception, T.C.CompetitionError)
+    assert "group_col" in result.output and not (tmp_path / "output/experiments/ensemble/v1").exists()

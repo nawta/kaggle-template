@@ -165,6 +165,17 @@ def test_state_captured_at_the_start_is_recorded_as_given(tmp_path):
     assert rec["git"] == git and rec["evaluator"] == state
 
 
+def test_the_evaluator_is_not_read_again_when_its_digest_is_given(tmp_path, monkeypatch):
+    monkeypatch.setattr(A.evaluator, "code_digest", lambda root=None: pytest.fail("渡された digest を使う"))
+    state = {"status": "frozen", "generation": 2, "digest": "d2"}
+    cv = make_cv()[-1]
+    A.save_results(tmp_path, exp_name="x/0", cv=cv, git={}, evaluator_state=state)
+    assert A.load_results(tmp_path)["evaluator"] == state
+    monkeypatch.setattr(A.evaluator, "code_digest", lambda root=None: "now")
+    A.save_results(tmp_path, exp_name="x/0", cv=cv, git={}, evaluator_state={"status": "frozen"})
+    assert A.load_results(tmp_path)["evaluator"]["digest"] == "now"
+
+
 def test_results_record_the_hash_of_the_submission_the_run_wrote(tmp_path):
     # 提出の事前検査（tools/submit.py）が、送るファイルとその実行の対応を確かめるのに使う
     _, _, cv = make_cv()

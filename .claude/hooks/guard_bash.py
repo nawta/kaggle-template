@@ -8,6 +8,7 @@
 確認を求めるもの（ask）:
   - Kaggle への提出            1日の提出枠を使い、取り消せない
   - Kaggle へのアップロード     Dataset / ノートブック / モデルの作成・更新・削除
+  - Kaggle の認証トークンの表示  会話とログに残る
   - 評価器の再凍結、fold の作り直し   過去の CV と比較できなくなる
   - input/ の生データを消す・書き換えるコマンド
   - 凍結中の評価器ファイルをシェルから書き換えるコマンド
@@ -72,6 +73,7 @@ MSG_KAGGLE_WRITE = "Kaggle 上のデータを作成・更新・削除するコ�
 MSG_KAGGLE_UNKNOWN = (
     "読むだけと確認できない kaggle コマンドです。提出やアップロードではないか、内容を確認してください。"
 )
+MSG_TOKEN = "Kaggle の認証トークンを表示するコマンドです。トークンが会話とログに残ります。ログインの確認だけなら表示は要りません。"
 MSG_PUSH = "Kaggle へのアップロードです（コードまたは推論ノートブック）。dry-run の表示内容を確認しましたか。"
 MSG_MODEL = "学習済みモデルを Kaggle Dataset としてアップロードします。dry-run で送るファイルを確認しましたか。"
 MSG_REFREEZE = (
@@ -175,7 +177,7 @@ KAGGLE_READS = {
     "forums": _reads("list topics"),
     "benchmarks": _reads("auth init quota topics leaderboard", tasks=_BENCHMARK_TASKS, t=_BENCHMARK_TASKS),
     "config": _reads("view set unset"),
-    "auth": _reads("login print-access-token"),
+    "auth": _reads("login"),
     "quota": None,
     "search": None,
 }
@@ -188,8 +190,11 @@ KAGGLE_ALIASES = {
     "b": "benchmarks",
 }
 KAGGLE_NAMES = {"kaggle", "kaggle.cli"}
-# 書き込みだと分かっている動詞。理由の文言を選ぶときと、文章の中かもしれない場所を粗く照合するときに使う
-KAGGLE_WRITE_VERBS = set("submit create version push update delete upload publish launch host-add run revoke".split())
+# 書き込み（最後の1つは認証トークンの表示）だと分かっている動詞。理由の文言を選ぶときと、文章の中かもしれない場所を
+# 粗く照合するときに使う
+KAGGLE_WRITE_VERBS = set(
+    "submit create version push update delete upload publish launch host-add run revoke print-access-token".split()
+)
 # Python の API で、Kaggle と Hugging Face Hub に書き込む関数
 KAGGLE_API_WRITE = re.compile(
     r"\b(competition_submit\w*|dataset_create_\w+|dataset_delete\w*|kernels_push\w*|kernel_push\w*"
@@ -1298,6 +1303,8 @@ def _kaggle_call(near: list):
 def _msg_kaggle(group_name: str, verb: str) -> str:
     if verb == "submit":
         return MSG_SUBMIT
+    if verb == "print-access-token":
+        return MSG_TOKEN
     if verb not in KAGGLE_WRITE_VERBS:
         return MSG_KAGGLE_UNKNOWN
     return MSG_UPLOAD if group_name in ("datasets", "kernels") else MSG_KAGGLE_WRITE

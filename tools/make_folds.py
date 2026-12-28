@@ -1,7 +1,8 @@
 """共有 fold 表を作る CLI。
 
 設計ドキュメント: docs/agentic_kaggle.md（「共有 fold」）
-関連: utils/folds.py（本体）, utils/evaluator.py（作った表は凍結対象になる）, tests/test_tools_misc.py
+関連: utils/folds.py（本体）, utils/evaluator.py（作った表は凍結対象になる）, utils/competition.py（設定の綴りの検査）,
+      tests/test_tools_misc.py
 
 使い方（リポジトリのルートで）:
   python -m tools.make_folds --train input/<slug>/train.csv --id-col id \
@@ -18,6 +19,7 @@ from pathlib import Path
 import click
 import pandas as pd
 
+from utils import competition as C
 from utils import evaluator as E
 from utils import folds as F
 
@@ -46,6 +48,11 @@ def main(
     force: bool,
 ) -> None:
     root = E.project_root()
+    try:
+        C.load_competition(root)  # [validation] の綴りが違うまま分割を作ると、間違った表が凍結まで進む
+    except C.CompetitionError as exc:
+        click.echo(f"エラー: {exc}", err=True)
+        sys.exit(2)
     out = root / "output" / "folds" / f"{name}.csv"
     frozen = out.resolve() in E.frozen_paths(root)
     if out.exists() and not force:

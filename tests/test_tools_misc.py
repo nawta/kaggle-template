@@ -52,6 +52,38 @@ def test_missing_file_gives_defaults_and_partial_file_is_merged(tmp_path):
     assert C.DEFAULTS["slug"] == ""
 
 
+def write_settings(root, text):
+    (root / "competition").mkdir(exist_ok=True)
+    (root / C.CONFIG_FILE).write_text(text, encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("text", "unknown", "valid"),
+    [
+        ('[validation]\ngroup_col = "patient_id"\n', "group_col", "group_column"),
+        ("[submission]\ndaily_limt = 1\n", "daily_limt", "daily_limit"),
+        ('[schedule]\nfinal_deadline = "2027-03-01"\n', "final_deadline", "final_submission_deadline"),
+        ('[validaton]\ngroup_column = "patient_id"\n', "validaton", "validation"),  # 表の名前の綴り違い
+        ("is_code_competiton = true\n", "is_code_competiton", "is_code_competition"),
+        ('[evaluator]\nfiles = ["a.py"]\n', "evaluator", "validation"),  # 書く場所の間違い（experiment.toml の表）
+        ('validation = "group"\n', "validation", "[validation]"),
+    ],
+)
+def test_a_setting_no_tool_reads_is_refused_with_the_valid_names(tmp_path, text, unknown, valid):
+    # 再発防止: 綴りを間違えた項目（group_col）は黙って無視され、守らせるつもりの分割が守られなかった
+    write_settings(tmp_path, text)
+    with pytest.raises(C.CompetitionError) as excinfo:
+        C.load_competition(tmp_path)
+    message = str(excinfo.value)
+    assert C.CONFIG_FILE in message and re.search(rf"(?<!\w){unknown}(?!\w)", message) and valid in message
+
+
+def test_a_settings_file_that_is_not_toml_is_refused_by_name(tmp_path):
+    write_settings(tmp_path, "[validation\n")
+    with pytest.raises(C.CompetitionError, match=re.escape(C.CONFIG_FILE)):
+        C.load_competition(tmp_path)
+
+
 def test_days_left_and_sample_path(tmp_path):
     assert C.days_left("2027-03-01", date(2027, 2, 27)) == 2
     assert C.days_left("2027-03-01T23:59:00Z", date(2027, 3, 2)) == -1
@@ -180,6 +212,16 @@ def test_make_folds_cli_refuses_to_overwrite_without_force(fold_project):
     assert "警告: 凍結中の fold 表を作り直します" in forced.output and "make refreeze" in forced.output
 
 
+def test_make_folds_cli_stops_on_a_misspelled_setting(fold_project):
+    write_settings(fold_project, '[validation]\ngroup_col = "g"\n')
+    args = ["--train", str(fold_project / "train.csv"), "--id-col", "id", "--strategy", "kfold"]
+    stopped = CliRunner().invoke(make_folds.main, args)
+    assert stopped.exit_code == 2 and "group_col" in stopped.output and "group_column" in stopped.output
+    assert not (fold_project / "output/folds").exists()
+    write_settings(fold_project, '[validation]\ngroup_column = "g"\n')
+    assert CliRunner().invoke(make_folds.main, args).exit_code == 0
+
+
 # ---- evaluator_lock CLI -------------------------------------------------------
 
 
@@ -223,6 +265,33 @@ def test_code_bundle_stops_when_the_evaluator_lists_a_file_outside_the_code_set(
         push_kaggle.collect_code_files(code_project, ["exp001_x"])
     assert "docs/experiments.md" in excinfo.value.message
     assert "utils/cv.py" not in excinfo.value.message
+
+
+def test_the_places_named_when_the_bundle_stops_are_really_shipped(code_project):
+    # 再発防止: 「utils/ か competition/ に置く」と案内していたが、そこから送るのはコードだけで、データのファイルは同じ理由で止まった
+    def collect(rel):
+        (code_project / rel).parent.mkdir(parents=True, exist_ok=True)
+        (code_project / rel).write_text("")
+        (code_project / E.SPEC_FILE).write_text(f'[evaluator]\nfiles = ["{rel}"]\n', encoding="utf-8")
+        return {p.as_posix() for p in push_kaggle.collect_code_files(code_project, ["exp001_x"])}
+
+    for rel in ("utils/thresholds.json", "competition/thresholds.json", "competition/helpers/extra.toml", "a.py"):
+        with pytest.raises(click.ClickException) as excinfo:
+            collect(rel)
+        message = excinfo.value.message
+        assert rel in message
+    shipped = [
+        ("utils/ と competition/ の .py", ("utils/extra.py", "competition/helpers/extra.py")),
+        ("competition/ 直下の .toml", ("competition/extra.toml",)),
+        (
+            "選んだ実験フォルダの .py・.yaml・.yml・.json・.toml",
+            [f"experiments/exp001_x/extra{suffix}" for suffix in (".py", ".yaml", ".yml", ".json", ".toml")],
+        ),
+    ]
+    for place, examples in shipped:
+        assert place in message
+        for rel in examples:
+            assert rel in collect(rel)
 
 
 def test_code_bundle_accepts_an_evaluator_file_inside_the_chosen_experiment(code_project):
@@ -334,6 +403,20 @@ def test_code_dataset_carries_settings_and_fold_tables_but_no_credentials(code_p
     assert "名前" in withheld["experiments/exp001_x/tokens.json"]
     assert "中身" in withheld["experiments/exp001_x/settings.py"]
     assert "0123456789abcdef" not in "".join(withheld.values())  # 理由の表示に、鍵そのものを出さない
+
+
+def test_nothing_is_pushed_while_a_setting_is_misspelled(code_project, monkeypatch):
+    monkeypatch.setattr(push_kaggle.C, "project_root", lambda: code_project)
+    monkeypatch.setattr(K, "kaggle_username", lambda default=None: "nawta")
+    monkeypatch.setattr(K, "run_kaggle", lambda *a, **k: pytest.fail("送信してはいけない"))
+    (code_project / "kernel").mkdir()
+    (code_project / "kernel/inference.py").write_text("print('hi')\n")
+    (code_project / "kernel/kernel-metadata.json").write_text(json.dumps(kernel_meta()))
+    write_settings(code_project, 'slug = "demo"\n[code_competition]\ninternett = true\n')
+    for args in (["code", "--exp", "exp001_x", "--execute"], ["kernel", "--execute"]):
+        done = CliRunner().invoke(push_kaggle.cli, args)
+        assert done.exit_code == 1 and isinstance(done.exception, SystemExit), (args, done.output)
+        assert "internett" in done.output and "output_file" in done.output
 
 
 @pytest.mark.parametrize("name", ["../secrets", "exp001_x/../..", "/etc", ""])

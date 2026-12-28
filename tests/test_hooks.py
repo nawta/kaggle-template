@@ -6,12 +6,14 @@ import os
 import shutil
 import subprocess
 import sys
-from datetime import date
+import time
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
 from tools import collect_results
+from tools import submit as submit_tool
 from utils import evaluator as E
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -732,8 +734,6 @@ def test_session_card_lists_runs_without_a_result_and_never_uses_their_old_score
 def test_session_card_reads_ledgers_saved_with_a_bom_or_another_encoding(project):
     # 再発防止: 表計算ソフトで保存し直した台帳（BOM 付き）で「今日の提出」が 0 と出ていた。
     # また、UTF-8 でないファイルが1つあるだけで、表示全体が出なくなっていた
-    from datetime import UTC, datetime
-
     module = load("session_context")
     (project / "competition/metric.py").write_text('METRIC_NAME = "rmse"\nGREATER_IS_BETTER = False\n')
     (project / "competition/competition.toml").write_text('slug = "demo"\n[submission]\ndaily_limit = 5\n')
@@ -746,6 +746,49 @@ def test_session_card_reads_ledgers_saved_with_a_bom_or_another_encoding(project
     tsv.write_bytes(b"\xef\xbb\xbf" + tsv.read_bytes().replace("基準".encode(), "基準".encode("cp932")))
     text = module.build(project)
     assert "今日の提出 1/5" in text and "ベスト CV: 0.5（exp001_a/001）" in text
+
+
+def write_submissions(project, *rows):
+    """提出台帳（受付時刻とコンペ名だけ）を書く。"""
+    (project / "competition/competition.toml").write_text('slug = "demo"\n')
+    (project / "docs").mkdir(exist_ok=True)
+    lines = [f"{stamp},{competition},m" for stamp, competition in rows]
+    (project / submit_tool.LEDGER_FILE).write_text("\n".join(["submitted_at,competition,message,ref", *lines]) + "\n")
+
+
+def test_session_card_counts_submissions_by_the_rule_of_the_submit_tool(project):
+    # 再発防止: コンペ名の無い行を tools/submit.py は数え、表示は数えなかった。時差のある日時は、文字の先頭で数えていた
+    now = datetime.now(UTC)
+    ahead, behind = (now.astimezone(timezone(timedelta(hours=h))).isoformat(timespec="seconds") for h in (14, -12))
+    today, yesterday = now.isoformat(timespec="seconds"), (now - timedelta(days=1)).isoformat(timespec="seconds")
+    write_submissions(
+        project, (today, ""), (today, "demo"), (ahead, "demo"), (behind, ""), (yesterday, ""), (today, "x")
+    )
+    assert submit_tool.submissions_today(submit_tool.read_ledger(project / submit_tool.LEDGER_FILE), "demo") == 4
+    assert "今日の提出 4/5" in load("session_context").build(project)
+
+
+@pytest.mark.parametrize("stamp", ["", "昨日", "2027-01-10T09:00:00"])
+def test_session_card_does_not_guess_when_the_submit_tool_cannot_count(project, stamp):
+    write_submissions(project, (datetime.now(UTC).isoformat(), "demo"), (stamp, "demo"))
+    with pytest.raises(submit_tool.LedgerError):
+        submit_tool.submissions_today(submit_tool.read_ledger(project / submit_tool.LEDGER_FILE), "demo")
+    text = load("session_context").build(project)
+    assert "今日の提出 ?" in text and "docs/submissions.csv" in text
+
+
+def test_session_card_warns_about_settings_no_tool_reads(project):
+    path = project / "competition/competition.toml"
+    path.write_text('slug = "demo"\n[validation]\ngroup_column = "patient_id"\n')
+    assert "どのツールも読まない" not in load("session_context").build(project)
+    path.write_text('slug = "demo"\n[validation]\ngroup_col = "patient_id"\n')
+    code, _, out = run_hook("session_context.py", {"source": "startup"}, project)  # 止めずに、残りの項目も出す
+    (line,) = [line for line in out.splitlines() if "どのツールも読まない" in line]
+    assert code == 0 and "⚠" in line and "group_col" in line and "group_column" in line
+    assert "- コンペ: demo" in out and "守ること:" in out
+    path.write_text('slug = "demo"\nvalidation = "group"\n')
+    code, _, out = run_hook("session_context.py", {"source": "startup"}, project)
+    assert code == 0 and "[validation]" in out and "守ること:" in out
 
 
 def test_session_card_keeps_the_other_sections_when_one_file_cannot_be_read(project, monkeypatch):
@@ -832,11 +875,69 @@ def test_session_card_is_loud_when_a_guard_does_not_work(guarded, damage, named)
     assert "⚠ ガードが効いていません" in line and named in line
 
 
-def test_session_card_does_not_wait_for_a_guard_that_hangs(guarded, monkeypatch):
+def _rewire(project, script, **changes):
+    """script を呼ぶ登録（1つの matcher と1つのフック）の項目を書き換える。None なら消す。"""
+    path = project / ".claude/settings.json"
+    settings = json.loads(path.read_text())
+    for group in settings["hooks"]["PreToolUse"]:
+        (hook,) = group["hooks"]
+        if script in hook["command"]:
+            for key, value in changes.items():
+                part = group if key == "matcher" else hook
+                part[key] = value(part[key]) if callable(value) else value
+                if value is None:
+                    del part[key]
+    path.write_text(json.dumps(settings))
+
+
+@pytest.mark.parametrize(
+    ("script", "changes", "named"),
+    [
+        ("guard_bash.py", {"command": lambda c: c.replace("python3", "pyhton3")}, "起動に失敗"),
+        ("guard_bash.py", {"command": lambda c: f"echo {c}"}, "確認を求めない"),
+        ("guard_bash.py", {"command": lambda c: f"{c} > /dev/null"}, "確認を求めない"),
+        ("guard_bash.py", {"command": lambda c: c.replace("guard_bash.py", "guard_bash.py.bak")}, "起動に失敗"),
+        ("guard_bash.py", {"type": "prompt"}, "登録が無い"),
+        ("guard_bash.py", {"onFailure": None}, "onFailure"),
+        ("guard_bash.py", {"matcher": "Bash"}, "mcp__codex__codex"),
+        ("protect_paths.py", {"matcher": "Edit|MultiEdit|NotebookEdit"}, "Write"),
+        ("protect_paths.py", {"matcher": "Write|MultiEdit|NotebookEdit"}, "Edit"),
+        ("protect_paths.py", {"onFailure": "continue"}, "onFailure"),
+    ],
+    ids=[
+        "misspelled-interpreter",
+        "only-prints-the-command",
+        "answer-thrown-away",
+        "wrong-file",
+        "not-a-command",
+        "bash-without-on-failure",
+        "codex-unregistered",
+        "no-write",
+        "no-edit",
+        "edit-does-not-block",
+    ],
+)
+def test_session_card_names_what_is_missing_in_the_wiring(guarded, script, changes, named):
+    # 再発防止: フックのファイルだけを起動して確かめていたので、登録のほうが壊れていても「有効」と出た
+    _rewire(guarded, script, **changes)
+    line = guard_line(guarded)
+    assert "⚠ ガードが効いていません" in line and script in line and named in line
+    other = {"guard_bash.py": "protect_paths.py", "protect_paths.py": "guard_bash.py"}[script]
+    assert other not in line  # 壊れていないほうは挙げない
+    if script == "protect_paths.py" and "matcher" in changes:
+        assert f"（{named}）" in line  # 登録の無いツールだけを挙げる
+
+
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_session_card_does_not_wait_for_a_guard_that_hangs(guarded, monkeypatch, wrapped):
     module = load("session_context")
     monkeypatch.setattr(module, "GUARD_TIMEOUT", 1)
     (guarded / ".claude/hooks/guard_bash.py").write_text("import time\ntime.sleep(30)\n")
+    if wrapped:  # シェルが子を待つ形。シェルだけを止めると、子が出力を開いたまま残って待たされる
+        _rewire(guarded, "guard_bash.py", command=lambda c: f"{c} || true")
+    started = time.monotonic()
     line = guard_line(guarded, module)
+    assert time.monotonic() - started < 15
     assert "⚠ ガードが効いていません" in line and "guard_bash.py" in line and "protect_paths.py" not in line
 
 

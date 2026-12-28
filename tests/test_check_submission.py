@@ -333,3 +333,14 @@ def test_ledger_with_a_broken_header_is_reported_and_not_rewritten(tmp_path, mon
 def test_no_update_leaves_the_ledger_alone(lb, tmp_path):
     lb([sub("9", "m", "2027-01-10T11:00:00Z")], "--no-update")
     assert not (tmp_path / submit.LEDGER_FILE).exists()
+
+
+def test_a_misspelled_setting_stops_the_status_check_with_its_name(tmp_path, monkeypatch):
+    # 再発防止: 設定の綴り間違いで、理由の前にトレースバックが出た
+    (tmp_path / "competition").mkdir()
+    (tmp_path / "competition" / "competition.toml").write_text('slug = "demo"\n[validation]\ngroup_col = "g"\n')
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    monkeypatch.setattr(T, "fetch_submissions", lambda slug: pytest.fail("Kaggle に問い合わせてはいけない"))
+    result = CliRunner().invoke(T.main, [])
+    assert result.exit_code == 2 and not isinstance(result.exception, T.C.CompetitionError)
+    assert "group_col" in result.output

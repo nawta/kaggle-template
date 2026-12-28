@@ -231,11 +231,42 @@ def _oof_mismatch(record: dict, oof: pd.DataFrame, y: np.ndarray) -> str:
     return ""
 
 
+def _score_mismatch(cv: dict, score: float, by_fold: dict[str, float]) -> str:
+    """記録された CV・fold ごとのスコア・その平均と標準偏差が、oof.csv から計算し直した値と違えば、違う点を返す（同じなら空文字）。
+
+    平均と標準偏差は、確かめ終わった記録のスコアから計算する。計算し直したスコアを使うと、環境による末尾の桁の違いが、
+    fold の差に比べて大きく出ることがある。
+    """
+
+    def compare(name: str, recorded, actual: float) -> str:
+        value = _number(recorded)
+        if value is not None and math.isclose(actual, value, rel_tol=1e-9, abs_tol=1e-12):
+            return ""
+        return (
+            f"記録された {name} {_fmt(recorded) or repr(recorded)} が、oof.csv から計算し直した値 {_fmt(actual)} と違う"
+        )
+
+    if problem := compare("CV", cv.get("score"), score):
+        return problem
+    recorded = cv.get("fold_scores")
+    if not isinstance(recorded, dict) or set(recorded) != set(by_fold):
+        return f"記録された fold ごとのスコア（fold_scores）が、oof.csv の採点した fold（{', '.join(by_fold)}）とそろっていない"
+    problems = [compare(f"fold {fold} のスコア", recorded[fold], actual) for fold, actual in by_fold.items()]
+    if not any(problems):
+        scores = list(recorded.values())
+        problems = [
+            compare("fold_mean", cv.get("fold_mean"), float(np.mean(scores))),
+            compare("fold_std", cv.get("fold_std"), float(np.std(scores))),
+        ]
+    return next(filter(None, problems), "")
+
+
 def cv_problem(record: dict, run_dir: Path) -> str:
     """results.json の CV を oof.csv から確かめ、信用できない理由を返す（確かめられれば空文字）。
 
     oof.csv が記録された実行の全行を持っていることを確かめてから、utils/cv.py の run_cv と同じように、
-    回した fold の全行をまとめて competition/metric.py で採点し直す。正解は学習したときの型に戻す。
+    回した fold の全行をまとめて competition/metric.py で採点し直す。fold ごとのスコアも同じように確かめる。
+    正解は学習したときの型に戻す。
     予測が id と入れ替わっていても CV は同じになりうるので、最後に、学習のあとで書き換えられていないかも確かめる。
     時刻で検証を切るコンペでは、未来の行で学習した実行（時刻の列を書く前の実行など）も信用しない。
     debug や一部の fold だけの実行も、記録どおりなら空文字を返す（比べてよいかは comparable が別に持つ）。
@@ -243,8 +274,7 @@ def cv_problem(record: dict, run_dir: Path) -> str:
     from competition import metric
 
     cv = record.get("cv") or {}
-    recorded = _number(cv.get("score"))
-    if recorded is None:
+    if _number(cv.get("score")) is None:
         return f"{RESULTS_FILE} に有限の CV が無い"
     time_column = C.load_competition().get("validation", {}).get("time_column")
     if time_column and cv.get("train_on") != "past":
@@ -263,18 +293,20 @@ def cv_problem(record: dict, run_dir: Path) -> str:
         y = oof_targets(run_dir, cv["target_dtype"])
         if mismatch := _oof_mismatch(record, oof, y):
             return mismatch
-        scored = oof[FOLD_COL].isin(cv["used_folds"]).to_numpy()
-        pred = oof[pred_columns(oof)].to_numpy(dtype=float)[scored]
-        if not np.isfinite(pred).all():
+        fold = oof[FOLD_COL].to_numpy()
+        scored = np.isin(fold, cv["used_folds"])
+        pred = oof[pred_columns(oof)].to_numpy(dtype=float)
+        if not np.isfinite(pred[scored]).all():
             return "oof.csv に未予測の行がある"
-        score = float(metric.score(y[scored], pred[:, 0] if pred.shape[1] == 1 else pred))
+        pred = pred[:, 0] if pred.shape[1] == 1 else pred
+        by_fold = {str(k): float(metric.score(y[fold == k], pred[fold == k])) for k in sorted(cv["used_folds"])}
+        problem = _score_mismatch(cv, float(metric.score(y[scored], pred[scored])), by_fold)
         rewritten = file_sha256(Path(run_dir) / OOF_FILE) != oof_hash
     except Exception as exc:
         # 指標はコンペごとの実装なので、送出される例外の種類は決まっていない。1件の失敗で集計を止めず、理由を残す
         return f"oof.csv から CV を計算し直せない（{type(exc).__name__}: {exc}）"
-    if math.isclose(score, recorded, rel_tol=1e-9, abs_tol=1e-12):
+    if not problem:
         return "oof.csv が学習のあとで書き換えられている（記録されたハッシュと違う）" if rewritten else ""
-    problem = f"記録された CV {_fmt(recorded)} が、oof.csv から計算し直した値 {_fmt(score)} と違う"
     if (record.get("evaluator") or {}).get("digest") != evaluator.code_digest():
         problem += "（評価器のコードが今と違う状態で学習されている。指標を直したあとなら、学習し直すと比べられる）"
     return problem
@@ -535,7 +567,11 @@ def main(mark: str | None, status: str | None, note: str | None, lb: float | Non
     root = C.project_root()
     tsv = root / RESULTS_TSV
     notes: list[str] = []
-    submissions, slug = read_ledger(root / LEDGER_FILE), C.load_competition(root)["slug"]
+    try:
+        slug = C.load_competition(root)["slug"]
+    except C.CompetitionError as exc:  # 検証の切り方を読み違えたまま「比較可能」と書かない
+        raise click.ClickException(str(exc)) from exc
+    submissions = read_ledger(root / LEDGER_FILE)
     rows = merge(
         read_tsv(tsv),
         scan_results(root / "output" / "experiments"),

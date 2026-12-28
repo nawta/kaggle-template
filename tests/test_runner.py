@@ -402,6 +402,20 @@ def test_a_split_other_than_the_required_strategy_is_refused(tmp_path, validatio
     assert results(tmp_path)["comparable"] is True
 
 
+def test_a_misspelled_setting_stops_the_training_before_any_fold_is_made(tmp_path, monkeypatch):
+    # 再発防止: [validation] の group_col（正しくは group_column）は黙って無視され、group の無い kfold が比較可能で残った
+    monkeypatch.setattr(R.competition_config, "project_root", lambda: tmp_path)
+    settings = tmp_path / R.competition_config.CONFIG_FILE
+    settings.parent.mkdir()
+    settings.write_text('[validation]\ngroup_col = "patient_id"\n')
+    with pytest.raises(R.competition_config.CompetitionError, match="group_col.*group_column"):
+        run(tmp_path, fit_predict=lambda *args: pytest.fail("学習してはいけない"))
+    assert not (tmp_path / "folds").exists() and not (tmp_path / "out" / "results.json").exists()
+    settings.write_text('[validation]\ngroup_column = "patient_id"\n')
+    with pytest.raises(FoldError, match="patient_id"):  # 綴りが正しければ、分割の検査が働く
+        run(tmp_path)
+
+
 def test_groups_must_be_passed_when_the_competition_has_groups(tmp_path, validation):
     grouped = make_data(groups=np.repeat(np.arange(10), 4))
     run(tmp_path, data=grouped, fold_strategy="group")

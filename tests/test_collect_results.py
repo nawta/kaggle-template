@@ -64,11 +64,19 @@ def write_oof(run_dir, score, used_folds=(0, 1)):
 
 
 def write_record(run_dir, record):
-    """行数・分割・正解の記録を、いまの oof.csv に合わせてから results.json を書く。"""
+    """行数・分割・fold ごとのスコア・正解の記録を、いまの oof.csv に合わせてから results.json を書く。"""
     oof = A.load_oof(run_dir)
-    n_scored = int(oof["fold"].isin(record["cv"]["used_folds"]).sum())
+    used = record["cv"]["used_folds"]
+    n_scored = int(oof["fold"].isin(used).sum())
+    squared = (oof["pred"] - oof["target"]) ** 2
+    scores = [float(squared[oof["fold"] == fold].mean() ** 0.5) for fold in used]
+    folds = {
+        "fold_scores": {str(fold): score for fold, score in zip(used, scores, strict=True)},
+        "fold_mean": float(np.mean(scores)),
+        "fold_std": float(np.std(scores)),
+    }
     record = record | {
-        "cv": record["cv"] | {"n_rows": len(oof), "n_scored": n_scored, "target_dtype": "float64"},
+        "cv": record["cv"] | folds | {"n_rows": len(oof), "n_scored": n_scored, "target_dtype": "float64"},
         "folds": {"fingerprint": fold_fingerprint(oof[["id", "fold"]]), "n_table": len(oof)},
         "target": {"fingerprint": A.target_fingerprint(oof["id"], oof["target"])},
         "oof": {"sha256": A.file_sha256(run_dir / "oof.csv")},
@@ -636,6 +644,31 @@ def problem_when_recorded(run_dir, score):
     return T.cv_problem(record, run_dir)
 
 
+@pytest.mark.parametrize(
+    ("changes", "named"),
+    [
+        ({"fold_std": 0.0001}, "fold_std"),
+        ({"fold_mean": 1.0}, "fold_mean"),
+        ({"fold_scores": {"0": 1.0, "1": 2.9}}, "fold 1"),
+        # fold ごとの値・平均・標準偏差のつじつまが合っていても、oof.csv と違えば信用しない
+        ({"fold_scores": {"0": 2.0, "1": 2.0}, "fold_mean": 2.0, "fold_std": 0.0}, "fold 0"),
+        ({"fold_scores": {"0": 1.0}, "fold_mean": 1.0, "fold_std": 0.0}, "fold_scores"),  # 悪い fold を消した
+        ({"fold_scores": {"0": 1.0, "1": 3.0, "2": 2.0}}, "fold_scores"),
+    ],
+)
+def test_per_fold_scores_that_oof_does_not_reproduce_are_not_trusted(tmp_path, changes, named):
+    # 再発防止: 記録の fold_std を 0.0001 に書き換えても、比較可能のまま表に載った
+    run_dir = real_run(tmp_path, [0.0] * 4, [1.0, 3.0, 1.0, 3.0])
+    record = A.load_results(run_dir)
+    assert T.cv_problem(record, run_dir) == "" and record["cv"]["fold_std"] == 1.0
+    record["cv"] |= changes
+    problem = T.cv_problem(record, run_dir)
+    assert named in problem and "oof.csv" in problem
+    (run_dir / "results.json").write_text(json.dumps(record))
+    row = scan_one(tmp_path)
+    assert (row["comparable"], row["not_comparable_reasons"]) == ("no", problem)
+
+
 def test_only_the_type_that_was_scored_is_accepted(tmp_path):
     # 再発防止: float64 と float32 のどちらかで一致すれば通していたので、丸めで誤差が消えた CV も正しいことになった
     run_dir = real_run(tmp_path, [100000001.0] * 4, [100000000.0] * 4)
@@ -751,6 +784,18 @@ def test_runs_trained_before_the_time_column_was_written_are_not_comparable(tmp_
     assert T.cv_problem(record, old) == ""
 
 
+def test_collection_stops_on_a_misspelled_setting_and_leaves_the_ledger(tmp_path, monkeypatch):
+    # 時刻の列の綴りが違うと、未来の行で学習した実行まで「比較可能」として台帳に書かれる
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    real_run(tmp_path / "output" / "experiments", [0.0] * 4, [0.5] * 4)
+    (tmp_path / "competition").mkdir()
+    (tmp_path / "competition" / "competition.toml").write_text('[validation]\ntime_col = "date"\n')
+    done = CliRunner().invoke(T.main, [])
+    assert done.exit_code == 1 and isinstance(done.exception, SystemExit)
+    assert "time_col" in done.output and "time_column" in done.output
+    assert not (tmp_path / T.RESULTS_TSV).exists()
+
+
 def lb_ledger(*rows):
     base = {"exp": "exp001_a", "run": "000", "cv": "0.5", "submitted_at": "2027-01-10T00:00:00+00:00"}
     return [base | {"competition": name, "public_lb": lb} for name, lb in rows]
@@ -788,6 +833,9 @@ CHECKED_FIELDS = (
     "comparable",
     "cv",
     "cv.score",
+    "cv.fold_scores",
+    "cv.fold_mean",
+    "cv.fold_std",
     "cv.used_folds",
     "cv.all_folds",
     "cv.n_rows",

@@ -147,6 +147,16 @@ def test_empty_experiment_toml_list_falls_back_to_defaults(project):
     assert E.evaluator_files(project) == list(E.DEFAULT_FILES)
 
 
+@pytest.mark.parametrize(
+    "text", ['[evaluator]\nfile = ["competition/post.py"]\n', "[evaluator]\nfiles = []\nextra = 1\n"]
+)
+def test_a_misspelled_key_in_the_evaluator_table_is_refused(project, text):
+    # 再発防止: files の綴りを間違えると、足したつもりのファイルが黙って凍結から外れた
+    (project / "competition/experiment.toml").write_text(text)
+    with pytest.raises(E.EvaluatorError, match="files"):
+        E.evaluator_files(project)
+
+
 def test_missing_file_cannot_be_frozen(project):
     (project / "utils/folds.py").unlink()
     with pytest.raises(E.EvaluatorError, match="ありません"):

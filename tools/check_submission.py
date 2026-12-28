@@ -202,7 +202,11 @@ def _show(submissions: list[dict], limit: int) -> None:
 @click.option("--no-update", is_flag=True, help="台帳を更新しない")
 def main(competition: str | None, watch: bool, interval: int, limit: int, no_update: bool) -> None:
     root: Path = C.project_root()
-    slug = competition or C.load_competition(root).get("slug") or ""
+    try:
+        slug = competition or C.load_competition(root).get("slug") or ""
+    except C.CompetitionError as exc:
+        click.echo(f"エラー: {exc}", err=True)
+        sys.exit(2)
     if not slug:
         click.echo("エラー: コンペの slug を引数か competition/competition.toml で指定してください", err=True)
         sys.exit(2)

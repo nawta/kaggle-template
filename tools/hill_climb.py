@@ -397,9 +397,10 @@ def main(
         click.echo(f"エラー: 出力先（{out_dir.relative_to(root)}）と同じフォルダがメンバーに入っています", err=True)
         sys.exit(2)
     try:
+        time_column = C.load_competition(root)["validation"]["time_column"]
         base, preds = load_runs(dirs)
         tests = _load_test_preds(dirs, list(preds))
-    except (EnsembleError, A.ArtifactError) as exc:
+    except (EnsembleError, A.ArtifactError, C.CompetitionError) as exc:
         click.echo(f"エラー: {exc}", err=True)
         sys.exit(2)
 
@@ -419,7 +420,7 @@ def main(
             list(preds),
             digest=A.evaluator.code_digest(root),
             metric_name=metric.METRIC_NAME,
-            time_column=C.load_competition(root)["validation"]["time_column"],
+            time_column=time_column,
         )
         weights, optimistic, history = hill_climb(y[scored], sub, metric.score, metric.GREATER_IS_BETTER, **args)
         singles = {k: float(metric.score(_squeeze(y[scored]), _squeeze(v))) for k, v in sub.items()}

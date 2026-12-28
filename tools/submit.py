@@ -33,8 +33,9 @@
 `--execute` は、残り枠の確認から記録までをコンペごとのロックの中で行う（submit_lock）。同時に始めた2つの提出が、
 同じ残り枠を見て両方とも送るのを防ぐため。採点待ちはロックの外で行う。
 
-終了コード: 0 正常 / 1 提出を確認できない（受け付けられたかは不明） / 2 事前検査で不合格 / 3 提出済みだが採点がエラー /
-            4 提出済みだが台帳に記録できなかった / 124 採点待ちが時間切れ
+終了コード: 0 正常 / 1 提出を確認できない（受け付けられたかは不明） / 2 提出していない（事前検査で不合格、設定を読めない、
+            ロックを取れない） / 3 提出済みだが採点がエラー / 4 提出済みだが台帳に記録できなかった（make lb で補う） /
+            124 採点待ちが時間切れ
 """
 
 from __future__ import annotations
@@ -48,6 +49,7 @@ import sys
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import NoReturn
 
 import click
 
@@ -155,27 +157,41 @@ def ledger_lock(path: Path):
             os.close(fd)  # 閉じるとロックも外れる
 
 
+def _locked(path: Path):
+    """path をロックして、開いたファイルを返す（閉じるとロックも外れる）。先に取った提出があれば、終わるのを待つ。"""
+    import fcntl
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = path.open("a")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        say("別の提出が進行中です。終わるのを待ってから、残り枠を確かめ直します")
+        fcntl.flock(handle, fcntl.LOCK_EX)
+    return handle
+
+
 @contextlib.contextmanager
 def submit_lock(root: Path, slug: str):
     """同じコンペへの提出を、1つずつ進める。先に始めた提出があれば、終わるのを待つ。
 
     台帳のロック（ledger_lock）は1回の読み書きだけを守る。こちらは、残り枠の確認・送信・記録をまとめて守る。
     ロックは OS がプロセスの終了時に外すので、残ったファイルは消さなくてよい。
+    ロックを取れなければ、送らずに終わる（重なった提出を防げないため）。
     """
     path = root / "output" / f".submit-{re.sub(r'[^A-Za-z0-9-]', '_', slug)}.lock"
     try:
-        import fcntl
+        handle = _locked(path)
     except ImportError:
         say("警告: この環境ではロックを使えません。同時に別の提出を実行しないでください", err=True)
         yield
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            say("別の提出が進行中です。終わるのを待ってから、残り枠を確かめ直します")
-            fcntl.flock(handle, fcntl.LOCK_EX)
+    except OSError as exc:
+        refuse(
+            f"提出が重ならないようにするロックを取れません（{exc}）。output/ に書き込めて、"
+            f"ロックを使えるファイルシステム（手元のディスクなど）にあるかを確かめてください: {path}"
+        )
+    with handle:
         yield
 
 
@@ -454,6 +470,7 @@ def preflight(
             sample = sample or C.sample_submission_path(comp, root)
             if skip_validation:
                 warnings.append("形式検査を省略しました（--skip-validation）")
+                notes.append("--skip-validation: 形式検査を省略")
             elif sample is None:
                 errors.append(
                     "sample_submission が未設定です。competition/competition.toml の [submission] sample_submission を"
@@ -623,6 +640,13 @@ def say(text: str, *, err: bool = False) -> None:
             os.dup2(os.open(os.devnull, os.O_WRONLY), (sys.stderr if err else sys.stdout).fileno())
 
 
+def refuse(reason: str) -> NoReturn:
+    """まだ何も送っていない段階で、理由を表示して終わる。終了コード 1 は「受け付けられたか不明」なので使わない。"""
+    say(f"エラー: {reason}", err=True)
+    say("提出していません（何も送っていません）", err=True)
+    sys.exit(2)
+
+
 def _run_streaming(args: list[str], on_line=None) -> tuple[int, str]:
     """kaggle CLI を実行し、出力を1行ずつ表示しながら集める。(終了コード, 出力全体) を返す。
 
@@ -697,9 +721,12 @@ def send_and_record(command: list[str], row: dict, ledger: Path) -> str:
         record(ref)  # 番号の行だけを読めなかった場合（CLI の表示が変わったなど）も、提出済みとして残す
         ref = recorded.get("ref", ref)
     if "error" in recorded:
+        lost = "、".join(f"{key}: {row[key]}" for key in ("kernel", "note") if row[key])
         say(
-            f"提出は受け付けられましたが、台帳に記録できませんでした（{recorded['error']}）。"
-            f"{LEDGER_FILE} に ref {ref or '(不明)'} の行を手で足してください（今日の提出枠の数が合わなくなります）",
+            f"提出は受け付けられましたが、台帳に記録できませんでした（{recorded['error']}）。原因を直してから、`make lb`"
+            f"（python -m tools.check_submission {row['competition']}）を実行してください。Kaggle の提出一覧から、"
+            f"ref {ref or '(不明)'} の行が {LEDGER_FILE} に戻ります。戻すまでは、今日の提出枠の数が合いません"
+            + (f"。提出一覧に無い項目は戻らないので、その行に書き足してください（{lost}）" if lost else ""),
             err=True,
         )
         sys.exit(4)
@@ -759,7 +786,10 @@ def main(
 ) -> None:
     K.refuse_execute_in_dry_run(execute)
     root = C.project_root()
-    comp = C.load_competition(root)
+    try:
+        comp = C.load_competition(root)
+    except C.CompetitionError as exc:
+        refuse(str(exc))
     if competition:
         comp["slug"] = competition
     slug = comp.get("slug") or ""

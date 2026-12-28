@@ -40,6 +40,10 @@ DEFAULTS: dict = {
 }
 
 
+class CompetitionError(ValueError):
+    """competition.toml を読めないか、どのツールも読まない項目がある。"""
+
+
 def project_root() -> Path:
     return Path(__file__).resolve().parent.parent
 
@@ -54,12 +58,44 @@ def _merge(base: dict, override: dict) -> dict:
     return out
 
 
+def unknown_settings(written: dict) -> str:
+    """competition.toml の中身のうち、DEFAULTS に無い項目の説明（無ければ空文字）。書ける項目の名前も並べる。"""
+    problems = []
+
+    def compare(given: dict, known: dict, place: str) -> None:
+        if unknown := [key for key in given if key not in known]:
+            problems.append(f"{place} {', '.join(unknown)}（書けるのは {', '.join(known)}）")
+
+    compare(written, DEFAULTS, "表の外の")
+    for name, known in DEFAULTS.items():
+        if isinstance(known, dict):
+            table = written.get(name, {})
+            if isinstance(table, dict):
+                compare(table, known, f"[{name}] の")
+            else:
+                problems.append(f"{name}（[{name}] の表として書く）")
+    return "、".join(problems)
+
+
 def load_competition(root: Path | None = None) -> dict:
-    """設定を既定値に重ねて返す。ファイルが無ければ既定値だけを返す。"""
+    """設定を既定値に重ねて返す。ファイルが無ければ既定値だけを返す。
+
+    綴りを間違えた項目（[validation] の group_column のつもりの group_col など）を無視すると、書いた人が
+    守られていると思っている検査が働かないので、DEFAULTS に無い項目があれば CompetitionError にする。
+    """
     path = (root or project_root()) / CONFIG_FILE
     if not path.exists():
         return copy.deepcopy(DEFAULTS)
-    return _merge(DEFAULTS, tomllib.loads(path.read_text(encoding="utf-8")))
+    try:
+        written = tomllib.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise CompetitionError(f"{CONFIG_FILE} を TOML として読めません: {exc}") from exc
+    if unknown := unknown_settings(written):
+        raise CompetitionError(
+            f"{CONFIG_FILE} に、どのツールも読まない項目があります: {unknown}。"
+            "書いたつもりの設定が効かないので、名前を直すか消してください"
+        )
+    return _merge(DEFAULTS, written)
 
 
 def days_left(deadline: str, today: date | None = None) -> int | None:

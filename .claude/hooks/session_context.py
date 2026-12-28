@@ -2,18 +2,20 @@
 """SessionStart フック: セッションの最初に「いまの状態」を短く知らせる。
 
 設計ドキュメント: docs/agentic_kaggle.md（「ガードレール」）
-関連: .claude/settings.json（登録）, tools/collect_results.py（docs/results.tsv を作る）,
-      tools/run_bg.sh（ジョブの記録）, utils/evaluator.py（凍結の記録）, tests/test_hooks.py
+関連: .claude/settings.json（登録）, tools/collect_results.py（docs/results.tsv を作る）, tools/submit.py（提出台帳）,
+      tools/run_bg.sh（ジョブの記録）, utils/evaluator.py（凍結の記録）, utils/competition.py（設定の綴りの検査）,
+      tests/test_hooks.py
 
 標準出力に書いた内容が Claude のコンテキストに入る。起動・再開・圧縮のたびに呼ばれるので、
 短く・速く・標準ライブラリだけで動くようにしてある（集計はせず、既にあるファイルを読むだけ）。
 読めないファイルがあっても、その項目だけ「読めません」と出して残りは表示する
 （BOM 付きや別の文字コードで保存し直した台帳で、表示全体が消えないようにするため）。
-ガードのフック（guard_bash.py, protect_paths.py）が登録され、実際に確認を返すかもここで点検する。
+ガードのフック（guard_bash.py, protect_paths.py）が登録どおりに起動し、実際に確認を返すかもここで点検する。
 """
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import hashlib
 import io
@@ -21,6 +23,7 @@ import json
 import math
 import os
 import re
+import signal
 import subprocess
 import sys
 from datetime import date, datetime, timezone
@@ -45,10 +48,14 @@ STAMP_LEN = len("20270101-000000_")  # tools/run_bg.sh がジョブ名の前に�
 UNFINISHED = "unfinished"  # tools/collect_results.py と同じ。結果が無い（実行中か途中で落ちた）実行
 SETTINGS_FILE = ".claude/settings.json"
 GUARD_TIMEOUT = 5  # ガードの自己点検で、1つのフックの返事を待つ秒数
-# (フック, 対象のツール, 必ず確認が入るはずの入力)
+# (フック, 登録が要るツール, その先頭のツールに渡すと必ず確認が入るはずの入力)
 GUARDS = (
-    ("guard_bash.py", "Bash", {"command": "kaggle competitions submit -c x -f submission.csv -m x"}),
-    ("protect_paths.py", "Edit", {"file_path": SETTINGS_FILE}),
+    (
+        "guard_bash.py",
+        ("Bash", "mcp__codex__codex", "mcp__codex__codex-reply"),
+        {"command": "kaggle competitions submit -c x -f submission.csv -m x"},
+    ),
+    ("protect_paths.py", ("Edit", "Write", "MultiEdit", "NotebookEdit"), {"file_path": SETTINGS_FILE}),
 )
 
 
@@ -259,15 +266,20 @@ def jobs(root: Path) -> tuple[list[str], list[str]]:
 
 
 def submissions_today(root: Path, slug: str) -> int:
+    """tools/submit.py の submissions_today と同じ規則（コンペ名の無い行も数え、日時を読めない行があれば例外を出す）。"""
     path = root / "docs" / "submissions.csv"
     if not path.exists() or not slug:
         return 0
-    today = datetime.now(timezone.utc).date().isoformat()
-    return sum(
-        1
-        for row in read_table(path, ",")
-        if row.get("competition") == slug and (row.get("submitted_at") or "")[:10] == today
-    )
+    today = datetime.now(timezone.utc).date()
+    used = 0
+    for row in read_table(path, ","):
+        if (row.get("competition") or "") not in ("", slug):
+            continue
+        stamp = datetime.fromisoformat(row.get("submitted_at") or "")
+        if stamp.tzinfo is None:
+            raise ValueError("時差の無い日時")
+        used += stamp.astimezone(timezone.utc).date() == today
+    return used
 
 
 def _head(root: Path, comp: dict, today: date | None) -> list[str]:
@@ -285,10 +297,28 @@ def _head(root: Path, comp: dict, today: date | None) -> list[str]:
         limit = (comp.get("submission") or {}).get("daily_limit", 5)
         try:
             used = str(submissions_today(root, slug))
+        except ValueError:
+            used = "?（docs/submissions.csv に、日時か時差を読めない行があります）"
         except Exception:
             used = "?（docs/submissions.csv を読めません）"
         head += f" / 今日の提出 {used}/{limit}（台帳）"
     return [head]
+
+
+def _settings(comp: dict) -> list[str]:
+    """どのツールも読まない項目が competition.toml にあれば知らせる（学習・fold の作成・提出・集計は、そこで止まる）。"""
+    if not comp:
+        return []
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from utils.competition import unknown_settings  # 標準ライブラリだけで動く
+
+    unknown = unknown_settings(comp)
+    if not unknown:
+        return []
+    return [
+        f"- ⚠ competition/competition.toml に、どのツールも読まない項目がある: {unknown} — "
+        "書いたつもりの検査が効かない。名前を直すまで、学習と提出は止まる"
+    ]
 
 
 def _metric(name: str, greater: bool | None) -> list[str]:
@@ -334,34 +364,60 @@ def _jobs(root: Path) -> list[str]:
     return lines
 
 
-def _guard_problem(root: Path, groups: list, script: str, tool: str, tool_input: dict) -> str | None:
-    """ガードのフックが働いていなければ、その理由を返す。登録を確かめ、実際に起動して確認が返るかを見る。"""
-    registered = any(
-        f".claude/hooks/{script}" in hook.get("command", "")
+def _registered(groups: list, script: str, tool: str) -> list[dict]:
+    """tool を使う前に script を起動する登録。"""
+    return [
+        hook
         for group in groups
         if group.get("matcher", "") in ("", "*") or re.fullmatch(group["matcher"], tool)
         for hook in group.get("hooks", [])
-    )
-    if not registered:
-        return f"{SETTINGS_FILE} に {tool} 用の登録が無い"
+        if hook.get("type") == "command" and f".claude/hooks/{script}" in hook.get("command", "")
+    ]
+
+
+def _reply_problem(root: Path, command: str, tool: str, tool_input: dict) -> str:
+    """登録されたコマンドを、書かれたとおりシェルから起動し、確認が返らなければ理由を返す（返れば空文字）。"""
     payload = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input, "cwd": str(root)}
+    with subprocess.Popen(
+        command,
+        shell=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        cwd=str(root),
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(root)},
+        start_new_session=True,
+    ) as proc:
+        try:
+            out, _ = proc.communicate(json.dumps(payload).encode("ascii"), timeout=GUARD_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(OSError):
+                os.killpg(proc.pid, signal.SIGKILL)  # シェルだけを止めると、フックが残る
+            return "返事が無い"
+    if proc.returncode != 0:
+        return f"起動に失敗（終了コード {proc.returncode}）"
     try:
-        done = subprocess.run(
-            [sys.executable, str(root / ".claude" / "hooks" / script)],
-            input=json.dumps(payload).encode("ascii"),
-            capture_output=True,
-            timeout=GUARD_TIMEOUT,
-            env={**os.environ, "CLAUDE_PROJECT_DIR": str(root)},
-        )
-    except subprocess.TimeoutExpired:
-        return "返事が無い"
-    if done.returncode != 0:
-        return f"起動に失敗（終了コード {done.returncode}）"
-    try:
-        decision = json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"]
+        decision = json.loads(out)["hookSpecificOutput"]["permissionDecision"]
     except (ValueError, KeyError, TypeError):  # 出力なし = 何も確認せずに通した
         decision = "allow"
-    return None if decision in ("ask", "deny") else "確認を求めない"
+    return "" if decision in ("ask", "deny") else "確認を求めない"
+
+
+def _guard_problems(root: Path, groups: list, script: str, tools: tuple, tool_input: dict) -> list[str]:
+    """ガードのフックが働かない理由を、当てはまるツールの名前とあわせて返す（同じコマンドは1回だけ起動する）。"""
+    replies: dict[str, str] = {}
+    affected: dict[str, list[str]] = {}
+    for tool in tools:
+        reasons = []
+        for hook in _registered(groups, script, tool):
+            command = hook["command"]
+            if command not in replies:
+                replies[command] = _reply_problem(root, command, tools[0], tool_input)
+            unblocked = "" if hook.get("onFailure") == "block" else "onFailure が block でなく、落ちると確認なしで通る"
+            reasons.append(replies[command] or unblocked)
+        if "" not in reasons:
+            affected.setdefault(reasons[0] if reasons else f"{SETTINGS_FILE} に登録が無い", []).append(tool)
+    return [f"{script}（{'、'.join(names)}）: {reason}" for reason, names in affected.items()]
 
 
 def _guards(root: Path) -> list[str]:
@@ -369,17 +425,15 @@ def _guards(root: Path) -> list[str]:
     problems = []
     try:
         groups = json.loads(read_text(root / SETTINGS_FILE))["hooks"]["PreToolUse"]
-        for script, tool, tool_input in GUARDS:
-            problem = _guard_problem(root, groups, script, tool, tool_input)
-            if problem:
-                problems.append(f"{script}: {problem}")
+        for script, tools, tool_input in GUARDS:
+            problems += _guard_problems(root, groups, script, tools, tool_input)
     except Exception as exc:  # 点検できないときも「効いていない」として扱う
         problems.append(f"{SETTINGS_FILE} の登録を確かめられない（{type(exc).__name__}）")
     if not problems:
         return ["- ガード: 有効（提出コマンドと設定の編集で、確認が入ることを点検済み）"]
     return [
         f"- ⚠ ガードが効いていません（{' / '.join(problems)}） — "
-        "提出・アップロード・削除の前に確認が入らない。人に報告し、直るまで実行しないこと"
+        "提出・アップロード・削除・設定の編集の前に、確認が入らないことがある。人に報告し、直るまで実行しないこと"
     ]
 
 
@@ -403,6 +457,7 @@ def build(root: Path, today: date | None = None) -> str:
         return _metric(state["name"], state["greater"])
 
     section("コンペ（competition/competition.toml）", head)
+    section("設定の項目（competition/competition.toml）", lambda: _settings(state["comp"]))
     section("指標（competition/metric.py）", metric)
     section("評価器（competition/evaluator.lock.json）", lambda: [f"- 評価器: {evaluator_state(root)}"])
     section("ガード（.claude/settings.json）", lambda: _guards(root))

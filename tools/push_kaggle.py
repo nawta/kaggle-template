@@ -133,9 +133,10 @@ def collect_code_files(root: Path, exps: list[str]) -> list[Path]:
     if missing:
         raise click.ClickException(
             f"評価器の凍結対象のうち、Kaggle へ送る束に入らないファイルがあります: {', '.join(missing)}。"
-            "送るコードの範囲（utils/、competition/、選んだ実験フォルダ）の外にあるか、認証情報らしいとして外されています。"
+            f"送るのは、utils/ と competition/ の .py、competition/ 直下の .toml、選んだ実験フォルダの {'・'.join(EXP_SUFFIXES)} です"
+            "（認証情報らしいものは除く）。"
             "このまま送ると Kaggle 側の評価器のハッシュがローカルと変わり、run が別の系列になります。"
-            "送ってよいコードなら範囲の中に置き、送れないものなら competition/experiment.toml の [evaluator] files から外してください。"
+            "送ってよいファイルなら、そこへ移して [evaluator] files のパスも直し、送れないものなら competition/experiment.toml の [evaluator] files から外してください。"
         )
     return files
 
@@ -148,6 +149,13 @@ def withheld_files(root: Path, exps: list[str]) -> list[tuple[Path, str]]:
         if reason:
             out.append((path, reason))
     return out
+
+
+def _competition(root: Path) -> dict:
+    try:
+        return C.load_competition(root)
+    except C.CompetitionError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 def _truthy(value) -> bool:
@@ -214,7 +222,7 @@ def code(exps: tuple[str, ...], title: str | None, user: str | None, new: bool, 
     """utils / competition / 指定した実験のソースを Dataset として送る。"""
     K.refuse_execute_in_dry_run(execute)
     root = C.project_root()
-    comp = C.load_competition(root)
+    comp = _competition(root)
     title = title or (f"{comp['slug']}-code" if comp.get("slug") else None)
     if not title:
         raise click.ClickException("--title を指定するか、competition/competition.toml に slug を設定してください")
@@ -270,7 +278,7 @@ def kernel(kernel_dir: Path, execute: bool) -> None:
             f"{meta_path} がありません。kernel/kernel-metadata.template.json をコピーして埋めてください"
         )
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    errors, warnings = validate_kernel_metadata(meta, kernel_dir, C.load_competition(root))
+    errors, warnings = validate_kernel_metadata(meta, kernel_dir, _competition(root))
     click.echo(f"ノートブック: {meta.get('id')}（{meta.get('kernel_type')} / {meta.get('code_file')}）")
     click.echo(
         f"インターネット: {meta.get('enable_internet', 'true（未指定）')} / GPU: {meta.get('enable_gpu', 'false')} "
