@@ -9,8 +9,10 @@
   python -m tools.submit output/experiments/exp001_x/000/submission.csv -m "baseline"
   # 2. 人間が内容を確認してから、実際に提出する
   python -m tools.submit output/experiments/exp001_x/000/submission.csv -m "baseline" --execute
-  # コードコンペ（ノートブックの出力を提出）
-  python -m tools.submit submission.csv -m "v3" --kernel nawta/my-inference --kernel-version 3 --execute
+  # コードコンペ（ノートブックの出力を提出）。--run は、推論に使った学習の実行
+  python -m tools.submit submission.csv -m "v3" --kernel nawta/my-inference --kernel-version 3 --run output/experiments/exp001_x/001 --execute
+  # 実行のフォルダの外にあるファイル（後処理したものなど）は、元の実行を --run で指す
+  python -m tools.submit output/post/submission.csv -m "clip" --run output/experiments/exp001_x/001
 
 提出枠は1日数回しかなく、取り消せない。エージェントは dry-run までを行い、
 `--execute` は人間の承認を得てから実行する（Claude Code では .claude/hooks/guard_bash.py が
@@ -23,7 +25,7 @@
 記録は、その行を読んだ瞬間に行う（CLI の終了を待たない）。受け付けられたあとでこのプロセスが
 止められても（外側の timeout、出力先のパイプが閉じる、など）、使った提出枠が台帳から漏れないようにするため。
 
-終了コード: 0 正常 / 1 提出に失敗 / 2 事前検査で不合格 / 3 提出済みだが採点がエラー /
+終了コード: 0 正常 / 1 提出を確認できない（受け付けられたかは不明） / 2 事前検査で不合格 / 3 提出済みだが採点がエラー /
             4 提出済みだが台帳に記録できなかった / 124 採点待ちが時間切れ
 """
 
@@ -126,8 +128,14 @@ def ledger_lock(path: Path):
 
 
 def append_ledger(path: Path, row: dict) -> None:
+    """行を足す。同じ ref の行があれば置き換える。
+
+    提出の途中で tools.check_submission が走ると、同じ提出の行が先に補われていることがあるため。
+    """
+    ref = row.get("ref")
     with ledger_lock(path):
-        write_ledger(path, [*read_ledger(path), row])
+        others = [r for r in read_ledger(path) if not ref or r["ref"] != ref]
+        write_ledger(path, [*others, row])
 
 
 def annotate_ledger(path: Path, ref: str, note: str) -> None:
@@ -150,11 +158,11 @@ def submissions_today(rows: list[dict], competition: str, now: datetime | None =
 # ---- 事前検査 -----------------------------------------------------------------
 
 
-def find_results(file: Path) -> dict | None:
-    """提出ファイルと同じフォルダの results.json を読む（無ければ None）。"""
+def find_results(run: Path) -> dict | None:
+    """実行のフォルダの results.json を読む（無ければ None）。"""
     from utils.artifacts import RESULTS_FILE, load_results
 
-    path = file.parent / RESULTS_FILE
+    path = run / RESULTS_FILE
     return load_results(path) if path.exists() else None
 
 
@@ -190,8 +198,11 @@ def preflight(
     sample: Path | None = None,
     kernel: str | None = None,
     kernel_version: int | None = None,
+    run: Path | None = None,
     allow_partial: bool = False,
     skip_validation: bool = False,
+    untracked: bool = False,
+    use_last_slot: bool = False,
     remaining: int | None = None,
     ledger_rows: list[dict] | None = None,
     now: datetime | None = None,
@@ -200,6 +211,7 @@ def preflight(
     errors: list[str] = []
     warnings: list[str] = []
     info: dict = {"exp": "", "run": "", "cv": ""}
+    notes: list[str] = []  # 検査を通すために使った指定。台帳に残す
     slug = comp.get("slug") or ""
     sub_cfg = comp.get("submission", {})
 
@@ -209,15 +221,40 @@ def preflight(
         errors.append("提出メッセージ（-m）は必須です。何を変えた提出かを書いてください")
     if bool(kernel) != (kernel_version is not None):
         errors.append("コードコンペの提出には --kernel と --kernel-version の両方が必要です")
+    if comp.get("is_code_competition") and not kernel:
+        errors.append(
+            "コード提出型のコンペです（competition.toml の is_code_competition = true）。ファイルは直接提出できません。"
+            "--kernel と --kernel-version でノートブックの出力を提出してください"
+        )
 
-    results = None
+    results = find_results(run) if run else None
+    if run and results is None:
+        errors.append(f"--run のフォルダに results.json がありません: {run}")
     if kernel:
         info["kernel"] = kernel
+        if not run:
+            errors.append(
+                "--kernel には、推論に使った学習の実行を --run output/experiments/<exp>/<run> で指定してください"
+                "（debug の結果でないかの検査と、CV と LB の突き合わせに使います）"
+            )
     else:
         if not file.exists():
             errors.append(f"提出ファイルがありません: {file}")
         else:
-            results = find_results(file)
+            beside = find_results(file.parent)
+            if not run:
+                results = beside
+                if beside is None and untracked:
+                    warnings.append("results.json の無いファイルです（--untracked）。この提出の CV を追跡できません")
+                    notes.append("--untracked: 元の実行が不明")
+                elif beside is None:
+                    errors.append(
+                        "同じフォルダに results.json がありません。debug の結果でないかを確かめられず、CV も追跡できません。"
+                        "元の実行を --run output/experiments/<exp>/<run> で指定してください"
+                        "（元の実行が無いファイルなら --untracked）"
+                    )
+            elif beside is not None and file.parent.resolve() != run.resolve():
+                errors.append(f"提出ファイルは --run とは別の実行のフォルダにあります: {file.parent}")
             sample = sample or C.sample_submission_path(comp, root)
             if skip_validation:
                 warnings.append("形式検査を省略しました（--skip-validation）")
@@ -235,8 +272,6 @@ def preflight(
                 )
                 errors.extend(f"形式: {p}" for p in problems)
 
-    if results is None and not kernel:
-        warnings.append("同じフォルダに results.json がありません。この提出の CV を追跡できません")
     if results is not None:
         exp_name = str(results.get("exp_name", ""))
         info["exp"], _, info["run"] = exp_name.partition("/")
@@ -263,10 +298,21 @@ def preflight(
     info["remaining_source"] = "kaggle" if remaining is not None else "台帳"
     if info["remaining"] <= 0:
         errors.append(f"今日の提出枠が残っていません（{info['remaining_source']}調べ。上限 {limit} 回/日）")
+    elif info["remaining"] == 1 and use_last_slot:
+        warnings.append("今日の提出枠はこれが最後の1回です（--use-last-slot）")
+        notes.append("--use-last-slot: 今日の最後の提出枠")
     elif info["remaining"] == 1:
-        warnings.append("今日の提出枠はこれが最後の1回です")
+        errors.append(
+            "今日の提出枠はこれが最後の1回です。やり直し用に残してください（人が使うと決めた場合だけ --use-last-slot）"
+        )
 
-    left = C.days_left(comp.get("schedule", {}).get("final_submission_deadline", ""), now.date() if now else None)
+    deadline = comp.get("schedule", {}).get("final_submission_deadline", "")
+    left = C.days_left(deadline, now.date() if now else None)
+    if deadline and left is None:
+        errors.append(
+            f"最終提出の締切を読めません: {deadline}。competition/competition.toml の final_submission_deadline は "
+            "YYYY-MM-DD の形で書いてください"
+        )
     if left is not None:
         info["days_left"] = left
         if left < 0:
@@ -275,6 +321,7 @@ def preflight(
             warnings.append(
                 f"締切まで {left} 日です。最終提出に選ぶ {sub_cfg.get('final_selections', 2)} 本を確認してください"
             )
+    info["note"] = "; ".join(notes)
     return errors, warnings, info
 
 
@@ -282,13 +329,24 @@ def preflight(
 
 
 def compose_message(message: str, info: dict) -> str:
-    """Kaggle の提出一覧から実験を逆引きできるよう、実験名と CV を先頭に付ける。"""
+    """Kaggle の提出一覧から実験を逆引きできるよう、実験名と CV を先頭に付ける。
+
+    CV は台帳どうしを比べるときの精度（有効数字 12 桁）で書く。台帳に無い提出を一覧から補うとき
+    （tools.check_submission）、桁が落ちていると実験の CV と一致せず、LB が結び付かないため。
+    """
     head = []
     if info.get("exp"):
         head.append(f"{info['exp']}/{info['run']}")
     if info.get("cv") not in ("", None):
-        head.append(f"cv={float(info['cv']):.6g}")
+        head.append(f"cv={float(info['cv']):.12g}")
     return f"{' '.join(head)} | {message}" if head else message
+
+
+def parse_message(text: str) -> dict:
+    """compose_message が付けた「exp/run cv=値 | 」を読み取る。付いていなければ空のまま返す。"""
+    match = re.match(r"([^\s/|]+)/([^\s|]+) cv=([-+.\w]+) \| ", text)
+    exp, run, cv = match.groups() if match else ("", "", "")
+    return {"exp": exp, "run": run, "cv": cv}
 
 
 def build_command(
@@ -328,6 +386,8 @@ def _run_streaming(args: list[str], on_line=None) -> tuple[int, str]:
 
     on_line は、1行読むたびに（表示より先に）呼ばれる。提出が受け付けられた行を読んだ時点で、
     CLI の終了を待たずに台帳へ記録するために使う。表示に失敗しても、読み取りは最後まで続ける。
+    kaggle CLI は Python 製で、出力先がパイプだと終わるまで出力をためこむ。行がすぐ届くよう
+    PYTHONUNBUFFERED を渡す。
     """
     lines: list[str] = []
     with subprocess.Popen(
@@ -337,6 +397,7 @@ def _run_streaming(args: list[str], on_line=None) -> tuple[int, str]:
         text=True,
         encoding="utf-8",
         errors="replace",  # 読めないバイトが混ざっていても、提出の記録を止めない
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},
     ) as proc:
         assert proc.stdout is not None
         for line in proc.stdout:
@@ -358,8 +419,16 @@ def _run_streaming(args: list[str], on_line=None) -> tuple[int, str]:
     "--wait", type=click.IntRange(min=0), default=None, help="提出後、採点完了まで待つ秒数（0 は 12 時間まで）"
 )
 @click.option("--interval", default=60, show_default=True, help="--wait の確認間隔（秒）")
+@click.option(
+    "--run",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="元になった学習の実行（output/experiments/<exp>/<run>）。--kernel のときと、ファイルが実行のフォルダの外にあるときは必須",
+)
 @click.option("--allow-partial", is_flag=True, help="debug / 一部 fold の結果でも提出する")
 @click.option("--skip-validation", is_flag=True, help="sample_submission との形式検査を省く")
+@click.option("--untracked", is_flag=True, help="元の実行が無いファイルを提出する（台帳のメモに残る）")
+@click.option("--use-last-slot", is_flag=True, help="今日の最後の提出枠を使う（台帳のメモに残る）")
 @click.option("--execute", is_flag=True, help="実際に提出する（付けなければ dry-run）")
 def main(
     file: Path,
@@ -370,8 +439,11 @@ def main(
     kernel_version: int | None,
     wait: int | None,
     interval: int,
+    run: Path | None,
     allow_partial: bool,
     skip_validation: bool,
+    untracked: bool,
+    use_last_slot: bool,
     execute: bool,
 ) -> None:
     K.refuse_execute_in_dry_run(execute)
@@ -390,8 +462,11 @@ def main(
         sample=sample,
         kernel=kernel,
         kernel_version=kernel_version,
+        run=run,
         allow_partial=allow_partial,
         skip_validation=skip_validation,
+        untracked=untracked,
+        use_last_slot=use_last_slot,
         remaining=remaining,
     )
     full_message = compose_message(message, info)
@@ -434,7 +509,7 @@ def main(
             "status": "pending",
             "ref": ref,
             "kernel": f"{kernel}/{kernel_version}" if kernel and kernel_version is not None else (kernel or ""),
-            "note": "",
+            "note": info["note"],
         }
         try:
             append_ledger(ledger, row)
@@ -457,8 +532,9 @@ def main(
     ref = recorded.get("ref") or parse_submission_ref(output)
     if code != 0 and not ref:
         say(
-            f"提出に失敗しました（終了コード {code}）。台帳には記録していません。"
-            f"受け付けられたか分からないときは `kaggle competitions submissions {slug}` で確認してください",
+            f"提出が受け付けられたか分かりません（終了コード {code}。提出の番号を読めませんでした）。"
+            "台帳には記録していません。もう一度提出する前に、`make lb`"
+            f"（python -m tools.check_submission {slug}）で提出一覧に出ていないかを確かめてください",
             err=True,
         )
         sys.exit(1)

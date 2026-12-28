@@ -9,6 +9,8 @@
   python -m tools.check_submission --watch         # 採点が終わるまで待つ
   python -m tools.check_submission titanic         # コンペを指定
 
+Kaggle にあって台帳に無い提出（画面から出したもの、記録の前にツールが止められたもの）は、行を足す。
+
 以前の版は Python API のオブジェクト属性（publicScore など）を直接読んでいたが、
 SDK の更新で属性名と状態の型が変わったため、CLI の JSON 出力を読む形に書き直した。
 """
@@ -24,13 +26,14 @@ from pathlib import Path
 import click
 
 from tools import _kaggle as K
-from tools.submit import LEDGER_FILE, ledger_lock, read_ledger, write_ledger
+from tools.submit import LEDGER_COLUMNS, LEDGER_FILE, ledger_lock, parse_message, read_ledger, write_ledger
 from utils import competition as C
 
 PAGE_SIZE = 100  # 既定の 20 件だと、少し前の提出が台帳と突き合わせられない
 MATCH_WINDOW_SEC = 1800  # ref が無い行をメッセージで対応づけるときに許す時刻のずれ
 MAX_WAIT_SEC = 12 * 60 * 60  # 採点待ちの上限（ノートブックの最長実行時間）
 MAX_FETCH_FAILURES = 5  # 採点待ちの間に許す、連続した問い合わせ失敗の回数
+BACKFILL_NOTE = "Kaggle の提出一覧から補った行"
 
 
 def normalize_submission(record: dict) -> dict:
@@ -71,6 +74,15 @@ def _parse_time(text: str) -> datetime | None:
     return stamp if stamp.tzinfo else stamp.replace(tzinfo=UTC)
 
 
+def _score_columns(sub: dict) -> dict:
+    return {
+        "ref": sub["ref"],
+        "status": sub["status"],
+        "public_lb": "" if sub["public"] is None else repr(sub["public"]),
+        "private_lb": "" if sub["private"] is None else repr(sub["private"]),
+    }
+
+
 def update_ledger_rows(rows: list[dict], submissions: list[dict], competition: str) -> int:
     """台帳の行に状態とスコアを書き戻す。更新した行数を返す。
 
@@ -100,16 +112,36 @@ def update_ledger_rows(rows: list[dict], submissions: list[dict], competition: s
                 claimed.add(match["ref"])
         if match is None:
             continue
-        new = {
-            "ref": match["ref"],
-            "status": match["status"],
-            "public_lb": "" if match["public"] is None else repr(match["public"]),
-            "private_lb": "" if match["private"] is None else repr(match["private"]),
-        }
+        new = _score_columns(match)
         if any(str(row.get(key, "")) != value for key, value in new.items()):
             row.update(new)
             updated += 1
     return updated
+
+
+def backfill_ledger_rows(rows: list[dict], submissions: list[dict], competition: str) -> int:
+    """Kaggle にあって台帳に無い提出を、台帳の行として足す。足した行数を返す。
+
+    画面から出した提出や、記録の前にツールが止められた提出も、使った提出枠として数えるため。
+    ref の無い行を既存の提出に対応づけたあと（update_ledger_rows のあと）に呼ぶ。
+    """
+    known = {r["ref"] for r in rows}
+    missing = [s for s in reversed(submissions) if s["ref"] and s["ref"] not in known]  # 古い順に足す
+    for sub in missing:
+        when = _parse_time(sub["date"])
+        rows.append(
+            dict.fromkeys(LEDGER_COLUMNS, "")
+            | parse_message(sub["description"])
+            | _score_columns(sub)
+            | {
+                "submitted_at": when.astimezone(UTC).isoformat(timespec="seconds") if when else sub["date"],
+                "competition": competition,
+                "file": sub["file"],
+                "message": sub["description"],
+                "note": BACKFILL_NOTE,
+            }
+        )
+    return len(missing)
 
 
 def find_submission(submissions: list[dict], ref: str) -> dict | None:
@@ -194,13 +226,18 @@ def main(competition: str | None, watch: bool, interval: int, limit: int, no_upd
     with ledger_lock(ledger):  # 提出（tools.submit）と同時に走っても、互いの変更を消さない
         rows = read_ledger(ledger)
         changed = update_ledger_rows(rows, submissions, slug)
-        if changed:
+        added = backfill_ledger_rows(rows, submissions, slug)
+        if changed or added:
             write_ledger(ledger, rows)
     if changed:
         click.echo(f"台帳を {changed} 行更新しました。`make results` で docs/experiments.md に反映できます")
-    untracked = len({s["ref"] for s in submissions} - {r["ref"] for r in rows})
-    if untracked:
-        click.echo(f"注意: 台帳に無い提出が {untracked} 件あります（tools/submit.py を通さずに提出したもの）")
+    if added:
+        click.echo(
+            f"注意: 台帳に無い提出が {added} 件あったので、行を足しました（tools/submit.py で記録されなかったもの）"
+        )
+    unnumbered = sum(1 for s in submissions if not s["ref"])
+    if unnumbered:
+        click.echo(f"注意: 番号（ref）を読めない提出が {unnumbered} 件あり、台帳に足していません")
 
 
 if __name__ == "__main__":

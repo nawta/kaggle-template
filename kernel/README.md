@@ -9,7 +9,7 @@
 ローカルで学習 ──▶ 重みを Dataset に      python -m tools.upload_model --dir output/experiments/<exp> --title <slug>-<exp> --new --execute
                   コードを Dataset に      python -m tools.push_kaggle code --exp <exp> --new --execute
                   推論スクリプトを push    python -m tools.push_kaggle kernel --execute
-                  出力を提出              python -m tools.submit submission.csv -m "..." --kernel <user>/<slug>-inference --kernel-version <N> --execute
+                  出力を提出              python -m tools.submit submission.csv -m "..." --kernel <user>/<slug>-inference --kernel-version <N> --run output/experiments/<exp>/<run> --execute
 ```
 
 どのコマンドも、`--execute` を付けるまでは何も送らず、送る内容を表示します。

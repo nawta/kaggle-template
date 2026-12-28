@@ -1,9 +1,12 @@
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from click.testing import CliRunner
 
 from tools import _kaggle as K
 from tools import check_submission as T
+from tools import submit
 
 
 @pytest.mark.parametrize(
@@ -263,3 +266,57 @@ def test_watch_without_any_submission_returns_at_once(monkeypatch):
     monkeypatch.setattr(T, "fetch_submissions", lambda slug: [])
     assert T.wait_for_score("demo", "", timeout=600, sleep=sleep, clock=clock) == (None, [])
     assert clock() == 0
+
+
+@pytest.fixture
+def lb(tmp_path, monkeypatch):
+    """`make lb` を、渡した提出一覧で実行する。"""
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+
+    def invoke(submissions, *extra):
+        monkeypatch.setattr(T, "fetch_submissions", lambda slug: submissions)
+        result = CliRunner().invoke(T.main, ["demo", *extra])
+        assert result.exit_code == 0, (result.output, result.exception)
+        return result.output, submit.read_ledger(tmp_path / submit.LEDGER_FILE)
+
+    return invoke
+
+
+def test_submission_missing_from_the_ledger_is_added_once(lb):
+    # 再発防止: 台帳に無い提出は件数を表示するだけで、今日の提出数に数えられないままだった
+    cv = 0.123456789012  # 台帳の CV と実験の CV は有効数字 12 桁で比べる。桁が落ちると LB が結び付かない
+    message = submit.compose_message("lr | 下げた", {"exp": "expA00_x", "run": "001_seed=1", "cv": cv})
+    listed = [
+        sub("9", message, "2027-01-10T11:00:00.123Z", public=0.4),
+        sub("8", "画面から提出", "2027-01-10 09:00:00", status="pending", public=None),
+    ]
+    output, rows = lb(listed)
+    assert "2 件" in output
+    first = next(row for row in rows if row["ref"] == "9")
+    assert (first["exp"], first["run"], float(first["cv"])) == ("expA00_x", "001_seed=1", cv)
+    assert (first["message"], first["status"], first["public_lb"]) == (message, "complete", "0.4")
+    second = next(row for row in rows if row["ref"] == "8")
+    assert (second["exp"], second["run"], second["cv"], second["public_lb"]) == ("", "", "", "")
+    assert all("補" in row["note"] for row in rows)
+    assert submit.submissions_today(rows, "demo", datetime(2027, 1, 10, 12, tzinfo=UTC)) == 2
+    assert lb(listed)[1] == rows  # もう一度実行しても増えない
+
+
+def test_recorded_submissions_are_updated_and_not_added_again(lb, tmp_path):
+    # ref の無い行（番号を読めなかった提出）は、先にメッセージと時刻で対応づける。足すのはそのあと
+    ledger = tmp_path / submit.LEDGER_FILE
+    stamp = "2027-01-10T10:00:00+00:00"
+    submit.append_ledger(ledger, {"submitted_at": stamp, "competition": "demo", "message": "m", "ref": ""})
+    _, rows = lb([sub("7", "m", "2027-01-10T10:00:05Z", public=0.7)])
+    assert [(row["ref"], row["public_lb"], row["note"]) for row in rows] == [("7", "0.7", "")]
+
+
+def test_submission_without_a_number_is_reported_and_not_added(lb):
+    # 番号が無いと、次に実行したときに同じ提出だと分からず、行が増え続ける。足さずに知らせる
+    output, rows = lb([sub("", "m", "2027-01-10T11:00:00Z")])
+    assert rows == [] and "1 件" in output and "ref" in output
+
+
+def test_no_update_leaves_the_ledger_alone(lb, tmp_path):
+    lb([sub("9", "m", "2027-01-10T11:00:00Z")], "--no-update")
+    assert not (tmp_path / submit.LEDGER_FILE).exists()

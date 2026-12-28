@@ -73,8 +73,10 @@ kaggle kernels logs <user>/<slug>-inference --follow
 ノートブックの実行が成功したら、`/kaggle-submit` の手順で提出する（事前検査 → 承認 → 実行）。
 
 ```
-python -m tools.submit submission.csv -m "<何を変えたか>" --kernel <user>/<slug>-inference --kernel-version <N>
+python -m tools.submit submission.csv -m "<何を変えたか>" --kernel <user>/<slug>-inference --kernel-version <N> --run output/experiments/<exp>/<run>
 ```
+
+`--run` には、そのノートブックが使った重みを学習した run を指定する（必須）。debug や一部 fold の run ではないことの検査と、台帳での CV と LB の対応付けに使う。
 
 ## うまくいかないとき
 

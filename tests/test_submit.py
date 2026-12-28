@@ -1,4 +1,6 @@
 import json
+import shutil
+import sys
 from datetime import UTC, datetime
 
 import pandas as pd
@@ -76,8 +78,9 @@ def test_daily_limit_is_counted_per_utc_day_and_competition(project):
 
 
 def test_kaggle_reported_allowance_wins_over_the_ledger(project):
-    errors, warnings, info = check(project, remaining=1)
+    errors, warnings, info = check(project, remaining=1, use_last_slot=True)
     assert errors == [] and info["remaining_source"] == "kaggle"
+    assert any("最後の1回" in e for e in check(project, remaining=1)[0])  # 指定が無ければ止める（ルール 8）
     assert any("最後の1回" in w for w in warnings)
     assert any("提出枠" in e for e in check(project, remaining=0)[0])
 
@@ -118,8 +121,10 @@ def test_deadline_is_checked(project):
 
 def test_kernel_submission_skips_local_file_checks(project):
     file = project[0] / "submission.csv"
-    errors, _, info = check(project, file=file, kernel="nawta/infer", kernel_version=3)
+    errors, _, info = check(project, file=file, kernel="nawta/infer", kernel_version=3, run=project[1])
     assert errors == [] and info["kernel"] == "nawta/infer"
+    # どの実行の推論かが分からないと、debug の検査も CV と LB の突き合わせもできない
+    assert any("--run" in e for e in check(project, file=file, kernel="nawta/infer", kernel_version=3)[0])
     # kaggle CLI は片方だけだと提出を受け付けない。事前検査の段階で知らせる
     assert any("--kernel と --kernel-version" in e for e in check(project, file=file, kernel="nawta/infer")[0])
     assert any("--kernel と --kernel-version" in e for e in check(project, kernel_version=3)[0])
@@ -447,3 +452,141 @@ def test_dry_run_only_entry_points_refuse_to_send(project, monkeypatch):
     assert not (root / T.LEDGER_FILE).exists()
     dry = CliRunner().invoke(T.main, [str(run / "submission.csv"), "-m", "baseline"])
     assert dry.exit_code == 0 and "dry-run" in dry.output  # --execute が無ければ、いつもどおり検査だけ行う
+
+
+# ---- 事前検査の抜け道と、記録の漏れ（ガードレールの点検で見つかったもの） ------------------------------
+
+
+def edit_results(run, **changes):
+    record = json.loads((run / "results.json").read_text()) | changes
+    (run / "results.json").write_text(json.dumps(record))
+
+
+def test_kernel_submission_gets_the_same_run_checks_as_a_file(project):
+    # 再発防止: --kernel のときは results.json を読まず、debug の実行でも何も言わずに提出できた
+    root, run, _ = project
+    kernel = {"file": root / "submission.csv", "kernel": "nawta/infer", "kernel_version": 3}
+    errors, _, info = check(project, run=run, **kernel)
+    assert errors == [] and (info["exp"], info["run"], info["cv"]) == ("exp001_x", "000", 0.4321)
+    edit_results(run, comparable=False, evaluator={"status": "changed"})
+    errors, warnings, _ = check(project, run=run, **kernel)
+    assert any("全 fold" in e for e in errors) and any("書き換え" in w for w in warnings)
+    assert check(project, run=run, allow_partial=True, **kernel)[0] == []
+    assert any("results.json がありません" in e for e in check(project, run=root / "nowhere", **kernel)[0])
+    assert any("--run" in e for e in check(project, untracked=True, **kernel)[0])  # --untracked では代えられない
+
+
+def test_kernel_submission_is_recorded_with_its_experiment_and_cv(project, cli):
+    # 実験名と CV が台帳に無いと、あとで取得した LB をどの実験とも結び付けられない
+    invoke, calls, root = cli
+    result = invoke("--kernel", "nawta/infer", "--kernel-version", "3", "--run", str(project[1]))
+    assert result.exit_code == 0, result.output
+    row = T.read_ledger(root / T.LEDGER_FILE)[0]
+    assert (row["exp"], row["run"], row["cv"], row["kernel"]) == ("exp001_x", "000", "0.4321", "nawta/infer/3")
+    assert "exp001_x/000 cv=0.4321 | baseline" in calls[0]
+
+
+def test_file_moved_out_of_its_run_folder_does_not_escape_the_checks(project):
+    # 再発防止: debug の実行の submission.csv を別のフォルダへ写すと、警告1つで検査を通っていた
+    root, run, _ = project
+    moved = root / "output" / "post" / "submission.csv"
+    moved.parent.mkdir()
+    shutil.copy(run / "submission.csv", moved)
+    assert any("--run" in e and "--untracked" in e for e in check(project, file=moved)[0])
+    errors, _, info = check(project, file=moved, run=run)
+    assert errors == [] and (info["exp"], info["run"], info["cv"]) == ("exp001_x", "000", 0.4321)
+    edit_results(run, comparable=False)
+    assert any("全 fold" in e for e in check(project, file=moved, run=run)[0])
+
+
+def test_untracked_does_not_excuse_a_debug_run_and_run_must_match_the_folder(project):
+    root, run, _ = project
+    other = root / "output" / "experiments" / "exp001_x" / "001"
+    shutil.copytree(run, other)
+    edit_results(run, comparable=False)
+    assert any("全 fold" in e for e in check(project, untracked=True)[0])
+    # debug の実行のファイルを、別の実行の名前で提出できない
+    assert any("別の実行" in e for e in check(project, run=other)[0])
+
+
+def test_untracked_submission_leaves_a_note_in_the_ledger(project, cli):
+    invoke, _, root = cli
+    (project[1] / "results.json").unlink()
+    refused = invoke()
+    assert refused.exit_code == 2 and not (root / T.LEDGER_FILE).exists()
+    result = invoke("--untracked")
+    assert result.exit_code == 0, result.output
+    row = T.read_ledger(root / T.LEDGER_FILE)[0]
+    assert "--untracked" in row["note"] and (row["exp"], row["cv"]) == ("", "")
+
+
+def test_last_slot_needs_an_explicit_flag_which_is_noted_in_the_ledger(cli, monkeypatch):
+    # 再発防止: 「最後の1回は残す」（AGENTS.md のルール 8）が警告だけで、そのまま提出できた
+    invoke, calls, root = cli
+    ledger = root / T.LEDGER_FILE
+    assert invoke("--use-last-slot").exit_code == 0
+    assert T.read_ledger(ledger)[0]["note"] == ""  # 枠に余裕があるときの指定は、使ったことにならない
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 1)
+    refused = invoke()
+    assert refused.exit_code == 2 and "--use-last-slot" in refused.output and len(calls) == 1
+    assert invoke("--use-last-slot").exit_code == 0
+    assert "--use-last-slot" in T.read_ledger(ledger)[-1]["note"]
+    monkeypatch.setattr(T, "remaining_from_kaggle", lambda slug: 0)
+    assert invoke("--use-last-slot").exit_code == 2 and len(calls) == 2
+
+
+def test_ref_is_recorded_while_a_python_cli_is_still_running(real_cli, monkeypatch):
+    # 再発防止: 本物の kaggle CLI は Python 製で、出力先がパイプだと、終わるまで出力をためこむ。
+    # 番号の行がすぐに届かないので、受け付けられたあとで止められると台帳から漏れた
+    monkeypatch.delenv("PYTHONUNBUFFERED", raising=False)
+    invoke, root = real_cli
+    code = (
+        "import os, time\n"
+        "print('Submission ref: 777')\n"
+        "ledger, found = os.environ['LEDGER'], False\n"
+        "for _ in range(40):\n"
+        "    found = os.path.exists(ledger) and ',777,' in open(ledger, encoding='utf-8').read()\n"
+        "    if found:\n"
+        "        break\n"
+        "    time.sleep(0.05)\n"
+        "print('LEDGER_HAD_ROW' if found else 'LEDGER_WAS_EMPTY')\n"
+    )
+    result = invoke(f"exec '{sys.executable}' - <<'EOF'\n{code}EOF\n")
+    assert result.exit_code == 0, result.output
+    assert "LEDGER_HAD_ROW" in result.output
+    assert [row["ref"] for row in T.read_ledger(root / T.LEDGER_FILE)] == ["777"]
+
+
+def test_unknown_outcome_is_not_reported_as_a_failed_submission(real_cli):
+    # 再発防止: 送ったあとで CLI が落ちても「提出に失敗しました」と表示し、再提出を誘っていた
+    invoke, root = real_cli
+    result = invoke("echo '100% uploaded'\nkill -9 $$\n")
+    assert result.exit_code == 1 and not (root / T.LEDGER_FILE).exists()
+    assert "分かりません" in result.output and "make lb" in result.output
+    assert "提出に失敗しました" not in result.output
+
+
+@pytest.mark.parametrize("deadline", ["2026/12/20", "Dec 20, 2026", "2027-1-9"])
+def test_unreadable_deadline_is_an_error(project, deadline):
+    # 再発防止: 書式の違う締切は黙って読み飛ばされ、締切の検査が働かなかった
+    project[2]["schedule"]["final_submission_deadline"] = deadline
+    assert any(deadline in e and "YYYY-MM-DD" in e for e in check(project)[0])
+
+
+def test_file_submission_to_a_code_competition_is_an_error(project):
+    project[2]["is_code_competition"] = True
+    assert any("is_code_competition" in e and "--kernel" in e for e in check(project)[0])
+    assert check(project, kernel="nawta/infer", kernel_version=3, run=project[1])[0] == []
+
+
+def test_submission_backfilled_before_its_ref_is_read_is_not_counted_twice(tmp_path):
+    # Kaggle の一覧に出てから CLI が番号を表示するまでの間に `make lb` が走ると、先に行が補われている
+    path = tmp_path / "docs" / "submissions.csv"
+    stamp = "2027-01-10T01:00:00+00:00"
+    T.append_ledger(path, {"submitted_at": stamp, "competition": "demo", "ref": "777", "note": "補完"})
+    T.append_ledger(path, {"submitted_at": stamp, "competition": "demo", "ref": "777", "file": "a.csv"})
+    rows = T.read_ledger(path)
+    assert T.submissions_today(rows, "demo", NOW) == 1 and rows[0]["file"] == "a.csv"
+    for _ in range(2):  # 番号の分からない提出どうしは、まとめない
+        T.append_ledger(path, {"submitted_at": stamp, "competition": "demo", "ref": ""})
+    assert T.submissions_today(T.read_ledger(path), "demo", NOW) == 3
