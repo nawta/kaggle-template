@@ -1152,3 +1152,24 @@ def test_use_of_allow_partial_is_noted_in_the_ledger(project, cli):
     assert invoke("--allow-partial").exit_code == 0
     note = T.read_ledger(ledger)[0]["note"]
     assert "--allow-partial" in note and "一部の fold だけ" in note
+
+
+@pytest.mark.parametrize("content", ["{broken", "[]", '{"cv": []}', '{"comparable": "yes"}'])
+@pytest.mark.parametrize("with_run", [False, True])
+def test_damaged_results_json_is_reported_as_an_error(project, content, with_run):
+    # 再発防止: 壊れた記録を読むと例外で落ち、提出しない理由が表示されなかった
+    _, run, _ = project
+    (run / "results.json").write_text(content)
+    errors = check(project, **({"run": run} if with_run else {}))[0]
+    assert len(errors) == 1 and "results.json を読めません" in errors[0] and str(run) in errors[0]
+
+
+def test_untracked_does_not_excuse_a_damaged_results_json(project, cli):
+    invoke, calls, root = cli
+    (project[1] / "results.json").write_text("{broken")
+    errors, warnings, _ = check(project, untracked=True)
+    assert len(errors) == 1 and "results.json を読めません" in errors[0]
+    assert not any("results.json の無いファイル" in w for w in warnings)
+    result = invoke("--untracked")
+    assert result.exit_code == 2 and "results.json を読めません" in result.output
+    assert not calls and not (root / T.LEDGER_FILE).exists()

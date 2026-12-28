@@ -398,8 +398,22 @@ def preflight(
             "--kernel と --kernel-version でノートブックの出力を提出してください"
         )
 
-    results = find_results(run) if run else None
-    if run and results is None:
+    damaged: set[Path] = set()  # results.json が壊れていたフォルダ。「無い」とは別の理由として1回だけ伝える
+
+    def read_results(folder: Path) -> dict | None:
+        try:
+            return find_results(folder)
+        except (ValueError, OSError) as exc:  # JSON でない、項目の型が違う、開けない
+            if folder.resolve() not in damaged:
+                damaged.add(folder.resolve())
+                errors.append(
+                    f"results.json を読めません: {folder}（{exc}）。"
+                    "debug の結果でないかを確かめられないので提出しません。学習し直してください"
+                )
+            return None
+
+    results = read_results(run) if run else None
+    if run and results is None and run.resolve() not in damaged:
         errors.append(f"--run のフォルダに results.json がありません: {run}")
     if kernel:
         info["kernel"] = kernel
@@ -412,13 +426,14 @@ def preflight(
         if not file.exists():
             errors.append(f"提出ファイルがありません: {file}")
         else:
-            beside = find_results(file.parent)
+            beside = read_results(file.parent)
+            absent = beside is None and file.parent.resolve() not in damaged
             if not run:
                 results = beside
-                if beside is None and untracked:
+                if absent and untracked:
                     warnings.append("results.json の無いファイルです（--untracked）。この提出の CV を追跡できません")
                     notes.append("--untracked: 元の実行が不明")
-                elif beside is None:
+                elif absent:
                     errors.append(
                         "同じフォルダに results.json がありません。debug の結果でないかを確かめられず、CV も追跡できません。"
                         "元の実行を --run output/experiments/<exp>/<run> で指定してください"
