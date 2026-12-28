@@ -1437,8 +1437,8 @@ TABLES: dict[str, tuple[str, Callable[[Kb], Iterable[dict]]]] = {
         "id TEXT PRIMARY KEY, slug TEXT, title TEXT, category TEXT, gap_type TEXT, winners_did TEXT, field_did TEXT, "
         "contrast_basis TEXT, why_it_mattered TEXT, impact TEXT, transfer TEXT, evidence_level TEXT, confidence TEXT, "
         f"verdict TEXT /* {VERDICT_REACH}, and field_did only where verdict_note says so */, "
-        "verdict_when_checked TEXT /* what verdict was before it went stale */, verdict_note TEXT, verdict_url TEXT, "
-        "verdict_date TEXT, verdict_model TEXT",
+        "verdict_when_checked TEXT /* what the verifier said, kept when verdict turns stale */, verdict_note TEXT, "
+        "verdict_url TEXT, verdict_date TEXT, verdict_model TEXT",
         insight_records,
     ),
     "insight_ranks": (
@@ -1621,10 +1621,10 @@ def tab_separated(row: Iterable[object]) -> str:
 
 STATEMENT_SECONDS = 30
 TEXT_ROWS = 50
-# The unit of these three is one ASCII character, not one byte of memory. A result costs the characters of its cells, for
-# JSON also those of its column names on every row, and a fixed charge per row and per cell. That adds up to about 100,000
-# rows of one short column. Measured as the peak memory (ru_maxrss) of `sql --json` on Python 3.9, which takes more than
-# 3.14 and more than text output: an ASCII character takes about 4 bytes from reading to printing.
+# The unit of these three is one ASCII character, not one byte of memory. A result costs the characters of its cells,
+# for JSON also those of its column names on every row, and a fixed charge per row and per cell. About 100,000 rows of
+# one short column reach RESULT_SIZE. Measured as the peak memory (ru_maxrss) of `sql --json` on Python 3.9, which takes
+# more than 3.14 and more than text output: an ASCII character takes about 4 bytes from reading to printing.
 RESULT_SIZE = 20_000_000  # the costliest character, a control character that JSON escapes, takes 20 bytes: 400 MB
 ROW_SIZE = 100  # a row takes 400 bytes besides its cells
 CELL_SIZE = 100  # a cell takes 230 bytes when it is empty and 270 when it is a number of 4 digits
@@ -1664,16 +1664,16 @@ def run_statement(
             if held > RESULT_SIZE:
                 raise ResultTooLarge(
                     "the result is too large to print. sql prints at most about "
-                    f"{RESULT_SIZE // (ROW_SIZE + CELL_SIZE):,} rows of one short column, and fewer rows when they have more "
-                    "columns, longer values, or, with --json, longer column names. Add a LIMIT or select fewer columns. To "
-                    "export everything, run build-db and read the file with another program"
+                    f"{RESULT_SIZE // (ROW_SIZE + CELL_SIZE):,} rows of one short column, and fewer rows when they "
+                    "have more columns, longer values, or, with --json, longer column names. Add a LIMIT or select fewer "
+                    "columns. To export everything, run build-db and read the file with another program"
                 )
             rows.append(row)
         return names, rows, sum(1 for _ in cursor)
     except sqlite3.DataError as exc:
         raise ResultTooLarge(
-            f"it builds one value of more than {RESULT_SIZE:,} bytes, which sql does not allow. Build a shorter value, or "
-            "run build-db and query the file with another program"
+            f"it builds one value of more than {RESULT_SIZE:,} bytes, which sql does not allow. Build a shorter value, "
+            "or run build-db and query the file with another program"
         ) from exc
     except sqlite3.OperationalError as exc:
         if str(exc) != "interrupted":
