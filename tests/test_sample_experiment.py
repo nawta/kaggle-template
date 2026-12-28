@@ -13,6 +13,7 @@ import pytest
 from competition import metric
 from tools import collect_results, hill_climb
 from utils import artifacts as A
+from utils import evaluator
 from utils.folds import FoldError, load_folds_meta
 from utils.sample_data import make_sample_data
 from utils.submission import validate_submission
@@ -119,6 +120,8 @@ def test_hydra_entry_point_runs_end_to_end(exp, tmp_path, unmodified_template):
     """Hydra と wandb が入っている環境でだけ動く結合テスト（入口の run.py まで通す）。"""
     pytest.importorskip("hydra")
     pytest.importorskip("wandb")
+    if (ROOT / evaluator.LOCK_FILE).exists():
+        pytest.skip("このリポジトリは凍結中（別プロセスでは差し替えられず、tmp の fold 表で実験を回せない）")
     cmd = [
         sys.executable,
         "-m",

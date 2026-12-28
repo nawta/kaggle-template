@@ -23,14 +23,19 @@ from pathlib import Path
 
 LOCK_FILE = "competition/evaluator.lock.json"
 SPEC_FILE = "competition/experiment.toml"
-# 指標・CV ループ・fold の作り方に加えて、「比較してよい実験か」を決める記録側のコードも対象にする
+# 指標・CV ループ・fold の作り方に加えて、「比較してよい実験か」を決める記録側のコード、
+# アンサンブルの採点、台帳の系列とベストの選び方、凍結の検査そのものも対象にする
 DEFAULT_FILES = (
     "competition/metric.py",
     "utils/cv.py",
     "utils/folds.py",
     "utils/artifacts.py",
     "utils/runner.py",
+    "utils/evaluator.py",
+    "tools/hill_climb.py",
+    "tools/collect_results.py",
 )
+CODE_GLOB = "competition/**/*.py"  # metric.py が import する補助ファイル
 FOLD_GLOB = "output/folds/*.csv"
 GENERATED_PREFIX = "output/"  # Git 管理外の生成物。別の環境では、最初の実行で作り直される
 
@@ -76,19 +81,29 @@ def _checked_relative(rel: str, root: Path) -> str:
 def evaluator_files(root: Path | None = None) -> list[str]:
     """凍結対象のファイル（プロジェクトルートからの相対パス）を返す。
 
-    既定の5ファイルと作成済みの fold 表は、必ず対象になる。competition/experiment.toml の
+    DEFAULT_FILES、competition/ の下の .py、作成済みの fold 表は、必ず対象になる。competition/experiment.toml の
     `[evaluator] files`（nstack と共用）は、対象を「足す」ための一覧で、減らすことはできない。
     一覧に書き忘れただけで凍結から外れたり、一覧の有無で評価器のハッシュ（系列）が
     変わったりしないようにするため。
     """
     root = root or project_root()
     files = list(DEFAULT_FILES)
+    files += [f for f in sorted(p.relative_to(root).as_posix() for p in root.glob(CODE_GLOB)) if f not in files]
     spec = root / SPEC_FILE
     if spec.exists():
         listed = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {}).get("files") or []
         files += [f for f in (_checked_relative(str(item), root) for item in listed) if f not in files]
     tables = sorted(p.relative_to(root).as_posix() for p in root.glob(FOLD_GLOB))
     return files + [t for t in tables if t not in files]
+
+
+def _digest(hashes: dict[str, str]) -> str:
+    """ファイルごとのハッシュ（fold 表を除く）を1つにまとめた短いハッシュ。"""
+    digest = hashlib.sha256()
+    for rel in sorted(f for f in hashes if not f.startswith(GENERATED_PREFIX)):
+        digest.update(rel.encode())
+        digest.update(hashes[rel].encode())
+    return digest.hexdigest()[:12]
 
 
 def code_digest(root: Path | None = None) -> str:
@@ -98,12 +113,7 @@ def code_digest(root: Path | None = None) -> str:
     results.json に記録する（fold 表の違いは fold の fingerprint で別に見る）。
     """
     root = root or project_root()
-    digest = hashlib.sha256()
-    for rel in sorted(f for f in evaluator_files(root) if not f.startswith(GENERATED_PREFIX)):
-        path = root / rel
-        digest.update(rel.encode())
-        digest.update(_sha256(path).encode() if path.is_file() else b"missing")
-    return digest.hexdigest()[:12]
+    return _digest({f: _sha256(root / f) if (root / f).is_file() else "missing" for f in evaluator_files(root)})
 
 
 def read_lock(root: Path | None = None) -> dict | None:
@@ -112,7 +122,12 @@ def read_lock(root: Path | None = None) -> dict | None:
 
 
 def freeze(root: Path | None = None, *, reason: str | None = None, refreeze: bool = False) -> dict:
-    """評価器のハッシュを記録する。既に凍結済みなら refreeze=True と理由が要る。"""
+    """評価器のハッシュを記録する。既に凍結済みなら refreeze=True と理由が要る。
+
+    履歴には、人が「何を直した再凍結か」を後から確かめられるよう、前の世代から変わったファイル
+    （増えたもの・対象から外れたものを含む）、前の世代の digest（台帳の eval_digest と同じ値）、
+    そのときの git のコミットを残す。
+    """
     root = root or project_root()
     previous = read_lock(root)
     if previous and not refreeze:
@@ -128,11 +143,22 @@ def freeze(root: Path | None = None, *, reason: str | None = None, refreeze: boo
     now = datetime.now(UTC).isoformat(timespec="seconds")
     generation = (previous or {}).get("generation", 0) + 1
     history = list((previous or {}).get("history", []))
-    history.append({"generation": generation, "at": now, "reason": (reason or "初回の凍結").strip()})
+    before = (previous or {}).get("files", {})
+    commit = _git_commit(root)
+    history.append(
+        {
+            "generation": generation,
+            "at": now,
+            "reason": (reason or "初回の凍結").strip(),
+            "git_commit": commit,
+            "previous_digest": _digest(before) if previous else None,
+            "changed": sorted(f for f in {*before, *hashes} if before.get(f) != hashes.get(f)) if previous else [],
+        }
+    )
     lock = {
         "generation": generation,
         "frozen_at": now,
-        "git_commit": _git_commit(root),
+        "git_commit": commit,
         "files": hashes,
         "history": history,
     }

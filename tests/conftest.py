@@ -8,6 +8,8 @@
 同じ理由で、提出形式などのコンペ設定（competition/competition.toml）も、このリポジトリのファイルの
 値ではなく既定値を使う。本番の id 列（PassengerId など）を書いたあとも、id 列が "id" の
 サンプル実験を使うテストが落ちないようにするため。
+
+このリポジトリを凍結（make freeze）したあとも同じように動くよう、凍結の記録も「無い」ものとして扱う。
 """
 
 import copy
@@ -18,11 +20,13 @@ import pytest
 
 from competition import metric
 from utils import competition as competition_config
+from utils import evaluator
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 # 差し替える前の、実物の指標と設定（サブプロセスで動かすテストは差し替えられないので、これを見て判断する）
 REAL_METRIC = (metric.METRIC_NAME, metric.GREATER_IS_BETTER)
 REAL_SUBMISSION = competition_config.load_competition(REPO_ROOT).get("submission", {})
+REAL_VALIDATION = competition_config.load_competition(REPO_ROOT).get("validation", {})
 SAMPLE_SETTINGS = ("id_column", "check_row_order")  # サンプル実験の提出ファイルの検査に効く設定
 
 
@@ -70,15 +74,41 @@ def template_competition_settings(monkeypatch):
     )
 
 
+def lock_reader(real, repo_root: Path):
+    """`evaluator.read_lock` の差し替え。このリポジトリの凍結の記録だけを「無い」ことにする。
+
+    ルートを差し替えたテスト（tmp のプロジェクト）は、実物の記録を読む。
+    """
+
+    def read(root=None):
+        if (root or evaluator.project_root()).resolve() == repo_root.resolve():
+            return None
+        return real(root)
+
+    return read
+
+
+@pytest.fixture(autouse=True)
+def template_is_not_frozen(monkeypatch):
+    """このリポジトリを凍結しているかどうかに、テストの結果が左右されないようにする。
+
+    凍結中は、凍結の対象に無い fold 表（テストが tmp に作るもの）で実験を回せないため。
+    """
+    monkeypatch.setattr(evaluator, "read_lock", lock_reader(evaluator.read_lock, REPO_ROOT))
+
+
 @pytest.fixture
 def unmodified_template():
     """別プロセスで、このリポジトリの実物の指標と設定を使うテスト用。
 
     別プロセスでは指標も設定も差し替えられない。指標が RMSE でなくなったあとや、提出形式の設定が
-    サンプル実験（id 列が "id"）と合わなくなったあとは実行しない。
+    サンプル実験（id 列が "id"）と合わなくなったあと、検証の切り方を書いたあと（サンプル実験は
+    group も時刻も無い kfold）は実行しない。
     """
     if REAL_METRIC != ("rmse", False):
         pytest.skip("competition/metric.py が RMSE 以外に置き換えられている（別プロセスでは差し替えられない）")
     defaults = competition_config.DEFAULTS["submission"]
     if any(REAL_SUBMISSION.get(key) != defaults[key] for key in SAMPLE_SETTINGS):
         pytest.skip("competition/competition.toml の提出形式がサンプル実験と違う（別プロセスでは差し替えられない）")
+    if REAL_VALIDATION != competition_config.DEFAULTS["validation"]:
+        pytest.skip("competition/competition.toml に検証の切り方が書かれている（サンプル実験の kfold とは別）")

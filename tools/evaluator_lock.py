@@ -46,6 +46,11 @@ def status() -> None:
         click.echo(f"  {rel}")
     for item in (lock or {}).get("history", []):
         click.echo(f"  世代 {item['generation']}: {item['at']} {item['reason']}")
+        if item.get("changed"):  # 以前の版で作った履歴には無い
+            click.echo(
+                f"    変更: {', '.join(item['changed'])}"
+                f"（前の digest {item['previous_digest']}、commit {(item['git_commit'] or '不明')[:7]}）"
+            )
 
 
 @cli.command()

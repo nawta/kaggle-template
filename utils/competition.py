@@ -1,7 +1,7 @@
 """competition/competition.toml（コンペの不変情報）の読込。
 
 設計ドキュメント: docs/agentic_kaggle.md（「不変情報と方針を分ける」）
-関連: tools/submit.py, tools/check_submission.py, .claude/hooks/session_context.py,
+関連: tools/submit.py, tools/check_submission.py, utils/runner.py（[validation] との照合）, .claude/hooks/session_context.py,
       tests/test_tools_misc.py
 
 標準ライブラリだけで動く（セッション開始フックから毎回呼ぶため）。
@@ -28,6 +28,7 @@ DEFAULTS: dict = {
         "id_column": "",
         "check_row_order": True,
     },
+    "validation": {"strategy": "", "group_column": "", "time_column": ""},
     "code_competition": {
         "internet": False,
         "cpu_runtime_hours": 9.0,

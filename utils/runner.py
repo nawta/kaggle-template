@@ -1,7 +1,7 @@
 """実験1回ぶんの共通の流れ（seed 固定 → 共有 fold → CV → 成果物の保存）。
 
-設計ドキュメント: docs/agentic_kaggle.md（「実験フォルダの構成」）
-関連: utils/cv.py, utils/folds.py, utils/artifacts.py, utils/submission.py,
+設計ドキュメント: docs/agentic_kaggle.md（「実験フォルダの構成」「共有 fold」）
+関連: utils/cv.py, utils/folds.py, utils/artifacts.py, utils/submission.py, utils/competition.py,
       experiments/exp000_sample/pipeline.py（呼び出し例）, tests/test_runner.py
 
 実験フォルダ側に書くのは「データの読み方・特徴量・モデル」だけにして、
@@ -24,7 +24,14 @@ from utils import artifacts, evaluator
 from utils import competition as competition_config
 from utils.artifacts import SUBMISSION_FILE, start_run
 from utils.cv import CVResult, run_cv
-from utils.folds import FoldError, load_or_make_folds, remove_folds
+from utils.folds import (
+    GROUP_STRATEGIES,
+    FoldError,
+    assert_folds_follow_time,
+    load_folds_meta,
+    load_or_make_folds,
+    remove_folds,
+)
 from utils.seed import seed_everything
 from utils.submission import assert_valid_submission
 
@@ -44,6 +51,7 @@ class ExperimentData:
     groups: np.ndarray | None = None
     sample_submission: pd.DataFrame | None = None
     id_col: str = "id"
+    times: np.ndarray | None = None  # 行ごとの時刻（数値か datetime）。train_on="past" の fold の順番を確かめる
 
 
 def run_name(choice: str, overrides=(), *, debug: bool | None = None) -> str:
@@ -75,6 +83,34 @@ def run_name(choice: str, overrides=(), *, debug: bool | None = None) -> str:
         name = f"{name[: MAX_RUN_NAME - 9]}_{hashlib.sha256(name.encode()).hexdigest()[:8]}"
     is_debug = debug_override if debug is None else bool(debug)
     return f"{name}_debug" if is_debug else name
+
+
+def _check_split_against_facts(data: ExperimentData, fold_path, fold_strategy: str, train_on: str) -> None:
+    """実験の分割が、コンペの事実（competition.toml の [validation]）と合っているかを確かめる。
+
+    分割方法は実験ごとの設定で決まるので、group や時系列の構造があるデータを kfold で回しても
+    ほかの検査には掛からず、良すぎる CV が「比較可能」として残る。空の項目は確かめない。
+    """
+    facts = competition_config.load_competition().get("validation", {})
+    required, group_column, time_column = (facts.get(k) or "" for k in ("strategy", "group_column", "time_column"))
+    table = Path(fold_path)
+    made_with = load_folds_meta(table).get("strategy", "記録なし") if table.exists() else fold_strategy
+    if required and (fold_strategy != required or made_with != required):
+        raise FoldError(
+            f"このコンペの分割方法は {required} です（competition/competition.toml の [validation] strategy）が、"
+            f"実験の設定は fold_strategy={fold_strategy}、fold 表 {table} の作り方は {made_with} です"
+        )
+    if (group_column or required in GROUP_STRATEGIES) and data.groups is None:
+        raise FoldError(
+            f"このコンペのデータには group があります（competition/competition.toml の [validation]: "
+            f"strategy={required or '未設定'}, group_column={group_column or '未設定'}）。"
+            "ExperimentData(groups=...) に渡してください。渡さないと、同じ group が学習側と検証側に分かれていないかを確かめられません"
+        )
+    if time_column and train_on == "past" and data.times is None:
+        raise FoldError(
+            f"train_on='past' の実験では、時刻の列 {time_column}（competition/competition.toml の [validation]）を "
+            "ExperimentData(times=...) に渡してください。渡さないと、fold 番号が時刻の順かを確かめられません"
+        )
 
 
 def run_experiment(
@@ -119,6 +155,14 @@ def run_experiment(
     evaluator_state["digest"] = evaluator.code_digest()
     seed_everything(seed)
 
+    frozen = evaluator.frozen_paths()
+    if frozen and Path(fold_path).resolve() not in frozen:
+        raise FoldError(
+            f"評価器は凍結中ですが、fold 表 {fold_path} は凍結の対象に入っていません。このまま学習すると、"
+            "比べる相手のいない別の分割の CV が「凍結中」の結果として残ります。凍結した fold 表を使うか、"
+            "分割を増やすと人が決めたのなら、tools/make_folds.py で表を作ってから make refreeze REASON=... で凍結に加えてください"
+        )
+    _check_split_against_facts(data, fold_path, fold_strategy, train_on)
     assignment = load_or_make_folds(
         fold_path,
         data.train_ids,
@@ -143,6 +187,8 @@ def run_experiment(
                 "学習データの行の並びや内容、ライブラリの版が凍結時と違う可能性があります。"
                 "凍結した環境の output/folds/ をコピーして使ってください（作り直した表は消しました）"
             )
+    if train_on == "past" and data.times is not None:
+        assert_folds_follow_time(folds, data.times)
     if logger is not None:
         if assignment.created:
             logger.info(

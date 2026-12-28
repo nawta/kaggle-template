@@ -244,3 +244,43 @@ def test_removing_a_table_removes_its_meta_too(tmp_path):
     F.remove_folds(path)
     assert list(tmp_path.iterdir()) == []
     F.remove_folds(path)  # 無くてもエラーにしない
+
+
+def test_a_table_without_its_metadata_is_an_error_naming_the_file(tmp_path):
+    # 再発防止: meta が無いと、作成条件と書き換えの検査が両方とも黙って飛ばされていた
+    path = tmp_path / "default.csv"
+    F.load_or_make_folds(path, np.arange(20), n_splits=4, seed=0)
+    meta = Path(str(path) + ".meta.json")
+    kept = meta.read_text()
+    meta.unlink()
+    with pytest.raises(F.FoldError, match="default.csv.meta.json"):
+        F.load_or_make_folds(path, np.arange(20), n_splits=4, seed=0)
+    meta.write_text('{"strategy": "kfold"}')  # 照合する値が無い meta も、書き換えの検査を通ったことにしない
+    with pytest.raises(F.FoldError, match="fingerprint"):
+        F.load_or_make_folds(path, np.arange(20), n_splits=4, seed=0)
+    meta.write_text(kept)
+    assert not F.load_or_make_folds(path, np.arange(20), n_splits=4, seed=0).created
+
+
+@pytest.mark.parametrize("as_times", [np.asarray, lambda days: pd.Timestamp("2027-01-01") + pd.to_timedelta(days, "D")])
+def test_fold_numbers_must_follow_time(as_times):
+    fold = np.repeat([-1, 0, 1], 3)
+    F.assert_folds_follow_time(fold, as_times(np.arange(9)))
+    F.assert_folds_follow_time(fold, as_times([0, 1, 2, 2, 3, 4, 4, 5, 6]))  # 境目の同じ時刻は「未来」ではない
+    with pytest.raises(F.FoldError, match="fold 1"):
+        F.assert_folds_follow_time(fold, as_times([0, 1, 2, 3, 4, 8, 6, 7, 5]))
+    with pytest.raises(F.FoldError, match="fold 0"):  # 常に学習側の行（-1）が、検証より未来にある
+        F.assert_folds_follow_time(fold, as_times([0, 1, 9, 3, 4, 5, 6, 7, 8]))
+
+
+@pytest.mark.parametrize(
+    ("times", "message"),
+    [
+        ([1.0, np.nan, 3.0, 4.0], "欠損"),
+        ([1, 2, 3], "長さ"),
+        (["9/1/2026", "10/1/2026", "11/1/2026", "12/1/2026"], "datetime"),  # 文字列のまま比べると順番が狂う
+    ],
+)
+def test_times_that_cannot_be_ordered_are_rejected(times, message):
+    with pytest.raises(F.FoldError, match=message):
+        F.assert_folds_follow_time([0, 0, 1, 1], times)

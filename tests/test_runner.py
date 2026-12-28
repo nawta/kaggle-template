@@ -9,7 +9,7 @@ import pytest
 from utils import artifacts, evaluator
 from utils import runner as R
 from utils.cv import CVError
-from utils.folds import FoldError
+from utils.folds import FoldError, load_or_make_folds, save_folds
 
 UNFROZEN = {"status": "unfrozen", "generation": 0, "changed": [], "missing": []}
 
@@ -227,8 +227,6 @@ def test_training_scope_is_passed_through_and_recorded(tmp_path):
     data = make_data()
     table = pd.DataFrame({"id": data.train_ids, "fold": np.repeat([-1, 0, 1, 2], 10)})
     path = tmp_path / "folds" / "time.csv"
-    from utils.folds import save_folds
-
     save_folds(table, path)
     seen = {}
 
@@ -353,3 +351,92 @@ def test_fold_table_recreated_on_another_machine_must_match_the_frozen_one(froze
         run(root, data=reordered, fit_predict=fit_predict, **kwargs)
     assert trained == [] and not fold_path.exists()
     assert evaluator.verify(root)["status"] == "frozen"  # 「未生成」に戻っている
+
+
+@pytest.mark.parametrize("already_made", [False, True])
+def test_a_fold_table_outside_the_freeze_cannot_be_used(frozen_project, already_made):
+    # 再発防止: 凍結後に設定の fold_name を変えると新しい表が黙って作られ、「凍結中・比較可能」の新しい系列ができた
+    root = frozen_project
+    folds = root / "output" / "folds"
+    run(root, fold_path=folds / "default.csv")
+    evaluator.freeze(root)
+    if already_made:  # 凍結のあとに tools/make_folds.py で作った表も同じ
+        load_or_make_folds(folds / "v2.csv", np.arange(40), n_splits=4, seed=7)
+    with pytest.raises(FoldError, match="make refreeze"):
+        run(root, fold_path=folds / "v2.csv", fold_seed=7)
+    assert (folds / "v2.csv").exists() is already_made and not (root / "out" / "results.json").exists()
+
+    if already_made:  # 理由を付けて凍結し直せば使える
+        evaluator.freeze(root, refreeze=True, reason="分割を増やす")
+        run(root, fold_path=folds / "v2.csv", fold_seed=7)
+        assert results(root)["evaluator"]["status"] == "frozen" and results(root)["comparable"] is True
+
+
+# ---- コンペの事実（competition.toml の [validation]）との照合 ----
+
+
+@pytest.fixture
+def validation(monkeypatch):
+    def set_facts(**facts):
+        monkeypatch.setattr(R.competition_config, "load_competition", lambda root=None: {"validation": facts})
+
+    return set_facts
+
+
+def test_a_split_other_than_the_required_strategy_is_refused(tmp_path, validation):
+    # 再発防止: group 構造のあるデータを kfold で回しても、「比較可能」の良すぎる CV が台帳に載った
+    run(tmp_path)  # 事実を書く前に作った kfold の表
+    validation(strategy="group", group_column="patient_id", time_column="")
+    with pytest.raises(FoldError, match="kfold"):
+        run(tmp_path)
+    grouped = make_data(groups=np.repeat(np.arange(10), 4))
+    with pytest.raises(FoldError, match="kfold"):  # 設定だけ group に変えても、表が kfold のまま
+        run(tmp_path, data=grouped, fold_strategy="group")
+    new = tmp_path / "folds" / "new.csv"
+    with pytest.raises(FoldError, match="kfold"):
+        run(tmp_path, fold_path=new)
+    assert not new.exists()
+    run(tmp_path, data=grouped, fold_strategy="group", fold_path=new)
+    assert results(tmp_path)["comparable"] is True
+
+
+def test_groups_must_be_passed_when_the_competition_has_groups(tmp_path, validation):
+    grouped = make_data(groups=np.repeat(np.arange(10), 4))
+    run(tmp_path, data=grouped, fold_strategy="group")
+    validation(strategy="group", group_column="patient_id", time_column="")
+    with pytest.raises(FoldError, match="patient_id"):  # 表は group でも、渡されなければ重なりを確かめられない
+        run(tmp_path, fold_strategy="group")
+    validation(strategy="", group_column="patient_id", time_column="")  # 分割方法を決める前でも、group の列だけで効く
+    with pytest.raises(FoldError, match="patient_id"):
+        run(tmp_path, fold_strategy="group")
+
+
+def test_a_hand_made_table_must_record_the_required_strategy(tmp_path, validation):
+    data = make_data(times=np.arange(40))
+    table = pd.DataFrame({"id": data.train_ids, "fold": np.repeat([-1, 0, 1, 2], 10)})
+    path = save_folds(table, tmp_path / "folds" / "time.csv")
+    validation(strategy="time", group_column="", time_column="date")
+    args = {"data": data, "fold_path": path, "fold_strategy": "time", "train_on": "past"}
+    with pytest.raises(FoldError, match="記録なし"):
+        run(tmp_path, **args)
+    save_folds(table, path, meta={"strategy": "time"})
+    run(tmp_path, **args)
+    assert results(tmp_path)["comparable"] is True
+
+
+def test_time_ordered_training_checks_that_folds_follow_time(tmp_path, validation):
+    data = make_data()
+    table = pd.DataFrame({"id": data.train_ids, "fold": np.repeat([-1, 0, 1, 2], 10)})
+    path = save_folds(table, tmp_path / "folds" / "time.csv")
+    args = {"data": data, "fold_path": path, "train_on": "past"}
+    data.times = np.arange(40)[::-1]  # fold 番号が時間と逆。「過去だけで学習」のつもりで未来を学習に使う
+    with pytest.raises(FoldError, match="時刻"):
+        run(tmp_path, **args)
+    data.times = None
+    run(tmp_path, **args)  # 時刻の列を書いていないコンペでは、渡さなくても動く
+    validation(strategy="", group_column="", time_column="date")
+    with pytest.raises(FoldError, match="date"):
+        run(tmp_path, **args)
+    data.times = np.arange(40)
+    run(tmp_path, **args)
+    assert results(tmp_path)["comparable"] is True

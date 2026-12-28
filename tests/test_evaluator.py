@@ -2,7 +2,9 @@ import json
 from pathlib import Path
 
 import pytest
+from click.testing import CliRunner
 
+from tools import evaluator_lock
 from utils import evaluator as E
 
 
@@ -153,3 +155,68 @@ def test_frozen_paths_are_absolute(project):
     E.freeze(project)
     assert E.frozen_paths(project) == {(project / rel).resolve() for rel in E.DEFAULT_FILES}
     assert json.loads((project / E.LOCK_FILE).read_text())["generation"] == 1
+
+
+def test_code_that_ranks_runs_and_verifies_the_freeze_is_frozen_too():
+    # アンサンブルの採点と比較可否（hill_climb）、系列とベストの選び方（collect_results）、凍結の検査そのもの
+    assert {"tools/hill_climb.py", "tools/collect_results.py", "utils/evaluator.py"} <= set(E.DEFAULT_FILES)
+
+
+@pytest.mark.parametrize("helper", ["competition/metric_utils.py", "competition/parts/clip.py"])
+def test_helpers_imported_by_the_metric_are_frozen_without_listing_them(project, helper):
+    # 再発防止: metric.py が import する補助ファイルを書き換えても「凍結中（一致）」のままで、digest も同じだった
+    path = project / helper
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("CLIP = 0.0\n")
+    assert helper in E.freeze(project)["files"]
+    before = E.code_digest(project)
+    path.write_text("CLIP = 0.5\n")
+    state = E.verify(project)
+    assert (state["status"], state["changed"]) == ("changed", [helper])
+    assert E.code_digest(project) != before
+
+
+def test_refreeze_history_says_what_changed_and_from_which_code(project, monkeypatch):
+    commits = iter(["c1", "c2"])
+    monkeypatch.setattr(E, "_git_commit", lambda root: next(commits))
+    fold = project / "output/folds/default.csv"
+    fold.parent.mkdir(parents=True)
+    fold.write_text("id,fold\n1,0\n")
+    E.freeze(project)
+    first_digest = E.code_digest(project)
+
+    (project / "competition/metric.py").write_text("# 公式の定義に合わせてバグを修正\n")
+    fold.unlink()
+    (project / "output/folds/v2.csv").write_text("id,fold\n1,1\n")
+    first, second = E.freeze(project, refreeze=True, reason="指標のバグ修正")["history"]
+    assert (first["git_commit"], first["previous_digest"], first["changed"]) == ("c1", None, [])
+    # 直したファイルだけでなく、対象から外れた表（default）と増えた表（v2）も残る
+    assert second["changed"] == ["competition/metric.py", "output/folds/default.csv", "output/folds/v2.csv"]
+    # 前の世代の digest は、その世代で学習した実験の台帳の eval_digest と同じ値
+    assert (second["git_commit"], second["previous_digest"]) == ("c2", first_digest)
+
+
+def test_history_written_by_an_older_version_can_still_be_refrozen_and_shown(project, monkeypatch):
+    monkeypatch.setattr(E, "project_root", lambda: project)
+    lock = E.freeze(project)
+    lock["history"] = [{"generation": 1, "at": "2026-12-01T00:00:00+00:00", "reason": "初回の凍結"}]
+    (project / E.LOCK_FILE).write_text(json.dumps(lock))
+    (project / "utils/cv.py").write_text("# 直した\n")
+    E.freeze(project, refreeze=True, reason="CV ループのバグ修正")
+    shown = CliRunner().invoke(evaluator_lock.cli, ["status"])
+    assert shown.exit_code == 0, shown.output
+    assert "世代 1: 2026-12-01T00:00:00+00:00 初回の凍結" in shown.output
+    assert "CV ループのバグ修正" in shown.output and "変更: utils/cv.py" in shown.output
+
+
+def test_strict_verify_passes_only_when_frozen_and_unchanged(project, monkeypatch):
+    monkeypatch.setattr(E, "project_root", lambda: project)
+
+    def strict():
+        return CliRunner().invoke(evaluator_lock.cli, ["verify", "--strict"]).exit_code
+
+    assert strict() == E.EXIT_ERROR
+    E.freeze(project)
+    assert strict() == E.EXIT_OK
+    (project / "utils/cv.py").write_text("# 変えた\n")
+    assert strict() == E.EXIT_CHANGED

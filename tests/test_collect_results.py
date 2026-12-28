@@ -1,6 +1,12 @@
 import json
 
+import numpy as np
+import pytest
+from click.testing import CliRunner
+
 from tools import collect_results as T
+from utils import artifacts as A
+from utils.cv import run_cv
 
 
 def result(
@@ -44,6 +50,13 @@ def write(root, exp_name, record):
     path = root / exp_name / "results.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record))
+    write_oof(path.parent, record["cv"]["score"])
+
+
+def write_oof(run_dir, score):
+    """計算し直した RMSE が score になる oof.csv（本物の実行は results.json と一緒に必ず書く）。"""
+    lines = ["id,fold,target,pred", *(f"{i},{i % 2},0.0,{score!r}" for i in range(4))]
+    (run_dir / "oof.csv").write_text("\n".join(lines) + "\n")
 
 
 def test_row_is_built_from_results_json():
@@ -414,3 +427,144 @@ def test_cli_warns_about_unfinished_runs_and_keeps_them_out_of_the_best(tmp_path
     assert marked.exit_code == 0, marked.output
     row = next(r for r in T.read_tsv(tmp_path / T.RESULTS_TSV) if r["exp"] == "exp002_b")
     assert (row["status"], row["note"]) == ("crash", "OOM")
+
+
+# ---- 記録された CV と oof.csv の突き合わせ ----
+
+
+def scan_one(tmp_path):
+    (row,) = T.scan_results(tmp_path)
+    return row
+
+
+def test_recorded_cv_that_oof_does_not_reproduce_is_not_comparable(tmp_path, capsys):
+    # 再発防止: 自作のループや別の指標の CV も、同じ名前なら「比較可能」としてベストになった
+    write(tmp_path, "exp001_a/000", result("exp001_a/000", 0.5))
+    write(tmp_path, "exp002_b/000", result("exp002_b/000", 0.25))
+    write_oof(tmp_path / "exp002_b" / "000", 0.5)  # 記録は 0.25 だが、OOF の RMSE は 0.5
+    rows = T.merge([], T.scan_results(tmp_path), {})
+    assert [(r["exp"], r["cv"], r["comparable"]) for r in rows] == [
+        ("exp001_a", "0.5", "yes"),
+        ("exp002_b", "0.25", "no"),
+    ]
+    reason = rows[1]["not_comparable_reasons"]
+    assert "0.25" in reason and "0.5" in reason and "oof.csv" in reason and rows[0]["not_comparable_reasons"] == ""
+    assert T.best_row(rows, greater_is_better=False)["exp"] == "exp001_a"
+    assert f"exp002_b/000 は比較対象外です: {reason}" in capsys.readouterr().err
+
+
+def test_mean_of_fold_scores_is_not_accepted_as_the_cv(tmp_path):
+    write(tmp_path, "exp001_a/000", result("exp001_a/000", 2.0))  # fold ごとの RMSE（1 と 3）の平均
+    oof = tmp_path / "exp001_a" / "000" / "oof.csv"
+    oof.write_text("id,fold,target,pred\na,0,0,1\nb,1,0,3\n")
+    assert scan_one(tmp_path)["comparable"] == "no"
+    write(tmp_path, "exp001_a/000", result("exp001_a/000", 5**0.5))  # 全行をまとめた RMSE
+    oof.write_text("id,fold,target,pred\na,0,0,1\nb,1,0,3\nc,-1,0,\n")  # 検証に使わない行（-1）は採点に入らない
+    assert scan_one(tmp_path)["comparable"] == "yes"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        None,  # oof.csv が無い
+        "",
+        "id,value\n1,2\n",
+        "id,fold,target,pred\na,0,0,0.5\nb,1,0,\n",  # 未予測の行がある
+        "id,fold,target,pred\na,0,0,x\nb,1,0,y\n",
+    ],
+)
+def test_a_run_without_a_readable_oof_is_not_comparable(tmp_path, content):
+    write(tmp_path, "exp001_a/000", result("exp001_a/000", 0.5))
+    oof = tmp_path / "exp001_a" / "000" / "oof.csv"
+    oof.unlink() if content is None else oof.write_text(content)
+    row = scan_one(tmp_path)
+    assert row["comparable"] == "no" and "oof.csv" in row["not_comparable_reasons"]
+    assert T.best_row([row], greater_is_better=False) is None
+
+
+@pytest.mark.parametrize("dtype", [np.float64, np.float32, np.int64])
+@pytest.mark.parametrize("columns", [None, 1, 3])
+def test_real_runs_reproduce_their_cv_from_oof(tmp_path, dtype, columns):
+    # 正解が float32 で、値に比べて誤差が小さいときも、CSV を経た丸めで「不一致」にしない
+    rng = np.random.default_rng(0)
+    y = (rng.normal(1000.0, 3.0, size=(200, columns or 1))).astype(dtype)
+    y = y[:, 0] if columns is None else y
+    pred_y = y[:, 0] if columns == 1 else y
+    pred = pred_y.astype(float) + rng.normal(scale=1e-3, size=pred_y.shape)
+    folds = np.arange(200) % 4
+    cv = run_cv(y, folds, lambda tr, va, k: pred[va])
+    run_dir = tmp_path / "exp001_a" / "000"
+    A.save_oof(run_dir, [f"{i:03d}" for i in range(200)], y, cv.oof, folds)
+    A.save_results(run_dir, exp_name="exp001_a/000", cv=cv, git={}, fold_fingerprint="f", target_fp="t")
+    row = scan_one(tmp_path)
+    assert (row["comparable"], row["not_comparable_reasons"]) == ("yes", "")
+
+
+def test_mismatch_after_the_evaluator_changed_says_so(tmp_path, monkeypatch):
+    # 指標を直して再凍結したあとの古い結果は、いまの指標では確かめられない。改ざんのように見せない
+    write(tmp_path, "exp001_a/000", result("exp001_a/000", 0.25, digest="old"))
+    write_oof(tmp_path / "exp001_a" / "000", 0.5)
+    monkeypatch.setattr(T.evaluator, "code_digest", lambda root=None: "new")
+    assert "評価器のコードが今と違う" in scan_one(tmp_path)["not_comparable_reasons"]
+    monkeypatch.setattr(T.evaluator, "code_digest", lambda root=None: "old")
+    assert "評価器のコードが今と違う" not in scan_one(tmp_path)["not_comparable_reasons"]
+
+
+def test_reasons_recorded_by_the_run_reach_the_ledger(tmp_path):
+    record = result("exp001_a/000", 0.5, comparable=False) | {
+        "not_comparable_reasons": ["debug 実行", "一部の fold だけ"]
+    }
+    write(tmp_path, "exp001_a/000", record)
+    assert scan_one(tmp_path)["not_comparable_reasons"] == "debug 実行、一部の fold だけ"
+
+
+# ---- 学習し直した run の判定 ----
+
+
+def scanned(cv):
+    return [T.row_from_results(result("exp001_a/000", cv))]
+
+
+def test_verdict_is_cleared_when_the_cv_it_was_given_for_changes():
+    # 再発防止: keep を付けた run を悪い設定で学習し直しても、新しい CV に keep が付いたままだった
+    judged = [scanned(0.5)[0] | {"status": "keep", "note": "score-check passed"}]
+    same = T.merge(judged, scanned(0.5), {})
+    assert (same[0]["status"], same[0]["note"]) == ("keep", "score-check passed")
+    notes: list[str] = []
+    row = T.merge(same, scanned(0.9), {}, notes)[0]
+    assert (row["cv"], row["status"], row["note"]) == ("0.9", "", "score-check passed")  # メモは人の文章なので残す
+    assert len(notes) == 1 and all(text in notes[0] for text in ("exp001_a/000", "keep", "score-check passed", "0.5"))
+
+
+@pytest.mark.parametrize(("new_cv", "status"), [(0.9, ""), (0.5, "keep")])
+def test_verdict_does_not_pass_through_a_crashed_rerun(new_cv, status):
+    judged = [scanned(0.5)[0] | {"status": "keep", "note": "基準"}]
+    crashed = T.merge(judged, [T.unfinished_row("exp001_a", "000", {})], {})
+    assert (crashed[0]["cv"], crashed[0]["status"]) == ("", "keep")
+    notes: list[str] = []
+    row = T.merge(crashed, scanned(new_cv), {}, notes)[0]
+    assert (row["status"], row["note"], len(notes)) == (status, "基準", 0 if status else 1)
+
+
+def test_verdict_on_a_run_without_a_number_survives_rescans():
+    judged = [scanned(float("nan"))[0] | {"status": "discard", "note": "発散"}]
+    assert T.merge(judged, scanned(float("nan")), {})[0]["status"] == "discard"
+
+
+def test_marking_a_rerun_again_binds_the_verdict_to_the_new_cv(tmp_path, monkeypatch):
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    (tmp_path / "docs").mkdir()
+    exp_root = tmp_path / "output" / "experiments"
+    call = CliRunner().invoke
+
+    def status():
+        return T.read_tsv(tmp_path / T.RESULTS_TSV)[0]["status"]
+
+    write(exp_root, "exp001_a/000", result("exp001_a/000", 0.5))
+    call(T.main, ["--mark", "exp001_a/000", "--status", "keep", "--note", "基準"])
+    write(exp_root, "exp001_a/000", result("exp001_a/000", 0.9))
+    done = call(T.main, [])
+    assert status() == "" and "判定" in done.output and "基準" in done.output
+    call(T.main, ["--mark", "exp001_a/000", "--status", "discard"])
+    call(T.main, [])
+    assert status() == "discard"

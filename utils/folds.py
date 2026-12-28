@@ -29,6 +29,7 @@ from sklearn.model_selection import GroupKFold, KFold, StratifiedGroupKFold, Str
 FOLD_COL = "fold"
 TRAIN_ONLY = -1
 STRATEGIES = ("kfold", "stratified", "group", "stratified_group")
+GROUP_STRATEGIES = ("group", "stratified_group")
 
 
 class FoldError(ValueError):
@@ -147,6 +148,30 @@ def assert_no_group_overlap(fold, groups) -> None:
             f"{len(bad)} 個の group が複数 fold にまたがっています（例: {bad.index[:5].tolist()}）。"
             "group リークになるので分割を作り直してください"
         )
+
+
+def assert_folds_follow_time(fold, times) -> None:
+    """fold 番号が時刻の順に並んでいなければエラーにする（train_on="past" の前提）。
+
+    fold=-1 の行は常に学習側なので、最初の検証 fold より後の時刻があってはいけない。
+    境目の同じ時刻が隣の fold に分かれるのは許す（未来を学習に入れてはいないため）。
+    """
+    fold = np.asarray(fold)
+    series = pd.Series(times).reset_index(drop=True)
+    if len(series) != len(fold):
+        raise FoldError(f"times の長さ({len(series)})が fold({len(fold)})と一致しません")
+    if not (pd.api.types.is_numeric_dtype(series) or pd.api.types.is_datetime64_any_dtype(series)):
+        raise FoldError(f"times は数値か datetime で渡してください（文字列は時刻の順に並ばない）: dtype={series.dtype}")
+    if series.isna().any():
+        raise FoldError("times に欠損があります。時刻の分からない行をどう扱うかを決めてから渡してください")
+    latest = None
+    for number, part in series.groupby(fold):  # fold 番号の小さい順（-1 が先頭）
+        if latest is not None and part.min() < latest:
+            raise FoldError(
+                f"fold 番号が時刻の順に並んでいません。fold {number} に {part.min()} の行がありますが、"
+                f"それより番号の小さい fold に {latest} の行があります（未来の行で学習することになります）"
+            )
+        latest = part.max()
 
 
 def fold_fingerprint(folds: pd.DataFrame, id_col: str | None = None) -> str:
@@ -269,6 +294,7 @@ def load_or_make_folds(
     次の場合はエラーにする（どれも、黙って通すと過去の実験と比べられない CV ができる）:
       - 既存の表の作成条件（strategy / n_splits / seed / stratify_bins）が引数と違う
       - 既存の表が作成後に書き換えられている（meta の fingerprint と合わない）
+      - 既存の表に meta（作成条件の記録）が無く、上の2つを確かめられない
       - 渡した ids が fold 表の一部しか含まない（前処理で行が落ちている）。意図して絞るなら allow_subset=True
       - groups を渡したのに、同じ group が複数の fold にまたがっている
       - 表がまだ無いのに allow_subset=True（絞った行から共有の表を作ってしまう）
@@ -307,6 +333,11 @@ def load_or_make_folds(
             )
         folds = load_folds(path)
         meta = load_folds_meta(path)
+        if not meta:
+            raise FoldError(
+                f"fold 表 {path} の作成条件の記録 {_meta_path(path)} がありません。"
+                "作成条件も、作成後の書き換えも確かめられません。表と一緒にコピーするか、save_folds で保存し直してください"
+            )
         wanted = {"strategy": strategy, "n_splits": n_splits, "seed": seed, "stratify_bins": stratify_bins}
         diff = {k: (meta[k], v) for k, v in wanted.items() if k in meta and meta[k] != v}
         if diff:
@@ -314,7 +345,7 @@ def load_or_make_folds(
                 f"既存の fold 表 {path} の作成条件が引数と違います: {diff}（既存, 引数）。"
                 "別名で保存するか、過去の実験と比較できなくなることを承知のうえで作り直してください"
             )
-        if meta.get("fingerprint") and meta["fingerprint"] != fold_fingerprint(folds):
+        if meta.get("fingerprint") != fold_fingerprint(folds):
             raise FoldError(
                 f"fold 表 {path} が作成後に書き換えられています（meta の fingerprint と一致しません）。"
                 "意図した変更なら save_folds で保存し直してください"

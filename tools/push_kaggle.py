@@ -29,6 +29,7 @@ import click
 
 from tools import _kaggle as K
 from utils import competition as C
+from utils import evaluator as E
 
 # 推論側が学習と同じ設定・同じ fold で動くよう、コンペの設定と共有 fold 表も一緒に送る。
 # 指定した実験の学習の記録（results.json。学習で実際に使われた設定が入っている）も送る
@@ -106,6 +107,8 @@ def _candidates(root: Path, exps: list[str]) -> list[Path]:
     files: set[Path] = set()
     for pattern in CODE_GLOBS:
         files.update(p.relative_to(root) for p in root.glob(pattern) if p.is_file())
+    # 評価器のハッシュの対象は必ず送る。欠けると Kaggle 側のハッシュがローカルと変わり、run が別の系列になる
+    files.update(Path(rel) for rel in E.evaluator_files(root) if (root / rel).is_file())
     for exp in exps:
         if not EXP_NAME.match(exp) or ".." in exp:
             raise click.ClickException(f"--exp は experiments/ 直下のフォルダ名にしてください: {exp!r}")

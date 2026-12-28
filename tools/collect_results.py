@@ -1,7 +1,7 @@
 """実験台帳（docs/results.tsv）を results.json から作り直し、docs/experiments.md の表を更新する。
 
 設計ドキュメント: docs/agentic_kaggle.md（「実験台帳」）
-関連: utils/artifacts.py（results.json を書く）, tools/submit.py（提出台帳）,
+関連: utils/artifacts.py（results.json と oof.csv を書く）, competition/metric.py（CV の計算し直し）, tools/submit.py（提出台帳）,
       .claude/hooks/session_context.py（ベスト CV の表示に使う）, tests/test_collect_results.py
 
 使い方（リポジトリのルートで）:
@@ -12,8 +12,11 @@
 台帳の考え方（karpathy/autoresearch の results.tsv と同じ）:
   - 成功した実験だけでなく、捨てた実験（discard）と落ちた実験（crash）も1行残す
   - 自動で埋まる列（CV など）と、人が書く列（status / note / 手入力の LB）を分ける。
-    再集計しても人が書いた列は消えない
+    再集計しても人が書いた列は消えない。ただし status は付けたときの CV に対する判定なので、
+    学習し直して CV が変わったら外す（note は残す）
   - debug 実行や一部 fold だけの実行は「比較不可」としてベストの対象から外す
+  - results.json の CV は信用せず、oof.csv から計算し直して一致したものだけを比較対象にする
+    （自作の CV ループ、fold 平均、同じ名前の別の指標の値が、同じ系列に並ばないようにするため）
   - 指標・評価器のコード・fold 表・正解・学習範囲のどれかが違う実験は「系列」が別になる。
     ベストは系列の中でだけ選び、系列をまたいで CV を比べない
   - 実験と run の名前は、results.json の中身ではなく出力フォルダの名前から取る
@@ -32,10 +35,13 @@ import sys
 from pathlib import Path
 
 import click
+import numpy as np
 
 from tools.submit import LEDGER_FILE, read_ledger
 from utils import competition as C
-from utils.artifacts import RESULTS_FILE, STATUS_FILE
+from utils import evaluator
+from utils.artifacts import RESULTS_FILE, STATUS_FILE, load_oof, pred_columns, target_columns
+from utils.folds import FOLD_COL, TRAIN_ONLY
 
 RESULTS_TSV = "docs/results.tsv"
 EXPERIMENTS_MD = "docs/experiments.md"
@@ -67,6 +73,8 @@ COLUMNS = [
     "fold_fp",
     "target_fp",
     "train_on",
+    "not_comparable_reasons",
+    "status_cv",  # status を付けたときの CV。学習し直して CV が変わったら、判定を引き継がない
 ]
 MANUAL_COLUMNS = ("status", "note")  # 人が書く列。再集計で上書きしない
 SERIES_PARTS = ("metric", "eval_digest", "fold_fp", "target_fp", "train_on")
@@ -158,6 +166,7 @@ def row_from_results(record: dict, exp: str | None = None, run: str | None = Non
         "folds": f"{len(cv.get('used_folds', []))}/{len(cv.get('all_folds', []))}",
         "rows": rows,
         "comparable": "yes" if record.get("comparable", False) else "no",
+        "not_comparable_reasons": "、".join(record.get("not_comparable_reasons") or []),
         "series": series_id(record),
         "seed": "" if record.get("seed") is None else str(record.get("seed")),
         "eval_gen": str(evaluator.get("generation", "")),
@@ -182,8 +191,40 @@ def unfinished_row(exp: str, run: str, status: dict) -> dict:
     }
 
 
+def cv_problem(record: dict, run_dir: Path) -> str:
+    """results.json の CV が oof.csv から再現できなければ、その理由を返す（再現できれば空文字）。
+
+    計算のしかたは utils/cv.py の run_cv と同じ。検証に使う全行の OOF をまとめて competition/metric.py に渡す。
+    """
+    from competition import metric
+
+    recorded = _number((record.get("cv") or {}).get("score"))
+    if recorded is None:
+        return f"{RESULTS_FILE} に有限の CV が無い"
+    try:
+        oof = load_oof(run_dir)
+        scored = oof[oof[FOLD_COL] != TRAIN_ONLY]
+        y = scored[target_columns(oof)].to_numpy()
+        pred = scored[pred_columns(oof)].to_numpy(dtype=float)
+        if not np.isfinite(pred).all():
+            return "oof.csv に未予測の行がある"
+        y, pred = (values[:, 0] if values.shape[1] == 1 else values for values in (y, pred))
+        # 正解を float32 で持っていた実行は、CSV から float64 で読むと末尾がずれる。float32 に戻した値でも照合する
+        targets = [y, y.astype(np.float32)] if np.issubdtype(y.dtype, np.floating) else [y]
+        scores = [float(metric.score(target, pred)) for target in targets]
+    except Exception as exc:
+        # 指標はコンペごとの実装なので、送出される例外の種類は決まっていない。1件の失敗で集計を止めず、理由を残す
+        return f"oof.csv から CV を計算し直せない（{type(exc).__name__}: {exc}）"
+    if any(math.isclose(score, recorded, rel_tol=1e-9, abs_tol=1e-12) for score in scores):
+        return ""
+    problem = f"記録された CV {_fmt(recorded)} が、oof.csv から計算し直した値 {_fmt(scores[0])} と違う"
+    if (record.get("evaluator") or {}).get("digest") != evaluator.code_digest():
+        problem += "（評価器のコードが今と違う状態で学習されている。指標を直したあとなら、学習し直すと比べられる）"
+    return problem
+
+
 def scan_results(exp_root: Path) -> list[dict]:
-    """output/experiments/<exp>/<run>/ を見て、実行ごとの行を作る。"""
+    """output/experiments/<exp>/<run>/ を見て、実行ごとの行を作る。CV を oof.csv から再現できない実行は比較対象外にする。"""
     rows = []
     for run_dir in sorted(p for p in exp_root.glob("*/*") if p.is_dir()):
         exp, run = run_dir.parent.name, run_dir.name
@@ -197,7 +238,11 @@ def scan_results(exp_root: Path) -> list[dict]:
                         f"注意: {results} の exp_name は {recorded} ですが、フォルダの名前（{exp}/{run}）で台帳に載せます",
                         err=True,
                     )
-                rows.append(row_from_results(record, exp, run))
+                row = row_from_results(record, exp, run)
+                if row["comparable"] == "yes" and (problem := cv_problem(record, run_dir)):
+                    row |= {"comparable": "no", "not_comparable_reasons": problem}
+                    click.echo(f"注意: {exp}/{run} は比較対象外です: {problem}", err=True)
+                rows.append(row)
             elif status.exists():
                 rows.append(unfinished_row(exp, run, json.loads(status.read_text(encoding="utf-8"))))
         except (OSError, ValueError) as exc:
@@ -229,7 +274,8 @@ def merge(
 
     LB は「その CV のモデル」を提出したときの値だけを載せる。提出後に同じ run を学習し直して
     CV が変わった場合、古いモデルの LB と新しい CV から Gap を計算しない。
-    LB を外したときは、その旨を notes に足す（呼び出し側が表示する）。
+    status（keep など）も、付けたときの CV に対する判定なので、CV が変わったら外す。メモは人の文章なので残す。
+    LB や status を外したときは、その旨を notes に足す（呼び出し側が表示する）。
     """
     notes = notes if notes is not None else []
     table = {(r["exp"], r["run"]): dict(r) for r in existing}
@@ -247,8 +293,17 @@ def merge(
                 f"{row['exp']}/{row['run']}: {change}ので、"
                 f"以前の LB（{old['lb_public']}）を表から外しました（別のモデルのスコアです）"
             )
-        if merged["status"] == "crash" and not old.get("cv") and new_cv:
-            merged["status"] = ""  # 結果が無かった（落ちた）実験が完走したら、crash の印は外す
+        if merged["status"]:
+            # 途中で落ちた再実行をはさんでも引き継ぐ。結果が無い run に付けた印（crash など）は空のまま
+            judged_cv = _fmt(old.get("status_cv") or old.get("cv"))
+            merged["status_cv"] = judged_cv
+            if new_cv and new_cv != judged_cv:
+                notes.append(
+                    f"{row['exp']}/{row['run']}: CV が {judged_cv or '-'} から {new_cv} に変わったので、"
+                    f"以前の判定（{merged['status']}）を外しました。"
+                    f"メモ「{merged['note']}」は、変わる前の CV について書かれたものです"
+                )
+                merged |= {"status": "", "status_cv": ""}
         merged.update(row)
         table[key] = merged
     for key, row in table.items():
@@ -419,7 +474,7 @@ def main(mark: str | None, status: str | None, note: str | None, lb: float | Non
             target = {col: "" for col in COLUMNS} | {"exp": exp, "run": run, "comparable": "no"}
             rows.append(target)
         if status is not None:
-            target["status"] = status
+            target |= {"status": status, "status_cv": target["cv"]}
         if note is not None:
             target["note"] = note
         if lb is not None:
