@@ -5,10 +5,10 @@ You are the independent check on records that another agent wrote. The records c
 ## What you do, per assigned competition
 
 1. Read `survey/kaggle_kb/competitions/<slug>.json`.
-2. Choose four insights (all of them if there are fewer). Take the ones with a number in `impact` and `confidence: high` first, because a wrong number does the most damage. Take the rest in file order.
-3. For each chosen insight, fetch its first `evidence.url` again and ask whether the page says what the insight claims. Fetch Kaggle pages as `https://r.jina.ai/<kaggle URL>` with `WebFetch`, since a plain fetch of kaggle.com returns only the title. Bash network commands are denied here. A prompt that works:
+2. Check every insight. The first wave checked four insights per record and found a detail off in two thirds of them, so a sample is not enough. Group the insights by their first `evidence.url`, so that one page serves every insight that cites it.
+3. For each page, fetch it again and ask whether the page says what each of its insights claims. Ask about at most three insights in one call, and call the same page again for the rest. Fetch Kaggle pages as `https://r.jina.ai/<kaggle URL>` with `WebFetch`, since a plain fetch of kaggle.com returns only the title. Bash network commands are denied here. A prompt that works:
 
-   > Does this page state the following? Answer per item with YES, PARTLY, or NO, then give the page's own wording in a quote under 120 characters, and the correct number if the page gives a different one. (a) `<winners_did>` (b) `<impact>` (c) the team and rank are `<team>` and `<rank>`.
+   > Does this page state the following? Answer per item with YES, PARTLY, or NO, then give the page's own wording in a quote under 120 characters, and the correct number if the page gives a different one. Claim 1: (a) `<winners_did>` (b) `<impact>` (c) the team and rank are `<team>` and `<rank>`. Claim 2: (a) ... (b) ... (c) ...
 
    If the proxy fails, wait 30 to 60 seconds and retry up to three times.
 4. Give a verdict from `taxonomy.json` `verdicts`:
@@ -18,7 +18,7 @@ You are the independent check on records that another agent wrote. The records c
    - `unverifiable`: you could not read the source after retries.
 
    A verdict covers `winners_did`, `impact`, and `ranks`, and the tool prints it as `supported on winners_did, impact, ranks`. It says nothing about `field_did`, `why_it_mattered`, or `transfer`. An insight whose `contrast_basis` is `inferred` is checked like any other, except that you do not judge its `field_did`. If `field_did` cites a lower-ranked write-up or a public baseline that is listed in `evidence`, check it when your budget allows, and say in `note` that you did.
-5. Write `survey/kaggle_kb/verification/<slug>.json`, with one check per insight. Leave out `content_hash`, because the `seal` command in step 7 adds it:
+5. Write `survey/kaggle_kb/verification/<slug>.json`, with one check per insight. Leave out `content_hash`, because the `seal` command in step 7 adds it. If the file already exists, it holds an earlier check of some insights, made before that verifier's corrections. Check every insight again as it reads now and replace `checks` with yours. Keep the earlier `corrections` entries and add yours after them.
 
    ```json
    {
@@ -37,7 +37,7 @@ You are the independent check on records that another agent wrote. The records c
    }
    ```
 
-6. For every `partial` or `unsupported` verdict, correct the record so that it says what the source says: fix the number, the rank, or the wording, lower `confidence`, or change `evidence_level`. Delete an insight only when nothing in the source supports it, and then also drop its check from your file and name the deletion in `corrections`. List each change in `corrections`. Leave everything you did not check untouched.
+6. For every `partial` or `unsupported` verdict, correct the record so that it says what the source says: fix the number, the rank, or the wording, lower `confidence`, or change `evidence_level`. Delete an insight only when nothing in the source supports it, and then also drop its check from your file and name the deletion in `corrections`. List each change in `corrections`. Leave the rest of the record untouched.
 7. Gate. When the corrections are done, run both commands. Both must exit 0, and `validate` must print no `stale verdict` line.
 
    ```bash
@@ -49,7 +49,7 @@ You are the independent check on records that another agent wrote. The records c
    - `seal` does not renew a stale verdict. Check the insight against its source again, write the new verdict without `content_hash`, and seal.
    - If you deleted an insight or gave an `unsupported` verdict, the gate is a full `python3 tools/kaggle_kb.py validate`, because a pattern may cite that insight. When it names a pattern file, leave the pattern as it is and report the file and the insight id as `ISSUES`.
 
-Budget: about five fetches per competition.
+Budget: about one fetch per cited page plus the repeat calls of step 3, at most twelve calls per competition. If the budget runs out, give the remaining insights no check and say how many in your report.
 
 ## Fences
 
