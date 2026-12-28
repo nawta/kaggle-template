@@ -219,3 +219,132 @@
 - r5 what_didnt_work, 'Auxiliary targets R, C and delta pressure': the i3 note quotes rank 5 as 'We missed out on using delta pressure ... as auxiliary targets', which suggests it was not used rather than tried and failed. Insight i3 field_did still says it did not help, so the record gives no settled wording.
 - r20 key_points, delta pressure as 'the largest gain, found early': the i3 note says no statement by rank 20 that this was its largest gain was found. Insight i3 field_did still says rank 20 calls it that.
 - r3 summary and key_points, 'R/C masking' and 'R or C zeroed with probability 0.2': the i4 note says the code seems to zero R only. Insight i4 is marked supported and still says R or C.
+
+# 第3波のやり直しと、照合の仕上げで残った記述
+
+2026-12-28 から 29 にかけて、第3波の 24 コンペを照合し直し、そのあと未照合だった insight 35 件（20 コンペ）を照合した。
+どちらも、照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。下は、そのとき直せずに残された記述。
+上の一覧と同じく、報告をそのまま載せている。Web の取得はしていないので、どれも未確認。同じコンペが上の一覧にもあるときは、両方を見る。
+
+## asl-fingerspelling
+
+- （やり直し）what_separated_top: 'deep encoders (12 to 24 layers ...)' for the top five includes rank 1, but the i3 check says the depth of the rank 1 encoder was not asked about, so the range is unconfirmed for rank 1 (the i3 title makes the same claim)
+- （やり直し）what_separated_top: 'The field ran the public CTC notebook with small changes' is broader than the write-ups read: rank 109 built on the public encoder-decoder notebook and rank 17 used its own 6-layer Conformer. No check narrowed it, so it was left as is
+- （仕上げ）what_separated_top credits the top five with encoders of 12 to 24 layers. The i3 title says the same, but the i3 verifier note says the depth of the rank 1 encoder was not checked, so the range is unconfirmed for rank 1. Left unchanged.
+- （仕上げ）solutions r109 key point 'augmentation +0.033 (the largest gain)' agrees with i2 field_did, but the i2 verifier note says the rank 109 page was not read, so the number is unchecked. Left unchanged.
+
+## asl-signs
+
+- （やり直し）what_separated_top says the silver teams read trained 'with light augmentation', and the i3 title says they found only flips and light time changes useful. The rank 14 key_points list handedness swap, global 2D affine and random frame masking with ratio 0.75, each at p=0.5. i3 does not mention rank 14 and its field_did was checked only for rank 44, so the record does not settle whether rank 14 is an exception.
+
+## biohub-cell-tracking-during-development
+
+- （やり直し）what_separated_top: 'The top teams ... put most of their modelling effort into a learned division model whose scores enter the global solve'. No check covers this (i3, the division insight, has no verdict). i3 supports only that the division model was the largest single gain at ranks 1, 3 and 4 (rank 5 also has division heads); it says nothing about share of effort. i6 says rank 1 decodes greedily instead of using a global ILP solve. Left unchanged because no check corrected it and the record does not show how effort was split.
+- （やり直し）survey.limitations (outside the fields assigned to this pass, not edited): 'The rank 1 write-up does not explain how its 515 divisions were mined' contradicts the verifier note on i4, which says rank 1 does explain it: early Soon Net versions mined the divisions and the author visually checked a couple hundred of them. The sentence should be removed or rewritten.
+- （仕上げ）r23 key point calls the second-daughter classifier 'the largest single gain' (+0.007 public, +0.010 private). It fits the cumulative numbers listed in the same record, but i3 has no check yet and its verifier note says the rank 23 page was not read for it, so the statement was left unchanged.
+
+## birdclef-2026
+
+- （やり直し）r9 summary and key_points: 'a plain two-model ensemble that was not selected' / 'the unselected raw ensemble'. The i5 note says the reader's summary, without a quote, puts this ensemble after the competition. If so, it was never available to select. Insight i5 uses the same 'unselected' wording, so this needs a re-read of the rank 9 page.
+- （やり直し）what_separated_top: 'They also made the students deliberately different' reads as all gold teams, while i2 lists only ranks 1, 2, 3, 4 and 7. i2 has no verdict in the verification file, so there is no corrected claim to align it with.
+
+## coleridgeinitiative-show-us-the-data
+
+- （やり直し）solutions r41 summary ('the team's best runs were never submitted as final') and what_didnt_work ('the author names the unsubmitted runs as the main miss') use the plural, while insight i1 and its check mention one unselected run at about 0.42 private. No check says how many runs there were, so both were left unchanged.
+
+## csiro-biomass
+
+- （やり直し）what_separated_top: 'Almost every medal team fine-tuned DINOv3 on half images' looks too broad. The record itself describes ranks 13, 36 and 76 as using frozen backbones or cached embeddings, and does not describe a half-image split for rank 10. No check or correction addresses this sentence, so it was left unchanged.
+- （仕上げ）solutions r36 summary (and 'frozen-feature blends' in what_separated_top): says all five pipelines use frozen embeddings. The i7 note says the rank 36 extraction found 'frozen embeddings' stated for the first pipeline only, but the i7 insight still says 'five frozen-feature pipelines'. The insight and the note disagree, so the record alone does not settle it.
+- （仕上げ）solutions r2 key_points: credits the CV and public gain to Mixup and CutMix, while the i5 impact credits it to the 'crop and erasing augmentations'. The i5 note does not say which augmentations the gain belongs to, so this needs the rank 2 page.
+- （仕上げ）what_separated_top: lists test-time training as a source of gains at rank 7, while the i1 impact says no private gain is visible there at two decimals (0.76 to 0.77 public, 0.65 private both times). The verifier did not correct this claim, so it was left as is.
+
+## eedi-mining-misconceptions-in-mathematics
+
+- （やり直し）what_separated_top: 'the silver and non-medal teams read kept a retriever plus one 32B reranker trained on the competition data only'. Insight i7 says rank 164 (non-medal) took its reranker from the public zero-shot notebook, so 'trained' may fit only its retriever. No check or correction covers this wording and i2 uses similar wording, so it was left unchanged.
+
+## feedback-prize-2021
+
+- （やり直し）solutions r33 summary and key_points say thresholds used per-type minimum lengths and minimum probabilities, both tuned on out-of-fold predictions. The i1 verifier note says rank 33 tuned either the lengths or the probabilities in one approach, but i1 field_did still says both. The exact correct wording needs the write-up.
+- （やり直し）what_separated_top says ranks 9 and 10 'finished at the bottom of the gold zone', while leaderboard_note puts the last gold rows at ranks 13 and 14. No check or correction covers this wording, so it was left as is.
+
+## h-and-m-personalized-fashion-recommendations
+
+- （仕上げ）baseline: the starter notebook named as a second public source of the frame appears in no insight or verifier note, so the record does not show when it was published. The sentence now places it 'during the competition' instead of 'early'.
+
+## happy-whale-and-dolphin
+
+- （やり直し）insight i4 field_did still says rank 36 tuned the dynamic-margin range 'by hand', and its evidence note says 'hand-tuned'; the i4 check note says the write-up reports testing ranges, not doing so by hand. Not edited, because insights are fenced.
+- （やり直し）what_separated_top: 'Everyone had ArcFace on detector crops' is broader than the record: solution u1 used triplet loss and Siamese models, and the r72 source gives no model details. No check covers this sentence.
+- （やり直し）what_separated_top: 'all on large backbones at 768 to 1024 px' does not fit rank 3's fin model (EfficientNet-B7 at 512 in its key_points), and the record gives no resolution for rank 10. No check covers it.
+- （やり直し）what_separated_top: 'The silver and bronze teams read here fell short on at least one of these' names only ranks 14, 28 and 81; ranks 36 and 72 were also read, and the record does not show where they fell short. No check covers it.
+
+## llms-you-cant-please-them-all
+
+- （やり直し）solutions[r39].what_didnt_work: 'the author agrees with a commenter that the result was mostly luck and trial and error'. The notes attribute the wording to the rank 178 commenter and say it is not in the write-up, but do not say whether the author agreed in thread 563137.
+- （やり直し）solutions[r5].what_didnt_work: 'Adding random words did not work for the 099 and 909 attacks at first'. The rank 5 quote in the i1 check has no 'at first'; the notes do not show whether it worked later.
+
+## lmsys-chatbot-arena
+
+- （やり直し）leaderboard_note: 'Among the teams read, the old public order held' does not hold strictly inside the record: r2 key_points give 0.868 public for rank 2, r1 key_points give 0.876 (with TTA) for rank 1, so rank 2 was ahead of rank 1 on the old public leaderboard. Insight i8, which has no verdict in the verification file, makes the same claim ('the old public order did carry over'), so the summary was left as it is.
+- （仕上げ）leaderboard_note says 'Among the teams read, the old public order held', but the record's own numbers put rank 1 (0.876 public with TTA) behind rank 2 (0.868) on the old public leaderboard. No verdict or correction addresses this, and insight i8 (why_it_mattered) says the same thing, so I left both unchanged. A fix would have to change the insight too.
+
+## MABe-mouse-behavior-detection
+
+- （やり直し）solutions r12 summary: reads as if all five model families, TabM included, sampled from the real-negative and maybe-negative pools. The i3 check note says 'not for TabM', but i3 itself does not state the exception and the note does not say how TabM was handled, so it was left unchanged.
+
+## nvidia-nemotron-model-reasoning-challenge
+
+- （やり直し）what_separated_top: 'ranks 1, 3 and 6 turned cryptarithm into a memorized catalog plus a short search' credits rank 6 with memorization, but i2 winners_did and the r6 fields describe only a DFS with a reversed-mode retry for rank 6. i2 has no verdict and its title and ranks also include rank 6, so the record does not settle it.
+- （やり直し）what_separated_top: the cryptarithm range '8% to 24-43% of the category' has a lower end of 24% that no insight or note states (the record gives 42.94% for rank 1, and 240/654 at best and 170/654 in the final submission for rank 6).
+- （やり直し）baseline: 'Ranks 3, 4, 6, 18 and 158 all say they started from it' does not fit the r158 summary and i4, where rank 158 first trained on its own solver traces and switched to the public traces later. No check covers this sentence.
+
+## ranzcr-clip-catheter-line-classification
+
+- （やり直し）what_separated_top: 'Every gold team read added supervision or scale on top of the public 3-stage ResNet200D recipe' can be read as every gold team building on that recipe, while `baseline` says only ranks 2, 3 and 7 did. No check or correction covers this wording, so it was left as is.
+- （やり直し）verification file, first entry of `corrections` ('summary fields (consistency pass): what_separated_top: ...'): it describes a rewrite of the committed first-pass text (4049353). The uncommitted second-pass record has since replaced that text, so the wording it names (for example 'Rank 6 used no masks') is no longer in what_separated_top. This is a stale log line, not a wrong statement in the record, and it was left as is.
+
+## rogii-wellbore-geology-prediction
+
+- （仕上げ）r20 key_points: 'the best-CV blend (5.398) scored 6.424 and was not selected' sits beside the r20 summary 'the submissions were selected on CV'. i3 says only that an unselected blend had 'better CV and worse public'. The record and notes do not say whether it had the best CV of all four blends, so the statement is unchanged.
+
+## rsna-2024-lumbar-spine-degenerative-classification
+
+- （やり直し）baseline: 'The shared tools that most write-ups build on were hengck23's notebook, a public two-stage demo workflow thread, and brendanartley's dataset'. The insights name hengck23's code at ranks 1, 2 and 27 and the coordinate dataset at ranks 1, 3, 4 and 5, and do not mention the demo thread, so 'most' cannot be confirmed without new evidence. No verifier note covers it.
+- （仕上げ）i4 and solutions r2 disagree, and the insight is the older text. i4 winners_did, its evidence note and the i4 check say the readable part of the rank 2 write-up does not give the noise-removal rule. r2 key_points give it (a gap of 0.8 or more to the out-of-fold prediction, CV 0.3687, 1% gain on both leaderboards), and a later entry in corrections says Yuji's section states it. I left r2 unchanged because it follows that later reading, and I may not edit insights. i4 needs an update and a new check by a verifier.
+
+## rsna-breast-cancer-detection
+
+- （やり直し）leaderboard_note: 'rank 6's single multi-view model 0.64 [public] and 0.46 [private]' differs from r6 key_points, which give the plain multi-view model at 1536x768 public 0.59 and private 0.46. It may be a different model (rank 6 also lists 1024x512 ones), but neither the record nor the notes say which, so it was left as is.
+
+## sartorius-cell-instance-segmentation
+
+- （やり直し）Verification file, not a summary field: the first three older `corrections` lines (consistency pass on baseline and what_separated_top) quote wording that is no longer in the record, such as 'was enough for the bronze zone'. The current text does not contradict them, so I left those lines as they are.
+
+## siim-covid19-detection
+
+- （仕上げ）solutions r1 summary says 'four detector families', but i2 winners_did lists YOLOv5x6, EfficientDet-D7 and two Faster R-CNN FPN models, which reads as four detectors in three families. The i2 evidence note also says 'four detector families' and the verifier did not correct it, so it was left.
+- （仕上げ）solutions r3 and r6 key points still tag some claims '(search summary)' although the verifier later fetched both write-ups. The notes confirm some of them (r3 100-pixel crop margin, r6 rank 33 to 6) but not all (for example r3 CV opacity AP 0.5623), so these source labels were left.
+
+## tlvmc-parkinsons-freezing-gait-prediction
+
+- （やり直し）insights i1 winners_did (fenced, not edited): still says rank 3 used 'patches of 7 to 13 samples', while the i3 correction removed the unit because the page gives none.
+- （やり直し）what_separated_top: 'the public baseline and the silver write-ups ... leaned on a position-in-recording feature' can be read as including the public baseline. Insight i1 credits the feature only to the two silver write-ups, and the baseline code was not read. No check covers this, so it was left.
+
+## um-game-playing-strength-of-mcts-variants
+
+- （やり直し）what_separated_top: 'rank 30 names its trust in CV as the reason it missed gold' is stronger than i5, which says the team probably would have had a chance for gold by choosing on the LB. No check or correction covers this wording, so it was left unchanged.
+- （やり直し）what_separated_top: 'Almost every gold team read here' is loose for five of the seven gold write-ups read (ranks 1 to 7). The ranks it lists are correct and no check narrowed the phrase, so it was left unchanged.
+- （やり直し）survey.limitations (outside the listed fields): 'the statement that none of them used flip augmentation' refers to the old claim about the public notebooks. The record now says only that no write-up read describes them as using it.
+- （やり直し）solutions r1 key_points: the removed clause may have been the author's general remark about CV-tuned weights. The record and notes cannot show whether he made it; it was replaced because it conflicts with the public scores in the i5 note.
+
+## us-patent-phrase-to-phrase-matching
+
+- （やり直し）r7 key_points: 'with n set to 0 or 20' is stricter than the page quote in the i3 verifier note ('set mostly to 0 or 20'). Left as is, because insights i3 (evidence note) and i4 also say 0 or 20 and insights may not be edited.
+- （仕上げ）what_separated_top credits rank 1's ensemble gain of private 0.8745 to 0.8779 to the BiLSTM head on a frozen embedding layer, but the r1 key_points give 0.8745 to 0.8775 for that step and 0.8775 to 0.8779 for later tuning (learning rate, RNN output dim). No insight or verifier note covers this, so it was left unchanged.
+- （仕上げ）what_separated_top calls rank 31's 155 models a 'stack', while i4, i5 and the r31 entry describe a hill-climbing blend that beat second-stage stacking. No verdict corrects the word (i1 and i4 do not address it), so it was left unchanged.
+- （仕上げ）The r8 stack field lists deberta-v3-large, while the verifier notes for i2 and i3 say the write-up does not name the backbone behind the reported scores. The stack field is outside the fields of this pass, and the notes do not say whether the backbone is named elsewhere in the write-up.
+
+## waveform-inversion
+
+- （仕上げ）insights i1 field_did (not editable in this pass) still says rank 45 trained the public code 'for up to 200 epochs'. The corrected i6 and its verifier note give runs of 150 to 258 epochs, and 50 for InternImage. The verifier needs to fix i1 and refresh its verdict hash.
