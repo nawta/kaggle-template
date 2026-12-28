@@ -1,0 +1,764 @@
+{
+  "schema_version": 1,
+  "slug": "biohub-cell-tracking-during-development",
+  "title": "Biohub - Cell Tracking During Development",
+  "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development",
+  "year": 2026,
+  "kind": "research",
+  "domains": ["medical_imaging", "video", "3d_point_cloud", "graph"],
+  "task_types": ["tracking", "object_detection"],
+  "traits": [
+    "train_test_shift",
+    "group_structure",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "weak_labels",
+    "small_data",
+    "class_imbalance",
+    "unlabeled_data_available",
+    "external_data_allowed",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "multi_stage_pipeline",
+    "code_competition",
+    "inference_time_limit"
+  ],
+  "metric": "adjusted_edge_jaccard + 0.1 * division_jaccard (CZI Biohub Zebrafish metric; nodes matched within 7.0 µm)",
+  "n_teams": 3947,
+  "summary": "Detect every nucleus in 3D light-sheet movies of zebrafish embryos (100 frames of 64x256x256 voxels, anisotropic 1.625 / 0.40625 µm) and link them through time into a lineage graph with divisions. Only about 3% of cells are annotated (about 133k cells and 151 divisions in 199 training movies from two embryos), the metric scores edges against that sparse ground truth with a penalty for over-predicting nodes, and the public and private test sets are each a different unseen embryo, the private one sparse and dim.",
+  "baseline": "The host baseline (royerlab) is a TemporalUNet3D detector with a node transformer linker and an ILP solved through tracksdata. The field converged on pilkwang's public 'learned graph' notebook and its checkpoints, which were trained on all 199 training movies, and on a chain of forks (frontier947, Harmonic Fusion, anvithpothula's x138 / 'Biohub 0.953 LB') that added a two-seed blend, flip TTA, a coordinate-refinement head, motion relinking, gap filling, geometric 'safe divisions' and line-fit smoothing. x138 unchanged scored 0.953 public and 0.917 to 0.918 private, below the rank 347 bronze score of 0.9204, while hundreds of teams sat at 0.953 or more on the public board.",
+  "what_separated_top": "The top teams trained their own detectors and linkers and judged them on data those models had not seen, then put most of their modelling effort into a learned division model whose scores enter the global solve. The field post-processed shared public checkpoints that had been trained on every training movie, validated in-sample, tuned graph-repair knobs to a one-embryo public leaderboard, and lost about 0.035 from public to private.",
+  "leaderboard_note": "Private: rank 1 0.97759, rank 2 0.97041, rank 3 0.96714, rank 4 0.96234, gold cutoff (rank 17) 0.94235, first silver (rank 18) 0.94188, rank 49 0.93498, rank 224 0.92247, rank 347 (bronze) 0.92042; the bronze cutoff was not established. Shake-up was large and one-directional for public-notebook pipelines: x138 went 0.953 public to 0.917 private, rank 23 went 0.971 to 0.939, and the rank 10 team rose from public rank 1838 (0.937) to private rank 10 (0.948). Among released top pipelines the move was small: rank 1 0.976 to 0.977, rank 2 0.968 to 0.970, rank 3 0.977 to 0.967, rank 4 0.969 to 0.962. Public and private are separate embryos; a post-mortem thread reports 141 private movies at 60 to 100 cells per frame against 160 to 260 for the public embryo, and the rank 9 write-up gives the split as 29% / 71%.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Reader proxy returned ranks 1 to 4 and 8 to 49 with scores, medals and write-up links; ranks 5 to 7 and everything below 49 were missing and no team total was shown. Gold ran through rank 17."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric definition, voxel scale and submission format. No team count, timeline or code-competition rules in the extract."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 720 at offset 0: 3,947 teams, metric name, and write-up links for 18 ranks."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list. Source of the titles of the lower-rank write-ups (ranks 91, 172, 173, 224, 347) that the solutions index does not list."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/discussion/749714",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Post-mortem 'a sparse, dim private embryo - late ladders on the 1st/4th-place pipelines' (listed under the author name Mark Cooper). Third-party late-submission reproduction of the rank 1 and rank 4 pipelines, private embryo density, and the author's own drop from 0.950 public to 0.912-0.914 private on a shared public base."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "biohub-cell-tracking-during-development/r1",
+      "rank": 1,
+      "team": "Sergio Alvarez",
+      "medal": "gold",
+      "score": "0.97759 private, 0.976 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo tracking-by-detection pipeline in three learned stages plus greedy decoding. A 3.1M-parameter 3D U-Net with a Cellpose-style foreground and flow head segments nuclei (MAE-pretrained, fine-tuned on manual masks and stamps on the annotated cells, then retrained on track-filtered pseudo labels). A small 'Soon Net' classifies each cell as interphase, soon-to-divide or just-divided and predicts occupancy maps for where the cell or its daughters go, and a transformer linker over 42 node features with a pair head and a fork head decides continuations and divisions.",
+      "key_points": [
+        "The soon-to-divide model was the largest step: public LB about 0.925 to about 0.963 from divisions alone",
+        "Soon Net reads 16x64x64 crops of frames t-1, t, t+1 plus a Gaussian channel marking the queried cell; a 236K-parameter 3D CNN tokenizer and 508K parameters of EVA-style blocks output a 3-class head and FPN occupancy maps for continuation and division",
+        "Divisions were mined up to 515 training examples against 151 in the original ground truth; round 2 added 2,492 out-of-fold hard negatives",
+        "Linker fork head scores 137 options per parent (no child, 16 single children, 120 pairs) split into a 'kind' step and a 'who' step, because one softmax over the 120 pairs drowned the rare division decision",
+        "5-fold CV on original GT: Soon Net alone 0.9288, full pipeline 0.9575; division Jaccard 0.3738 to 0.4857 and edge Jaccard 0.8914 to 0.9089 when the linker is added",
+        "Pseudo labels from a 5-fold, 4x flip-TTA average over 195 movies plus 150 external Ultrack crops, kept only when the public twoPass tracker builds a track longer than 3 frames from them",
+        "Greedy decode with no edge threshold: accept an option when log p(option) - log p(no child) > 0, best first; then line-fit smoothing that leaves divisions alone, a division refractory rule, 1-frame gap closing and pruning of tracks under 3 frames"
+      ],
+      "what_didnt_work": [
+        "The first half of the competition went into detection with little to no progress",
+        "Manual annotation of about 1,800 cells over 583 frames (under 2% of the provided cells) gave almost nothing for detection",
+        "A single softmax over all fork options produced too many false divisions",
+        "Soon Net alone, without the linker, was not competitive",
+        "The effect of MAE pretraining and of anisotropic pooling was not measured; the author doubts both"
+      ],
+      "stack": ["3d-unet", "cellpose-flow", "mae-pretraining", "nnssl", "pseudo-labeling", "eva-transformer", "occupancy-map", "transformer-linker", "dual-softmax", "greedy-decoding", "line-fit-smoothing", "ema"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r2",
+      "rank": 2,
+      "team": "Soheil Ayati",
+      "medal": "gold",
+      "score": "0.97041 private, 0.968 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/soheilayati/biohub-2nd-place-notebook",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A residual 3D U-Net on 1x4x4 block-averaged, isotropic 1.625 µm volumes predicts a center heatmap, sub-voxel offsets, backward motion with uncertainty and linking descriptors from 3 or 5 frames. LightGBM models estimate the per-frame cell count and score dimness, cell likelihood, links and divisions, and the design principle is to keep weak detection evidence until it can be judged as part of a track. Late stages recover faint tracks from unused candidates and trim predictions at the image border.",
+      "key_points": [
+        "Unknown regions are excluded from the heatmap loss, cell and background losses are normalized separately, and position and motion losses use annotated targets only",
+        "Synthetic faint tracks (5 to 15 frames) cut from real isolated cells, dimmed, depth-blurred and pasted back; detectors trained on them moved public 0.943 to 0.952 while CV fell 0.001147",
+        "Faint-track recovery from unused candidates (at least nine consecutive detections, at most 5 µm per step, contrast above 0.1), applied only to one acquisition group found by k-means on brightness and contrast: CV 0.951217 to 0.953024 with 360 more correct and 54 more false edges",
+        "A LightGBM count estimator sets how many candidates each frame keeps; separate learned scorers handle links (using predicted backward motion) and divisions",
+        "Five movie-level folds balanced by annotated edge count inside each embryo; the author notes this is not embryo-held-out",
+        "Heatmaps average five folds over the original and a 180-degree XY rotation, and peaks lost by averaging are added back when more than 3 µm from every averaged peak"
+      ],
+      "what_didnt_work": [
+        "Detector V24 as the primary detector: CV +0.001306 but public 0.957 to 0.950, so it was kept only as an auxiliary track source",
+        "Uncapped division repair: three true divisions recovered, nine false added, CV -0.000671",
+        "A late detector replacement: CV -0.004901",
+        "Extra pruning of track endings: CV +0.000351 but public 0.968 to 0.967",
+        "Models pretrained on external microscopy data (a failed experiment)"
+      ],
+      "stack": ["3d-unet", "center-heatmap", "motion-regression", "lightgbm", "synthetic-augmentation", "copy-paste", "faint-track-recovery", "kmeans-acquisition-groups"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r3",
+      "rank": 3,
+      "team": "yu4u",
+      "medal": "gold",
+      "score": "0.96714 private, 0.977 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A heatmap detection ensemble (two 2.5D EfficientNet U-Nets and a MONAI SegResNet), a self-supervised dense flow model, an attention matcher, and dedicated division models feed calibrated probabilities into a joint MILP that chooses nodes, ordinary links and divisions together. Each candidate carries an estimated probability of being evaluated by the sparse ground truth and of being correct, so the solver maximizes an expected-Jaccard surrogate. Gap closing, small-component removal and affine coordinate refinement follow.",
+      "key_points": [
+        "Out-of-fold ablation on all 199 movies: detection + Hungarian 0.890211; + dense flow 0.901919; + matcher 0.901953; + division models, calibration and joint optimization 0.964493 (division Jaccard 0 to 0.534759); + gap closing 0.969587; + removal of components under 6 nodes 0.971297; + affine coordinate refinement 0.977801",
+        "Each candidate gets two calibrated probabilities, being evaluated (a) and being correct given evaluation (q), so expected TP is a*q and expected FP is a*(1-q); logistic regression for ordinary links, LightGBM and XGBoost for divisions",
+        "Joint selection with HiGHS (LP relaxation first, MILP if needed) under one-parent, one-outgoing-event and paired-daughter constraints, re-linearized up to three rounds per movie",
+        "Detection loss uses Gaussian targets (sigma 2 µm) and masks uncertain background around DoG candidates that match no annotation (6 µm exclusion); MSE is averaged separately over positives and background",
+        "Division model sees five volumes from three time points including flow-aligned neighbours; sampling is 25% frames with parents, 25% hard negatives around divisions, 50% ordinary",
+        "TensorRT, mixed precision and two GPUs in parallel to fit the ensemble; detection takes 55% of runtime",
+        "Public 0.977 to private 0.967, with division Jaccard 0.52 to 0.47"
+      ],
+      "what_didnt_work": [
+        "Scaling and rotation augmentation degraded detection",
+        "Hungarian assignment with flow and matcher scores gave only modest gains (0.890 to 0.902)",
+        "Fixing ordinary links before selecting divisions, because a correct daughter can be assigned to another parent and block a valid division"
+      ],
+      "stack": ["efficientnetv2-l", "efficientnet-b7", "2.5d-unet", "segresnet", "monai", "dense-flow", "attention-matcher", "lightgbm", "xgboost", "probability-calibration", "milp", "highs", "tensorrt", "gap-closing"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r4",
+      "rank": 4,
+      "team": "Barry",
+      "medal": "gold",
+      "score": "0.96234 private, 0.969 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/SongqiZhou/biohub-cell-tracking-4th-place",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A dual-encoder 3D U-Net with temporal attention predicts cell probability and a vector field to the nucleus centre. A LightGBM edge model with 47 features (geometry, a transformer linker run in both directions, an InfoNCE cell embedding) and a stack of division models (CNN, CatBoost graph model, pair model) set the costs of an ILP solved with SCIP through tracksdata. The team validated with the official evaluator on out-of-fold detections and with cross-embryo checks, and used a second detector only as a check in sparse movies.",
+      "key_points": [
+        "A learned per-node division cost in the ILP (6 - 16*s, with s = max(pair score, graph score)) was the largest single gain: leaderboard 0.913 to 0.948, +0.035 on public and on private",
+        "Detector work moved the score 0.875 to 0.906; removing the neighbouring-frame input dropped the cross-embryo detection score from 0.93 to 0.73",
+        "Weighted BCE in three tiers (annotated, confident background, other) with normalisation by voxel count, plus an L1 vector loss",
+        "Pseudo labels are kept only on tracks where at least 50% of nodes are confirmed by the ground-truth model within 6 µm: +0.004 public, +0.011 private; 102 windows of the public Ultrack zebrafish volume serve as extra unlabelled input",
+        "Same-embryo validation over-rated detector changes, so decisions used train-on-one-embryo, test-on-the-other checks and the official evaluator; an early custom node-level metric had reversed two conclusions",
+        "Pair plus graph division score +0.003 public and +0.010 private over the graph model alone; CatBoost fork verifier +0.002 public",
+        "A density router (DoG blob tracker) switches to stricter thresholds in movies with nucleus spacing of 19.7 µm or more"
+      ],
+      "what_didnt_work": [
+        "Using the pseudo-label 3D Net as the detector itself: -0.003 to -0.004",
+        "Registering frames before computing link geometry: -0.003",
+        "A DoG-only support gate without the second 3D Net: -0.001 public, -0.011 private",
+        "TensorRT FP16 for all networks: -0.001, fp32 kept",
+        "Test-time augmentation for the 3D Net: no reliable local gain, lower on the leaderboard",
+        "Full-resolution 256x256 detector, hard-negative mining for division models, re-admitting nodes the ILP dropped, constant coordinate offsets",
+        "The public heatmap U-Net was not used: it needs hundreds of epochs and public weights leave no way to cross-validate"
+      ],
+      "stack": ["3d-unet", "temporal-attention", "vector-field", "lightgbm", "catboost", "infonce", "transformer-linker", "ilp", "scip", "tracksdata", "pseudo-labeling", "dog-detector", "cross-embryo-validation"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r5",
+      "rank": 5,
+      "team": "hirotetsu",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/5th-place-3d-u-net-transformer-linker-multi-s",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The leaderboard extract lacked the rank 5 row; the team name is the Kaggle handle of the notebook the write-up links, and the write-up gives score deltas only."
+        },
+        {
+          "url": "https://www.kaggle.com/code/hirotetsu/ctdd-11model-final-v2-ilp1-rematch-adj-off",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "The temporal 3D U-Net of the host baseline, pretrained on four public ZebraHub datasets, with a retrained transformer linker that has four heads: link score, 16-dimensional identity vector, new-cell score and division score. Tracking is a six-step chain of ILP solves in which detection confidence is a cell cost, a strict first solve fixes which divisions are allowed, and later solves fill gaps. The author hand-checked about 1,000 predicted divisions and added 462 as training samples.",
+      "key_points": [
+        "New-cell and division heads on the linker: +0.020 public, +0.024 private",
+        "Detection confidence as an ILP cell cost: +0.008 public, +0.020 private",
+        "Pretraining on ZebraHub: +0.014 public, +0.016 private",
+        "About 1,000 predicted divisions checked by eye in XY, XZ and YZ views, 462 kept as 2-frame positives; +0.017 public without pretraining, and +0.003 private on top of pretraining",
+        "ILP1 on cells with confidence 0.9 or more, ILP2 at 0.6 to fill gaps, then divisions absent from ILP1 are removed: +0.003 public, +0.007 private",
+        "5-fold ensemble +0.008 / +0.007 and 8-view TTA +0.007 / +0.005; line-fit smoothing (80% line, 20% original, over +-4 frames) +0.004 / +0.005",
+        "5-fold CV stratified by clip type and by divisions per clip, with duplicated and drift frames removed from both prediction and ground truth"
+      ],
+      "what_didnt_work": [
+        "Drift correction at test time: a large CV gain and +0.000 on both leaderboards, because the hidden test has no large drift",
+        "Full 256x256 XY input to the U-Net: -0.006 public, +0.002 private",
+        "Cleaning training frames (skip duplicates, fix or skip drifted pairs): -0.001 public, +0.011 private, not used in the final model",
+        "4-frame temporal context: -0.009 public, +0.003 to +0.007 private"
+      ],
+      "stack": ["temporal-3d-unet", "transformer-linker", "zebrahub-pretraining", "ilp", "multi-pass-ilp", "pseudo-labeling", "human-verified-labels", "tta", "line-fit-smoothing"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r6",
+      "rank": 6,
+      "team": "Jamal Saeedi",
+      "medal": "gold",
+      "score": "0.95398 private, 0.96185 public (from the write-up; leaderboard row not in the extract)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Page title '6th Place: Detect, Link, Solve, Repeat'; the discussion list shows it as 'A Tracker That Teaches Itself' by Cyrus."
+        },
+        {
+          "url": "https://github.com/jamal-saeedi/biohub_cell_tracking_kaggle",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Six networks in two architectures that each detect and link in one model: a 3D U-Net-like encoder over a 3-frame window with a sparse graph-attention association head that outputs parent probabilities with an explicit 'new cell' class, division and daughter-pair scores and velocity. The outputs go through per-model LightGBM re-scorers into a global ILP (HiGHS). The whole pipeline, solver included, is the teacher for several rounds of self-training on about 5.0M pseudo cells.",
+      "key_points": [
+        "Three-state targets: positive within 3 µm of an annotation, verified background where darker than the frame median and more than 6 µm from any annotation, everything else unknown with weight 0",
+        "The teacher is the whole pipeline: pseudo topology from the ILP solution, positions from raw detections, teacher probability as loss weight; first teacher-to-student round +0.008 validation",
+        "Drift-corrected link distance (global shift = median displacement of links with P of 0.7 or more) +0.009 validation; drift-compensated smoothing +0.005",
+        "TTA from 1 to 4 lateral views +0.05 on an early single model; ensemble of 1 to 3 models 0.954 to 0.959 public",
+        "A per-member LightGBM edge re-scorer (23 features) +0.004 to +0.007 per model, better than one re-scorer stacked over all members",
+        "Each model trains on 165 movies and validates on its own 30; models are ranked end to end on the score, not by validation loss",
+        "Low-contrast haze augmentation (blend with a 17 µm box blur) +0.005; synthetic stage drift up to 6 µm per step"
+      ],
+      "what_didnt_work": [
+        "Ranking models by validation loss: the better-loss model scored 0.878 against 0.885",
+        "Choosing the final submission by public score: the best public submission (0.96285) scored 0.94824 private",
+        "Mean-teacher consistency (-0.001) and a weight soup of two models (-0.005 validation)",
+        "Calibrating the link head, lowering the cell threshold, pruning candidate links by probability (0.900 to 0.867 at a 0.48 cut)",
+        "A difference-of-Gaussians detector as a cell veto: +0.0005 with a confidence interval across 0"
+      ],
+      "stack": ["3d-unet", "graph-attention", "joint-detection-linking", "lightgbm", "ilp", "highs", "self-training", "noisy-student", "pseudo-labeling", "ema", "tta", "focal-loss"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r9",
+      "rank": 9,
+      "team": "yuto083",
+      "medal": "gold",
+      "score": "0.94981 private, 0.967 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/9th-place-solution-own-detectors-public-tracker",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo entry that kept the public x138 tracker but blended in six detection-only TemporalUNet3D models trained from scratch (three recipes, each on a 159-movie split and on all 199) and its own linker, then restored the divisions that the public ILP never produced. The write-up carries a 19-row public/private ablation and a clear validation rule: own models are judged on movies they did not see, anything involving the public checkpoints is judged on the leaderboard.",
+      "key_points": [
+        "Own models inside the public pipeline were worth +0.004 public but +0.023 private (0.963 / 0.926 without them, 0.967 / 0.949 with them)",
+        "x138 variants built on public checkpoints only lost 0.037 to 0.039 from public to private; the 41 submissions with the author's detectors lost a median of 0.013",
+        "DIVCARRY: x138's ILP (appearance 0, division 1.2) produced zero forks on all 40 held-out movies; re-solving with other costs and carrying gated forks over gave +0.011 public, +0.013 private",
+        "Rounding coordinates instead of truncating in the CSV writer: +0.009 public, +0.013 private; float coordinates cost -0.011 / -0.007",
+        "Three own detectors averaged: +0.015 public, +0.021 private over one; members rarely make large z errors on the same nucleus",
+        "The 40-movie holdout favoured more weight on public checkpoints A and B, which had been trained on those movies; all four submissions that raised their weight lost on the leaderboard",
+        "The second final pick came from a different post-processing family as a hedge; a variant that was +0.003 on public over it was -0.018 on private"
+      ],
+      "what_didnt_work": [
+        "A detector trained with unannotated background as negatives: +0.002 public, -0.019 private",
+        "Fine-tuning the public checkpoints on all 199 movies and swapping them in: -0.002 to -0.008 public",
+        "A linker trained on all 199 movies instead of the 159-movie split: -0.005 public, -0.002 private",
+        "A 2.5D resnet34d detector as a fourth member, seed replicas, EMA checkpoints, a partial-label loss, more linking candidates, full-resolution input"
+      ],
+      "stack": ["temporal-3d-unet", "offset-regression", "ilp", "scip", "tracksdata", "public-notebook-base", "detector-ensemble", "fork-gates", "line-fit-smoothing"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r10",
+      "rank": 10,
+      "team": "Kaggle Gentlemen",
+      "medal": "gold",
+      "score": "0.94884 private, 0.937 public (public rank 1838)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/10th-place-solution-grandmaster-powered-agentic-a",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The proxy returned an empty body for this address twice; the text was read through https://www.kaggle.com/c/biohub-cell-tracking-during-development/writeups/10th-place-solution-grandmaster-powered-agentic-a"
+        }
+      ],
+      "summary": "A pipeline built by coding agents (Claude, Codex and a Kaggle agent) under the direction of experienced competitors and validated leave-one-embryo-out from the start. Full-resolution 3D U-Net detectors trained on synthetic then real data with three pseudo-label rounds, a self-supervised DINO-based appearance embedding, a HOCT-style edge transformer, an ILP node filter with Hungarian assignment, and a ConvNeXt-Tiny division gate. It ranked 1838th on the public board and 10th on private.",
+      "key_points": [
+        "Leave-one-embryo-out CV with two folds (0.8824 on 6bba, 0.9241 on 44b6, macro 0.903); public 0.937, private 0.948",
+        "Pseudo labels in three rounds: earlier detections are low-weight positives and are excluded from negatives, on the rule that an unannotated cell is not background",
+        "Appearance embeddings (DINO ViT-B/16 on 48x48 patches plus a 4-layer transformer) trained with NT-Xent on two augmented views of the same frame, with no ground-truth links, because U-Net features separate cells from background but not from each other",
+        "The second detector only fills gaps: its detections are appended when no base detection lies within 7 µm, which beat logit averaging and consensus centroids",
+        "Division proposals from a second ILP solve with a lower division cost are filtered by a four-seed ConvNeXt-Tiny classifier on 3-frame crops; macro division Jaccard 0.3781",
+        "A 2.5D ResNet-34 U-Net pretrained on DSB 2018 nuclei adds only confident linear chains of 3 or more frames far from existing nodes: +0.002 CV"
+      ],
+      "what_didnt_work": [
+        "Logit averaging and consensus centroids for merging detector outputs",
+        "Fine-tuning the 3D U-Net with a contrastive loss, replaced by an independent 2D embedding model",
+        "More detector recall was not automatically better end to end, because extra nodes give the linker wrong alternatives",
+        "ILP division proposals alone produce many false divisions",
+        "An ensemble of three 2.5D detectors was explored and not selected"
+      ],
+      "stack": ["3d-unet", "pixel-unshuffle", "synthetic-data", "pseudo-labeling", "dino-vit-b16", "nt-xent", "contrastive-embedding", "edge-transformer", "hoct", "ilp", "hungarian", "convnext-tiny", "resnet34-unet", "coding-agents", "leave-one-embryo-out"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r23",
+      "rank": 23,
+      "team": "taiseiu",
+      "medal": "silver",
+      "score": "0.93939 private, 0.971 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/23rd-place-solution-division-recovery-on-a-public",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "The public x138 notebook (0.953 public, 0.917 private) kept unchanged for detection and linking, with graph-editing stages added after it: a mitosis-appearance CNN gate, drift-aware relinking, a daughter veto and a gradient-boosted second-daughter classifier. No public network was retrained. The write-up is frank that its development scores were in-sample for the upstream detector and that several local wins failed on the leaderboard.",
+      "key_points": [
+        "Cumulative: x138 0.953 / 0.917; + mitosis gate 0.959 / 0.921; + jump relink 0.962 / 0.922; + daughter veto 0.964 / 0.923; + learned second-daughter classifier 0.971 / 0.933; final 0.971 / 0.939 (public / private)",
+        "The learned second-daughter classifier (histogram gradient boosting, 48 features) was the largest single gain: +0.007 public, +0.010 private",
+        "A checkpoint audit found the public networks had seen all 199 training videos, so holding out videos from the post-processing models did not hold them out from the detector",
+        "Leave-one-embryo-out check: the post-processing gain fell from +0.022 to +0.011, the classifier gain from +0.006 to +0.0004, flip-only TTA from +0.020 to -0.001",
+        "Error analysis: 87% of the remaining edge-score headroom after x138 came from detection failures and 7.7% from linking; the team left detection alone for lack of a reliable validation setup",
+        "Shifting every node by one z-plane traded -0.003 public for +0.005 private",
+        "The mitosis CNN was trained on the 151 annotated mothers with 20 negatives per video (dev AUC 0.921)"
+      ],
+      "what_didnt_work": [
+        "Detection variants (flip-only TTA, extra public checkpoints, a fine-tuned detection helper): promising locally, 0.957 to 0.960 public, -0.006 to -0.007 private",
+        "Self-training and test-time training: recall 0.4 to 2.5 points worse at equal peak count",
+        "Adding nodes at missed nuclei: none of 72 variants gave a positive local result",
+        "Adaptive batch normalization: over 90% of the local gain came from one dim video",
+        "Earlier one-shot variants on 0.946 to 0.948 public baselines finished at about 0.914 to 0.915 private",
+        "The reserved check set was consulted at several stages, which reduced its value as a holdout"
+      ],
+      "stack": ["public-notebook-base", "x138", "postprocessing", "mitosis-cnn", "hist-gradient-boosting", "fft-drift-estimation", "hungarian", "ilp"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r41",
+      "rank": 41,
+      "team": "datnt114",
+      "medal": "silver",
+      "score": "0.93621 private, 0.944 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/41st-place-post-processing-a-fine-tuned-detector",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "The public x138 notebook patched through environment flags: the public detector checkpoints fine-tuned with stronger intensity augmentation in the last four days, a small division classifier ensemble (CNN3D and ConvNeXt-nano) that attaches a second daughter, and a longer minimum track length. The fine-tuned submission lost on public and won on private, and the author kept it as one of two final picks on the strength of per-video local validation.",
+      "key_points": [
+        "x138 0.953 / 0.917; + division CNN3D 0.955 / 0.928; + division ensemble 0.956 / 0.931 (public / private): +0.003 public but +0.014 private",
+        "On the 59-video division set the public base pipeline finds only 14 of 93 ground-truth divisions",
+        "Fine-tuning the public detectors lost 0.010 to 0.012 on public and gained 0.005 to 0.007 on private; final pick 0.944 public, 0.936 private",
+        "A single fine-tuned model was worse than the public weights inside the pipeline; gains appeared only when both detector models were replaced together",
+        "68% of edge errors were wrong links; the author says a better linker would have been worth more than a better detector but there was no time",
+        "Lessons named: start training earlier and use a clean cross-embryo split from week 1"
+      ],
+      "what_didnt_work": [
+        "Pseudo labels, higher resolution, symmetric TTA, an NMS radius copied from another fork, capping node counts, filtering edges by detection score: neutral or negative",
+        "Primary detector fine-tuned with rot90: 0.9193 against 0.9376 on the 24-video validation set",
+        "Stealing a daughter that already has a parent, vetoing low-confidence ILP forks, phase-correlation fixes for jumpy frames",
+        "Threshold, cap and minimum-length sweeps all within +-0.0005"
+      ],
+      "stack": ["public-notebook-base", "x138", "detector-finetuning", "weight-soup", "convnext-nano", "cnn3d", "division-classifier", "postprocessing"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r224",
+      "rank": 224,
+      "team": "Hack2Publish",
+      "medal": "bronze",
+      "score": "0.92247 private, 0.95648 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/224th-place-out-of-sample-validation-and-what-did",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "The public x138 notebook with a refit coordinate-refinement head, an end-trim step and one retuned threshold. The team built a train-on-one-embryo, test-on-the-other harness late and used it to show that most in-sample gains and almost every knob change did not transfer, then picked its final submission by a small public difference and lost its best private result.",
+      "key_points": [
+        "x138 verbatim 0.95387 public / 0.91780 private; + refit V1284 head 0.95498 / 0.92312; final pick 0.95648 / 0.92247",
+        "Spearman correlation between public and private was 0.26 across 11 refit-head submissions and 0.40 across 15; the best public submission ranked 7th of 15 on private",
+        "Held-out deltas of about 0.05 or more transferred roughly 1:1, model-quality gains at about 60%, deltas near 0.02 on 6 movies did not transfer",
+        "Line-fit smoothing was worth +0.035 on held-out movies and the geometric safe-division step 0.035 on the leaderboard; every proposed change to them lost",
+        "Own model trained on one embryo scored 0.778 to 0.895 on the leaderboard and was not competitive",
+        "Stated lessons: build the out-of-sample harness first, spend compute on the detector and linker rather than post-processing, and do not pick finals on public differences of a few thousandths"
+      ],
+      "what_didnt_work": [
+        "Motion relink off: +3.77 points in-sample, -0.001 on the leaderboard",
+        "Most knob changes within +-0.002; ILP division weight 0.4 was -0.0002 public, -0.0016 private",
+        "End-trim: all 36 held-out settings negative, yet it was kept in the final pick because public rose 0.0001; private -0.0009",
+        "Centre-of-mass relocation, sub-voxel peaks and a z+1 edge shift",
+        "Fine-tuning public weights with Ultrack / ZebraHub pseudo labels or synthetic data: no leaderboard gain",
+        "Swapping the public secondary model: 0.93586 public, 0.90800 private"
+      ],
+      "stack": ["public-notebook-base", "x138", "coordinate-refinement-head", "postprocessing", "leave-one-embryo-out"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/r347",
+      "rank": 347,
+      "team": "Juyong",
+      "medal": "bronze",
+      "score": "0.92042 private, 0.94032 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/347th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The write-up gives no team name; the name is the author shown in the discussion list. The page states 347th of 3,947 teams."
+        }
+      ],
+      "summary": "pilkwang's public learned-graph stack and weights, none of them retrained, with a chain of graph repairs on top: second-daughter attachment, a fork ranker, a 74K-parameter 3D CNN mitosis filter and a neighbourhood-flow relink. The team's own detector attempts failed outright. Local replay was in-sample for the public weights, and the two final picks were chosen to give local CV and the public board one slot each.",
+      "key_points": [
+        "Built from a public 0.913 notebook: 0.91334 public / 0.89718 private rising to 0.94032 / 0.92042; the 0.953 public notebook plus the team's two division filters scored 0.95543 / 0.91891",
+        "Fork ranker +0.0128 public, +0.0079 private; second daughters +0.0076 / +0.0051; mitosis filter +0.0051 / +0.0046",
+        "Integer against float coordinates in the CSV moved private by about 0.007 while local CV barely changed",
+        "Local CV preferred submission A by 0.021, public preferred B by 0.015, and on private A led by 0.0015",
+        "The only model the team trained and used was the mitosis classifier (out-of-fold AUC 0.835)"
+      ],
+      "what_didnt_work": [
+        "Own detector: 0.481 on held-out sparse volumes, 0.267 and 0.384 on public; a from-scratch U-Net + transformer retrain peaked at 0.267 and diverged",
+        "A link-verification CNN with out-of-fold pair AUC 0.994 scored 0.051 pairwise AUC on the pipeline's real errors",
+        "Gradient-boosted link re-ranker (+0.0002 end to end), appearance features for links, handcrafted intensity features for forks",
+        "A third-model fine-tune (+0.0031 with a confidence interval across 0), most parameter changes",
+        "Joining or trimming track ends"
+      ],
+      "stack": ["public-notebook-base", "pilkwang-learned-graph", "postprocessing", "fork-ranker", "mitosis-cnn", "ilp", "scip"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "biohub-cell-tracking-during-development/i1",
+      "title": "Top teams validated on embryos or movies their models had never seen; the field scored post-processing in-sample on public checkpoints trained on all 199 movies and tuned to a one-embryo public board",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 4 used the official evaluator on out-of-fold detections plus train-on-one-embryo, test-on-the-other checks after finding that same-embryo validation over-rated detector changes. Rank 10 used leave-one-embryo-out CV from the start and accepted a public rank of 1838. Rank 9 held out 40 movies, judged its own models only on those, and judged anything touching the public checkpoints on the leaderboard because those checkpoints had been trained on the held-out movies. Ranks 2 and 3 used movie-level folds with both embryos on each side and say so; their models were at least out-of-fold, and rank 3 still fell from 0.977 public to 0.967 private.",
+      "field_did": "Ranks 23, 41, 224 and 347 built on the x138 / pilkwang notebooks, whose networks had seen every training movie, so any local score was in-sample for the detector and linker. Rank 23 found this in a checkpoint audit, and its leave-one-embryo-out check halved the post-processing gain (+0.022 to +0.011). Rank 224 built a cross-embryo harness late and still chose its final pick by a public difference of 0.0001. A post-mortem author on the same public base went from 0.950 public to 0.912-0.914 private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Public and private test sets were each a single unseen embryo, and the private one was much sparser and dimmer than the public one. A public checkpoint trained on all training movies makes every local holdout optimistic, and the public board measured only how well shared post-processing fit one embryo, so both signals the field had pointed the wrong way.",
+      "impact": "x138 unchanged: 0.953 public, 0.917 private. Rank 10: 0.937 public (rank 1838), 0.948 private (rank 10). Rank 9: variants on public checkpoints only lost 0.037 to 0.039 from public to private, submissions with its own detectors a median of 0.013. Rank 224: Spearman(public, private) 0.26 across 11 submissions.",
+      "transfer": "When the test set is a different biological sample, site or subject than train, build a leave-one-group-out harness in week one and check whether any public checkpoint you depend on was trained on your holdout. If it was, your local score for anything downstream of it is in-sample: retrain it on your folds or treat only large effects as real.",
+      "ranks": [4, 9, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/4th-place-solution",
+          "quote": "Same-embryo validation over-rated changes that fit the seen embryos better.",
+          "note": "Validation and lessons sections"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/9th-place-solution-own-detectors-public-tracker",
+          "quote": "Judge your own models on movies they did not see, and judge anything involving the public models on the LB.",
+          "note": "Validation rule; fixed40 holdout favoured the public checkpoints that had been trained on it"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/10th-place-solution-grandmaster-powered-agentic-a",
+          "quote": "The public and private sets are two separate embryos, which is easy to confirm by probing.",
+          "note": "Validation section; public rank 1838, private rank 10"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/23rd-place-solution-division-recovery-on-a-public",
+          "quote": "Holding out videos from a new post-processing model did not hold them out from the upstream detector.",
+          "note": "Checkpoint audit and leave-one-embryo-out check"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/224th-place-out-of-sample-validation-and-what-did",
+          "quote": "Biggest lesson: in-sample validation misleads.",
+          "note": "Lessons; 'Build the out-of-sample harness first'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/discussion/749714",
+          "note": "Post-mortem: private embryo at 60-100 cells per frame against 160-260 public; author's shared-base submissions 0.950 public, 0.912-0.914 private"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["leave-one-embryo-out", "group k-fold", "in-sample validation", "public checkpoint leakage", "shake-up", "domain shift", "public leaderboard overfitting", "LOEO"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/i2",
+      "title": "Gold teams trained their own detectors and linkers; the silver and bronze write-ups kept the shared public checkpoints frozen and edited the graph afterwards",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1, 2, 3, 4, 6 and 10 trained every network themselves with their own target design. Rank 5 retrained the host baseline's temporal 3D U-Net with ZebraHub pretraining and a new four-head linker. Rank 9 kept the public tracker but blended in six detectors and a linker trained from scratch, and shows that this, not the post-processing, carried its private score.",
+      "field_did": "Rank 347 retrained none of the public networks, rank 23 added only post-processing stages, rank 224 refit one small coordinate head, and rank 41 began fine-tuning the public detectors four days before the deadline. Rank 23 measured that 87% of the remaining edge headroom was detection failure but had no validation it trusted for changing the detector. Rank 347's own detector reached 0.27 to 0.38 on the leaderboard and was dropped. Ranks 41 and 224 both name 'train earlier / spend compute on detector and linker' as what they would change.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The public checkpoints were fit to two training embryos and degraded on the sparse, dim private embryo, and no amount of graph repair restores cells the detector never proposed. Self-trained models could be cross-validated honestly, ensembled for diversity and shaped for the sparse labels. The fork-based write-ups read ended at 0.920 to 0.939 private while the eight gold pipelines read, all with self-trained models, scored 0.948 or more. Training was not a free win: the own-model attempts at ranks 224 and 347 scored far below the public checkpoints and were abandoned.",
+      "impact": "Rank 9 ablation: the same pipeline without its own models 0.963 public / 0.926 private, with them 0.967 / 0.949 (+0.004 public, +0.023 private). Rank 41: fine-tuned detectors -0.010 to -0.012 public, +0.005 to +0.007 private. x138 unchanged 0.917 private; best fork-based write-up read (rank 23) 0.939.",
+      "transfer": "When a strong public checkpoint dominates the leaderboard and the test distribution differs from train, start training your own model in the first weeks even if it scores below the public one at first. A model you trained can be validated out-of-fold and diversified; a frozen public model can only be post-processed, and those gains shrink under shift.",
+      "ranks": [1, 2, 3, 4, 5, 6, 9, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/9th-place-solution-own-detectors-public-tracker",
+          "quote": "The members rarely make large z-errors on the same nucleus, so the gain came from diversity rather than size.",
+          "note": "Ablation rows 16 and 17: Pick 1 with and without own models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/347th-place-solution",
+          "quote": "We trained none of these.",
+          "note": "Pipeline description: public learned-graph stack and public weights"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/23rd-place-solution-division-recovery-on-a-public",
+          "quote": "Detection offered more headroom, but we lacked a reliable validation setup for changing it.",
+          "note": "Error analysis: 87% of edge headroom from detection failures"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/41st-place-post-processing-a-fine-tuned-detector",
+          "quote": "Start training early. Fine-tuning started only in the last 4 days.",
+          "note": "Lessons section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/224th-place-out-of-sample-validation-and-what-did",
+          "note": "'Would do differently' item 2: spend compute on the detector and linker rather than post-processing"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["public notebook fork", "own model vs public checkpoint", "post-processing ceiling", "train from scratch", "detector ensemble", "build vs fork"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/i3",
+      "title": "A dedicated learned division model inside the linking decision was the largest single gain at ranks 1, 3 and 4; the public pipeline's ILP never branched and added divisions by a geometric rule afterwards",
+      "category": "metric_optimization",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 trained a 'Soon Net' that recognises a cell about to divide or just divided from a 3-frame crop and predicts where the daughters will be, then a linker fork head that chooses among 137 options per parent. Rank 3 trained division (parent) models on flow-aligned volumes, calibrated them, and let a joint MILP pick links and divisions together. Rank 4 turned a division score from a CNN, a graph model and a pair model into a per-node division cost in the ILP. Rank 5 added new-cell and division heads to the linker and let a strict first ILP solve decide which divisions are allowed.",
+      "field_did": "The public x138 pipeline solved its ILP with costs under which starting a new track is cheaper than branching, so it produced zero forks on all 40 of rank 9's held-out movies; divisions came only from a later geometric 'safe divisions' repair. Rank 41 measured that this base finds 14 of 93 ground-truth divisions, and rank 224 cites a forum count of about 35 of 151 surviving the public gates. Ranks 23, 41 and 347 then bolted a small mitosis classifier or fork ranker onto the finished graph, each calling it their biggest private gain, but as a post-hoc filter on a graph whose links were already fixed.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The division term has weight 0.1 but ran from 0 to about 0.5 Jaccard, so it was worth about 0.05, more than most edge-side work at this level, and a missed division also loses the daughter's edge. Rank 3 notes that fixing ordinary links first can hand a true daughter to another parent and block the division, which is why deciding divisions inside the solve beat repairing them afterwards. With only 151 annotated divisions the event is too rare for a shared softmax or a fixed cost to find.",
+      "impact": "Rank 1: public about 0.925 to about 0.963 from the soon-to-divide model. Rank 3 out-of-fold: 0.901953 to 0.964493 when division models, calibration and joint optimization are added. Rank 4: 0.913 to 0.948 (+0.035 public and private). Rank 5: +0.020 public, +0.024 private for new-cell and division heads. Post-hoc classifiers in the field: +0.010 private (rank 23), +0.014 private (rank 41), +0.0079 private (rank 347).",
+      "transfer": "When a metric has a low-weight term for a rare event (division, merge, identity switch) that the baseline scores near zero, compute the ceiling of that term first: 0.1 times a Jaccard that can go from 0 to 0.5 is a 0.05 gain. Then give the event its own model with its own sampling and let its score enter the global assignment as a cost, rather than repairing the graph after linking.",
+      "ranks": [1, 3, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/1st-place-solution",
+          "quote": "I didn't even need to see the division happening to know that the cell was going to divide soon.",
+          "note": "Soon Net section; public LB about 0.925 to about 0.963"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/4th-place-solution",
+          "quote": "The per-node division cost in the ILP was our largest single gain (+0.035).",
+          "note": "Results summary"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/3rd-place-solution",
+          "quote": "The larger improvement came at A3.",
+          "note": "Ablation table rows A2 and A3"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/9th-place-solution-own-detectors-public-tracker",
+          "quote": "x138's ILP never branched, and restoring that alone gave +.011 / +.013.",
+          "note": "DIVCARRY section: zero forks on all 40 held-out movies"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/41st-place-post-processing-a-fine-tuned-detector",
+          "note": "On div59 the base pipeline finds 14 of 93 ground-truth divisions"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["division detection", "mitosis", "division jaccard", "rare event", "ilp division cost", "lineage", "fork head", "metric decomposition"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/i4",
+      "title": "Ranks 1 and 5 multiplied the 151 annotated divisions by mining and hand-verifying model predictions; lower-ranked division classifiers were trained on the 151 originals",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 mined divisions up to 515 training examples (against 151 in the original ground truth), evaluated on this augmented ground truth as well as the original, and added 2,492 out-of-fold hard negatives in a second round. Rank 5 let the model predict divisions, checked about 1,000 by eye in XY, XZ and YZ views, and kept 462 as two-frame positive samples.",
+      "field_did": "Rank 23 trained its mitosis CNN on the 151 annotated mothers with 20 negatives per video and positives repeated 8 times. Rank 41 worked with 93 ground-truth divisions on its 59-video division set, and rank 10 (gold, but with a macro division Jaccard of 0.378 against roughly 0.47 to 0.54 at ranks 1 to 3) trained its gate on the official division labels rebalanced to 40% positives. None of these write-ups reports adding division labels.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 151 positives a division model is limited by label count, not architecture, and the sparse annotation means many real divisions in the training movies are simply unlabelled and get sampled as negatives. A few hours of orthogonal-view checking tripled the positive set and removed that label noise.",
+      "impact": "Rank 5: pseudo-labelled divisions +0.017 public without ZebraHub pretraining; with pretraining no further public gain and +0.003 private. Rank 1 gives no isolated ablation of the mined labels; its full-pipeline division Jaccard is 0.4857 on original and 0.7654 on augmented ground truth.",
+      "transfer": "When the rare class has only a few hundred labels and the training data is sparsely annotated, run your first model over the unlabelled regions, inspect its top predictions for that class by hand, and add the verified ones before tuning the model further. Mine hard negatives out-of-fold in the same pass.",
+      "ranks": [1, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/5th-place-3d-u-net-transformer-linker-multi-s",
+          "quote": "I let the model predict divisions, checked about 1,000 of them by eye in the XY, XZ and YZ views",
+          "note": "Pseudo-label section: 462 kept"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/1st-place-solution",
+          "note": "Soon Net training: divisions mined to 515 against 151 in the original GT; 2,492 out-of-fold hard negatives in round 2"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/23rd-place-solution-division-recovery-on-a-public",
+          "note": "Mitosis CNN trained on 151 positive mothers and 20 negatives per video"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["label mining", "human-in-the-loop", "manual verification", "hard negative mining", "rare class", "division labels", "pseudo labels"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/i5",
+      "title": "Unannotated voxels were treated as unknown, and pseudo labels were accepted only after the tracker confirmed them; pseudo-labeling the public checkpoints without that filter gave the field nothing",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 2, 3, 4 and 6 gave the detection loss three states: annotated cell, verified background (dark, or far from any blob candidate), and unknown with zero weight. Ranks 1, 4, 6 and 10 then pseudo-labelled the unannotated 97% of cells with a filter at track level: rank 1 kept detections that the tracker joined into tracks longer than 3 frames, rank 4 kept tracks with at least 50% of nodes confirmed by the ground-truth-only model, and rank 6 took topology from the full ILP solution and used teacher probability as the loss weight.",
+      "field_did": "Rank 41 lists pseudo labels among its neutral-or-negative attempts, rank 23 found self-training and test-time training gave worse recall at equal peak count, and rank 224 reports that fine-tuning the public weights with Ultrack / ZebraHub pseudo labels gave no leaderboard gain. These were single-detector pseudo labels applied to a frozen-architecture public checkpoint. Rank 9's ablation shows the cost of the naive target: a detector trained with unannotated background as negatives gained 0.002 on public and lost 0.019 on private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Only about 3% of cells are annotated, so 'not annotated' is almost always a real cell. Treating it as background teaches the detector to suppress dim cells, which is exactly what the sparse, dim private embryo was made of. A detection that persists along a plausible track is far more reliable than a single-frame confidence threshold, so track-level filtering lets pseudo labels add recall without adding the false nodes the metric penalises.",
+      "impact": "Rank 4: track-confirmed pseudo labels +0.004 public, +0.011 private. Rank 6: first teacher-to-student round +0.008 validation. Rank 9: unannotated-as-negative detector +0.002 public, -0.019 private.",
+      "transfer": "When annotations are sparse points on a densely populated image, mask the loss wherever you cannot verify background, and generate pseudo labels from the output of the whole pipeline (after tracking or other global consistency), not from per-frame detector confidence. Check any 'background as negative' variant on a held-out group that is dimmer or sparser than train.",
+      "ranks": [1, 2, 3, 4, 6, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/6th-place-solution",
+          "quote": "The teacher is the whole pipeline, not one network.",
+          "note": "Self-training section; three-state targets"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/10th-place-solution-grandmaster-powered-agentic-a",
+          "quote": "An unannotated cell is not background.",
+          "note": "Pseudo-labeling rationale"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/4th-place-solution",
+          "note": "Pseudo-label refinement: keep tracks with at least 50% of nodes confirmed within 6 µm; +0.004 public, +0.011 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/2nd-place-solution",
+          "quote": "A faint point may be unconvincing in one frame but useful when it persists along a plausible path.",
+          "note": "Design principle; unknown regions excluded from the heatmap loss"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/9th-place-solution-own-detectors-public-tracker",
+          "note": "'What did not work' table: detector trained with unannotated background as negatives, .923 / .884"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/41st-place-post-processing-a-fine-tuned-detector",
+          "note": "Older attempts: pseudo labels neutral or negative"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["sparse annotation", "partial labels", "ignore mask", "self-training", "noisy student", "track-consistency filter", "positive-unlabeled", "PU learning"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/i6",
+      "title": "Learned probabilities for cells, links and divisions set the solver's costs; the field tuned fixed ILP constants and thresholds on the public board",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 calibrated every candidate into an expected true-positive and false-positive count under the sparse ground truth and solved one MILP over nodes, links and divisions. Rank 4 fed a 47-feature LightGBM edge probability and a learned division score into the ILP. Rank 5 used detection confidence as the cell cost and ran a strict solve before a permissive one. Rank 6 added a LightGBM re-scorer per model before the ILP. Rank 1 skipped the ILP and decoded greedily, but on a log-odds margin from its learned fork head rather than a threshold.",
+      "field_did": "The public pipeline ran the ILP with three hand-set constants (appearance 0, disappearance 2, division 1.2) and a detection threshold, followed by a chain of heuristic repairs with their own thresholds. Ranks 41, 224 and 347 swept those knobs: rank 41 found every sweep within +-0.0005, rank 224 found most within +-0.002 and reports another competitor's ten single-knob tests all losing on the leaderboard, and rank 347's gradient-boosted link re-ranker, applied after the solve, added 0.0002.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric penalises over-predicted nodes and scores edges only where ground truth exists, so the right decision for a weak detection depends on whether it completes a track, not on a global threshold. Costs that vary per candidate let the solver keep a faint cell in one place and drop it in another; constants tuned on the dense public embryo were wrong for the sparse private one.",
+      "impact": "Rank 5: detection confidence as ILP cell cost +0.008 public, +0.020 private; two-pass ILP +0.003 / +0.007. Rank 6: per-member edge re-scorer +0.004 to +0.007 per model. Rank 4: edge model with the transformer linker features +0.005 on the leaderboard. Rank 3's joint optimization is not separated from its division models (0.902 to 0.964 together).",
+      "transfer": "When a tracking or assignment pipeline ends in an ILP or Hungarian step with hand-set costs, replace the constants with calibrated per-candidate probabilities (detection confidence as node cost, a learned edge model as link cost) before sweeping thresholds. If threshold sweeps move the score by less than its noise, the constants are not where the gain is.",
+      "ranks": [1, 3, 4, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/3rd-place-solution",
+          "quote": "We therefore jointly choose which nodes to retain, which ordinary links to use",
+          "note": "Graph optimization section; expected TP = a*q, expected FP = a*(1-q)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/6th-place-solution",
+          "quote": "Let the network output probabilities the solver can use.",
+          "note": "Design principles"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/5th-place-3d-u-net-transformer-linker-multi-s",
+          "quote": "Confident cells, high-score links and links between cells with similar identity vectors are cheaper to keep.",
+          "note": "ILP cost description and the improvement table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/224th-place-out-of-sample-validation-and-what-did",
+          "note": "Knob changes mostly within +-0.002; ILP division weight 0.4 was -0.0002 public, -0.0016 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/347th-place-solution",
+          "note": "Gradient-boosted link re-ranker +0.0002 end to end; parameter changes with confidence intervals across zero"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["ilp", "milp", "integer linear programming", "learned costs", "calibration", "edge classifier", "tracking by detection", "graph optimization", "tracksdata"]
+    },
+    {
+      "id": "biohub-cell-tracking-during-development/i7",
+      "title": "Final picks were made on local evidence and spread across two pipeline families, not on public differences of a few thousandths",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 9 chose its second final submission from a different post-processing family as a hedge. Rank 6 ranked models end to end on local validation and selected on it: its best public submission (0.96285) would have scored 0.94824 private against 0.95398 for the one it chose.",
+      "field_did": "Rank 224 kept a variant on the final day because it was 0.0001 better on public although all 36 of its held-out settings were negative, and lost its best private result (0.92312 against 0.92247); it names this as its mistake. Rank 23 selected with a model built on a leaderboard snapshot and lists 'use the second slot to cover a different outcome' among what it would change. Hedging was not exclusive to the top: ranks 41 and 347 gave local validation and the public board one slot each, and in both cases the locally preferred pick was the better one on private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With the public board measuring one embryo that shared post-processing had been tuned to, public differences below about 0.01 did not order submissions on private (rank 224 measured a Spearman correlation of 0.26). Two picks from the same family fail together, while two from different families cover both the case where the public embryo resembles private and the case where it does not.",
+      "impact": "Rank 6: 0.95398 private selected against 0.94824 for its best public submission. Rank 9: a variant +0.003 on public over the hedge pick was -0.018 on private. Rank 41: the hedge pick was worth about 0.005 private (0.936 against 0.931). Rank 224: 0.00065 private lost by following public.",
+      "transfer": "When public and private test sets are different groups and your public-private correlation across past submissions is low, pick one final submission by local out-of-group validation and the second from a structurally different pipeline. Do not let a public difference inside the noise band override a negative held-out result.",
+      "ranks": [6, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/9th-place-solution-own-detectors-public-tracker",
+          "quote": "Keep a different family among the final two.",
+          "note": "Lessons; Pick 2 (ENS6) chosen as a hedge"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/6th-place-solution",
+          "note": "'Not working' list: choosing the final submission by public score, 0.96285 public was 0.94824 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/224th-place-out-of-sample-validation-and-what-did",
+          "quote": "Do not select final submissions by public differences of a few thousandths.",
+          "note": "Admitted mistake: kept the trim variant over the head-only hedge"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/347th-place-solution",
+          "quote": "When evidence sources disagree, give each one a final slot.",
+          "note": "Final pair A and B"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/41st-place-post-processing-a-fine-tuned-detector",
+          "quote": "keep at least one final pick that is the best submission locally.",
+          "note": "Shake-up section"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["final submission selection", "hedging", "shake-up", "public leaderboard noise", "two submissions", "diversified picks"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "The leaderboard extract lacked ranks 5 to 7 and stopped at rank 49, so the rank 5 score is unknown, the rank 6 score comes from its write-up, and the bronze cutoff was not established; medals for ranks 224 and 347 follow from Kaggle's rule with 3,947 teams (the rank 347 page states bronze). Team totals disagree: the solutions index and the rank 347 write-up say 3,947, while the rank 23 write-up and a post-mortem thread say 4,017; 3,947 is used because it matches the gold cutoff at rank 17 on the leaderboard. The overview extract gave no timeline, time limit or external-data rule, so the code-competition and time-limit traits rest on write-up statements (hidden rerun of about 10 hours, raised notebook time limits). One write-up calls the public board '4 clips' while others describe 4 visible test movies and a 29% / 71% hidden split by embryo; the trait tiny_public_lb was therefore not set. Write-ups for ranks 7, 11, 12, 14, 16, 17, 18, 20, 91, 172 and 173 were not read, and no public notebook was opened: the baseline is described from what ranks 9, 23, 41, 224 and 347 report about the notebooks they forked. The rank 5 team name is a notebook handle and the rank 347 team name is the author shown in the discussion list. The rank 1 write-up does not explain how its 515 divisions were mined. All page text was read through a small-model extraction, so quotes may differ in punctuation from the original."
+  }
+}

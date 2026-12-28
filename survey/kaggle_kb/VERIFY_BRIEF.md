@@ -12,7 +12,9 @@ You are the independent check on records that another agent wrote. The records c
 
    > Does this page state the following? Answer per item with YES, PARTLY, or NO, then give the page's own wording in a quote under 120 characters, and the correct number if the page gives a different one. Claim 1: (a) `<winners_did>` (b) `<impact>` (c) the team and rank are `<team>` and `<rank>`. Claim 2: (a) ... (b) ... (c) ...
 
-   If the proxy fails, wait 30 to 60 seconds and retry up to three times.
+   Send one proxy call per message and wait for its answer. A verifier of the third wave that sent six at once was refused on all of them. If one page fails, wait 30 to 60 seconds and retry up to three times.
+
+   If the proxy refuses the first three pages you try with 403 or 429, one wait each included, it is refusing this machine and not those pages. Stop. Write no verification file, leave an existing one as it is, and report `BLOCKED` with the words `proxy blocked`. In the third wave 18 verifiers wrote files in which every verdict was `unverifiable`. Such a file tells the reader nothing, and the check has to be run again.
 4. Give a verdict from `taxonomy.json` `verdicts`:
    - `supported`: the source states the claim, including the numbers.
    - `partial`: the source states the idea, but a number, a rank, or a detail differs or is absent.

@@ -5,11 +5,14 @@
 ## 実装中
 
 - [ ] ブラッシュアップ（2026-12）の仕上げ: 実機での確認（下の「実機で確認すること」）
-- [ ] kaggle_kb: 過去コンペの調査を続ける（45 / 729 コンペ。残りは `python3 tools/kaggle_kb.py queue`。1コンペあたり調査と照合で約 21〜32 万トークン）
+- [ ] kaggle_kb: 過去コンペの調査を続ける（69 / 729 コンペ。残りは `python3 tools/kaggle_kb.py queue`。1コンペあたり調査と照合で約 21〜32 万トークン）
+- [ ] kaggle_kb: 第3波（2021〜2026 年から各 4 件、計 24 コンペ）の照合をやり直す。レコードは書けた（解法 264、insight 172）が、照合の途中で中継（`r.jina.ai`）が HTTP 403 を返し、147 件が `unverifiable`、12 件が未照合になった。判定が付いたのは 13 件（支持 4、細部を訂正 9）。後半の 5 コンペ（`tensorflow-great-barrier-reef`、`ranzcr-clip-catheter-line-classification`、`us-patent-phrase-to-phrase-matching`、`sartorius-cell-instance-segmentation`、`feedback-prize-2021`）は、検索結果の要約に基づく insight が多いので、調査からやり直す
+- [ ] kaggle_kb: 中継を使うエージェントを同時に何体まで動かせるかは測っていない。第3波は 8 体で 43 分後に拒否が始まり、約 40 分続いた。第2波は同じ 8 体で起きていない。やり直しは 4 体までにし、3 体続けて拒否を報告したら止める
+- [ ] kaggle_kb: データベースとして引けるようにする（ブランチ `feat/kaggle-kb-db`）。正本は JSON のまま、そこから SQLite を作る `build-db` と、SQL で引く `sql` を足す。heuristics（経験則）は、定石と insight の `transfer` をまとめたビューにする
 - [ ] kaggle_kb: 判定が `partial` の insight（216 件）は、照合者が文面を直したあと、別のモデルが確かめていない（既存の 22 コンペで測ると、`partial` 101 件のうち 98 件で文面が変わり、3 件は変わっていない）。照合の予算切れで未照合の insight が 10 件（6 コンペ）ある。306 件の照合は、主張ごとにチームのページを選ぶ規則を入れる前の指示書で行った
 - [ ] kaggle_kb: レコードの要約と、insight を引用する定石 35 件は、訂正後の insight と突き合わせて直した（Web の取得なし）。この突き合わせは誰も確かめていない。出典が要るとして残った記述が 89 件ある（`docs/kaggle_kb_followups.md`）。定石そのものの外部の根拠（年次レポートなど）は照合していない
 - [ ] kaggle_kb: 照合の判定は `winners_did`・`impact`・`ranks` だけを扱う。`field_did`（上位以外が何をしたか）を扱う判定の欄は無い
-- [ ] kaggle_kb: 定石（pattern）に、コンペのレコードからの根拠を足す（`PATTERN_BRIEF.md` のモード B）
+- [ ] kaggle_kb: 定石（pattern）に、コンペのレコードからの根拠を足す（`PATTERN_BRIEF.md` のモード B）。いま定石が引用している insight は 316 件中 32 件で、最初の 6 コンペの分だけ。第3波のあとに全カテゴリで行う
 
 ## 実装予定
 
@@ -24,7 +27,8 @@
 - [x] `/review4` を1回実行し、`reviewers.env` のモデル名が通ること（macOS で Claude 2 モデルと Codex 2 モデルが結果を返した。CodeRabbit は `cr` が未インストールで未実行）
 - [ ] `/doctor prompt-audit` で指示ファイルの矛盾と古い記述を確認
 - [ ] `~/.claude/skills/review4` が残っていれば消すか別名にする（personal 側が優先されるため。`tools/setup_agent_skills.sh status`）
-- [ ] GitHub Actions の CI が通ること（push 後）
+- [x] GitHub Actions の CI が通ること（PR 16 の最初の実行で確認。ubuntu、Python 3.13、ruff 0.16.9 で、lint 通過、テスト 2041 件通過・1 件 skip、評価器の検査は正常終了。Actions の実行 52285446144）
+- [ ] `.claude/hooks/guard_bash.py` の `_py_text` に残る古い Python 向けの分岐（`getattr(node, "s", None)`）を消す。Python 3.12 と 3.13 で非推奨の警告を出す（上の CI のログは警告 11,970 件で、表示された分はこの行）。3.14 にはこの属性が無く、返す値はどちらも同じ。元のブランチからある行で、今回は触っていない
 - [ ] 実コンペで: `kaggle competitions submission-limits`・`submissions --format json`・`submit` の出力を `tools/submit.py` と `tools/check_submission.py` が読めること
 - [ ] 実コンペで: `submissions --page-size 100` が通ること（通らなければ既定の件数で取り直す作りにしてある）、Dataset / ノートブック送信時の成功の文言が `tools/_kaggle.py` の `push_outcome()` と合っていること
 - [x] macOS で: `tools/run_bg.sh stop` が子プロセスごと止めること、TERM で止まらないジョブが 10 秒後に強制終了されること（macOS の bash 3.2.57 でテストが通る。同名ジョブの拒否が落ちていたのは、全角文字の隣の変数名の読み違いで、修正済み）
