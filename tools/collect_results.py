@@ -41,7 +41,17 @@ import pandas as pd
 from tools.submit import LEDGER_FILE, read_ledger
 from utils import competition as C
 from utils import evaluator
-from utils.artifacts import RESULTS_FILE, STATUS_FILE, load_oof, oof_targets, pred_columns, target_fingerprint
+from utils.artifacts import (
+    OOF_FILE,
+    RESULTS_FILE,
+    STATUS_FILE,
+    file_sha256,
+    load_oof,
+    load_results,
+    oof_targets,
+    pred_columns,
+    target_fingerprint,
+)
 from utils.folds import FOLD_COL, TRAIN_ONLY, fold_fingerprint
 
 RESULTS_TSV = "docs/results.tsv"
@@ -224,6 +234,8 @@ def cv_problem(record: dict, run_dir: Path) -> str:
 
     oof.csv が記録された実行の全行を持っていることを確かめてから、utils/cv.py の run_cv と同じように、
     回した fold の全行をまとめて competition/metric.py で採点し直す。正解は学習したときの型に戻す。
+    予測が id と入れ替わっていても CV は同じになりうるので、最後に、学習のあとで書き換えられていないかも確かめる。
+    時刻で検証を切るコンペでは、未来の行で学習した実行（時刻の列を書く前の実行など）も信用しない。
     debug や一部の fold だけの実行も、記録どおりなら空文字を返す（比べてよいかは comparable が別に持つ）。
     """
     from competition import metric
@@ -232,9 +244,16 @@ def cv_problem(record: dict, run_dir: Path) -> str:
     recorded = _number(cv.get("score"))
     if recorded is None:
         return f"{RESULTS_FILE} に有限の CV が無い"
-    if not cv.get("target_dtype"):
+    time_column = C.load_competition().get("validation", {}).get("time_column")
+    if time_column and cv.get("train_on") != "past":
         return (
-            "正解の型（cv.target_dtype）の記録が無く、CV を確かめられない"
+            f"時刻の列 {time_column} で検証を切るコンペなのに、未来の行でも学習している"
+            f"（train_on={cv.get('train_on')!r}。train_on='past' で学習し直すと比べられる）"
+        )
+    oof_hash = (record.get("oof") or {}).get("sha256")
+    if not (cv.get("target_dtype") and oof_hash):
+        return (
+            "正解の型（cv.target_dtype）か oof.csv のハッシュ（oof.sha256）の記録が無く、CV を確かめられない"
             "（この記録を始める前の版で学習した実行。学習し直すと比べられる）"
         )
     try:
@@ -247,11 +266,12 @@ def cv_problem(record: dict, run_dir: Path) -> str:
         if not np.isfinite(pred).all():
             return "oof.csv に未予測の行がある"
         score = float(metric.score(y[scored], pred[:, 0] if pred.shape[1] == 1 else pred))
+        rewritten = file_sha256(Path(run_dir) / OOF_FILE) != oof_hash
     except Exception as exc:
         # 指標はコンペごとの実装なので、送出される例外の種類は決まっていない。1件の失敗で集計を止めず、理由を残す
         return f"oof.csv から CV を計算し直せない（{type(exc).__name__}: {exc}）"
     if math.isclose(score, recorded, rel_tol=1e-9, abs_tol=1e-12):
-        return ""
+        return "oof.csv が学習のあとで書き換えられている（記録されたハッシュと違う）" if rewritten else ""
     problem = f"記録された CV {_fmt(recorded)} が、oof.csv から計算し直した値 {_fmt(score)} と違う"
     if (record.get("evaluator") or {}).get("digest") != evaluator.code_digest():
         problem += "（評価器のコードが今と違う状態で学習されている。指標を直したあとなら、学習し直すと比べられる）"
@@ -270,9 +290,7 @@ def scan_results(exp_root: Path) -> list[dict]:
         results, status = run_dir / RESULTS_FILE, run_dir / STATUS_FILE
         try:
             if results.exists():
-                record = json.loads(results.read_text(encoding="utf-8"))
-                if not isinstance(record, dict):
-                    raise ValueError("中身が記録の形をしていない")
+                record = load_results(results)
                 recorded = str(record.get("exp_name", ""))
                 if recorded and recorded != f"{exp}/{run}":
                     click.echo(
@@ -285,7 +303,10 @@ def scan_results(exp_root: Path) -> list[dict]:
                     click.echo(f"注意: {exp}/{run} は比較対象外です: {problem}", err=True)
                 rows.append(row)
             elif status.exists():
-                rows.append(unfinished_row(exp, run, json.loads(status.read_text(encoding="utf-8"))))
+                marker = json.loads(status.read_text(encoding="utf-8"))
+                if not isinstance(marker, dict):
+                    raise ValueError("中身が印の形をしていない")
+                rows.append(unfinished_row(exp, run, marker))
         except (OSError, ValueError) as exc:
             problem = f"{RESULTS_FILE if results.exists() else STATUS_FILE} を読めない（{exc}）"
             rows.append({"exp": exp, "run": run, "comparable": "no", "not_comparable_reasons": problem})
@@ -306,6 +327,12 @@ def latest_lb(ledger_rows: list[dict], slug: str = "") -> dict[tuple[str, str], 
     return scores
 
 
+def foreign_lb(ledger_rows: list[dict], slug: str) -> set[tuple[str, str, str]]:
+    """別のコンペへの提出の (exp, run, public LB)。以前の集計が結果の台帳に書いた LB の出どころを確かめるのに使う。"""
+    others = [r for r in ledger_rows if slug and r.get("competition") not in ("", None, slug) and r.get("public_lb")]
+    return {(r.get("exp", ""), r.get("run", ""), _fmt(r["public_lb"])) for r in others}
+
+
 def _same_cv(a, b) -> bool:
     """同じ CV か。台帳に書く精度（有効数字 12 桁）に揃えてから比べる。"""
     return _number(a) is not None and _number(b) is not None and _fmt(a) == _fmt(b)
@@ -316,16 +343,25 @@ def merge(
     scanned: list[dict],
     lb: dict[tuple[str, str], tuple[str, str]],
     notes: list[str] | None = None,
+    *,
+    foreign: set[tuple[str, str, str]] | None = None,
 ) -> list[dict]:
     """既存の台帳に、スキャン結果と LB を重ねる。人が書いた列と、消えた実験の行は残す。
 
     LB は「その CV のモデル」を提出したときの値だけを載せる。提出後に同じ run を学習し直して
     CV が変わった場合、古いモデルの LB と新しい CV から Gap を計算しない。
     status（keep など）も、付けたときの CV に対する判定なので、CV が変わったら外す。メモは人の文章なので残す。
+    foreign（foreign_lb の値）を渡すと、既存の台帳にある LB のうち、別のコンペの提出のものを外す。
     LB や status を外したときは、その旨を notes に足す（呼び出し側が表示する）。
     """
     notes = notes if notes is not None else []
     table = {(r["exp"], r["run"]): dict(r) for r in existing}
+    for key, row in table.items():
+        value = _fmt(row.get("lb_public"))
+        own = _fmt(lb[key][0]) if key in lb else ""
+        if (*key, value) in (foreign or set()) and value != own:
+            notes.append(f"{key[0]}/{key[1]}: 台帳の LB（{value}）は別のコンペへの提出のスコアなので、表から外しました")
+            row["lb_public"] = ""
     for row in scanned:
         key = (row["exp"], row["run"])
         old = table.get(key, {})
@@ -497,11 +533,13 @@ def main(mark: str | None, status: str | None, note: str | None, lb: float | Non
     root = C.project_root()
     tsv = root / RESULTS_TSV
     notes: list[str] = []
+    submissions, slug = read_ledger(root / LEDGER_FILE), C.load_competition(root)["slug"]
     rows = merge(
         read_tsv(tsv),
         scan_results(root / "output" / "experiments"),
-        latest_lb(read_ledger(root / LEDGER_FILE), C.load_competition(root)["slug"]),
+        latest_lb(submissions, slug),
         notes,
+        foreign=foreign_lb(submissions, slug),
     )
     for text in notes:
         click.echo(f"注意: {text}", err=True)

@@ -71,6 +71,7 @@ def write_record(run_dir, record):
         "cv": record["cv"] | {"n_rows": len(oof), "n_scored": n_scored, "target_dtype": "float64"},
         "folds": {"fingerprint": fold_fingerprint(oof[["id", "fold"]]), "n_table": len(oof)},
         "target": {"fingerprint": A.target_fingerprint(oof["id"], oof["target"])},
+        "oof": {"sha256": A.file_sha256(run_dir / "oof.csv")},
     }
     (run_dir / "results.json").write_text(json.dumps(record))
 
@@ -622,8 +623,10 @@ def real_run(tmp_path, y, pred, **kwargs):
     y, folds = np.asarray(y), np.array([0, 1, 0, 1])
     cv = run_cv(y, folds, lambda tr, va, k: np.asarray(pred, dtype=float)[va], **kwargs)
     run_dir = tmp_path / "exp001_a" / "000"
-    A.save_oof(run_dir, ["001", "002", "003", "004"], y, cv.oof, folds)
-    A.save_results(run_dir, exp_name="exp001_a/000", cv=cv, git={})
+    ids = ["001", "002", "003", "004"]
+    A.save_oof(run_dir, ids, y, cv.oof, folds)
+    # 正解の fingerprint は、utils/runner.py と同じく、保存する前の配列から作る
+    A.save_results(run_dir, exp_name="exp001_a/000", cv=cv, git={}, target_fp=A.target_fingerprint(ids, y))
     return run_dir
 
 
@@ -671,7 +674,9 @@ def test_text_labels_are_scored_as_text(tmp_path, monkeypatch):
     assert T.cv_problem(A.load_results(run_dir), run_dir) == ""
 
 
-@pytest.mark.parametrize("content", ["{broken", "[]", ""])
+@pytest.mark.parametrize(
+    "content", ["{broken", "[]", "", '{"cv": null}', '{"metric": "rmse"}', '{"cv": {"all_folds": null}}']
+)
 def test_a_run_whose_record_cannot_be_read_loses_its_old_result(tmp_path, content):
     # 再発防止: results.json が壊れた実行を読み飛ばしていたので、以前の「比較可能・keep」の行がベストに残った
     write(tmp_path, "exp001_a/000", result("exp001_a/000", 0.4))
@@ -701,3 +706,78 @@ def test_leaderboard_scores_of_other_competitions_are_not_used(tmp_path, monkeyp
     done = CliRunner().invoke(T.main, [])
     assert done.exit_code == 0, done.output
     assert T.read_tsv(tmp_path / T.RESULTS_TSV)[0]["lb_public"] == "0.6"
+
+
+def test_a_broken_running_marker_does_not_stop_the_scan(tmp_path):
+    write(tmp_path, "exp001_a/000", result("exp001_a/000", 0.4))
+    (tmp_path / "exp002_b" / "000").mkdir(parents=True)
+    (tmp_path / "exp002_b" / "000" / T.STATUS_FILE).write_text("[]")
+    rows = T.scan_results(tmp_path)
+    assert [(r["exp"], r["comparable"]) for r in rows] == [("exp001_a", "yes"), ("exp002_b", "no")]
+
+
+def test_digit_only_text_labels_pass_the_check(tmp_path, monkeypatch):
+    # 正しい実行を「正解が違う」と判定しないこと（"01" と "1" は別のラベル）
+    from competition import metric
+
+    monkeypatch.setattr(metric, "score", lambda t, p: float(np.mean((np.asarray(t) == "01") != (np.asarray(p) > 0.5))))
+    run_dir = real_run(tmp_path, ["01", "1", "01", "1"], [0.9, 0.1, 0.9, 0.1])
+    assert T.cv_problem(A.load_results(run_dir), run_dir) == ""
+
+
+def test_swapped_predictions_are_found_even_when_the_score_is_the_same(tmp_path):
+    # 再発防止: 予測が id と入れ替わっても単体の CV は変わらず、アンサンブルの CV だけが良くなった
+    run_dir = real_run(tmp_path, [0.0] * 4, [1.0, -1.0, 1.0, -1.0])
+    record = A.load_results(run_dir)
+    assert T.cv_problem(record, run_dir) == ""
+    oof = pd.read_csv(run_dir / "oof.csv", dtype={"id": str})
+    oof.assign(pred=oof["pred"].to_numpy()[::-1]).to_csv(run_dir / "oof.csv", index=False)
+    assert "学習のあとで書き換えられている" in T.cv_problem(record, run_dir)
+    del record["oof"]
+    assert "確かめられない" in T.cv_problem(record, run_dir)
+
+
+def test_runs_trained_before_the_time_column_was_written_are_not_comparable(tmp_path, monkeypatch):
+    # 再発防止: 時刻の列を書く前に既定の "rest" で学習した実行が、書いたあとも比較・提出できた
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    old = real_run(tmp_path / "output" / "experiments", [0.0] * 4, [0.5] * 4)
+    record = A.load_results(old)
+    assert T.cv_problem(record, old) == ""
+    (tmp_path / "competition").mkdir()
+    (tmp_path / "competition" / "competition.toml").write_text('[validation]\ntime_column = "date"\n')
+    problem = T.cv_problem(record, old)
+    assert "date" in problem and "past" in problem
+    record["cv"]["train_on"] = "past"
+    assert T.cv_problem(record, old) == ""
+
+
+def lb_ledger(*rows):
+    base = {"exp": "exp001_a", "run": "000", "cv": "0.5", "submitted_at": "2027-01-10T00:00:00+00:00"}
+    return [base | {"competition": name, "public_lb": lb} for name, lb in rows]
+
+
+def test_leaderboard_scores_already_taken_from_another_competition_are_removed(tmp_path, monkeypatch):
+    # 再発防止: 以前の集計が台帳に書いた別のコンペの LB が、CV が同じ間ずっと残った
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "competition").mkdir()
+    (tmp_path / "competition" / "competition.toml").write_text('slug = "mine"\n')
+    tsv = tmp_path / T.RESULTS_TSV
+    write(tmp_path / "output" / "experiments", "exp001_a/000", result("exp001_a/000", 0.5))
+
+    def collect(lb_in_table, ledger):
+        rows = T.merge([], T.scan_results(tmp_path / "output" / "experiments"), {})
+        T.write_tsv(tsv, [r | {"lb_public": lb_in_table} for r in rows])
+        write_ledger(tmp_path / T.LEDGER_FILE, ledger)
+        done = CliRunner().invoke(T.main, [])
+        assert done.exit_code == 0, done.output
+        return T.read_tsv(tsv)[0], done.output
+
+    row, output = collect("0.078", lb_ledger(("other", "0.078")))
+    assert (row["lb_public"], row["gap"]) == ("", "") and "別のコンペ" in output and "0.078" in output
+    row, output = collect("0.078", lb_ledger(("other", "0.078"), ("mine", "0.6")))
+    assert (row["lb_public"], row["gap"]) == ("0.6", "0.1")
+    row, output = collect("0.62", lb_ledger(("other", "0.078")))  # 人が書いた LB は残る
+    assert row["lb_public"] == "0.62" and "別のコンペ" not in output
+    row, output = collect("0.078", lb_ledger(("other", "0.078"), ("mine", "0.078")))  # たまたま同じ値
+    assert row["lb_public"] == "0.078" and "別のコンペ" not in output

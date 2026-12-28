@@ -200,7 +200,7 @@ def test_results_describe_the_saved_oof_when_the_caller_gives_no_fingerprints(tm
     ids = np.array([f"{i:03d}" for i in range(12)])
     A.save_oof(tmp_path, ids, y, cv.oof, folds)
     rec = json.loads(A.save_results(tmp_path, exp_name="x/000", cv=cv, root=tmp_path).read_text())
-    assert rec["schema_version"] == 3 and rec["cv"]["target_dtype"] == "float64"
+    assert rec["schema_version"] == 4 and rec["cv"]["target_dtype"] == "float64"
     assert rec["folds"]["fingerprint"] == fold_fingerprint(pd.DataFrame({"id": ids, "fold": folds}))
     assert rec["target"]["fingerprint"] == A.target_fingerprint(ids, y)
 
@@ -219,3 +219,48 @@ def test_targets_come_back_from_oof_exactly_as_they_were_scored(tmp_path, y):
     A.save_oof(tmp_path, [1, 2, 3], y, np.zeros(3), [0, 1, 0])
     back = A.oof_targets(tmp_path, target_dtype(y))
     assert back.tolist() == y.tolist() and (back.dtype == y.dtype or y.dtype.kind == "U")
+
+
+@pytest.mark.parametrize("labels", [["01", "1", "01", "1"], ["1.0", "1", "2", "2"]])
+def test_digit_only_text_labels_are_fingerprinted_as_text(tmp_path, labels):
+    # 再発防止: 数字だけの文字列が、保存する前は文字列、読み直したあとは数値として扱われ、正しい実行が「正解が違う」になった
+    ids = np.arange(4)
+    base = A.target_fingerprint(ids, np.array(labels))
+    assert A.target_fingerprint(ids, np.array(labels, dtype=object)) == base
+    A.save_oof(tmp_path, ids, np.array(labels), np.zeros(4), [0, 1, 0, 1])
+    assert A.target_fingerprint(ids, A.oof_targets(tmp_path, "str")) == base
+    assert A.target_fingerprint(ids, np.array(labels, dtype=float)) != base
+
+
+@pytest.mark.parametrize(("text", "dtype"), [("256", "uint8"), ("0.5", "int64"), ("2", "bool"), ("", "int64")])
+def test_targets_that_do_not_fit_the_recorded_type_are_an_error(tmp_path, text, dtype):
+    (tmp_path / "oof.csv").write_text(f"id,fold,target,pred\n1,0,{text},0\n2,1,0,0\n")
+    with pytest.raises(A.ArtifactError, match=dtype):
+        A.oof_targets(tmp_path, dtype)
+
+
+def test_results_record_the_hash_of_the_saved_oof(tmp_path):
+    y, folds, cv = make_cv()
+    path = A.save_oof(tmp_path, np.arange(12), y, cv.oof, folds)
+    rec = json.loads(A.save_results(tmp_path, exp_name="x/000", cv=cv, root=tmp_path).read_text())
+    assert rec["oof"] == {"sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "[]",
+        '{"cv": null}',
+        '{"cv": []}',
+        '{"metric": "rmse"}',
+        '{"cv": {"all_folds": null}}',
+        '{"cv": {"used_folds": 3}}',
+        '{"comparable": "false"}',
+        '{"not_comparable_reasons": "debug"}',
+        '{"evaluator": 3}',
+    ],
+)
+def test_records_with_a_broken_inside_are_refused_when_read(tmp_path, content):
+    (tmp_path / "results.json").write_text(content)
+    with pytest.raises(A.ArtifactError, match="results.json"):
+        A.load_results(tmp_path)

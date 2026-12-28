@@ -94,7 +94,10 @@ def evaluator_files(root: Path | None = None) -> list[str]:
     files += [f for f in code if f not in files]
     spec = root / SPEC_FILE
     if spec.exists():
-        listed = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {}).get("files") or []
+        section = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {})
+        listed = section.get("files", []) if isinstance(section, dict) else None
+        if not isinstance(listed, list):
+            raise EvaluatorError(f'{SPEC_FILE} の [evaluator] files は ["a.py", "b.py"] のような一覧にしてください')
         files += [f for f in (_checked_relative(str(item), root) for item in listed) if f not in files]
     tables = sorted(p.relative_to(root).as_posix() for p in root.glob(FOLD_GLOB))
     return files + [t for t in tables if t not in files]
@@ -178,7 +181,7 @@ def verify(root: Path | None = None) -> dict:
     status:
       unfrozen  まだ凍結していない
       frozen    凍結済みで、記録したハッシュと一致している
-      changed   凍結後に書き換えられたか、評価器のファイルが増えた（changed に該当ファイル）
+      changed   凍結後に書き換えられたか、対象のファイルが増えた・減った（changed に該当ファイル）
     missing には、凍結時にはあったが今は無い生成物（Git 管理外の fold 表）が入る。
     別の環境に clone した直後はこの状態で、最初の実行で同じ内容が作り直される
     （作り直した内容が違えば changed になる）。
@@ -194,10 +197,11 @@ def verify(root: Path | None = None) -> dict:
             (missing if rel.startswith(GENERATED_PREFIX) else changed).append(rel)
         elif _sha256(path) != expected:
             changed.append(rel)
-    # 凍結のあとで増えた評価器のファイル。増えた fold 表は、使おうとした実験の側で止める（utils/runner.py）
-    locked = lock.get("files", {})
+    # 凍結のあとで対象に増えたファイルと、対象から外れたファイル（一覧から消すと、本体が残っていても digest は変わる）。
+    # 増えた fold 表は、使おうとした実験の側で止める（utils/runner.py）
     try:
-        changed += [f for f in evaluator_files(root) if f not in locked and not f.startswith(GENERATED_PREFIX)]
+        differs = set(evaluator_files(root)) ^ set(lock.get("files", {}))
+        changed += sorted(f for f in differs - set(changed) if not f.startswith(GENERATED_PREFIX))
     except (EvaluatorError, ValueError):  # 対象の一覧（SPEC_FILE）を読めないので、増えていないとは言えない
         changed.append(SPEC_FILE)
     return {

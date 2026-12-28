@@ -22,7 +22,9 @@
   - 比較対象外の実験（debug・行を絞った実行・評価器が変更された状態の実行・oof.csv から CV を再現できない実行）を混ぜたら、
     アンサンブルも比較対象外として記録する。評価器のコードや指標が今と違う状態で学習した
     メンバー（台帳で別の系列になる実験）を混ぜたときも同じ
-  - 正解は oof.csv に保存された型のまま指標へ渡す（整数のクラス番号を float に直さない）
+  - 正解は、メンバーが学習したときの型（results.json の cv.target_dtype）に戻して指標へ渡す。CSV から型を推測すると
+    float32 の正解が別の値になり、同じ予測を混ぜただけで CV が変わる。型の違うメンバーが混ざるときは float64 で採点し、
+    整数どうしなら整数のままにする（クラス番号を添字に使う指標があるため）
   - 書き出す前に、失敗しうる計算をすべて済ませる。そのうえで前回の成果物を消してから書く
     （同じ名前で作り直したときに、前回の提出ファイルと今回の結果が同じフォルダに混ざらないようにする）
   - 指標が計算できない（NaN / inf）組み合わせが出たら止める。NaN は大小比較がすべて偽になり、
@@ -56,16 +58,41 @@ class EnsembleError(ValueError):
     pass
 
 
+def _recorded_dtype(run_dir: Path) -> str:
+    """学習したときの正解の型。記録が無いか読めなければ空文字（そのメンバーは member_facts が比較対象外にする）。"""
+    try:
+        return A.load_results(run_dir).get("cv", {}).get("target_dtype") or ""
+    except (OSError, ValueError):
+        return ""
+
+
+def _common_target(targets: list[np.ndarray], dtypes: list[str]) -> np.ndarray:
+    """重み選びと採点に使う正解を1つに決める。targets は、行の順をそろえ、学習したときの型に戻したもの。
+
+    型がそろっていればその型。違うときは float64（整数どうしなら広いほうの整数）にし、丸めていない
+    float64 のメンバーがあれば、その値を使う。型の記録が無いメンバーは、選ぶ根拠にしない。
+    """
+    known = sorted({d for d in dtypes if d})
+    if len(known) < 2:
+        return targets[dtypes.index(known[0])] if known else targets[0]
+    source = targets[dtypes.index("float64" if "float64" in known else next(d for d in dtypes if d))]
+    integers = all(np.dtype(d).kind in "iu" for d in known)
+    return source.astype(np.result_type(*known) if integers else np.float64)
+
+
 def load_runs(run_dirs: list[Path]) -> tuple[pd.DataFrame, dict[str, np.ndarray]]:
     """各実験の OOF を読み、先頭の実験の id 順にそろえて返す。
 
     戻り値: (id・fold・target を持つ基準の表, {実験名: 予測 (n, k)})
+    正解は、型の違い（float32 と float64 など）を除いて同じことを確かめ、1つの型にそろえる（_common_target）。
     """
     if len(run_dirs) < 2:
         raise EnsembleError("アンサンブルには2つ以上の実験が必要です")
     base: pd.DataFrame | None = None
     preds: dict[str, np.ndarray] = {}
-    for run_dir in run_dirs:
+    dtypes = [_recorded_dtype(run_dir) for run_dir in run_dirs]
+    targets: list[np.ndarray] = []
+    for run_dir, dtype in zip(run_dirs, dtypes, strict=True):
         name = "/".join(Path(run_dir).parts[-2:])
         if name in preds:
             raise EnsembleError(f"同じ実験が2回指定されています: {name}")
@@ -75,27 +102,31 @@ def load_runs(run_dirs: list[Path]) -> tuple[pd.DataFrame, dict[str, np.ndarray]
             raise EnsembleError(f"{name}: OOF の id が重複しています")
         value_cols = [*A.target_columns(frame), *A.pred_columns(frame)]
         text_cols = [c for c in value_cols if not pd.api.types.is_numeric_dtype(frame[c])]
+        if dtype == "str":  # 数字だけのラベルは、CSV から読むと数値に見える
+            text_cols = text_cols or A.target_columns(frame)
         if text_cols:
             raise EnsembleError(
                 f"{name}: 数値でない列があります（{text_cols}）。重み付き平均は、予測が数値（回帰値や確率）で、"
                 "正解も数値で保存された OOF にだけ使えます。ラベルを文字列で持つ場合は、数値に直して保存してください"
             )
+        t_cols = A.target_columns(frame)
+        target = A.oof_targets(run_dir, dtype).reshape(len(frame), -1)
+        fingerprint = A.target_fingerprint(frame[id_col], target)
         if base is None:
             base = frame
             base_id = id_col
+            base_fingerprint = fingerprint
         else:
             if set(frame[id_col].astype(str)) != set(base[base_id].astype(str)):
                 raise EnsembleError(f"{name}: OOF の id の集合が {run_dirs[0]} と違います")
-            frame = frame.set_index(frame[id_col].astype(str)).loc[base[base_id].astype(str)].reset_index(drop=True)
+            order = pd.Index(frame[id_col].astype(str)).get_indexer(base[base_id].astype(str))
+            frame, target = frame.iloc[order].reset_index(drop=True), target[order]
             if not (frame[FOLD_COL].to_numpy() == base[FOLD_COL].to_numpy()).all():
                 raise EnsembleError(
                     f"{name}: fold の割り当てが {run_dirs[0]} と違います。"
                     "共有 fold（output/folds/）を使って学習し直した OOF だけを混ぜてください"
                 )
-            t_cols = A.target_columns(base)
-            if A.target_columns(frame) != t_cols or not np.allclose(
-                frame[t_cols].to_numpy(dtype=float), base[t_cols].to_numpy(dtype=float), equal_nan=True
-            ):
+            if t_cols != A.target_columns(base) or fingerprint != base_fingerprint:
                 raise EnsembleError(f"{name}: 正解ラベルが {run_dirs[0]} と違います")
         pred = frame[A.pred_columns(frame)].to_numpy(dtype=float)
         scored = frame[FOLD_COL].to_numpy() != TRAIN_ONLY
@@ -104,7 +135,11 @@ def load_runs(run_dirs: list[Path]) -> tuple[pd.DataFrame, dict[str, np.ndarray]
         if preds and pred.shape != next(iter(preds.values())).shape:
             raise EnsembleError(f"{name}: 予測の列数が他の実験と違います")
         preds[name] = pred
+        targets.append(target)
     assert base is not None
+    common = _common_target(targets, dtypes)
+    for i, column in enumerate(A.target_columns(base)):
+        base[column] = common[:, i]
     return base, preds
 
 
@@ -301,13 +336,16 @@ def member_facts(
     train_on: set[str] = set()
     for run_dir, name in zip(run_dirs, names, strict=True):
         path = Path(run_dir) / A.RESULTS_FILE
-        if not path.exists():
-            reasons.append(f"メンバー {name} に results.json が無い")
-            continue
         try:
             record = A.load_results(path)
         except (OSError, ValueError) as exc:
-            reasons.append(f"メンバー {name} の results.json を読めない（{exc}）")
+            unknown = f"の results.json を読めない（{exc}）" if path.exists() else "に results.json が無い"
+            if time_column:
+                raise EnsembleError(
+                    f"メンバー {name} {unknown}ので、過去だけで学習したかを確かめられません。このコンペは時刻の列 {time_column} で"
+                    "検証を切ります（competition/competition.toml の [validation]）。確かめられる実験だけを混ぜてください"
+                ) from exc
+            reasons.append(f"メンバー {name} {unknown}")
             continue
         member_scope = str((record.get("cv") or {}).get("train_on", "rest"))
         if time_column and member_scope != "past":
@@ -366,7 +404,7 @@ def main(
         sys.exit(2)
 
     folds = base[FOLD_COL].to_numpy()
-    # 正解は保存された型のまま使う（クラス番号を添字に使う指標があるので、整数を float に直さない）
+    # 正解は load_runs が決めた型のまま使う（クラス番号を添字に使う指標があるので、整数を float に直さない）
     y = base[A.target_columns(base)].to_numpy()
     if y.dtype == object:  # 型が混ざった列（bool と整数など）だけ、数値にまとめる
         y = y.astype(float)

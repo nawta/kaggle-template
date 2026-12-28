@@ -38,9 +38,25 @@ TEST_PRED_FILE = "test_pred.csv"
 SUBMISSION_FILE = "submission.csv"
 STATUS_FILE = "run_status.json"
 RUN_FILES = (RESULTS_FILE, OOF_FILE, TEST_PRED_FILE, SUBMISSION_FILE)
-# 3: submission.sha256（提出してよいファイルか）と cv.target_dtype（CV を確かめ直せるか）を足した。
-#    どちらかが無い以前の成果物は、読めるが、提出や比較には使えない
-SCHEMA_VERSION = 3
+# 3: submission.sha256（提出してよいファイルか）と cv.target_dtype（CV を確かめ直せるか）を足した
+# 4: oof.sha256（学習のあとで書き換えられていないか）を足した
+# 足した項目が無い以前の成果物は、読めるが、提出や比較には使えない
+SCHEMA_VERSION = 4
+# results.json の項目の型。無い項目は許すが、あるのに型が違えば壊れた記録とみなす（load_results）
+RECORD_TYPES = {
+    "exp_name": str,
+    "metric": dict,
+    "cv": dict,
+    "comparable": bool,
+    "not_comparable_reasons": list,
+    "folds": dict,
+    "target": dict,
+    "git": dict,
+    "evaluator": dict,
+    "oof": dict,
+    "submission": dict,
+}
+CV_TYPES = {"used_folds": list, "all_folds": list}
 
 
 class ArtifactError(ValueError):
@@ -187,6 +203,7 @@ def oof_targets(path, dtype: str = "") -> np.ndarray:
 
     float32 の正解は CSV から float64 で読むと末尾がずれ、"001" や "NA" のようなラベルは数値や欠損に
     変わる。採点し直すときに、学習したときと同じ値になるようにする。dtype を省略すると、読んだままの型で返す。
+    整数の型に入らない値（uint8 の 256 など）は、別の値に変わる前にエラーにする。
     """
     path = Path(path)
     if path.is_dir():
@@ -198,7 +215,11 @@ def oof_targets(path, dtype: str = "") -> np.ndarray:
         frame = pd.read_csv(path, usecols=columns, float_precision="round_trip")
     values = frame[columns].to_numpy()
     if dtype not in ("", "str"):
-        values = values.astype(dtype)
+        with np.errstate(invalid="ignore"):  # 欠損を整数にする警告。変わったかどうかは次の行で確かめる
+            restored = values.astype(dtype)
+        if restored.dtype.kind in "iub" and not (restored == values).all():
+            raise ArtifactError(f"{path.name} の正解に、記録された型（{dtype}）では表せない値があります")
+        values = restored
     return values[:, 0] if values.shape[1] == 1 else values
 
 
@@ -208,13 +229,15 @@ def target_fingerprint(ids, y) -> str:
     目的変数を変換したまま採点した実験（log を取ったままなど）は、指標の値が別物になる。
     正解が同じ実験どうしだけを比べられるよう、results.json に記録する。
     数値は float32 に丸めてから比べる。同じ正解を float32 で読んだ実験と float64 で読んだ実験、
-    メモリ上の値と oof.csv から読み直した値が、別の正解として扱われないようにするため。
+    メモリ上の値と oof.csv から読み直した値が、別の正解として扱われないようにするため
+    （float32 で区別できない違いだけの正解は、同じ正解とみなす）。
+    文字列のラベルは、数字だけでも文字列のまま区別する（"01" と "1" は別のラベル）。
     """
     order = np.argsort(np.asarray(ids).astype(str), kind="stable")
     values = np.asarray(y)[order]
     if values.ndim == 2 and values.shape[1] == 1:
         values = values[:, 0]  # (n, 1) と (n,) は同じ正解として扱う
-    if values.dtype == object:
+    if values.dtype == object and target_dtype(values) != "str":
         try:  # 数値を object 型で持っているだけなら、数値として扱う
             values = values.astype(np.float64)
         except (TypeError, ValueError):
@@ -322,6 +345,7 @@ def save_results(
         "artifacts": {
             name: name for name in (OOF_FILE, TEST_PRED_FILE, SUBMISSION_FILE) if (output_dir / name).exists()
         },
+        "oof": {"sha256": file_sha256(output_dir / OOF_FILE) if (output_dir / OOF_FILE).exists() else None},
         "submission": {"sha256": file_sha256(submission) if submission.exists() else None},
         "config": config or {},
         "extra": extra or {},
@@ -335,7 +359,17 @@ def save_results(
 
 
 def load_results(path) -> dict:
+    """results.json を読む。JSON として読めても、項目の型が違う（壊れた）記録は ArtifactError にする。"""
     path = Path(path)
     if path.is_dir():
         path = path / RESULTS_FILE
-    return json.loads(path.read_text(encoding="utf-8"))
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(record, dict):
+        raise ArtifactError(f"{path.name} の中身が記録の形をしていません")
+    wrong = [key for key, kind in RECORD_TYPES.items() if key in record and not isinstance(record[key], kind)]
+    if "cv" not in wrong:
+        cv = record.get("cv", {})
+        wrong += [f"cv.{key}" for key, kind in CV_TYPES.items() if key in cv and not isinstance(cv[key], kind)]
+    if wrong:
+        raise ArtifactError(f"{path.name} の項目の型が違います: {', '.join(wrong)}")
+    return record

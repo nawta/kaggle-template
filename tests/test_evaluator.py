@@ -264,3 +264,24 @@ def test_an_unreadable_file_list_is_not_reported_as_frozen(project, spec):
     E.freeze(project)
     (project / E.SPEC_FILE).write_text(spec)
     assert (E.verify(project)["status"], E.verify(project)["changed"]) == ("changed", [E.SPEC_FILE])
+
+
+def test_dropping_a_file_from_the_list_after_the_freeze_counts_as_changed(project):
+    # 再発防止: 一覧から外してもファイルが残っていれば「凍結中」のままなのに、digest だけが変わって系列が分かれた
+    (project / "postprocess.py").write_text("# しきい値の決め方\n")
+    (project / E.SPEC_FILE).write_text('[evaluator]\nfiles = ["postprocess.py"]\n')
+    E.freeze(project)
+    assert E.verify(project)["status"] == "frozen"
+    (project / E.SPEC_FILE).write_text("[evaluator]\nfiles = []\n")
+    assert (E.verify(project)["status"], E.verify(project)["changed"]) == ("changed", ["postprocess.py"])
+    E.freeze(project, refreeze=True, reason="後処理を評価器から外す")
+    assert E.verify(project)["status"] == "frozen"
+
+
+@pytest.mark.parametrize("spec", ["[evaluator]\nfiles = 42\n", '[evaluator]\nfiles = "a.py"\n', 'evaluator = "bad"\n'])
+def test_a_file_list_of_the_wrong_type_is_an_error_that_names_the_file(project, spec):
+    E.freeze(project)
+    (project / E.SPEC_FILE).write_text(spec)
+    assert E.verify(project)["changed"] == [E.SPEC_FILE]
+    with pytest.raises(E.EvaluatorError, match="experiment.toml"):
+        E.evaluator_files(project)

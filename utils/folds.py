@@ -96,11 +96,10 @@ def make_folds(
     if strategy in ("group", "stratified_group"):
         if groups is None:
             raise FoldError(f"strategy={strategy} には groups が必要です")
+        _reject_missing_groups(groups)
         g_arr = np.asarray(groups)
         if len(g_arr) != n:
             raise FoldError(f"groups の長さ({len(g_arr)})が ids({n})と一致しません")
-        if pd.isna(pd.Series(g_arr)).any():
-            raise FoldError("groups に欠損があります。欠損を埋めてから渡してください")
 
     dummy = np.zeros(n)
     if strategy == "kfold":
@@ -137,14 +136,22 @@ def _group_kfold_splits(groups: np.ndarray, n_splits: int, seed: int):
     return GroupKFold(n_splits=n_splits).split(np.zeros(len(series)), groups=remap[codes])
 
 
+def _reject_missing_groups(groups) -> None:
+    """欠損した group があればエラーにする。
+
+    np.asarray を通す前に確かめる（["A", nan] の nan が、文字列の "nan" という group に変わるため）。
+    """
+    if pd.Series(groups, dtype=object).isna().any():
+        raise FoldError("groups に欠損があります。欠損を埋めてから渡してください")
+
+
 def assert_no_group_overlap(fold, groups) -> None:
     """同じ group が、ある検証 fold の学習側と検証側の両方にいたらエラーにする。
 
     fold=-1 の行は必ず学習側に入るので、-1 と検証 fold にまたがる group も重なりとして数える。
     """
+    _reject_missing_groups(groups)  # groupby は欠損の group を黙って外す
     frame = pd.DataFrame({"fold": np.asarray(fold), "group": np.asarray(groups)})
-    if frame["group"].isna().any():  # groupby は欠損の group を黙って外す
-        raise FoldError("groups に欠損があります。欠損を埋めてから渡してください")
     spread = frame.groupby("group")["fold"].nunique()
     bad = spread[spread > 1]
     if len(bad):

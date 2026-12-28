@@ -301,3 +301,17 @@ def test_missing_groups_are_rejected_when_a_table_is_reused(tmp_path):
     groups[3] = np.nan
     with pytest.raises(F.FoldError, match="欠損"):
         F.load_or_make_folds(path, np.arange(50), groups=groups, n_splits=5, strategy="group")
+
+
+@pytest.mark.parametrize("missing", [np.nan, None, pd.NA])
+def test_missing_groups_are_found_among_text_groups(tmp_path, missing):
+    # 再発防止: np.asarray が ["A", nan] の nan を文字列の "nan" に変えるので、欠損の検査を通っていた
+    groups = ["A", missing, "B", "C"]
+    with pytest.raises(F.FoldError, match="欠損"):
+        F.assert_no_group_overlap([0, 0, 1, 1], groups)
+    path = tmp_path / "g.csv"
+    with pytest.raises(F.FoldError, match="欠損"):
+        F.load_or_make_folds(path, np.arange(4), groups=groups, n_splits=2, strategy="group")
+    F.load_or_make_folds(path, np.arange(4), groups=list("AABC"), n_splits=2, strategy="group")
+    with pytest.raises(F.FoldError, match="欠損"):  # 既にある表を使い回すとき
+        F.load_or_make_folds(path, np.arange(4), groups=groups, n_splits=2, strategy="group")

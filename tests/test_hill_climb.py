@@ -8,7 +8,7 @@ from click.testing import CliRunner
 from tools import collect_results
 from tools import hill_climb as T
 from utils import artifacts as A
-from utils.cv import CVResult
+from utils.cv import CVResult, target_dtype
 from utils.folds import fold_fingerprint
 
 
@@ -60,6 +60,7 @@ def save_run(
     digest=None,
     metric_name="rmse",
     train_on="rest",
+    target_dtype="",
 ):
     """実験1本ぶんの成果物（oof.csv / test_pred.csv / results.json）を、本物の実行と同じ形で置く。"""
     run = root / "output" / "experiments" / name
@@ -84,6 +85,7 @@ def save_run(
             greater_is_better=False,
             elapsed_sec=0.0,
             train_on=train_on,
+            target_dtype=target_dtype,
         )
         A.save_results(
             run,
@@ -628,3 +630,98 @@ def test_weights_for_time_ordered_members_never_use_later_folds():
     np.testing.assert_allclose(now[folds == 1], 0.1)
     np.testing.assert_allclose(changed[(folds == 0) | (folds == 1)], now[(folds == 0) | (folds == 1)])
     assert (changed[folds == 2] > now[folds == 2]).all()  # 前の fold の正解は使う
+
+
+def ensemble_of(tmp_path, monkeypatch, *members):
+    """(名前, 正解, 予測) の実行を作って混ぜ、コマンドの結果と、できた記録（無ければ None）を返す。"""
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    folds = np.arange(8) % 2
+    dirs = [save_run(tmp_path, name, y, folds, pred, target_dtype=target_dtype(y)) for name, y, pred in members]
+    done = CliRunner().invoke(T.main, [*map(str, dirs), "--name", "v1"])
+    out = tmp_path / "output/experiments/ensemble/v1"
+    return done, (A.load_results(out) if done.exit_code == 0 else None), out
+
+
+@pytest.mark.parametrize(
+    ("target", "pred", "rmse_of_each"), [(100000016, 100000020.0, 4.0), (0.1, float(np.float32(0.1)), 0.0)]
+)
+def test_blending_identical_models_scores_the_same_as_each_of_them(tmp_path, monkeypatch, target, pred, rmse_of_each):
+    # 再発防止: CSV から型を推測して読んだ正解（float64）で採点していたので、float32 で学習したメンバーと正解が変わり、
+    # 同じ予測を混ぜただけで RMSE が 4 から 0 になった
+    y = np.full(8, target, dtype=np.float32)
+    done, record, out = ensemble_of(
+        tmp_path, monkeypatch, ("exp001_a/000", y, np.full(8, pred)), ("exp002_b/000", y, np.full(8, pred))
+    )
+    assert done.exit_code == 0, done.output
+    assert record["cv"]["score"] == rmse_of_each and record["comparable"] is True
+    assert set(record["extra"]["single_scores"].values()) == {rmse_of_each}
+    assert record["cv"]["target_dtype"] == "float32" and collect_results.cv_problem(record, out) == ""
+    member = A.load_results(tmp_path / "output/experiments/exp001_a/000")
+    assert collect_results.series_id(record) == collect_results.series_id(member)
+
+
+def test_members_scored_against_a_different_target_are_refused(tmp_path, monkeypatch):
+    # 再発防止: np.allclose の既定の許容誤差に入るだけの、別の正解で採点した実験を混ぜられた
+    y = np.full(8, 100000000.0)
+    done, _, out = ensemble_of(tmp_path, monkeypatch, ("exp001_a/000", y, y), ("exp002_b/000", y + 900, y))
+    assert done.exit_code == 2 and "exp002_b/000" in done.output and "正解ラベル" in done.output
+    assert not out.exists()
+
+
+@pytest.mark.parametrize("order", [(np.float32, np.float64), (np.float64, np.float32)])
+@pytest.mark.parametrize(("target", "pred", "expected"), [(100000016, 100000020.0, 4.0), (0.1, 0.1, 0.0)])
+def test_members_that_store_the_same_labels_differently_are_scored_in_float64(
+    tmp_path, monkeypatch, order, target, pred, expected
+):
+    # float32 で学習した NN と float64 で学習した GBDT は、同じ正解なら混ぜられる。丸めていないほうの正解で採点する
+    members = [(f"exp00{i}_a/000", np.full(8, target, dtype=kind), np.full(8, pred)) for i, kind in enumerate(order)]
+    done, record, out = ensemble_of(tmp_path, monkeypatch, *members)
+    assert done.exit_code == 0, done.output
+    assert record["cv"]["score"] == expected and record["cv"]["target_dtype"] == "float64"
+    assert record["comparable"] is True and collect_results.cv_problem(record, out) == ""
+
+
+def test_integer_labels_of_different_widths_stay_integers(tmp_path, monkeypatch):
+    # クラス番号を添字に使う指標があるので、int32 と int64 が混ざっても float にしない
+    y = np.arange(8) % 2
+    members = [(f"exp00{i}_a/000", y.astype(kind), y * 0.5) for i, kind in enumerate((np.int32, np.int64))]
+    done, record, _ = ensemble_of(tmp_path, monkeypatch, *members)
+    assert done.exit_code == 0 and record["cv"]["target_dtype"] == "int64"
+
+
+def test_digit_only_text_labels_are_refused_too(tmp_path):
+    # CSV から読むと数値に見えるが、メンバーは文字列のラベルとして採点している
+    runs = [tmp_path / "exp001_a/000", tmp_path / "exp002_b/000"]
+    for run in runs:
+        A.save_oof(run, np.arange(4), np.array(["01", "1", "01", "1"]), np.full(4, 0.5), [0, 1, 0, 1])
+        (run / "results.json").write_text('{"cv": {"target_dtype": "str"}}')
+    with pytest.raises(T.EnsembleError, match="数値でない列"):
+        T.load_runs(runs)
+
+
+def test_members_aligned_by_id_keep_their_targets(tmp_path, problem):
+    y, folds, preds = problem
+    y = y.astype(np.float32)
+    order = np.random.default_rng(1).permutation(len(folds))
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"], target_dtype="float32")
+    b = save_run(tmp_path, "exp002_b/000", y[order], folds[order], preds["b"][order], ids=order, target_dtype="float32")
+    base, aligned = T.load_runs([a, b])
+    assert base["target"].dtype == np.float32 and (base["target"].to_numpy() == y[:, 0]).all()
+    np.testing.assert_array_equal(aligned["exp002_b/000"], preds["b"])
+
+
+def test_a_member_whose_training_range_is_unknown_is_refused_in_time_ordered_competitions(
+    tmp_path, problem, monkeypatch
+):
+    y, folds, preds = problem
+    a = save_run(tmp_path, "exp001_a/000", y, folds, preds["a"], train_on="past")
+    unknown = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"], results=False)
+    broken = save_run(tmp_path, "exp003_c/000", y, folds, preds["b"], train_on="past")
+    (broken / "results.json").write_text('{"cv": null}')
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    assert CliRunner().invoke(T.main, [str(a), str(broken), "--name", "v1"]).exit_code == 0  # 比較対象外として残る
+    (tmp_path / "competition").mkdir()
+    (tmp_path / "competition" / "competition.toml").write_text('[validation]\ntime_column = "date"\n')
+    for member in (unknown, broken):
+        refused = CliRunner().invoke(T.main, [str(a), str(member), "--name", "v2"])
+        assert refused.exit_code == 2 and "date" in refused.output, refused.output
