@@ -466,6 +466,8 @@ class Kb:
     `warnings` keeps what validate prints about valid files.
     `verifications` maps an insight id to current_verification(), whose `verdict` is the one to trust. It also holds
     the valid checks of a file whose other checks are broken. `verified_slugs` and `files` leave such a file out.
+    `recorded` names each competition that has a record file, valid or not. `missing` maps a file that load() looked for
+    in vain to what that means. Other agents write records meanwhile, so no command looks at the folder a second time.
     """
 
     root: Path
@@ -478,6 +480,8 @@ class Kb:
     blocked: dict[str, dict] = field(default_factory=dict)
     files: list[Path] = field(default_factory=list)
     loaded: set = field(default_factory=set)
+    recorded: set[str] = field(default_factory=set)
+    missing: dict[Path, str] = field(default_factory=dict)
     errors: list[tuple[Path, str]] = field(default_factory=list)
     warnings: list[tuple[Path, str]] = field(default_factory=list)
 
@@ -519,6 +523,7 @@ def load(root: Path, vocab: dict) -> Kb:
     kb = Kb(root=root, vocab=vocab)
 
     for path, rec, errors in read_json_files(kb, "competitions", COMPETITION):
+        kb.recorded.add(path.stem)
         warnings: list[str] = []
         if not errors:
             check_competition(rec, path.stem, errors, warnings)
@@ -555,9 +560,13 @@ def load(root: Path, vocab: dict) -> Kb:
             kb.patterns[pattern["id"]] = pattern
             kb.files.append(path)
 
-    kb.warnings.extend(missing_queue(root).items())
-    kb.queue = list(read_jsonl(kb, queue_index(root), QUEUE_ROW))
-    kb.blocked = {row["slug"]: row for row in read_jsonl(kb, root / "queue" / "blocked.jsonl", BLOCKED_ROW)}
+    queue_index = root / "queue" / "index.jsonl"
+    queue = read_jsonl(kb, queue_index, QUEUE_ROW)
+    if queue is None:  # no command may show that as an empty queue
+        kb.missing[queue_index] = "missing, so there is no survey queue. Restore it from git"
+        kb.warnings.extend(kb.missing.items())
+    kb.queue = queue or []
+    kb.blocked = {row["slug"]: row for row in read_jsonl(kb, root / "queue" / "blocked.jsonl", BLOCKED_ROW) or []}
     return kb
 
 
@@ -587,33 +596,26 @@ def check_pattern(pattern: dict, stem: str, kb: Kb, errors: list) -> None:
             )
 
 
-def queue_index(root: Path) -> Path:
-    return root / "queue" / "index.jsonl"
-
-
-def missing_queue(root: Path) -> dict[Path, str]:
-    """What is wrong when the queue file is absent, by its path. No command may show that as an empty queue."""
-    path = queue_index(root)
-    return {} if path.is_file() else {path: "missing, so there is no survey queue. Restore it from git"}
-
-
-def warn_of_missing_queue(root: Path) -> bool:
-    problems = missing_queue(root)
-    for path, problem in problems.items():
+def warn_of_missing_files(kb: Kb) -> bool:
+    for path, problem in kb.missing.items():
         print(f"{path} is {problem}", file=sys.stderr)
-    return bool(problems)
+    return bool(kb.missing)
 
 
 def supporting_competitions(pattern: dict) -> set[str]:
     return {insight_id.split("/")[0] for insight_id in pattern["supporting_insights"]}
 
 
-def read_jsonl(kb: Kb, path: Path, schema: Check) -> Iterable[dict]:
-    if not path.exists():
-        return
+def read_jsonl(kb: Kb, path: Path, schema: Check) -> list[dict] | None:
+    """Return the valid rows of a file, or None when there is no such file."""
+    try:
+        content = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
     kb.loaded.add(path.resolve())
+    rows = []
     first_line: dict[str, int] = {}
-    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    for line_number, line in enumerate(content.splitlines(), 1):
         if not line.strip():
             continue
         try:
@@ -628,7 +630,8 @@ def read_jsonl(kb: Kb, path: Path, schema: Check) -> Iterable[dict]:
         if errors:
             kb.errors.extend((path, message) for message in errors)
         else:
-            yield row
+            rows.append(row)
+    return rows
 
 
 def drop_ending(word: str) -> str:
@@ -1131,16 +1134,12 @@ def priority(row: dict) -> tuple[bool, float]:
     return bool(ranks), score
 
 
-def recorded_slugs(root: Path) -> set[str]:
-    return {path.stem for path in (root / "competitions").glob("*.json")}
-
-
 def cmd_queue(kb: Kb, args: argparse.Namespace) -> int:
-    if warn_of_missing_queue(kb.root):
+    if warn_of_missing_files(kb):
         return 1
     for path in kb.invalid_files("competitions"):
         print(f"not offered, because its record exists but is invalid: {path}", file=sys.stderr)
-    skip = recorded_slugs(kb.root) | set(kb.blocked) | set(args.exclude)
+    skip = kb.recorded | set(kb.blocked) | set(args.exclude)
     ranked = sorted(((priority(row), row) for row in kb.queue if row["slug"] not in skip), key=lambda p: p[0])
     taken: Counter = Counter()
     rows = []
@@ -1273,7 +1272,7 @@ def cmd_stats(kb: Kb, args: argparse.Namespace) -> int:
         "queue": {
             "indexed": len(indexed),
             "surveyed": len(indexed & set(kb.competitions)),
-            "blocked": len(indexed & set(kb.blocked) - recorded_slugs(kb.root)),
+            "blocked": len(indexed & set(kb.blocked) - kb.recorded),
         },
     }
     if args.json:
@@ -1370,20 +1369,19 @@ def taxonomy_rows(kb: Kb) -> Iterable[dict]:
 
 def queue_rows(kb: Kb) -> Iterable[dict]:
     """The survey queue. An invalid record counts as recorded, because `queue` does not offer its competition either."""
-    recorded = recorded_slugs(kb.root)
     for row in kb.queue:
         blocked = kb.blocked.get(row["slug"])
         yield {
             "metric": None,
             **row,
             "write_ups": len({int(rank) for rank in row["solution_ranks"] if rank.isdecimal()}),
-            "status": "recorded" if row["slug"] in recorded else "blocked" if blocked else "queued",
+            "status": "recorded" if row["slug"] in kb.recorded else "blocked" if blocked else "queued",
             "blocked_reason": blocked["reason"] if blocked else None,
         }
 
 
 def left_out_of_the_database(kb: Kb) -> dict[Path, str]:
-    return {**skipped_files(kb), **missing_queue(kb.root)}
+    return {**skipped_files(kb), **kb.missing}
 
 
 def skipped_rows(kb: Kb) -> Iterable[dict]:
@@ -1658,7 +1656,7 @@ def cmd_sql(kb: Kb, args: argparse.Namespace) -> int:
         print(f"statement: {problem}", file=sys.stderr)
         return code
 
-    warn_of_missing_queue(kb.root)
+    warn_of_missing_files(kb)
     limit = args.limit if args.json else args.limit or TEXT_ROWS
     try:
         with build_database(kb) as database:
@@ -1824,9 +1822,8 @@ def main(argv: list[str] | None = None) -> int:
             if getattr(args, flag):
                 parser.error(f"--{flag.replace('_', '-')} does not apply to --scope {args.scope}")
         if args.slug and args.slug not in kb.competitions:
-            recorded = recorded_slugs(args.root)
-            other_case = [slug for slug in recorded if slug.lower() == args.slug.lower()]
-            if args.slug in recorded:
+            other_case = [slug for slug in kb.recorded if slug.lower() == args.slug.lower()]
+            if args.slug in kb.recorded:
                 problem = "is invalid. Run: python3 tools/kaggle_kb.py validate"
             elif other_case:
                 problem = f"does not exist. Did you mean {other_case[0]!r}?"

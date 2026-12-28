@@ -2346,6 +2346,73 @@ def test_a_missing_queue_file_is_not_shown_as_an_empty_queue_by_the_database(roo
     assert run("build-db")[0] == 0
 
 
+def _add_a_record(root):
+    write_json(root / "competitions" / "comp-c.json", competition("comp-c"))
+
+
+def _remove_a_record(root):
+    (root / "competitions" / "bird-audio-2024.json").unlink()
+
+
+def _remove_the_queue(root):
+    (root / "queue" / "index.jsonl").unlink()
+
+
+def _restore_the_queue(root):
+    (root / "queue" / "index.jsonl").write_text(json.dumps(index_row(1, "comp-d")) + "\n")
+
+
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        (None, _add_a_record),
+        (None, _remove_a_record),
+        (None, _remove_the_queue),
+        (_remove_the_queue, _restore_the_queue),
+    ],
+    ids=["record-added", "record-removed", "queue-removed", "queue-restored"],
+)
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("queue", "--json"),
+        ("stats", "--json"),
+        ("sql", "select slug, status from queue order by slug"),
+        ("sql", SKIPPED),
+        ("build-db",),
+        ("search", "--slug", "comp-c"),
+    ],
+    ids=["queue", "stats", "sql-queue", "sql-skipped-files", "build-db", "search"],
+)
+def test_a_command_describes_the_files_as_it_loaded_them(root, capsys, monkeypatch, full_kb, args, before, after):
+    """Other agents write records while a command runs. Its answer, its warnings, and its exit code show one state."""
+    if before:
+        before(root)
+    path = root / "kaggle_kb.sqlite"
+
+    def result():
+        capsys.readouterr()
+        try:
+            code = kaggle_kb.main(["--root", str(root), *args])
+        except SystemExit as exc:
+            code = exc.code
+        if not path.exists():
+            return code, *capsys.readouterr()
+        with closing(sqlite3.connect(path)) as database:
+            return code, *capsys.readouterr(), list(database.iterdump())
+
+    expected = result()
+    load = kaggle_kb.load
+
+    def load_and_let_another_agent_write(*state):
+        kb = load(*state)
+        after(root)
+        return kb
+
+    monkeypatch.setattr(kaggle_kb, "load", load_and_let_another_agent_write)
+    assert result() == expected
+
+
 def _text_file(path):
     path.write_text("notes that nobody else has")
 
