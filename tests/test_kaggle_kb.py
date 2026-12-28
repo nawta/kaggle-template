@@ -6,7 +6,9 @@ Design doc: docs/kaggle_kb.md
 import copy
 import importlib.util
 import json
+import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -319,6 +321,7 @@ def test_verified_filter_keeps_only_insights_a_verifier_supported(root, kb, two_
             ],
         },
     )
+    assert kb("seal", str(root / "verification" / "bird-audio-2024.json"))[0] == 0
     assert kb("validate")[0] == 0
     assert ids() == ["bird-audio-2024/i1"]
 
@@ -501,6 +504,395 @@ def test_search_skips_invalid_records_instead_of_failing(root, kb, two_competiti
     code, out = kb("search", "pseudo labels", "--json")
     assert code == 0
     assert [hit["id"] for hit in json.loads(out)] == ["bird-audio-2024/i1"]
+
+
+def check(verdict="supported", insight_id="bird-audio-2024/i1"):
+    return {
+        "insight_id": insight_id,
+        "verdict": verdict,
+        "url": "https://www.kaggle.com/competitions/bird-audio-2024/writeups/first",
+        "note": "The page gives +0.02 for the first round.",
+    }
+
+
+@pytest.fixture
+def write_checks(root):
+    """Write an unsealed verification file, as a verifier does, and return its path."""
+
+    def write(*checks):
+        path = root / "verification" / "bird-audio-2024.json"
+        write_json(
+            path,
+            {"slug": "bird-audio-2024", "date": "2026-12-28", "model": "opus", "checks": list(checks or [check()])},
+        )
+        return path
+
+    return write
+
+
+def edit_record(root, edit, slug="bird-audio-2024"):
+    path = root / "competitions" / f"{slug}.json"
+    rec = json.loads(path.read_text())
+    edit(rec)
+    write_json(path, rec)
+
+
+def verified_ids(kb):
+    return [hit["id"] for hit in json.loads(kb("search", "--verified", "--json")[1])]
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        _set(["insights", 0, "impact"], "+0.20 private LB"),
+        _set(["insights", 0, "ranks"], [2]),
+        _set(["insights", 0, "winners_did"], "Rank 1 trained on pseudo labels from a much larger teacher ensemble."),
+        _set(["insights", 0, "evidence", 0, "note"], "Another section"),
+    ],
+)
+def test_editing_an_insight_after_verification_makes_its_verdict_stale(root, kb, two_competitions, write_checks, edit):
+    assert kb("seal", str(write_checks()))[0] == 0
+    kb("index")
+    assert verified_ids(kb) == ["bird-audio-2024/i1"]
+    assert "1/1" in (root / "INDEX.md").read_text()
+
+    edit_record(root, edit)
+
+    assert verified_ids(kb) == []
+    assert "stale" in kb("show", "bird-audio-2024/i1")[1]
+    assert json.loads(kb("stats", "--json")[1])["verification"]["by_verdict"] == {"stale": 1}
+    code, out = kb("validate")
+    assert code == 0
+    assert "stale" in out and "bird-audio-2024/i1" in out
+    kb("index")
+    assert "0/1 (1 stale)" in (root / "INDEX.md").read_text()
+
+
+def test_reformatting_a_record_keeps_its_verdict(root, kb, two_competitions, write_checks):
+    assert kb("seal", str(write_checks()))[0] == 0
+    path = root / "competitions" / "bird-audio-2024.json"
+    path.write_text(json.dumps(json.loads(path.read_text()), sort_keys=True))
+    assert verified_ids(kb) == ["bird-audio-2024/i1"]
+
+
+def test_an_unsealed_verification_file_fails_validation_and_names_the_command(kb, two_competitions, write_checks):
+    write_checks()
+    code, out = kb("validate")
+    assert code == 1
+    assert "content_hash" in out and "kaggle_kb.py seal" in out
+    assert verified_ids(kb) == []
+
+
+def test_seal_adds_only_the_hash_and_can_be_repeated(kb, two_competitions, write_checks):
+    path = write_checks()
+    before = json.loads(path.read_text())
+    assert kb("seal", str(path))[0] == 0
+    sealed = path.read_text()
+    after = json.loads(sealed)
+    assert after["checks"][0].pop("content_hash")
+    assert after == before
+    assert kb("seal", str(path))[0] == 0
+    assert path.read_text() == sealed
+
+
+def test_seal_refuses_to_renew_a_stale_verdict(root, kb, two_competitions, write_checks):
+    path = write_checks()
+    kb("seal", str(path))
+    edit_record(root, _set(["insights", 0, "impact"], "+0.20 private LB"))
+    sealed = path.read_text()
+    code, out = kb("seal", str(path))
+    assert code == 1
+    assert "bird-audio-2024/i1" in out
+    assert path.read_text() == sealed
+    assert verified_ids(kb) == []
+
+    assert kb("seal", str(write_checks()))[0] == 0
+    assert verified_ids(kb) == ["bird-audio-2024/i1"]
+
+
+def test_seal_reports_a_file_it_cannot_seal_and_leaves_it_alone(root, kb, two_competitions, write_checks):
+    path = write_checks(check(), check(insight_id="bird-audio-2024/i9"))
+    unsealed = path.read_text()
+    code, out = kb("seal", str(path))
+    assert code == 1
+    assert "bird-audio-2024/i9" in out
+    assert path.read_text() == unsealed
+
+    code, out = kb("seal", str(root / "competitions" / "bird-audio-2024.json"))
+    assert code == 1
+    assert "bird-audio-2024.json" in out
+
+
+@pytest.mark.parametrize("verdicts", [("unsupported", "supported"), ("supported", "supported")])
+def test_two_checks_of_one_insight_fail_validation(kb, two_competitions, write_checks, verdicts):
+    path = write_checks(*(check(verdict) for verdict in verdicts))
+    code, out = kb("seal", str(path))
+    assert code == 1
+    assert "duplicate" in out and "bird-audio-2024/i1" in out
+    assert kb("validate")[0] == 1
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("search", "疑似ラベル"),
+        ("search", ""),
+        ("search", "過学習", "--domain", "audio"),
+        ("similar", "--metric", "正解率"),
+    ],
+)
+def test_a_query_without_a_searchable_word_is_an_error(root, capsys, two_competitions, args):
+    with pytest.raises(SystemExit) as excinfo:
+        kaggle_kb.main(["--root", str(root), *args])
+    assert excinfo.value.code == 2
+    assert "English" in capsys.readouterr().err
+
+
+def test_a_query_that_mixes_japanese_and_english_searches_the_english_words(kb, two_competitions):
+    hits = json.loads(kb("search", "pseudo label で疑似ラベル", "--json")[1])
+    assert [hit["id"] for hit in hits] == ["bird-audio-2024/i1"]
+
+
+def test_primary_needs_a_fetched_source_of_a_team_and_not_only_the_leaderboard(root, kb, two_competitions):
+    leaderboard = "https://www.kaggle.com/competitions/bird-audio-2024/leaderboard"
+    edit_record(root, _set(["insights", 0, "evidence"], [{"url": leaderboard, "note": "Rank 1 row"}]))
+    code, out = kb("validate")
+    assert code == 1
+    assert "insights[0].evidence_level" in out
+
+    edit_record(root, _set(["insights", 0, "evidence_level"], "secondary"))
+    assert kb("validate")[0] == 0
+
+
+WORD_FAMILIES = [
+    ("embeddings", "embedding", "embedded", "embed"),
+    ("distill", "distilled", "distilling"),
+    ("recordings", "recording", "recorded", "records"),
+    ("encodings", "encoding", "encoded", "encode"),
+    ("rankings", "ranking", "ranked", "rank"),
+    ("labels", "labeling", "labelled", "labelling"),
+    ("biases", "biased", "bias"),
+    ("losses", "loss"),
+    ("strategies", "strategy"),
+    ("stratified", "stratify"),
+    ("cropping", "cropped", "crop"),
+]
+
+
+@pytest.mark.parametrize("family", WORD_FAMILIES, ids=lambda family: family[0])
+def test_search_finds_every_form_of_a_word_from_every_other_form(root, kb, family):
+    for written in family:
+        rec = competition()
+        rec["insights"][0]["tags"] = [written]
+        for text_field in ("summary", "baseline", "what_separated_top"):
+            rec[text_field] = "Plain filler prose that shares no word with any query in this test."
+        rec["insights"][0].update(
+            title="Plain filler title", field_did="Plain filler prose here.", why_it_mattered="Plain filler prose here."
+        )
+        rec["insights"][0]["winners_did"] = "Plain filler prose here."
+        write_json(root / "competitions" / "bird-audio-2024.json", rec)
+        for asked in family:
+            hits = json.loads(kb("search", asked, "--json")[1])
+            assert [hit["id"] for hit in hits] == ["bird-audio-2024/i1"], f"{asked!r} did not find {written!r}"
+
+
+@pytest.mark.parametrize("written, asked", [("timm", "timing"), ("1000", "100"), ("fill", "files"), ("platt", "plate")])
+def test_search_keeps_different_words_apart(root, kb, written, asked):
+    rec = competition()
+    rec["insights"][0]["tags"] = [written]
+    write_json(root / "competitions" / "bird-audio-2024.json", rec)
+    assert len(json.loads(kb("search", written, "--json")[1])) == 1
+    assert json.loads(kb("search", asked, "--json")[1]) == []
+
+
+def test_min_evidence_does_not_depend_on_the_key_order_of_the_taxonomy(root, kb, two_competitions):
+    edit_record(root, _set(["insights", 0, "evidence_level"], "secondary"))
+
+    def ids(level):
+        return [hit["id"] for hit in json.loads(kb("search", "--min-evidence", level, "--json")[1])]
+
+    before = {level: ids(level) for level in ("primary", "secondary", "memory")}
+    assert [len(before[level]) for level in ("primary", "secondary", "memory")] == [1, 2, 3]
+    taxonomy = json.loads((root / "taxonomy.json").read_text())
+    (root / "taxonomy.json").write_text(json.dumps(taxonomy, sort_keys=True))
+    assert {level: ids(level) for level in before} == before
+
+
+def test_an_evidence_level_without_a_place_in_the_order_is_reported(root, capsys, two_competitions):
+    taxonomy = json.loads((root / "taxonomy.json").read_text())
+    taxonomy["evidence_levels"]["interview"] = "Told to the surveyor by the team"
+    (root / "taxonomy.json").write_text(json.dumps(taxonomy))
+    assert kaggle_kb.main(["--root", str(root), "validate"]) == 2
+    assert "evidence_level_order" in capsys.readouterr().err
+
+
+def test_a_pattern_cannot_cite_an_insight_the_verifier_found_unsupported(root, kb, two_competitions, write_checks):
+    write_json(root / "patterns" / f"{pattern()['id']}.json", pattern())
+    kb("seal", str(write_checks(check("partial"))))
+    assert kb("validate")[0] == 0
+
+    kb("seal", str(write_checks(check("unsupported"))))
+    code, out = kb("validate")
+    assert code == 1
+    assert f"{pattern()['id']}.json" in out and "bird-audio-2024/i1" in out and "unsupported" in out
+
+
+@pytest.mark.parametrize(
+    "edit, named_in_error",
+    [
+        (_set(["solutions", 0, "rank"], 3), "solutions[0].rank"),
+        (_set(["solutions", 0, "rank"], None), "solutions[0].rank"),
+        (_set(["insights", 0, "ranks"], [1, 975]), "insights[0].ranks"),
+    ],
+)
+def test_ranks_that_contradict_the_record_fail_validation(root, kb, two_competitions, edit, named_in_error):
+    edit_record(root, edit)
+    code, out = kb("validate")
+    assert code == 1
+    assert named_in_error in out
+
+
+def test_a_solution_rank_above_the_team_count_fails_validation(root, kb, two_competitions):
+    def rank_975(rec):
+        rec["solutions"][0].update(id="bird-audio-2024/r975", rank=975)
+
+    edit_record(root, rank_975)
+    code, out = kb("validate")
+    assert code == 1
+    assert "solutions[0].rank" in out
+    edit_record(root, _set(["n_teams"], None))
+    assert kb("validate")[0] == 0
+
+
+def test_a_solution_of_unknown_rank_is_valid(root, kb, two_competitions):
+    edit_record(root, lambda rec: rec["solutions"][0].update(id="bird-audio-2024/u1", rank=None))
+    code, out = kb("validate")
+    assert code == 0, out
+
+
+@pytest.mark.parametrize("target", ["bird-audio-2024/i1", "bird-audio-2024"])
+def test_show_prints_the_evidence_and_what_the_verifier_checked(root, kb, two_competitions, write_checks, target):
+    quote = "Pseudo labels gave us the biggest boost"
+    edit_record(root, _set(["insights", 0, "evidence", 0, "quote"], quote))
+    kb("seal", str(write_checks()))
+    out = kb("show", target)[1]
+    insight = out[out.index("bird-audio-2024/i1") :]
+    assert "https://www.kaggle.com/competitions/bird-audio-2024/writeups/first" in insight
+    assert quote in insight
+    assert "Section 'Main steps to success'" in insight
+    assert "The page gives +0.02 for the first round." in insight
+    assert "supported on winners_did, impact, ranks" in insight
+
+
+def test_search_states_what_a_verdict_covers(kb, two_competitions, write_checks):
+    kb("seal", str(write_checks()))
+    assert "supported on winners_did, impact, ranks" in kb("search", "--verified")[1]
+    hit = json.loads(kb("search", "--verified", "--json")[1])[0]
+    assert hit["verdict"] == "supported"
+    assert hit["verification"]["covers"] == ["winners_did", "impact", "ranks"]
+
+
+def test_search_rejects_a_slug_without_a_valid_record(root, capsys, two_competitions):
+    def error_for(slug):
+        with pytest.raises(SystemExit) as excinfo:
+            kaggle_kb.main(["--root", str(root), "search", "x", "--slug", slug])
+        assert excinfo.value.code == 2
+        return capsys.readouterr().err
+
+    assert "bird-audio-2042" in error_for("bird-audio-2042")
+    edit_record(root, _set(["year"], "2024"))
+    assert "validate" in error_for("bird-audio-2024").splitlines()[-1]
+
+
+@pytest.mark.parametrize("args", [("search", "x"), ("similar", "--domain", "audio"), ("stats",), ("validate",)])
+def test_an_empty_knowledge_base_prints_a_warning(root, capsys, args):
+    kaggle_kb.main(["--root", str(root), *args])
+    assert "no valid competition record" in capsys.readouterr().err
+
+
+def test_index_exits_non_zero_when_it_skipped_an_invalid_record(root, kb, two_competitions):
+    assert kb("index")[0] == 0
+    broken = competition("broken-comp")
+    broken["insights"][0]["category"] = "magic"
+    write_json(root / "competitions" / "broken-comp.json", broken)
+    code, out = kb("index")
+    assert code == 1
+    assert "broken-comp.json" in out
+    assert kb("index", "--check")[0] == 1
+
+
+def test_queue_names_an_invalid_record_instead_of_offering_its_competition_again(root, capsys, two_competitions):
+    rows = [index_row(1, "bird-audio-2024"), index_row(2, "comp-b")]
+    (root / "queue" / "index.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    edit_record(root, _set(["year"], "2024"))
+    assert kaggle_kb.main(["--root", str(root), "queue", "--json"]) == 0
+    captured = capsys.readouterr()
+    assert [row["slug"] for row in json.loads(captured.out)] == ["comp-b"]
+    assert "bird-audio-2024.json" in captured.err
+
+
+def run_tool(root, *args, python=(sys.executable,), **env):
+    command = [*python, str(REPO / "tools" / "kaggle_kb.py"), "--root", str(root), *args]
+    return subprocess.run(command, capture_output=True, text=True, encoding="utf-8", env={**os.environ, **env})
+
+
+def test_equal_scores_keep_record_order_in_every_process(root):
+    rec = competition()
+    words = ("alpha", "beta", "gamma", "delta", "kappa", "sigma")
+    counts = (6, 5, 3, 5, 4, 4)
+    rec["insights"] = []
+    for number, ordered in enumerate((counts, counts[::-1]), 1):
+        insight = copy.deepcopy(competition()["insights"][0])
+        insight.update(
+            id=f"bird-audio-2024/i{number}",
+            tags=[word for word, count in zip(words, ordered, strict=True) for _ in range(count)],
+        )
+        rec["insights"].append(insight)
+    write_json(root / "competitions" / "bird-audio-2024.json", rec)
+    orders = set()
+    for seed in range(12):
+        done = run_tool(root, "search", " ".join(words), "--json", PYTHONHASHSEED=str(seed))
+        assert done.returncode == 0, done.stderr
+        orders.add(tuple(hit["id"] for hit in json.loads(done.stdout)))
+    assert orders == {("bird-audio-2024/i1", "bird-audio-2024/i2")}
+
+
+def test_equal_scores_list_the_newest_competition_first(root, kb):
+    for slug, year in (("comp-b", 2020), ("comp-a", 2020), ("comp-c", 2024)):
+        rec = competition(slug)
+        rec["year"] = year
+        write_json(root / "competitions" / f"{slug}.json", rec)
+    hits = json.loads(kb("search", "pseudo labels", "--json")[1])
+    assert [hit["id"] for hit in hits] == ["comp-c/i1", "comp-a/i1", "comp-b/i1"]
+
+
+@pytest.mark.parametrize("args", [("validate",), ("index",), ("index", "--check"), ("queue",)])
+def test_no_file_is_opened_with_the_locale_encoding(root, two_competitions, write_checks, args):
+    (root / "queue" / "index.jsonl").write_text(json.dumps(index_row(1, "comp-a")) + "\n")
+    strict = (sys.executable, "-X", "warn_default_encoding", "-W", "error::EncodingWarning")
+    sealed = run_tool(root, "seal", str(write_checks()), python=strict)
+    assert sealed.returncode == 0, sealed.stderr
+    run_tool(root, "index")
+    done = run_tool(root, *args, python=strict)
+    assert done.returncode == 0, done.stderr
+
+
+def _python39():
+    for name in ("python3.9", "/usr/bin/python3"):
+        path = shutil.which(name)
+        if path and b"3.9." in subprocess.run([path, "--version"], capture_output=True).stdout:
+            return path
+    return None
+
+
+@pytest.mark.skipif(_python39() is None, reason="no Python 3.9 on this machine")
+def test_the_tool_runs_on_the_oldest_python_the_readme_names(root, two_competitions, write_checks):
+    assert "Python 3.9" in (REAL_ROOT / "README.md").read_text(encoding="utf-8")
+    old = (_python39(),)
+    for args in (("seal", str(write_checks())), ("index",), ("validate",), ("search", "pseudo labels", "--json")):
+        done = run_tool(root, *args, python=old)
+        assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout)[0]["id"] == "bird-audio-2024/i1"
 
 
 def test_repo_knowledge_base_is_valid_and_index_is_in_sync(capsys):

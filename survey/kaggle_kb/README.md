@@ -6,7 +6,9 @@
 
 ## 検索する
 
-リポジトリのルートで実行します。`tools/kaggle_kb.py` は標準ライブラリだけで動くので、`python3` があれば使えます。
+リポジトリのルートで実行します。`tools/kaggle_kb.py` は標準ライブラリだけで動くので、`python3`（Python 3.9 以降）があれば使えます。
+
+検索語は英語の技術用語で渡します。レコードが英語なので、日本語だけの検索語は引数の誤りとして終了します（「疑似ラベル」ではなく `pseudo label`）。
 
 ```bash
 # 1. 似たコンペを探す。ドメイン、タスク、特性、評価指標の重なりで順位を付ける。
@@ -23,6 +25,7 @@ python3 tools/kaggle_kb.py search "trust cv" --scope patterns
 python3 tools/kaggle_kb.py search "deberta-v3-large awp" --scope solutions --domain text_nlp
 
 # 5. 1件を全部読む。コンペ、解法、insight、pattern のどの id でも指定できる。
+#    insight には、根拠の URL と引用、検証エージェントのメモも付く。
 python3 tools/kaggle_kb.py show birdclef-2024
 python3 tools/kaggle_kb.py show birdclef-2024/i1
 ```
@@ -35,11 +38,13 @@ python3 tools/kaggle_kb.py show birdclef-2024/i1
 | `--brief` | 1件1行で出力する。件数を見たいときに使う |
 | `--limit N` | 表示件数。既定は 8 |
 | `--min-evidence primary` | 一次情報（チーム自身の writeup、コード、論文）を今回読んで書いた insight だけに絞る |
-| `--verified` | 検証エージェントが出典と照合して `supported` と判定した insight だけに絞る |
+| `--verified` | 検証エージェントの今の判定が `supported` の insight だけに絞る。判定の範囲は「insight の読み方」にある |
 | `--year-from 2022` | 指定年以降のコンペに絞る |
 | `--slug <slug>` | 1コンペに絞る |
 
-絞り込みに使える値は `taxonomy.json` のキーです。存在しない値を渡すと、使える値の一覧を表示して終了します。
+絞り込みに使える値は `taxonomy.json` のキーです。存在しない値を渡すと、使える値の一覧を表示して終了します。レコードの無い `--slug` もエラーになります。
+
+結果はスコアの高い順です。スコアが同じときと検索語が無いときは、新しいコンペ、slug の順、レコードに書かれた順に並びます。pattern は id の順です。
 
 `rg` でも直接探せます。レコードは1フィールド1行の JSON です。
 
@@ -66,6 +71,12 @@ insight は「差」1件です。次のフィールドを対で読みます。
 
 `contrast_basis` が `inferred` の insight と、`evidence_level` が `memory` の insight は、仮説として扱ってください。
 
+検証エージェントが照合した insight には判定が付きます。
+
+- 判定の範囲は `winners_did`、`impact`、`ranks` です。表示では `verifier: supported on winners_did, impact, ranks` となります。`field_did` を照合したときは、`show` が表示する検証メモに書いてあります。
+- `partial` と `unsupported` は、照合したときの記述への判定です。食い違いは、検証エージェントが判定と同時に直しています。
+- `stale` は、照合のあとで insight が書き換えられたという印です。照合していない insight と同じ扱いにしてください。
+
 ## ディレクトリ構成
 
 ```text
@@ -85,7 +96,7 @@ survey/kaggle_kb/
 
 1. 未調査のコンペを確認する。`python3 tools/kaggle_kb.py queue --limit 20`
 2. エージェントに [SURVEY_BRIEF.md](SURVEY_BRIEF.md) を読ませ、コンペの slug を渡す。
-3. 別のエージェントに [VERIFY_BRIEF.md](VERIFY_BRIEF.md) を読ませ、同じ slug を渡す。
+3. 別のエージェントに [VERIFY_BRIEF.md](VERIFY_BRIEF.md) を読ませ、同じ slug を渡す。判定を書いたら、そのエージェントが `python3 tools/kaggle_kb.py seal survey/kaggle_kb/verification/<slug>.json` で、判定を照合した文面に結び付ける。
 4. 検証し、一覧を更新する。
 
    ```bash
@@ -94,7 +105,11 @@ survey/kaggle_kb/
    python3 -m pytest tests/test_kaggle_kb.py
    ```
 
-列挙値を増やすときは `taxonomy.json` に追記します。コードの変更は要りません。
+`index` は、不正なファイルを除いて `INDEX.md` を書いたときに 0 以外で終わります。ほかのレコードを書いている途中で正しいファイルだけをコミットするときは、`index --list-files` で対象の一覧を出します（この場合は 0 で終わります）。
+
+出典には、だれでも開ける http(s) の URL が要ります。自分たちの解法は、writeup かリポジトリを公開してから足します。
+
+列挙値を増やすときは `taxonomy.json` に追記します。コードの変更は要りません。`evidence_levels` に足すときは、強い順の並び `evidence_level_order` にも足します。
 
 ## 出典
 
