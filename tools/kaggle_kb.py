@@ -1598,22 +1598,27 @@ def tab_separated(row: Iterable[object]) -> str:
 
 STATEMENT_SECONDS = 30
 TEXT_ROWS = 50
-RESULT_CHARACTERS = 64_000_000  # about 64 MB
+# The sizes count in ASCII characters. Measured as peak memory of `sql --json` on Python 3.9, which takes more than 3.14
+# and more than text output: an ASCII character takes 4 bytes from reading to printing.
+RESULT_SIZE = 20_000_000  # the costliest character, a control character that JSON escapes, takes 20 bytes: 400 MB
+ROW_SIZE = 100  # a row takes 400 bytes besides its cells
+CELL_SIZE = 100  # a cell takes 230 bytes when it is empty and 270 when it is a number of 4 digits
 
 
 class ResultTooLarge(Exception):
     pass
 
 
-def characters(value: object) -> int:
-    return len(value if isinstance(value, (str, bytes)) else str(value))
+def size_in_memory(row: tuple) -> int:
+    """Estimate the memory that a row takes. In a row of short cells, the text is the smallest part of it."""
+    return ROW_SIZE + sum(CELL_SIZE + len(cell if isinstance(cell, (str, bytes)) else str(cell)) for cell in row)
 
 
 def run_statement(
     database: sqlite3.Connection, statement: str, limit: int | None
 ) -> tuple[list[str], list[tuple], int]:
     """Run one statement that only reads. Returns its column names, its first `limit` rows (all when None), and how
-    many rows are left. Raises ResultTooLarge when the rows to return hold more than RESULT_CHARACTERS.
+    many rows are left. Raises ResultTooLarge when the size_in_memory of the rows to return passes RESULT_SIZE.
 
     SQLite works in C, where Python does not see a Ctrl-C. The progress handler returns to Python every 10,000
     steps. A Ctrl-C raised there reaches this function as an "interrupted" error, like the end of the time limit.
@@ -1625,11 +1630,11 @@ def run_statement(
         cursor = database.execute(statement)
         rows, held = [], 0
         for row in islice(cursor, limit):
-            held += sum(map(characters, row))
-            if held > RESULT_CHARACTERS:
+            held += size_in_memory(row)
+            if held > RESULT_SIZE:
                 raise ResultTooLarge(
-                    f"the result is too large to print, over {RESULT_CHARACTERS:,} characters. Add a LIMIT or select "
-                    "fewer columns. To export everything, run build-db and read the file with another program"
+                    f"the result is too large to print. Its rows take over about {RESULT_SIZE / 1e6:.0f} MB of memory. Add "
+                    "a LIMIT or select fewer columns. To export everything, run build-db and read the file with another program"
                 )
             rows.append(row)
         return [column[0] for column in cursor.description or ()], rows, sum(1 for _ in cursor)

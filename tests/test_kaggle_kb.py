@@ -1988,30 +1988,57 @@ def test_sql_does_not_hold_the_rows_that_it_does_not_print(full_kb):
     assert peak < 200_000 * 20  # a row of one number takes over 80 bytes
 
 
-SIXTY_NUMBERS = 9 + 51 * 2  # characters in the numbers from 1 to 60
+@pytest.fixture
+def small_sizes(monkeypatch):
+    """Charge 7 for a row and 3 for a cell, and return a function that sets the most that a result may hold."""
+    monkeypatch.setattr(kaggle_kb, "ROW_SIZE", 7)
+    monkeypatch.setattr(kaggle_kb, "CELL_SIZE", 3)
+    return lambda most: monkeypatch.setattr(kaggle_kb, "RESULT_SIZE", most)
+
+
+SIXTY_NUMBERS = 60 * (7 + 3) + 9 + 51 * 2  # the numbers from 1 to 60 have 9 + 51 * 2 digits
 
 
 @pytest.mark.parametrize("args", [("--limit", "60"), ("--json",), ("--json", "--limit", "10000000000")])
-def test_sql_refuses_a_result_that_is_too_large_to_print(root, capsys, monkeypatch, full_kb, args):
+@pytest.mark.parametrize(
+    "columns, size",
+    [
+        ("i", SIXTY_NUMBERS),
+        ("'' as a", 60 * (7 + 3)),
+        ("'' as a, '' as b, '' as c, '' as d", 60 * (7 + 4 * 3)),
+        ("'four' as a", 60 * (7 + 3 + 4)),
+    ],
+)
+def test_sql_refuses_a_result_that_is_too_large_to_print(root, capsys, full_kb, small_sizes, args, columns, size):
     def run(statement, most):
-        monkeypatch.setattr(kaggle_kb, "RESULT_CHARACTERS", most)
+        small_sizes(most)
         code = kaggle_kb.main(["--root", str(root), "sql", statement, *args])
         return code, *capsys.readouterr()
 
-    code, out, err = run(NUMBERS.format(60), SIXTY_NUMBERS)
-    assert (code, err) == (0, "") and "60" in out
+    sixty = NUMBERS.format(60).replace("select i from", f"select {columns} from")
+    code, out, err = run(sixty, size)
+    assert (code, err) == (0, "")
+    assert len(json.loads(out) if "--json" in args else out.splitlines()[1:]) == 60
 
     # The time limit has its own message, so this one shows that the endless statement stopped at the size.
-    for statement in (NUMBERS.format(60), ENDLESS.format("n")):
-        code, out, err = run(statement, SIXTY_NUMBERS - 1)
+    for statement in (sixty, ENDLESS.format(columns.replace("i", "n"))):
+        code, out, err = run(statement, size - 1)
         assert (code, out) == (2, "")
-        assert len(err.splitlines()) == 1 and "too large to print" in err
+        assert len(err.splitlines()) == 1 and "too large to print" in err and "memory" in err
         assert all(way in err for way in ("LIMIT", "fewer columns", "build-db"))
 
 
+@pytest.mark.parametrize("args", [("--limit", "10000000000"), ("--json",)])
+def test_sql_refuses_endless_rows_of_null(root, capsys, full_kb, small_sizes, args):
+    small_sizes(60 * (7 + 3))
+    assert kaggle_kb.main(["--root", str(root), "sql", ENDLESS.format("null as a"), *args]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "too large to print" in captured.err
+
+
 @pytest.mark.parametrize("args", [(), ("--json",)])
-def test_sql_does_not_count_the_rows_that_it_does_not_print_as_too_large(root, capsys, monkeypatch, full_kb, args):
-    monkeypatch.setattr(kaggle_kb, "RESULT_CHARACTERS", 2)
+def test_sql_does_not_count_the_rows_that_it_does_not_print_as_too_large(root, capsys, full_kb, small_sizes, args):
+    small_sizes(2 * (7 + 3 + 1))
     assert kaggle_kb.main(["--root", str(root), "sql", NUMBERS.format(60), "--limit", "2", *args]) == 0
     captured = capsys.readouterr()
     assert "58 more rows" in captured.out + captured.err
@@ -2041,6 +2068,7 @@ ENDLESS = "with recursive t(n) as (select 1 union all select n + 1 from t) selec
 )
 def test_sql_stops_a_statement_that_has_no_end(root, capsys, monkeypatch, full_kb, args):
     monkeypatch.setattr(kaggle_kb, "STATEMENT_SECONDS", 0.2)
+    monkeypatch.setattr(kaggle_kb, "RESULT_SIZE", 10**12)  # a fast machine reaches the real one before the time limit
     started = time.monotonic()
     assert kaggle_kb.main(["--root", str(root), "sql", *args]) == 2
     assert time.monotonic() - started < 10
