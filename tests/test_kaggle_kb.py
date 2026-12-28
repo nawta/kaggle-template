@@ -2146,6 +2146,15 @@ def test_sql_says_that_sqlite_refused_a_value_that_is_too_long_for_it(root, caps
 
 
 @pytest.mark.parametrize("args", [(), ("--json",)])
+def test_sql_refuses_a_statement_that_utf8_cannot_store(root, capsys, full_kb, args):
+    assert kaggle_kb.main(["--root", str(root), "sql", "select '\udcff' as a", *args]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert len(captured.err.splitlines()) == 1
+    assert captured.err.startswith("statement: ") and "UTF-8" in captured.err
+
+
+@pytest.mark.parametrize("args", [(), ("--json",)])
 def test_sql_does_not_count_the_rows_that_it_does_not_print_as_too_large(root, capsys, full_kb, small_sizes, args):
     small_sizes(2 * (7 + 3 + 1 + ("--json" in args)))  # JSON repeats the column name, which has 1 character
     assert kaggle_kb.main(["--root", str(root), "sql", NUMBERS.format(60), "--limit", "2", *args]) == 0

@@ -35,7 +35,8 @@ Check = Callable[[object, str, dict, list], None]
 
 
 def storable(value: str, path: str, errors: list) -> None:
-    """Reject half of a surrogate pair. JSON can hold one as an escape, but no UTF-8 file and no SQLite database can."""
+    """Reject half of a surrogate pair. A JSON escape and a command-line argument that is not UTF-8 can hold one, but no
+    UTF-8 file and no SQLite database can."""
     try:
         value.encode("utf-8")
     except UnicodeEncodeError as exc:
@@ -1702,6 +1703,11 @@ def cmd_sql(kb: Kb, args: argparse.Namespace) -> int:
         print(f"statement: {problem}", file=sys.stderr)
         return code
 
+    problems: list[str] = []
+    storable(args.statement, "statement", problems)
+    if problems:
+        print(problems[0], file=sys.stderr)
+        return 2
     warn_of_missing_files(kb)
     limit = args.limit if args.json else args.limit or TEXT_ROWS
     try:
