@@ -43,16 +43,28 @@
 - [ ] P1（個人情報と個人設定を外す）は見送り: 個人で使うテンプレートなので残す
 - [ ] `--mark keep` に、監査エージェント（`score-skeptic`）の判定の記録を求める。いまは文章の手順だけ
 - [ ] アンサンブルのメンバー選びと名前のやり直しによる過学習（`--min-delta` の既定が 0）
-- [ ] `session_context.py` の「今日の提出」は日付の先頭 10 文字で数える。日付の崩れた台帳では 0 と表示される（`tools/submit.py` はエラーにする）
 - [ ] `competition.toml` の `[validation]` は凍結の対象外（編集時の確認だけ）。台帳の行は、実行のフォルダが消えても以前の「比較可能」のまま残る
 - [ ] 自律ループ: `python -m experiments…` や `run_bg.sh start` を直接呼ぶと上限の検査を通らない。時間切れになっても実行中のジョブは止めない
 - [ ] スキーマ 4 より前の成果物（`submission.sha256`・`cv.target_dtype`・`oof.sha256` の無い `results.json`）は比較対象外になり、提出もできない（学習し直す）。提出のロックは作業ツリーごと（別の作業ツリーからの同時提出は直列にならない）
 - [ ] ガードレールの2回目のレビューのあとに入れた修正（`de4eaf3`〜）は、テストと再現スクリプトで確かめただけで、レビューを受けていない（`docs/guardrail_audit.md` の末尾）
 - [ ] 正解の指紋は float32 に丸めて比べる（float32 と float64 で保存した同じ正解を1つの系列にするため）。丸めの範囲に収まる書き換えは系列を変えない（`docs/agentic_kaggle.md` に明記）
-- [ ] アンサンブルの nested CV は、他の fold の OOF を作ったベースモデルが外側 fold の正解を見ているので、やや楽観的（`docs/agentic_kaggle.md` に明記）
-- [ ] セッション開始時の自己診断は `mcp__codex__.*` のフックを見ていない。このフックは実際のセッションでは未確認（入力を直接渡したテストだけ）
+- [ ] アンサンブルの nested CV は、他の fold の OOF を作ったベースモデルが外側 fold の正解を見ている。合成データで測ると、性質の違う5メンバー・500 行以上では RMSE の 0.13% 以下だが、100 行に 1 近傍を 16 個混ぜると 3.6% 良く出た（`docs/guardrail_audit.md` の実験6）。分類・ほかの指標・グループや時刻の分割・実データでは未測定
+- [ ] MCP で Codex を呼ぶ前のフックは、代役の MCP サーバーをつないだ実際のセッションで確かめた（`docs/guardrail_audit.md` の実験4）。本物の Codex の MCP サーバーでは未確認
 - [ ] Bash のガードで追っていないもの（追加分）: Python の中で `os.environ` に書く上書き変数、`git -c alias.x='!kaggle …'`、`hf cp` / `hf sync`、`~/.claude/settings.json`、codex がファイルから読む依頼文、大文字小文字の違うコマンド名
 - [ ] kaggle_kb: Meta Kaggle（フォーラム全文の公式データ）からの取り込み。引用を原文と機械的に照合できるようになる（この環境では `curl` が禁止で未着手）
+
+### レビューの指摘のうち、直さずに残したもの（1件ごとの状態は `docs/guardrail_audit/findings_status_*.tsv`）
+
+- [ ] ノートブック提出の `--run` が、その版のノートブックで実際に使われた実行かは確かめていない。以前の台帳の行と組み合わせが違うときに警告するだけで、最初の提出では何も出ない（R1-25）
+- [ ] `[validation]` の `strategy` や `group_column` を書く前に学習した実行は、別の系列として「比較可能」のまま残る。確かめ直すのは時刻の列（`train_on`）だけ（R2-14）
+- [ ] `[validation]` に `strategy` だけを書き、`time_column` を空にすると、未来の行で学習した実行も通る（R1-02）
+- [ ] 同じ時刻の行が、学習側と検証側に分かれることがある（`utils/folds.py` の意図した挙動）（R1-39）
+- [ ] `[evaluator] files` に `output/` の下のファイルを書くと、凍結後に足しても外しても `frozen` のままで、ハッシュにも入らない。fold 表のための例外が `output/` 全体に効いている（R2-20）
+- [ ] 自律ループの開始と提出は、同じロックを使わない。提出の最後の確認のあとにループが始まると、その提出は送られる（R2-23）
+- [ ] `docs/results.tsv` は LB の出所を持たない。台帳の行が採点し直された、コンペ名が空、行が消えた、のどれかだと、別のコンペの LB が残る（R2-27）
+- [ ] `tools/collect_results.py` は評価器の一部なので、表示だけを変えても系列が変わる（R1-33）
+- [ ] review4 の Claude レビュアーは、`Bash`・`Edit`・`Write`・`NotebookEdit` だけを外して起動する。利用者が許可済みの MCP ツールは使える状態のまま（R1-32）
+- [ ] `results.json` は封印していない。CV・OOF・提出ファイルは記録と突き合わせるが、記録そのものを手で書き換えた場合は見破れない
 
 ## 実装完了
 
@@ -79,7 +91,7 @@
 - [x] P3: レビュアーのモデルと推論の深さを `reviewers.env` の1か所に。標準エラーを `logs/review4/` に保存。Codex は名前が通らなければ既定モデルへ切り替え（スキル名は `review4` のまま）
 - [x] P4: `kaggle`・`kagglehub` を依存に追加。`tools/check_submission.py` を CLI の JSON 出力を読む形に書き直し。`compose.cpu.yaml` の `--config` を削除。Jupyter のポートを 127.0.0.1 に束縛
 - [x] P5: イメージのタグを `KAGGLE_IMAGE_TAG`（既定 v174）で1か所管理。`.python-version` を 3.13 に
-- [x] P6: ruff のルール選択、pytest（810 件）、GitHub Actions、編集後の整形フック。`uv.lock` を ignore から外した（生成は未実施）
+- [x] P6: ruff のルール選択、pytest、GitHub Actions、編集後の整形フック。`uv.lock` を ignore から外した（生成は未実施）
 - [x] P7: 共通ルールを `AGENTS.md` に、Claude Code 固有を `CLAUDE.md`（`@AGENTS.md` を読み込む）に分離。命名規則と構成は `AGENTS.md` の1か所に
 - [x] P8: サンプル実験を動く最小パイプラインに（seed、共有 fold、指標、OOF、テスト予測、提出ファイルの検査）。共通の流れは `utils/runner.py`
 - [x] P9: `results.json` と OOF を実行ごとに保存。`make results` が `docs/results.tsv` と `docs/experiments.md` の表を生成（CV・LB・Gap）
