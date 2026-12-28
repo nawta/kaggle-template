@@ -26,6 +26,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from itertools import islice
 from pathlib import Path
+from typing import TextIO
 
 DEFAULT_ROOT = Path(__file__).resolve().parent.parent / "survey" / "kaggle_kb"
 
@@ -1154,7 +1155,10 @@ def priority(row: dict) -> tuple[bool, float]:
 
 
 def cmd_queue(kb: Kb, args: argparse.Namespace) -> int:
-    if warn_of_missing_files(kb):
+    """List the competitions to survey next. With a row missing from either queue file, no such list can be trusted."""
+    missing = warn_of_missing_files(kb)
+    in_queue = {path: problem for path, problem in skipped_files(kb).items() if path.parent == kb.root / "queue"}
+    if report_skipped_files(in_queue, sys.stderr) or missing:
         return 1
     for path in kb.invalid_files("competitions"):
         print(f"not offered, because its record exists but is invalid: {path}", file=sys.stderr)
@@ -1246,10 +1250,10 @@ def skipped_files(kb: Kb) -> dict[Path, str]:
     return problems
 
 
-def report_skipped_files(problems: dict[Path, str]) -> int:
-    """Name each file that a generated file leaves out. Returns the exit code of the command that generated it."""
+def report_skipped_files(problems: dict[Path, str], stream: TextIO | None = None) -> int:
+    """Name each file that an answer leaves out, on stdout by default. Returns the exit code of the command."""
     for path, problem in sorted(problems.items()):
-        print(f"skipped all or part of {path}: {problem}")
+        print(f"skipped all or part of {path}: {problem}", file=stream)
     return 1 if problems else 0
 
 

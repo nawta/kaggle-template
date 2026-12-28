@@ -1205,10 +1205,10 @@ def test_a_slug_listed_twice_in_a_queue_file_fails_validation(root, kb, name, ro
     assert name in out and "line 2" in out and "comp-a" in out
 
 
-def test_queue_offers_a_competition_listed_twice_only_once(root, kb):
+def test_the_database_keeps_a_competition_listed_twice_only_once(root, kb):
     rows = [index_row(1, "comp-a"), index_row(2, "comp-a"), index_row(3, "comp-b")]
     (root / "queue" / "index.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    assert sorted(row["slug"] for row in json.loads(kb("queue", "--json")[1])) == ["comp-a", "comp-b"]
+    assert values(kb, "select slug from queue order by slug") == [("comp-a",), ("comp-b",)]
 
 
 def test_a_missing_queue_file_is_reported_and_not_shown_as_an_empty_queue(root, capsys, two_competitions):
@@ -2421,6 +2421,30 @@ def test_a_queue_file_that_cannot_be_read_at_all_is_an_error_of_that_file(root, 
     assert {line.split(": ")[0] for line in out.splitlines()[:-1]} == {str(path)}
     assert [file for file, _ in values(full_kb, SKIPPED)] == ["queue/index.jsonl"]
     assert full_kb("build-db")[0] == 1
+
+
+def _a_bad_line_at_its_end(path):
+    path.write_bytes(path.read_bytes() + b'{"slug": "caf\xe9"}\n')
+
+
+def _its_first_line_twice(path):
+    path.write_text(path.read_text() + path.read_text().splitlines()[0] + "\n")
+
+
+@pytest.mark.parametrize("name", ["index.jsonl", "blocked.jsonl"])
+@pytest.mark.parametrize(
+    "damage", [_in_another_encoding, _a_folder_in_its_place, _a_bad_line_at_its_end, _its_first_line_twice]
+)
+def test_queue_offers_nothing_while_a_queue_file_has_an_error(root, capsys, full_kb, name, damage):
+    # 再発防止: 読めない index.jsonl は空の一覧になり、読めない blocked.jsonl は除外したコンペを候補に戻していた
+    assert [row["slug"] for row in json.loads(full_kb("queue", "--json")[1])] == ["comp-c"]
+    path = root / "queue" / name
+    damage(path)
+    ((_, problem),) = values(full_kb, SKIPPED)
+    assert kaggle_kb.main(["--root", str(root), "queue", "--json"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert f"skipped all or part of {path}: {problem}" in captured.err.splitlines()
 
 
 def test_seal_keeps_a_file_that_it_could_not_write_back(root, full_kb):
