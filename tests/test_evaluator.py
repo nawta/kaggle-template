@@ -167,6 +167,20 @@ def test_only_fold_tables_are_exempt_from_the_freeze_under_output(project):
     assert (state["changed"], state["missing"]) == (["output/helper.py"], [])
 
 
+@pytest.mark.parametrize("helper", ["output/folds/helper.py", "output/folds/sub/table.csv"])
+def test_only_csv_tables_directly_under_output_folds_are_exempt(project, helper):
+    # 再発防止: 例外を output/folds/ の下すべてに効かせていたので、そこに置いた .py や、さらに下のフォルダの
+    # ファイルを [evaluator] files に書くと、足しても書き換えても「凍結中」のままだった
+    path = project / helper
+    path.parent.mkdir(parents=True)
+    path.write_text("CLIP = 0.0\n")
+    E.freeze(project)
+    before = E.code_digest(project)
+    (project / E.SPEC_FILE).write_text(f'[evaluator]\nfiles = ["{helper}"]\n')
+    assert E.verify(project)["changed"] == [helper]
+    assert E.code_digest(project) != before
+
+
 def test_empty_experiment_toml_list_falls_back_to_defaults(project):
     (project / "competition/experiment.toml").write_text("[evaluator]\nfiles = []\n")
     assert E.evaluator_files(project) == list(E.DEFAULT_FILES)

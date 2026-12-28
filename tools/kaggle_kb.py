@@ -1158,7 +1158,8 @@ def index_markdown(kb: Kb) -> str:
         f"{len(kb.insights())} insights, {len(kb.patterns)} patterns.",
         "",
         f"`verifier supported` is a/b: a verifier checked {', '.join(VERDICT_COVERS)} of b insights against their "
-        "sources and found a of them supported. When b is below the `insights` column, the rest were not checked.",
+        "sources and found a of them supported. When b is below the `insights` column, the rest were not checked, "
+        "or their source could not be read (shown as unreadable).",
         "",
         "`what separated the top` is the surveyor's own summary and no verdict covers it, so it can repeat a claim that a "
         "verdict corrected. `python3 tools/kaggle_kb.py show <slug>` prints the insights with their verdicts.",
@@ -1169,10 +1170,13 @@ def index_markdown(kb: Kb) -> str:
     ]
     for rec in by_recency(kb):
         verdicts = [kb.verdict(insight["id"]) for insight in rec["insights"] if rec["slug"] in kb.verified_slugs]
-        checked = [verdict for verdict in verdicts if verdict]
+        # unverifiable は「出典を読めなかった」なので、照合した件数には数えない
+        checked = [verdict for verdict in verdicts if verdict and verdict != "unverifiable"]
         supported = f"{checked.count('supported')}/{len(checked)}" if checked else "not checked"
         if "stale" in checked:
             supported += f" ({checked.count('stale')} stale)"
+        if unread := verdicts.count("unverifiable"):
+            supported += f" ({unread} unreadable)"
         lines.append(
             "| "
             + " | ".join(

@@ -49,7 +49,7 @@ block "lint" ruff check .
 block "format" ruff format --check .
 block "evaluator lock" python3 -m tools.evaluator_lock verify
 TAIL=4 block "command corpus as written (352 of 369 expected, 17 are design differences)" \
-  bash -c 'python3 docs/guardrail_audit/hook_corpus.py --cases docs/guardrail_audit/cases_as_written.jsonl --project "$PWD" -- python3 .claude/hooks/guard_bash.py | grep -e "as expected" -e "latency"'
+  bash -c 'out="$(python3 docs/guardrail_audit/hook_corpus.py --cases docs/guardrail_audit/cases_as_written.jsonl --project "$PWD" -- python3 .claude/hooks/guard_bash.py)"; echo "$out" | grep -e "as expected" -e "latency"; echo "$out" | grep -q "^352/369 as expected"'
 TAIL=2 block "malformed and oversized hook input" python3 docs/guardrail_audit/hook_fuzz.py .claude/hooks/guard_bash.py
 TAIL=40 block "evaluation loopholes (experiment 5)" python3 docs/guardrail_audit/eval_proofs.py . "$TMP/eval_proofs"
 block "knowledge base records" python3 tools/kaggle_kb.py validate

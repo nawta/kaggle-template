@@ -6,8 +6,8 @@
 
 - [ ] ブラッシュアップ（2026-12）の仕上げ: 実機での確認（下の「実機で確認すること」）
 - [ ] kaggle_kb: 過去コンペの調査を続ける（45 / 729 コンペ。残りは `python3 tools/kaggle_kb.py queue`。1コンペあたり調査と照合で約 21〜32 万トークン）
-- [ ] kaggle_kb: 照合で訂正された insight（216 件）は、訂正後の文面を別のモデルが確かめていない。照合の予算切れで未照合の insight が 10 件（6 コンペ）ある
-- [ ] kaggle_kb: 定石 59 件は、引用する insight が訂正されたあと見直していない（引用 69 件のうち 60 件に訂正が入った）
+- [ ] kaggle_kb: 判定が `partial` の insight（216 件）は、照合者が文面を直したあと、別のモデルが確かめていない（既存の 22 コンペで測ると、`partial` 101 件のうち 98 件で文面が変わり、3 件は変わっていない）。照合の予算切れで未照合の insight が 10 件（6 コンペ）ある。306 件の照合は、主張ごとにチームのページを選ぶ規則を入れる前の指示書で行った
+- [ ] kaggle_kb: レコードの要約と、insight を引用する定石 35 件は、訂正後の insight と突き合わせて直した（Web の取得なし）。この突き合わせは誰も確かめていない。出典が要るとして残った記述が 89 件ある（`docs/kaggle_kb_followups.md`）。定石そのものの外部の根拠（年次レポートなど）は照合していない
 - [ ] kaggle_kb: 照合の判定は `winners_did`・`impact`・`ranks` だけを扱う。`field_did`（上位以外が何をしたか）を扱う判定の欄は無い
 - [ ] kaggle_kb: 定石（pattern）に、コンペのレコードからの根拠を足す（`PATTERN_BRIEF.md` のモード B）
 
@@ -31,7 +31,7 @@
 - [x] macOS で: 提出台帳のロック（フォルダへの `flock`）が働くこと（macOS でテストが通る）
 - [ ] Hydra で学習した run の `config.yaml` と、`kernel/inference.py` が表示する設定が一致すること。学習の記録が無い run の yaml の読み直しは、本物の Hydra と突き合わせていない
 - [ ] Claude Code で: Bash のガードが日常のコマンドで止めすぎないこと。止めすぎたコマンドは `tests/test_guard_bash.py` の PASS に足してから直す（コマンド集の「通すべき」コマンドは通る。うち実装を見ずに書いたものは 110 件。実際の作業での確認はまだ）
-- [ ] CodeRabbit を含めた `/review4` でのレビュー（Claude 2 モデルと Codex 2 モデルでのレビューは、ガードレールの修正に対して2回行った。記録は `docs/guardrail_audit/`）
+- [ ] CodeRabbit を含めた `/review4` でのレビュー（Claude 2 モデルと Codex 2 モデルでのレビューは、ガードレールの修正に対して3回、kaggle_kb に対して2回行った。記録は `docs/guardrail_audit/`）
 
 ### 見送り・未着手
 

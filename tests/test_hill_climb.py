@@ -753,6 +753,30 @@ def test_a_member_whose_training_range_is_unknown_is_refused_in_time_ordered_com
         assert refused.exit_code == 2 and "date" in refused.output, refused.output
 
 
+# メンバーの検査が頼っている項目。壊れていたら、比較可能なアンサンブルに混ざってはいけない
+CHECKED_FIELDS = (
+    "comparable",
+    "cv",
+    "cv.score",
+    "cv.used_folds",
+    "cv.all_folds",
+    "cv.n_rows",
+    "cv.n_scored",
+    "cv.target_dtype",
+    "cv.fold_scores",
+    "cv.fold_mean",
+    "cv.fold_std",
+    "folds",
+    "folds.fingerprint",
+    "target",
+    "target.fingerprint",
+    "oof",
+    "oof.sha256",
+    "evaluator.digest",
+    "metric.name",
+)
+
+
 def test_no_damaged_field_of_a_members_results_json_crashes_the_ensemble(
     tmp_path, problem, monkeypatch, damaged_copies
 ):
@@ -763,7 +787,7 @@ def test_no_damaged_field_of_a_members_results_json_crashes_the_ensemble(
     b = save_run(tmp_path, "exp002_b/000", y, folds, preds["b"])
     monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
     good = json.loads((b / "results.json").read_text())
-    crashed = []
+    crashed, slipped = [], []
     read_by_the_ensemble = (
         "cv",
         "comparable",
@@ -780,12 +804,17 @@ def test_no_damaged_field_of_a_members_results_json_crashes_the_ensemble(
             continue  # 設定や所要時間など、アンサンブルが読まない項目は省く（テストの時間を抑える）
         (b / "results.json").write_text(json.dumps(damaged))
         try:
-            T.member_facts(T.load_runs([a, b])[2], digest="digest000000", metric_name="rmse")
+            reasons = T.member_facts(T.load_runs([a, b])[2], digest="digest000000", metric_name="rmse")[0]
         except (T.EnsembleError, A.ArtifactError):
-            pass  # main() が終了コード 2 と理由の表示に変える
+            continue  # main() が終了コード 2 と理由の表示に変える
         except Exception as exc:  # 例外の種類を問わず、落ちたこと自体が不具合
             crashed.append(f"{name} = {value}: {type(exc).__name__}: {exc}")
+            continue
+        # 検査が頼る項目が壊れたメンバーは、止まるか、アンサンブルを比較対象外にする理由になる
+        if name in CHECKED_FIELDS and not reasons and (name, value) != ("folds.n_table", "None"):
+            slipped.append(f"{name} = {value}")
     assert crashed == []
+    assert slipped == []
 
 
 def test_cli_refuses_a_member_whose_recorded_target_type_is_not_a_type(tmp_path, problem, monkeypatch):

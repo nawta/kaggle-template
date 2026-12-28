@@ -1281,6 +1281,17 @@ def test_index_explains_its_verifier_column_without_assuming_a_number_of_insight
     assert not [word for word in ("one", "two", "three", "four", "1/", "2/", "3/") if word in explanation.split()]
 
 
+def test_a_source_that_could_not_be_read_does_not_count_as_checked_in_the_index(root, kb, two_competitions):
+    # 再発防止: 出典を読めなかった判定（unverifiable）も「出典と照合した件数」の分母に入っていた
+    unread = {**check(insight_id="credit-tabular-2018/i1"), "verdict": "unverifiable"}
+    path = root / "verification" / "credit-tabular-2018.json"
+    write_json(path, {"slug": "credit-tabular-2018", "date": "2026-12-28", "model": "opus", "checks": [unread]})
+    assert kb("seal", str(path))[0] == 0
+    kb("index")
+    row = next(line for line in (root / "INDEX.md").read_text().splitlines() if "credit-tabular-2018" in line)
+    assert "| 0/1 |" not in row and "not checked (1 unreadable)" in row
+
+
 def test_the_readme_tree_names_every_file_and_folder_of_the_knowledge_base():
     tree = (REAL_ROOT / "README.md").read_text(encoding="utf-8").split("```text\n")[1].split("```")[0]
 

@@ -46,6 +46,14 @@ DEFAULT_FILES = (
 )
 CODE_GLOB = "competition/**/*.py"
 GENERATED_PREFIX = "output/folds/"  # Git 管理外の生成物（fold 表）
+
+
+def is_fold_table(rel: str) -> bool:
+    """utils/evaluator.py の is_fold_table と同じ（output/folds/ の直下の .csv だけを生成物として扱う）。"""
+    name = rel[len(GENERATED_PREFIX) :]
+    return rel.startswith(GENERATED_PREFIX) and name.endswith(".csv") and "/" not in name
+
+
 STAMP_LEN = len("20270101-000000_")  # tools/run_bg.sh がジョブ名の前に付ける時刻
 UNFINISHED = "unfinished"  # tools/collect_results.py と同じ。結果が無い（実行中か途中で落ちた）実行
 SETTINGS_FILE = ".claude/settings.json"
@@ -122,7 +130,7 @@ def evaluator_code(root: Path) -> list[str]:
             if rel.split("/")[0] == "..":
                 raise ValueError(f"プロジェクトの外: {item}")
             files.append(rel)
-    return [rel for rel in files if not rel.startswith(GENERATED_PREFIX)]
+    return [rel for rel in files if not is_fold_table(rel)]
 
 
 def evaluator_state(root: Path) -> str:
@@ -138,13 +146,13 @@ def evaluator_state(root: Path) -> str:
     for rel, expected in lock.get("files", {}).items():
         path = root / rel
         if not path.is_file():
-            (missing if rel.startswith(GENERATED_PREFIX) else changed).append(rel)
+            (missing if is_fold_table(rel) else changed).append(rel)
         elif hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             changed.append(rel)
     generation = lock.get("generation", 1)
     unread = ""
     try:  # 凍結のあとで対象に増えたファイルと、対象から外れたファイル
-        locked = {rel for rel in lock.get("files", {}) if not rel.startswith(GENERATED_PREFIX)}
+        locked = {rel for rel in lock.get("files", {}) if not is_fold_table(rel)}
         changed += sorted((set(evaluator_code(root)) ^ locked) - set(changed))
     except ImportError:
         unread = f"⚠ この Python では {SPEC_FILE} を読めず、対象の増減を確かめられない（make verify で確かめること）"

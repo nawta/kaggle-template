@@ -667,6 +667,11 @@ def test_session_card_and_verify_agree_on_evaluator_files_added_or_dropped_after
     (project / "output/helper.py").write_text("x\n")
     spec.write_text('[evaluator]\nfiles = ["output/helper.py"]\n')
     agree(["output/helper.py"])
+    # output/folds/ の中でも、例外は直下の .csv だけ。そこに置いたコードは評価器の変更として扱う
+    (project / "output/folds").mkdir(exist_ok=True)
+    (project / "output/folds/helper.py").write_text("x\n")
+    spec.write_text('[evaluator]\nfiles = ["output/folds/helper.py"]\n')
+    agree(["output/folds/helper.py"])
     # 凍結のあとで、評価器の既定の一覧に加わったファイル
     spec.unlink()
     for rel in E.DEFAULT_FILES:

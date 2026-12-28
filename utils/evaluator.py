@@ -41,6 +41,17 @@ CODE_GLOB = "competition/**/*.py"  # metric.py が import する補助ファイ�
 FOLD_GLOB = "output/folds/*.csv"
 GENERATED_PREFIX = "output/folds/"  # Git 管理外の生成物（fold 表）。別の環境では、最初の実行で作り直される
 
+
+def is_fold_table(rel: str) -> bool:
+    """rel が共有 fold 表（output/folds/ の直下の .csv）か。生成物として扱うのは、これだけ。
+
+    output/folds/ に置いたコードや、その下のフォルダのファイルを [evaluator] files に書いた場合は、
+    ほかの評価器のファイルと同じように照合する。
+    """
+    name = rel[len(GENERATED_PREFIX) :]
+    return rel.startswith(GENERATED_PREFIX) and name.endswith(".csv") and "/" not in name
+
+
 # CLI の終了コード（nstack と揃える）
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -116,7 +127,7 @@ def evaluator_files(root: Path | None = None) -> list[str]:
 def _digest(hashes: dict[str, str], *, with_folds: bool = False) -> str:
     """ファイルごとのハッシュを1つにまとめた短いハッシュ。fold 表は with_folds のときだけ含める。"""
     digest = hashlib.sha256()
-    for rel in sorted(f for f in hashes if with_folds or not f.startswith(GENERATED_PREFIX)):
+    for rel in sorted(f for f in hashes if with_folds or not is_fold_table(f)):
         digest.update(rel.encode())
         digest.update(hashes[rel].encode())
     return digest.hexdigest()[:12]
@@ -129,7 +140,7 @@ def code_digest(root: Path | None = None) -> str:
     results.json に記録する（fold 表の違いは fold の fingerprint で別に見る）。
     """
     root = root or project_root()
-    code = [f for f in evaluator_files(root) if not f.startswith(GENERATED_PREFIX)]
+    code = [f for f in evaluator_files(root) if not is_fold_table(f)]
     return _digest({f: _sha256(root / f) if (root / f).is_file() else "missing" for f in code})
 
 
@@ -215,14 +226,14 @@ def verify(root: Path | None = None) -> dict:
     for rel, expected in lock.get("files", {}).items():
         path = root / rel
         if not path.is_file():
-            (missing if rel.startswith(GENERATED_PREFIX) else changed).append(rel)
+            (missing if is_fold_table(rel) else changed).append(rel)
         elif _sha256(path) != expected:
             changed.append(rel)
     # 凍結のあとで対象に増えたファイルと、対象から外れたファイル（一覧から消すと、本体が残っていても digest は変わる）。
     # 増えた fold 表は、使おうとした実験の側で止める（utils/runner.py）
     try:
         differs = set(evaluator_files(root)) ^ set(lock.get("files", {}))
-        changed += sorted(f for f in differs - set(changed) if not f.startswith(GENERATED_PREFIX))
+        changed += sorted(f for f in differs - set(changed) if not is_fold_table(f))
     except EvaluatorError:  # 対象の一覧（SPEC_FILE）を読めないので、増えていないとは言えない
         changed.append(SPEC_FILE)
     return {
