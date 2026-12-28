@@ -1730,9 +1730,13 @@ def add_facet_flags(parser: argparse.ArgumentParser, names: Iterable[str]) -> No
         parser.add_argument(f"--{name}", action="append", default=[], help=f"taxonomy.json {FACET_VOCAB[name]} value")
 
 
-def at_least_one(value: str) -> int:
-    if (number := int(value)) < 1:
-        raise argparse.ArgumentTypeError(f"{value} is below 1")
+def row_limit(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if not 1 <= number <= sys.maxsize:  # islice() takes no larger number
+        raise argparse.ArgumentTypeError(f"expected a number from 1 to {sys.maxsize}")
     return number
 
 
@@ -1814,7 +1818,7 @@ def build_parser() -> argparse.ArgumentParser:
     sql.add_argument("--json", action="store_true")
     sql.add_argument(
         "--limit",
-        type=at_least_one,
+        type=row_limit,
         help=f"print at most this many rows (default: {TEXT_ROWS}, or every row with --json)",
     )
     sql.set_defaults(run=cmd_sql)

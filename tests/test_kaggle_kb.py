@@ -2173,12 +2173,20 @@ def test_ctrl_c_stops_a_statement_that_has_no_end(root, two_competitions):
     assert len(err.splitlines()) == 1 and "Ctrl-C" in err
 
 
-@pytest.mark.parametrize("limit", ["0", "-1", "many"])
-def test_sql_rejects_a_limit_that_shows_nothing(root, capsys, full_kb, limit):
+@pytest.mark.parametrize("flags", [(), ("--json",)])
+@pytest.mark.parametrize("limit", ["0", "-1", "many", str(sys.maxsize + 1), "9" * 5000])
+def test_sql_rejects_a_limit_that_is_not_a_possible_number_of_rows(root, capsys, full_kb, limit, flags):
     with pytest.raises(SystemExit) as excinfo:
-        full_kb("sql", "select 1", "--limit", limit)
+        full_kb("sql", "select 1", "--limit", limit, *flags)
     assert excinfo.value.code == 2
-    assert "--limit" in capsys.readouterr().err
+    captured = capsys.readouterr()
+    assert captured.out == "" and "--limit" in captured.err and str(sys.maxsize) in captured.err
+
+
+@pytest.mark.parametrize("limit", ["1", str(sys.maxsize)])
+def test_sql_accepts_the_smallest_and_the_largest_limit(full_kb, limit):
+    assert full_kb("sql", "select 7 as n", "--limit", limit) == (0, "n\n7\n")
+    assert json.loads(full_kb("sql", "select 7 as n", "--limit", limit, "--json")[1]) == [{"n": 7}]
 
 
 def test_sql_json_keeps_null_and_prints_an_empty_list(full_kb):
