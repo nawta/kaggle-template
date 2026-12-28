@@ -442,3 +442,34 @@ def test_time_ordered_training_checks_that_folds_follow_time(tmp_path, validatio
     data.times = np.arange(40)
     run(tmp_path, **args)
     assert results(tmp_path)["comparable"] is True
+
+
+def test_training_on_later_rows_is_refused_when_the_competition_has_a_time_column(tmp_path, validation):
+    # 再発防止: 時刻の列を書いたコンペでも、train_on を書き忘れた実験（既定の "rest"）は未来の行で学習し、比較可能で残った
+    data = make_data(times=np.arange(40))
+    table = pd.DataFrame({"id": data.train_ids, "fold": np.repeat([-1, 0, 1, 2], 10)})
+    path = save_folds(table, tmp_path / "folds" / "time.csv", meta={"strategy": "time"})
+    validation(strategy="time", group_column="", time_column="date")
+    trained = []
+
+    def fit_predict(train_idx, valid_idx, fold):
+        trained.append(fold)
+        return np.zeros(len(valid_idx)), np.zeros(6)
+
+    args = {"data": data, "fold_path": path, "fold_strategy": "time", "fit_predict": fit_predict}
+    for train_on in ({}, {"train_on": "rest"}):
+        with pytest.raises(FoldError, match="date.*past"):
+            run(tmp_path, **args, **train_on)
+    assert trained == [] and not (tmp_path / "out" / "results.json").exists()
+    run(tmp_path, **args, train_on="past")
+    assert results(tmp_path)["comparable"] is True
+
+
+def test_a_group_shared_by_always_train_rows_and_a_fold_stops_the_run(tmp_path):
+    data = make_data(groups=np.repeat(np.arange(10), 4))
+    fold = np.repeat([-1, 0, 1, 2, 3], 8)  # group 0〜1 は常に学習側だけ
+    path = save_folds(pd.DataFrame({"id": data.train_ids, "fold": fold}), tmp_path / "folds" / "own.csv")
+    run(tmp_path, data=data, fold_path=path, fold_strategy="own")
+    data.groups[8] = 0  # 常に学習側の group 0 の1行が、fold 0 にもいる
+    with pytest.raises(FoldError, match="group"):
+        run(tmp_path, data=data, fold_path=path, fold_strategy="own")

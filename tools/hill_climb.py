@@ -18,7 +18,8 @@
   - 一部 fold だけの OOF は受け付けない
   - 重みを OOF 全体で選んだスコアは楽観的なので、fold を跨いだ入れ子の評価（nested）も出す。
     他の実験と比べるときは nested の値を使う
-  - 比較対象外の実験（debug・行を絞った実行・評価器が変更された状態の実行）を混ぜたら、
+  - 過去だけで学習したメンバー（train_on="past"）では、nested の重みも過去の fold だけで選ぶ
+  - 比較対象外の実験（debug・行を絞った実行・評価器が変更された状態の実行・oof.csv から CV を再現できない実行）を混ぜたら、
     アンサンブルも比較対象外として記録する。評価器のコードや指標が今と違う状態で学習した
     メンバー（台帳で別の系列になる実験）を混ぜたときも同じ
   - 正解は oof.csv に保存された型のまま指標へ渡す（整数のクラス番号を float に直さない）
@@ -41,9 +42,11 @@ import click
 import numpy as np
 import pandas as pd
 
+from tools.collect_results import cv_problem
+from tools.submit import file_mismatch
 from utils import artifacts as A
 from utils import competition as C
-from utils.cv import CVResult
+from utils.cv import CVResult, target_dtype
 from utils.folds import FOLD_COL, TRAIN_ONLY, fold_fingerprint
 
 WEIGHTS_FILE = "weights.json"
@@ -178,18 +181,25 @@ def nested_oof(
     preds: dict[str, np.ndarray],
     metric_fn: Callable,
     greater_is_better: bool,
+    *,
+    train_on: str = "rest",
     **kwargs,
 ) -> np.ndarray:
     """fold k の行の重みを「fold k 以外の行」だけで選んで作ったブレンド OOF。
 
     重み選びに使っていない行で評価するので、アンサンブルの素直な CV 推定になる。
+    train_on="past"（過去だけで学習したメンバー）では、fold k より前の fold だけで選ぶ。前の fold が無い
+    最初の fold は、正解を見ずに先に決めた値として、等しい重みを使う。
     """
     out = np.full_like(next(iter(preds.values())), np.nan)
     for fold in sorted(f for f in np.unique(folds) if f != TRAIN_ONLY):
-        inner = (folds != fold) & (folds != TRAIN_ONLY)
-        weights, _, _ = hill_climb(
-            y[inner], {k: v[inner] for k, v in preds.items()}, metric_fn, greater_is_better, **kwargs
-        )
+        inner = (folds != TRAIN_ONLY) & ((folds < fold) if train_on == "past" else (folds != fold))
+        if inner.any():
+            weights, _, _ = hill_climb(
+                y[inner], {k: v[inner] for k, v in preds.items()}, metric_fn, greater_is_better, **kwargs
+            )
+        else:
+            weights = dict.fromkeys(preds, 1.0 / len(preds))
         mask = folds == fold
         out[mask] = blend({k: v[mask] for k, v in preds.items()}, weights)
     return out
@@ -226,6 +236,8 @@ def blend_submission_files(run_dirs: list[Path], names: list[str], weights: dict
     提出する値が予測値そのもの（回帰値や確率）のときだけ意味がある。ラベルや順位を提出する
     コンペでは使えないので、数値でない列や、整数だけの列（クラス番号や順位とみなす）があれば
     エラーにする。id は文字列のまま扱い、読んだとおりに書き戻す。
+    その実行が書いたファイルだと確かめられないもの（学習のあとで書き換えたものなど）も混ぜない。
+    混ぜた結果は新しい成果物として記録され、提出の事前検査（tools/submit.py）では見分けられなくなるため。
     """
     base: pd.DataFrame | None = None
     total: np.ndarray | None = None
@@ -233,6 +245,12 @@ def blend_submission_files(run_dirs: list[Path], names: list[str], weights: dict
         path = Path(run_dir) / "submission.csv"
         if not path.exists():
             raise EnsembleError(f"{name}: submission.csv がありません")
+        try:
+            mismatch = file_mismatch(path, A.load_results(run_dir))
+        except (OSError, ValueError) as exc:
+            mismatch = f"results.json を読めないので、この実行が書いたファイルかを確かめられません（{exc}）"
+        if mismatch:
+            raise EnsembleError(f"{name}: submission.csv を混ぜられません。{mismatch}")
         frame = A.read_id_csv(path)
         id_col = frame.columns[0]
         values = frame.drop(columns=[id_col])
@@ -264,7 +282,12 @@ def blend_submission_files(run_dirs: list[Path], names: list[str], weights: dict
 
 
 def member_facts(
-    run_dirs: list[Path], names: list[str], *, digest: str | None = None, metric_name: str | None = None
+    run_dirs: list[Path],
+    names: list[str],
+    *,
+    digest: str | None = None,
+    metric_name: str | None = None,
+    time_column: str = "",
 ) -> tuple[list[str], str]:
     """メンバーの results.json から、(アンサンブルを比較対象外にする理由, 学習範囲 train_on) を集める。
 
@@ -272,6 +295,7 @@ def member_facts(
     digest（いまの評価器のコードのハッシュ）と metric_name（いまの指標）を渡すと、それと違う状態で
     学習したメンバーも理由に入れる。アンサンブルの結果は「いまの評価器」の系列に記録されるので、
     別の系列のメンバーを混ぜたものを、いまの系列の実験と同列に並べないため。
+    time_column（コンペの時刻の列）を渡すと、未来の行も使って学習したメンバーがいればエラーにする。
     """
     reasons: list[str] = []
     train_on: set[str] = set()
@@ -280,8 +304,21 @@ def member_facts(
         if not path.exists():
             reasons.append(f"メンバー {name} に results.json が無い")
             continue
-        record = A.load_results(path)
-        train_on.add(str((record.get("cv") or {}).get("train_on", "rest")))
+        try:
+            record = A.load_results(path)
+        except (OSError, ValueError) as exc:
+            reasons.append(f"メンバー {name} の results.json を読めない（{exc}）")
+            continue
+        member_scope = str((record.get("cv") or {}).get("train_on", "rest"))
+        if time_column and member_scope != "past":
+            raise EnsembleError(
+                f"{name}: train_on={member_scope!r} で学習した実験です。このコンペは時刻の列 {time_column} で検証を切る"
+                "（competition/competition.toml の [validation]）ので、未来の行で学習した OOF は混ぜられません。"
+                "train_on='past' で学習し直してください"
+            )
+        train_on.add(member_scope)
+        if problem := cv_problem(record, Path(run_dir)):
+            reasons.append(f"メンバー {name} の CV を信用できない（{problem}）")
         if not record.get("comparable", False):
             why = "、".join(record.get("not_comparable_reasons") or []) or "理由の記録なし"
             reasons.append(f"メンバー {name} が比較対象外（{why}）")
@@ -336,15 +373,19 @@ def main(
     scored = folds != TRAIN_ONLY
     args = {"max_iter": max_iter, "min_delta": min_delta, "weight_step": weight_step}
     sub = {k: v[scored] for k, v in preds.items()}
-    member_reasons, train_on = member_facts(
-        dirs, list(preds), digest=A.evaluator.code_digest(root), metric_name=metric.METRIC_NAME
-    )
 
     # ここから書き出しの直前まで: 失敗しうる計算をすべて済ませる（途中で失敗しても、前回の成果物には触れない）
     try:
+        member_reasons, train_on = member_facts(
+            dirs,
+            list(preds),
+            digest=A.evaluator.code_digest(root),
+            metric_name=metric.METRIC_NAME,
+            time_column=C.load_competition(root)["validation"]["time_column"],
+        )
         weights, optimistic, history = hill_climb(y[scored], sub, metric.score, metric.GREATER_IS_BETTER, **args)
         singles = {k: float(metric.score(_squeeze(y[scored]), _squeeze(v))) for k, v in sub.items()}
-        nested = nested_oof(y, folds, preds, metric.score, metric.GREATER_IS_BETTER, **args)
+        nested = nested_oof(y, folds, preds, metric.score, metric.GREATER_IS_BETTER, train_on=train_on, **args)
         nested_score = float(metric.score(_squeeze(y[scored]), _squeeze(nested[scored])))
         if not np.isfinite(nested_score):
             raise EnsembleError(f"nested の CV が有限ではありません（{nested_score}）")
@@ -396,6 +437,7 @@ def main(
         greater_is_better=metric.GREATER_IS_BETTER,
         elapsed_sec=time.time() - started,
         train_on=train_on,
+        target_dtype=target_dtype(y),
     )
     # fold 表・正解・学習範囲をメンバーと同じ形で記録する（台帳でメンバーと同じ系列に並ぶ）
     A.save_results(

@@ -36,12 +36,13 @@ from pathlib import Path
 
 import click
 import numpy as np
+import pandas as pd
 
 from tools.submit import LEDGER_FILE, read_ledger
 from utils import competition as C
 from utils import evaluator
-from utils.artifacts import RESULTS_FILE, STATUS_FILE, load_oof, pred_columns, target_columns
-from utils.folds import FOLD_COL, TRAIN_ONLY
+from utils.artifacts import RESULTS_FILE, STATUS_FILE, load_oof, oof_targets, pred_columns, target_fingerprint
+from utils.folds import FOLD_COL, TRAIN_ONLY, fold_fingerprint
 
 RESULTS_TSV = "docs/results.tsv"
 EXPERIMENTS_MD = "docs/experiments.md"
@@ -191,40 +192,78 @@ def unfinished_row(exp: str, run: str, status: dict) -> dict:
     }
 
 
-def cv_problem(record: dict, run_dir: Path) -> str:
-    """results.json の CV が oof.csv から再現できなければ、その理由を返す（再現できれば空文字）。
+def _oof_mismatch(record: dict, oof: pd.DataFrame, y: np.ndarray) -> str:
+    """oof.csv が、記録された実行の全行をそのまま持っていなければ、違う点を返す（同じなら空文字）。
 
-    計算のしかたは utils/cv.py の run_cv と同じ。検証に使う全行の OOF をまとめて competition/metric.py に渡す。
+    残っている行だけで採点し直すと、難しい行を消した OOF や、別の分割の OOF でも、記録された CV と一致しうる。
+    """
+    cv, n_table = record["cv"], record["folds"]["n_table"]
+    ids, fold = oof[oof.columns[0]], oof[FOLD_COL]
+    used, every = set(cv["used_folds"]), set(cv["all_folds"])
+    whole_table = n_table in (None, cv["n_rows"])
+    if record.get("comparable") and (used != every or not whole_table):
+        return "一部の fold か一部の行だけの実行が、比較可能と記録されている"
+    if ids.duplicated().any():
+        return "oof.csv の id が重複している"
+    if len(oof) != cv["n_rows"]:
+        return f"oof.csv の行数（{len(oof)}）が記録（{cv['n_rows']}）と違う"
+    if set(fold) - {TRAIN_ONLY} != every:
+        return f"oof.csv の fold の番号（{sorted(set(fold) - {TRAIN_ONLY})}）が記録（{sorted(every)}）と違う"
+    if (n_scored := int(fold.isin(used).sum())) != cv["n_scored"]:
+        return f"oof.csv の採点した行数（{n_scored}）が記録（{cv['n_scored']}）と違う"
+    # 行を絞った実行では、記録にあるのは fold 表全体の fingerprint なので、oof.csv からは確かめられない
+    if whole_table and fold_fingerprint(oof[[ids.name, FOLD_COL]]) != record["folds"]["fingerprint"]:
+        return "oof.csv の id か fold の割り当てが、記録された fold 表（fingerprint）と違う"
+    if target_fingerprint(ids, y) != record["target"]["fingerprint"]:
+        return "oof.csv の正解が、記録された正解（fingerprint）と違う"
+    return ""
+
+
+def cv_problem(record: dict, run_dir: Path) -> str:
+    """results.json の CV を oof.csv から確かめ、信用できない理由を返す（確かめられれば空文字）。
+
+    oof.csv が記録された実行の全行を持っていることを確かめてから、utils/cv.py の run_cv と同じように、
+    回した fold の全行をまとめて competition/metric.py で採点し直す。正解は学習したときの型に戻す。
+    debug や一部の fold だけの実行も、記録どおりなら空文字を返す（比べてよいかは comparable が別に持つ）。
     """
     from competition import metric
 
-    recorded = _number((record.get("cv") or {}).get("score"))
+    cv = record.get("cv") or {}
+    recorded = _number(cv.get("score"))
     if recorded is None:
         return f"{RESULTS_FILE} に有限の CV が無い"
+    if not cv.get("target_dtype"):
+        return (
+            "正解の型（cv.target_dtype）の記録が無く、CV を確かめられない"
+            "（この記録を始める前の版で学習した実行。学習し直すと比べられる）"
+        )
     try:
         oof = load_oof(run_dir)
-        scored = oof[oof[FOLD_COL] != TRAIN_ONLY]
-        y = scored[target_columns(oof)].to_numpy()
-        pred = scored[pred_columns(oof)].to_numpy(dtype=float)
+        y = oof_targets(run_dir, cv["target_dtype"])
+        if mismatch := _oof_mismatch(record, oof, y):
+            return mismatch
+        scored = oof[FOLD_COL].isin(cv["used_folds"]).to_numpy()
+        pred = oof[pred_columns(oof)].to_numpy(dtype=float)[scored]
         if not np.isfinite(pred).all():
             return "oof.csv に未予測の行がある"
-        y, pred = (values[:, 0] if values.shape[1] == 1 else values for values in (y, pred))
-        # 正解を float32 で持っていた実行は、CSV から float64 で読むと末尾がずれる。float32 に戻した値でも照合する
-        targets = [y, y.astype(np.float32)] if np.issubdtype(y.dtype, np.floating) else [y]
-        scores = [float(metric.score(target, pred)) for target in targets]
+        score = float(metric.score(y[scored], pred[:, 0] if pred.shape[1] == 1 else pred))
     except Exception as exc:
         # 指標はコンペごとの実装なので、送出される例外の種類は決まっていない。1件の失敗で集計を止めず、理由を残す
         return f"oof.csv から CV を計算し直せない（{type(exc).__name__}: {exc}）"
-    if any(math.isclose(score, recorded, rel_tol=1e-9, abs_tol=1e-12) for score in scores):
+    if math.isclose(score, recorded, rel_tol=1e-9, abs_tol=1e-12):
         return ""
-    problem = f"記録された CV {_fmt(recorded)} が、oof.csv から計算し直した値 {_fmt(scores[0])} と違う"
+    problem = f"記録された CV {_fmt(recorded)} が、oof.csv から計算し直した値 {_fmt(score)} と違う"
     if (record.get("evaluator") or {}).get("digest") != evaluator.code_digest():
         problem += "（評価器のコードが今と違う状態で学習されている。指標を直したあとなら、学習し直すと比べられる）"
     return problem
 
 
 def scan_results(exp_root: Path) -> list[dict]:
-    """output/experiments/<exp>/<run>/ を見て、実行ごとの行を作る。CV を oof.csv から再現できない実行は比較対象外にする。"""
+    """output/experiments/<exp>/<run>/ を見て、実行ごとの行を作る。
+
+    CV を oof.csv から再現できない実行と、記録を読めない実行は、理由を付けて比較対象外にする
+    （読み飛ばすと、台帳に残っている以前の行が「比較可能」のままになる）。
+    """
     rows = []
     for run_dir in sorted(p for p in exp_root.glob("*/*") if p.is_dir()):
         exp, run = run_dir.parent.name, run_dir.name
@@ -232,6 +271,8 @@ def scan_results(exp_root: Path) -> list[dict]:
         try:
             if results.exists():
                 record = json.loads(results.read_text(encoding="utf-8"))
+                if not isinstance(record, dict):
+                    raise ValueError("中身が記録の形をしていない")
                 recorded = str(record.get("exp_name", ""))
                 if recorded and recorded != f"{exp}/{run}":
                     click.echo(
@@ -246,14 +287,20 @@ def scan_results(exp_root: Path) -> list[dict]:
             elif status.exists():
                 rows.append(unfinished_row(exp, run, json.loads(status.read_text(encoding="utf-8"))))
         except (OSError, ValueError) as exc:
-            click.echo(f"警告: {run_dir} の記録を読めません（{exc}）", err=True)
+            problem = f"{RESULTS_FILE if results.exists() else STATUS_FILE} を読めない（{exc}）"
+            rows.append({"exp": exp, "run": run, "comparable": "no", "not_comparable_reasons": problem})
+            click.echo(f"警告: {exp}/{run} の {problem}", err=True)
     return rows
 
 
-def latest_lb(ledger_rows: list[dict]) -> dict[tuple[str, str], tuple[str, str]]:
-    """提出台帳から、実験ごとの最新の (public LB, 提出時の CV) を取り出す。"""
+def latest_lb(ledger_rows: list[dict], slug: str = "") -> dict[tuple[str, str], tuple[str, str]]:
+    """提出台帳から、実験ごとの最新の (public LB, 提出時の CV) を取り出す。
+
+    slug を渡すと、そのコンペへの提出だけを見る（同じ実験名の、別のコンペの LB を載せないため）。
+    """
     scores: dict[tuple[str, str], tuple[str, str]] = {}
-    for row in sorted(ledger_rows, key=lambda r: r.get("submitted_at", "")):
+    mine = [r for r in ledger_rows if not slug or r.get("competition") == slug]
+    for row in sorted(mine, key=lambda r: r.get("submitted_at", "")):
         if row.get("exp") and row.get("public_lb"):
             scores[(row["exp"], row["run"])] = (row["public_lb"], row.get("cv", ""))
     return scores
@@ -453,7 +500,7 @@ def main(mark: str | None, status: str | None, note: str | None, lb: float | Non
     rows = merge(
         read_tsv(tsv),
         scan_results(root / "output" / "experiments"),
-        latest_lb(read_ledger(root / LEDGER_FILE)),
+        latest_lb(read_ledger(root / LEDGER_FILE), C.load_competition(root)["slug"]),
         notes,
     )
     for text in notes:

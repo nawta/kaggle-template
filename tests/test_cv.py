@@ -260,3 +260,25 @@ def test_missing_text_labels_are_an_error():
         run_cv(y, folds, lambda tr, va, k: np.zeros(len(va)), metric_fn=accuracy, greater_is_better=True).cv_score
         == 1.0
     )
+
+
+@pytest.mark.parametrize(
+    ("y", "name"),
+    [
+        (np.zeros(4, dtype=np.float32), "float32"),
+        (np.zeros((4, 1)), "float64"),
+        (np.array([0, 1, 0, 1], dtype=np.uint8), "uint8"),
+        (np.array(["a", "b", "a", "b"]), "str"),
+        (np.array(["a", "b", "a", "b"], dtype=object), "str"),
+    ],
+)
+def test_the_type_of_the_scored_target_is_recorded(y, name):
+    # 同じ型に戻して採点し直せるようにする（CSV には型が残らない）
+    cv = run_cv(
+        y,
+        np.array([0, 0, 1, 1]),
+        lambda tr, va, k: np.zeros(len(va)),
+        metric_fn=lambda a, b: 0.0,
+        greater_is_better=True,
+    )
+    assert cv.target_dtype == name and cv.to_dict()["target_dtype"] == name

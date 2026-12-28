@@ -88,7 +88,10 @@ def evaluator_files(root: Path | None = None) -> list[str]:
     """
     root = root or project_root()
     files = list(DEFAULT_FILES)
-    files += [f for f in sorted(p.relative_to(root).as_posix() for p in root.glob(CODE_GLOB)) if f not in files]
+    code = (p.relative_to(root) for p in root.glob(CODE_GLOB))
+    # 隠しフォルダ（Jupyter が控えを作る .ipynb_checkpoints など）の中身は import されないので除く
+    code = sorted(p.as_posix() for p in code if not any(part.startswith(".") for part in p.parts))
+    files += [f for f in code if f not in files]
     spec = root / SPEC_FILE
     if spec.exists():
         listed = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {}).get("files") or []
@@ -113,7 +116,8 @@ def code_digest(root: Path | None = None) -> str:
     results.json に記録する（fold 表の違いは fold の fingerprint で別に見る）。
     """
     root = root or project_root()
-    return _digest({f: _sha256(root / f) if (root / f).is_file() else "missing" for f in evaluator_files(root)})
+    code = [f for f in evaluator_files(root) if not f.startswith(GENERATED_PREFIX)]
+    return _digest({f: _sha256(root / f) if (root / f).is_file() else "missing" for f in code})
 
 
 def read_lock(root: Path | None = None) -> dict | None:
@@ -174,7 +178,7 @@ def verify(root: Path | None = None) -> dict:
     status:
       unfrozen  まだ凍結していない
       frozen    凍結済みで、記録したハッシュと一致している
-      changed   凍結後に書き換えられた（changed に該当ファイル）
+      changed   凍結後に書き換えられたか、評価器のファイルが増えた（changed に該当ファイル）
     missing には、凍結時にはあったが今は無い生成物（Git 管理外の fold 表）が入る。
     別の環境に clone した直後はこの状態で、最初の実行で同じ内容が作り直される
     （作り直した内容が違えば changed になる）。
@@ -190,6 +194,12 @@ def verify(root: Path | None = None) -> dict:
             (missing if rel.startswith(GENERATED_PREFIX) else changed).append(rel)
         elif _sha256(path) != expected:
             changed.append(rel)
+    # 凍結のあとで増えた評価器のファイル。増えた fold 表は、使おうとした実験の側で止める（utils/runner.py）
+    locked = lock.get("files", {})
+    try:
+        changed += [f for f in evaluator_files(root) if f not in locked and not f.startswith(GENERATED_PREFIX)]
+    except (EvaluatorError, ValueError):  # 対象の一覧（SPEC_FILE）を読めないので、増えていないとは言えない
+        changed.append(SPEC_FILE)
     return {
         "status": "changed" if changed else "frozen",
         "generation": lock.get("generation", 1),

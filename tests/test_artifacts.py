@@ -2,10 +2,12 @@ import hashlib
 import json
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from utils import artifacts as A
-from utils.cv import run_cv
+from utils.cv import run_cv, target_dtype
+from utils.folds import fold_fingerprint
 
 
 def rmse(y_true, y_pred):
@@ -190,3 +192,30 @@ def test_target_fingerprint_reads_numbers_stored_as_objects():
     assert A.target_fingerprint(ids, np.array([0.0, -0.0, np.nan, 1.0])) == A.target_fingerprint(
         ids, np.array([-0.0, 0.0, float("nan"), 1.0])
     )
+
+
+def test_results_describe_the_saved_oof_when_the_caller_gives_no_fingerprints(tmp_path):
+    # 自作のループも、使った分割と正解の系列に入る（空のままだと、どの表で採点したのかが分からない）
+    y, folds, cv = make_cv()
+    ids = np.array([f"{i:03d}" for i in range(12)])
+    A.save_oof(tmp_path, ids, y, cv.oof, folds)
+    rec = json.loads(A.save_results(tmp_path, exp_name="x/000", cv=cv, root=tmp_path).read_text())
+    assert rec["schema_version"] == 3 and rec["cv"]["target_dtype"] == "float64"
+    assert rec["folds"]["fingerprint"] == fold_fingerprint(pd.DataFrame({"id": ids, "fold": folds}))
+    assert rec["target"]["fingerprint"] == A.target_fingerprint(ids, y)
+
+
+@pytest.mark.parametrize(
+    "y",
+    [
+        np.array([0.1, 1e8 + 1, -3.3]),
+        np.array([0.1, 1e8, -3.3], dtype=np.float32),
+        np.array([1, 0, 2], dtype=np.int64),
+        np.array([True, False, True]),
+        np.array(["001", "NA", "x"]),  # 既定の読み方だと、数値や欠損に変わるラベル
+    ],
+)
+def test_targets_come_back_from_oof_exactly_as_they_were_scored(tmp_path, y):
+    A.save_oof(tmp_path, [1, 2, 3], y, np.zeros(3), [0, 1, 0])
+    back = A.oof_targets(tmp_path, target_dtype(y))
+    assert back.tolist() == y.tolist() and (back.dtype == y.dtype or y.dtype.kind == "U")

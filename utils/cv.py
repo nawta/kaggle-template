@@ -46,6 +46,7 @@ class CVResult:
     elapsed_sec: float
     fold_elapsed_sec: dict[int, float] = field(default_factory=dict)
     train_on: str = "rest"
+    target_dtype: str = ""  # 採点した正解の型（target_dtype() の値）。oof.csv から同じ条件で採点し直すために残す
 
     @property
     def is_partial(self) -> bool:
@@ -72,7 +73,16 @@ class CVResult:
             "n_rows": self.n_rows,
             "n_scored": self.n_scored,
             "train_on": self.train_on,
+            "target_dtype": self.target_dtype or None,
         }
+
+
+def target_dtype(y) -> str:
+    """正解の型の名前（"float32"、"int64"、文字列のラベルは "str" など）。"""
+    values = np.asarray(y)
+    if values.dtype.kind == "U" or (values.dtype == object and all(isinstance(v, str) for v in values.ravel())):
+        return "str"
+    return values.dtype.name
 
 
 def _default_metric():
@@ -242,6 +252,7 @@ def run_cv(
         elapsed_sec=time.time() - started,
         fold_elapsed_sec=fold_elapsed,
         train_on=train_on,
+        target_dtype=target_dtype(y),
     )
     if logger is not None:
         tag = "（一部の fold のみ・比較不可）" if result.is_partial else ""

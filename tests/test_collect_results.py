@@ -1,12 +1,15 @@
 import json
 
 import numpy as np
+import pandas as pd
 import pytest
 from click.testing import CliRunner
 
 from tools import collect_results as T
+from tools.submit import write_ledger
 from utils import artifacts as A
 from utils.cv import run_cv
+from utils.folds import fold_fingerprint
 
 
 def result(
@@ -47,16 +50,29 @@ def result(
 
 
 def write(root, exp_name, record):
-    path = root / exp_name / "results.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record))
-    write_oof(path.parent, record["cv"]["score"])
+    """results.json と、その記録に合う oof.csv を置く（本物の実行は必ず両方を書く）。"""
+    run_dir = root / exp_name
+    run_dir.mkdir(parents=True, exist_ok=True)
+    write_oof(run_dir, record["cv"]["score"], record["cv"]["used_folds"])
+    write_record(run_dir, record)
 
 
-def write_oof(run_dir, score):
-    """計算し直した RMSE が score になる oof.csv（本物の実行は results.json と一緒に必ず書く）。"""
-    lines = ["id,fold,target,pred", *(f"{i},{i % 2},0.0,{score!r}" for i in range(4))]
-    (run_dir / "oof.csv").write_text("\n".join(lines) + "\n")
+def write_oof(run_dir, score, used_folds=(0, 1)):
+    """計算し直した RMSE が score になる 100 行の oof.csv。回していない fold の予測は空欄。"""
+    lines = [f"{i},{i % 2},0.0,{score!r}" if i % 2 in used_folds else f"{i},{i % 2},0.0," for i in range(100)]
+    (run_dir / "oof.csv").write_text("\n".join(["id,fold,target,pred", *lines]) + "\n")
+
+
+def write_record(run_dir, record):
+    """行数・分割・正解の記録を、いまの oof.csv に合わせてから results.json を書く。"""
+    oof = A.load_oof(run_dir)
+    n_scored = int(oof["fold"].isin(record["cv"]["used_folds"]).sum())
+    record = record | {
+        "cv": record["cv"] | {"n_rows": len(oof), "n_scored": n_scored, "target_dtype": "float64"},
+        "folds": {"fingerprint": fold_fingerprint(oof[["id", "fold"]]), "n_table": len(oof)},
+        "target": {"fingerprint": A.target_fingerprint(oof["id"], oof["target"])},
+    }
+    (run_dir / "results.json").write_text(json.dumps(record))
 
 
 def test_row_is_built_from_results_json():
@@ -88,12 +104,14 @@ def test_series_changes_with_anything_that_makes_scores_incomparable():
     assert base not in ids and len(set(ids)) == len(ids)
 
 
-def test_scan_reads_every_run_and_skips_broken_files(tmp_path):
+def test_scan_reads_every_run_and_marks_broken_records_not_comparable(tmp_path):
     write(tmp_path, "exp001_a/000", result("exp001_a/000", 0.5))
     write(tmp_path, "exp002_b/000", result("exp002_b/000", 0.4))
     (tmp_path / "exp003_c" / "000").mkdir(parents=True)
     (tmp_path / "exp003_c" / "000" / "results.json").write_text("{broken")
-    assert [(r["exp"], r["run"]) for r in T.scan_results(tmp_path)] == [("exp001_a", "000"), ("exp002_b", "000")]
+    rows = T.scan_results(tmp_path)
+    assert [(r["exp"], r["run"]) for r in rows] == [("exp001_a", "000"), ("exp002_b", "000"), ("exp003_c", "000")]
+    assert rows[2]["comparable"] == "no" and "results.json" in rows[2]["not_comparable_reasons"]
 
 
 def test_manual_columns_and_vanished_runs_survive_a_rescan():
@@ -454,12 +472,15 @@ def test_recorded_cv_that_oof_does_not_reproduce_is_not_comparable(tmp_path, cap
 
 
 def test_mean_of_fold_scores_is_not_accepted_as_the_cv(tmp_path):
-    write(tmp_path, "exp001_a/000", result("exp001_a/000", 2.0))  # fold ごとの RMSE（1 と 3）の平均
-    oof = tmp_path / "exp001_a" / "000" / "oof.csv"
-    oof.write_text("id,fold,target,pred\na,0,0,1\nb,1,0,3\n")
+    run_dir = tmp_path / "exp001_a" / "000"
+    run_dir.mkdir(parents=True)
+    (run_dir / "oof.csv").write_text("id,fold,target,pred\na,0,0,1\nb,1,0,3\n")
+    write_record(run_dir, result("exp001_a/000", 2.0))  # fold ごとの RMSE（1 と 3）の平均
     assert scan_one(tmp_path)["comparable"] == "no"
-    write(tmp_path, "exp001_a/000", result("exp001_a/000", 5**0.5))  # 全行をまとめた RMSE
-    oof.write_text("id,fold,target,pred\na,0,0,1\nb,1,0,3\nc,-1,0,\n")  # 検証に使わない行（-1）は採点に入らない
+    assert "計算し直した値" in scan_one(tmp_path)["not_comparable_reasons"]
+    # 検証に使わない行（-1）は採点に入らない
+    (run_dir / "oof.csv").write_text("id,fold,target,pred\na,0,0,1\nb,1,0,3\nc,-1,0,\n")
+    write_record(run_dir, result("exp001_a/000", 5**0.5))  # 全行をまとめた RMSE
     assert scan_one(tmp_path)["comparable"] == "yes"
 
 
@@ -495,7 +516,7 @@ def test_real_runs_reproduce_their_cv_from_oof(tmp_path, dtype, columns):
     cv = run_cv(y, folds, lambda tr, va, k: pred[va])
     run_dir = tmp_path / "exp001_a" / "000"
     A.save_oof(run_dir, [f"{i:03d}" for i in range(200)], y, cv.oof, folds)
-    A.save_results(run_dir, exp_name="exp001_a/000", cv=cv, git={}, fold_fingerprint="f", target_fp="t")
+    A.save_results(run_dir, exp_name="exp001_a/000", cv=cv, git={})
     row = scan_one(tmp_path)
     assert (row["comparable"], row["not_comparable_reasons"]) == ("yes", "")
 
@@ -568,3 +589,115 @@ def test_marking_a_rerun_again_binds_the_verdict_to_the_new_cv(tmp_path, monkeyp
     call(T.main, ["--mark", "exp001_a/000", "--status", "discard"])
     call(T.main, [])
     assert status() == "discard"
+
+
+# ---- oof.csv が、記録された実行の全行を持っているか ----
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda oof: oof.iloc[:-2], "行数"),
+        (lambda oof: oof.assign(id=oof["id"] % 50), "重複"),
+        (lambda oof: oof.assign(fold=1 - oof["fold"]), "fold の割り当て"),
+        (lambda oof: oof.assign(fold=oof["fold"] + 1), "fold の番号"),
+        (lambda oof: oof.assign(fold=oof["fold"].where(oof["id"] > 9, -1)), "採点した行数"),
+        (lambda oof: oof.assign(target=1.0), "正解"),
+        (lambda oof: oof.assign(pred=oof["pred"].where(oof["id"] > 9)), "未予測"),
+    ],
+)
+def test_an_oof_that_is_not_the_recorded_run_is_not_comparable(tmp_path, change, message):
+    # 再発防止: 残っている行だけで採点し直していたので、難しい行を消した OOF でも記録の CV と一致した
+    write(tmp_path, "exp001_a/000", result("exp001_a/000", 0.5))
+    path = tmp_path / "exp001_a" / "000" / "oof.csv"
+    assert scan_one(tmp_path)["comparable"] == "yes"
+    change(pd.read_csv(path)).to_csv(path, index=False)
+    row = scan_one(tmp_path)
+    assert row["comparable"] == "no"
+    assert message in row["not_comparable_reasons"] and "oof.csv" in row["not_comparable_reasons"]
+
+
+def real_run(tmp_path, y, pred, **kwargs):
+    """save_oof と save_results で書いた実行（4行、2 fold）。"""
+    y, folds = np.asarray(y), np.array([0, 1, 0, 1])
+    cv = run_cv(y, folds, lambda tr, va, k: np.asarray(pred, dtype=float)[va], **kwargs)
+    run_dir = tmp_path / "exp001_a" / "000"
+    A.save_oof(run_dir, ["001", "002", "003", "004"], y, cv.oof, folds)
+    A.save_results(run_dir, exp_name="exp001_a/000", cv=cv, git={})
+    return run_dir
+
+
+def problem_when_recorded(run_dir, score):
+    record = A.load_results(run_dir)
+    record["cv"]["score"] = score
+    return T.cv_problem(record, run_dir)
+
+
+def test_only_the_type_that_was_scored_is_accepted(tmp_path):
+    # 再発防止: float64 と float32 のどちらかで一致すれば通していたので、丸めで誤差が消えた CV も正しいことになった
+    run_dir = real_run(tmp_path, [100000001.0] * 4, [100000000.0] * 4)
+    assert problem_when_recorded(run_dir, 1.0) == ""
+    assert "計算し直した値 1 " in problem_when_recorded(run_dir, 0.0)
+    run_dir = real_run(tmp_path, np.array([100000001.0] * 4, dtype=np.float32), [100000000.0] * 4)
+    assert problem_when_recorded(run_dir, 0.0) == ""  # float32 で学習した実行の正解は、本当に 100000000
+    assert "計算し直した値 0 " in problem_when_recorded(run_dir, 1.0)
+
+
+def test_runs_recorded_before_the_type_was_kept_cannot_be_verified(tmp_path):
+    run_dir = real_run(tmp_path, [0.0] * 4, [0.5] * 4)
+    record = A.load_results(run_dir)
+    del record["cv"]["target_dtype"]
+    (run_dir / "results.json").write_text(json.dumps(record))
+    row = scan_one(tmp_path)
+    assert row["comparable"] == "no" and "確かめられない" in row["not_comparable_reasons"]
+
+
+def test_partial_runs_can_be_verified_but_never_pass_as_comparable(tmp_path):
+    # 提出の事前検査は、--allow-partial の実行にも同じ確認を使う
+    run_dir = real_run(tmp_path, [0.0] * 4, [0.5] * 4, use_folds=[0])
+    record = A.load_results(run_dir)
+    assert record["comparable"] is False and T.cv_problem(record, run_dir) == ""
+    assert "一部" in T.cv_problem(record | {"comparable": True}, run_dir)
+
+
+def test_text_labels_are_scored_as_text(tmp_path, monkeypatch):
+    from competition import metric
+
+    def error_rate(y_true, y_pred):
+        return float(np.mean((np.asarray(y_true) == "01") != (np.asarray(y_pred) > 0.5)))
+
+    monkeypatch.setattr(metric, "score", error_rate)
+    run_dir = real_run(tmp_path, ["01", "1", "01", "NA"], [0.9, 0.1, 0.9, 0.1])
+    assert T.cv_problem(A.load_results(run_dir), run_dir) == ""
+
+
+@pytest.mark.parametrize("content", ["{broken", "[]", ""])
+def test_a_run_whose_record_cannot_be_read_loses_its_old_result(tmp_path, content):
+    # 再発防止: results.json が壊れた実行を読み飛ばしていたので、以前の「比較可能・keep」の行がベストに残った
+    write(tmp_path, "exp001_a/000", result("exp001_a/000", 0.4))
+    before = T.merge([], T.scan_results(tmp_path), {})
+    before[0]["status"] = "keep"
+    (tmp_path / "exp001_a" / "000" / "results.json").write_text(content)
+    row = T.merge(before, T.scan_results(tmp_path), {})[0]
+    assert (row["cv"], row["comparable"]) == ("", "no") and "results.json" in row["not_comparable_reasons"]
+    assert T.best_row([row], greater_is_better=False) is None
+
+
+def test_leaderboard_scores_of_other_competitions_are_not_used(tmp_path, monkeypatch):
+    # 再発防止: 実験と run の名前だけで結び付けていたので、同じ名前の別のコンペの提出の LB が載った
+    sent = {"exp": "exp001_a", "run": "000", "cv": "0.5"}
+    ledger = [
+        sent | {"competition": "mine", "public_lb": "0.6", "submitted_at": "2027-01-10T00:00:00+00:00"},
+        sent | {"competition": "other", "public_lb": "0.9", "submitted_at": "2027-01-11T00:00:00+00:00"},
+    ]
+    assert T.latest_lb(ledger, "mine") == {("exp001_a", "000"): ("0.6", "0.5")}
+
+    monkeypatch.setattr(T.C, "project_root", lambda: tmp_path)
+    write(tmp_path / "output" / "experiments", "exp001_a/000", result("exp001_a/000", 0.5))
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "competition").mkdir()
+    (tmp_path / "competition" / "competition.toml").write_text('slug = "mine"\n')
+    write_ledger(tmp_path / T.LEDGER_FILE, ledger)
+    done = CliRunner().invoke(T.main, [])
+    assert done.exit_code == 0, done.output
+    assert T.read_tsv(tmp_path / T.RESULTS_TSV)[0]["lb_public"] == "0.6"

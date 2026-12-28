@@ -220,3 +220,47 @@ def test_strict_verify_passes_only_when_frozen_and_unchanged(project, monkeypatc
     assert strict() == E.EXIT_OK
     (project / "utils/cv.py").write_text("# 変えた\n")
     assert strict() == E.EXIT_CHANGED
+
+
+def test_evaluator_files_added_after_the_freeze_count_as_changed(project):
+    # 再発防止: 凍結の記録にあるパスだけを照合していたので、あとから足した評価コードは「凍結中（一致）」のままだった
+    E.freeze(project)
+    late = project / "competition/late.py"
+    late.write_text("CLIP = 0.5\n")
+    assert (E.verify(project)["status"], E.verify(project)["changed"]) == ("changed", ["competition/late.py"])
+    late.unlink()
+    assert E.verify(project)["status"] == "frozen"
+
+    (project / "postprocess.py").write_text("# しきい値の決め方\n")
+    (project / "competition/experiment.toml").write_text('[evaluator]\nfiles = ["postprocess.py"]\n')
+    assert E.verify(project)["changed"] == ["postprocess.py"]
+    E.freeze(project, refreeze=True, reason="後処理を評価器に加える")
+    assert E.verify(project)["status"] == "frozen"
+
+
+def test_a_lock_written_before_a_file_joined_the_evaluator_needs_a_refreeze(project):
+    lock = E.freeze(project)
+    del lock["files"]["tools/hill_climb.py"]
+    (project / E.LOCK_FILE).write_text(json.dumps(lock))
+    assert E.verify(project)["changed"] == ["tools/hill_climb.py"]
+
+
+def test_new_fold_tables_and_editor_backups_do_not_break_the_freeze(project):
+    E.freeze(project)
+    table = project / "output/folds/v2.csv"  # 凍結に入っていない表は、使おうとした実験の側で止まる（utils/runner.py）
+    table.parent.mkdir(parents=True)
+    table.write_text("id,fold\n1,0\n")
+    digest = E.code_digest(project)
+    backup = project / "competition/.ipynb_checkpoints/metric-checkpoint.py"
+    backup.parent.mkdir()
+    backup.write_text("# Jupyter が作る控え\n")
+    assert E.verify(project) == {"status": "frozen", "generation": 1, "changed": [], "missing": []}
+    assert E.code_digest(project) == digest
+
+
+@pytest.mark.parametrize("spec", ["[evaluator\n", '[evaluator]\nfiles = ["../outside.py"]\n'])
+def test_an_unreadable_file_list_is_not_reported_as_frozen(project, spec):
+    # 一覧を読めなければ「評価器は増えていない」と言えない。例外で落とさず、直すファイルを示す
+    E.freeze(project)
+    (project / E.SPEC_FILE).write_text(spec)
+    assert (E.verify(project)["status"], E.verify(project)["changed"]) == ("changed", [E.SPEC_FILE])

@@ -284,3 +284,20 @@ def test_fold_numbers_must_follow_time(as_times):
 def test_times_that_cannot_be_ordered_are_rejected(times, message):
     with pytest.raises(F.FoldError, match=message):
         F.assert_folds_follow_time([0, 0, 1, 1], times)
+
+
+def test_groups_on_both_sides_of_a_validation_fold_are_found_in_always_train_rows_too():
+    # 再発防止: fold=-1（常に学習側）の行を除いてから重なりを数えていたので、同じ患者が学習側と検証側にいても通った
+    with pytest.raises(F.FoldError, match="'A'"):
+        F.assert_no_group_overlap([-1, 0, 1], ["A", "A", "B"])
+    F.assert_no_group_overlap([-1, -1, 0, 1], ["X", "X", "A", "B"])  # 学習側だけにいる group は問題ない
+
+
+def test_missing_groups_are_rejected_when_a_table_is_reused(tmp_path):
+    # groupby は欠損の group を黙って外すので、重なりの検査をすり抜ける
+    path = tmp_path / "g.csv"
+    groups = np.repeat(np.arange(10), 5).astype(float)
+    F.load_or_make_folds(path, np.arange(50), groups=groups, n_splits=5, strategy="group")
+    groups[3] = np.nan
+    with pytest.raises(F.FoldError, match="欠損"):
+        F.load_or_make_folds(path, np.arange(50), groups=groups, n_splits=5, strategy="group")

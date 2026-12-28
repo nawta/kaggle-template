@@ -106,9 +106,15 @@ def _check_split_against_facts(data: ExperimentData, fold_path, fold_strategy: s
             f"strategy={required or '未設定'}, group_column={group_column or '未設定'}）。"
             "ExperimentData(groups=...) に渡してください。渡さないと、同じ group が学習側と検証側に分かれていないかを確かめられません"
         )
-    if time_column and train_on == "past" and data.times is None:
+    if time_column and train_on != "past":
         raise FoldError(
-            f"train_on='past' の実験では、時刻の列 {time_column}（competition/competition.toml の [validation]）を "
+            f"このコンペは時刻の列 {time_column} で検証を切ります（competition/competition.toml の [validation]）が、"
+            f"この実験は train_on={train_on!r} です。検証より未来の行でも学習するので、CV が良く出すぎます。"
+            "run_experiment に train_on='past' を渡してください"
+        )
+    if time_column and data.times is None:
+        raise FoldError(
+            f"時刻の列 {time_column}（competition/competition.toml の [validation]）を "
             "ExperimentData(times=...) に渡してください。渡さないと、fold 番号が時刻の順かを確かめられません"
         )
 

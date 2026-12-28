@@ -138,14 +138,18 @@ def _group_kfold_splits(groups: np.ndarray, n_splits: int, seed: int):
 
 
 def assert_no_group_overlap(fold, groups) -> None:
-    """同じ group が複数の fold にまたがっていたらエラーにする。"""
+    """同じ group が、ある検証 fold の学習側と検証側の両方にいたらエラーにする。
+
+    fold=-1 の行は必ず学習側に入るので、-1 と検証 fold にまたがる group も重なりとして数える。
+    """
     frame = pd.DataFrame({"fold": np.asarray(fold), "group": np.asarray(groups)})
-    frame = frame[frame["fold"] != TRAIN_ONLY]
+    if frame["group"].isna().any():  # groupby は欠損の group を黙って外す
+        raise FoldError("groups に欠損があります。欠損を埋めてから渡してください")
     spread = frame.groupby("group")["fold"].nunique()
     bad = spread[spread > 1]
     if len(bad):
         raise FoldError(
-            f"{len(bad)} 個の group が複数 fold にまたがっています（例: {bad.index[:5].tolist()}）。"
+            f"{len(bad)} 個の group が複数 fold（常に学習側の -1 を含む）にまたがっています（例: {bad.index[:5].tolist()}）。"
             "group リークになるので分割を作り直してください"
         )
 

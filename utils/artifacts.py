@@ -28,8 +28,9 @@ import numpy as np
 import pandas as pd
 
 from utils import evaluator
-from utils.cv import CVResult
+from utils.cv import CVResult, target_dtype
 from utils.folds import FOLD_COL
+from utils.folds import fold_fingerprint as table_fingerprint
 
 RESULTS_FILE = "results.json"
 OOF_FILE = "oof.csv"
@@ -37,7 +38,9 @@ TEST_PRED_FILE = "test_pred.csv"
 SUBMISSION_FILE = "submission.csv"
 STATUS_FILE = "run_status.json"
 RUN_FILES = (RESULTS_FILE, OOF_FILE, TEST_PRED_FILE, SUBMISSION_FILE)
-SCHEMA_VERSION = 2
+# 3: submission.sha256（提出してよいファイルか）と cv.target_dtype（CV を確かめ直せるか）を足した。
+#    どちらかが無い以前の成果物は、読めるが、提出や比較には使えない
+SCHEMA_VERSION = 3
 
 
 class ArtifactError(ValueError):
@@ -179,6 +182,26 @@ def load_oof(path) -> pd.DataFrame:
     return frame
 
 
+def oof_targets(path, dtype: str = "") -> np.ndarray:
+    """oof.csv の正解を、採点したときの型（results.json の cv.target_dtype）で返す。1列なら1次元にする。
+
+    float32 の正解は CSV から float64 で読むと末尾がずれ、"001" や "NA" のようなラベルは数値や欠損に
+    変わる。採点し直すときに、学習したときと同じ値になるようにする。dtype を省略すると、読んだままの型で返す。
+    """
+    path = Path(path)
+    if path.is_dir():
+        path = path / OOF_FILE
+    columns = target_columns(pd.read_csv(path, nrows=0))
+    if dtype == "str":
+        frame = pd.read_csv(path, usecols=columns, dtype=str, keep_default_na=False)
+    else:
+        frame = pd.read_csv(path, usecols=columns, float_precision="round_trip")
+    values = frame[columns].to_numpy()
+    if dtype not in ("", "str"):
+        values = values.astype(dtype)
+    return values[:, 0] if values.shape[1] == 1 else values
+
+
 def target_fingerprint(ids, y) -> str:
     """正解ラベルの内容を表す短いハッシュ（行の順番には依存しない）。
 
@@ -262,6 +285,7 @@ def save_results(
     debug 実行・一部 fold だけの実行・評価器が変更された状態での実行・行を絞った実行は
     `comparable: false` になり、ベスト更新の対象外になる。呼び出し側が知っている理由
     （比較不可の実験を混ぜたアンサンブルなど）は not_comparable で足す。
+    fold_fingerprint・target_fp・cv.target_dtype のうち渡されなかったものは、先に保存した oof.csv から取る。
     """
     root = root or evaluator.project_root()
     output_dir = Path(output_dir)
@@ -272,13 +296,20 @@ def save_results(
     reasons = not_comparable_reasons(
         cv, debug=debug, evaluator_state=state, row_subset=row_subset, extra=not_comparable
     )
+    cv_record = cv.to_dict()
+    if (output_dir / OOF_FILE).exists() and not (fold_fingerprint and target_fp and cv_record["target_dtype"]):
+        oof = load_oof(output_dir)
+        y = oof_targets(output_dir, cv_record["target_dtype"] or "")
+        cv_record["target_dtype"] = cv_record["target_dtype"] or target_dtype(y)
+        fold_fingerprint = fold_fingerprint or table_fingerprint(oof[[oof.columns[0], FOLD_COL]])
+        target_fp = target_fp or target_fingerprint(oof[oof.columns[0]], y)
     submission = output_dir / SUBMISSION_FILE
     record = {
         "schema_version": SCHEMA_VERSION,
         "exp_name": exp_name,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "metric": {"name": cv.metric_name, "greater_is_better": cv.greater_is_better},
-        "cv": cv.to_dict(),
+        "cv": cv_record,
         "comparable": not reasons,
         "not_comparable_reasons": reasons,
         "debug": bool(debug),
