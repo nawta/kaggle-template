@@ -1,0 +1,644 @@
+{
+  "schema_version": 1,
+  "slug": "tweet-sentiment-extraction",
+  "title": "Tweet Sentiment Extraction",
+  "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction",
+  "year": 2020,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["token_classification", "qa_reasoning"],
+  "traits": [
+    "noisy_labels",
+    "leak_present",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "custom_metric",
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "external_data_allowed",
+    "multi_stage_pipeline"
+  ],
+  "metric": "word-level Jaccard score, averaged over tweets",
+  "n_teams": 2225,
+  "summary": "Given a tweet and its sentiment label (positive, negative, or neutral), predict the word or phrase of the tweet that supports the sentiment; about 27,500 training rows, scored by Jaccard over whitespace-separated words. Many labels looked broken (\"onna\" where the phrase was \"miss\", \"e fun\" for \"fun\") because the span indices had been computed on whitespace-collapsed text and then applied to the raw text. Ordinary models already matched the clean labels (the winners put that level near 0.715), so the rest of the leaderboard measured how well a team reproduced this noise, and the score of one run moved by about as much as most single ideas gained.",
+  "baseline": "Most of the field ran a public RoBERTa-base span model that predicts start and end tokens with the sentiment as the 'question': abhishek's PyTorch kernels, which feed ' '.join(text.split()), and Chris Deotte's TensorFlow notebook (CV 0.705, public 0.709, private 0.713 per its author). A third-party recap by a team that finished near rank 800 says most participants used this baseline with a Conv1D head plus label smoothing, multi-sample dropout and SWA. Private 0.713 is 0.006 below rank 49 (0.71920); the bronze cutoff was not read. A BERTweet variant of Deotte's notebook with one seed reached rank 42 (0.719).",
+  "what_separated_top": "The gold teams read worked out how the label noise was produced (span offsets shifted by the number of extra spaces in the raw tweet) and reproduced it, either with rules (ranks 2, 4, 5, 7: clean the labels, train, then put the shift back on the predictions, worth 0.008 to 0.012 at ranks 2, 5 and 7) or by modeling it (rank 1 stacked character-level networks on out-of-fold transformer probabilities over the raw text, rank 3 let its models fit the noise). Much of the field normalized whitespace as the public kernels did, which removed the signal, or chose to ignore the odd labels. Ranks 2, 3 and 4 also scored several candidate spans instead of taking the argmax, and ranks 13 and 15 judged ideas on repeated multi-seed CV.",
+  "leaderboard_note": "Private scores: rank 1 0.73615, rank 2 0.73471, rank 3 0.73332, gold cutoff (rank 14) 0.72689, rank 15 0.72680, rank 49 0.71920. Silver and bronze cutoffs were not read. Shake-up was large outside the top: rank 42 reports a jump of 880 places (public 0.712, private 0.719), and a third-party recap by team 'Hope no shake' reports a fall from the public silver zone to almost rank 800 while the top 30 stayed mostly stable.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Rows 1 to 49 with scores, medals and write-up links; the extract dropped ranks 11 and 18 and showed no team total. Ranks 1 to 14 gold, 15 to 49 silver."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "2,225 teams, word-level Jaccard, code competition with a 3-hour notebook limit, internet off, public external data and pretrained models allowed. Ran 2020-03-23 to 2020-06-16."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 386 (found at offset 570000): lists 2,227 teams and write-up links for ranks 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14, 15, 18, 21, 22, 42, 48. The overview's 2,225 is used."
+    },
+    {
+      "url": "https://www.slideshare.net/slideshow/kaggle-tweet-sentiment-extraction-1st-place-solution/236813332",
+      "kind": "slides",
+      "access": "search_summary",
+      "note": "Rank 1's slide deck. Search summary only: shows the 'gonna miss' tweet labeled 'onna'. Not used as evidence for an insight."
+    },
+    {
+      "url": "https://techblog.goinc.jp/entry/2020/07/21/090000",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Japanese blog post by the rank 5 team. Search summary only: annotators worked on whitespace-collapsed text while the indices were applied to the raw text. Not used as evidence for an insight."
+    },
+    {
+      "url": "https://github.com/thuwyh/Tweet-Sentiment-Extraction",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "Part of the rank 7 code. Search summary only: 10-fold RoBERTa with a CNN layer, auxiliary heads and FGM, CV 0.7252 / public 0.7203 / private 0.7285."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "tweet-sentiment-extraction/r1",
+      "rank": 1,
+      "team": "Dark of the Moon",
+      "medal": "gold",
+      "score": "0.73615",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/dark-of-the-moon-quick-1st-place-solution-overview",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Quick overview with the team's comments; reached from the leaderboard row."
+        },
+        {
+          "url": "https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/159477",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The detailed write-up by all four members. The page reports this address as its own and shows no writeups address."
+        }
+      ],
+      "summary": "A two-level stack. Level 1 is a varied set of transformers (RoBERTa base and large from SQuAD2 checkpoints, BERT base and large-wwm, DistilBERT, ALBERT-large-v2, BERTweet) that give token-level start and end probabilities on whitespace-normalized text. Their out-of-fold probabilities are mapped to characters and fed, with a sentiment embedding, to character-level RNN, CNN and WaveNet models that read the raw text and so learn the label noise. No post-processing.",
+      "key_points": [
+        "Second-level character-level networks (RNN, CNN, WaveNet) stacked on out-of-fold character-level start and end probabilities; level 1 sees ' '.join(x.split()), level 2 sees the original text",
+        "Level-1 single models scored CV 0.705 to 0.715; the two selected submissions scored CV 0.736+, public 0.734, and 0.735 and 0.736 private; the blend used for pseudo labels scored CV 0.7354 and second-level models reached 0.735 public",
+        "Each final submission uses 4 character-level models, with different input combinations of transformers for diversity; BERTweet was added for diversity, and the BERT-based models are called a bet that paid off",
+        "Correct alignment of token probabilities to characters is named as the step that makes the approach work",
+        "Custom merges.txt for RoBERTa so that tokenization can hit the labeled start and end: about +0.003 to +0.0035 CV",
+        "Pseudo labels on the public test set from the CV 0.7354 blend, built without leakage as in Google QUEST and cut at confidence 0.35: +0.001 to +0.002 for many models",
+        "A team member states that models at about 0.715 were already better than the labels and the rest was modeling the noise"
+      ],
+      "what_didnt_work": [
+        "A character-level transformer as the second-level model did not learn at all",
+        "Weighted cross-entropy was acceptable in some cases and was dropped",
+        "Cleaning the labels with the detected pattern to improve level 1 was found too late to retrain",
+        "The team is unsure that pseudo labeling helped the final score, since only 9 submissions ran the full inference"
+      ],
+      "stack": ["roberta-base-squad2", "roberta-large-squad2", "bert-base-uncased", "bert-large-uncased-wwm", "distilbert", "albert-large-v2", "bertweet", "char-level-stacking", "wavenet", "rnn", "cnn", "multi-sample-dropout", "label-smoothing", "pseudo-labeling", "swa", "oof-stacking"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/r2",
+      "rank": 2,
+      "team": "Y. O. & m.y. & hiromu",
+      "medal": "gold",
+      "score": "0.73471",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/y-o-m-y-hiromu-2nd-place-solution-overview",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Eight RoBERTa base and large models (SQuAD2 checkpoints, two head types, two seeds) built on abhishek's public kernel and trained on labels cleaned of the extra-space shift. A RoBERTa-base reranker then predicts the Jaccard score of each top-n candidate span, and a rule-based post-processing step puts the extra-space shift back on the chosen span.",
+      "key_points": [
+        "Post-processing that realigns the span to the raw text by the positions of double spaces: public +0.01, private +0.012, the largest gain stated",
+        "Training labels cleaned with the same logic (selected_text 'e fun' becomes 'fun') so the models train with less noise",
+        "Reranking: take top-n start and end candidates, train RoBERTa-base to predict each candidate's Jaccard, rank by predicted value + 0.5 x the span score; public +0.002, private +0.003 to +0.005",
+        "SentimentSampler equalizes the sentiment mix within each batch",
+        "Validation score moved about 0.001 between single iterations, so the team validated every 10 to 50 iterations and used SWA",
+        "Sequence bucketing at inference made it about 2x faster to meet the time limit"
+      ],
+      "what_didnt_work": [
+        "Many other head architectures; only two were kept",
+        "Many loss functions; plain cross-entropy was kept"
+      ],
+      "stack": ["roberta-base-squad2", "roberta-large-squad2", "multi-sample-dropout", "swa", "sentiment-sampler", "candidate-reranking", "rule-based-postprocessing", "sequence-bucketing"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/r3",
+      "rank": 3,
+      "team": "Muggles united",
+      "medal": "gold",
+      "score": "0.73332",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/muggles-united-quick-3rd-place-solution-no-pp-sour",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Two model families without post-processing: a character-level model with a GRU head, and transformers with XLNet's question-answering decoder head copied to RoBERTa, which ranks 3 x 3 start-end pairs by the product of their probabilities. The team knew the cause of the noise, found no reliable rule for it, and let the models fit it. The final ensemble holds RoBERTa base, RoBERTa large and BART large.",
+      "key_points": [
+        "No post-processing; the team says the models did a decent job of overfitting the noise and worked in that direction",
+        "A character-level model with a GRU head next to the token-level models",
+        "XLNet-style decoder: predict start, take the hidden states of the top-k starts, predict top-k ends for each; best k was 3, pairs ranked by the product of the two probabilities",
+        "Each of the two methods scored about 0.728 public on its own",
+        "Freeze-then-unfreeze training in fastai style because the head is complex; fuzzy matching of labels that were split in half"
+      ],
+      "what_didnt_work": [
+        "A reliable rule-based post-processing for the extra-space noise",
+        "BERTweet was hard to work with and was left out of the final ensemble",
+        "XLNet was clearly worse"
+      ],
+      "stack": ["roberta-base", "roberta-large", "bart-large", "char-level-model", "gru", "xlnet-qa-head", "beam-search", "fuzzywuzzy"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/r4",
+      "rank": 4,
+      "team": "Podpall",
+      "medal": "gold",
+      "score": "0.73208",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/podpall-4th-place-solution-overview",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "BERT, RoBERTa and ELECTRA models, each an 8-fold ensemble with four heads (span start and end, per-token in-span, per-token sentiment, whole-tweet sentiment). Targets are shifted by the count of extra spaces before training and shifted back after prediction. Each model proposes its top 3 spans, an external ELECTRA classifier scores every candidate, and a weighted sum of four scores per backbone picks the span.",
+      "key_points": [
+        "Pre-processing counts the extra spaces before the selected text and shifts the start index by that count; post-processing shifts it back",
+        "Top-3 candidate spans per model scored by four signals: span probability, mean per-token in-span log probability, mean per-token sentiment log probability, and an external ELECTRA scorer's log probability",
+        "Three backbones with different tokenizers (BERT cased, RoBERTa, ELECTRA) combined by intersecting their candidate sets, or by the union of the BERT and ELECTRA candidates when the intersection is empty; ELECTRA was the best single backbone and RoBERTa beat BERT",
+        "Span head trained with KL divergence on smoothed targets: 0.9 on the true token and 0.05 on each neighbor",
+        "8-fold CV; about 0.732 over a wide range of ensemble weights",
+        "AdamW, SWA with a snapshot at each epoch end, 10 epochs, multi-sample dropout"
+      ],
+      "what_didnt_work": [
+        "A learnable weighted sum of all hidden layers was slightly worse than the last two layers",
+        "Self-distillation (arXiv 2002.10345) made performance clearly worse",
+        "A Jaccard regression head in the external scorer, alone or with the classifier",
+        "Snapshots at the end of each learning-rate cycle instead of each epoch",
+        "Candidate counts other than 3",
+        "The weights of the score sum were sensitive and could not be tuned reliably on CV"
+      ],
+      "stack": ["bert-base-cased", "bert-large-cased", "roberta-base-squad2", "roberta-large", "electra-base-discriminator", "electra-large-discriminator", "multitask-heads", "candidate-scoring", "label-smoothing", "kl-divergence", "swa", "multi-sample-dropout"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/r5",
+      "rank": 5,
+      "team": "to be twitter masters",
+      "medal": "gold",
+      "score": "0.73152",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/to-be-twitter-masters-5th-place-solution-magic",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "RoBERTa and BERTweet models from five members, ensembled at the character level, trained on train.csv only with no special training tricks. The work went into a four-step treatment of the label bug: recover the true annotation, train on it, predict it, then project the prediction back onto the buggy annotation.",
+      "key_points": [
+        "The team's reading of the bug: the host applied a slice obtained on normalized text to the original text",
+        "The pre- and post-processing ('magic') moved the score from 0.713 to 0.721; better models, ensembling and refined processing moved it from 0.721 to 0.731 (the page does not say whether these are CV or LB)",
+        "The rules were tuned against a perfect token-level model: the ceiling was Jaccard 0.9799 overall (neutral 0.9962, positive 0.9696, negative 0.9679)",
+        "Character-level ensembling across RoBERTa and BERTweet",
+        "No sentiment140 and no copy of the original complete dataset"
+      ],
+      "what_didnt_work": [],
+      "stack": ["roberta", "bertweet", "char-level-ensemble", "rule-based-preprocessing", "rule-based-postprocessing"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/r7",
+      "rank": 7,
+      "team": "Where is the magic :(",
+      "medal": "gold",
+      "score": "0.73053",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/where-is-the-magic-7th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "RoBERTa-base models with a Conv1D head, in two variants (end conditioned on start; auxiliary classification and segmentation heads with FGM), trained to predict the clean span and followed by a rule that adds the extra-space shift back. Four models were ensembled at the character level, and the team reports that CV tracked the private score closely; its public scores (0.723, 0.721) sat well below its private scores (0.730, 0.731).",
+      "key_points": [
+        "Post-processing that restores the shift caused by extra spaces: about +0.009 on both CV and LB; best single model CV 0.7177 / LB 0.719 before and CV 0.7264 / LB 0.728 after",
+        "4-model ensemble: CV 0.7299, public 0.723, private 0.730; an unselected ensemble with a RoBERTa-large model: CV 0.730669, public 0.721, private 0.731",
+        "CV followed the private leaderboard across the submissions; the write-up closes with 'Trust your CV'",
+        "10-fold CV for the best single model",
+        "Token probabilities converted to character level before ensembling across models",
+        "Auxiliary heads (whole-text classification, token-in-span segmentation), FGM adversarial training, label smoothing"
+      ],
+      "what_didnt_work": [
+        "The team did not select its best private ensemble (private 0.731, public 0.721)"
+      ],
+      "stack": ["roberta-base", "roberta-large", "conv1d-head", "fgm", "auxiliary-heads", "label-smoothing", "char-level-ensemble", "rule-based-postprocessing"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/r13",
+      "rank": 13,
+      "team": "Tweet Team",
+      "medal": "gold",
+      "score": "0.72695",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/tweet-team-13th-place-from-lb-710-to-lb-726-how-to",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/159505. Written by Chris Deotte."
+        }
+      ],
+      "summary": "A single TensorFlow RoBERTa-base model with no ensemble, taken from the author's public notebook (CV 0.705, public 0.709, private 0.713) to CV 0.718, public 0.724, private 0.726 by ten changes. Each change was kept only if it raised the average of ten 5-fold runs by 0.001. Several of the changes deal with the label noise: extra whitespace kept in the input, targets that underestimate the span, punctuation tokens such as '...' split into single characters, and a small post-processing function for the rest.",
+      "key_points": [
+        "Every idea was run with 10 seeds of 5-fold StratifiedKFold (50 folds) and kept only for a gain of at least 0.001 in the CV average",
+        "Extra whitespace kept in the input (MAX_LEN 128) because it carries signal",
+        "Targets underestimate the span (a partly selected word is left out: 't love' is trained as 'love'), where all public notebooks trained on overestimated targets; separately, tokens such as '...' and '!!' are split into single characters so that a span can end inside them; models that broke up tokens rose on private and models that did not fell",
+        "Post-processing on leading whitespace counts for the remaining cases: +0.0025 CV and LB",
+        "Head predicts the end index first and concatenates the end logits to the hidden states to predict the start",
+        "Label smoothing 0.2, sample weight 2 for positive and negative rows (+0.001 CV and LB), 5% of tokens replaced by the mask token",
+        "Final submission trained each fold model on 100% of the data for a fixed 3 epochs"
+      ],
+      "what_didnt_work": [
+        "Replacing **** with the original curse word",
+        "Part-of-speech and NER features",
+        "Jaccard matching against the train text: +0.001 public, no change on private",
+        "Sentiment140 MLM pretraining and pseudo-labeling Sentiment140 for QA pretraining",
+        "A BERT that chooses among BERT predictions, stacking BERTs, and several ensembling methods"
+      ],
+      "stack": ["roberta-base", "tensorflow", "label-smoothing", "sample-weights", "token-masking-augmentation", "multi-seed-cv", "rule-based-postprocessing"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/r15",
+      "rank": 15,
+      "team": "CPMP [no magic at all]",
+      "medal": "silver",
+      "score": "0.72680",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/cpmp-no-magic-at-all-worst-place-writeup-15th-solu",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/159246."
+        }
+      ],
+      "summary": "RoBERTa-base and RoBERTa-large-squad2 only, with small CNN heads, SQuAD-style question input, smoothed cross-entropy, and validation over 7 sets of 5 folds. The author used the public join/split preprocessing until the last day; switching to raw text then gave +0.007 on CV and LB, and the author finished one rank short of gold without reverse-engineering the label shift.",
+      "key_points": [
+        "Switching from whitespace-normalized text to raw text on the last day: +0.007 CV and LB; the normalization had kept models from using patterns of repeated spaces",
+        "Validation on 7 different sets of 5 folds, tracking both the mean CV and the CV of the blended out-of-fold predictions; LB noise put at 0.002 at most",
+        "RoBERTa-large-squad2 overfits easily: restart a fold with a new seed if the first-epoch Jaccard is below 0.695; CV average 0.7195, blend CV 0.726, public 0.726",
+        "Final submissions scored public 0.721 to 0.727 and private 0.724 to 0.727",
+        "SQuAD-style input 'What X sentiment?' instead of the bare sentiment word of the public notebooks",
+        "Two more epochs (5 in total): about +0.002 CV and LB"
+      ],
+      "what_didnt_work": [
+        "Other backbones (BERT, BERT twitter, ELECTRA, xlm-roberta-base, roberta-base-squad2), which needed character-level logit blending because of their tokenizers",
+        "Fixing the target shift in the input data",
+        "Pseudo labeling on validation or test data; it helped only while the LB was 0.717 or below",
+        "Auxiliary targets (sentiment, selected text equals full text)",
+        "Focal loss, Jaccard loss, binary cross-entropy, loss clipping, a custom span loss",
+        "Mixup, token swaps, token masking, back-translation with MarianMT, hard sample mining",
+        "More complex heads, adversarial and noised embeddings",
+        "Mixout stopped RoBERTa-large from overfitting but restarting was 0.002 better"
+      ],
+      "stack": ["roberta-base", "roberta-large-squad2", "cnn-head", "label-smoothing", "multi-seed-cv", "dynamic-padding", "half-precision-weights"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/r42",
+      "rank": 42,
+      "team": "Dave Lorenz",
+      "medal": "silver",
+      "score": "0.71959",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/dave-lorenz-42nd-place-submission-jumped-880-place",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached from the leaderboard row. The index address https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/159455 returned an empty body."
+        }
+      ],
+      "summary": "A BERTweet version of Chris Deotte's public notebook with his seed 777 kept, falling back to RoBERTa predictions for tweets with a token unknown to BERTweet. CV 0.709, public 0.712, private 0.719: the author jumped 880 places on the private leaderboard and asks whether it was a lucky seed. The write-up does not mention the label noise.",
+      "key_points": [
+        "Built on cdeotte's public notebook; one seed (777), no ensemble described",
+        "BERTweet chosen over RoBERTa because it was more stable across folds; both were similar on CV and public LB",
+        "RoBERTa predictions used when BERTweet meets an unknown token: private 0.718 to 0.719",
+        "CV 0.709, public 0.712, private 0.719; up 880 places from public to private"
+      ],
+      "what_didnt_work": [],
+      "stack": ["bertweet", "roberta-base", "public-notebook"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/r48",
+      "rank": 48,
+      "team": "bluetrain",
+      "medal": "silver",
+      "score": "0.71932",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/bluetrain-48th-place-what-worked-and-what-did-not-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/159276. Comments by CPMP (rank 15) and Psi are on the same page."
+        }
+      ],
+      "summary": "abhishek's public RoBERTa kernel with label smoothing and a distance-aware cross-entropy from a public kernel, plus three additions: a fix_offset post-processing for the shift caused by extra spaces, pseudo labels from the original dataset, and averaging of seeds. The author reports that everything else failed.",
+      "key_points": [
+        "Post-processing for the offset caused by extra spaces: +0.004 on CV and LB",
+        "Pseudo labels: the most confident 4,000 positive or negative and 2,000 neutral samples of the original dataset, made within each fold: +0.002 LB",
+        "Averaging logits of 3 seeds x 5 folds plus 3 seeds trained on all data: +0.001 LB",
+        "After reading the top solutions the author judges that modeling the offset directly was more effective than post-processing ('pp')"
+      ],
+      "what_didnt_work": [
+        "Augmentation: synonym replacement, word swapping, character replacement",
+        "Upsampling positive and negative rows",
+        "Fancy heads on top of the transformer",
+        "The offset fix fails in some cases, for example where 'Sorry' became 'Sorry I'"
+      ],
+      "stack": ["roberta-base", "label-smoothing", "pseudo-labeling", "seed-averaging", "rule-based-postprocessing", "public-notebook"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/u1",
+      "rank": null,
+      "team": "Hope no shake",
+      "medal": "none",
+      "sources": [
+        {
+          "url": "https://www.tangliyan.com/blog/posts/kaggle_tweet_sent1/",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Blog post by team member Liyan Tang, July 2020. Gives the final position as almost 800th, without an exact rank or score."
+        }
+      ],
+      "summary": "The public RoBERTa baseline with a Conv1D start and end head and the common training tricks (label smoothing, multi-sample dropout, SWA, separate learning rates for encoder and head). The team saw the odd labels, chose not to model them for fear of overfitting, and fell from the public silver zone to almost rank 800 on private.",
+      "key_points": [
+        "Public-notebook baseline: RoBERTa with a Conv1D head, multi-sample dropout over the last two hidden layers",
+        "The team did not work out how the odd selected_text values were produced and left them alone",
+        "The author gives this as the reason for the drop from the public silver zone to almost rank 800",
+        "The author observes that the top 30 were mostly stable while some teams fell from the top 50 to the bottom 200, and that teams which solved the label problem stayed near the top"
+      ],
+      "what_didnt_work": [
+        "Ignoring the label noise to avoid overfitting to it"
+      ],
+      "stack": ["roberta-base", "conv1d-head", "label-smoothing", "multi-sample-dropout", "swa", "public-notebook"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "tweet-sentiment-extraction/i1",
+      "title": "Reverse-engineering the extra-space offset bug in the labels, training on cleaned spans, and re-applying the shift to predictions",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 2, 4, 5 and 7 worked out that the labeled span is shifted by the number of extra spaces in the raw tweet, because the indices were computed on whitespace-collapsed text. They removed the shift from the training labels, trained models to predict the clean span, and put the shift back on the prediction with a rule. Rank 5 tuned the rules against a perfect token-level model (ceiling 0.9799). Rank 13 and rank 48 used a smaller post-processing function of the same kind on top of their models.",
+      "field_did": "Rank 15 (silver, one place short of gold) trained on abhishek's ' '.join(text.split()) preprocessing until the last day, never found the rule, and names the team as 'no magic at all'; in a comment on rank 48's page the author says he tried hard to find it. The 'Hope no shake' team (almost rank 800) saw the odd labels and chose to ignore them to avoid overfitting. Rank 42's write-up does not mention the noise. The idea was not confined to gold: rank 48 had a partial rule (+0.004), so the gap was in finding the rule and in how completely it was modeled.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Models near 0.715 already matched the clean labels, so the remaining error was the systematic shift. The shift is a deterministic function of the whitespace in the raw tweet, which is available at test time, and the test labels carry the same bug, so reproducing it scores directly on the metric. Because Jaccard is counted on whole words, a span that starts one or two characters early turns a correct word into a wrong one.",
+      "impact": "Rank 2: public +0.01, private +0.012. Rank 7: about +0.009 on CV and LB (single model CV 0.7177 to 0.7264, LB 0.719 to 0.728). Rank 5: 0.713 to 0.721. Rank 48 (partial rule): +0.004. Rank 13 (on top of a model that already fit much of the noise): +0.0025.",
+      "transfer": "When some labels look wrong in a regular way (spans cut inside a word, shifted by a few characters), treat it as a possible bug in how the labels were produced before treating it as noise: look for a variable that predicts the error (here the count of extra spaces), and if one exists, train on the corrected labels and re-apply the bug to the predictions. Do not skip this for fear of overfitting when the test labels come from the same process. Measure the ceiling of the rule with a perfect model first.",
+      "ranks": [2, 4, 5, 7, 13, 48],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/y-o-m-y-hiromu-2nd-place-solution-overview",
+          "quote": "Just like any other team found magic, we focused on the extra space.",
+          "note": "Post-processing section: public +0.01, private +0.012"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/to-be-twitter-masters-5th-place-solution-magic",
+          "quote": "We think that the host applied a wrong slice obtained on the normalized text",
+          "note": "Four-step pipeline and the perfect-model ceiling of 0.9799"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/where-is-the-magic-7th-place-solution",
+          "quote": "So processing the noise brings ~0.009 boost in both CV and LB.",
+          "note": "Before and after scores of the best single model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/podpall-4th-place-solution-overview",
+          "quote": "Extra space is any space which is present in a tweet, but not in ' '.join(tweet.split()).",
+          "note": "Pre-processing shifts the start index by the count of extra spaces; post-processing shifts it back"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/cpmp-no-magic-at-all-worst-place-writeup-15th-solu",
+          "quote": "it prevented models from using patterns of repeated spaces",
+          "note": "Contrast: rank 15 used the join/split preprocessing until the last day and did not find the rule"
+        },
+        {
+          "url": "https://www.tangliyan.com/blog/posts/kaggle_tweet_sent1/",
+          "quote": "did not strive to figure out how such weird `selected_text` are selected",
+          "note": "Contrast: team that fell to almost rank 800"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/bluetrain-48th-place-what-worked-and-what-did-not-",
+          "quote": "post-processing to account for offset induced by empty space, a.k.a. the magic",
+          "note": "Rank 48: +0.004 from a partial rule; CPMP's comment on the same page"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["magic", "label noise", "label bug", "extra spaces", "whitespace", "offset shift", "span extraction", "post-processing", "pre-processing", "reverse engineering", "selected_text"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/i2",
+      "title": "Character-level second-stage networks stacked on out-of-fold transformer probabilities learned the label noise without any rule",
+      "category": "ensembling_stacking",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 mapped the token-level start and end probabilities of its transformers to characters, and trained character-level RNN, CNN and WaveNet models on the out-of-fold probabilities together with the raw text and a sentiment embedding. The second level sees the original whitespace that the first level does not, so it learns the shift itself; the team used no post-processing. Rank 3 also used no post-processing: it added a character-level model with a GRU head and let its models fit the noise.",
+      "field_did": "The lower-ranked write-ups read (ranks 15, 42, 48 and the team near rank 800) predicted spans at the token level only and, where they blended, averaged token logits. Rank 48 added a hand-written offset rule and concluded afterwards that modeling the offset directly was more effective. Among the gold teams, ranks 2, 4, 5 and 7 handled the same noise with rules instead, so this is one of two working routes and not a gap against them. A comment on rank 1's page by a participant who gives his rank as 82 reports nearly the same method without finding a good character-level network; that team's write-up was not read.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The noisy span boundaries fall inside tokens and depend on raw whitespace, so a token-level model on normalized text cannot express them. A character-level model over the raw text can, and it learns every regular pattern in the noise, including ones no rule was written for. Stacking on out-of-fold predictions keeps the second level from training on overconfident first-level outputs.",
+      "impact": "Rank 1: level-1 single models CV 0.705 to 0.715; the two selected stacked submissions CV 0.736+, public 0.734, private 0.735 and 0.736. No ablation against a rule-based version.",
+      "transfer": "When the target is defined at a finer unit than the model's tokens, or the labels have a regular distortion you cannot fully write down, stack a small model at the finer unit (characters) on out-of-fold probabilities from the large models, and give it the raw input. Check the alignment of probabilities to characters first; rank 1 says the approach does not work without it.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/dark-of-the-moon-quick-1st-place-solution-overview",
+          "quote": "No post-processing. Just modeling.",
+          "note": "Overview of the two levels; team comments on alignment and on level 2 using the original input; scores of the two selected submissions"
+        },
+        {
+          "url": "https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/159477",
+          "quote": "we feed character level probabilities from transformers into Char-NNs.",
+          "note": "Level-1 CV scores and the CV 0.7354 blend"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/muggles-united-quick-3rd-place-solution-no-pp-sour",
+          "quote": "the models did a decent job of overfitting the noise anyway, and focused on that direction",
+          "note": "Rank 3: no post-processing, character-level model with a GRU head"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/bluetrain-48th-place-what-worked-and-what-did-not-",
+          "note": "Contrast: rank 48 used a rule and judges direct modeling of the offset more effective"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["character-level model", "char-level stacking", "second-stage model", "oof stacking", "wavenet", "noise modeling", "no post-processing", "token to char alignment"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/i3",
+      "title": "Keeping the raw whitespace in the model input, underestimating the targets and splitting punctuation tokens helped a single RoBERTa-base reach gold",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 13 kept the extra whitespace in the input (MAX_LEN 128) and trained on targets that underestimate the span: a word that is only partly selected is left out ('t love' is trained as 'love'). It also split punctuation tokens such as '...' and '!!' into single characters, so that a span can end inside them. These were among ten changes to one RoBERTa-base model, with a small post-processing rule for the remaining cases. Rank 15 switched from normalized text to raw text on the last day and gained 0.007.",
+      "field_did": "The public kernels fed ' '.join(text.split()) to the model (abhishek's kernels, which ranks 2, 15 and 48 started from), which removes the repeated spaces, and rank 13 states that all public notebooks trained on overestimated targets ('Matt love' for 't love'). Rank 13's own public notebook is that baseline: CV 0.705, public 0.709, private 0.713.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The repeated spaces are the only input that predicts the label shift, so normalizing them away makes the noise unlearnable. A token such as '...' cannot represent a span that ends inside it unless it is split, and Jaccard punishes an overestimated span more than an underestimated one. Rank 13 reports that its models that broke up tokens rose on the private leaderboard and those that did not fell.",
+      "impact": "Rank 13: ten changes took one model from CV 0.705 / public 0.709 / private 0.713 to CV 0.718 / public 0.724 / private 0.726 (the share of whitespace and token splitting is not separated). Rank 15: raw text instead of normalized text, +0.007 CV and LB.",
+      "transfer": "Before adopting a public kernel's text cleaning, test the model on raw text against the cleaned text: when labels were produced from the raw string, whitespace, casing and punctuation can carry label signal. When label boundaries fall inside tokens, split those tokens where you can, and where you must round to whole tokens, round in the direction the metric punishes less.",
+      "ranks": [13, 15],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/tweet-team-13th-place-from-lb-710-to-lb-726-how-to",
+          "quote": "The extra white space contains signal.",
+          "note": "List of ten changes with the scores before and after; statement that all public notebooks overestimate targets"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/cpmp-no-magic-at-all-worst-place-writeup-15th-solu",
+          "quote": "it prevented models from using patterns of repeated spaces",
+          "note": "Raw data instead of join/split preprocessing: +0.007 CV and LB"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["raw text", "whitespace normalization", "preprocessing removed signal", "token splitting", "underestimate target", "single model", "roberta-base"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/i4",
+      "title": "Generating several candidate spans and scoring them with a second model instead of taking the argmax start and end",
+      "category": "retrieval_candidates",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 took the top-n start and end candidates, trained a RoBERTa-base model to predict each candidate's Jaccard score, and ranked by that prediction plus 0.5 times the span score. Rank 4 took the top 3 spans of each backbone and scored them with the span probability, two per-token head scores and an external ELECTRA classifier. Rank 3 used an XLNet-style decoder that conditions the end on each of the top 3 starts and ranks the 3 x 3 pairs by the product of probabilities.",
+      "field_did": "Rank 2 names reranking as the part of its solution most different from other teams. The lower-ranked write-ups read describe no second scoring step: rank 15 averages token logits over models and picks the best start and end pair with start before end, rank 48 averages logits over seeds and folds, and rank 42 describes no change to the public notebook's decoding.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Start and end are predicted independently, so the most probable pair need not be the best span under Jaccard. A scorer that sees the whole candidate next to the tweet can judge the span as a unit and can be trained on the metric itself.",
+      "impact": "Rank 2: public +0.002, private +0.003 to +0.005. Ranks 3 and 4 give no separate number; rank 4 found 3 candidates best and a Jaccard regression head worse than a classifier.",
+      "transfer": "When the output is a span or a structured choice and the metric is not the training loss, keep the top few candidates of the first model and train a second model on (input, candidate) pairs to predict the metric or the correct candidate. Rank 4 warns that the weights of the final score sum were too sensitive to tune on CV.",
+      "ranks": [2, 3, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/y-o-m-y-hiromu-2nd-place-solution-overview",
+          "quote": "Creating multi candidates and choose best one.",
+          "note": "Reranking section: public +0.002, private +0.003 to +0.005; described as the part most different from other teams"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/podpall-4th-place-solution-overview",
+          "quote": "The solution appeared to be quite sensitive to the weighting coefficients",
+          "note": "Top-3 candidates, four scores, external ELECTRA scorer"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/muggles-united-quick-3rd-place-solution-no-pp-sour",
+          "quote": "I ranked them by taking the product of the two probs.",
+          "note": "XLNet decoder head on RoBERTa, k = 3"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["reranking", "candidate generation", "rerank model", "jaccard regression", "beam search", "top-k spans", "external scorer", "two-stage"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/i5",
+      "title": "Judging each idea on repeated multi-seed CV because one 5-fold run was noisier than the gains, and trusting CV over the public leaderboard",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 13 ran every idea with 10 seeds of 5-fold CV (50 folds) and kept it only for a gain of at least 0.001 in the average. Rank 15 validated on 7 sets of 5 folds and tracked both the mean CV and the CV of the blended out-of-fold predictions. Rank 7 used 10 folds, reports that CV tracked the private score closely across its submissions, and closes with 'Trust your CV'. Rank 2 saw the validation score move by about 0.001 between iterations and stabilized training with SWA.",
+      "field_did": "Rank 42 ran the public notebook's single 5-fold split with its original seed 777, scored CV 0.709 and public 0.712, and moved up 880 places on private; the author's own title asks whether it was a lucky seed. The 'Hope no shake' team was in the public silver zone and finished near rank 800; its author attributes the fall to the unhandled label noise and does not describe the team's validation.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With about 27,500 rows, noisy labels and a metric counted on whole words, one run's score is unstable: rank 2 saw about 0.001 between neighboring iterations and rank 15 put leaderboard noise at up to 0.002. That is the size of most single improvements here, and the gold cutoff and rank 49 are 0.008 apart. Averaging many splits makes a gain of 0.001 visible. Rank 7's two ensembles are ordered one way by CV and private and the other way by public.",
+      "impact": "Rank 7: 4-model ensemble CV 0.7299 / public 0.723 / private 0.730, and an unselected ensemble CV 0.730669 / public 0.721 / private 0.731. Rank 13: +0.013 CV (0.705 to 0.718) collected from ten changes of at least 0.001 each. Rank 42: 880 places between public and private with one seed.",
+      "transfer": "When the gain you are chasing is about the size of the seed-to-seed spread of your CV, measure that spread first and then evaluate every idea on enough repeated splits to resolve it (here 7 to 10 seeds of 5 folds), keeping only changes that clear a fixed threshold. Select final submissions by that CV, not by the public score.",
+      "ranks": [2, 7, 13, 15],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/tweet-team-13th-place-from-lb-710-to-lb-726-how-to",
+          "quote": "Each change below increased CV average by at least 0.001",
+          "note": "10 seeds of 5-fold CV for every idea"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/cpmp-no-magic-at-all-worst-place-writeup-15th-solu",
+          "quote": "I therefore decided to settle on training models using 7 different sets of 5 folds.",
+          "note": "Validation section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/where-is-the-magic-7th-place-solution",
+          "quote": "Never forget the golden rule: Trust your CV",
+          "note": "CV, public and private scores of the two ensembles"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/y-o-m-y-hiromu-2nd-place-solution-overview",
+          "quote": "We found the instability of the validation score while training",
+          "note": "SWA section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/dave-lorenz-42nd-place-submission-jumped-880-place",
+          "quote": "Because my work relied heavily on @cdeotte's, I kept his original seed of 777.",
+          "note": "Contrast: one seed, CV 0.709, public 0.712, private 0.719, up 880 places"
+        },
+        {
+          "url": "https://www.tangliyan.com/blog/posts/kaggle_tweet_sent1/",
+          "note": "Contrast: fall from the public silver zone to almost rank 800"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["multi-seed cv", "repeated k-fold", "seed variance", "trust cv", "shake-up", "public leaderboard noise", "lucky seed", "swa"]
+    },
+    {
+      "id": "tweet-sentiment-extraction/i6",
+      "title": "Blending at the character level made backbones with different tokenizers usable in one ensemble",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 converted token probabilities to character probabilities and combined RoBERTa, BERT, DistilBERT, ALBERT and BERTweet in its second level, with different input combinations for different second-level models. Rank 5 ensembled RoBERTa and BERTweet at the character level, and rank 7 ensembled character-level probabilities across its RoBERTa models. Rank 4 combined BERT, RoBERTa and ELECTRA by intersecting their candidate spans, and used the union of the BERT and ELECTRA candidates when the intersection was empty.",
+      "field_did": "Rank 15 tried BERT, a Twitter BERT, ELECTRA and xlm-roberta, lists them as not working, notes that they need character-level logit blending because of their tokenizers, and submitted RoBERTa only with token logits averaged. Rank 48 averaged logits of seeds and folds of one RoBERTa-base architecture for +0.001. Rank 42 used BERTweet with a RoBERTa fallback and no blend. The public baseline was RoBERTa-base.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Token logits of models with different tokenizers cannot be averaged position by position, so teams that stayed at the token level were limited to seeds of one tokenizer family, which adds little diversity. Characters are a common unit for every tokenizer, and they are also the unit in which the label noise lives.",
+      "impact": "Rank 48: +0.001 LB from averaging seeds of one architecture. Rank 1 calls its BERT-family models a bet that paid off and reports its selected stacked submissions at CV 0.736+ against single models at 0.705 to 0.715; no number isolates the effect of backbone diversity.",
+      "transfer": "When a span or token task has weaker backbones with other tokenizers that look useless alone, map every model's output to a shared unit (characters or words) and blend or stack there before discarding them. Expect little from averaging seeds of a single architecture.",
+      "ranks": [1, 4, 5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/dark-of-the-moon-quick-1st-place-solution-overview",
+          "quote": "The idea is to use transformers to extract token level start and end probabilities.",
+          "note": "Token probabilities mapped to characters with the offsets; four character-level models per submission, with a big variety of transformers; selected submissions at CV 0.736+"
+        },
+        {
+          "url": "https://www.kaggle.com/c/tweet-sentiment-extraction/discussion/159477",
+          "note": "Level-1 model list with CV scores; BERTweet used for diversity, BERT-based models called a bet that paid off"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/to-be-twitter-masters-5th-place-solution-magic",
+          "note": "RoBERTa and BERTweet ensembled at the character level"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/where-is-the-magic-7th-place-solution",
+          "note": "Token probabilities converted to character level and ensembled"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/podpall-4th-place-solution-overview",
+          "note": "Candidate sets of BERT, RoBERTa and ELECTRA intersected; union of BERT and ELECTRA when the intersection is empty"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/cpmp-no-magic-at-all-worst-place-writeup-15th-solu",
+          "note": "Contrast: other backbones listed under what did not work; RoBERTa only in the final blend"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tweet-sentiment-extraction/writeups/bluetrain-48th-place-what-worked-and-what-did-not-",
+          "note": "Contrast: seed and fold averaging of one architecture, +0.001"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["character-level ensemble", "tokenizer mismatch", "model diversity", "bertweet", "electra", "bert", "char-level blending", "heterogeneous ensemble"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "Ranks 6 and 9 show no write-up. The write-ups of ranks 8, 10, 11, 12, 14, 18, 21, 22 and 44 exist and were not read. Rank 1's thread on the label noise (discussion 159254), its slides, the rank 5 blog and the rank 7 repository were seen only as search summaries. No bronze-zone write-up was found; the lowest contrast is a third-party blog by a team that gives its final position only as almost 800th, so it is recorded without a rank. Public ranks, the silver and bronze cutoffs and the size of the public test split were not read. Rank 5 does not say whether its 0.713, 0.721 and 0.731 are CV or leaderboard scores. Quotes came through a small extraction model and may differ in punctuation from the pages."
+  }
+}

@@ -1,0 +1,555 @@
+{
+  "schema_version": 1,
+  "slug": "nfl-big-data-bowl-2020",
+  "title": "NFL Big Data Bowl",
+  "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020",
+  "year": 2020,
+  "kind": "featured",
+  "domains": ["sports", "tabular"],
+  "task_types": ["regression", "multiclass_classification"],
+  "traits": [
+    "code_competition",
+    "two_stage",
+    "live_forecasting",
+    "temporal_split",
+    "train_test_shift",
+    "inference_time_limit",
+    "custom_metric",
+    "group_structure",
+    "leak_present"
+  ],
+  "metric": "Continuous Ranked Probability Score (CRPS)",
+  "n_teams": 2038,
+  "summary": "Predict the distribution of yards gained on an NFL rushing play (a cumulative probability for each of 199 yard values) from one snapshot of the 22 players' tracking data at the handoff. Training covered the 2017 and 2018 seasons, the public leaderboard used games from the start of the 2019 season, and the final ranking came from kernels that were rerun, and for many teams retrained, on games played after the deadline. The kernel had to train and predict within about four CPU hours, and the 2017 tracking data measured speed and acceleration differently from the later seasons.",
+  "baseline": "The common approach was a small MLP with a 199-bin softmax or cumulative output on hand-built per-play features: distances and counts of defenders around the rusher, positions projected 0.5 to 1 second ahead, and aggregates over offense and defense. The rank 34 team says its model is mostly based on the public kernel by mrkmakr, and the rank 4 team took two of its loss terms from the same kernel. A bronze finisher (top 9%) with 31 hand-built physics features in a 4-layer feed-forward net reports CV 0.0127 and LB 0.0132. Flipping plays to run left to right was common, as rank 5 notes.",
+  "what_separated_top": "Ranks 1, 2, 3 and 6 fed the players to the network as an unordered set and let it learn pairwise interactions from relative position and velocity (a CNN over the defender-by-offense grid, transformers, a one-step graph network), while the silver and bronze teams read mostly aggregated the same geometry by hand into a flat feature vector for an MLP. Ranks 1 and 2 also repaired the speed and acceleration columns that were measured differently in 2017 and validated only on 2018 plays; the rank 5 and rank 6 teams both name the unrepaired columns as their own miss, and rank 6 also writes that other teams had better validation schemes.",
+  "leaderboard_note": "Final scores from the leaderboard extract: rank 6 0.012297, first silver (rank 15) 0.012443, rank 34 0.012704, rank 49 0.012860. Rows 1 to 5, the bronze cutoff and the team total were not in the extract. Public scores in the write-ups: rank 1 0.01201, rank 2 0.01253. Movement between the public and the final leaderboard was modest among the teams read: rank 2 was public 3rd, rank 3 public 5th, rank 5 public 9th, rank 6 public 7th, rank 22 public 14th, rank 34 public 34th, rank 37 public 52nd. Rank 1 thanks the other teams for not exploiting a possible public LB leak, and rank 3 states that it did not scrape test data.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Rows 6 to 49 with gaps. Rows 1 to 5, 7 to 14, 17, 18, 21 to 23, 30, 33, 37 and 42 were missing. Pagination text reads '50 - 1817' without a label."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Only the task description came through. Metric and team count are from the index."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Read at offset 570000: 2,038 teams, the metric, and write-up links for ranks 1, 2, 3, 4, 4, 5, 6, 7, 8, 10, 11, 13, 16, 21, 22, 23, 26, 30, 34, 37, 42."
+    },
+    {
+      "url": "https://encodebox.medium.com/a-silver-medal-solution-to-the-nfl-big-data-bowl-kaggle-competition-d808a92cbcc9",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Silver-medal recap. The page returned HTTP 403 directly and through the proxy. The search summary says the author rasterised players into a 40x40 grid for a CNN, that validating on 2018 plays alone was common among leading teams, and that the author names the winner's 1x1 convolutions over pairwise interactions as the idea to borrow."
+    },
+    {
+      "url": "https://medium.com/kaggle-blog/from-football-newbies-to-nfl-data-champions-a-winners-interview-with-the-zoo-391793168714",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Kaggle's interview with the rank 1 team, not fetched. The search summary gives the two-stage scoring: September 2019 games for the public standings, December 2019 games for the final ones, with submissions closing at the end of November."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "nfl-big-data-bowl-2020/r1",
+      "rank": 1,
+      "team": "The Zoo",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/the-zoo-1st-place-solution-the-zoo",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119400"
+        }
+      ],
+      "summary": "A small 2D CNN over a defender-by-offensive-player tensor whose channels are relative positions and relative speeds between each defender, each offensive player and the rusher. The vectors were derived only from X, Y, S and Dir, with S rebuilt from Dis; the team says that A has only a tiny signal once adjusted and can be dropped. CRPS was optimized directly through softmax and cumsum, with Y-flip augmentation and TTA, and seed-bagged models were trained inside the kernel.",
+      "key_points": [
+        "Input is a defense-versus-offense 2D tensor with 10 numeric features from 5 relative vectors as channels; convolutions over the pairs, then per defender, then dense layers, pooled with a weighted sum of average and max pooling (about 0.7 average)",
+        "Players are deliberately not ordered, because any ordering would be an arbitrary criterion",
+        "Speed column repaired: S replaced with Dis x 10, and A rescaled by (Dis / S) / 0.1",
+        "5-fold GroupKFold on GameId with only 2018 plays in the validation folds; final 2018 CV about 0.012150, public 0.01205 and 0.01201; the team trusted CV and went long periods without submitting",
+        "CRPS optimized directly with softmax and cumsum, target clipped to -30 and 50",
+        "50% Y-flip augmentation in training and a 50-50 flipped and unflipped blend at inference",
+        "Each final kernel fit 8 models in under 8500 seconds by disabling multithreading and fitting 4 models in parallel; reruns for the final ranking included 2019 data in training"
+      ],
+      "what_didnt_work": [
+        "Transformers and multihead attention",
+        "LSTM instead of CNN",
+        "Explicit offense-offense and defense-defense dependencies",
+        "Going deeper and wider, Squeeze-and-Excitation, residual connections",
+        "Voronoi features",
+        "Weighting 2018 data higher than 2017 data",
+        "Multi-task learning and label smoothing",
+        "Complex-valued neural networks",
+        "Other optimizers, schedulers, and Lookahead"
+      ],
+      "stack": ["pytorch", "2d-cnn", "pairwise-interaction-tensor", "crps-loss", "adam", "one-cycle", "groupkfold", "y-flip-augmentation", "tta", "seed-bagging"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/r2",
+      "rank": 2,
+      "team": "deadline fighter (Patrick Yam)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deadline-fighter-2nd-private-lb-3rd-public-lb-solu",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119314. Public 3rd. Some numbers are in the author's comments under the post."
+        }
+      ],
+      "summary": "A solo transformer that treats the 22 players as a set: a shared linear layer embeds 36 features per player, two encoder layers mix them, and a decoder queries with the rusher. The author cleaned the 2017 speed and acceleration columns, validated only on 2018 plays, and used a snapshot ensemble to stay inside the CPU limit.",
+      "key_points": [
+        "Data cleaning of S and A: S replaced with 10 x Dis for both years (a linear fit on 2018 gave 9.92) and A in 2017 replaced by its mean; public LB 0.01294 to 0.01271 with the S fix and to 0.01253 with the A fix",
+        "Validation: all 2017 data always in training, 2018 split into 3 group folds by week and used alone for evaluation; CV 0.012697, close to the public LB",
+        "Transformer with 2 encoder and 2 decoder layers, no positional encoding because the input is a set; decoder query from the rusher, keys and values from all 22 players",
+        "Loss is 0.5 x cross-entropy + 0.5 x CRPS",
+        "Snapshot ensemble of checkpoints from one run (epochs 11 to 17 and 29), chosen because it adds no training time under the 4-hour CPU limit",
+        "36 features per player, including positions projected 1 second ahead and distance and angle to the rusher"
+      ],
+      "what_didnt_work": [
+        "Projection horizons of 0.5 and 2 seconds instead of 1 second gave no improvement"
+      ],
+      "stack": ["transformer", "set-input", "crps-loss", "cross-entropy", "radam", "lookahead", "snapshot-ensemble", "group-kfold-by-week"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/r3",
+      "rank": 3,
+      "team": "Deep Snappers",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deep-snappers-public-5th-place-solution-overview",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119357. The title gives the public rank (5th); the final rank 3 is from the index."
+        }
+      ],
+      "summary": "A stack of small BERT-style transformers: a player-player interaction block on pairwise relative distance, velocity and acceleration, split into offense, defense and rusher parts, then a per-player transformer whose rusher output feeds a head that predicts the cumulative distribution. A mask fixes yard values that the field position makes impossible. The design follows the 2nd place solution of the molecular properties competition.",
+      "key_points": [
+        "Player-player interaction block with input of shape (batch, players, players, features); splitting it into offense, defense and rusher parts improved the score",
+        "A mask of -100, 0 or 100 added before the sigmoid fixes unreachable yard values at 0 or 1: about +0.0003 and more stable training",
+        "Distance features in the interaction block had to stay unscaled",
+        "Time-based 5-fold splits; fold loss ranged from about 0.010 to 0.013, which the team attributes to the share of long runs in each fold",
+        "Final submission used 3 and 4 architectures, each trained up to 12 epochs with the two best epochs kept",
+        "Tiny transformers: hidden size 32 to 48 with 1 or 2 attention heads"
+      ],
+      "what_didnt_work": [
+        "Features of the previous play",
+        "Aggregated information about the rusher",
+        "Several other non-geometric features; the team suspects that geometric information dominates",
+        "Loss functions that weight long or short runs more heavily"
+      ],
+      "stack": ["transformer", "bert-style-encoder", "pairwise-interaction", "mse-on-cdf", "output-masking", "time-split-cv"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/r4",
+      "rank": 4,
+      "team": "deimon devil bats",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deimon-devil-bats-4th-place-public-lb-efforts",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119885. Feature engineering and ensemble part."
+        },
+        {
+          "url": "https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/121397",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Neural network part by the team member owruby. The page reported no redirect."
+        }
+      ],
+      "summary": "An MLP with attention over hand-built play-level and player-level features, blended with a logistic regression on play-level features. Rusher attention replaces sum or average pooling of the player features, and Voronoi-region features describe the space each player controls.",
+      "key_points": [
+        "Rusher attention (weights computed from rusher and player features, then a weighted sum of player features, after Deep Interest Network): public LB +0.00020 to 0.00030",
+        "Voronoi-region features for the ball carrier and others at the handoff and after 0.5 s and 1.0 s: about 0.00010 CRPS",
+        "Two validation schemes, GroupKFold by GameId and a time split on December 2018; neither tracked the LB alone, but when both improved the LB almost always did",
+        "'Polish learning': the last few epochs train only on 2018 and 2019 data, because 2017 differs",
+        "Blend of a 4-seed MLP and a 5-fold logistic regression at 1.0 : 0.3: about +0.00005 on the LB",
+        "Flip TTA only, because training augmentation did not fit the execution time; a try/except wrapper falls back to naive averages if the kernel fails"
+      ],
+      "what_didnt_work": [
+        "Transformer",
+        "Graph Convolutional Networks",
+        "Weighted year loss or weighted year sampler in the neural network",
+        "WiG activation and Shake-Shake regularization",
+        "The Gaussian-layer loss did not noticeably improve the LB"
+      ],
+      "stack": ["mlp", "attention-pooling", "voronoi-features", "logistic-regression", "radam", "ema", "crps-loss", "tta"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/r5",
+      "rank": 5,
+      "team": "Ppo",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/ppo-public-lb-9th-place-solution-highlights",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119383. Public 9th, final 5th."
+        }
+      ],
+      "summary": "A solo tabular neural network derived from fastai's TabularModel, with a submodule that reads a pitch-control map: the control value at 224 points in front of the rusher, computed with the method the host hinted at. The author names not cleaning S and A as his biggest regret.",
+      "key_points": [
+        "Pitch control at 224 points (16 points along each of 14 directions, 2 yards apart), from a public kernel and sped up with numba to under 10 ms per play: 0.00010 to 0.00030 on the LB",
+        "Orienting every rusher toward increasing Y: 0.00010 on the LB",
+        "Softplus output normalized to sum to 1, then cumsum, trained on CRPS",
+        "6-fold CV stratified on Yards; RAdam, fit_one_cycle for 20 epochs"
+      ],
+      "what_didnt_work": [
+        "The author did not clean S or A and calls this his biggest regret",
+        "Blocking was not modeled"
+      ],
+      "stack": ["fastai", "tabular-nn", "pitch-control", "numba", "radam", "crps-loss", "stratified-kfold"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/r6",
+      "rank": 6,
+      "team": "we don't know the rules",
+      "medal": "gold",
+      "score": "0.012297",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/we-don-t-know-the-rules-7th-place-public-lb-soluti",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119433. Public 7th."
+        }
+      ],
+      "summary": "A blend of one neural network and one LightGBM. The network builds an embedding for every pair of players with an MLP, sums the pair embeddings per player, and classifies from the summed player embeddings, which the team describes as a graph network with one round of message passing. The LightGBM is a survival model fit as a Poisson regression on the network's embeddings plus other variables.",
+      "key_points": [
+        "Pairwise interaction MLP whose features include the position of player j projected onto the direction from player i to the rusher, which gave a big gain",
+        "LightGBM survival model (piecewise exponential with 1-yard steps, fit as Poisson regression, CDF = 1 - exp(-cumsum(hazard))); alone and without the embeddings it reached public 0.0131",
+        "A blend of the 10 best hyperparameter sets was distilled into one network whose weights are pasted into the kernel and fine-tuned at deployment",
+        "Validation was the last 2000 plays; the gap to the public LB was stable at about 0.0001 early, and later the team overfit it",
+        "Replacing batchnorm on the inputs with manual scaling stabilized learning; Y flip, target noise and a fused-lasso penalty on neighbouring softmax bins each helped a little"
+      ],
+      "what_didnt_work": [
+        "Transformers did not beat the pairwise architecture",
+        "More interaction layers between players",
+        "Normalizing S and A in 2017; the team regrets not treating them as missing values as rank 2 did",
+        "Voronoi features",
+        "Predicting the rusher's real distance travelled instead of yards",
+        "ELU and SELU activations"
+      ],
+      "stack": ["graph-nn", "pairwise-interaction-mlp", "lightgbm", "survival-model", "poisson-regression", "knowledge-distillation", "y-flip-augmentation"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/r22",
+      "rank": 22,
+      "team": "nyanpn",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119381",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page reported no redirect. Public 14th, final 22nd according to the title of the linked notebook."
+        }
+      ],
+      "summary": "A solo PointNet-style model: three pointwise convolution layers over 15 features for each of the 22 players, four pre-LN transformer encoders, and dense layers. The author lists S and A among the features without mentioning a repair, downsampled 2017 plays, and chose one model from each of two validation schemes.",
+      "key_points": [
+        "The angle of each player in polar coordinates based on the rusher's moving direction: about 0.0003",
+        "2017 data handled by randomly dropping 40% of it in each epoch; no repair of S and A is mentioned",
+        "GroupKFold and a time-split validation both worked, but their scores differed a lot, so the final submission took one model from each",
+        "Gaussian noise and Y-shift augmentation, 20x TTA with Gaussian noise on Y and Dir, snapshot ensemble",
+        "Each epoch fixed at 12,000 samples whatever the size of the training set, to predict the run time of the stage 2 retraining"
+      ],
+      "what_didnt_work": ["Multi-head attention did not work for the author"],
+      "stack": ["pytorch", "pointnet", "transformer-encoder", "pre-ln", "adamw", "adversarial-validation", "tta", "snapshot-ensemble"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/r34",
+      "rank": 34,
+      "team": "Fundamental Geometricalism",
+      "medal": "silver",
+      "score": "0.012704",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/fundamental-geometricalism-public-lb-34th-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119475. Public 34th and final 34th."
+        }
+      ],
+      "summary": "A model whose structure is mostly based on the public kernel by mrkmakr, with added hand-built features (cosine and sine of speed, distances, a sum of exp(-distance) over defenders, positions simulated 1 second ahead) and augmentation by flipping and by random noise on X and Y.",
+      "key_points": [
+        "Model structure mostly from the public mrkmakr kernel",
+        "Uniform random noise of 1 yard on X and Y helped most",
+        "Player positions simulated 1 second ahead, with derived features",
+        "GroupKFold by week"
+      ],
+      "what_didnt_work": [],
+      "stack": ["mlp", "public-kernel-base", "noise-augmentation", "flip-augmentation", "groupkfold-by-week"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/r37",
+      "rank": 37,
+      "team": "Stefan C",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/stefan-c-private-lb-37th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/125162. Public 52nd, final 37th."
+        }
+      ],
+      "summary": "A fully connected network (128 and 64 units, 199-way softmax) on about 80 hand-built features: boxed and radial counts of defenders around the rusher at 0, 0.5 and 1.0 seconds after the handoff, plus the minimum and mean defender distances. No augmentation or post-processing.",
+      "key_points": [
+        "About 80 features, mostly spatial counts of defenders relative to the rusher at T = 0, 0.5 and 1.0",
+        "The breakthrough came from rethinking the feature engineering, after small tweaks to a first model had failed",
+        "Offensive players entered only as simple counts, which gave no significant gain; the author notes that blockers need a more nuanced treatment",
+        "Most of the remaining time went into making the kernel robust for the rerun"
+      ],
+      "what_didnt_work": [
+        "Simple counts of offensive players",
+        "Small tweaks to an initial model with fundamental feature problems, which the author regrets spending time on",
+        "Data augmentation and post-processing were not pursued"
+      ],
+      "stack": ["mlp", "spatial-count-features", "softmax-199"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/u1",
+      "rank": null,
+      "team": "edward-sims",
+      "medal": "bronze",
+      "score": "LB 0.0132",
+      "sources": [
+        {
+          "url": "https://github.com/TheNerdyCat/nfl-big-data-bowl",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README. The author states a top 9% finish with a bronze medal and no exact rank."
+        }
+      ],
+      "summary": "A first-time competitor's 4-layer feed-forward network on 31 hand-built features: force, momentum, kinetic energy and work along X and Y aggregated over offense and defense with mean, max and standard deviation, and the largest gap in the line. CV 0.0127, LB 0.0132.",
+      "key_points": [
+        "31 hand-built features from trigonometry and mechanics, aggregated per side",
+        "Standard deviation of location features (for example the spread of the defenders' X) worked best",
+        "5-fold CV grouped by game, with the five fold models averaged",
+        "In hindsight the author calls the model a descriptive CNN and wishes he had let a network learn the features from the play layout, as the top solutions did"
+      ],
+      "what_didnt_work": [
+        "More layers, batch normalisation and Gaussian noise never beat the simple first model"
+      ],
+      "stack": ["feed-forward-nn", "hand-built-features", "adam", "groupkfold"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "nfl-big-data-bowl-2020/i1",
+      "title": "Feeding the 22 players as an unordered set of pairwise relative position and velocity vectors, instead of hand-aggregated features",
+      "category": "input_representation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 built a defender-by-offensive-player tensor with 10 relative position and speed features as channels and ran convolutions over the pairs, refusing to order the players and deriving the features only from X, Y, S and Dir (with S rebuilt from Dis; it says that A has only a tiny signal once adjusted and can be dropped). Rank 2 embedded each player with a shared linear layer and used a transformer without positional encoding, queried by the rusher. Rank 3 ran small transformers over a players-by-players block of relative distance, velocity and acceleration. Rank 6 computed an MLP embedding for every pair of players and summed it per player.",
+      "field_did": "The silver and bronze teams read collapsed the geometry by hand before the model saw it. Rank 37 fed about 80 boxed and radial counts of defenders into a dense net and could use the offensive players only as counts, which did not help. Rank 34 kept the MLP of the public mrkmakr kernel and added distance aggregates. The bronze author fed 31 aggregated physics features to a feed-forward net and writes that learning the features from the play layout is what the top solutions did and what he wishes he had done. A set model alone was not enough: rank 22 also used pointwise convolutions and a transformer over the players and finished in silver.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The yards gained depend on which defender can reach the rusher and which blocker is in the way, which is a relation between specific pairs of players. Counts and aggregates around the rusher lose that pairing, and any fixed ordering of players is arbitrary. A permutation-invariant model over pairwise relative vectors can learn the blocker-defender matchups from few plays, and rank 3 found that non-geometric features then add nothing.",
+      "impact": "Rank 1: a model with only the rusher and the defenders reached close to 0.013 on the public LB, and the full model with offense-defense pairs 0.01201. The bronze author's hand-built features scored LB 0.0132. No source gives a like-for-like ablation.",
+      "transfer": "When each sample is a small set of interacting entities with coordinates and velocities (players, atoms, agents), build a permutation-invariant model over pairwise relative features before investing in hand-built aggregates, and check whether the non-geometric columns add anything at all.",
+      "ranks": [1, 2, 3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/the-zoo-1st-place-solution-the-zoo",
+          "quote": "not to order the players, because that would force an arbitrary criteria into the model",
+          "note": "Description of the input tensor and the model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deadline-fighter-2nd-private-lb-3rd-public-lb-solu",
+          "quote": "Sorting is not needed because transformer takes set as input",
+          "note": "Author's comment under the post"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deep-snappers-public-5th-place-solution-overview",
+          "quote": "their relative distance, velocity and acceleration",
+          "note": "Rank 3's player-player interaction block"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/we-don-t-know-the-rules-7th-place-public-lb-soluti",
+          "quote": "An MLP that generate an interaction embedding for each couple (player_i, player_j).",
+          "note": "Rank 6's pairwise embedding, summed per player"
+        },
+        {
+          "url": "https://github.com/TheNerdyCat/nfl-big-data-bowl",
+          "quote": "Incidentally, this is what the top solutions did.",
+          "note": "README, the author's reflection on feeding the play layout to a CNN"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/stefan-c-private-lb-37th-place-solution",
+          "quote": "simple counts didn't yield me any significant improvement",
+          "note": "On the offensive players"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["set input", "permutation invariance", "pairwise interaction", "relative features", "transformer", "cnn on interaction tensor", "tracking data", "graph neural network"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/i2",
+      "title": "Repairing the speed and acceleration columns that the 2017 season measured differently, instead of down-weighting 2017",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 2 replaced S with 10 x Dis for both years (a linear fit on 2018 gave a coefficient of 9.92) and replaced A in 2017 by its mean. Rank 1 made the same S replacement and rescaled A by (Dis / S) / 0.1.",
+      "field_did": "Rank 5 used S and A as given and calls that his biggest regret and a beginner mistake. Rank 6 tried to normalize S and A in 2017, found no gain, and regrets not treating them as missing values as rank 2 did. Rank 22 (silver) lists S and A among its features without mentioning a repair, and dropped 40% of the 2017 plays in each epoch. Rank 4 handled the season gap by training the last epochs on 2018 and 2019 data only, and rank 1 reports that weighting 2018 above 2017 did not help.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Speed and acceleration of the rusher and the nearest defenders are among the strongest inputs, and the test season is measured like 2018, not like 2017. Leaving the columns as they were makes half of the training data teach a different relation between speed and yards. Dis is measured consistently across seasons, so deriving speed from it puts all seasons on one scale without discarding plays.",
+      "impact": "Rank 2: public LB 0.01294 to 0.01271 with the S fix and to 0.01253 with the A fix.",
+      "transfer": "When the host says that a sensor or a season was measured differently, compare each raw column across the periods and look for a consistently measured column from which the broken one can be rebuilt, before reaching for sample weights or dropping the old period.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deadline-fighter-2nd-private-lb-3rd-public-lb-solu",
+          "quote": "I replace A in 2017 by the mean",
+          "note": "Data cleaning section; the LB numbers are in the author's comments"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/ppo-public-lb-9th-place-solution-highlights",
+          "quote": "Not cleaning S nor A",
+          "note": "Listed as the author's biggest regret"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/we-don-t-know-the-rules-7th-place-public-lb-soluti",
+          "quote": "Huge regret and big kudos for him with this nice data prep work.",
+          "note": "Section on what did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119381",
+          "note": "Rank 22 drops 40% of the 2017 data per epoch and lists S and A among the player features"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/the-zoo-1st-place-solution-the-zoo",
+          "quote": "the best adjustment we found is to simply replace it with Dis * 10",
+          "note": "Rank 1 on S; A is multiplied by (Dis / S) / 0.1"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["sensor drift", "season shift", "2017 data", "speed", "acceleration", "feature repair", "covariate shift", "data cleaning"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/i3",
+      "title": "Validating only on the most recent season while training on all seasons, and trusting that CV over the leaderboard",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 ran 5-fold GroupKFold on GameId but scored only the 2018 plays of each validation fold, bagged each fold 4 times, and went long periods without submitting because CV and the public LB agreed. Rank 2 kept all 2017 data in training, split 2018 into 3 group folds by week, and evaluated on 2018 only, which brought CV close to the public LB.",
+      "field_did": "Rank 6 validated on the last 2000 plays, overfit that holdout late in the competition, and writes that other teams had better validation schemes and that the team may have treated this too lightly. Rank 5 used 6 folds stratified on Yards. Rank 4 ran a GroupKFold and a time split, neither of which tracked the LB alone, and relied on changes that improved both. Rank 22 ran the same two schemes, saw their scores differ a lot, and submitted one model from each. The bronze author used 5 folds grouped by game.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test plays come from a later season that is measured like 2018, so a validation score that mixes in 2017 plays rewards fitting a distribution that will not be scored. Scoring only recent plays, while still training on everything, gives a CV that tracks the leaderboard, and with a noisy target such as rushing yards a single small holdout is easy to overfit.",
+      "impact": "Rank 1: 2018-only CV about 0.01215 against public 0.01201 to 0.01205. Rank 2: CV 0.012697 against public 0.01253. No source gives the score difference between validation schemes.",
+      "transfer": "When older training data comes from a shifted distribution and the test set is in the future, keep the old data in every training fold but compute the validation score only on the most recent period, grouped by game or week, and average several seeds before believing a small gain.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/the-zoo-1st-place-solution-the-zoo",
+          "quote": "we do 5-fold GroupKFold on GameId, but in validation folds we only consider data from 2018",
+          "note": "Validation section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deadline-fighter-2nd-private-lb-3rd-public-lb-solu",
+          "quote": "In this way the CV score is close to public LB.",
+          "note": "Validation section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/we-don-t-know-the-rules-7th-place-public-lb-soluti",
+          "note": "The team validated on the last 2000 plays, overfit it later, and says that some teams had better validation schemes"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["validation on recent data", "groupkfold", "time split", "cv lb correlation", "trust cv", "season shift", "holdout overfitting"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/i4",
+      "title": "Masking the yard values that the field position makes impossible inside the output layer",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 3 added a mask of -100, 0 or 100 to the logits before the sigmoid, so that the cumulative probability is fixed at 0 or 1 for every yard value that cannot occur given the distance to the end zones.",
+      "field_did": "Without the mask the network has to learn from the yard line that a run cannot gain more than the distance to the goal line, and spends probability mass on outcomes that cannot happen. No other write-up read describes such a mask, so no source shows whether the field used it. Rank 1 limited the output range differently, by clipping the target to -30 and 50.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "CRPS sums the squared error of the cumulative distribution over all 199 yard values, so any probability left on impossible values is pure loss, and the constraint differs from play to play with the yard line. Building it into the output also removed a source of instability during training.",
+      "impact": "About +0.0003 according to rank 3, with more stable training.",
+      "transfer": "When the rules of the domain bound the target differently for each sample (field position, remaining time, capacity), fix the cumulative distribution outside the feasible range in the output layer during training rather than hoping the model learns the bound.",
+      "ranks": [3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deep-snappers-public-5th-place-solution-overview",
+          "quote": "This gave us a boost of about ~ 0.0003 and stabilized the training of the model.",
+          "note": "Description of the prediction head and its mask"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["output masking", "feasible range", "cdf", "crps", "yard line", "hard constraint", "distribution prediction"]
+    },
+    {
+      "id": "nfl-big-data-bowl-2020/i5",
+      "title": "Designing the kernel to retrain on the newest season inside the CPU limit, with ensembles that cost no extra training time",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 retrained on data that included 2019 in the final reruns and fit 8 models per kernel in under 8500 seconds by disabling multithreading and running 4 fits in parallel. Rank 2 chose a snapshot ensemble because it adds no training time under the 4-hour CPU limit. Rank 4 trained the last epochs on 2018 and 2019 data only and wrapped inference in a fallback. Rank 6 pasted distilled weights into the kernel and fine-tuned them at deployment. Rank 22 fixed the epoch at 12,000 samples whatever the size of the training set, which helped the author estimate the stage 2 run time.",
+      "field_did": "The surveyor's judgment, not a sourced fact: the lower-ranked accounts read do not describe retraining on the new season or fitting several models inside the limit. Rank 37 trained one small dense net and says only that most of his time went into making the code robust. The bronze author averaged five fold models. Rank 34 does not describe its kernel.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The final ranking used games played after the deadline, and the kernel was rerun with the 2019 games played so far available for training. Those are the plays closest in distribution to the scored ones, so a kernel that retrains on them gains, but only if its run time is predictable when the data grows and a failure does not zero the submission.",
+      "impact": null,
+      "transfer": "When a code competition reruns notebooks with newer training data, make the training loop's run time independent of the data size, prefer seed bagging in parallel processes or snapshot ensembles over larger models, and add a fallback prediction so that a failure in the rerun cannot void the entry.",
+      "ranks": [1, 2, 4, 6, 22],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/the-zoo-1st-place-solution-the-zoo",
+          "note": "Final submissions fit 8 models each in under 8500 seconds, and the reruns include 2019 data in training"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deadline-fighter-2nd-private-lb-3rd-public-lb-solu",
+          "quote": "snapshot ensemble seems to be a perfect choice as it won't increase our training time",
+          "note": "Training section"
+        },
+        {
+          "url": "https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/119381",
+          "quote": "Keep the length of epoch constant (12,000 samples = 1 epoch), regardless of the total number of training samples",
+          "note": "Training recipe of rank 22"
+        },
+        {
+          "url": "https://www.kaggle.com/c/nfl-big-data-bowl-2020/discussion/121397",
+          "quote": "which learn only 2018~2019 data in the last few epochs",
+          "note": "Rank 4's polish learning"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/deimon-devil-bats-4th-place-public-lb-efforts",
+          "quote": "our kernel submit naive average values in case of error at model prediction or time over",
+          "note": "Rank 4's fallback"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/we-don-t-know-the-rules-7th-place-public-lb-soluti",
+          "quote": "paste the weights in the kernels and refinetune the model from that weight",
+          "note": "Rank 6's fine-tuning at deployment"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-big-data-bowl-2020/writeups/stefan-c-private-lb-37th-place-solution",
+          "quote": "I spent most of the time making my code as robust as possible",
+          "note": "Rank 37 on the end of the competition"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["kernel rerun", "retraining", "stage 2", "cpu time limit", "snapshot ensemble", "seed bagging", "fallback", "live data"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 14,
+    "limitations": "The leaderboard extract lacked rows 1 to 5, 22 and 37, so the team names and ranks of those solutions come from the write-up addresses, the write-up titles and the index, and their final scores are not recorded. The team total (2,038) is from the index; the leaderboard page showed only the unlabeled text '50 - 1817'. The overview page returned no metric, timeline or rules, so the CPU limit and the two-stage scoring are described from the write-ups. Write-ups for ranks 7, 8, 10, 11, 13, 21, 23, 26, 30 and 42 were not read, and the rank 16 thread has been deleted. The Medium recap of a silver solution returned HTTP 403 and is known only from a search summary. No public notebook was opened; the baseline rests on what the rank 4, rank 34 and bronze accounts say. The bronze author's exact rank is unknown. The quotes come from a small extraction model and may differ from the pages in punctuation."
+  }
+}

@@ -1,0 +1,731 @@
+{
+  "schema_version": 1,
+  "slug": "rsna-2023-abdominal-trauma-detection",
+  "title": "RSNA 2023 Abdominal Trauma Detection",
+  "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection",
+  "year": 2023,
+  "kind": "featured",
+  "domains": ["medical_imaging"],
+  "task_types": ["multilabel_classification", "multiclass_classification"],
+  "traits": [
+    "weak_labels",
+    "class_imbalance",
+    "group_structure",
+    "custom_metric",
+    "code_competition",
+    "no_internet",
+    "external_data_allowed",
+    "multi_stage_pipeline",
+    "high_resolution"
+  ],
+  "metric": "RSNA Trauma Metric (mean of sample-weighted log losses over bowel, extravasation, kidney, liver, spleen and an auto-generated any_injury label)",
+  "n_teams": 1125,
+  "summary": "From abdominal CT studies of 3147 trauma patients, predict per patient whether the bowel is injured, whether there is active extravasation, and a healthy / low-grade / high-grade status for kidney, liver and spleen. Labels are per patient, with image-level labels for bowel and extravasation and organ segmentation masks for only a part of the data, and injuries are rare. The metric weights injured cases up to 6 times and adds an any_injury label that it derives from the submitted probabilities.",
+  "baseline": "According to the recap deck of a rank 10 team member, no public notebook went beyond predicting the label means. Rank 97 cites a public notebook that trains an EfficientNet on TPU, and rank 3 took its per-target rescaling of the probabilities from a public notebook. Teams that fed whole slices or whole downsized volumes to one EfficientNet or ResNet are found from the bronze zone (rank 97) down to rank 548. The score of the public baseline was not established.",
+  "what_separated_top": "Most of the medal teams read (ranks 1, 2, 3, 6, 10 and 32) followed one pipeline, for which ranks 2, 3 and 6 say they reuse ideas or segmentation code from RSNA 2022: segment the organs, crop to them (per organ, at rank 2 only kidney, liver and spleen, or one study-level crop at rank 1), classify the slice sequence with a 2.5D CNN plus RNN (pooling in some models of rank 3). The gold teams differed in how much supervision they put into each model: ranks 1, 4, 6 and 7 trained the classifier with an auxiliary segmentation loss or mask-guided heads, ranks 3, 6, 7 and 10 trained on the image-level bowel or extravasation labels and rank 1 on slice-level targets from organ visibility, and ranks 1, 2, 3, 4 and 7 used transformer or hybrid backbones. Of the silver and bronze teams read, rank 32 used the masks for cropping and as an input channel, rank 59 only to choose slices, and ranks 14 and 97 not at all. Ranks 14 and 59 trained on patient-level labels, and the silver teams (ranks 14 and 32) relied on ensembles or stacking of weaker models.",
+  "leaderboard_note": "Lower is better. Private scores from a web search summary of the leaderboard: rank 1 0.35301, rank 2 0.35667, rank 15 0.43848. The private leaderboard uses about 64% of the test data. By Kaggle's medal rule for 1125 teams, gold ends at rank 12, silver at rank 56 and bronze at rank 112. The cutoff scores were not established. Rank 2 reports that the final deadline was extended by two days.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/leaderboard",
+      "kind": "leaderboard",
+      "access": "search_summary",
+      "note": "The proxy returned the page without any rows. The scores for ranks 1, 2 and 15 come from a web search summary of this page."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric weights, team count, dates, 9 hour notebook limit, no internet, external data allowed."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/discussion?sort=published",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Thread list. It names write-ups at ranks 51, 59, 63, 64, 73, 97, 439, 514 and 548."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 575, read at offset 190000. Lists write-ups at ranks 1, 2, 3, 4, 6, 7, 8, 9, 10, 12, 14, 16, 17 and 32."
+    },
+    {
+      "url": "https://pubs.rsna.org/doi/10.1148/ryai.240334",
+      "kind": "paper",
+      "access": "search_summary",
+      "note": "Hermans et al., RSNA 2023 Abdominal Trauma AI Challenge: Review and Outcomes, Radiology: Artificial Intelligence 7(1), 2025. Only a search summary was read."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r1",
+      "rank": 1,
+      "team": "Team Oxygen",
+      "medal": "gold",
+      "score": "0.35301 private (from a search summary of the leaderboard)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/team-oxygen-1st-place-solution-team-oxygen",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/rsna-2023-abdominal-trauma-detection/discussion/447449"
+        }
+      ],
+      "summary": "A 3D segmentation model produces organ masks and study-level organ crops. 2.5D models (2D CNN plus GRU) then classify 32 three-slice inputs per study with slice-level outputs, trained with an auxiliary segmentation loss on the shared encoder. One model group covers kidney, liver, spleen and bowel, and a second covers bowel and extravasation.",
+      "key_points": [
+        "Auxiliary segmentation heads on the last two backbone blocks, total loss = classification BCE + 0.125 x Dice: about +0.01 to +0.03 per model and more stable training",
+        "Soft slice-level targets: the patient-level label multiplied by the normalized organ visibility (positive-pixel count scaled to 0-1) of each slice",
+        "96 equidistant slices per study reshaped to 32 inputs of 3 adjacent slices at 384 x 384, slice outputs aggregated by maximum per patient",
+        "Backbones CoaT Lite Medium, CoaT Lite Small and EfficientNetV2-S with GRU. Best single model 4-fold OOF 0.326 (CoaT Lite Medium), best ensemble OOF 0.31x",
+        "4-fold GroupKFold by patient, scaling factors tuned on CV, no other post-processing",
+        "Ensemble across architectures, two preprocessing sources (the team's and Theo Viel's public datasets) and models trained on folds or on full data"
+      ],
+      "what_didnt_work": [
+        "The team reports that it could not find more useful augmentations than perspective, flips and rotation"
+      ],
+      "stack": ["coat-lite-medium", "coat-lite-small", "efficientnetv2-s", "gru", "2.5d", "3d-segmentation", "auxiliary-segmentation-loss", "soft-slice-labels", "timm", "groupkfold"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r2",
+      "rank": 2,
+      "team": "On Strike",
+      "medal": "gold",
+      "score": "0.35667 private (from a search summary of the leaderboard)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/on-strike-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/rsna-2023-abdominal-trauma-detection/discussion/447453"
+        }
+      ],
+      "summary": "Three levels: 2D models on whole frames with adjacent frames as channels, crop models (3D resnet18 crops of kidney, liver and spleen fed to a 2D CNN plus RNN), and a separately trained BiLSTM aggregator that takes the features of the earlier models and optimizes the competition metric. The author says the design reuses winning ideas from the RSNA 2022 fracture competition.",
+      "key_points": [
+        "Adding crop models and switching the 2D backbone from ConvNeXt-v2 to MaxViT in the same step moved public 0.41 to 0.37 and private 0.39 to 0.35. The write-up gives no score for either change alone",
+        "An efficientnetv2_rw_t model predicts organ visibility per frame and guides which frames are sampled for the 2D models",
+        "Best 2D backbone maxvit_tiny_tf_512, best crop backbone coatnet_1_rw_224 with RNN on 11 frames per organ, CutMix in both",
+        "The RNN aggregator is trained apart from the image models, directly on the competition metric, with separate logits per organ",
+        "The ensemble of 3 2D and 8 2.5D models scored public 0.35 and private 0.35, no better on private than the pipeline without ensembling (one 2D model, one crop model and the aggregator)",
+        "DICOM loading with dicomsdl and GPU preprocessing: the pipeline without ensembling runs in under 4 hours"
+      ],
+      "what_didnt_work": [
+        "YOLOX trained on Ian Pan's extravasation boxes did not really help and was painful to implement",
+        "A sequential head in the first stage was dropped once the crop models were strong",
+        "Ensembling did not help on private"
+      ],
+      "stack": ["maxvit-tiny", "convnextv2-tiny", "coatnet-1", "efficientnetv2", "resnet18-3d", "bilstm", "cutmix", "ranger", "dicomsdl", "2.5d"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r3",
+      "rank": 3,
+      "team": "Yuji Ariyasu",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/aillis-jp-yuji-ariyasu-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/rsna-2023-abdominal-trauma-detection/discussion/447464"
+        }
+      ],
+      "summary": "3D segmentation (Qishen Ha's RSNA 2022 code, resnet18 and resnet50) gives organ boxes that are cut out with a margin. Many 2.5D plus 3D classifiers on those boxes, varied in crop type, size, neck and backbone, are combined with a weighted average per target. Final CV on the competition metric is 0.3316.",
+      "key_points": [
+        "The author names three things as the most effective: masking the liver crop with its mask, a custom sampler for all-organ models, and two types of crops",
+        "Masks were enlarged before cropping, because information around the organ is needed for trauma detection. Two mask sizes gave two datasets per organ",
+        "Targets were treated as one multiclass problem over essentially all targets, because injuries of different organs are correlated",
+        "Some models were pretrained on the image-level bowel and extravasation labels",
+        "Per-target CV: bowel 0.095, extravasation 0.4853, kidney 0.2434, liver 0.3489, spleen 0.3751, any 0.4417",
+        "Post-processing is the per-target rescaling of a public notebook"
+      ],
+      "what_didnt_work": [
+        "A stacking model that optimizes the metric directly was slightly worse than the simple rescaling because it overfit"
+      ],
+      "stack": ["3d-segmentation", "resnet18", "resnet50", "convnext", "se-resnext", "maxvit", "caformer", "xcit", "lstm", "gru", "2.5d", "weighted-average"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r4",
+      "rank": 4,
+      "team": "sheep",
+      "medal": "gold",
+      "score": "LB 0.39 for the final ensemble, as the write-up reports",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sheep-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/rsna-2023-abdominal-trauma-detection/discussion/447848"
+        }
+      ],
+      "summary": "A single-stage 2.5D multitask model: a U-Net with a PVTv2 or MaxViT encoder is trained for segmentation and classification at once on frames sampled from volumes rescaled to (1, 1, 5), with masks from TotalSegmentator. Six classification heads give the predictions, and there is no RNN.",
+      "key_points": [
+        "TotalSegmentator masks for liver, spleen, bowel, kidney and body were stored with the rescaled volume as a 5-channel mask",
+        "14 frames are sampled per epoch. The body mask removes arms and other irrelevant areas, and the organ mask limits the z range to slices that contain the organ",
+        "Transformer encoders beat convolutional ones, most of all for extravasation",
+        "Pretraining on the 2D masks helped convergence",
+        "Cross-entropy with class weights identical to the metric",
+        "Single models CV 0.375 to 0.381 and LB 0.40 to 0.42, ensemble CV 0.3570 and LB 0.40, ensemble with scaling CV 0.3530 and LB 0.39"
+      ],
+      "what_didnt_work": [
+        "The author guesses that the missing RNN layer is the main reason the result did not match the top teams"
+      ],
+      "stack": ["pvt-v2-b2", "pvt-v2-b3", "pvt-v2-b4", "maxvit-t", "unet", "totalsegmentator", "multitask", "2.5d", "weighted-cross-entropy"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r6",
+      "rank": 6,
+      "team": "sushi master",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sushi-master-6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/rsna-2023-abdominal-trauma-detection/discussion/448208"
+        }
+      ],
+      "summary": "The task is split by label type into three model groups. Organ models classify 15-slice crops from a 3D segmentation model with a CNN plus LSTM on study labels. Bowel models use 30-slice crops with study and image labels. Extravasation models are a feature extractor with a segmentation head followed by a GRU over the embeddings.",
+      "key_points": [
+        "5 folds by patient id (n=3147)",
+        "A segmentation head on the extravasation feature extractor, trained on Ian Pan's bounding-box labels, worked well",
+        "Extravasation input: slices at stride 5 with the 2 adjacent slices on each side as 5 channels, resized to 384",
+        "Bowel models were trained with study-level and image-level labels together",
+        "Backbones efficientnetv2s and seresnext50_32x4d with LSTM or GRU, 3D segmentation with resnet18d from Qishen Ha's RSNA 2022 code"
+      ],
+      "what_didnt_work": [
+        "Yolov7 trained on Ian Pan's extravasation boxes to crop the region",
+        "A separate model per organ",
+        "512 px input and cropped images for the extravasation model"
+      ],
+      "stack": ["efficientnetv2-s", "seresnext50_32x4d", "lstm", "gru", "resnet18d-3d", "3d-segmentation", "segmentation-head", "2.5d"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r7",
+      "rank": 7,
+      "team": "wangh",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/wangh-7th-place-solution-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/rsna-2023-abdominal-trauma-detection/discussion/447549"
+        }
+      ],
+      "summary": "An end-to-end 2.5D model without a separate crop stage: an InternImage base backbone with a UnetPlusPlus neck, an organ head with Mask2Former-style queries that uses each predicted organ mask as decoder attention, and an extravasation head helped by image-level labels. Organ masks come from TotalSegmentator.",
+      "key_points": [
+        "The author calls the head the most valuable part: one query per organ, with the predicted mask of that organ as attention",
+        "Each series is sampled to T = 32 slices, cropped to valid pixels and resized to 256 x 384",
+        "Cross-entropy weighted per organ and patient status to match the metric weights",
+        "The extravasation head uses the image-level labels to assist feature learning",
+        "Ensemble of one architecture over sequence lengths T = 24, 32, 48 and data folds. Predictions of the series of one patient are averaged"
+      ],
+      "what_didnt_work": [],
+      "stack": ["internimage-base", "unetplusplus", "mask2former", "totalsegmentator", "2.5d", "weighted-cross-entropy"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r10",
+      "rank": 10,
+      "team": "tattaka & yu4u",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/tattaka-yu4u-10th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/rsna-2023-abdominal-trauma-detection/discussion/447450"
+        },
+        {
+          "url": "https://speakerdeck.com/yu4u/rsna-2023-abdominal-trauma-detection-fan-sheng-hui",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "Recap deck in Japanese by team member yu4u, dated 2023-10-24. It covers the team's solution and summarizes ranks 1, 2, 3, 4, 6 and 7."
+        }
+      ],
+      "summary": "A 3D SwinUNETR segments the organs on volumes resized to 128 cubed, and a dedicated 2.5D CNN plus LSTM model classifies the crop of each organ. Bowel and extravasation use a two-stage approach from the RSNA 2020 PE competition: an image-level CNN, then a BiGRU over its features. A 4-layer MLP stacks all outputs with the competition metric as its loss.",
+      "key_points": [
+        "Stacking MLP trained on the metric, any_injury included: CV 0.3827 to 0.3736, with any_injury 0.5528 to 0.4777, while extravasation, liver and spleen got slightly worse. Final submission CV 0.3686",
+        "Bowel and extravasation stage 1 is trained on all labeled images with positives upsampled 10 times and focal loss, which the authors mark as high impact",
+        "Stage 1 is retrained twice with the maximum of its own logit and the ground truth as new image labels",
+        "Stage 2 takes features of every third image (up to 256), concatenates differences of adjacent features, and a BiGRU with attention and max pooling also predicts image labels",
+        "Left and right kidney crops are concatenated side by side (16 x 224 x 448) so that horizontal flip works as augmentation and TTA",
+        "The segmentation model works well with a small amount of training data"
+      ],
+      "what_didnt_work": [
+        "Label smoothing",
+        "Scaling logits",
+        "GeM pooling",
+        "ConvNeXt was slightly worse than resnetrs50 and a transformer backbone could not be made to work for bowel and extravasation",
+        "resnet3dcsn was not bad but there was no time to tune it",
+        "BatchNorm and dropout in the stacking MLP"
+      ],
+      "stack": ["swinunetr", "monai", "efficientnetv2-s", "bilstm", "resnetrs50", "bigru", "focal-loss", "upsampling", "mlp-stacking", "2.5d"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r14",
+      "rank": 14,
+      "team": "Gunes Evitan (write-up slug do-ent-overfit-serpil)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/do-ent-overfit-serpil-14th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/rsna-2023-abdominal-trauma-detection/discussion/447553"
+        }
+      ],
+      "summary": "A single-stage pipeline without segmentation: whole volumes cropped to the largest axial contour and resized to 96 x 256 x 256 go to small multitask models, either MIL-like pooling or a bidirectional RNN over slice features, with five heads. Four models are blended with per-target weights tuned on OOF, and injury probabilities are multiplied by OOF-tuned factors.",
+      "key_points": [
+        "The author did not use the image-level labels or the segmentation masks, having forgotten that they were provided",
+        "Final ensemble OOF 0.3859: bowel 0.1282, extravasation 0.5070, kidney 0.2831, liver 0.4186, spleen 0.4736, any 0.5050",
+        "Multi-label stratified group 5-fold by patient. OOF and LB were almost perfectly correlated, and the submission with the best OOF was also the best on public and private",
+        "Backbones EfficientNet b0, EfficientNet v2 tiny and DenseNet121, because larger models did not converge",
+        "Post-processing: maximum over the scans of a patient, then multipliers such as extravasation x1.4 and spleen x1.75",
+        "4x flip TTA"
+      ],
+      "what_didnt_work": [
+        "YOLOv8 nano to localize abdominal slices was too slow and did not improve the score",
+        "Large models did not converge"
+      ],
+      "stack": ["efficientnet-b0", "efficientnetv2-tiny", "densenet121", "mil", "lstm", "gru", "single-stage", "3d-augmentation", "tta", "probability-scaling"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r32",
+      "rank": 32,
+      "team": "damae",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/damae-32nd-place-overview-mistakes",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/rsna-2023-abdominal-trauma-detection/discussion/447651. The title names mistakes."
+        }
+      ],
+      "summary": "Organ segmentation, then two kinds of classifier: per-organ 2.5D plus LSTM models on crops with the mask as an extra input, and one model for all targets on slices cut parallel to the z-axis. An MLP stacks both, with the two series of a patient, and minimizes the competition metric. The author joined three weeks before the end and lists the mistakes.",
+      "key_points": [
+        "Each approach alone reached about CV 0.42 and LB 0.52. Stacked they reached CV 0.386 and LB 0.49",
+        "Extravasation was weak in both approaches and was predicted without any extravasation-specific input",
+        "Fold 0 scored 0.393 in CV and 0.418 when run through the Kaggle inference notebook, which the author puts down to silent errors in hastily written inference code",
+        "The z-parallel model cuts 16 or 24 frames across W or H and switches the axis as augmentation",
+        "The author flags two possible leaks: annotated labels kept as out-of-fold predictions, and the mask given as model input"
+      ],
+      "what_didnt_work": [
+        "Extravasation was not revisited",
+        "The quick inference notebook did not reproduce CV",
+        "Three weeks were too little time"
+      ],
+      "stack": ["segmentation-crop", "2.5d", "lstm", "mlp-stacking", "sagittal-coronal-slices"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r59",
+      "rank": 59,
+      "team": "yiz277 (Jenny Ding)",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/yiz277-59th-place-solution-for-the-detect-and-clas",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A 2D U-Net trained on TotalSegmentator masks locates the organs and guides the choice of 32 evenly spaced slices per scan. An EfficientNet extracts slice features and an LSTM aggregates them to one scan-level prediction, trained in TensorFlow on TPU.",
+      "key_points": [
+        "The masks are used to pick slices so that each organ appears in at least 4 of the 32 images, not to crop organs",
+        "Organ losses are averaged over the slices between the start and end index of each organ, and the extravasation loss over all 32 slices",
+        "Loss weights of 1 for healthy and 2 for injury",
+        "TotalSegmentator was too slow to run at inference, so a 2D U-Net was trained on its output",
+        "No scores and no ensembling are reported"
+      ],
+      "what_didnt_work": [
+        "The albumentations library did not work with TPU training, so the augmentations were rewritten in TensorFlow"
+      ],
+      "stack": ["efficientnet", "lstm", "unet-2d", "totalsegmentator", "tensorflow", "tpu", "2.5d"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r97",
+      "rank": 97,
+      "team": "samson (Viktor Panshin)",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/samson-97th-place-solution-for-the-rsna-2023-abdom",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "One ResNet 2.5D backbone with a one-layer LSTM (hidden size 128) on the whole volume downsized to (128, 64, 64), with sigmoid outputs for bowel and extravasation and softmax for the organs. The write-up credits a public EDA notebook, a public notebook that trains EfficientNet on TPU, and the rank 1 write-up.",
+      "key_points": [
+        "Whole-volume input of (128, 64, 64) with window step 2 and window width 3",
+        "No segmentation, no crops, no ensembling and no post-processing are described",
+        "No scores are reported"
+      ],
+      "what_didnt_work": [],
+      "stack": ["resnet", "lstm", "2.5d", "single-model"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/r548",
+      "rank": 548,
+      "team": "MLDA-IITBBS grp12",
+      "medal": "none",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/mlda-iitbbs-grp12-548th-place-solution-for-the-rsn",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An EfficientNet-B4 on all DICOM slices, trained with BCE for 3 epochs, blended with a weighted baseline and a metadata model through per-organ weights. A branch on the NIfTI volumes and an attempt at per-organ models were both dropped.",
+      "key_points": [
+        "The number of epochs was chosen on the public leaderboard",
+        "Local validation was an 80:20 split scored by accuracy and F1 with a 10% tolerance (out-of-sample F1 0.73, accuracy 67%), not the competition metric",
+        "Per-organ models were abandoned because the hand-made organ regions overlapped",
+        "The blend weight of the NIfTI branch came out near 0 and the branch was removed"
+      ],
+      "what_didnt_work": [
+        "The NIfTI branch: its predictions disagreed with the rest and its weight was near 0",
+        "Organ localization without a segmentation model",
+        "Removing black slices from the NIfTI volumes"
+      ],
+      "stack": ["efficientnet-b4", "bce", "weighted-baseline", "public-lb-tuning"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/i1",
+      "title": "Organ crops from a segmentation model, classified by a 2.5D CNN plus RNN, in place of whole-volume input",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1, 2, 3, 6 and 10 ran a 3D segmentation model first, cropped to the organs, and classified the slice sequence with a 2D CNN followed by an RNN (rank 3 used pooling in some models). Ranks 3, 6 and 10 cropped the solid organs and the bowel, rank 2 only kidney, liver and spleen, and rank 1 made one study-level crop from the organ boundaries, not a crop per organ. Rank 2 says it reuses winning ideas from the RSNA 2022 fracture competition, and ranks 3 and 6 reuse the public 3D segmentation code of that competition. Rank 3 enlarged the masks before cropping and trained on two crop sizes. Rank 2 kept whole-frame 2D models beside the crop models.",
+      "field_did": "Rank 14 (silver) fed the whole volume at 96 x 256 x 256 to single-stage models without any segmentation. Rank 97 (bronze) fed the whole volume at 128 x 64 x 64 to one ResNet plus LSTM. Rank 548 tried to isolate organs by hand, found the regions overlapped, and went back to whole slices. Crops alone did not make a gold: rank 32 used segmentation crops with an LSTM and rank 59 used masks to pick slices.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "An injury covers a small part of a CT volume. A crop gives the classifier the organ at a useful resolution inside the memory budget, and a separate model per organ can use its own slice count and size. Whole volumes must be downsized until small lacerations are lost.",
+      "impact": "Rank 2: public 0.41 to 0.37 and private 0.39 to 0.35 when the crop models were added to the whole-frame 2D models and the 2D backbone changed from ConvNeXt-v2 to MaxViT in the same step, so the gain of the crops alone is not known. Rank 14 without crops: ensemble OOF 0.3859, against a final CV of 0.3316 for rank 3.",
+      "transfer": "When the labels refer to specific organs or regions of a 3D scan and masks exist for even a part of the data, train a small segmentation model first and classify crops with a margin around each region. Look for the winning pipeline of the previous edition of the competition series before designing one.",
+      "ranks": [1, 2, 3, 6, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/on-strike-2nd-place-solution",
+          "quote": "feed to the model crops where the information is located",
+          "note": "The score list gives 2D models with ConvNeXt-v2 public 0.41 / private 0.39, and with crop models and 'MaxVit (instead of ConvNext)' 0.37 / 0.35. Only kidney, liver and spleen are cropped."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/team-oxygen-1st-place-solution-team-oxygen",
+          "quote": "we make a study-level crop here based on boundaries of organs",
+          "note": "Rank 1 describes one crop per study and no crop per organ."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sushi-master-6th-place-solution",
+          "quote": "I used Qishen's 3D segmentation code",
+          "note": "Rank 6: CNN + LSTM on organ crops, and 30-slice crops for bowel."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/tattaka-yu4u-10th-place-solution",
+          "quote": "For liver, spleen, kidney, and bowel cropped regions, 2.5D CNN + LSTM models are used."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/aillis-jp-yuji-ariyasu-3rd-place-solution",
+          "quote": "information around the organs is essential for trauma detection",
+          "note": "Cropping section. Final CV 0.3316."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/do-ent-overfit-serpil-14th-place-solution",
+          "quote": "I used an efficient preprocessing pipeline and small multi-task models in a single stage framework.",
+          "note": "Rank 14, no segmentation. Ensemble OOF 0.3859."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/mlda-iitbbs-grp12-548th-place-solution-for-the-rsn",
+          "note": "Rank 548 gave up per-organ models because the organ regions overlapped."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["organ crop", "3D segmentation", "2.5D", "CNN+RNN", "two-stage", "CT", "RSNA 2022 pipeline", "region of interest", "ROI"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/i2",
+      "title": "Segmentation as supervision inside the classifier: auxiliary mask losses and mask-guided heads, not masks used only for cropping",
+      "category": "multitask_auxiliary",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 added two segmentation heads to the classification encoder and trained with BCE + 0.125 x Dice. Rank 4 trained a U-Net with classification heads for both tasks at once and pretrained on the 2D masks. Rank 7 used Mask2Former-style queries with the predicted organ mask as attention. Rank 6 put a segmentation head, trained on community bounding boxes, on the extravasation feature extractor. Rank 3 masked the liver crop with its mask.",
+      "field_did": "Rank 14 used neither the masks nor the image-level labels and says it forgot that they were provided. Rank 32 used the masks for cropping and as an input channel, and now suspects that the input channel leaked. Rank 59 used masks only to choose slices. Ranks 97 and 548 used no masks.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With about 3000 patients and patient-level labels, a classifier gets one weak signal per study. A dense mask loss on the same encoder tells it where the organs are in every slice, which regularizes training and, in rank 1's words, made it much more stable.",
+      "impact": "Rank 1: about +0.01 to +0.03 per model from the auxiliary segmentation loss. The other teams give no number.",
+      "transfer": "When a classification competition also provides masks or boxes for a part of the data, add a segmentation head to the classifier's encoder with a small loss weight (rank 1 used 0.125) before using the masks only for cropping.",
+      "ranks": [1, 3, 4, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/team-oxygen-1st-place-solution-team-oxygen",
+          "quote": "made our training much more stable and helped in improving scores",
+          "note": "Auxiliary segmentation loss section, with the figure of +0.01 to +0.03."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sheep-4th-place-solution",
+          "quote": "I employed a 2.5 pipeline and trained for both classification and segmentation tasks."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sushi-master-6th-place-solution",
+          "quote": "I added segmentation head to feature extractor and it worked well."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/wangh-7th-place-solution-code",
+          "quote": "I think the head section is the most valuable and effective part of this scheme."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/aillis-jp-yuji-ariyasu-3rd-place-solution",
+          "quote": "masking was very effective",
+          "note": "Rank 3 on the liver crop."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/do-ent-overfit-serpil-14th-place-solution",
+          "note": "Rank 14 states that it did not use the image-level labels or the segmentation masks."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["auxiliary loss", "aux segmentation", "multitask", "dice loss", "mask supervision", "Mask2Former", "segmentation head", "deep supervision"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/i3",
+      "title": "Slice-level targets for bowel and extravasation, built from image-level labels and organ visibility, with heavy upsampling of positives",
+      "category": "target_engineering",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 trained on soft slice-level labels: the patient label times the normalized visibility of the organ in that slice. Rank 10 trained an image-level CNN on all labeled images with positives upsampled 10 times and focal loss, relabeled twice with the maximum of logit and ground truth, and put a BiGRU on the features. Rank 6 trained the bowel model on study and image labels and gave extravasation its own extractor plus GRU. Rank 3 pretrained on the image-level labels. Rank 7 used them in the extravasation head.",
+      "field_did": "Rank 14 trained every head on patient-level labels only and did not use the image-level labels. Rank 32 predicted extravasation without any extravasation-specific input and says it effectively ignored the target. Rank 59 applied the study label to all 32 sampled slices for the extravasation loss.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Extravasation carries weight 6 in the metric, is rare, and shows in a few slices that no organ crop targets. A patient-level label spread over a whole series is mostly wrong at slice level. Slice-level targets remove that noise for the two targets on which the field scored worst.",
+      "impact": "Extravasation log loss: rank 3 CV 0.4853 and rank 10 CV 0.4716 before stacking, against rank 14 OOF 0.5070. Bowel: rank 3 0.095 and rank 10 0.1186, against rank 14 0.1282. Rank 10's deck gives AUC per step: 10x upsampling with focal loss, bowel 0.549 to 0.833 and extravasation 0.590 to 0.755; a rule-based crop to 384 x 384, 0.833 to 0.881 and 0.755 to 0.774; relabeling twice, 0.881 to 0.917 and 0.774 to 0.826.",
+      "transfer": "When the final label is per study but slice-level or image-level labels exist for a subset, train an image-level model on them first and build soft slice targets from the study label and the visibility of the relevant structure. With a rare positive class, upsample positives strongly before changing the model.",
+      "ranks": [1, 3, 6, 7, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/tattaka-yu4u-10th-place-solution",
+          "quote": "Because of large data imbalance, upsampling of the positive sample by a factor of 10 (high impact)",
+          "note": "Bowel and extravasation section by tattaka."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/tattaka-yu4u-10th-place-solution",
+          "quote": "After training stage1 at image level, max of the logit and gt are trained again as labels"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/team-oxygen-1st-place-solution-team-oxygen",
+          "note": "Targets section: soft slice labels from the patient label and normalized organ visibility."
+        },
+        {
+          "url": "https://speakerdeck.com/yu4u/rsna-2023-abdominal-trauma-detection-fan-sheng-hui",
+          "quote": "Maskの利用、マルチタスク学習、image level labelでの事前学習",
+          "note": "Summary slide on the points of the top solutions. Slides 14 to 16 give the AUC of bowel and extravasation after each of three steps."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/aillis-jp-yuji-ariyasu-3rd-place-solution",
+          "quote": "Some models are pre-trained with image-level bowel / extravasation labels"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sushi-master-6th-place-solution",
+          "quote": "I trained also CNN + sequence model with cropped volumes and study and image label."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/wangh-7th-place-solution-code",
+          "quote": "For the extravasation head, using the image level label to assist feature learning"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/damae-32nd-place-overview-mistakes",
+          "note": "Rank 32 lists the neglected extravasation target among its mistakes."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["image-level labels", "slice-level labels", "soft labels", "weak to strong labels", "extravasation", "bowel", "upsampling", "focal loss", "relabeling", "two-stage"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/i4",
+      "title": "The derived any_injury label with weight 6 had to be optimized on the metric, by rescaling probabilities or by a stacker with the metric as loss",
+      "category": "metric_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 10 trained a 4-layer MLP on all model outputs with the competition metric, any_injury included, as the loss. Rank 2 trained a BiLSTM aggregator directly on the metric. Rank 1 scaled its predictions by factors tuned on CV, rank 3 reweighted each prediction with the post-processing of a public notebook, rank 4 scaled its ensemble without saying how it set the factors, and ranks 4 and 7 weighted the cross-entropy like the metric. Rank 3 found that a metric-optimizing stacker overfit and was slightly worse than the simple rescaling.",
+      "field_did": "Without the step, per-organ models are trained on each organ alone, and the any_injury probability that the metric derives from them is too low: rank 10 scored any_injury 0.5528 and overall 0.3827 before stacking. This was not a gap inside the medal zone, since rank 14 used OOF-tuned multipliers, rank 32 an MLP on the metric, and a public notebook supplied the rescaling. The bronze and non-medal write-ups read (ranks 59, 97, 548) describe no such step.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A missed injury costs up to 6 times a false alarm, and any_injury is computed from the other outputs, so a model that is calibrated per organ is too confident in the healthy class for the metric. Raising the injury probabilities or training a stacker on the metric corrects this.",
+      "impact": "Rank 10: CV 0.3827 to 0.3736 with any_injury 0.5528 to 0.4777 from stacking, while extravasation (0.4716 to 0.4885), liver (0.4282 to 0.4409) and spleen (0.4301 to 0.4452) got worse. Rank 4: ensemble CV 0.3570 to 0.3530 and LB 0.40 to 0.39 from scaling.",
+      "transfer": "When the metric weights classes unequally or derives a label from the submitted outputs, compute the metric per component on out-of-fold predictions, then fit multipliers per target on them. Try a small stacker with the metric as loss only if it beats the multipliers out of fold.",
+      "ranks": [1, 2, 3, 4, 7, 10, 14, 32],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/tattaka-yu4u-10th-place-solution",
+          "quote": "The purpose of the stacking model is to directly optimize the average of the weighted logloss",
+          "note": "Table of CV with and without stacking, per target."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/on-strike-2nd-place-solution",
+          "quote": "Its role is to aggregate information from previous models, and optimize the competition metric directly."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/aillis-jp-yuji-ariyasu-3rd-place-solution",
+          "quote": "the results were slightly worse than the simple pp due to overfit"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sheep-4th-place-solution",
+          "note": "Results table: ensemble against ensemble with scale."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/team-oxygen-1st-place-solution-team-oxygen",
+          "quote": "No major postprocessing was applied except for tuning scaling factors based on CV scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/wangh-7th-place-solution-code",
+          "quote": "The organ weight consistent with the weight used for official verification."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/do-ent-overfit-serpil-14th-place-solution",
+          "quote": "I also scaled injury target predictions with different multipliers"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/damae-32nd-place-overview-mistakes",
+          "quote": "Now we just train an MLP to minimize the official competition metric."
+        },
+        {
+          "url": "https://speakerdeck.com/yu4u/rsna-2023-abdominal-trauma-detection-fan-sheng-hui",
+          "quote": "Any_injuryはpositiveをnegativeと間違えた際のペナルティ大"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["any_injury", "weighted log loss", "probability scaling", "scaling factors", "stacking", "metric as loss", "calibration", "post-processing"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/i5",
+      "title": "Patient-grouped CV on the competition metric tracked the leaderboard, and the teams that fell behind validated on something else or did not reproduce CV at inference",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 used 4-fold GroupKFold by patient and tuned its scaling factors on CV. Rank 6 used 5 folds by patient id. Rank 14 used multi-label stratified group 5-fold by patient, reports that OOF and LB were almost perfectly correlated, and picked as final the submission with the best OOF, which was also its best on private.",
+      "field_did": "Rank 548 chose the number of epochs on the public leaderboard and validated on an 80:20 split with accuracy and F1 at a 10% tolerance, not with the metric. Rank 32 does not describe its split, flags two possible leaks, and blames a hastily written inference notebook: fold 0 scored 0.393 offline and 0.418 through the notebook, and the stacked system scored CV 0.386 against LB 0.49.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 3147 patients and several series per patient, grouped folds give an estimate close to the leaderboard, so model choice and the metric-specific scaling can be done offline. A gap between CV and LB here pointed to a bug in the inference path, not to a distribution shift.",
+      "impact": "Rank 32: CV 0.386 against LB 0.49, and 0.393 against 0.418 for the same fold through the inference notebook. No number for the top teams.",
+      "transfer": "In a code competition on medical volumes, group folds by patient, score them with the exact competition metric, and run one fold through the submission notebook to check that it reproduces the offline score before trusting any leaderboard number.",
+      "ranks": [1, 6, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sushi-master-6th-place-solution",
+          "quote": "I make 5 folds based on patient id (n=3147)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/team-oxygen-1st-place-solution-team-oxygen",
+          "quote": "4 Fold GroupKFold ( Patient Level)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/do-ent-overfit-serpil-14th-place-solution",
+          "quote": "I really enjoyed how my OOF scores are almost perfectly correlated with LB scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/damae-32nd-place-overview-mistakes",
+          "quote": "Silent errors in machine learning are frequent so be careful!",
+          "note": "Section on mistakes: the CV and LB gap from the inference notebook."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/mlda-iitbbs-grp12-548th-place-solution-for-the-rsn",
+          "quote": "From the above graph we can make out that the best accuracy (score) is obtained at epoch count = 3.",
+          "note": "The graph is the public leaderboard score against the epoch count."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["GroupKFold", "patient-level split", "CV LB correlation", "inference bug", "silent errors", "public LB tuning", "OOF"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/i6",
+      "title": "Single-model strength set the rank: rank 1's best single model (OOF 0.326) was 0.06 ahead of the ensembles of the silver teams (about 0.386)",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1's best single model scored 4-fold OOF 0.326 and its ensemble 0.31x. Rank 2's best private submission was its pipeline without ensembling (one 2D model, one crop model and the aggregator) at 0.35, and its ensemble of 11 models scored the same on private. Rank 4's best single model already had LB 0.40, the same as its ensemble, although the ensemble improved CV from 0.3750 to 0.3570. The rank 10 team's recap concludes that the tuning of the individual models made the difference between top solutions.",
+      "field_did": "Rank 14 blended four small models (EfficientNet b0, v2 tiny, DenseNet121) because larger ones did not converge, and reached OOF 0.3859. Rank 32 had two approaches at about CV 0.42 each and got to CV 0.386 only by stacking them. Rank 548 spent its effort on blend weights between three weak branches, one of which received a weight near 0.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric is a log loss on rare injuries, where the gain comes from models that see the injury at all. Averaging models that share the same blind spot, such as downsized whole volumes or patient-level labels, does not recover it. The 9 hour limit also caps how many heavy 2.5D models fit.",
+      "impact": "Single model OOF 0.326 (rank 1) against ensemble OOF 0.3859 (rank 14) and stacked CV 0.386 (rank 32), each on the team's own folds. Rank 2: ensemble private 0.35, the same as its single-model pipeline.",
+      "transfer": "When the best single model is still improving with changes to supervision or input, keep working on it and leave ensembling to the last days. Treat a large gain from stacking as a sign that the base models are weak.",
+      "ranks": [1, 2, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/on-strike-2nd-place-solution",
+          "quote": "Ensembling did not really help on private ultimately and my best sub is my strongest single model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/team-oxygen-1st-place-solution-team-oxygen",
+          "note": "Best single model 4-fold OOF 0.326 (CoaT Lite Medium), best ensemble OOF 0.31x."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sheep-4th-place-solution",
+          "note": "Results table: pvt-b4 CV 0.3786 / LB 0.40, pvt-b3 CV 0.3750 / LB 0.41, ensemble CV 0.3570 / LB 0.40."
+        },
+        {
+          "url": "https://speakerdeck.com/yu4u/rsna-2023-abdominal-trauma-detection-fan-sheng-hui",
+          "quote": "個別モデルのチューニングで差がついている"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/do-ent-overfit-serpil-14th-place-solution",
+          "quote": "I think I wasn't able to make large models converge.",
+          "note": "Final ensemble OOF 0.3859."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/damae-32nd-place-overview-mistakes",
+          "note": "Each approach about CV 0.42 / LB 0.52, stacked CV 0.386 / LB 0.49."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["single model", "ensemble", "stacking", "diminishing returns", "model tuning", "OOF"]
+    },
+    {
+      "id": "rsna-2023-abdominal-trauma-detection/i7",
+      "title": "Transformer, hybrid and foundation-model backbones (CoaT, MaxViT, CoAtNet, PVTv2, InternImage) in the top 7, EfficientNet and ResNet below the gold zone",
+      "category": "pretraining_transfer",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1's best single model was CoaT Lite Medium. Rank 2's best 2D model was maxvit_tiny_tf_512 and its best crop backbone coatnet_1_rw_224. Rank 3 mixed maxvit, caformer and xcit with CNNs. Rank 4 used PVTv2 and MaxViT encoders and says transformers beat convolutional models, most of all for extravasation. Rank 7 used InternImage, which the rank 10 recap deck describes as a foundation model from CVPR 2023.",
+      "field_did": "Rank 14 used EfficientNet b0, EfficientNet v2 tiny and DenseNet121 and could not make larger models converge. Rank 59 used EfficientNet, rank 97 a ResNet and rank 548 EfficientNet-B4. The split is not clean: ranks 6 and 10 reached gold with efficientnetv2s, seresnext50 and resnetrs50, and rank 10 could not make a transformer work for bowel and extravasation.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The sources give no mechanism beyond rank 4's observation. A plausible reason, which is the surveyor's inference, is that attention relates distant parts of a slice, which helps for extravasation, a finding that can appear anywhere in the abdomen.",
+      "impact": null,
+      "transfer": "On CT classification with a 2.5D design, test one hybrid backbone such as CoaT or MaxViT against the EfficientNet default early, at the input size the backbone was pretrained on, and keep the CNN if the transformer does not converge.",
+      "ranks": [1, 2, 3, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/sheep-4th-place-solution",
+          "quote": "Transformers outperformed the convolutional models, especially for the extravasation target."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/team-oxygen-1st-place-solution-team-oxygen",
+          "note": "Best single model is CoaT Lite Medium with GRU."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/on-strike-2nd-place-solution",
+          "note": "maxvit_tiny_tf_512 named as the best 2D model, coatnet_1_rw_224 as the best crop backbone."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/aillis-jp-yuji-ariyasu-3rd-place-solution",
+          "quote": "Multiple backbones (convnext / se_resnext / maxvit / caformer / xcit)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/wangh-7th-place-solution-code",
+          "note": "The backbone is InternImage (base). The page gives no reason for the choice."
+        },
+        {
+          "url": "https://speakerdeck.com/yu4u/rsna-2023-abdominal-trauma-detection-fan-sheng-hui",
+          "quote": "backboneに基盤モデルInternImageを使用 (CVPR2023)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2023-abdominal-trauma-detection/writeups/tattaka-yu4u-10th-place-solution",
+          "note": "Counter-example: the transformer backbone could not be made to work for bowel and extravasation."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["backbone", "CoaT", "MaxViT", "CoAtNet", "PVTv2", "InternImage", "transformer vs CNN", "hybrid backbone"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "The leaderboard page came back from the proxy without rows, so ranks are taken from the write-up titles and the index, medals are derived from the rank with Kaggle's rule for 1125 teams, and the only private scores (ranks 1, 2, 15) come from a search summary. Team names for ranks 3, 4, 6, 7, 14, 32, 59 and 97 are read from the write-up URL or the author line. The write-ups at ranks 8, 9, 12, 16, 17, 51, 63, 64, 73, 439 and 514 were not read. The RSNA review paper was seen only as a search summary. No public notebook was read directly: the baseline rests on the rank 10 recap deck and on what lower-ranked write-ups cite. Quotes were extracted by a small model and may differ in punctuation. CV numbers of different teams are on their own folds."
+  }
+}

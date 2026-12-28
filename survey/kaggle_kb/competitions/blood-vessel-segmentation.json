@@ -1,0 +1,674 @@
+{
+  "schema_version": 1,
+  "slug": "blood-vessel-segmentation",
+  "title": "SenNet + HOA - Hacking the Human Vasculature in 3D",
+  "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation",
+  "year": 2024,
+  "kind": "research",
+  "domains": ["medical_imaging"],
+  "task_types": ["segmentation"],
+  "traits": [
+    "small_data",
+    "noisy_labels",
+    "train_test_shift",
+    "group_structure",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "code_competition",
+    "inference_time_limit",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "external_data_allowed",
+    "high_resolution"
+  ],
+  "metric": "Surface Dice Metric",
+  "n_teams": 1149,
+  "summary": "Segment blood vessels in 3D HiP-CT scans of human kidneys, scored with normalized surface Dice at tolerance 0. Only three training kidneys existed, two of them with partly sparse labels (an estimated 65% and 85% of vessels annotated). The public test kidney came from the same donor as training kidney 1 at 50.28 um/voxel, while the private test kidney came from another donor and beamline at 63.08 um/voxel, so the public leaderboard said almost nothing about the final ranking.",
+  "baseline": "The common approach was a 2D or 2.5D U-Net from segmentation_models_pytorch (se_resnext50 and similar encoders) on 512 px tiles, predicted along the xy, xz and yz axes; the rank 9 author says many public notebooks set the threshold by percentile, but their share of the field is not established. A participant who built on that recipe with a single se_resnext50 U-Net finished at rank 158 with private 0.491. That author says many participants relied on one very good public notebook, which is not named. The organisers' nnU-Net baseline is in a supplementary table of their paper that was not read. The public notebooks themselves were not read.",
+  "what_separated_top": "Public and private rank were uncorrelated among the top 50, so the teams on top were those whose pipeline was built for a kidney unlike the training ones: random 3D rotation augmentation (ranks 1 and 2), explicit handling of the announced 63 um private resolution (ranks 3 and 5), refinement of the sparse labels with pseudo labels (ranks 3 and 5), and, at rank 3, choices kept against the public score for fear of a shake-down. A Canny kidney mask that raised rank 4's public score fell to 0.313 private; its medal score matches the blend without the mask, but the write-up does not say whether the mask was among its selected submissions. Apart from ranks 1 and 2, the write-ups read describe axis-aligned slices; ranks 6 and 41 submitted kidney-mask post-processing that did well on the public kidney and fell on the private one, and several write-ups from the gold and silver zones report that their best private submission was one they did not select.",
+  "leaderboard_note": "Private scores: rank 1 0.774106 (0.898 public, the only team on top of both boards), rank 3 0.727912, gold cutoff (rank 12) 0.648801, rank 49 (silver zone) 0.578806. The bronze cutoff was not read. The organisers' paper reports Kendall's tau 0.0253 (p=0.795) between public and private rank among the top 50; rank 2 came from beyond public rank 1000 and rank 3 rose 568 places.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The extract showed ranks 3 to 49 without rank 46 and without a team total."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 190000; gives 1,149 teams and the write-up links."
+    },
+    {
+      "url": "https://www.biorxiv.org/content/10.1101/2024.08.25.609595v1.full",
+      "kind": "paper",
+      "access": "fetched",
+      "note": "Organisers' paper. Only the first 100,000 of 140,362 characters were read."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "blood-vessel-segmentation/r1",
+      "rank": 1,
+      "team": "clevert",
+      "medal": "gold",
+      "score": "0.774106",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/clevert-1st-place-solution-code-updated",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/blood-vessel-segmentation/discussion/475522"
+        }
+      ],
+      "summary": "An ensemble of two 2.5D U-Nets with a ConvNeXt-Tiny encoder, trained on whole 1536x1536 slices with three channels and inferred along three axes at about 3072 to 3200 px with 8x TTA. One of the two models was trained with random 3D rotation, so that its slices were not parallel to the volume axes, and for more epochs (30 against 20); a single model with rotation scored 0.835 private, higher than both selected ensembles (0.744 and 0.774).",
+      "key_points": [
+        "Random 3D rotation of the volume before slicing: private 0.682 to 0.830 while public stayed at 0.889 to 0.888; the two models also differ in number of epochs (20 for the models without rotation, 30 with it)",
+        "Loss = 1.0 focal + 1.0 Dice + 0.01 boundary loss + 1.0 custom surface-Dice-style loss",
+        "Whole slices resized or cropped to 1536x1536 for training, no tiling; inference at 3072x3072 or a dynamic scale with an area of 3200x3200",
+        "SMP U-Net with ConvNeXt-Tiny, BatchNorm and ReLU replaced by GroupNorm and GELU, plus an extra stride-2 stem",
+        "Input normalized only by image / 65535.0; trained on all data including kidney_1_voi, without external data or pseudo labels",
+        "torch.compile() gave about 2x speed, which paid for high resolution and 8x TTA on three axes",
+        "The selected ensembles scored 0.744 and 0.774 private (0.898 and 0.895 public); the unselected 30-epoch rotation model scored 0.835 private at 0.867 public"
+      ],
+      "what_didnt_work": [
+        "3D models",
+        "External data and pseudo labels",
+        "Transformers",
+        "Stacking more than 3 slices for the 2.5D model"
+      ],
+      "stack": ["unet", "convnext-tiny", "segmentation-models-pytorch", "2.5d", "3d-rotation-augmentation", "boundary-loss", "surface-dice-loss", "focal-loss", "groupnorm", "torch-compile", "tta", "multi-axis-inference"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r2",
+      "rank": 2,
+      "team": "ryo",
+      "medal": "gold",
+      "score": "0.755 (organisers' paper)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/ryo-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/blood-vessel-segmentation/discussion/475657"
+        }
+      ],
+      "summary": "A single 3D U-Net on 128x128x32 patches, trained with binary focal loss on patches drawn at random positions and random 3D rotations. The threshold was set from the expected volume ratio of vessels, and small disconnected chunks were removed with depth-first search. The author's public rank was beyond 1000 and the author stopped improving early because the public score was low.",
+      "key_points": [
+        "U-Net3D, patch 128x128x32, binary focal loss, AdamW with cosine decay",
+        "Patches regenerated from random positions and random 3D rotations every few epochs, which the author calls the same as the 1st place augmentation",
+        "Threshold chosen so that the predicted vessel volume ratio matches the ratio expected for a kidney",
+        "Depth-first search removes small chunks that are not connected to the vessel tree",
+        "No normalization, no clipping, no ensemble; the planned curriculum on dense data was skipped because training was slow",
+        "Public rank 1052 by the author's account; the organisers' paper reports a jump of 1,022 places"
+      ],
+      "what_didnt_work": [
+        "A variant that keeps only the big vessel chunk and clips scored 0.756793 private and 0.000000 public",
+        "The author doubts the own assumption that 3D beats 2.5D, since rank 1 used 2.5D"
+      ],
+      "stack": ["unet3d", "3d-patches", "focal-loss", "3d-rotation-augmentation", "volume-ratio-threshold", "connected-components", "depth-first-search"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r3",
+      "rank": 3,
+      "team": "ForcewithMe",
+      "medal": "gold",
+      "score": "0.727912",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/forcewithme-3rd-place-solution-refine-from-sparse-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/blood-vessel-segmentation/discussion/475074"
+        }
+      ],
+      "summary": "2D U-Nets (MaxViT-Large 512, SeResNext, EfficientNetV2-S, UNet++ EfficientNetV2-L) inferred along three axes. The author refined the sparse labels of kidney 2 and kidney 3 into dense pseudo labels, shifted the scale augmentation to imitate the 63 um private kidney, trained the final models on all kidneys, and chose models and thresholds for stability.",
+      "key_points": [
+        "Sparse-to-dense label refinement with pseudo labels: private 0.652 to 0.727, public 0.849 to 0.846 (MaxViT-Large 512)",
+        "Scale augmentation centred on 0.8 (scale_limit -0.45 to 0.05) to imitate 63 um/voxel private data against 50 um training data: private 0.633 to 0.652, public 0.857 to 0.849",
+        "Training on all kidneys once convergence was stable: private 0.586 to 0.633, public 0.818 to 0.857",
+        "Threshold stability: the most stable single model moved by under 1 point of surface Dice across 0.2 of threshold; the author expected the ensemble's stable range to widen to potentially 0.3 to 0.4",
+        "Most models stayed at 512 resolution, for fear of a shake-down from 1024 inference on the two axes where the private slices are only about 500 px on one side; EfficientNetV2-S used 448 and 832",
+        "Heavy intensity augmentation (RandomBrightnessContrast p=1.0, RandomGamma p=0.8) because intensity differs strongly between kidneys",
+        "Single MaxViT and the four-model ensemble both scored 0.846 public and 0.727 private; an unselected SeResNext scored 0.753 private at 0.819 public"
+      ],
+      "what_didnt_work": [
+        "The SeResNext model with the best private score (0.753) was not selected, in part because its public score was not high"
+      ],
+      "stack": ["unet", "unet++", "maxvit-large", "seresnext", "efficientnetv2", "segmentation-models-pytorch", "timm", "pseudo-labeling", "scale-augmentation", "multi-axis-inference"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r4",
+      "rank": 4,
+      "team": "Igor Krashenyi",
+      "medal": "gold",
+      "score": "0.712188",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/igor-krashenyi-4th-place-solution-boundary-dou-los",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/blood-vessel-segmentation/discussion/475052"
+        }
+      ],
+      "summary": "An equal-weight blend of a 2D multiview UNet++ with EfficientNet-b5 and a 3D nnU-Net-style DynUnet from MONAI, both trained with Boundary DoU loss. Training added pseudo labels on an external Human Organ Atlas kidney and sampled each volume in proportion to how densely it was labeled. A Canny-based kidney mask raised the public score and fell to 0.313 private; the medal score matches the blend without it, and the write-up does not say whether it was among the selected submissions.",
+      "key_points": [
+        "Boundary DoU loss performed best for both the 2D and the 3D model; BCE and focal loss did not work",
+        "2-fold validation on kidney_2 and kidney_3_dense; kidney_1 was never held out because removing it hurt CV and LB",
+        "Sampling weights by label sparsity: 1 for dense volumes, 0.65 for kidney_2, 0.85 for kidney_3_sparse, 0.65 for the pseudo-labeled external kidney",
+        "Pseudo labels on the external 50um LADAF-2020-31 kidney; a second external volume was dropped because it overlapped kidney_3",
+        "ROI masking of the 3D predictions with a per-slice bounding polygon (the write-up does not name its source; the organisers' paper calls the ROI mask 2D-model-derived): public 0.869 to 0.881",
+        "2D + 3D blend 0.884 public and 0.712 private; adding Canny kidney post-processing gave 0.892 public and 0.313 private (whether it was selected is not stated)",
+        "CutMix (p=0.5) between crops of the same organ and projection axis; stack-wise percentile normalization"
+      ],
+      "what_didnt_work": [
+        "nnU-Net out of the box: promising locally, 0 on the leaderboard",
+        "BCE and focal loss",
+        "Transformers in 2D and 3D",
+        "Zoom and brightness augmentation for the 3D model",
+        "Pseudo labels to densify the sparse training volumes",
+        "Additional projections from the 3D stack: CV about the same, LB down 20%",
+        "Auxiliary outputs (distance transform, centre of mass)",
+        "EfficientNet-b7 and MiT-b5: higher locally, much lower on LB",
+        "2.5D with 3 or 5 channels, and higher 2D resolution",
+        "Canny-based kidney post-processing: 0.313 private"
+      ],
+      "stack": ["unet++", "efficientnet-b5", "scse", "dynunet", "nnunet", "monai", "segmentation-models-pytorch", "boundary-dou-loss", "cutmix", "pseudo-labeling", "external-data", "d4-tta", "sliding-window"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r5",
+      "rank": 5,
+      "team": "Ivan Panshin",
+      "medal": "gold",
+      "score": "0.691797",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/ivan-panshin-5th-place-solution-3d-interpolation-i",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/blood-vessel-segmentation/discussion/475288"
+        }
+      ],
+      "summary": "An ensemble of three 2D U-Nets (MaxViT-base, EfficientNetV2, DPN68) on three axes, trained with boundary-weighted cross-entropy and soft pseudo labels chained from kidney_2 to an external kidney and an external spleen. At inference the private kidney is resampled in 3D from 63.08 um to 50 um, predicted, and the prediction is resampled back.",
+      "key_points": [
+        "3D trilinear resampling of the private volume from 63.08 um to 50 um before prediction: the same ensemble scored 0.634 private without it and 0.670 with it",
+        "Four-step pseudo labeling: kidney_1, then kidney_2, then external LADAF-2020-31 kidney, then LADAF-2020-27 spleen, with soft labels and no thresholding",
+        "Cross-entropy with x2 weight on boundary pixels, plus Dice and focal",
+        "UnetUpscale: bilinear x2 upsampling of the input inside the model instead of larger crops, with gains on CV and LB",
+        "Validation only on densely labeled kidneys: train kidney_1 and validate kidney_3, and the reverse",
+        "The submission with the higher CV (0.923) was also higher on public (0.855) and private (0.691) than the other one (CV 0.84, public 0.768, private 0.566), but the two CVs come from different validation kidneys",
+        "The main error was false negatives on small vessels, not false positives"
+      ],
+      "what_didnt_work": [
+        "Hausdorff distance loss and other open-source losses",
+        "Heart, brain and lung volumes as extra pseudo-labeled data",
+        "1024x1024 crops",
+        "TTA: too slow and no CV gain",
+        "cc3d small-object removal made no difference for the ensemble",
+        "Predicting at 25 um and interpolating the prediction to 50 um: surface Dice 0.92 to 0.895"
+      ],
+      "stack": ["unet", "maxvit-base", "efficientnetv2", "dpn68", "segmentation-models-pytorch", "boundary-weighted-ce", "soft-pseudo-labels", "external-data", "trilinear-resampling", "multi-axis-inference", "cc3d"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r6",
+      "rank": 6,
+      "team": "Volodymyr",
+      "medal": "gold",
+      "score": "0.681882",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/volodymyr-6th-place-solution-luck-is-all-you-need",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/blood-vessel-segmentation/discussion/475252"
+        }
+      ],
+      "summary": "Multi-view 2.5D UNet++ models with EfficientNet-B5 on five slices, blended 3:1 with a 3D DynUNet, trained with a boundary loss on the competition data plus a pseudo-labeled external kidney. The selected submission used an algorithmic kidney mask that the author knew was mostly fitted to the public leaderboard; submissions that were not selected scored up to 0.756 private.",
+      "key_points": [
+        "BoundaryLoss first matched and then beat BCE + Dice",
+        "Selected: pure 2.5D with algorithmic kidney-mask post-processing, public 0.886 and private 0.681",
+        "Not selected: BoundaryLoss + 0.5 symmetric focal loss, pure 2.5D, public 0.867 and private 0.756",
+        "Resizing 2D slices to 50 um/voxel and back scored public 0.799 and private 0.753; resizing the whole volume scored private 0.745",
+        "Two folds on kidney_3_dense and kidney_2 with a fast 3D surface Dice computed during training",
+        "Threshold 0.05, 512 sliding window with 0.5 overlap, flip and multi-view TTA"
+      ],
+      "what_didnt_work": [
+        "A loss that optimizes the metric directly",
+        "Adam for the 3D model (NaNs), replaced by SGD",
+        "EfficientNet-B7 and Unet3+",
+        "A UNet pretrained from the MONAI Model Zoo",
+        "Zoom augmentation for 3D: better CV, worse public and private",
+        "Kidney mask from a segmentation net (many false positives); the algorithmic mask cut kidney regions for kidney_2 and lowered that fold sharply"
+      ],
+      "stack": ["unet++", "efficientnet-b5", "noisy-student", "dynunet", "monai", "2.5d", "boundary-loss", "cutmix", "pseudo-labeling", "external-data", "kidney-mask", "multi-axis-inference"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r9",
+      "rank": 9,
+      "team": "tereka",
+      "medal": "gold",
+      "score": "0.665096",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/tereka-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single U-Net with a MaxViT-tiny encoder and an added full-resolution stem, trained for 50 epochs with Dice loss, EMA, CutMix and MixUp, and inferred along three axes on 512 crops. The author aimed everything at regularization because CV was unstable and the public leaderboard was not trusted.",
+      "key_points": [
+        "Focus on regularization: EMA, CutMix and MixUp until epoch 25, CoarseDropout, strong geometric augmentation",
+        "A probability threshold on the sigmoid output (value not given) instead of the percentile threshold of many public notebooks, because the percentile was unstable in local CV",
+        "MaxViT-tiny beat MaxViT small and base",
+        "512 crops with stride 256 along xy, xz and yz; 1024 inference did not help"
+      ],
+      "what_didnt_work": [
+        "Bigger models (MaxViT base and small)",
+        "Larger inference size (1024)",
+        "Rotate90",
+        "Pretraining on other volumes (kidney_2 and kidney_1_voi)",
+        "Percentile thresholding"
+      ],
+      "stack": ["unet", "maxvit-tiny", "timm", "dice-loss", "ema", "cutmix", "mixup", "multi-axis-inference"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r13",
+      "rank": 13,
+      "team": "menno",
+      "medal": "silver",
+      "score": "0.647912",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/menno-13th-place-solution-4-panel-solo-model",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The old address https://www.kaggle.com/c/blood-vessel-segmentation/discussion/475117 returned only the page header."
+        }
+      ],
+      "summary": "A single U-Net with a MaxViT-tiny encoder trained on 4-panel images: four 256 px patches from consecutive slices tiled into one 512x512 image, an idea taken from the winning contrails solution. Inference averages rotations of each patch and runs along three orientations.",
+      "key_points": [
+        "4-panel input keeps 2.5D context inside a 2D image",
+        "Percentile normalization with the 2nd and 98th percentile of the whole kidney",
+        "Trained on three whole-kidney volume orientations with 0.4 patch overlap, about 490,000 images",
+        "No external data, no ensemble, no post-processing"
+      ],
+      "what_didnt_work": [
+        "Augmentations based on scaling of the image"
+      ],
+      "stack": ["unet", "maxvit-tiny", "segmentation-models-pytorch", "4-panel", "empatches", "multi-axis-inference"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r24",
+      "rank": 24,
+      "team": "siwooyong",
+      "medal": "silver",
+      "score": "0.608773",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/siwooyong-24th-place-solution-a-potential-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble of 2D U-Nets with a RegNetY-016 encoder on three stacked slices at original image size, trained with Tversky loss and a down-then-up resize augmentation, and inferred on upscaled input. The author could not build a reliable validation set, selected a variant that did well on public, and reports that unselected submissions would have reached the gold zone.",
+      "key_points": [
+        "Upscaling the input by 1.2 at inference gave 0.1 on the private leaderboard; 1.5 improved CV, public and private",
+        "Tversky loss (alpha 0.1, beta 0.9) to weight false negatives; a larger beta was better on private, but the final submission used a smaller beta that did well on public",
+        "Resolution augmentation: random down-then-up resize with scale 0.5 to 1.5",
+        "Original image size instead of resizing, because the mask resize in Albumentations uses nearest interpolation and damaged fine labels",
+        "No reliable validation set, named as the main difficulty"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling of kidney 2 and kidney 3",
+        "Heavier augmentations",
+        "Larger CNN backbones (overfit)",
+        "A 3D model",
+        "5, 7 or 9 input slices",
+        "The final selection: earlier submissions that were not selected would have reached the gold zone"
+      ],
+      "stack": ["unet", "regnety-016", "segmentation-models-pytorch", "timm", "2.5d", "tversky-loss", "resolution-augmentation", "upscaled-inference"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r41",
+      "rank": 41,
+      "team": "ZundaS",
+      "medal": "silver",
+      "score": "0.586977",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/zundas-41st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Two submissions from two members. One is an ensemble of se_resnext101_32x4d and mit_b2 with strong augmentation and training resolution raised from 512 to 1024 (public 0.834, private 0.586). The other detects and segments the kidney first with YOLOv8n and EfficientNet-B0 and predicts vessels only inside it, with morphological post-processing (public 0.857, private 0.519).",
+      "key_points": [
+        "Stronger augmentation, taken from the 1st place solution of the Vesuvius ink detection competition, is named as the main gain",
+        "Gradient accumulation to an effective batch size of 128 to stabilize training",
+        "Two-stage variant: kidney detection, kidney segmentation trained on LangSAM annotations, then vessels inside the kidney; public 0.857 and private 0.519",
+        "Mirror padding at the yz and zx edges, then binarization, morphological closing and fillPoly",
+        "A member regrets giving weight to the unstable CV and LB"
+      ],
+      "what_didnt_work": [
+        "Ideas for generalization (strong augmentation, pseudo labeling) were left out of the final submissions because they lowered CV and LB",
+        "The kidney-first submission fell from 0.857 public to 0.519 private"
+      ],
+      "stack": ["unet", "se_resnext101_32x4d", "mit_b2", "efficientnet", "yolov8n", "langsam", "kidney-mask", "morphological-closing", "gradient-accumulation"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r46",
+      "rank": 46,
+      "team": "j-s (write-up slug; authors JEANMPIA and Shashwat Raman)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/j-s-rank-46-solution-keep-the-cv-discipline",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/blood-vessel-segmentation/discussion/475050. The comments of other participants on this page were read too."
+        }
+      ],
+      "summary": "A single 2D U-Net with a maxvit_small_384 encoder on 384x384 tiles, trained for 15 epochs with light augmentation and validated on kidney_3 dense. The team ignored the public leaderboard by design, used last-epoch weights and a low threshold of 0.1, and still left out its best submission (0.615) because its leaderboard score was low.",
+      "key_points": [
+        "Validation on kidney_3 dense; the authors say they did not trust the leaderboard at all",
+        "Selection rules against shake-up: a tiling model for unknown test shapes, interpolation augmentations (resize, random resized crop) for a resolution shift, last-epoch weights",
+        "Single model, no ensemble, no post-processing, threshold 0.1",
+        "2.5D and 3D had the best CV but were not used because the z-axis resolution of the test data was in doubt"
+      ],
+      "what_didnt_work": [
+        "Most things the team tried",
+        "The best submission (0.615) was not selected because its public score was low",
+        "In the comments, a rank 54 participant says the team trusted the leaderboard too much and did not select a solo model at 0.61"
+      ],
+      "stack": ["unet", "maxvit-small", "2d-tiles", "volume-normalization", "last-epoch-weights"]
+    },
+    {
+      "id": "blood-vessel-segmentation/r158",
+      "rank": 158,
+      "team": "SlipknotTN",
+      "medal": "none",
+      "score": "0.491",
+      "sources": [
+        {
+          "url": "https://github.com/SlipknotTN/kaggle_sennet_vessels",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README of the participant's repository. The rank (158 of 1149 private, 880 public) is the author's own statement."
+        }
+      ],
+      "summary": "A single-slice 2D U-Net with a se_resnext50_32x4d encoder, trained on kidney_1_dense only at 512x512 with focal loss and validated on kidney_3_sparse. Inference ran at 768x864 with a five-crop maximum TTA and nearest-neighbour upscaling. The author rose from public rank 880 to private rank 158.",
+      "key_points": [
+        "Selected submission: public 0.585, private 0.491, local surface Dice 0.593 on kidney_3_sparse",
+        "Nearest-neighbour instead of bilinear upscaling of the prediction gave a significant gain in surface Dice",
+        "Five-crop TTA with a per-pixel maximum reduced false negatives",
+        "The encoder was chosen because other competitors used it heavily",
+        "The author did not use the physical um resolution of the scans and names this as a possible miss"
+      ],
+      "what_didnt_work": [
+        "A larger training set",
+        "BCE loss (predicted all zeros)",
+        "2.5D with 3 or 5 slices",
+        "Adding the full image to the TTA (too many false positives)",
+        "Several models diverged between local validation and the hidden test without an explanation"
+      ],
+      "stack": ["unet", "se_resnext50_32x4d", "segmentation-models-pytorch", "2d", "focal-loss", "five-crop-tta"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "blood-vessel-segmentation/i1",
+      "title": "With public and private rank uncorrelated, ranks 3 and 5 leaned on robustness arguments and densely labeled validation, not on the public score alone",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 3 trained the final models on all three kidneys, looked for models and thresholds where the score was flat, kept most models at 512 for fear of a shake-down (one used higher-resolution weights), and kept the magnification augmentation although it lowered public from 0.857 to 0.849. Rank 5 validated only on the two densely labeled kidneys; its submission with the higher CV was also the higher one on private (0.691 against 0.566) and on public, though the two CVs come from different kidneys. Neither rank 3 nor rank 1 selected its best private submission: rank 3 passed over a SeResNext at 0.753 private, in part because its public score was not high, and rank 1 selected ensembles at 0.744 and 0.774 over a single model at 0.835.",
+      "field_did": "Rank 41 gave weight to the public score and submitted a kidney-first pipeline at 0.857 public that scored 0.519 private, and dropped strong augmentation and pseudo labeling because they lowered CV and LB. Rank 24 selected a Tversky setting that did well on public and reports that unselected submissions would have reached the gold zone. Rank 46 distrusted the leaderboard by design and still left out its best submission (0.615) because its public score was low. Rank 6, a gold team, selected a kidney-mask submission it called 90% overfit to public (0.681 private) over one at 0.756.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The public kidney came from the same donor as training kidney 1 at the training resolution, while the private kidney came from another donor and beamline at 63.08 um/voxel. A public gain therefore measured fit to the training distribution, and one test volume per board made every score a sample of size one.",
+      "impact": "Kendall's tau between public and private rank among the top 50 was 0.0253 (p=0.795) per the organisers' paper. Rank 41: 0.857 public to 0.519 private. Rank 4's variant with a Canny kidney mask: 0.892 public, 0.313 private, against 0.884 and 0.712 without it (the write-up does not say whether the variant was selected).",
+      "transfer": "When each leaderboard split is a single volume, patient or site and the private one is announced as different, decide each change by a robustness argument and by CV on held-out units, and do not keep a change whose only support is the public score.",
+      "ranks": [3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/forcewithme-3rd-place-solution-refine-from-sparse-",
+          "quote": "there would be a substantial risk of a huge shake down.",
+          "note": "Section 3 'Maintaining an Appropriate Resolution' and the ablation table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/igor-krashenyi-4th-place-solution-boundary-dou-los",
+          "note": "Score table: Canny kidney post-processing 0.892 public, 0.313 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/zundas-41st-place-solution",
+          "quote": "I should not have been too aware of the unstable CV/LB, as the sample was not large enough for this competition.",
+          "note": "Co-author's part of the write-up"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/siwooyong-24th-place-solution-a-potential-solution",
+          "note": "The author reports unselected submissions in the gold zone"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/j-s-rank-46-solution-keep-the-cv-discipline",
+          "quote": "the LB for it was so low I did coward away from taking it, lesson learned."
+        },
+        {
+          "url": "https://www.biorxiv.org/content/10.1101/2024.08.25.609595v1.full",
+          "quote": "This highlights a high shake-up in rankings on both LBs",
+          "note": "Results, rank correlation of the top 50"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["shake-up", "public lb overfitting", "submission selection", "trust cv", "single test volume", "kendall tau", "domain shift"]
+    },
+    {
+      "id": "blood-vessel-segmentation/i2",
+      "title": "Random 3D rotation before slicing, so that training slices are not parallel to the volume axes",
+      "category": "augmentation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 rotated the volume at random in 3D and cut its 2.5D training slices from the rotated volume. Rank 2 drew 3D patches at random positions and random 3D rotations and calls this the same augmentation as rank 1.",
+      "field_did": "Without the idea, rank 1's own model cut slices only along the three volume axes and used 2D augmentation, and it scored 0.682 private. Every other write-up read (ranks 3, 4, 5, 6, 9, 13, 24, 41, 46 and 158) describes exactly that: axis-aligned xy, xz and yz slices with 2D flips, rotations and scaling. None of them mentions 3D rotation.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The gain appeared only on the private kidney, which differed in donor, beamline and voxel size. The source gives no mechanism. A plausible one is that oblique resampling varies vessel orientation, apparent thickness and interpolation blur, which the three fixed slicing planes never vary.",
+      "impact": "Rank 1 single model at 3072 inference: private 0.682 to 0.830, public 0.889 to 0.888. A second single model with rotation: 0.835 private, 0.867 public. The comparison is not clean: the author says the models differ in augmentation and in number of epochs (20 without rotation, 30 with it). Rank 2 gives no ablation.",
+      "transfer": "When a 3D volume is segmented with 2D or 2.5D models and the test volume comes from another scanner or subject, add random 3D rotation before slicing, and judge it on a held-out volume, because the in-distribution score may not move.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/clevert-1st-place-solution-code-updated",
+          "quote": "Random 3D rotation to get slices that is not necessarily parallel to axes.",
+          "note": "Augmentation list and the results table, rows 1 to 3"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/ryo-2nd-place-solution",
+          "note": "Data augmentation: random rotation and position, 'same as 1st place solution'"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["3d rotation", "oblique slices", "2.5d", "volume augmentation", "generalization", "affine 3d"]
+    },
+    {
+      "id": "blood-vessel-segmentation/i3",
+      "title": "Acting on the announced 63 um private voxel size, by resampling at inference or by shifting the scale augmentation",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 5 resampled the private volume in 3D with trilinear interpolation from 63.08 um to the 50 um of the training data, predicted, and resampled the prediction back. Rank 3 centred its scale augmentation on 0.8 (range 0.55 to 1.05) to imitate the private magnification during training.",
+      "field_did": "The rank 158 author states that the physical resolution of the scans was not used and names it as a possible miss. Rank 13 reports that scale augmentations did not work and used none. Rank 24 gained from upscaling the input by 1.2 at inference, but explains it as a form of dilation that reduced false negatives, not by the voxel size. Rank 6, a gold team, measured resizing to 50 um at 0.753 private and 0.799 public against 0.681 and 0.886 for the selected submission, and did not select it; the write-up gives no reason.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Vessels in the private kidney are about 20% thinner in voxels than in training, and the smallest ones are where models already missed most. The public kidney was at the training resolution, so the fix could not raise the public score and could lower it.",
+      "impact": "Rank 5 ensemble: private 0.634 to 0.670 with 3D resampling. Rank 3 MaxViT: private 0.633 to 0.652, public 0.857 to 0.849 with the magnification augmentation. Rank 24: 0.1 private from 1.2x inference upscaling.",
+      "transfer": "When the host announces the physical resolution of the hidden test data and it differs from training, resample the test input to the training spacing, or centre the scale augmentation on the ratio, even if the public score does not reward it.",
+      "ranks": [3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/ivan-panshin-5th-place-solution-3d-interpolation-i",
+          "quote": "the same ensemble scores 0.634 on private without interpolation, and 0.670 - with interpolation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/forcewithme-3rd-place-solution-refine-from-sparse-",
+          "quote": "the private test set was at 63um/voxel",
+          "note": "Section 2 'Emulating the Magnification of the Private Test Set' and the ablation table"
+        },
+        {
+          "url": "https://github.com/SlipknotTN/kaggle_sennet_vessels",
+          "note": "The author says the um resolution of the scans was not exploited"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/siwooyong-24th-place-solution-a-potential-solution",
+          "quote": "Simply increasing the image size by 1.2 for inference resulted in a 0.1 improvement on the private leaderboard."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/volodymyr-6th-place-solution-luck-is-all-you-need",
+          "note": "Unselected submissions with resizing to 50 um/voxel"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["voxel spacing", "resolution shift", "resampling", "trilinear interpolation", "scale augmentation", "magnification", "physical resolution"]
+    },
+    {
+      "id": "blood-vessel-segmentation/i4",
+      "title": "Refining the sparse kidney labels into dense pseudo labels, a gain that the public score did not show",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 trained on the dense labels of kidney 1 and kidney 3, generated the missing labels for sparse kidney 3 and then kidney 2 with thresholds set so that the labeled fraction matched the annotation proportion the organisers disclosed, and resumed training on real plus pseudo labels. Rank 5 chained soft pseudo labels from kidney_1 to kidney_2, an external kidney and an external spleen.",
+      "field_did": "Rank 24 tried pseudo labeling on kidney 2 and kidney 3 and saw no significant help. Rank 41 left pseudo labeling out of its final submissions because it lowered CV and LB. Rank 158 trained on kidney_1_dense only. The idea did not work for every gold team: rank 1 lists pseudo labels as not working and rank 4 saw no gain from densifying the sparse volumes.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "In a sparse volume the unlabeled vessels are trained as background, which teaches the false negatives on small vessels that rank 5 names as the main error. Rank 3's ablation shows the gain on private only, so a team that judged the step by the public score had no reason to keep it.",
+      "impact": "Rank 3 MaxViT-Large 512: private 0.652 to 0.727, public 0.849 to 0.846.",
+      "transfer": "When part of the training masks is known to be incomplete and the host states how incomplete, fill the gaps with model predictions thresholded to the stated proportion before the final training, and evaluate the step on a densely labeled held-out unit.",
+      "ranks": [3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/forcewithme-3rd-place-solution-refine-from-sparse-",
+          "note": "Section 1 'From Sparse to Dense' and the last two rows of the ablation table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/ivan-panshin-5th-place-solution-3d-interpolation-i",
+          "quote": "don't use hard labels. In other words, don't apply thresholding to the predictions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/zundas-41st-place-solution",
+          "note": "Generalization ideas including pseudo labeling were not adopted because they decreased CV/LB"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/siwooyong-24th-place-solution-a-potential-solution",
+          "note": "Pseudo labeling for kidney2 and kidney3 listed as not helping"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["sparse labels", "incomplete annotation", "label refinement", "self-training", "soft labels", "pseudo labels", "missing positives"]
+    },
+    {
+      "id": "blood-vessel-segmentation/i5",
+      "title": "A boundary term in the loss for a metric that scores only the surface",
+      "category": "loss_function",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 added a boundary loss and a custom surface-Dice-style loss to focal and Dice. Rank 4 trained both its 2D and 3D model with Boundary DoU loss. Rank 5 doubled the cross-entropy weight on boundary pixels. Rank 6 replaced BCE + Dice with BoundaryLoss.",
+      "field_did": "Rank 24 used Tversky loss and the rank 158 author used focal or Dice loss, and neither mentions a boundary term. The rank 13, 41 and 46 write-ups name no boundary term either, but the first and the last do not state their loss at all. Three gold teams did without one: rank 2 (focal), rank 9 (Dice) and rank 3 (loss not stated).",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Surface Dice at tolerance 0 counts only boundary voxels that match exactly, so a region loss that is satisfied by the vessel interior leaves the scored quantity under-trained, most of all on thin vessels that are nearly all boundary.",
+      "impact": "From the organisers' paper, not the write-ups: Boundary DoU loss added about 5% on private for rank 4, and loss changes lifted rank 1 from 0.534 to 0.682 private. The write-ups give no ablation.",
+      "transfer": "When the metric is a surface or boundary metric, add a boundary-weighted or boundary-overlap loss term to the region loss early, and compare it on the metric itself, not on Dice.",
+      "ranks": [1, 4, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/igor-krashenyi-4th-place-solution-boundary-dou-los",
+          "note": "Loss section: BoundaryDOULoss performed the best; BCE and focal listed as not working"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/volodymyr-6th-place-solution-luck-is-all-you-need",
+          "quote": "Luckily, I have come across BoundaryLoss, which worked firstly comparable to BCE+Dice loss and then better."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/ivan-panshin-5th-place-solution-3d-interpolation-i",
+          "quote": "CE with x2 weights for boundaries."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/clevert-1st-place-solution-code-updated",
+          "note": "Loss: 1.0 focal, 1.0 Dice, 0.01 boundary loss, 1.0 custom loss"
+        },
+        {
+          "url": "https://www.biorxiv.org/content/10.1101/2024.08.25.609595v1.full",
+          "note": "Summaries of Team 1 and Team 4 with the loss numbers"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["boundary loss", "boundary dou loss", "surface dice", "nsd", "boundary-weighted cross-entropy", "thin structures"]
+    },
+    {
+      "id": "blood-vessel-segmentation/i6",
+      "title": "Hand-built kidney-mask post-processing raised the public score and collapsed on the private kidney",
+      "category": "postprocessing",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 4 tried a Canny-based kidney segmentation as post-processing and saw public rise from 0.884 to 0.892 while private fell to 0.313. Its medal score (0.712) matches the blend without that step, which used only an ROI mask that the organisers' paper calls 2D-model-derived. The write-up does not say whether the Canny variant was among the selected submissions, so a deliberate rejection is not established.",
+      "field_did": "One of rank 41's two submissions predicted vessels only inside a kidney found by YOLOv8n and an EfficientNet-B0 kidney segmenter, with morphological closing and fillPoly afterwards; it scored 0.857 public and 0.519 private. Rank 6, a gold team, selected an intensity-threshold kidney mask after public rose from 0.874 to 0.882 and finished at 0.681, below its unselected submissions at 0.756.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The masks were tuned on intensities and edges of kidneys from the training beamline. The private kidney came from another donor and beamline, so a mask that cuts away kidney tissue deletes true vessels wholesale; rank 6 had already seen its mask cut regions of kidney_2 in validation. The link to the beamline is an inference, the sources do not state it.",
+      "impact": "Rank 4: 0.884 to 0.892 public, 0.712 to 0.313 private. Rank 41 kidney-first submission: 0.857 public, 0.519 private.",
+      "transfer": "When a rule-based mask or organ detector raises the public score by under a point and the hidden data comes from another device, leave it out, or require it to pass on every held-out volume without removing true positives.",
+      "ranks": [4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/igor-krashenyi-4th-place-solution-boundary-dou-los",
+          "note": "Score table and the list of what did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/zundas-41st-place-solution",
+          "quote": "Segmentation masks were used to reduce FP outside the kidney."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/volodymyr-6th-place-solution-luck-is-all-you-need",
+          "quote": "I understood that it was 90% overfit to Public LB, but I have decided to take the risk"
+        },
+        {
+          "url": "https://www.biorxiv.org/content/10.1101/2024.08.25.609595v1.full",
+          "note": "Team 4's post-processing: 3D predictions multiplied with ROI masks derived from the 2D model. The paper also credits Team 4 with a masking of the kidney outer edge, without a score."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["kidney mask", "roi masking", "canny", "organ detection", "false positive removal", "post-processing overfit"]
+    },
+    {
+      "id": "blood-vessel-segmentation/i7",
+      "title": "Threshold stability checked in local validation, and a probability cutoff instead of the percentile threshold of the public notebooks",
+      "category": "postprocessing",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 9 checked the percentile threshold in local CV, found it unstable, and used a probability threshold on the sigmoid output (value not given). Rank 3 looked for models that are stable under the threshold: its most stable single model moved by under 1 point of surface Dice across 0.2 of threshold, and it expected the stable range of the ensemble to be wider, potentially 0.3 to 0.4.",
+      "field_did": "According to rank 9, many public notebooks set the threshold as a percentile of the predicted probabilities, a habit carried over from earlier segmentation competitions. The public notebooks were not read, so their share of the field is not established. Rank 2 is a counter-example in the gold zone: it set the threshold from the expected vessel volume ratio and combined it with removal of disconnected chunks.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Surface Dice at tolerance 0 changes with every voxel of dilation or erosion, so the threshold moves the score directly. A percentile assumes that the vessel fraction of the test volume equals that of the validation volume, and both test kidneys were partial volumes with other sizes (about 1,013 and 501 slices).",
+      "impact": null,
+      "transfer": "When the metric depends on exact boundaries and the test volumes differ in extent from training, prefer the model and threshold with the widest flat region on held-out volumes over a percentile rule tuned on one volume.",
+      "ranks": [3, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/tereka-9th-place-solution",
+          "quote": "Because I checked percentile threshold in local cv, it's not stable."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/forcewithme-3rd-place-solution-refine-from-sparse-",
+          "quote": "A stable threshold is extremely crucial in segmentation competitions.",
+          "note": "Section 5 'Minimizing the Impact of Threshold Values'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/blood-vessel-segmentation/writeups/ryo-2nd-place-solution",
+          "note": "Counter-example: threshold by vessel volume ratio"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["threshold", "percentile threshold", "threshold stability", "surface dice", "public notebook"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The leaderboard extract omitted ranks 1, 2 and 46 and gave no team total, so the team names of ranks 1, 2 and 46 are taken from the write-up addresses, the rank 2 score from the organisers' paper, and no score is given for rank 46. Sources disagree on rank 2's public standing: the author states public 0.43 and rank 1052 in a passage that is partly struck through, the organisers' paper states public 0.04 and a jump of 1,022 places. The write-ups of ranks 7, 12 and 14 were not read. No bronze-zone write-up was found; the contrast below the medals is one GitHub README at rank 158. The public notebooks and the discussion list were not read, so the public baseline rests on statements of ranks 9 and 158. The organisers' paper was read only up to character 100,000 of 140,362 and its supplementary tables, including the nnU-Net baseline score, were not read; the PMC copy returned a browser check. Quotes passed through a small extraction model and may differ in punctuation."
+  }
+}

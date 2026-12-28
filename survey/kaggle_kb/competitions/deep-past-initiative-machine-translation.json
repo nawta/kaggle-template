@@ -1,0 +1,746 @@
+{
+  "schema_version": 1,
+  "slug": "deep-past-initiative-machine-translation",
+  "title": "Deep Past Challenge - Translate Akkadian to English",
+  "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation",
+  "year": 2026,
+  "kind": "featured",
+  "domains": ["text_nlp", "llm", "document_ocr"],
+  "task_types": ["seq2seq_generation"],
+  "traits": [
+    "small_data",
+    "noisy_labels",
+    "train_test_shift",
+    "cv_lb_mismatch",
+    "code_competition",
+    "inference_time_limit",
+    "external_data_allowed",
+    "unlabeled_data_available",
+    "llm_allowed",
+    "multi_stage_pipeline",
+    "custom_metric"
+  ],
+  "metric": "DPI BLEU / chrF++ (geometric mean of BLEU and chrF++)",
+  "n_teams": 2673,
+  "summary": "Translate Old Assyrian (Akkadian) cuneiform transliterations into English, sentence by sentence, in a notebook that runs on two T4 GPUs within nine hours. The official train.csv holds only about 1,561 document-level pairs with OCR and alignment noise, while most of the usable parallel text sits in scanned scholarly PDFs (partly in Turkish and German) and in untranslated transliterations that the host also released. The hidden test is sentence-level and comes from more varied sources than the training file.",
+  "baseline": "The common approach was to fine-tune ByT5 (mostly byt5-base) on train.csv plus the host's Sentences_Oare file with the host-recommended normalization, often after a pre-training stage on other Akkadian text, and to decode with beam search or single-model MBR. Rank 1 cites a public notebook that reached public LB 35.5 with MBR over a publicly shared model. Teams that stayed with public data and byt5-base finished in the silver zone at about 37.4 to 38.1 private (ranks 33 and 48 read here). Where the plain public notebooks finished on private was not established.",
+  "what_separated_top": "The gold teams read here treated the task as a data construction problem: they extracted sentence-level pairs from the scholarly PDFs with OCR and LLMs (from 14.5K samples at rank 4 to about 60K mined pairs at rank 2), and ranks 1 to 4 then worked on the quality of that corpus. Ranks 1 and 4 discarded train.csv, and rank 2 rebuilt it into sentence pairs. The field kept the model and decoding at the centre. Rank 33 trained on about 2,800 official sentence samples after an Akkademia stage, rank 28 on train.csv plus 7,660 pseudo-labelled pairs, and rank 48 on unfiltered Gemini pseudo labels and a third party's PDF pairs before train.csv; rank 24 is the exception, with about 55,000 filtered pairs that Gemini extracted or translated, and still finished silver. Rank 33 judged changes on the public leaderboard, rank 24 had a CV that it knew to be leaky, and rank 28 had one that moved against the leaderboard.",
+  "leaderboard_note": "Private leaderboard: rank 3 scored 41.5091, rank 4 40.8899, rank 10 39.9717, gold cutoff (rank 15) 39.2971, rank 16 (first silver) 39.2743, rank 49 37.3550 (still silver). The rows for ranks 1, 2, 11 and 20 were missing from the leaderboard extract; rank 1's write-up gives 42.8 private for its selected submission and 43.2 for an unselected one. The bronze cutoff was not captured. Public scores sat about 1 to 1.5 below private for several gold teams (rank 1: 41.6 public, 42.8 private; rank 10: 38.5 public, 39.9 private). Several write-up titles carry a rank one worse than the current leaderboard (20th is now 19, 23rd is 22, 25th is 24, 29th is 28), which points to a removal after they were posted.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Rows for ranks 3 to 49 except 11 and 20. No team total and no public or private label on the page."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "The extract held only the host's formatting guide for transliterations and translations. Metric, dates and team count were not in it."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 693: 2,673 teams, metric 'DPI BLEU / chrF++', 25 write-up links."
+    },
+    {
+      "url": "https://www.kaggle.com/code/ngyzly/lb-35-5-better-candidate-diversity-on-public-model",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public MBR notebook that rank 1 says it referred to for its MBR strategy. Known only through rank 1's write-up."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "deep-past-initiative-machine-translation/r1",
+      "rank": 1,
+      "team": "mutian, zhengru, yueting (Datatech Club, ShanghaiTech; team name not captured)",
+      "medal": "gold",
+      "score": "42.8 private, 41.6 public for the selected submission, per the write-up (leaderboard row not captured)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/dpc-1st-data-quality-dictates-everything",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "The team discarded train.csv and rebuilt the corpus from host and self-collected PDFs with GLM-OCR layout analysis and Gemini-3.0-pro-preview, in three corpus versions: cross-fold scores flagged tablets for re-extraction after the first, and length filters flagged more after the second. Eleven ByT5-XL models trained on different mixes of the three corpus versions, LLM-translated untranslated tablets and LLM synthetic pairs were quantized with ctranslate2 and combined by weighted MBR over beam and sampling candidates.",
+      "key_points": [
+        "Sentence-level pairs extracted from PDFs: data1 29,908 pairs (4,472 tablets), data2 30,931 pairs, data3 34,146 pairs (4,837 tablets); German and Turkish translations converted to English with Gemini",
+        "Quality loop: a 4-fold CV flagged 740 tablets whose cross-fold average geo_metric was below 20 for re-extraction and manual checks; length filters flagged 131 more",
+        "llmlabel: 21,759 LLM-translated pairs for 3,946 untranslated OARE tablets; a model trained on llmlabel alone scored 35.0 public / 37.1 private. Plus 9,685 dictionary-word-targeted and 4,972 free-form LLM synthetic pairs",
+        "ByT5-XL after moving up from byt5-base and byt5-large; best single float16 checkpoint 40.4 public / 42.0 private, which the authors say would have won as a single model",
+        "Checkpoints picked at 3 epochs by eval_loss, not eval_bleu or chrf, because local validation and the hidden test differ",
+        "Inference: ctranslate2 int8_float32, data-parallel on 2 T4 GPUs, close to the 9-hour limit; per model 4 beam candidates (beam 8) plus 2 samples each at temperatures 0.60, 0.80, 1.05; weighted MBR with chrF++, BLEU, Jaccard and a length reward",
+        "Selected submissions scored 41.6/42.8 (with repeated n-gram cleaning, chosen a day before the deadline for its public rank) and 41.2/42.4; the unselected best scored 41.5 public / 43.2 private"
+      ],
+      "what_didnt_work": [
+        "Decoder-only models (Qwen, translate-gemma)",
+        "Continual pre-training: the pre-training corpus was poor and hard to clean",
+        "Multilingual training with akka to en/de/tr prefixes",
+        "Using tablet context",
+        "Test-time fine-tuning on ByT5's own test outputs, tried and abandoned; the authors cite a community solution which says that heterogeneous models should be used",
+        "Pre-processing that standardized Sumerian spelling or determinatives, or stripped parenthetical text from translations",
+        "Post-processing names and places with onomasticon.csv",
+        "Repeated n-gram cleaning: higher public (41.6 vs 41.5), lower private (42.8 vs 43.2)"
+      ],
+      "stack": ["byt5-xl", "glm-ocr", "gemini-3.0-pro", "ctranslate2", "int8-quantization", "mbr-decoding", "llm-pseudo-labels", "llm-synthetic-data", "seq2seqtrainer"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r2",
+      "rank": 2,
+      "team": "wukeneth",
+      "medal": "gold",
+      "score": "The write-up states 41.9 public / 41.0 private; these labels do not fit the leaderboard (rank 3 has 41.5091 private) and may be swapped",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/2nd-place-data-centric-akkadian-nmt",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single vanilla ByT5-large trained on about 90,522 pairs. All gains came from the corpus: an LLM 'breaker' and 'fixer' that segmented and re-anchored the official documents into sentence pairs, and about 60,654 pairs mined from roughly 60 academic publications in Turkish, English, French and German.",
+      "key_points": [
+        "External mining of about 60 publications (149 sources) gave about 60,654 sentence pairs: Turkish 27,089, English 21,683, French 6,436, German 5,413, all translated to English at extraction; the author calls it the single biggest score improvement",
+        "LLM breaker: 1,558 clean documents became 9,378 sentence pairs; LLM fixer re-anchored corrupt fragments through OARE API word indices: 1,416 documents became 11,302 pairs",
+        "Prefer-English deduplication when a tablet appears in both English and Turkish or German papers; Turkish sources extracted three times, English papers weighted 2x",
+        "Consecutive sentences concatenated into document-level examples up to 768 UTF-8 bytes",
+        "Run 1 (submitted): lr 7e-5, Adafactor, effective batch 128, 16 epochs, epoch 15 chosen. The write-up's table gives Run 1 41.8-41.9 / 40.9-41.0, Run 2 42.1 / 40.9, Run 3 (about 100,143 pairs) 42.4 / 40.4 under the headers Public LB / Private LB",
+        "The author's stated miss: should have kept collecting external data instead of tuning the model"
+      ],
+      "what_didnt_work": [
+        "LLM translations generated from morphological metadata alone, without a reference English text, were too noisy and hurt the score",
+        "Word-level dictionary pairs ('translate Akkadian word to English') as training samples: no benefit",
+        "Fuzzy-matching post-processor for personal and place names against an OARE eBL dictionary of about 18k entries: no meaningful improvement and new errors"
+      ],
+      "stack": ["byt5-large", "adafactor", "llm-sentence-alignment", "pdf-mining", "ocr", "document-level-augmentation"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r3",
+      "rank": 3,
+      "team": "How I Learned to Stop Worrying",
+      "medal": "gold",
+      "score": "41.5091",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/3rd-synthetic-data-to-teach-oa-fundamentals",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Two stages on ByT5-Large and ByT5-XL: continued seq2seq pre-training on LLM-written drills (vocabulary, grammar, templates, names) plus all real data to teach Old Assyrian fundamentals, then fine-tuning on scholar-quality pairs and pseudo labels. A fine-tuned Qwen3-8B pairwise reward model picks the better of the two models' translations per sentence.",
+      "key_points": [
+        "Ablation (public / private): scholar data only, no CPT 39.9 / 40.3; CPT only 39.6 / 40.4; CPT then FT 40.6 / 41.0; plus 5k drill carry-over and competition tablet upsampling 40.8 / 41.4; plus 27.7K pseudo-labeled sentences 41.2 / 41.4; plus name swap 41.3 / 41.2",
+        "Synthetic drills from Claude 4.5 Sonnet and Gemini: about 90k vocabulary examples from 3k lemma-gloss pairs plus 60k multi-sense examples, about 50k grammar examples from about 500 rules of Kouwenberg 2017, about 150K slot-fill pairs from 600+ templates with onomasticon names",
+        "PDF extraction with Gemini-3.0-Pro at 576 DPI in 10-page overlapping chunks: about 36k pairs from 3.3k tablets, plus about 20k pairs from publications.csv OCR text",
+        "An explicit 'include ALL lines' instruction was needed; without it Gemini silently skipped damaged tablets and about 30% of pairs were lost",
+        "About 35k LLM translations of published_texts.csv with 8 few-shot examples retrieved by NV-Embed; self-reported high-quality share rose from 61% to 82%",
+        "CPT: 3 epochs (about 18K steps), long warmup then constant lr, grad clip 0.3, AWP; the 14k-step checkpoint was chosen by LLM qualitative analysis because rare names regressed after that. FT: cosine lr, AWP, EMA, label smoothing, name swap"
+      ],
+      "what_didnt_work": [
+        "CPT without the fine-tuning stage: 39.6 public, below the 39.9 baseline",
+        "Name swap augmentation: public 41.2 to 41.3, private 41.4 to 41.2",
+        "More pseudo labels and more drill carry-over (M2): 41.0 public, below B2's 41.2",
+        "CPT beyond 14K steps: rare names drift to frequent names and hallucinated names appear",
+        "Random few-shot sampling for LLM translation was weaker than embedding retrieval"
+      ],
+      "stack": ["byt5-large", "byt5-xl", "qwen3-8b", "reward-model", "claude-4.5-sonnet", "gemini-3.0-pro", "nv-embed", "continued-pretraining", "synthetic-drills", "pseudo-labeling", "awp", "ema", "label-smoothing"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r4",
+      "rank": 4,
+      "team": "Wisdom and Vitaly",
+      "medal": "gold",
+      "score": "40.8899",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/fourth-place-solution-writeup",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "The team discarded train.csv and built 14.5K training samples and a 392-sample validation set from the provided PDFs with PyMuPDF, Gemini 3.1 Flash through the UI, Google Translate for the non-English volumes and manual alignment correction. mT5-Large, two ByT5-Large variants and ByT5-XL each contribute candidates to a chrF++ MBR selection.",
+      "key_points": [
+        "New training set of 14.5K samples from the PDFs; train.csv dropped because all of it can be found in those documents",
+        "Validation on one whole volume, AKT 6d (392 samples)",
+        "Alignment in two stages: heuristic splitting (punctuation, target of 34 words per sentence, paragraph breaks), then manual correction with Gemini for uncertain splits",
+        "Non-English volumes (AKT 1, 2, 3, 4, 7, 9, 10, Hecker) translated with GOOGLETRANSLATE in Google Sheets, not an LLM",
+        "Transliteration style normalized at character and word level, for example GUŠKIN to KÙ.GI",
+        "10 candidates per input from 4 models (3 + 1 + 3 + 3); the one with the highest average chrF++ against the others wins. Checkpoint weight averaging and length penalty 1.7",
+        "Post-processing limited to Unicode fractions; most other post-processing lowered the public score"
+      ],
+      "what_didnt_work": [
+        "Capitalizing personal names in transliterations from OA_Lexicon_eBL.csv; forms such as 'a-na' are ambiguous",
+        "Splitting training data into finer sentences to match Sentences_Oare_FirstWord_LinNum.csv: lower local validation",
+        "Tesseract for PDF text: errors on apostrophes, quotes and superscripts",
+        "Most post-processing tricks"
+      ],
+      "stack": ["mt5-large", "byt5-large", "byt5-xl", "pymupdf", "gemini-3.1-flash", "google-translate", "mbr-decoding", "checkpoint-averaging", "manual-alignment"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r5",
+      "rank": 5,
+      "team": "ebi & okumura",
+      "medal": "gold",
+      "score": "40.8077",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/5th-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single ByT5-xl trained in a chain: span-corruption pre-training on the untranslated transliterations, fine-tuning on the EvaCun ORACC parallel corpus, then on about 20k PDF-extracted pairs, then on pseudo labels and back-translated synthetic data, and finally on PDF data with tablet context. Four fold models are weight-averaged into one model for CTranslate2 inference.",
+      "key_points": [
+        "Ablation on ByT5-xl (private / public): PDF data only 35.4 / 35.1; + CPT 38.9 / 38.0; + EvaCun 39.7 / 38.7; + tablet context 39.8 / 39.2; + synthetic data 40.7 / 40.2; + 4-fold weight average 40.8 / 40.1",
+        "PDF extraction: about 20,251 pairs from 20 volumes with a four-phase VLM pipeline (Qwen 3.5 Plus, Gemini 3.1 Flash Lite for Turkish and German), about $15 in API fees",
+        "Synthetic data: forward-model pseudo labels for published_texts.csv, plus 10,000 LLM-written English sentences back-translated to Akkadian by a reverse model trained with the same pipeline",
+        "Validation: 25% of train.csv held out, stratified by length ratio; token-level validation loss was the main offline metric, which the team found reasonably well correlated with the leaderboard",
+        "Tablet context: up to 2 previous lines of the same tablet prepended, using line_start from test.csv",
+        "CTranslate2 gave about a 5x speed-up over HuggingFace; int8_float32 quantization cost about 0.1 LB"
+      ],
+      "what_didnt_work": [
+        "LGBM reranker on beam candidates: +0.2 CV, no leaderboard effect",
+        "Fine-tuned LLM listwise reranker: no CV or leaderboard gain",
+        "Sampling-based back-translation; beam search was used instead",
+        "Tagged back-translation",
+        "Decoding-time logit-averaging ensemble: the gain disappeared as the models got stronger",
+        "ByT5-xxl ran on two T4s with a patched CTranslate2 but was not trained in time",
+        "Scaling back-translation from 10k to 100k: -0.1 public, +0.3 private"
+      ],
+      "stack": ["byt5-xl", "span-corruption", "evacun", "back-translation", "pseudo-labeling", "ctranslate2", "weight-averaging", "tablet-context", "qwen3.5", "gemini-3.1-flash-lite"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r10",
+      "rank": 10,
+      "team": "Kelvin",
+      "medal": "gold",
+      "score": "39.9717",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/10th-place-solution-seq2seq-cpt-pseudo-label",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Continual pre-training on document-level Akkadian text, sentence-level fine-tuning on official plus OCR-cleaned external data, then retraining with pseudo labels for published_texts. ByT5-Large, ByT5-XL and MADLAD-400-3B-MT are combined with MBR decoding.",
+      "key_points": [
+        "Single models (public / private): ByT5-Large 37.4 / 39.3, ByT5-XL 37.6 / 39.2, MADLAD-400-3B-MT 37.3 / 38.9; three-model MBR ensemble 38.5 / 39.9",
+        "PDFs read page by page with GLM-OCR (0.9B); Gemini, GPT and Claude APIs did sentence alignment, OCR noise removal and normalization",
+        "CPT for 3 epochs then SFT consistently beat direct fine-tuning (no numbers given)",
+        "Pseudo labels for published_texts from the best single model, then all three models retrained",
+        "One fold held out of every training stage for validation"
+      ],
+      "what_didnt_work": ["Direct fine-tuning without the CPT stage scored lower"],
+      "stack": ["byt5-large", "byt5-xl", "madlad-400-3b-mt", "glm-ocr", "continued-pretraining", "pseudo-labeling", "mbr-decoding"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r12",
+      "rank": 12,
+      "team": "Ha-ar-pì-im",
+      "medal": "gold",
+      "score": "39.7225",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/12th-place-notebooklm-and-single-byt5-base-model",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single ByT5-base with no ensemble reached gold on data alone. NotebookLM extracted pairs from tablet screenshots in small batches, and the model was trained in three stages: all 81K pairs, then the 28K human-labelled pairs, then LoRA on about 1.5K competition pairs.",
+      "key_points": [
+        "About 81K unique pairs: about 28K human-labelled (PDFs plus train.csv), about 11K custom template pairs filled with onomasticon names and random numbers, about 3K from publications.csv, the rest pseudo-labelled from untranslated published_texts.csv",
+        "Leaderboard by stage: about 35 after stage 1, 38+ after stage 2, about 39 after stage 3; a model on human-labelled data only reached about 37 with 25K pairs",
+        "Two-stage training gave +2 to +3 BLEU on local validation over training on human-labelled data only",
+        "Feeding NotebookLM 1 to 5 tablets per batch gave more sentence pairs than larger batches",
+        "A plateau at 38.1 broke only after publications.csv data was added to the pre-training stage and the dataset was refined further",
+        "No paid API; NotebookLM did extraction, preprocessing and pseudo-labelling"
+      ],
+      "what_didnt_work": [
+        "Data from Sentences_Oare_FirstWord_LinNum.csv made local validation or the public score worse",
+        "A few ByT5-large experiments were unsuccessful",
+        "Adding more data such as ATHE and CAD did not break the 38.1 plateau"
+      ],
+      "stack": ["byt5-base", "notebooklm", "lora", "pseudo-labeling", "template-synthetic-data", "staged-fine-tuning"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r14",
+      "rank": 14,
+      "team": "H&B&Z",
+      "medal": "gold",
+      "score": "39.5518",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/llm-online-learning-is-all-you-need",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Decoder LLMs (Qwen3-14B, Qwen2.5-14B, Phi-4) and ByT5-Large trained by SFT with distillation and an RL stage, then adapted to the test set by 'online learning': the LLMs pseudo-label the full test set, ByT5-Large trains on those labels, its predictions fine-tune the LLMs, and the loop repeats across architectures.",
+      "key_points": [
+        "Test-time cross-architecture pseudo-labeling on the roughly 4,000 test sentences; the gain came only when the alternating models were very different",
+        "Qwen3-14B after SFT on RAG pseudo labels: 36.1 public / 37.9 private; after RL on cleaned data: 36.9 public / 38.1 private; the team's final score is 39.5518 and the write-up does not isolate the online-learning step",
+        "Pseudo labels for published_texts.csv by retrieval-augmented generation: Qwen3-8B-Embedding retrieves the top 3 extracted pairs as context",
+        "Sentence pairs extracted from publications.csv with Gemini 3.1 Flash; bad train.csv rows regenerated with the same RAG approach",
+        "The author reports that CV was unstable and that train and test differ a lot"
+      ],
+      "what_didnt_work": [
+        "Self-training within one architecture (an LLM on its own outputs, or ByT5 on its own outputs): marginal gain",
+        "SFT on the first extraction gave Qwen many hallucinations; the author suggests that the data may need further cleaning or formatting"
+      ],
+      "stack": ["qwen3-14b", "qwen2.5-14b", "phi-4", "byt5-large", "qwen3-8b-embedding", "rag", "test-time-training", "pseudo-labeling", "reinforcement-learning", "gemini-3.1-flash"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r24",
+      "rank": 24,
+      "team": "Logistic A",
+      "medal": "silver",
+      "score": "38.6113",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/25th-post-training-qwen2-5-32b-and-72b-with-gemi",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The URL says 25th and the page title 24th; the leaderboard shows rank 24."
+        }
+      ],
+      "summary": "A six-day entry that LoRA-tuned Qwen2.5-32B and 72B, plus ByT5-Base, on about 55,000 Gemini-extracted and Gemini-translated pairs in both directions. Validation was a perturbed train.csv that the authors knew to be leaky.",
+      "key_points": [
+        "Gemini extracted pairs from each PDF page and split and translated the published texts; about 55,000 pairs after manual cleaning and LLM-as-a-judge filtering, doubled to about 110,000 by training both directions",
+        "Competition train data not used and not cleaned",
+        "Qwen2.5-32B and 72B: 3 epochs on 8x B200, LoRA rank 64, alpha 128; ByT5: 15 epochs, lr 3e-4; hyperparameters tuned by the Qgentic-AI agent",
+        "Validation on a perturbed train.csv reached about 43 CV; leakage remained",
+        "Post-processing: base Qwen2.5-72B prompted to remove repeated phrases, plus regex cleaning for gaps, months and fractions"
+      ],
+      "what_didnt_work": [
+        "Any ByT5 of Large size or bigger",
+        "MBR",
+        "Using the competition training data",
+        "Translating Akkadian to Arabic to English",
+        "Training a judge model to grade translation quality"
+      ],
+      "stack": ["qwen2.5-32b", "qwen2.5-72b", "byt5-base", "lora", "gemini", "llm-as-a-judge", "bidirectional-training", "llm-postprocessing"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r28",
+      "rank": 28,
+      "team": "nawta",
+      "medal": "silver",
+      "score": "38.3711",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/silver-medal-solution29th-byt5-xl-custom-cpt-wi",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The title says 29th; the leaderboard shows rank 28."
+        }
+      ],
+      "summary": "ByT5-XL started from a publicly shared Akkadian checkpoint, with a custom span-corruption CPT on 79,604 transliteration-only texts and a light fine-tune on train.csv (1,561 pairs) plus 7,660 pairs pseudo-labelled by the starting model. Every fine-tuned variant scored below the starting checkpoint on the leaderboard, and each one with a reported CV had raised it, so the author concluded that CV and LB were inversely correlated.",
+      "key_points": [
+        "Write-up table (CV / LB): starting 'base model' without further fine-tuning 12.4 / 38.0; CPT 400 + FT 5 epochs 40.5 / 35.0; CPT 1600 + FT 43.7 / 37.6; translit-only CPT 44.2 / 36.7; ByT5-base FT with augmentation 53.3 / 29.2",
+        "Supervised data was train.csv (1,561 pairs) plus 7,660 synthetic pairs; no pairs were extracted from the PDFs",
+        "Model scale: ByT5-XL at LB 38.0 against 23.6 for ByT5-base in the author's runs",
+        "BF16 is mandatory for ByT5: FP16 scored 0.54 against 25.95",
+        "MBR with chrF++ over 2 beam candidates and 1 sample from one model; post-processing kept to normalization",
+        "Author's stated misses: CPT data matched to the test distribution, lighter adaptation, an ensemble of CPT-only models"
+      ],
+      "what_didnt_work": [
+        "Aggressive fine-tuning: CV 53.3, LB 29.2",
+        "KL-anchored LoRA: LB 37.1, below the starting checkpoint's 38.0",
+        "Heavy post-processing: LB -0.2 to -0.4",
+        "Flan-T5 refinement pass: LB 21.1, proper nouns destroyed",
+        "NLLB 3.3B: LB 31.9",
+        "Longer sequences (max 512, 1024): CV dropped",
+        "Inference parameter tuning: no change"
+      ],
+      "stack": ["byt5-xl", "span-corruption", "continued-pretraining", "lora", "kl-distillation", "mbr-decoding", "bf16", "pseudo-labeling"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r33",
+      "rank": 33,
+      "team": "Neural Scribes",
+      "medal": "silver",
+      "score": "38.1429",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/32nd-byt5-base-fine-tuning-no-llms-no-synthet",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The write-up says rank 32 of 2,674 teams; the leaderboard shows rank 33."
+        }
+      ],
+      "summary": "byt5-base only, with public data only and no LLM, synthetic data, ensemble or post-processing: a first stage on about 69k Akkademia pairs, then about three months of 3-epoch cycles on about 2,800 sentence-level samples from the official files, each cycle judged by a leaderboard submission. Public 37.6, private 38.1.",
+      "key_points": [
+        "Supervised data: train.csv (1,561 documents), about 199 recovered transliterations from published_texts.csv, 841 gold pairs from Sentences_Oare_FirstWord_LinNum.csv; about 2,800 sentence-level samples after splitting",
+        "Stage 1 on akkademia_train_CLEAN.csv (about 69k pairs) for grammar and morphology; without it the model treats Old Assyrian as foreign",
+        "The leaderboard was the evaluation loop: train 3 epochs, submit, read the score, continue; 21 epochs in total",
+        "Host-recommended normalization of training data; inference with num_beams 6, length_penalty 0.91, no input or output processing",
+        "Listed as not attempted: ByT5-Large or XL, a PDF extraction pipeline, pseudo-labeling, synthetic data. The author notes that top teams built 30k+ pairs with Gemini"
+      ],
+      "what_didnt_work": [
+        "early_stopping=True in generation caused repetition",
+        "length_penalty below 0.91",
+        "A complex post-processing pipeline gave no benefit and sometimes broke correct output"
+      ],
+      "stack": ["byt5-base", "akkademia", "staged-fine-tuning", "beam-search", "leaderboard-probing"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/r48",
+      "rank": 48,
+      "team": "Giovanny Rodríguez",
+      "medal": "silver",
+      "score": "37.3975",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/multi-phase-curriculum-training",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solutions index lists this write-up as rank 47; the leaderboard row that carries it is rank 48. The page names @arnavmishra02 as the member."
+        }
+      ],
+      "summary": "byt5-base trained through seven sequential curriculum phases, from dictionary pairs through Gemini back-translations, a third party's PDF-extracted dataset, Gemini pseudo labels on OARE and CDLI texts, and published translations, ending on train.csv at a 10x lower learning rate. Joint Dropout augmentation was applied in every phase. No ensemble and no post-processing.",
+      "key_points": [
+        "Seven phases, each resuming from the last checkpoint: dictionary (10 epochs, 2e-4), back-translation (10, 1e-4), PDF dataset (5), Gemini pseudo labels (5), 10K CDLI texts translated by Gemini (5), published OARE translations (5), train.csv gold (9 epochs, 1e-5)",
+        "The PDF-derived pairs came from another participant's public HuggingFace dataset (phucthaiv02/akkadian-translation), not from the team's own extraction",
+        "Joint Dropout (dropping random tokens from source and target) added about 0.2 LB per dataset",
+        "Validation was a random 90/10 split of each phase's data; the last phase kept the best checkpoint by eval_loss",
+        "Host-recommended normalization and a simple sentence aligner that splits a document only when line counts match"
+      ],
+      "what_didnt_work": [
+        "The write-up lists no failed experiments. Not tried: ByT5-Large or larger, checkpoint ensembles, retrieval at inference, LLM post-processing"
+      ],
+      "stack": ["byt5-base", "curriculum-learning", "joint-dropout", "gemini-pseudo-labels", "back-translation", "label-smoothing"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/u1",
+      "rank": null,
+      "team": "Unknown (author of '2-stage CV, CPT and MBR decoding')",
+      "medal": "unknown",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/2-stage-cv-cpt-and-mbr-decoding",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solutions index lists this write-up as rank 49. The leaderboard extract did not attach it to a row, so the rank is left unknown."
+        }
+      ],
+      "summary": "byt5-base with continual pre-training on an Akkadian corpus, then per-fold two-stage fine-tuning (official plus cleaned external data for 10 epochs, official data only for 5 epochs at 0.1x learning rate) under a 3-fold Group K-Fold. The three fold checkpoints are averaged into one model and decoded with MBR over beam candidates. The write-up gives no scores.",
+      "key_points": [
+        "Group K-Fold with k=3 grouped by identifier, with overlap checks against the external data",
+        "Final stage fine-tunes on the official data only",
+        "Weight soup of the three fold checkpoints, 1/3 each",
+        "MBR over up to 10 candidates from beam 12, ranked by a modified chrF++ with a penalty for mismatched <gap> counts and a bonus for beam rank",
+        "Normalization: one canonical <gap> token, decimals to fractions, subscript numerals to accented vowels"
+      ],
+      "what_didnt_work": [],
+      "stack": ["byt5-base", "continued-pretraining", "group-kfold", "model-soup", "mbr-decoding"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "deep-past-initiative-machine-translation/i1",
+      "title": "Rebuilding the parallel corpus from scholarly PDFs with OCR and LLM extraction instead of training on the 1,561-document train.csv alone",
+      "category": "external_data",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 1 and 4 discarded train.csv and re-extracted sentence-level pairs from the PDFs (rank 1: 34,146 pairs from 4,837 tablets; rank 4: 14.5K samples). Rank 2 mined about 60,654 pairs from about 60 publications in four languages and trained on about 90,522 pairs. Rank 3 extracted about 36k pairs from 3.3k tablets plus 20k from OCR text, rank 5 about 20,251 pairs for about $15, and rank 12 reached gold with a single byt5-base trained on about 81K pairs, of which about 28K were human-labelled (from the PDFs and train.csv) and most of the rest pseudo-labelled.",
+      "field_did": "Rank 33 trained on about 2,800 sentence-level samples from the official files after an Akkademia stage and lists a PDF extraction pipeline as not attempted. Rank 28 fine-tuned on train.csv (1,561 pairs) plus 7,660 pseudo-labelled pairs and used PDF text for its pre-training corpus only. Rank 48 took PDF-derived pairs from another participant's public dataset and ended its curriculum on train.csv. Extraction alone did not decide the medal: rank 24 also built about 55,000 pairs that Gemini extracted from PDFs or translated from the published texts, in six days, and finished silver.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The official file is small, document-level and noisy, while the test is sentence-level and drawn from many publications. The PDFs hold the scholars' own sentence-aligned translations for thousands of tablets, so extracting them multiplied the clean supervised data by ten or more and matched the test format. Models stopped overfitting, and larger ByT5 variants became usable.",
+      "impact": "Rank 2 calls external PDF mining 'the single biggest score improvement' without a number. Rank 12: a model on human-labelled pairs only reached about 37 LB with 25K pairs. Rank 33, with about 2,800 official sentence samples, scored 38.1 private against 42.0 private for rank 1's best single model.",
+      "transfer": "When the host releases raw source documents (scans, PDFs, untranslated text) next to a small curated training file, check how much labelled data the raw documents contain before tuning models, and budget the first weeks for an extraction pipeline with OCR and an LLM.",
+      "ranks": [1, 2, 3, 4, 5, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/2nd-place-data-centric-akkadian-nmt",
+          "quote": "This was the single biggest score improvement.",
+          "note": "Section on external data. The summary also says 'This competition is a data bottleneck problem.'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/dpc-1st-data-quality-dictates-everything",
+          "note": "Section 'Data is the Most Important': train.csv discarded, data1 to data3 sizes"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/3rd-synthetic-data-to-teach-oa-fundamentals",
+          "note": "PDF extraction: 3.3k tablets, about 36k sentence pairs; about 20k pairs from publications.csv OCR text"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/fourth-place-solution-writeup",
+          "quote": "we completely discarded train.csv, and built a new dataset from the provided documents",
+          "note": "Train dataset of 14.5K samples"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/5th-solution",
+          "note": "About 20,251 pairs, about $15 for the whole extraction"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/12th-place-notebooklm-and-single-byt5-base-model",
+          "note": "About 81K unique pairs, about 28K of them human-labelled; up to about 37 LB with 25K human-labelled pairs only"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/32nd-byt5-base-fine-tuning-no-llms-no-synthet",
+          "note": "Data table (about 2,800 sentence-level samples) and the list of things not attempted, which includes a PDF extraction pipeline"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/silver-medal-solution29th-byt5-xl-custom-cpt-wi",
+          "note": "Stage 2 fine-tuning data: train.csv 1,561 pairs plus 7,660 synthetic pairs"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pdf extraction", "ocr", "gemini", "data-centric", "low-resource mt", "corpus construction", "external data", "akkadian", "old assyrian", "train.csv discarded"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/i2",
+      "title": "Using cross-fold model scores and extraction audits to find and re-extract bad tablets, instead of training on the first LLM extraction",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 trained a 4-fold CV on its extracted corpus, flagged the 740 tablets whose cross-fold average metric was below 20 for re-extraction and manual checks, then flagged 131 more by length filters, producing three corpus versions. Rank 3 found that Gemini silently skipped damaged tablets unless told to include all lines, graded the sentence pairs split from the competition data with an LLM judge, and gave its competition and PDF pairs 2x weight in pre-training (the page does not tie that weight to the grades). Rank 2 re-anchored corrupt fragments through OARE word indices and preferred the English source when a tablet appeared in several languages. Rank 4 corrected sentence alignment by hand and asked Gemini about uncertain splits.",
+      "field_did": "The lower-ranked write-ups read here applied rule-based normalization only. Rank 48 trained on Gemini pseudo labels for the whole OARE corpus, 10K Gemini-translated CDLI texts and a third party's PDF dataset with a simple aligner and no quality filter. Rank 33 followed the host's normalization list. Cleaning was not absent in silver: rank 24 filtered its pairs manually and with an LLM judge within a six-day effort. Rank 14 (gold) reports many hallucinations from Qwen after SFT on its first extraction and suggests that the data may need further cleaning.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "LLM extraction from scans fails silently: skipped lines, misaligned sentences, OCR noise in names and numbers. A model trained on such pairs learns to hallucinate names and to drop content, which BLEU and chrF++ both punish. Scoring each tablet with models trained on the other folds turns the model itself into a detector of bad pairs.",
+      "impact": "Rank 1 single ByT5-XL models, quantized (public / private): data1 39.6 / 40.4, data2 after re-extracting the 740 flagged tablets 39.7 / 40.9, data3 40.1 / 40.6. Rank 3: about 30% of pairs were lost before the 'include ALL lines' instruction.",
+      "transfer": "When training data comes from an LLM or OCR pipeline, run out-of-fold predictions on it, re-extract or hand-check the items with the lowest out-of-fold score, and count the extracted items per document to catch silent skips before scaling the pipeline up.",
+      "ranks": [1, 2, 3, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/dpc-1st-data-quality-dictates-everything",
+          "quote": "Pre-process the training data as carefully as possible, and post-process the model output as little as possible.",
+          "note": "Data section: data2 built by filtering cross-fold average geo_metric < 20 (740 tablets), data3 by length filters (131 tablets)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/3rd-synthetic-data-to-teach-oa-fundamentals",
+          "quote": "Without it, the gemini silently skipped damaged tablets, losing ~30% of pairs.",
+          "note": "PDF extraction section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/2nd-place-data-centric-akkadian-nmt",
+          "quote": "only the English version is kept",
+          "note": "Also the LLM fixer, which re-anchors fragments through OARE API word indices"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/fourth-place-solution-writeup",
+          "quote": "Manually inspect the splits and make corrections."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/multi-phase-curriculum-training",
+          "note": "Data sources and preprocessing: Gemini pseudo labels and third-party PDF data used with rule normalization only"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["data quality", "out-of-fold filtering", "re-extraction", "label noise", "llm extraction audit", "confident learning", "alignment", "llm judge"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/i3",
+      "title": "Selecting by validation loss or on a held-out volume, while lower-ranked teams steered by the public leaderboard or a CV that moved against it",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 5 held out 25% of train.csv stratified by length ratio and used token-level validation loss as the main offline metric, which it found reasonably well correlated with the leaderboard. Rank 1 picked its 3-epoch checkpoints by eval_loss, not BLEU or chrF, because local validation and the hidden test differ; three of its eleven ensemble models used a train/validation split of the re-extracted corpus (9:1 where the table gives the ratio) and the other eight trained on all of it. Rank 4 held out a whole volume (AKT 6d, 392 samples) and does not say how it related to the leaderboard. Rank 2 chose its final run for the smaller gap between its two leaderboard scores. Even so, gold teams did not fully trust CV: rank 14 calls its CV unstable and rank 10 selected its best single model by CV and leaderboard together.",
+      "field_did": "Rank 33 mentions no local validation and ran about three months of train, submit, read the public score cycles. Rank 28, which does not say what its CV set was, found that fine-tuning raised CV and lowered the leaderboard score (CV 53.3 with LB 29.2 at the extreme) and advises trusting the leaderboard when the two diverge. Rank 24 validated on a perturbed train.csv that it knew to be leaky. Rank 48 used a random 90/10 split of each curriculum phase.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "train.csv is narrow and document-level, and the hidden test is sentence-level from broader sources, so BLEU on a train.csv fold rewards memorizing that file's style. Validation loss was a steadier signal for rank 5, even on held-out train.csv rows, and an offline signal lets a team rank data and training changes offline at a rate that leaderboard probing cannot match.",
+      "impact": "Rank 28: CV 40.5 / LB 35.0, CV 44.2 / LB 36.7 and CV 53.3 / LB 29.2 against LB 38.0 for the starting checkpoint. Rank 5 gives no correlation figure. Rank 1's submission chosen by public rank scored 42.8 private against 43.2 for the unselected best.",
+      "transfer": "When the training file differs in granularity or source from the test set, build the validation set from data shaped like the test (here sentence-level pairs from held-out documents), monitor validation loss as well as the metric, and treat a CV that rises while the leaderboard falls as a sign that the validation data is wrong, not as a reason to steer by the leaderboard.",
+      "ranks": [1, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/5th-solution",
+          "quote": "validation loss (token-level cross entropy loss) was reasonably well correlated with LB score",
+          "note": "CV strategy section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/dpc-1st-data-quality-dictates-everything",
+          "quote": "relying on the Public LB for post-processing brings the risk of overfitting and shake-up.",
+          "note": "Also: checkpoints chosen by eval_loss rather than eval_bleu/chrf"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/fourth-place-solution-writeup",
+          "note": "Validation set: volume AKT 6d, 392 samples"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/2nd-place-data-centric-akkadian-nmt",
+          "quote": "more stable public/private alignment",
+          "note": "Reason given for submitting Run 1"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/10th-place-solution-seq2seq-cpt-pseudo-label",
+          "quote": "We selected the best single model based on cross-validation and leaderboard performance."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/llm-online-learning-is-all-you-need",
+          "quote": "The test and train data varies lots and cv is not stable."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/32nd-byt5-base-fine-tuning-no-llms-no-synthet",
+          "quote": "The leaderboard became our continuous evaluation framework.",
+          "note": "Stage 2 training loop"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/silver-medal-solution29th-byt5-xl-custom-cpt-wi",
+          "note": "Ablation table of CV against LB and the statement that CV and LB are inversely correlated for fine-tuned models"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["cv lb mismatch", "validation loss", "eval_loss", "holdout volume", "leaderboard probing", "distribution shift", "checkpoint selection"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/i4",
+      "title": "Back-translation through a reverse model and LLM-written vocabulary and grammar drills added about 0.4 to 0.9 on top of the real pairs",
+      "category": "synthetic_data_generation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 5 pseudo-labelled the untranslated published_texts.csv with its forward model and back-translated 10,000 LLM-written English sentences with a reverse English-to-Akkadian model. Rank 3 generated several hundred thousand drill examples (vocabulary, grammar rules from Kouwenberg 2017, slot-fill templates with onomasticon names) for the pre-training stage and added 27.7K pseudo-labelled sentences to the fine-tune. Rank 1 added 21,759 LLM-translated pairs for untranslated tablets and 14,657 LLM synthetic pairs to some ensemble members.",
+      "field_did": "The configuration without the idea is real PDF pairs with CPT and EvaCun (rank 5: 39.8 private) or CPT then fine-tuning on scholar data (rank 3: 41.0 private, where the CPT stage already contains the drills). The field did use synthetic data in places, so this is not exclusive to gold: rank 48 trained early curriculum phases on Gemini back-translations and Gemini pseudo labels with byt5-base, and rank 28 added 7,660 pairs pseudo-labelled by its starting model. Rank 33 lists synthetic data and pseudo-labeling as not attempted. Rank 2 (gold) found word-level dictionary pairs and translations generated from morphological metadata unhelpful.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Thousands of transliterations have no translation, and rare vocabulary, names and number expressions appear too seldom in the real pairs. Pseudo labels and back-translation from an already strong model cover that text, and targeted drills expose the model to each lemma and grammar rule. The gain depended on the generator's quality: rank 5 needed beam search for back-translation, and rank 2's reference-free LLM translations hurt.",
+      "impact": "Rank 5: + synthetic data 39.8 to 40.7 private, 39.2 to 40.2 public. Rank 3: drill carry-over plus tablet upsampling 41.0 to 41.4 private; 27.7K pseudo labels 40.8 to 41.2 public with private unchanged at 41.4. Rank 1: a model on LLM labels alone scored 37.1 private.",
+      "transfer": "When a low-resource translation task comes with untranslated source text, first train a strong forward and reverse model on clean real pairs, then add pseudo labels and beam-search back-translation and check each addition against a held-out set; do not add LLM translations that have no reference to anchor them.",
+      "ranks": [1, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/5th-solution",
+          "quote": "generating synthetic data via pseudo-labeling and back-translation",
+          "note": "Ablation table, rows '+ tablet context' and '+ synthetic data'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/3rd-synthetic-data-to-teach-oa-fundamentals",
+          "note": "Ablation table rows B0, B1, B2"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/dpc-1st-data-quality-dictates-everything",
+          "note": "llmlabel 21,759 pairs, 35.0 public / 37.1 private when used alone; synth1 9,685 and synth2 4,972 pairs; the model table shows which members used them"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/multi-phase-curriculum-training",
+          "note": "Phases 0.5, 1 and 1.5 use Gemini back-translations and pseudo labels, which shows the field also used synthetic data"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["back-translation", "pseudo labels", "synthetic drills", "reverse model", "llm data generation", "low-resource nmt", "self-training"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/i5",
+      "title": "An adaptation stage before the final fine-tune was worth up to 3.5 points, and silver teams used it as well as gold teams",
+      "category": "pretraining_transfer",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 5 chained T5 span corruption on the untranslated transliterations, fine-tuning on the EvaCun ORACC corpus (45k pairs), and then the PDF pairs. Rank 3 ran a seq2seq pre-training stage on drills plus all real data before fine-tuning on scholar-quality pairs. Rank 10 reports that CPT then SFT consistently beat direct fine-tuning, and rank 12 trained on all 81K pairs before the 28K human-labelled ones. Rank 1 is the exception: it abandoned continual pre-training because its pre-training corpus was poor.",
+      "field_did": "Without the stage, rank 5's ByT5-xl on PDF data only scored 35.4 private. The lower-ranked teams read here used the same idea: rank 33 pre-trained on about 69k Akkademia pairs, rank 48 ran seven curriculum phases, rank 28 ran span-corruption CPT on 79,604 texts, and the unranked write-up used CPT before two-stage fine-tuning. What often differed was the data of the later stages: ranks 28, 33 and 48 finished on the official files (rank 28 with 7,660 pseudo-labelled pairs added), while ranks 3 and 5 finished on training sets built around pairs they had extracted themselves. Rank 12 (gold) is an exception, because its last step was a LoRA on about 1.5K competition pairs.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "ByT5 has never seen Old Assyrian transliteration, and a few tens of thousands of pairs are too few to learn both the language and the translation style. A first stage on broader Akkadian text teaches the byte-level patterns, and the last stage sets the output style, so the data in that last stage decides how well the output matches the test references.",
+      "impact": "Rank 5: PDF data only 35.4 private / 35.1 public; + CPT 38.9 / 38.0; + EvaCun 39.7 / 38.7. Rank 3: scholar data only 40.3 private, CPT then FT 41.0. Rank 12: +2 to +3 BLEU on local validation from two-stage training.",
+      "transfer": "When fine-tuning a pretrained seq2seq model on a language it has not seen, add an adaptation stage on all available in-language text (span corruption or related-dialect parallel data) before the task fine-tune, and put the cleanest, most test-like pairs in the final stage. Expect competitors to do the same, so the edge has to come from the final-stage data.",
+      "ranks": [3, 5, 10, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/5th-solution",
+          "note": "Ablation table, rows 'PDF data only', '+ CPT', '+ EvaCun'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/10th-place-solution-seq2seq-cpt-pseudo-label",
+          "quote": "The CPT → SFT pipeline consistently outperformed direct fine-tuning"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/3rd-synthetic-data-to-teach-oa-fundamentals",
+          "note": "Ablation table rows Baseline, CPT only and B0; composition of the CPT and FT data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/12th-place-notebooklm-and-single-byt5-base-model",
+          "note": "Three stages: 81K pairs, 28K human-labelled pairs, LoRA on about 1.5K competition pairs; +2 to +3 BLEU on local validation after two stages"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/dpc-1st-data-quality-dictates-everything",
+          "quote": "I found the quality of the pre-training corpus to be quite poor and hard to clean.",
+          "note": "Reason for abandoning continual pre-training"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/32nd-byt5-base-fine-tuning-no-llms-no-synthet",
+          "quote": "Without this stage, the model treats Old Assyrian as completely foreign.",
+          "note": "A rank 33 team using the same idea"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["continued pretraining", "cpt", "dapt", "span corruption", "evacun", "oracc", "curriculum", "staged fine-tuning", "byt5", "table stakes"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/i6",
+      "title": "Feeding one MBR candidate pool from several models, which rank 1 fitted into the 9-hour limit by quantizing eleven ByT5-XL models with CTranslate2",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 compiled eleven ByT5-XL models to ctranslate2 int8_float32, ran them data-parallel on two T4 GPUs close to the 9-hour limit, drew 10 beam and sampling candidates per model, and selected with a weighted MBR over chrF++, BLEU, Jaccard and a length reward. Rank 4 pooled 10 candidates from mT5-Large, two ByT5-Large variants and ByT5-XL. Rank 10 combined ByT5-Large, ByT5-XL and MADLAD-400-3B-MT with MBR.",
+      "field_did": "The lower-ranked write-ups read here decoded with a single model: rank 33 used one byt5-base with beam search, rank 48 one byt5-base without an ensemble (its decoding method is not named), rank 28 ran MBR over 3 candidates from one ByT5-XL in BF16, and the unranked write-up averaged three fold checkpoints into one byt5-base and ran MBR over its own beams. Single-model MBR was public knowledge (rank 1 says it referred to open-source MBR strategies and links a public LB 35.5 notebook). Rank 24 reports that MBR did not work for its Qwen models. A multi-model pool was not required for gold: rank 5 used one weight-averaged model and rank 12 a single byt5-base.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "MBR picks the candidate that agrees most with the others, so it gains from candidates that differ in training data and architecture more than from extra beams of one model. Byte-level models are slow to decode, so fitting several XL-size models into the time limit needed quantization and precompiled models.",
+      "impact": "Rank 10 (public / private): ByT5-Large 37.4 / 39.3, ByT5-XL 37.6 / 39.2, three-model MBR ensemble 38.5 / 39.9. Rank 1: best single float16 checkpoint 42.0 private, eleven-model ensemble 43.2 (unselected) and 42.8 (selected). Rank 5: CTranslate2 about 5x faster than HuggingFace, int8_float32 about -0.1 LB; rank 1: pre-compiling saved about 30 minutes.",
+      "transfer": "In a code competition with a generation metric and a time limit, convert seq2seq models to CTranslate2 with int8 quantization early, measure the score cost of quantization, and spend the saved time on candidates from models trained on different data versions and backbones, selected by MBR with the competition metric.",
+      "ranks": [1, 4, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/dpc-1st-data-quality-dictates-everything",
+          "quote": "The best submission is an ensemble of 11 byt5-xl models.",
+          "note": "Inference section: ctranslate2 int8_float32, candidate generation and weighted MBR; table of single-model scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/10th-place-solution-seq2seq-cpt-pseudo-label",
+          "note": "Score table: three single models and the ensemble"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/fourth-place-solution-writeup",
+          "quote": "The candidate with the highest average similarity to the rest of the pool was chosen as the final prediction."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/5th-solution",
+          "quote": "~5x speedup over HuggingFace inference",
+          "note": "CTranslate2 speed, int8_float32 cost of about 0.1 LB, and the four fold models averaged into one"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/silver-medal-solution29th-byt5-xl-custom-cpt-wi",
+          "note": "Inference: one ByT5-XL in BF16 on a T4, MBR over 2 beam candidates and 1 sample"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["mbr", "minimum bayes risk", "ctranslate2", "ct2", "int8 quantization", "ensemble", "candidate diversity", "t4", "inference speed", "byt5-xl"]
+    },
+    {
+      "id": "deep-past-initiative-machine-translation/i7",
+      "title": "Test-time 'online learning' that alternates pseudo-labeling of the test set between decoder LLMs and ByT5 worked only across very different architectures",
+      "category": "pseudo_labeling",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 14 had its fine-tuned LLMs (Qwen3-14B, Qwen2.5-14B, Phi-4) pseudo-label the full test set of about 4,000 sentences, trained ByT5-Large on those labels, used ByT5's test predictions to fine-tune the LLMs, repeated the loop and ensembled the adapted models.",
+      "field_did": "None of the silver-zone write-ups read here mentions any training on the test inputs; they ran inference only. This is the surveyor's reading from absence, not a statement by any team. The one other team that reports trying it is rank 1 (gold), which fine-tuned on ByT5's own test outputs and abandoned it, citing a community solution which says that heterogeneous models should be used.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The test sentences come from a wider mix of sources than the training data. Labels from a different architecture carry different errors, so training on them moves a model toward the test distribution without only reinforcing its own mistakes, which is what same-architecture self-training does.",
+      "impact": "The write-up does not isolate the step. Qwen3-14B scored 38.1 private after SFT and RL; the team's final score was 39.5518.",
+      "transfer": "When the test inputs are visible to the submission notebook and differ in distribution from train, try cross-architecture pseudo-labeling on the test set (for example a decoder LLM and an encoder-decoder teaching each other) before same-model self-training, and confirm that the time limit leaves room for the extra training.",
+      "ranks": [14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/llm-online-learning-is-all-you-need",
+          "quote": "we found that online learning only worked if model archs are very different",
+          "note": "Stage 3, online learning"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/writeups/dpc-1st-data-quality-dictates-everything",
+          "note": "List of things tried and abandoned: test-time fine-tuning on ByT5 test outputs, with a pointer to a community solution that asks for heterogeneous models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/deep-past-initiative-machine-translation/leaderboard",
+          "note": "Rank 14, H&B&Z, 39.5518; the write-up gives no final score"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["test-time training", "online learning", "transductive", "cross-model pseudo labels", "co-training", "heterogeneous models", "qwen", "byt5"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "The leaderboard extract dropped the rows for ranks 1, 2, 11 and 20 and gave no team total, so rank 1's team name and the scores of ranks 1 and 2 come from the write-ups only, and n_teams (2,673) comes from the solutions index (one write-up says 2,674). Rank 2's write-up labels its scores 41.9 public / 41.0 private, which cannot hold against rank 3's 41.5091 private on the leaderboard; the labels may be swapped, and no claim in this record rests on those numbers. The overview extract held only the host's formatting guide, so the metric definition (geometric mean of BLEU and chrF++) comes from a participant write-up, and the notebook limits (two T4 GPUs, nine hours) come from rank 1's write-up. All contrast write-ups are from the silver zone (ranks 24, 28, 33, 48 and one of unknown rank listed as 49 by the index); no bronze or no-medal write-up was found, and no public notebook or discussion thread was read, so the public baseline rests on what the write-ups say about it. The bronze cutoff and the size of the public-to-private shake-up across the field were not established. Write-ups for ranks 6, 7, 8, 9, 11, 13, 15, 19, 22, 25, 26 and 31 exist and were not read. Extraction went through a small model, so quotes may differ from the page in punctuation."
+  }
+}

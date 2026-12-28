@@ -1,0 +1,714 @@
+{
+  "schema_version": 1,
+  "slug": "neurips-open-polymer-prediction-2025",
+  "title": "NeurIPS - Open Polymer Prediction 2025",
+  "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025",
+  "year": 2025,
+  "kind": "featured",
+  "domains": ["bio_chem", "tabular", "graph"],
+  "task_types": ["regression"],
+  "traits": [
+    "small_data",
+    "train_test_shift",
+    "high_shakeup",
+    "tiny_public_lb",
+    "cv_lb_mismatch",
+    "leak_present",
+    "noisy_labels",
+    "code_competition",
+    "no_internet",
+    "external_data_allowed",
+    "custom_metric",
+    "many_targets"
+  ],
+  "metric": "Weighted Mean Absolute Error (wMAE)",
+  "n_teams": 2240,
+  "summary": "Predict five polymer properties (Tg, FFV, Tc, Density, Rg) from a SMILES string, with labels averaged from molecular dynamics simulations. Labels are sparse (511 train Tg values, a few hundred rows for some targets), the metric normalizes each property by its range and up-weights the rarely labeled ones, and the hidden test Tg labels were shifted upward against train: the host report gives a public mean of 102.9 and a private mean of 179.8 against a train median of 74.04. The host replaced the test data twice during the competition, and the public leaderboard covered about 8% of the test set (95 Tg labels).",
+  "baseline": "Public notebooks trained per-target gradient boosting (LightGBM, XGBoost, CatBoost) on RDKit and Mordred descriptors and Morgan/MACCS fingerprints, most with shared external datasets, and scored about 0.065 to 0.068 on the public leaderboard (rank 27 and rank 42 quote these numbers for the notebooks they started from). ChemBERTa and GNN/GREA notebooks were also public. Models of this level scored about 0.088 to 0.093 private as single models in the rank 42 write-up, which is around or below the silver rows read; the bronze cutoff score was not established.",
+  "what_separated_top": "The private ranking was decided by the upward shift of the test Tg labels. Ranks 1 and 2 did not trust the host's label fix, probed the public leaderboard, and added a constant offset to Tg (rank 1: 0.089 to 0.075 private); other gold teams reached a similar effect through fold-wise calibration, a 0.85 quantile objective, or shifted external labels. Most of the field submitted unshifted predictions from comparable or better models, and rank 1's own ensemble without the offset scored 0.089, worse than rank 49.",
+  "leaderboard_note": "Private scores: rank 1 0.075 and rank 2 0.077 (from their write-ups; both rows were missing from the leaderboard extract), rank 3 0.07820, gold cutoff (rank 14) 0.08455, rank 49 0.08741. Silver and bronze cutoff scores were not established; with 2,240 teams the medal rule gives gold to rank 14, silver to rank 112, bronze to rank 224. Shake-up was large: rank 20 rose from public 407, rank 27 fell from public 11, rank 42 from public 30, rank 46 from public 38. The host report counts 295 public and 3,207 private test polymers, with 95 and 166 Tg labels.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Extract showed ranks 3 to 49 only, with medals and write-up links."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric definition, 2,240 teams, code competition rules."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Lists write-ups at ranks 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 20, 24, 27, 39, 42, 46. Its team count of 1,204 disagrees with the overview page."
+    },
+    {
+      "url": "https://arxiv.org/html/2512.08896v1",
+      "kind": "paper",
+      "access": "fetched",
+      "note": "Host's post-competition report: Tg statistics per split, cause of the shift, summary of top solutions."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/6th-place-solution",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Listed in the index for rank 6; the page returned 404 through the reader proxy and the leaderboard row for rank 6 carries no write-up link."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "neurips-open-polymer-prediction-2025/r1",
+      "rank": 1,
+      "team": "jsday96 (James Day)",
+      "medal": "gold",
+      "score": "0.075 private, 0.054 public (write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A per-property ensemble of ModernBERT-base and CodeBERT (pretrained on pseudo-labeled PI1M polymers with a pairwise ranking task), AutoGluon on descriptors and fingerprints, and Uni-Mol 2 84M, trained on host data plus heavily cleaned external data and the author's own 1,116 MD simulations. The decisive step was a constant Tg offset of 0.5644 standard deviations found by public leaderboard probing, because the author did not trust that the test labels were fully fixed.",
+      "key_points": [
+        "Tg post-processing: Tg += 0.5644 * std of the Tg predictions; ensemble 0.058 public / 0.089 private without it, 0.054 / 0.075 with it",
+        "The author estimated p < 0.01 for a remaining test-label shift after the host's last update and probed offsets on the public leaderboard; the private shift turned out larger than the chosen offset",
+        "BERT pretraining on 50,000 pseudo-labeled PI1M polymers with pairwise ranking classification over 5 properties: about +0.004 LB and +0.01 CV against HuggingFace weights",
+        "General-purpose backbones beat chemistry models in CV wMAE: ModernBERT-base 0.0584, ModernBERT-large 0.0587, ChemBERTa 0.0634",
+        "External data cleaned with isotonic-regression label rescaling blended with raw labels by Optuna weights, error-based filtering against the host-data MAE, per-dataset sample weights, and a filter dropping RadonPy rows with Tc > 0.402",
+        "CV scored on host data only: train on all selected external data plus 80% of host data, 5 folds; canonical-SMILES deduplication and removal of training rows with Tanimoto similarity > 0.99 to the held-out fold",
+        "10 randomized SMILES per input in training and 50 predictions per SMILES at test time with the median taken; single models scored 0.058 to 0.062 public and 0.089 to 0.091 private"
+      ],
+      "what_didnt_work": [
+        "GNNs (D-MPNN)",
+        "GMM-based augmentation from public notebooks",
+        "Kekulized SMILES, stereochemistry removal, explicit hydrogen and bond augmentations",
+        "ModernBERT-large (slightly worse than base) and DeBERTa-v3-large (substantially worse)",
+        "ChemBERTa and polyBERT as backbones (weaker than general-purpose models)",
+        "AutoGluon extreme preset and importance-based feature selection with AutoGluon",
+        "Uni-Mol for FFV",
+        "Online RankUp variant (precomputed pseudo labels worked better)",
+        "Stepwise or Tg-dependent offsets (no better than a constant offset)"
+      ],
+      "stack": [
+        "modernbert-base",
+        "codebert",
+        "autogluon",
+        "uni-mol2-84m",
+        "xgboost",
+        "rdkit",
+        "polybert-embeddings",
+        "pi1m",
+        "pseudo-labeling",
+        "pairwise-ranking-pretraining",
+        "smiles-augmentation",
+        "tta",
+        "optuna",
+        "isotonic-regression",
+        "radonpy",
+        "lammps",
+        "tg-offset",
+        "lb-probing"
+      ]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r2",
+      "rank": 2,
+      "team": "Author of the 2nd place write-up (team name not shown in the pages read)",
+      "medal": "gold",
+      "score": "0.077 private (write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "The author built no original models: public notebooks were used as black boxes and ensembled, and the effort went into the final step. A +40 shift on the Tg predictions, chosen on the public leaderboard, produced the 2nd place score of 0.077.",
+      "key_points": [
+        "Before the host's unit fix, adding 273.15 to Tg greatly improved the public score, and +300 improved on it; after the fix +30 still helped, and +40 was the final choice",
+        "Post-competition, the author's first ExtraTreesRegressor submission (about 1300th place by itself) scores 0.077 private with (9/5)x + 32 applied to Tg",
+        "(9/5)x + 32 on the final ensemble scores 0.068 private and (9/5)x + 45 scores 0.066, but the transform lowered the public score during the competition and was dropped",
+        "The author states that the shift was present in the public data and stronger in the private data, and that the other targets showed no similar issue",
+        "Models were not developed because many models scored similarly"
+      ],
+      "what_didnt_work": [
+        "The (9/5)x + 32 transform on Tg was dropped because it was worse on the public leaderboard, although it was better on private",
+        "Building original models was judged unproductive"
+      ],
+      "stack": ["public-notebook-ensemble", "extratrees", "tg-offset", "lb-probing"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r3",
+      "rank": 3,
+      "team": "Ghy HUST CS",
+      "medal": "gold",
+      "score": "0.07820",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single GATv2 graph network (6 layers, 8 heads, hidden 384) whose graph embedding is concatenated with the top 50 Morgan fingerprint bits per target, trained with a weighted MAE loss that mirrors the metric on chain-extended polymers. A per-target linear regression fitted on validation predictions calibrated the outputs and moved the score from 0.080 to 0.078.",
+      "key_points": [
+        "Post-hoc per-target LinearRegression (y = a*x + b) fitted on each fold's validation predictions: PB score 0.080 to 0.078 (about 2.5%); the write-up also states a 5.47% wMAE improvement without naming the split; low Tg was overestimated and high Tg underestimated before it",
+        "Polymer chain extension (A to A-A-A) as augmentation, described as highly effective and better than isomer generation",
+        "GATv2Conv plus 50 Morgan bits selected by F-regression per target was the best backbone and feature combination tested",
+        "Custom weighted MAE loss aligned with the competition wMAE; AdamW, constant lr 1e-4, batch size 64, early stopping patience 40",
+        "5 folds: find the best epoch on the 20% split, then refit from scratch on 100% of the fold data for that many epochs; average the 5 models",
+        "The calibration idea is credited to a public discussion post by hengck23"
+      ],
+      "what_didnt_work": [
+        "Isomer generation (several valid SMILES per monomer) gave no gain",
+        "Batch sizes 128 and 256 were worse than 64",
+        "RDKit descriptors hurt GATv2 considerably",
+        "Uni-Mol was abandoned for lack of local compute"
+      ],
+      "stack": ["gatv2", "pytorch-geometric", "morgan-fingerprint", "weighted-mae-loss", "chain-extension-augmentation", "linear-calibration", "rdkit"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r4",
+      "rank": 4,
+      "team": "Felipe Ferreira",
+      "medal": "gold",
+      "score": "0.07934",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/4th-place-solution-lightgbm-with-smiles-derived-fe",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "LightGBM extended from Dmitry Uarov's public baseline with external data, with features for the positions of the '*' markers in the SMILES, 2D and 3D RDKit descriptors, and ring descriptors. Tg and Rg were trained with a quantile objective at alpha 0.85 instead of the median, and the worst-predicted Rg and Tc molecules were augmented with synthetic functional-group substitutions.",
+      "key_points": [
+        "Quantile regression objective with alpha = 0.85 for Tg and Rg; median (alpha = 0.5) for Tc, Density, and FFV",
+        "Features for the positional relationship between the '*' connection markers in the SMILES",
+        "Synthetic SMILES from controlled substitutions (F, Cl, CN, CF3, CH3, OCH3, O) on the worst-predicted Rg and Tc molecules, each with an assigned property change plus small noise",
+        "Training rows per target: Tg 8,244, FFV 7,030, Density 1,247, Tc 866, Rg 614, using three shared Kaggle external datasets",
+        "The write-up reports no scores, no ablation, and no validation scheme"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "quantile-regression", "rdkit", "3d-descriptors", "smiles-substitution-augmentation", "external-data"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r5",
+      "rank": 5,
+      "team": "Suleyman Bilgin",
+      "medal": "gold",
+      "score": "0.07996",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/a-hybrid-physicsmachine-learning-framework-for-pol",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A staged pipeline: FFV and Tc were predicted first with model ensembles and their predictions fed the models for Density and Rg. For Tg, the ML predictions were blended with a physics-based model built from mathematical expressions, which the team calls its breakthrough.",
+      "key_points": [
+        "Blending ML predictions with a physics-based model for Tg; the write-up says the team would probably not have been in the top 5 without it",
+        "FFV and Tc predicted first because they had more data, then carried forward as inputs for Density and Rg",
+        "Output adjustments for distribution shift and bias on Density and Rg, which kept results stable but did not raise the score",
+        "Grouped cross-validation with out-of-fold predictions guiding the tuning",
+        "No scores, model names, or external data are given"
+      ],
+      "what_didnt_work": ["The Density and Rg output adjustments did not increase the score"],
+      "stack": ["physics-based-model", "staged-prediction", "group-kfold", "tree-ensemble"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r8",
+      "rank": 8,
+      "team": "Dmitry Uarov",
+      "medal": "gold",
+      "score": "0.08271",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/8th-place-solution-no-tg-post-processing",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "TabM models only, one configuration per target, on Mordred descriptors and Morgan or MACCS fingerprints, trained on host data plus external data. The author, who also wrote the popular public baseline, added 20 to the external Tg labels before training and used no Tg post-processing.",
+      "key_points": [
+        "External POINT2 Tg data called the key for winning; 20 was added to the external Tg targets before training because the simulation settings shift values",
+        "5-fold group split on Butina clusters (Morgan radius 2, 2048 bits, distance threshold 0.7), with training SMILES at Tanimoto similarity >= 0.9 to any validation molecule dropped",
+        "TabM beat the tree models by a large margin on every target except Rg; CatBoost and LightGBM were dropped for high fold-to-fold variance",
+        "Per-target feature sets after pruning: Tg 789, FFV 836, Tc 520, Density 423, Rg 654",
+        "The author believes the test Tg targets were modeled differently, which inflated their values"
+      ],
+      "what_didnt_work": ["CatBoost and LightGBM added almost nothing and had high variance across folds"],
+      "stack": ["tabm", "mordred", "morgan-fingerprint", "maccs", "butina-clustering", "group-kfold", "point2", "external-data"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r10",
+      "rank": 10,
+      "team": "Giorgos F",
+      "medal": "gold",
+      "score": "0.08340",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/10th-place-solution-a-feature-centric-approach-wit",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Five Optuna-tuned LightGBM regressors, one per target, each on its own feature subset chosen from over 5,400 descriptors and fingerprints by a multi-stage statistical gate. For some targets the external labels were aligned to the competition data with a linear fit on overlapping samples, and no post-processing was used.",
+      "key_points": [
+        "Per-target feature gate: keep a feature that passes at least 2 of 3 tests (Pearson, Spearman, distance correlation) or is in the top 10% by mutual information; about 2,000 to 2,800 features per target",
+        "Collinearity pruning at Pearson |r| > 0.80, then physics-motivated feature bundles restored per target",
+        "External labels of some targets (not named) aligned with a LinearRegression slope and intercept fitted on samples overlapping the competition data",
+        "Standard 5-fold CV with feature selection re-run inside each training fold",
+        "A CatBoost blend submitted 30 minutes after the deadline would have placed 6th, by the author's account"
+      ],
+      "what_didnt_work": [
+        "GroupKFold on Tanimoto clusters: folds too granular, validation unstable",
+        "FFV predictions as meta-features for Rg",
+        "Blending LightGBM with XGBoost",
+        "MultiTaskLasso and a multi-task neural network, because of label sparsity",
+        "Extra physics features for chain dynamics and intermolecular forces"
+      ],
+      "stack": ["lightgbm", "optuna", "rdkit", "morgan-fingerprint", "atom-pair", "topological-torsion", "maccs", "feature-selection", "mutual-information", "external-data"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r20",
+      "rank": 20,
+      "team": "ISAKA Tsuyoshi",
+      "medal": "silver",
+      "score": "0.08586 (CV 0.0436, public 0.065)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/20th-place-solution-neurips-open-polymer-predictio",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Per-target blends of XGBoost, LightGBM, CatBoost, histogram gradient boosting, extra trees, and kNN on 1,072 fingerprint and descriptor columns, with blend weights from nonnegative quadratic programming. The author expected a shake-up from the 8% public split, concentrated on CV, and rose from public 407 to private 20.",
+      "key_points": [
+        "Stratified 5-fold CV on five equal-frequency target bins, chosen because it correlated best with the public leaderboard",
+        "Post-processing matched the Tg mean, and the FFV mean and standard deviation, to the training distribution; other adjustments degraded performance",
+        "CV 0.0436, public 0.065, private 0.085",
+        "Tg blend dominated by XGBoost (0.789) with kNN at 0.112",
+        "No external data is mentioned; the author calls mean/std post-processing high-risk, high-reward and the shake-up partly luck"
+      ],
+      "what_didnt_work": ["Neural-network models performed poorly in validation and were dropped", "Post-processing adjustments other than mean and std matching"],
+      "stack": ["xgboost", "lightgbm", "catboost", "histgradientboosting", "extratrees", "knn", "stratified-kfold", "nnqp-blending", "mean-matching"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r27",
+      "rank": 27,
+      "team": "Andrey Chankin",
+      "medal": "silver",
+      "score": "0.08623",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/11-public-27-private-lb-solution-gnngreamlptabpfnx",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A per-target weighted blend of XGBoost, TabPFN, GREA/GNN, and an MLP on features selected from about 27,000 candidates, with three external datasets. Model families were ranked per target with the five daily submissions; the team was 11th on public and 27th on private.",
+      "key_points": [
+        "About 27,000 candidate features (RDKit, Mordred, expert features, scikit-fingerprints) reduced by repeated LightGBM top-n selection to 50 to 90 for Tg, Tc, Rg and 300 to 600 for FFV",
+        "Each target was tested separately on the leaderboard with the other targets filled with means, using the 5 daily submissions",
+        "About 30 external datasets were cleaned and only 3 used (2 for Tc, 1 for Density), screened by distribution shift, SMILES format, and MAE on overlapping rows",
+        "Tg without the shared external dataset from dmitryuarov scored only '112' in the author's notation, in tests of one target at a time with the others filled with means; this is not comparable with the XGB baseline of 65 to 66",
+        "The write-up lists the test-data problems and describes no offset on Tg; 6 of 10 final submissions were lost to mistakes and GPU quota"
+      ],
+      "what_didnt_work": [
+        "ChemBERTa was worse than the average MLP and was not used",
+        "TabNet was low quality",
+        "Filtering external samples by model MAE did not help Tg",
+        "GREA and GNN for Rg had low CV"
+      ],
+      "stack": ["xgboost", "tabpfn", "grea", "gnn", "mlp", "mordred", "scikit-fingerprints", "lightgbm-feature-selection", "external-data"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r42",
+      "rank": 42,
+      "team": "Rekishi",
+      "medal": "silver",
+      "score": "0.08708 (public 0.060)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/pb-42nd-lb-30th-place-solution-lb-0-060-pb",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A weighted mean of ChemBERTa regressors per property (0.33), a GNN-GREA ensemble (0.24), and CatBoost on Mordred descriptors and fingerprints (0.43), without post-processing; the write-up mentions no external data. Public 30th at 0.060, private 42nd at 0.087.",
+      "key_points": [
+        "Single models, private/public: ChemBERTa 0.088/0.067, GNN-GREA 0.093/0.067, CatBoost 0.092/0.065; the weighted ensemble reached 0.060 public and 0.087 private",
+        "No post-processing; the author notes that many top solutions applied it and expected a larger drop than the one that came",
+        "SMILES enumeration, kekulization, and stereo-enumeration as augmentation for ChemBERTa and as TTA for GNN/GREA (about 0.001 public)",
+        "Adding fingerprints to the public CatBoost baseline improved public 0.068 to 0.065"
+      ],
+      "what_didnt_work": [
+        "Optuna tuning of CatBoost depth and n_estimators",
+        "PCA dimensionality reduction",
+        "XGBoost and LightGBM",
+        "TabTransformer and TabPFNRegressor (poor and memory-heavy)",
+        "An MLP on concatenated BERT and GNN hidden vectors (public 0.066) did not beat the weighted ensemble"
+      ],
+      "stack": ["chemberta", "grea", "gnn", "torch-molecule", "catboost", "mordred", "morgan-fingerprint", "smiles-augmentation", "tta"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r46",
+      "rank": 46,
+      "team": "Yang-Weyland",
+      "medal": "silver",
+      "score": "0.08734",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/38-public-46-private-lb-solution-uni-molxgb",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Uni-Mol v1 and v2 models fine-tuned per target group with 5-fold CV on host plus external data, with an XGBoost model from public notebooks predicting the test molecules that cannot produce a 3D conformation. Public 38th, private 46th.",
+      "key_points": [
+        "Uni-Mol v2 alone scored about 0.072 public; routing the molecules without a 3D conformation to XGBoost and blending reached about 0.063",
+        "About 8% of training rows were removed because they could not generate 3D conformations",
+        "Backbones per target: Uni-Mol 164m for Density and Rg, v1 for FFV, 84m for Tc and Tg; 80 epochs, lr 1e-4, 5-fold, patience 10",
+        "The write-up mentions converting the Tg unit from Celsius to Fahrenheit without detail",
+        "The team regrets not tuning Uni-Mol hyperparameters with Optuna"
+      ],
+      "what_didnt_work": [
+        "Lower batch size",
+        "Fewer folds (1 to 3) and smaller Uni-Mol models",
+        "Heavy tuning of the XGBoost model for the invalid molecules"
+      ],
+      "stack": ["uni-mol", "uni-mol2", "xgboost", "3d-conformers", "external-data"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/r269",
+      "rank": 269,
+      "team": "calpis10000 (Kazutomo Dogome) and team",
+      "medal": "none",
+      "sources": [
+        {
+          "url": "https://speakerdeck.com/calpis10000/kaggle-neurips-open-polymer-prediction-2025-konpe-fan-sheng-hui",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "Retrospective slide deck in Japanese, dated 2025-10-16. It also recaps the solutions of ranks 1, 2, 3, and 14."
+        }
+      ],
+      "summary": "Tabular models on RDKit descriptors and fingerprints without external data, because the team read the external-data rules as ambiguous. The team finished 269th of 2,241 by its own count, outside the medals, and its retrospective names external data and leaderboard probing as the two misses.",
+      "key_points": [
+        "No external data in the final submission; the author estimates rank 22 to 37 with it",
+        "The retrospective calls the constant Tg offset the 'magic' of the competition and says thorough probing might have caught it",
+        "For small data, external data mattered more than the model choice, by the author's assessment"
+      ],
+      "what_didnt_work": [
+        "Not using external data, named by the author as the main reason for missing the medals",
+        "Not probing the leaderboard for the Tg shift"
+      ],
+      "stack": ["gbdt", "rdkit", "morgan-fingerprint"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/u1",
+      "rank": null,
+      "team": "ArpBansal",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://github.com/ArpBansal/OpenPolymer-2025",
+          "kind": "github",
+          "access": "fetched",
+          "note": "The README claims a bronze medal and gives no rank or score."
+        }
+      ],
+      "summary": "A simple average of five per-target XGBoost regressors on Mordred and RDKit descriptors and a 2-layer GAT with per-target heads, trained on competition data merged with external databases. Validation is a single 80/20 split, and the predictions are submitted without any transformation.",
+      "key_points": [
+        "final = (xgb + gnn) / 2 with no post-processing on Tg or any other target",
+        "External databases merged by SMILES, missing values filled from them and duplicate SMILES averaged, with no label alignment described",
+        "Single 80/20 train-validation split with early stopping; no cross-validation or leaderboard scores reported",
+        "XGBoost with MAE loss, 3000 iterations, lr 0.05, depth 4 to 7 by target; features above 0.96 correlation removed"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "gat", "mordred", "rdkit", "shap", "external-data"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "neurips-open-polymer-prediction-2025/i1",
+      "title": "A constant upward offset on the Tg predictions, sized on the public leaderboard, outweighed the whole model stack",
+      "category": "postprocessing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 added 0.5644 times the standard deviation of its Tg predictions to every Tg prediction. Rank 2 added +40 to Tg on top of an ensemble of public notebooks it treated as black boxes, and reports that its first ExtraTrees submission, about 1300th place by itself, reaches the same 0.077 private with a (9/5)x + 32 transform on Tg.",
+      "field_did": "Rank 42 states that it applied no post-processing and scored 0.087 private with an ensemble that was 0.060 on public. The bronze repository u1 submits the plain average of XGBoost and a GNN with no transformation. Rank 27 describes no Tg offset. Some silver teams did move Tg, but by less or against the wrong reference: rank 20 matched the Tg mean to the training distribution (0.085), and rank 46 mentions a Celsius-to-Fahrenheit conversion without detail.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test Tg labels were biased upward against train (host report: train median 74.04, public mean 102.9, private mean 179.8), wMAE up-weights the rarely labeled properties, and Tg had only 166 private labels. A model trained on the train labels was therefore off by tens of degrees on the heaviest target, and a constant shift removed more error than any modeling gain. Rank 1's ensemble without the offset scored 0.089 private, worse than rank 49's 0.08741.",
+      "impact": "Rank 1 ensemble: 0.058 public / 0.089 private without the offset, 0.054 / 0.075 with it. Rank 2: a model worth about 1300th place scores 0.077 private with (9/5)x + 32 on Tg.",
+      "transfer": "When a weighted metric gives one sparse target a large share and the test labels of that target come from a different generation process than train, test a constant shift and a rescale of that target's predictions before spending further time on models.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/1st-place-solution",
+          "note": "Post-processing section: Tg += Tg.std() * 0.5644, with scores before and after."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/2nd-place-solution",
+          "quote": "in the end I found a simple +40 shift worked best.",
+          "note": "Also the post-competition private scores of the transforms."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/pb-42nd-lb-30th-place-solution-lb-0-060-pb",
+          "note": "States that many top solutions applied post-processing and that this team did not."
+        },
+        {
+          "url": "https://arxiv.org/html/2512.08896v1",
+          "quote": "the shift is not from incorrect units",
+          "note": "Section 3: Tg statistics per split and the hyperbolic versus bi-linear fitting cause."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["tg offset", "constant shift", "bias correction", "label shift", "magic", "post-processing", "distribution shift", "glass transition temperature"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/i2",
+      "title": "Ranks 1 and 2 did not trust the host's test-label fix and probed the leaderboard for one scalar; the field used it to rank models or ignored it",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "After the host corrected a Kelvin-versus-Celsius mismatch in the test Tg, rank 1 still estimated p < 0.01 for a remaining label shift and probed constant offsets on the public leaderboard, while choosing models by 5-fold CV on host data. Rank 2 had seen +273.15 help before the fix and kept testing shifts after it (+30, then +40).",
+      "field_did": "Rank 27 spent its five daily submissions on ranking model families per target with the other targets filled with means, and fell from public 11 to private 27. Rank 20 expected a shake-up from the 8% public split, concentrated on CV, and corrected Tg only toward the training mean; it rose from public 407 to private 20 and stopped at 0.085. The rank 269 retrospective names thorough probing as the lesson it took away.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Local CV cannot see a bias in the hidden labels, because every fold shares the train label distribution. The public split had only 95 Tg labels, too few to rank similar models but enough to estimate the sign and rough size of a single offset. The limit of the method showed as well: the private shift was larger than the public one, rank 1 calls its offset somewhat suboptimal, and rank 2 dropped a (9/5)x + 32 transform that was worse on public and would have scored 0.068 against 0.077 on private.",
+      "impact": "Rank 1: 0.089 to 0.075 private from the probed offset. Rank 2: the transform rejected on public would have scored 0.068 private instead of 0.077.",
+      "transfer": "When the host has already replaced or corrected test labels during a competition, assume the fix may be incomplete: spend a few submissions on one-parameter probes of each target's bias, and keep model selection on CV. Consider a stronger correction for the second final submission, since the private split can be shifted further than the public one.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/1st-place-solution",
+          "quote": "I did not trust that the LB test data was fully fixed after the last update",
+          "note": "Post-processing section."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/2nd-place-solution",
+          "quote": "A transformation being effective does not mean it is optimal.",
+          "note": "History of the shifts tried and the post-competition scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/11-public-27-private-lb-solution-gnngreamlptabpfnx",
+          "note": "Section on estimating boosts: per-target leaderboard tests with other targets set to means."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/20th-place-solution-neurips-open-polymer-predictio",
+          "quote": "Because the Public LB was based on 8% of the test set, I expected a shake-up and focused on strengthening CV."
+        },
+        {
+          "url": "https://speakerdeck.com/calpis10000/kaggle-neurips-open-polymer-prediction-2025-konpe-fan-sheng-hui",
+          "quote": "Probingをしっかりやっておくと、今回のようなケースを避けられるかもしれません。",
+          "note": "Closing lessons slide."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["leaderboard probing", "lb probing", "test label error", "label shift", "trust cv vs lb", "host data fix", "shake-up", "hedging"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/i3",
+      "title": "A per-target linear regression fitted on validation predictions calibrated a single GNN into 3rd place",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 fitted y = a*x + b per target on its validation predictions and applied it to the test predictions, after seeing that low Tg was overestimated and high Tg underestimated. It used one GATv2 model family and no leaderboard-derived offset.",
+      "field_did": "Without the calibration the same model scored 0.080 instead of 0.078. The idea came from a public discussion post by hengck23, so it was available to everyone; none of the lower-ranked write-ups read fits a calibration on out-of-fold predictions. Rank 20 instead matched the mean of Tg and the mean and standard deviation of FFV to the training distribution, and ranks 42 and u1 applied nothing.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "With a few hundred labels and an MAE objective, predictions shrink toward the center of the training range. A slope above 1 undoes that compression, which also pushes high Tg predictions upward, the direction in which the private labels were shifted (private Tg SD 134.9 against public 103.7 in the host report). That the direction matched the private shift is the surveyor's reading; the write-up states only the compression.",
+      "impact": "0.080 to 0.078 on the score the write-up calls PB, which is about 2.5%. The write-up also states a 5.47% improvement to the final wMAE from a table that is an image; it does not say which split that figure refers to, and it does not follow from 0.080 to 0.078.",
+      "transfer": "When targets are sparse and out-of-fold predictions plotted against truth show a slope below 1, fit a per-target linear map on the out-of-fold predictions and apply it at inference; it needs no leaderboard feedback.",
+      "ranks": [3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/3rd-place-solution",
+          "note": "Post-hoc calibration section; the table with the numbers is an image and the text gives 5.47% and 0.080 to 0.078."
+        },
+        {
+          "url": "https://arxiv.org/html/2512.08896v1",
+          "quote": "the 3rd-place team used fold-wise regression calibration, improving scores by 5.5%",
+          "note": "Section 4.2."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["calibration", "linear calibration", "oof calibration", "regression to the mean", "shrinkage", "slope correction", "gnn"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/i4",
+      "title": "Two gold teams built the upward Tg bias into training: a 0.85 quantile objective and +20 on the external Tg labels",
+      "category": "loss_function",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 4 trained LightGBM for Tg and Rg with a quantile objective at alpha = 0.85 and kept the median for the other targets. Rank 8 added 20 to the external Tg targets before training, on the reasoning that the simulation settings shift the values, and used no Tg post-processing.",
+      "field_did": "None of the silver, bronze, or unmedaled write-ups read (ranks 20, 27, 42, 46, 269, u1) reports an asymmetric objective or a shift of the training labels. Rank 27 and the gold rank 10 (for some targets) instead aligned external labels toward the competition's train labels by minimizing the error on overlapping rows. Neither says whether Tg was among the aligned targets; where it was, this pulls the labels to the train distribution and away from the shifted test.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Neither write-up gives an ablation. The surveyor's reading is that both choices raise Tg predictions above the conditional median of the train labels, which pays when the test labels sit higher than train, as the host report later showed. Rank 8 states the belief that the test Tg values were modeled differently and inflated; the host report says the quantile target improved Tg and Rg for rank 4.",
+      "impact": null,
+      "transfer": "When there is reason to think the test labels are systematically higher or lower than train and post-hoc offsets feel too exposed to the public split, move the bias into training: a quantile objective away from 0.5, or a documented shift of the external labels toward the test regime.",
+      "ranks": [4, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/4th-place-solution-lightgbm-with-smiles-derived-fe",
+          "quote": "I used a quantile regression objective with α = 0.85 for Tg (and also for Rg)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/8th-place-solution-no-tg-post-processing",
+          "quote": "that data is the key for winning",
+          "note": "External POINT2 Tg data with extra_data_tg['Tg'] += 20 before training."
+        },
+        {
+          "url": "https://arxiv.org/html/2512.08896v1",
+          "note": "Section 4 summary of the 4th place solution."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["quantile regression", "pinball loss", "asymmetric loss", "label shift", "external label shift", "lightgbm", "tabm"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/i5",
+      "title": "External polymer data, aligned and filtered against the host labels, separated medal ranks from a team that used none",
+      "category": "external_data",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 rescaled external labels with isotonic regression blended with the raw labels by Optuna weights, filtered samples by error relative to the host-data MAE, weighted each dataset, dropped RadonPy rows with Tc > 0.402, and deduplicated by canonical SMILES. Rank 8 calls the external POINT2 Tg data the key for winning. Rank 10 aligned the external labels of some targets, which it does not name, with a linear fit on rows overlapping the competition data.",
+      "field_did": "The rank 269 team used no external data because it read the rules as ambiguous, and estimates that it would have placed 22nd to 37th with it. The bronze repository u1 merged external databases by SMILES and averaged duplicates without any alignment. Rank 42 mentions no external data and stayed in the silver zone with a three-family ensemble. Rank 27 reports that Tg without the shared external dataset scored 'only 112' and that the big external Tg file gave a boost, but it gives no score with the file on the same test.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Train had 511 Tg labels and a few hundred rows for some targets, so external rows multiplied the training set (rank 4 lists 8,244 Tg rows after adding them). The external labels come from other simulation or measurement protocols, so their offsets and noise have to be removed before they help.",
+      "impact": "Rank 269 without external data; its author's estimate is rank 22 to 37 with it. Rank 27: Tg without the shared external dataset scored '112' in the author's notation; it tested targets one at a time with the others filled with means, so this is not comparable with its 65 to 66 XGB baseline and gives no size for the gain. Rank 1 gives no ablation of the external data as a whole.",
+      "transfer": "When labels number in the hundreds and public datasets of the same property exist, settle the rules question early, then add external data with a per-source alignment (linear or isotonic fit on overlapping rows), error-based filtering, and per-source sample weights, validated on host rows only.",
+      "ranks": [1, 8, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/1st-place-solution",
+          "note": "Data and label-cleaning sections."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/8th-place-solution-no-tg-post-processing",
+          "quote": "that data is the key for winning"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/10th-place-solution-a-feature-centric-approach-wit",
+          "quote": "Simply concatenating the data was not sufficient"
+        },
+        {
+          "url": "https://speakerdeck.com/calpis10000/kaggle-neurips-open-polymer-prediction-2025-konpe-fan-sheng-hui",
+          "quote": "外部データ不使用 ：269位（メダル圏外、実際の最終結果）",
+          "note": "Slide comparing the actual result with the estimate using external data."
+        },
+        {
+          "url": "https://github.com/ArpBansal/OpenPolymer-2025",
+          "note": "README data section: merge by SMILES, duplicates averaged."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/11-public-27-private-lb-solution-gnngreamlptabpfnx",
+          "quote": "Tg without external datasource provided by @dmitryuarov has been scoring only 112",
+          "note": "Targets were tested one at a time with the others filled with means."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/pb-42nd-lb-30th-place-solution-lb-0-060-pb",
+          "note": "Says nothing about external data."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["external data", "label alignment", "isotonic regression", "sample weights", "data cleaning", "point2", "radonpy", "pi1m", "small data"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/i6",
+      "title": "CV scored on host rows only, with near-duplicate SMILES removed across the split, once external data was merged in",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 trained each fold on all selected external data plus 80% of the host data and scored only on the held-out 20% of host data, deduplicated by canonical SMILES, and removed training rows with Tanimoto similarity > 0.99 to the held-out fold after a CV bug produced unrealistically good scores. Rank 8 split on Butina clusters and dropped training SMILES with Tanimoto similarity >= 0.9 to any validation molecule. Rank 5 used grouped CV.",
+      "field_did": "The lower-ranked write-ups read describe no similarity control: u1 used a single 80/20 split with early stopping, rank 46 a plain 5-fold, rank 20 a 5-fold stratified on target bins and picked for its correlation with the public leaderboard, and rank 27 leaned on leaderboard tests per target. The gap is not clean at the top either: rank 10 found Tanimoto-cluster GroupKFold too unstable and used a standard 5-fold, and rank 3 used a plain 5-fold.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "External datasets overlap the host data (rank 8 counts 91 shared SMILES) and contain near-duplicates of host polymers, so a random split over the merged table leaks labels and overstates the value of every external source and of every model that memorizes it. No write-up quantifies the effect on the final score.",
+      "impact": null,
+      "transfer": "When external data is merged into a small training set, score validation on host rows only and drop training rows that are duplicates or near-duplicates (by canonical form or fingerprint similarity) of the validation fold before judging any external source.",
+      "ranks": [1, 5, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/1st-place-solution",
+          "note": "Validation and deduplication sections."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/8th-place-solution-no-tg-post-processing",
+          "quote": "I used an extremely conservative data separation by creating Butina clusters"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/a-hybrid-physicsmachine-learning-framework-for-pol",
+          "quote": "We used grouped cross-validation to avoid leakage and leaned on out-of-fold predictions to guide tuning."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/10th-place-solution-a-feature-centric-approach-wit",
+          "note": "Counter-example: cluster-based GroupKFold listed under what did not work."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["group kfold", "butina clustering", "tanimoto similarity", "near-duplicate leakage", "host-only validation", "scaffold split", "external data leakage"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/i7",
+      "title": "General-purpose text encoders pretrained on pseudo-labeled polymers by pairwise ranking beat the chemistry BERTs the field used",
+      "category": "pretraining_transfer",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 fine-tuned ModernBERT-base and CodeBERT on SMILES after pretraining them on 50,000 PI1M polymers pseudo-labeled by a teacher ensemble, with a pairwise ranking classification task over the 5 properties that ignores pairs with similar values. Training used 10 randomized SMILES per input and inference the median of 50.",
+      "field_did": "Rank 42 fine-tuned ChemBERTa per property from a public notebook (0.067 public, 0.088 private as a single model). Rank 27 found ChemBERTa worse than an average MLP and left it out. Rank 20 dropped neural networks altogether after poor validation.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With a few hundred labels per property the encoder has to learn property-relevant structure from elsewhere; ranking pseudo-labeled pairs supplies that signal without trusting the absolute pseudo-label values. The gain showed in CV and on the public leaderboard (0.059 for a single ModernBERT against 0.067 for rank 42's ChemBERTa). It did not decide the private ranking: without the Tg offset, rank 1's models scored 0.089 to 0.091 private, no better than rank 42's ChemBERTa.",
+      "impact": "CV wMAE: ChemBERTa 0.0634, ModernBERT-base 0.0584. PI1M pretraining: about +0.004 LB and +0.01 CV. Test-time SMILES augmentation: about +0.01 LB in one early experiment.",
+      "transfer": "When fine-tuning a sequence model on a few hundred labeled molecules, compare general-purpose encoders against the domain ones, and pretrain on a large unlabeled set with pairwise ranking of teacher pseudo-labels before the supervised stage.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/1st-place-solution",
+          "quote": "So, the general-purpose model beat anything chemistry or polymer specific.",
+          "note": "BERT pretraining and backbone comparison sections."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/pb-42nd-lb-30th-place-solution-lb-0-060-pb",
+          "note": "ChemBERTa single-model scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/11-public-27-private-lb-solution-gnngreamlptabpfnx",
+          "note": "ChemBERTa ranked last per target and excluded."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["modernbert", "codebert", "chemberta", "polybert", "rankup", "pairwise ranking", "pseudo-labeling", "pi1m", "smiles augmentation", "semi-supervised pretraining"]
+    },
+    {
+      "id": "neurips-open-polymer-prediction-2025/i8",
+      "title": "Rank 5 blended a physics-based expression model into the Tg prediction where plain ML failed to generalize",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 5 predicted FFV and Tc first, fed those predictions to the models for Density and Rg, and for Tg blended the ML prediction with a physics-based model built from mathematical expressions. The team credits this blend for its top-5 finish.",
+      "field_did": "By the rank 5 team's account, plain ML models often struggled to generalize on the sparse Tg data. The lower-ranked write-ups read fit Tg with descriptor-based boosting, GNNs, or BERT models alone, and none describes a physics-based component.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "A physics-based expression extrapolates by its functional form and does not regress to the center of 511 training labels, so it is less tied to the train Tg distribution that the test labels departed from. The write-up gives no scores, so the size of the effect and this mechanism are not confirmed by numbers.",
+      "impact": null,
+      "transfer": "When the heaviest target has too few labels for a learned model to extrapolate and a group-contribution or other closed-form estimate of it exists, blend that estimate with the ML prediction and validate the blend weight with grouped out-of-fold predictions.",
+      "ranks": [5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/neurips-open-polymer-prediction-2025/writeups/a-hybrid-physicsmachine-learning-framework-for-pol",
+          "quote": "Without this step, we probably wouldn’t have been at the top 5."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["physics-informed", "hybrid model", "group contribution", "staged prediction", "chained targets", "extrapolation", "tg"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "The leaderboard extract showed ranks 3 to 49 only, so the scores of ranks 1 and 2 come from their write-ups, the team name of rank 2 was not established, and the silver and bronze cutoff scores are unknown. The rank 6 write-up listed in the index returned 404. Write-ups at ranks 12, 14, 22, 24, and 39 were not read. The rank 4, 5, and 8 write-ups give no scores or ablations, so insights 4, 6, and 8 rest on stated choices without numbers. No bronze-zone Kaggle write-up was found: the bronze contrast is a GitHub README with no rank or score, and the unmedaled contrast is a retrospective slide deck whose team count (2,241) differs by one from the overview (2,240). Several score tables in the write-ups are images that the text extraction could not read. Quotes come through a small extraction model and their punctuation may differ slightly from the page."
+  }
+}

@@ -1,0 +1,607 @@
+{
+  "schema_version": 1,
+  "slug": "vinbigdata-chest-xray-abnormalities-detection",
+  "title": "VinBigData Chest X-ray Abnormalities Detection",
+  "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection",
+  "year": 2021,
+  "kind": "featured",
+  "domains": ["medical_imaging", "image"],
+  "task_types": ["object_detection", "binary_classification"],
+  "traits": [
+    "annotator_disagreement",
+    "noisy_labels",
+    "train_test_shift",
+    "group_structure",
+    "cv_lb_mismatch",
+    "tiny_public_lb",
+    "high_shakeup",
+    "class_imbalance",
+    "custom_metric",
+    "multi_stage_pipeline",
+    "external_data_allowed",
+    "unlabeled_data_available"
+  ],
+  "metric": "mean Average Precision (mAP) at IoU 0.4 over 14 abnormality classes plus a dummy 'No finding' class (Kaggle metric name OpenImagesObjectDetectionAP)",
+  "n_teams": 1277,
+  "summary": "Localize 14 classes of thoracic abnormality in 3,000 test chest X-rays, given 15,000 training images, and emit a dummy 1x1 'No finding' box (class 14) for normal images. Each training image carries the independent boxes of three radiologists, three of them (R8, R9, R10) drew most of the boxes, and the test labels came from a consensus process, so a local mAP near 0.5 mapped to about 0.3 on the leaderboard and single classes diverged much more. The public leaderboard was small and rank 5 calls it untrustworthy.",
+  "baseline": "The common pipeline came from public notebooks: fuse the three radiologists' boxes with WBF (sreevishnudamodaran's notebook), train YOLOv5 (awsaf49's 14-class notebook) or Detectron2 (corochann's notebook), then use awsaf49's 2-class filter notebook to delete the boxes of images predicted normal and write a single 'No finding' row for them. Rank 33's table gives awsaf49's result as 0.281 public / 0.271 private, level with ranks 33 to 34 (silver), and rank 21 reached 0.282 private with a WBF blend of these public pipelines.",
+  "what_separated_top": "Several gold teams treated the difference between per-radiologist training labels and consensus test labels as the problem to solve. Ranks 2, 3 and 5 located it per class and per radiologist (aortic enlargement boxes, rare radiologists) and corrected for it. Ranks 3, 4, 6 and 7 turned annotator agreement (ranks 3, 4 and 7) or classifier probabilities (ranks 3, 6 and 7) into the ranking of boxes, and none of the four describes deleting the boxes of images judged normal in its final method. Of the two silver write-ups read, rank 21 blended public YOLOv5 and Detectron2 notebook outputs with WBF and rank 33 removed normal images with a 2-class filter; rank 3 believes most participants removed boxes below a classifier threshold.",
+  "leaderboard_note": "Private scores: rank 1 0.314, rank 2 0.307, rank 3 0.305, rank 12 (last gold) 0.289, rank 13 0.288, rank 49 0.264 (still silver). The bronze cutoff was not seen. Public scores of the top three were far higher than their private scores (0.354, 0.365, 0.348), while ranks 6 and 7 scored only 0.266 and 0.272 on public and rank 21 was 36th on public.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Extract showed ranks 4 to 49 without ranks 1 to 3, 7, 11, 21 and 33."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Gave the task and the 15,000 / 3,000 image counts. The evaluation text was not in the extract."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Team count 1,277, metric name, and the list of write-up URLs by rank."
+    },
+    {
+      "url": "https://clist.by/standings/vinbigdata-chest-x-ray-abnormalities-detection-image-data-healthcare-24033691/",
+      "kind": "leaderboard",
+      "access": "search_summary",
+      "note": "Third-party mirror of the standings. Source of the team names at ranks 1 and 3."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/r1",
+      "rank": 1,
+      "team": "ℳS²Ƒ",
+      "medal": "gold",
+      "score": "0.314 private, 0.354 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/s-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Team write-up. Old URL: https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/231511"
+        },
+        {
+          "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229724",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fatih Öztürk's account of his path before and after the team merge, with a score for each step."
+        }
+      ],
+      "summary": "A three-stage WBF ensemble of Detectron2, YOLOv5 and EfficientDet-D2 models, most of them started from public notebooks. One member fused his models per class before the merge, and the not validated stage ends with a summed-confidence WBF variant meant to mimic the radiologist consensus of the test labels. The members had different CV splits, so the last stage was tuned on the public leaderboard, and the team says this overfit: the selected blend scored 0.354 public / 0.314 private and an unselected one 0.330 / 0.321.",
+      "key_points": [
+        "Adding public YOLOv5 predictions with WBF to a Detectron2 model already combined with a public Detectron2 submission moved the public score from 0.236 to 0.279 (private 0.251 to 0.270), and a second public YOLOv5 (512 px) took it to 0.299 / 0.305",
+        "A class-based fusing function on top of the WBF repository chose which classes to ensemble and set fusion parameters per class (one member's models, before the merge), because fusing all classes equally hurt some of them",
+        "Models trained with some classes removed (0, 3, 11, 13) reached holdout CV 0.423 against 0.33 for the first validated Detectron2, and blending them in gave 0.324 public / 0.314 private",
+        "WBF+p_sum, which sums the confidences of the fused boxes and normalizes, raised the unvalidated stage from 0.319 to 0.331 on public",
+        "Three stages by how well they were validated: fully validated (Detectron2 ResNet101, YOLOv5, EffDetD2), partially validated (YOLOv5 5-fold), and unvalidated models checked on the public leaderboard only",
+        "Class 14 was trained as a full-image box in the first Detectron2 model, and NMS was applied after WBF to remove overlapping boxes",
+        "Best local CV about 0.47 mAP corresponded to 0.300 public / 0.287 private"
+      ],
+      "what_didnt_work": [
+        "A multi-label classifier (14 sigmoid outputs, also with PCAM pooling) used to filter boxes reduced performance",
+        "An EfficientNet-B6 classifier on box crops could not tell the diseases apart",
+        "Pretraining on the NIH dataset and fine-tuning only the detection head gave no appreciable gain",
+        "Class-wise models with per-class anchors improved some classes but not the ensemble",
+        "Giving the unvalidated stage a high weight overfit the public leaderboard (0.354 / 0.314 selected against 0.330 / 0.321 unselected)"
+      ],
+      "stack": ["yolov5", "detectron2", "faster-rcnn-resnet101", "efficientdet-d2", "wbf", "wbf-p-sum", "class-wise-fusion", "nms", "public-notebooks"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/r2",
+      "rank": 2,
+      "team": "SZI",
+      "medal": "gold",
+      "score": "0.307 private, 0.365 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/szi-2nd-place-solution-quick-overview",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "ZFTurbo's overview. Old URL: https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229696"
+        },
+        {
+          "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229740",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "A teammate's write-up of the MMDetection models."
+        },
+        {
+          "url": "https://github.com/ZFTurbo/2nd-place-solution-for-VinBigData-Chest-X-ray-Abnormalities-Detection",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A WBF ensemble of YOLOv5, RetinaNet, CenterNet and MMDetection models (GFL, VFNet, Cascade RFP). The models were trained on WBF-fused boxes, except the MMDetection models, whose author did not apply WBF to the boxes, and the RetinaNet, YOLOv5 and MMDetection models were then fine-tuned on the boxes of the rarely seen radiologists. The team scored each class separately on the public leaderboard, compared it with out-of-fold scores, and found that aortic enlargement boxes in the test set were larger than those drawn by R8, R9 and R10. Late work was tuned on the public leaderboard, which the team calls a little risky.",
+      "key_points": [
+        "Per-class public scores against OOF: class 0 (aortic enlargement) was near perfect locally and very low on the leaderboard, and validation mAP was high for R8, R9, R10 and poor for the other radiologists",
+        "Shifting every class-0 box by x1 -= 100 and y2 += 100 raised the public score from 0.301 to 0.309",
+        "Fine-tuning on boxes from rare radiologists (all but R8, R9, R10): RetinaNet-R101 0.246 to 0.264, RetinaNet-R152 0.222 to 0.237, YOLOv5 0.251 to 0.271 on public, and the ensemble passed 0.330",
+        "For the single-class fine-tuning, sampling chose a random radiologist, then the target class or an empty image, then an image; a teammate found class-balanced sampling useless and blamed radiologist imbalance instead of class imbalance",
+        "Single-class fine-tuning from multiclass weights, NIH ChestX-ray boxes added as an extra radiologist 'R99', and 2048 px models for classes with small boxes took the public score above 0.36",
+        "Lower NMS IoU thresholds on model outputs were called critical: 0.25 for YOLOv5 and 0.3 for RetinaNet",
+        "Final submissions: best local validation (about 0.51 mAP) 0.304 public / 0.304 private, best public 0.365 / 0.307, and an unselected submission with 0.292 public scored 0.319 private"
+      ],
+      "what_didnt_work": [
+        "EfficientDet worked poorly and Faster R-CNN failed, probably from a code problem",
+        "The SIIM pneumothorax dataset as external data did not help",
+        "Class-balanced sampling with MMDetection's ClassBalancedDataset did not improve the score",
+        "Local mAP differed greatly from the leaderboard mAP, so local validation could not rank late changes"
+      ],
+      "stack": ["yolov5", "retinanet", "centernet-hourglass", "mmdetection", "gfl", "vfnet", "cascade-rcnn-rfp", "wbf", "rare-radiologist-finetuning", "nih-chestxray", "cosine-annealing", "fp16"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/r3",
+      "rank": 3,
+      "team": "scumed",
+      "medal": "gold",
+      "score": "0.305 private, 0.348 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229769",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Detector part."
+        },
+        {
+          "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229636",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Classifier post-processing part."
+        },
+        {
+          "url": "https://github.com/Scu-sen/VinBigData-Chest-X-ray-Abnormalities-Detection",
+          "kind": "github",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://github.com/shinsiangchoong/kaggle_vinbigdata_classifierPP_2021",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Eleven YOLOv4 P6 and P7 detectors (1280 and 1536 px), a dedicated aortic enlargement detector fine-tuned on annotations from radiologists other than R8, R9 and R10, and a multi-label EfficientNet-B4 classifier whose per-class scores multiply the box confidences when they fall below a per-class threshold. The aortic detector came from noticing that the class scored 0.712 in CV but 0.24 on the leaderboard.",
+      "key_points": [
+        "Per-class comparison: aortic enlargement 0.712 CV against 0.24 LB while cardiomegaly was 0.772 CV against 0.81 LB, and CV for aortic enlargement was unusually low on images annotated by non-R8/R9/R10 radiologists",
+        "A detector fine-tuned on non-R8/R9/R10 annotations of aortic enlargement and calcification replaced the main detector's aortic enlargement boxes: 0.290 / 0.284 to 0.310 / 0.294 (public / private)",
+        "Multiplying box confidences by classifier scores instead of removing boxes, same detections: public 2-class notebook removal 0.315 / 0.292, multiplication by its score 0.319 / 0.295, by the class-14 score of the multi-label classifier 0.332 / 0.305, by each class's own score, only where it is below a per-class threshold, 0.348 / 0.305",
+        "The multi-label classifier used soft labels of 1 / 0.67 / 0.33 when 3 / 2 / 1 radiologists marked the class, at three input setups up to 1280 px, with class-14 AUC up to 0.9940",
+        "Separate detectors for R8, R9 and R10 scored CV 0.498 / 0.376 / 0.384 and merged to 0.274 public / 0.248 private, below the all-radiologist P6 model at 0.278 / 0.261",
+        "Training boxes were merged with the public fusion notebook at an IoU threshold, which the team believes most participants also used"
+      ],
+      "what_didnt_work": [
+        "Albumentations augmentations such as CLAHE and random brightness",
+        "Class-aware sampling",
+        "Focal loss combined with BCE",
+        "Pretraining on RSNA and fine-tuning on the competition data",
+        "Pseudo-labeling the test set",
+        "Pseudo-labeling RSNA and other data raised CV from 0.498 to 0.55+ without improving the leaderboard",
+        "A dedicated detector for the ILD class",
+        "The per-class multiplication gain of +0.016 public over class-14-only multiplication did not carry to private (both 0.305)",
+        "The team's own 2-class classifier scored below the public notebook's classifier on public"
+      ],
+      "stack": ["yolov4-p6", "yolov4-p7", "scaled-yolov4", "efficientnet-b4", "efficientnet-b6", "multi-label-classifier", "soft-labels", "mosaic", "mixup", "confidence-rescoring"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/r4",
+      "rank": 4,
+      "team": "fantastic_hirarin",
+      "medal": "gold",
+      "score": "0.303 private, 0.285 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/fantastic-hirarin-4th-place-solution-yolov5x",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229786"
+        }
+      ],
+      "summary": "YOLOv5x at 640 px only, trained on three label sets built by annotator agreement (boxes marked by at least one, at least two, or all three radiologists) plus a model on abnormal images only, fused with WBF. A box that more annotators agreed on is detected by more models and so ends with a higher fused confidence. No classifier: the 'No finding' row is appended to every image with a score of one minus the highest box confidence from model-1 and model-2 (the labels-1 and labels-2 models).",
+      "key_points": [
+        "Label sets by agreement after WBF at IoU 0.4: labels-1 (one or more annotators), labels-2 (two or more), labels-3 (all three)",
+        "Public / private by ensemble: labels-1 model 0.264 / 0.278; plus labels-2 model 0.271 / 0.295; plus labels-3 model 0.267 / 0.303; all four models 0.276 / 0.306",
+        "Class 14 appended to every image as '14 {1 - finding_score} 0 0 1 1', where finding_score is the highest box confidence from model-1 and model-2, on the argument that mAP only uses the order of confidences",
+        "The only hyperparameter change from YOLOv5 defaults was mixup 0 to 0.5, with 50 epochs at 640 px",
+        "TTA over scales 1, 0.83, 0.67 with horizontal flip, and WBF at IoU 0.5 across models",
+        "Final picks: models 1, 2 and 4 at 0.278 / 0.297, and that blend plus a public notebook's output at 0.285 / 0.303"
+      ],
+      "what_didnt_work": [
+        "The labels-3 model alone had low mAP because rare diseases had very few samples",
+        "The labels-3 model lowered the public score, so it was left out of the final picks although the four-model ensemble scored 0.306 private"
+      ],
+      "stack": ["yolov5x", "wbf", "annotator-agreement-labels", "mixup", "multi-scale-tta"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/r5",
+      "rank": 5,
+      "team": "Watercooled",
+      "medal": "gold",
+      "score": "0.299 private",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/watercooled-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229711"
+        }
+      ],
+      "summary": "Several EfficientDet models with different backbones, trained with sampling per radiologist and fused with WBF at IoU 0.4, plus a fixed shift of two edges of the aortic enlargement boxes (y_max += 110, x_min += 40). The team spent much effort on the bias between radiologists and between train and test, calls the public leaderboard untrustworthy for its small size, and rose strongly from public to private.",
+      "key_points": [
+        "Images with findings were sampled per radiologist and images without findings once per epoch, because the data sources were not evenly distributed among radiologists",
+        "Post-processing of aortic enlargement boxes (y_max += 110 and x_min += 40, so the bottom edge moves down and the left edge moves right) gave about +0.01 public and +0.005 private",
+        "Pretraining on R8 to R10 and fine-tuning on R11 to R17, with WBF weights toward R11 to R17, moved private from 0.224 to 0.275 but scored worse on public and was not used",
+        "An adversarial validation model separated train from test at 0.61 AUC; the result was not used in the final solution",
+        "A team member comments that post-processing rare classes on the small leaderboard feedback was dangerous",
+        "YOLO was worse than EfficientDet for this team and gave only a tiny boost"
+      ],
+      "what_didnt_work": [
+        "Style transfer to remove the bias between data sources",
+        "Adding black boxes to image corners did not remove the bias",
+        "Removing the R1 to R7 images to reduce bias",
+        "Radiologist-aware pretraining and WBF weighting hurt the public score, so the team dropped a setup that was better on private"
+      ],
+      "stack": ["efficientdet", "effdet", "wbf", "per-radiologist-sampling", "adversarial-validation", "box-enlargement"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/r6",
+      "rank": 6,
+      "team": "Guanshuo Xu",
+      "medal": "gold",
+      "score": "0.297 private, 0.266 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/guanshuo-xu-6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229770"
+        }
+      ],
+      "summary": "A solo solution with one detector family: EfficientDet-D5 at 1152 px on lung crops, trained on abnormal images only with every radiologist's annotation kept as a separate sample, and validated on the full folds including healthy images. A blend of EfficientNet-B7 and ResNet200d 'no finding' classifiers rescales every box confidence and scores a 'No finding' row on every image, which together raised private from 0.219 to 0.297.",
+      "key_points": [
+        "Fusing the classifiers: detection only CV 0.36, public 0.191, private 0.219; with box confidence multiplied by Prob(unhealthy)^0.2 and the row [14, Prob(healthy), 0, 0, 1, 1] added to every image, CV 0.47, public 0.266, private 0.297",
+        "No label fusion: each image-annotation pair was treated as independent data, which triples the training and validation sets; the author ran no ablation against WBF-fused labels",
+        "A lung localizer trained on self-annotated NIH images cropped the input to save GPU memory, at the cost of missing findings outside the lung area",
+        "Binary 'no finding' classifiers with an extra multi-label head, EfficientNet-B7 and ResNet200d at 640 px, about 0.994 CV AUC",
+        "Scores are reported as 5-fold average CV on the full validation set including healthy images; the write-up does not say which signal chose the settings, and a commenter notes the author was not visible on the public leaderboard before finishing 6th"
+      ],
+      "what_didnt_work": [
+        "YOLOv5 with default parameters was much worse than EfficientDet and was dropped; the author says more time should have gone into it",
+        "Several kinds of pseudo-labeling on external data gave no gain",
+        "The author concludes that ensembling different model types is more effective than ensembling folds of one model, which this solution did not do"
+      ],
+      "stack": ["efficientdet-d5", "efficientnet-b7", "resnet200d", "lung-crop", "wbf", "confidence-rescoring", "nih-chestxray"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/r7",
+      "rank": 7,
+      "team": "CSM",
+      "medal": "gold",
+      "score": "0.296 private, 0.272 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/csm-7th-place-metric-is-like-auc",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229637"
+        }
+      ],
+      "summary": "VFNet, YOLOv5 and EfficientDet-D4 detectors trained on abnormal images only over 10 stratified folds, fused with WBF, and recalibrated with a 'finding' classifier ensemble and a 15-class classifier. The write-up argues that the metric behaves like AUC: AP is computed per class over the whole submission file, so only the ordering of box confidences across images matters and extra low-confidence boxes cost nothing.",
+      "key_points": [
+        "Confidence recalibration without touching coordinates: score = base * prob(class)^0.1 * prob(finding)^0.1, the same ranking as a geometric mean with weights 0.84 / 0.08 / 0.08, with the exponents chosen on local validation",
+        "Class 14 written as '14 PR 0 0 1 1' on every image, with PR the classifier's no-finding probability; class 14 alone scored 0.064 on the leaderboard",
+        "Detectors trained on 14 classes after removing all images without boxes, which the team calls the most effective way to train them",
+        "Validation kept one doctor's annotation per class per image so that local scoring resembled leaderboard scoring; a second scheme held out folds 9 and 10 to compare ensembling methods",
+        "Single models CV / public / private: VFNet 0.463 / 0.287 / 0.289, YOLOv5 0.464 / 0.268 / 0.290, EfficientDet-D4 0.460 / 0.237 / 0.282; final ensemble CV 0.488, public 0.272, private 0.296",
+        "NMS at 0.4 per fold, WBF at IoU 0.40 with conf_type 'max' over the 10 folds and again over the 3 models, with equal weights",
+        "The 15-class classifier used targets equal to the number of doctors marking the class divided by 3"
+      ],
+      "what_didnt_work": [
+        "Tuned WBF model weights did not beat equal weights on CV",
+        "The 15-class classifier was strong on CV but had no big effect on the leaderboard"
+      ],
+      "stack": ["vfnet", "yolov5", "efficientdet-d4", "efficientnet-b4", "densenet201", "wbf", "nms", "confidence-calibration", "stratified-10-fold"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/r21",
+      "rank": 21,
+      "team": "study",
+      "medal": "silver",
+      "score": "0.282 private, 0.294 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/study-21th-place-solution-36th-public",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229626"
+        }
+      ],
+      "summary": "A solo entry that fused outputs of the public YOLOv5 (awsaf49) and Detectron2 (corochann) notebooks and a public submission file with one WBF call. The weights were picked by the best public score. The author moved from 36th on public to 21st on private.",
+      "key_points": [
+        "Single models public / private: YOLOv5 0.243 / 0.235, Detectron2 0.221 / 0.232, public submission 0.246 / 0.226",
+        "WBF of YOLOv5 and Detectron2 with weights [3, 1]: 0.272 / 0.256",
+        "WBF of the three with weights [2, 1, 3], IoU 0.4 and skip-box threshold 0.0001: 0.294 / 0.282",
+        "Weights were tried on the public leaderboard ([4, 1, 3] 0.289, [3, 1, 2] 0.291) and the best public score was chosen"
+      ],
+      "what_didnt_work": [
+        "The text says single models could not pass '1.8' on the public leaderboard, on a scale the post does not explain; its table lists them at 0.221 to 0.246",
+        "5-fold training and TTA were planned and abandoned for lack of time"
+      ],
+      "stack": ["yolov5", "detectron2", "wbf", "public-notebook-blend"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/r33",
+      "rank": 33,
+      "team": "magic",
+      "medal": "silver",
+      "score": "0.272 private, 0.279 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/magic-34th-place-solution-single-model-yolov5",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The title says 34th place; the solutions index and the gap in the leaderboard extract put the team at rank 33. Old URL: https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229649"
+        }
+      ],
+      "summary": "A 5-fold YOLOv5x ensemble at 640 px on WBF-fused and cleaned boxes, with an EfficientNet-B5 2-class classifier that removes the boxes of images predicted normal. The author's result (0.279 public / 0.272 private) is level with the public awsaf49 result (0.281 / 0.271).",
+      "key_points": [
+        "Boxes fused with WBF at IoU 0.5 into one label set, then outliers in position, size, aspect ratio and area removed after bar-plot checks",
+        "Calcification boxes that overlapped aortic enlargement were replaced with RetinaNet predictions",
+        "The 2-class filter was retrained after dropping confidently wrong samples (|prediction - label| > 0.95), fold AUC 0.9927 to 0.9935, and improved private by 0.001 over the public filter notebook",
+        "Moving from a Keras RetinaNet to awsaf49's YOLOv5 notebook raised mAP significantly",
+        "A YOLOv5x variant with WBF IoU 0.6 was better on private but was dropped by the public score"
+      ],
+      "what_didnt_work": [
+        "Label smoothing for YOLOv5 scored poorly",
+        "VFNet and EfficientDet were worse than YOLOv5 and slower to train",
+        "The author focused on the detectors and says the importance of classification was forgotten",
+        "The author picked the final ensemble by the leaderboard and says it would have been better to build it on CV"
+      ],
+      "stack": ["yolov5x", "efficientnet-b5-ns", "2-class-filter", "wbf", "iterative-stratification", "mosaic"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/i1",
+      "title": "Scoring each class on the public leaderboard against out-of-fold scores exposed that test aortic enlargement boxes were larger, fixed by enlarging boxes or a dedicated detector",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 2 obtained the public score of each class separately and compared it with OOF validation: class 0 (aortic enlargement) was near perfect locally and very low on the leaderboard. They traced it to R8, R9 and R10 drawing smaller boxes than the other radiologists and shifted every class-0 box by x1 -= 100 and y2 += 100. Rank 3 saw the same class at 0.712 CV against 0.24 LB (cardiomegaly was 0.772 against 0.81) and replaced its aortic enlargement predictions with a detector fine-tuned only on non-R8/R9/R10 annotations of aortic enlargement and calcification. Rank 5 edited the class-0 boxes in post-processing with y_max += 110 and x_min += 40, which extends them downward and moves the left edge 40 px to the right, the opposite direction to rank 2's x1 shift.",
+      "field_did": "The two silver write-ups read show no per-class leaderboard check and no box-size correction: rank 21 blended public-notebook YOLOv5 and Detectron2 outputs with WBF weights picked on the public score, and rank 33 removed box-size outliers from the training labels and submitted a 5-fold YOLOv5x. The correction was not necessary for gold: ranks 4, 6 and 7 do not report it, and a rank 7 member measured afterwards that a single YOLO model scored 0.867 on this class in CV and 0.210 on private, rising to 0.255 with the enlargement. A rank 1 member is reported in the rank 5 thread to have tried a box-size post-processing that failed.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The training boxes of aortic enlargement came mostly from three radiologists with a tight box style, while the test labels came from a consensus process. A detector that reproduces the tight boxes fails the IoU test on a class where localization is otherwise easy, so one class held back the mean. An aggregate CV-to-LB gap does not show this; a per-class comparison does.",
+      "impact": "Rank 2: public 0.301 to 0.309 from the class-0 box shift. Rank 3: public 0.290 to 0.310 and private 0.284 to 0.294 from the dedicated aortic detector. Rank 5: about +0.01 public and +0.005 private from its class-0 box edit.",
+      "transfer": "When CV and the leaderboard disagree and the labels of train and test were produced by different processes, submit or score one class at a time and compare each class with its OOF score. A class that is easy locally and poor on the leaderboard points to a systematic annotation difference (box size, box extent) that a fixed geometric correction or a model fine-tuned on the minority annotators can repair.",
+      "ranks": [2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/szi-2nd-place-solution-quick-overview",
+          "quote": "we decided to get individual score for each class and compare with our OOF validation.",
+          "note": "Part 2. The same part says: 'other radiologists often use much larger boxes comparing to R8, R9 and R10'."
+        },
+        {
+          "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229769",
+          "quote": "we decided to fine-tune one of our detectors on non-R8/R9/R10 rad_ids only",
+          "note": "Section on the specialized aortic detector, with the per-class CV and LB values."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/watercooled-5th-place-solution",
+          "note": "Post-processing of Aortic Enlargement boxes, and Chris Deotte's comment with the 0.867 CV / 0.210 private / 0.255 numbers."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/study-21th-place-solution-36th-public",
+          "note": "Contrast: the whole pipeline is a WBF blend of public notebooks."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["per-class leaderboard probing", "aortic enlargement", "box size", "annotation style", "rad_id", "bbox expansion", "cv lb gap", "consensus labels"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/i2",
+      "title": "Fine-tuning detectors on the boxes of the rarely seen radiologists, because three radiologists drew most training boxes and the test labels were a consensus",
+      "category": "training_recipe",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 2 fine-tuned its multiclass RetinaNet and YOLOv5 models on boxes from the rare radiologists (all but R8, R9, R10). In a later stage it fine-tuned a RetinaNet-R101 per single class from the multiclass weights, sampling a random radiologist, then the target class or an empty image, then an image, and validated that stage without the non-empty images of R8 to R10. A teammate's MMDetection models were trained in two steps: 30 epochs on all data, then fine-tuning on rare-radiologist images plus about 50 empty images from the same folds. Rank 5 sampled images with findings per radiologist. Rank 3 fine-tuned its aortic detector on non-R8/R9/R10 annotations only.",
+      "field_did": "Ranks 21 and 33 (silver) trained on the fused boxes of all radiologists with no use of the radiologist id, as the public notebooks did. Gold ranks 4, 6 and 7 do not report radiologist-aware training either. Two attempts in this direction did not pay: rank 3's separate detectors for R8, R9 and R10 merged to 0.274 public / 0.248 private against 0.278 / 0.261 for one all-radiologist model, and rank 5 dropped its R8-R10 pretraining with R11-R17 fine-tuning because the public score fell, although private rose.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The radiologist was the real domain variable. Validation mAP was high for R8, R9 and R10 and poor for the others, so a model fitted to the dominant three reproduced their habits, while the test labels pooled the judgment of several radiologists. Fine-tuning on the minority annotators moved the model toward the average style. Rank 2's teammate found that class-balanced sampling did nothing and attributes it to the imbalance being between radiologists, not classes.",
+      "impact": "Rank 2, public score after fine-tuning on rare radiologists: RetinaNet-R101 0.246 to 0.264, RetinaNet-R152 0.222 to 0.237, YOLOv5 0.251 to 0.271, and the ensemble passed 0.330 public. Rank 5: 'like 0.224 -> 0.275' private for a group of experiments with R8-R10 pretraining, R11-R17 fine-tuning and WBF weighting toward R11-R17. The team gives no split between the three and did not use them.",
+      "transfer": "When an annotator id is available and a few annotators dominate the training labels while the test labels come from other annotators or a consensus, score validation per annotator, then train on everything and fine-tune on the under-represented annotators, and sample by annotator instead of by class.",
+      "ranks": [2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229740",
+          "quote": "it's profitable to train with rare radiologists (all but R8, R9, R10).",
+          "note": "Two-step training of the MMDetection models, and the remark on class-balanced sampling."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/szi-2nd-place-solution-quick-overview",
+          "quote": "We excluded all non-empty images which were marked by R8, R9 and R10 radiologists.",
+          "note": "The quote is from Part 3, on the single-class stage. Part 2 has the per-model public scores before and after fine-tuning."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/watercooled-5th-place-solution",
+          "quote": "Data is sampled for each radiologist if the image has a finding",
+          "note": "Also the unsubmitted R8-10 pretraining and R11-17 fine-tuning result."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/magic-34th-place-solution-single-model-yolov5",
+          "note": "Contrast: preprocessing fuses all annotators' boxes and never mentions the radiologist id."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["annotator shift", "rad_id", "rare radiologists", "fine-tuning", "annotator sampling", "label style", "domain adaptation"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/i3",
+      "title": "Multiplying box confidences by classifier probabilities and adding a scored 'No finding' row to every image, instead of deleting the boxes of images a 2-class filter calls normal",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 scaled box confidences down by the score of a multi-label classifier, in one variant its class-14 score and in the submitted variant the score of the box's own class, applied only when that class score is below a threshold set per class from the validation AUC. Rank 6 multiplied each confidence by Prob(unhealthy)^0.2 and added [14, Prob(healthy), 0, 0, 1, 1] to every image. Rank 7 used base * prob(class)^0.1 * prob(finding)^0.1 and wrote class 14 on every image with the classifier's no-finding probability. Rank 4 reports no classifier and appended class 14 to every image with one minus the highest box confidence that its model-1 and model-2 gave the image. None of the four describes deleting the boxes of images judged normal in its final method.",
+      "field_did": "The public 2-class filter notebook applied a threshold: an image predicted normal lost all its boxes and received a single 'No finding' row with confidence 1. Rank 33 (silver) used its classifier this way, to remove normal images, and says it forgot the importance of classification. Rank 3 states that most participants used 2-class classifiers for post-processing by removing boxes below a threshold. The rank 2 ensemble still included the public 2-class filter, and rank 1 reports that filtering boxes with a multi-label classifier reduced its score.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "AP is computed per class over the whole submission file, not per image, so the score depends only on how boxes from different images are ordered. A detector's confidences are not comparable across images; an image-level probability of disease makes them comparable. Hard removal throws away true boxes on every image the classifier gets wrong, while a soft multiplication only pushes them down the ranking, and a low-ranked extra box or an extra class-14 row cannot lower AP.",
+      "impact": "Rank 3, same detections, public / private: removal with the public 2-class notebook 0.315 / 0.292; multiplication by the 2-class score 0.319 / 0.295; by the class-14 score of the multi-label classifier 0.332 / 0.305; by each class's own score 0.348 / 0.305. Rank 6: detector alone CV 0.36, 0.191 / 0.219; with the classifier fused CV 0.47, 0.266 / 0.297.",
+      "transfer": "When a detection metric ranks boxes across the whole test set and many images are empty, do not threshold with an image-level classifier. Multiply box confidences by a power of the classifier probability, tune the power on CV, and emit the 'empty' prediction for every image with its probability as the score.",
+      "ranks": [3, 4, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229636",
+          "quote": "we scale down the box confidences by multiplying them with the classifier confidence",
+          "note": "Table of four post-processing variants on the same detections, and the statement about what most participants did."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/csm-7th-place-metric-is-like-auc",
+          "quote": "This is not per image, this is per CSV file for each class.",
+          "note": "Explanation of the metric and the recalibration formula."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/guanshuo-xu-6th-place-solution",
+          "note": "Scores for detection only and with classifiers fused."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/fantastic-hirarin-4th-place-solution-yolov5x",
+          "quote": "Since mAP only considers the order based on the confidence score, it is safe to add",
+          "note": "Class-14 row on every image."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/magic-34th-place-solution-single-model-yolov5",
+          "quote": "uses 2 class filter classifier to remove normal images.",
+          "note": "Contrast: threshold removal at rank 33."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["2-class filter", "no finding", "class 14", "confidence calibration", "rescoring", "mAP ranking", "geometric mean", "auc-like metric", "normal image classifier"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/i4",
+      "title": "Carrying the number of agreeing radiologists into the confidence: label sets for boxes marked by 1+, 2+ and all 3 annotators, soft classifier targets of 1 / 0.67 / 0.33, and a summed-confidence WBF",
+      "category": "target_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 4 built three label sets after WBF (boxes marked by at least one, at least two, or all three annotators), trained YOLOv5x on each, and fused the models, so that a box more annotators agreed on is found by more models and ends with a higher confidence. Ranks 3 and 7 trained their multi-label classifiers on the fraction of radiologists who marked a class (1 / 0.67 / 0.33). Rank 1 replaced the averaging in WBF with a sum of the confidences of the fused boxes (WBF+p_sum) to mimic the consensus that built the test labels.",
+      "field_did": "The public fusion notebook merged the three radiologists' boxes into one hard label set in which a box marked by one radiologist counts the same as one marked by all three; rank 33 (silver) trained on such a set (WBF at IoU 0.5), and rank 3 believes most participants used that notebook. Gold ranks 2 and 3 also trained their detectors on one fused set, so the gap is the agreement signal and not the fusion itself. Rank 6 skipped fusion and kept each annotator's boxes as separate samples, without an ablation.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test labels were a consensus, so a finding that only one of three training annotators marked is less likely to be a test positive than one all three marked. A single fused label set discards that information. Since the metric ranks boxes by confidence, any mechanism that gives agreed findings a higher score moves likely true positives up the ranking. In rank 4's table the ensemble also grows with each label set, so the gain mixes agreement information with ensemble size.",
+      "impact": "Rank 4, public / private: model on 1+ labels 0.264 / 0.278; plus the 2+ model 0.271 / 0.295; plus the all-3 model 0.267 / 0.303; all four models 0.276 / 0.306. Rank 1: WBF+p_sum 0.319 to 0.331 public on its unvalidated stage.",
+      "transfer": "When each training item has several independent annotations and the test label is a consensus, keep the agreement count: train on label sets at several agreement levels and ensemble them, use the agreeing fraction as a soft target, or let agreement between models add to the confidence at fusion time.",
+      "ranks": [1, 3, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/fantastic-hirarin-4th-place-solution-yolov5x",
+          "quote": "Therefore, the more likely a box is to be diseased, the higher its confidence score will be.",
+          "note": "Label sets labels-1, labels-2, labels-3 and the score table."
+        },
+        {
+          "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229636",
+          "quote": "A class of an image is labelled 1/0.67/0.33 if 3/2/1 radiologists annotated the class on the image.",
+          "note": "Multi-label classifier targets."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/s-1st-place-solution",
+          "quote": "By using WBF+p_sum improved our Not Validated stage from 0.319 to 0.331 in the PublicLB.",
+          "note": "Ensembling section."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/magic-34th-place-solution-single-model-yolov5",
+          "note": "Contrast: one WBF-fused label set at IoU 0.5."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["multi-annotator", "annotator agreement", "soft labels", "label fusion", "wbf", "p_sum", "consensus", "inter-rater"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/i5",
+      "title": "Rank 1 started from the same public YOLOv5 and Detectron2 notebooks as the silver blends but fused them per class, with models trained on class subsets and NMS after WBF",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Before the merge, one rank 1 member trained Detectron2 from a notebook based on corochann's and fused it with the public YOLOv5 outputs of awsaf49 and nxhong93. He applied NMS after WBF, then wrote a class-based fusing function on top of ZFTurbo's WBF code that selects which classes to ensemble and sets fusion parameters per class. He added models trained with rare classes augmented and models trained with classes such as 0, 3, 11 and 13 removed, and checked changes on a 3k-image holdout. The merged team's ensemble has a fully validated, a partially validated and a not validated stage, with WBF+p_sum at the end of the not validated one. Its write-up does not mention class-based fusing.",
+      "field_did": "Rank 21 (silver) reran the same two public notebooks, added a public submission file, and fused everything in one WBF call with global weights [2, 1, 3] picked by the public score, for 0.294 public / 0.282 private. Rank 33 (silver) kept to five folds of one YOLOv5x and scored 0.272 private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Fusing all classes equally hurt some classes, because each detector family was strong on different classes and a weak model's boxes dilute a strong model's confidence. Class-level control keeps the best source per class, and models trained without classes 0, 3, 11 and 13 gave the remaining classes detectors of their own. The author's score ladder shows that the first large gain (adding YOLOv5 to Detectron2) was available to everyone, and the later gains came from the per-class work. The write-up does not separate the effect of class-based fusing from that of adding more models.",
+      "impact": "The rank 1 member's ladder, public / private: Detectron2 0.221 / 0.233; plus a public Detectron2 submission 0.236 / 0.251; plus public YOLOv5 by WBF 0.279 / 0.270; plus a second public YOLOv5 0.299 / 0.305; NMS after WBF 0.301 / 0.304. That 0.301 submission fused with the class-augmented model gave 0.312 / 0.308, and the same 0.301 submission fused with the class-removal model instead gave 0.324 / 0.314. Rank 21's blend of the same public sources stopped at 0.294 / 0.282.",
+      "transfer": "When an ensemble of detectors is built from public pipelines, score each model per class on a holdout and fuse class by class with its own model selection and thresholds, and try extra models trained on class subsets.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/vinbigdata-chest-xray-abnormalities-detection/discussion/229724",
+          "quote": "I built my own function on top of his functions where I could specify which classes to ensemble.",
+          "note": "Step-by-step score ladder of the author's path."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/s-1st-place-solution",
+          "note": "Three-stage ensemble of the merged team."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/study-21th-place-solution-36th-public",
+          "quote": "Finally I chose with best public score.",
+          "note": "Contrast: one WBF call with global weights over the same public notebooks."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["class-wise ensemble", "per-class wbf", "weighted boxes fusion", "class removal", "public notebooks", "nms after wbf", "detector ensemble"]
+    },
+    {
+      "id": "vinbigdata-chest-xray-abnormalities-detection/i6",
+      "title": "Rank 7 tuned its fusion on CV and rose from 0.272 public to gold, as did rank 6 from 0.266 with 5-fold CV reported, while final picks made on the small public leaderboard cost ranks 1, 2 and 4 private score",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 7 ran 10 stratified folds, held out two folds to compare ensembling methods, reduced the validation labels to one doctor's annotation per class per image so that local scoring resembled the leaderboard, and chose its recalibration exponents and equal WBF weights on that CV. Rank 6 validated 5-fold on the full validation set including healthy images, where the classifier fusion raised CV from 0.36 to 0.47, and public and private rose with it; the write-up does not say which signal chose the fusion or its exponent. Rank 5 calls the public leaderboard untrustworthy for its size, and a member comments that post-processing rare classes on small leaderboard feedback was dangerous.",
+      "field_did": "Rank 21 chose WBF weights by the best public score. Rank 33 picked its ensemble on the leaderboard, dropped a variant that was better on private, and writes that building the ensemble on CV would have been better. The top teams did the same in their last steps and lost score on it: rank 1 selected 0.354 public / 0.314 private over 0.330 / 0.321, rank 2 selected 0.365 / 0.307 while a 0.292-public submission scored 0.319 private, rank 3's public gain of 0.016 from per-class multiplication was 0.000 on private, rank 4 left out a model that lowered public and gave up 0.306 for 0.303, and rank 5 dropped a setup worth 0.224 to 0.275 private because public fell.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The public leaderboard was small and the test labels followed a different annotation process from the training labels, so neither signal was clean. CV was biased in level and per class (see the aortic enlargement insight): rank 2's best-CV submission scored 0.304 private, below its leaderboard-tuned 0.307, and rank 2 says working on the leaderboard was the right thing to do. The public leaderboard was useful as a coarse probe of the annotation difference, but too noisy for choosing between blends a few thousandths apart, which is where the private score was lost.",
+      "impact": "Rank 6: public 0.266, private 0.297. Rank 7: public 0.272, private 0.296. Unselected alternatives, public / private: rank 1 0.330 / 0.321 against the selected 0.354 / 0.314; rank 2 0.292 / 0.319 against 0.365 / 0.307; rank 4 0.276 / 0.306 against 0.285 / 0.303.",
+      "transfer": "When the public leaderboard is small and the test labels were made differently from the training labels, use the leaderboard only for large, structural questions (which class or annotator group is off) and make fine choices such as blend weights, fusion thresholds and exponents on a CV whose labels are reduced to resemble the test labeling. Do not drop a component with a clear mechanism only because the public score dipped.",
+      "ranks": [6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/csm-7th-place-metric-is-like-auc",
+          "quote": "Using CV we discovered you can improve mAP metric with a 15 class classifier",
+          "note": "Section 'Trust Your CV' and the two validation schemes."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/guanshuo-xu-6th-place-solution",
+          "note": "CV, public and private scores before and after classifier fusion."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/magic-34th-place-solution-single-model-yolov5",
+          "quote": "It would be better if I did ensemble my final prediction based on CV instead of LB",
+          "note": "Rank 33 names the miss."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/s-1st-place-solution",
+          "quote": "the not validated stage had a high weighting, which lead to an overfitted problem",
+          "note": "Selected and unselected final blends."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/szi-2nd-place-solution-quick-overview",
+          "quote": "So at the late stage of competition we mostly work on LB-overfitting.",
+          "note": "Part 4, the three final submissions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/vinbigdata-chest-xray-abnormalities-detection/writeups/watercooled-5th-place-solution",
+          "quote": "Public LB was not trustworthy due to its small size",
+          "note": "Also the unsubmitted radiologist-aware setup."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["trust cv", "public lb overfitting", "shake-up", "submission selection", "small public leaderboard", "cv lb mismatch", "validation labels"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "Write-ups at ranks 8, 10, 11 and 12, the third rank 1 post (discussion 232393), and all code repositories were not read. No write-up below rank 33 was found, so the contrast rests on two silver teams and on what the top teams say about public notebooks; no bronze or medal-less team was read. The leaderboard extract omitted ranks 1 to 3, 7, 11, 21 and 33: the team names at ranks 1 and 3 come from a search summary of a third-party standings mirror, the names at ranks 2, 7, 21 and 33 are read from the write-up URL slugs, and the scores at those ranks are the private scores the teams report. The rank 33 write-up titles itself 34th place. The overview extract did not include the evaluation text, so the IoU threshold of 0.4 rests on the checkpoint criterion AP@0.4 in the rank 2 teammate's post and on recall, and the size of the public split was not established beyond rank 5 calling it small. The public notebooks themselves were not opened; the baseline is described from the write-ups that used them. Quotes were returned by an extraction model and may differ from the pages in punctuation."
+  }
+}

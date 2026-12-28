@@ -1,0 +1,644 @@
+{
+  "schema_version": 1,
+  "slug": "g2net-gravitational-wave-detection",
+  "title": "G2Net Gravitational Wave Detection",
+  "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection",
+  "year": 2021,
+  "kind": "research",
+  "domains": ["signal_sensor"],
+  "task_types": ["binary_classification"],
+  "traits": [
+    "synthetic_data",
+    "low_signal_to_noise",
+    "unlabeled_data_available"
+  ],
+  "metric": "Area Under Receiver Operating Characteristic Curve",
+  "n_teams": 1219,
+  "summary": "Decide whether a 2-second strain recording from three interferometers (two LIGO detectors and Virgo, 3 channels of 4096 points at 2048 Hz) contains a binary black hole merger signal. The winners established that both the noise and the signals were simulated, and that many positive samples cannot be told from noise by their SNR, so scores saturated near 0.88 AUC and the gold zone was decided in the fourth decimal. Adversarial validation by rank 3 found train and test indistinguishable (AUC 0.5), so the difficulty was signal extraction, not distribution shift.",
+  "baseline": "The common approach was an image pipeline: bandpass, a CQT spectrogram per detector (nnAudio CQT1992v2) stacked as channels, and an ImageNet EfficientNet. A web search summary of the public code list shows such notebooks at 0.844 to 0.864 (a CQT EfficientNet-B7 notebook at 0.86415 private), and a public 1D CNN kernel with GeM pooling also circulated. Tuned versions of this pipeline reached the silver zone: rank 54 scored CV 0.87706 / LB 0.8798 with CQT EfficientNet-B7 and LB 0.8769 with the public 1D CNN plus one layer, and rank 15's best single CQT model scored 0.8802. A published CQT plus EfficientNet ensemble is reported at 0.8786 private, rank 63 (search summary only). Rank 3 states that many participants focused on 2D models at first and that most did not explore 1D models widely. The notebooks were not opened.",
+  "what_separated_top": "Ranks 1 and 4 made a custom 1D CNN on the filtered raw waveform their main model, rank 3's best single model was also a 1D CNN, and rank 2 combined 1D and CWT CNNs with trainable frontends. The 1D models used per-detector encoders (ranks 1 and 3), multi-scale kernels (rank 1) or a deep residual stack (rank 4), while the silver teams read relied on CQT images and EfficientNets and added a 1D model late (rank 23), took one from a public kernel (rank 54) or used spectrograms only (rank 15). Rank 1 went further and reverse-engineered the generator of the competition data, simulated about 2M noise and 1M signal samples, and pretrained on them before a short fine-tune; rank 3 also pretrained on simulated injections. Rank 2 added soft pseudo labels on the test set, rank 3 also trained with pseudo labels, and both fitted their ensembles on out-of-fold predictions.",
+  "leaderboard_note": "The leaderboard rows could not be read through the proxy, so all scores come from write-ups. Rank 2's final 20-model stack scored CV 0.88283 / public 0.8845 / private 0.8829. Rank 3 reports 0.8829 for its best submission and 0.8828 private for its second. Rank 4's single 1D model scored 0.8838 public / 0.8823 private, which the team says is in the gold zone alone. Rank 1 reports public scores only: 0.8858 for its best single model. Rank 15's single models scored 0.8760 to 0.8802. The private leaderboard uses about 84% of the test data. No shake-up is reported: rank 2's stack moved by 0.0016 from public to private and rank 54 was 69th on public. Gold and bronze cutoff scores were not read.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Fetched twice. The extract held the table header and the 84% private split, but no rows and no team total."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 380000. Lists write-ups at ranks 1 (two posts), 2, 3, 4, 5, 6, 7, 8 (two posts), 10, 11, 12, 13, 15, 18, 19, 23 and 54, 1,219 teams and the metric."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275426",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "The thread that collects all solutions. The extract held only thank-you comments and no list. Nothing in this record rests on it."
+    },
+    {
+      "url": "https://www.kaggle.com/code/miklgr500/cqt-g2net-efficientnetb7-tpu-inference",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Public CQT plus EfficientNet-B7 notebook. The search summary gives a private score of 0.86415."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/code",
+      "kind": "competition_page",
+      "access": "search_summary",
+      "note": "Code list. The search summary shows public notebooks at 0.86149, 0.84818 and 0.84408."
+    },
+    {
+      "url": "https://doi.org/10.1145/3507623.3507630",
+      "kind": "paper",
+      "access": "search_summary",
+      "note": "Paper on a CQT plus EfficientNet-B3 and EfficientNetV2-L ensemble. The search summary gives 0.8786 private, rank 63 of 1219."
+    },
+    {
+      "url": "https://www.kaggle.com/scaomath/g2net-1d-cnn-gem-pool-pytorch-train-inference",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public 1D CNN kernel that rank 54 credits as its 1D baseline."
+    },
+    {
+      "url": "https://www.kaggle.com/mistag/reverse-engineering-create-clean-gw-signals",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public notebook on generating clean GW signals that rank 1 credits as its starting point for signal generation."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "g2net-gravitational-wave-detection/r1",
+      "rank": 1,
+      "team": "KDL",
+      "medal": "gold",
+      "score": "private score not read; public 0.8858 for the best single model in the write-up",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/kdl-top-1-solution-deep-learning-part",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Deep learning part. Old URL: https://www.kaggle.com/c/g2net-gravitational-wave-detection/discussion/275476"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275507",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Signal processing and data generation part. The page reported no /writeups/ address, so the discussion URL is kept. Also fetched as https://www.kaggle.com/c/g2net-gravitational-wave-detection/discussion/275507"
+        },
+        {
+          "url": "https://github.com/denisbsu/g2net-generation",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Data generation code linked from the signal processing part."
+        }
+      ],
+      "summary": "A 1D approach from the start: high-pass filtered raw waveforms into Conv1D networks with Inception-style multi-kernel blocks and one encoder per detector, with no whitening. The team worked out that the competition noise and signals were both simulated, generated about 2M noise and 1M pure signal samples with matching distributions (PyCBC/LALSuite, SEOBNRv4_opt), pretrained on random noise plus signal pairs for 100 to 200 epochs with auxiliary regression of SNR, chirp mass and Q, and then fine-tuned on the train set in 5 folds.",
+      "key_points": [
+        "Pretraining on self-generated data and then fine-tuning on the train set: single Conv1D public 0.8823 to 0.8836, and 0.8858 for a ResNet34 model with 200 epochs of pretraining and 1 epoch of fine-tuning",
+        "Reverse-engineered the generator: PSD by a modified Welch method showed noise too smooth for real LIGO data, only BH-BH mergers, chirp mass about 5 to 50, distance about 500 to 3000, almost all events in the second half of the window",
+        "Parameter distributions were matched iteratively: train with regression targets on the parameters, adjust one distribution, regenerate. Eyeballed ranges converged fast but were useless on competition data",
+        "Public LB path of the 1D model: baseline Conv1D (kernels 64, 32, 16, 8) 0.877, SGD with Nesterov instead of AdamW 0.880, Inception-style blocks with five parallel kernels (16 to 256) 0.881 to 0.8823, small ensemble 0.883",
+        "Separate encoder per detector with a linear classifier on the concatenated features: 0.8836 to 0.8842",
+        "No whitening: filtfilt with a 5th-order Butterworth high-pass at 20.43 Hz, plus a notch for a 300 Hz line found on both LIGO detectors",
+        "Raw signal beat CQT (not above 0.87) and spectrograms from the start"
+      ],
+      "what_didnt_work": [
+        "Mixing synthetic data into the train set instead of pretraining on it",
+        "Augmentations during synthetic pretraining or fine-tuning (they lowered CV)",
+        "CQT inputs (not above 0.87) and spectrograms",
+        "AdamW, weight decay variants and MadGrad for Conv1D without synthetic data",
+        "More kernel sizes beyond the five-kernel block",
+        "Binary segmentation and denoising autoencoders: good on strong signals, no gain on weak ones",
+        "Hard example mining (OHEM): the model collapsed to near-constant predictions",
+        "Lower filter order (2) and cutoff (15 Hz): no leaderboard benefit",
+        "Signals generated from eyeballed parameter ranges",
+        "The signal generation method of the public notebook was too slow for the volume needed"
+      ],
+      "stack": ["conv1d", "inception-style-blocks", "resnet34", "synthetic-pretraining", "pycbc", "lalsuite", "seobnrv4_opt", "butterworth-highpass", "notch-filter", "auxiliary-regression", "sgd-nesterov", "adamw", "cosine-annealing"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/r2",
+      "rank": 2,
+      "team": "EventHorizon",
+      "medal": "gold",
+      "score": "0.8829 private, 0.8845 public (20-model stack, from the write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/aillis-jp-eventhorizon-2nd-place-solution-trainabl",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/g2net-gravitational-wave-detection/discussion/275341"
+        },
+        {
+          "url": "https://github.com/analokmaus/kaggle-g2net-public",
+          "kind": "github",
+          "access": "search_summary",
+          "note": "Code. The search summary lists single models at 0.8797 to 0.8823 public and 0.8782 to 0.8808 private."
+        }
+      ],
+      "summary": "A solo entry that combines a simplified WaveNet 1D-CNN, a CWT-CNN, and trainable frontends (a 1D-CNN wavegram feeding a 2D backbone such as EfficientNet-B6). All networks take bandpassed, unwhitened waves, are retrained with soft pseudo labels on the test set, and are stacked with a cross-validated Ridge regression over the out-of-fold predictions of all experiments.",
+      "key_points": [
+        "The author names the network architecture, and the frontend in particular, as the most important factor; trainable frontends in general beat fixed ones",
+        "Soft (continuous) pseudo labels on the test set, taken from the same model and added to each fold, improved AUC by about 0.001",
+        "Ridge stacking with greedy selection on CV: 5 models CV 0.88242 / public 0.8839 / private 0.8825, 10 models 0.88270 / 0.8842 / 0.8827, 20 models 0.88283 / 0.8845 / 0.8829",
+        "Bandpass only, no whitening: [16, 512] Hz for the CWT-CNN and trainable frontend, [30, 300] Hz for the 1D-CNN",
+        "Target-stratified 5-fold CV, 8 epochs, Adam, CosineAnnealingWarmRestarts, BCE",
+        "Augmentation and TTA: Gaussian noise for the 2D networks, flipped wave amplitude for the 1D-CNN"
+      ],
+      "what_didnt_work": [
+        "Whitening",
+        "Most wave augmentations",
+        "The original WaveNet with tanh and sigmoid activations converged very slowly"
+      ],
+      "stack": ["wavenet", "1d-cnn", "cwt", "trainable-frontend", "efficientnet-b6", "bandpass", "pseudo-labeling", "soft-labels", "ridge-stacking", "greedy-model-selection", "tta"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/r3",
+      "rank": 3,
+      "team": "GOGOGO (JarvisLabs.ai)",
+      "medal": "gold",
+      "score": "0.8829 for the best submission, as the write-up reports it",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gogogo-jarvislabs-ai-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/g2net-gravitational-wave-detection/discussion/275617"
+        },
+        {
+          "url": "https://github.com/ZiyueWang25/Kaggle_G2Net",
+          "kind": "github",
+          "access": "search_summary",
+          "note": "Code repository of the team, seen in a search summary only."
+        }
+      ],
+      "summary": "An ensemble of 15 1D and 8 2D models weighted by CMA-ES on out-of-fold logits. The 1D models have one branch per detector with weights shared between the two LIGO branches, and take waves whitened with a PSD averaged over all negative training samples. Training of the 1D models runs in stages: pretraining on simulated GW injections, pseudo labels, then a low learning rate phase with a rank loss. The 2D models use soft leak-free pseudo labels from ensemble results.",
+      "key_points": [
+        "Whitening works on 2-second segments once the PSD is averaged over all negative training samples; waves are extended to (3, 8192) with a continuous first derivative and a Tukey window (alpha 0.5)",
+        "Branched 1D architecture: from CV 0.8768 for V0, which mixes the detectors from the first layer, to 0.8789 (V1) and 0.8804 (V2); features of the detectors are merged after the extractors, not the raw signals",
+        "Best single 1D model CV 0.8819 / public 0.8827 / private 0.8820, against the best single 2D model at 0.87875 / 0.8805 / 0.8787",
+        "Pretraining with GW simulation, with signals injected at an SNR of max(gauss(3.6, 1), 1), gave about 2 to 8 bps depending on the model",
+        "Swapping the two LIGO channels in training and TTA, plus sign flip: about 2 bps; 64-pass MC dropout about 1 bps; rank loss phase about 1 bps",
+        "Adversarial validation gave AUC 0.5 and CV tracked the public LB closely; a second submission optimized weights with 16% of the OOF held out to mimic the private split, and its CV matched the private 0.8828",
+        "2D models used CQT and CWT of whitened signals (128x128 to 512x512), 1D mixup before the transform, and a fourth channel that encodes frequency"
+      ],
+      "what_didnt_work": [
+        "Deeper networks with extra Res blocks",
+        "Changing the kernel size in the extractor or first blocks",
+        "Multi-head self-attention in the Res blocks",
+        "DenseNet or ResNeXt blocks in place of Res blocks",
+        "Learnable CWT-like extractors",
+        "WaveNet-style networks",
+        "A pretrained ViT after the extractors",
+        "Most 2D augmentations such as cutout",
+        "Whitening with pycbc directly, because the segments are only 2 seconds long",
+        "ResNeSt blocks were slightly worse after full training"
+      ],
+      "stack": ["1d-cnn", "per-detector-branches", "gem-pooling", "cbam", "stochastic-depth", "efficientnet", "efficientnetv2-m", "resnet200d", "inception-v3", "cqt", "cwt", "average-psd-whitening", "gw-simulation-pretraining", "pseudo-labeling", "rank-loss", "mixup", "mc-dropout", "tta", "cma-es", "adversarial-validation"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/r4",
+      "rank": 4,
+      "team": "OGOGOG (JarvisLabs.ai)",
+      "medal": "gold",
+      "score": "ensemble score not read; single 1D model 0.8823 private, 0.8838 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/ogogog-jarvislabs-ai-4th-place-solution-brief-summ",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275331 (the /c/ form of this URL returned the competition landing page on the first try)."
+        }
+      ],
+      "summary": "An ensemble of one custom 1D model and CQT and CWT 2D models. The 1D model stacks the three detectors horizontally into one (1, 4096*3) wave, bandpasses it, and passes it through a deep Conv1D backbone with residual connections and an LSTM head; alone it scored in the gold zone.",
+      "key_points": [
+        "Single custom 1D model: 0.8838 public / 0.8823 private, in the gold zone alone according to the team",
+        "A simple 8-layer Conv1D with a linear head gave CV 0.8766 / LB 0.8788; the deep residual backbone and the LSTM head (about +0.0003 CV on fold 0) took it from there",
+        "The team was stuck below 0.878x with 1D until the last week",
+        "2D branch: Tukey window, bandpass, division by fixed per-channel maxima, then CQT (CQT1992v2 and CQT2010, fmin 30, fmax 400, hop_length 4, bins_per_octave 12, filter_scale 0.3)",
+        "2D augmentations: colored noise per channel and shift per sample (torch-audiomentations)"
+      ],
+      "what_didnt_work": [
+        "Sequence models (LSTM, GRU, transformers) as the whole model did not beat the plain Conv1D",
+        "GRU, transformer and BERT-like heads were worse than the LSTM head"
+      ],
+      "stack": ["conv1d", "residual-1d-cnn", "lstm-head", "cqt", "cwt", "nnaudio", "bandpass", "tukey-window", "torch-audiomentations", "efficientnet"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/r5",
+      "rank": 5,
+      "team": "Gleb",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gleb-5th-place-solution-instead-of",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275334"
+        }
+      ],
+      "summary": "A write-up that describes 2D models only: five CNNs on CQT images of waves whitened with a precomputed mean PSD per channel, with 1D augmentations before the transform, EMA weights and TTA. It is the one gold solution read that describes no 1D model.",
+      "key_points": [
+        "PSD whitening with a precomputed mean PSD for each channel and a custom mirrored sigmoid window",
+        "CQT with default settings except fmin 16, fmax 1024, hop 12",
+        "Augmentations on the 1D wave before the CQT: shift, noise, mixup, cutmix, shuffle",
+        "RegNet and ResNet beat the author's best EfficientNet on the first try and ran about 4 times faster; they joined the ensemble only in the final days"
+      ],
+      "what_didnt_work": [
+        "EfficientNets underperformed RegNet and ResNet for the author",
+        "Transformers reached only about 0.88 on the LB"
+      ],
+      "stack": ["cqt", "average-psd-whitening", "regnet", "resnet", "efficientnet", "ema", "tta", "mixup", "cutmix"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/r7",
+      "rank": 7,
+      "team": "Yan Zhang",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/yan-zhang-7th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275349"
+        }
+      ],
+      "summary": "Three TensorFlow models trained on TPU that share a learned WaveNet frontend applied to each detector separately (the 3 observations are folded into the batch dimension): one with an EfficientNet-B3 on the 128x128 frontend output, one with a GRU, and one with WaveNet only. Input is a 30 Hz high-passed wave normalized by its absolute mean, with no fixed spectrogram; the write-up does not mention whitening.",
+      "key_points": [
+        "Shared trainable WaveNet frontend per detector instead of a fixed CQT",
+        "EfficientNet-B3 on the frontend output: CV 0.8779 to 0.8804; WaveNet plus GRU: 0.8780 to 0.8805; WaveNet only: 0.8783 to 0.8807",
+        "30 Hz high-pass filter and normalization by the absolute mean of each observation",
+        "Augmentations: roll by up to 500 points, scale 0.85 to 1.15, multiply by -1, each with p 0.5"
+      ],
+      "what_didnt_work": [],
+      "stack": ["wavenet", "trainable-frontend", "efficientnet-b3", "gru", "tensorflow", "tpu", "highpass"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/r15",
+      "rank": 15,
+      "team": "Fkaneko",
+      "medal": "silver",
+      "score": "single models 0.8760 to 0.8802 (column 'PB score' of the README); ensemble score not read",
+      "sources": [
+        {
+          "url": "https://github.com/Fkaneko/kaggle_g2net_gravitational_wave_detection",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README of the code repository. The team name is the repository owner; the leaderboard name was not read."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275431",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed",
+          "note": "The Kaggle post of this solution, listed by the index."
+        }
+      ],
+      "summary": "A spectrogram-only solution: waves whitened with the PSD averaged over all noise samples of each site, CQT (abs and angle parts) and log STFT images, EfficientNet-B0 and B3 with GeM pooling, and an ensemble of the CQT and STFT models. The README mentions no 1D model, simulated data or pseudo labels.",
+      "key_points": [
+        "Whitening with the average PSD over all noise samples for each site",
+        "Single-model scores: EfficientNet-B0 log STFT 0.8760, B0 CQT 0.8768, B3 CQT 181x1024 0.8797, B3 CQT 273x1024 0.8802",
+        "Time shift by padding and random horizontal crop: +0.002 ROC",
+        "GeM with fixed power 3 instead of a trainable power: +0.001 ROC",
+        "Mixup against overfitting"
+      ],
+      "what_didnt_work": ["Trainable GeM power"],
+      "stack": ["cqt", "stft", "average-psd-whitening", "efficientnet-b0", "efficientnet-b3", "gem-pooling", "mixup", "hydra"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/r23",
+      "rank": 23,
+      "team": "afterparty",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/afterparty-23rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275728"
+        }
+      ],
+      "summary": "A hyperopt blend of six EfficientNets (B0, B3, B5) on bandpassed CQT images and three 1D models that the team started only in the last one to two weeks. The work went into the 2D pipeline: a first-layer stride of (1,2), InstanceNorm, an encoder freeze for two epochs, and a final fine-tune without augmentations.",
+      "key_points": [
+        "Adding any 1D model improved every blend, but 1D work began only in the last 1 to 2 weeks; the best 1D model (ResNet with a transformer head) reached about 0.879 public, level with the best 2D models",
+        "Fine-tuning at a small learning rate with augmentations off pushed the models past 0.88 public",
+        "First-layer stride (1,2) instead of (2,2) keeps more frequency resolution and was the best 2D setup",
+        "Bandpass named as crucial; CQT with fmin 20, hop_length 4, bins_per_octave 12, filter_scale 0.5, fmax 500 to 1024; no whitening mentioned",
+        "Wave-level augmentations: channel shift of up to 30 points, hard MixUp (waves averaged, targets combined by max), Gaussian noise"
+      ],
+      "what_didnt_work": [
+        "Channel shuffle, horizontal and vertical flips, and standard MixUp were dropped",
+        "Dropping confident positives before fine-tuning",
+        "InceptionTime with a transformer head, an 8-layer custom 1D CNN, rexnet_100 and EfficientNet-B2 did not make the blend",
+        "Resizing CQT images to 512x512 or 256x256"
+      ],
+      "stack": ["cqt", "bandpass", "efficientnet-b0", "efficientnet-b3", "efficientnet-b5", "instancenorm", "1d-resnet", "transformer-head", "mixup", "hyperopt-blending"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/r54",
+      "rank": 54,
+      "team": "Yuki, schulta, chizuchizu",
+      "medal": "silver",
+      "score": "final score not read; best single model LB 0.8798",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/yuki-schulta-chizuchizu-public-69th-private-54th-s",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275360. The team name is taken from the title of the post."
+        }
+      ],
+      "summary": "Four 5-fold models close to the public notebooks: EfficientNet-B7 and Swin Transformer on CQT images, EfficientNet-B3 on CWT images, and a 1D CNN taken from a public kernel with one more conv layer. The team was 69th on public and 54th on private.",
+      "key_points": [
+        "EfficientNet-B7 ns on 512x512 CQT: CV 0.87706 / LB 0.8798; EfficientNet-B3 ns on 256x256 CWT: 0.87267 / 0.8747; Swin on 384x384 CQT: 0.86977 / 0.8723",
+        "1D CNN from the public GeM-pool kernel plus one conv layer, bandpass 25 to 500 Hz: CV 0.87281 / LB 0.8769",
+        "Listed as working: SAM optimizer, normalization per observatory, detectors stacked on the channel axis, Triplet Attention",
+        "Matched filtering, 2-stage learning and a denoising autoencoder are listed as ideas, not as things tried"
+      ],
+      "what_didnt_work": ["Mixup", "VQT", "Pretraining on SETI data"],
+      "stack": ["cqt", "cwt", "efficientnet-b7", "efficientnet-b3", "swin-transformer", "1d-cnn", "triplet-attention", "sam-optimizer", "nnaudio"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "g2net-gravitational-wave-detection/i1",
+      "title": "Reverse-engineering the simulator of the competition data and generating 2M noise and 1M signal samples for pretraining",
+      "category": "synthetic_data_generation",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 estimated the PSD of the noise, saw it was too smooth to be real LIGO data, and concluded that noise and signals were both generated. It drew its own noise from the measured PSDs, generated merger waveforms with PyCBC/LALSuite (SEOBNRv4_opt) in the parameter ranges it inferred (BH-BH only, chirp mass about 5 to 50, distance about 500 to 3000, event in the second half of the window), and pretrained on random noise plus signal pairs from about 2M noise and 1M signal samples. Rank 3 also pretrained on simulated GW injected into noise.",
+      "field_did": "None of the other write-ups read (ranks 2, 4, 5, 7, 15, 23, 54) mentions simulated data. They trained on the 5-fold train set only. Rank 54 tried pretraining on SETI data, which did not work, and listed matched filtering as an idea it did not try.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Many positives are near the noise floor, so the train set limits how well a network can learn weak signals. A generator that matches the hidden one gives virtually unlimited fresh noise and signal pairs, and the network cannot memorize them. Rank 1 concluded it was close to the theoretical limit of the data.",
+      "impact": "Rank 1 public LB 0.8823 to 0.8836 for a single Conv1D, then 0.8858 with a larger model and 200 epochs of pretraining; rank 3 about 2 to 8 bps per model",
+      "transfer": "When the organizers simulated the data, measure its statistics (noise spectrum, parameter ranges, event timing) before modelling, rebuild the generator with the domain's standard simulation library, and pretrain on its output.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275507",
+          "quote": "We realized that everything in the data was generated.",
+          "note": "Signal processing part: noise generation and signal generation sections"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/kdl-top-1-solution-deep-learning-part",
+          "quote": "pretraining on synthetic data and fine tuning on the train set works great",
+          "note": "Deep learning part: 2M noise and 1M signal samples, public LB steps"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gogogo-jarvislabs-ai-3rd-place-solution",
+          "note": "Pretraining with GW simulation, about 2 to 8 bps"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/yuki-schulta-chizuchizu-public-69th-private-54th-s",
+          "note": "Lists of what did not work (SETI pretraining) and of untried ideas"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["synthetic data", "simulation", "pycbc", "reverse engineering", "data generation", "pretraining", "psd", "injection"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/i2",
+      "title": "Simulated data helped only as a pretraining stage with iteratively matched parameter distributions, not mixed into the train set",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 pretrained on synthetic data for 100 to 200 epochs with auxiliary regression of SNR, chirp mass and Q, then fine-tuned on the train set (1 epoch for the best model) without augmentations. It tuned the generator in a loop: train with regression on the parameters, adjust one parameter distribution, regenerate. Rank 3 pretrained for 2 to 4 epochs on simulated injections and chose the SNR injection ratio max(gauss(3.6, 1), 1) by matching the training loss trend.",
+      "field_did": "The configurations without the idea are rank 1's own failed variants: mixing synthetic samples into the train set did not work, and signals from eyeballed parameter ranges made the network converge fast but gave a result that was useless on competition data. No lower-ranked write-up read used simulated data at all, so no source shows the field trying either variant.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A small mismatch between the home-made generator and the hidden one biases the model, so synthetic samples in the final training set hurt. Pretraining takes the benefit of volume and the fine-tune on real competition data removes the mismatch. Regression targets let the team read which parameter distribution was off.",
+      "impact": "Rank 1: 0.8823 to 0.8836 public with pretraining and fine-tuning, mixing 'did not work' (no score given); rank 3: about 2 to 8 bps for the simulation pretraining as a whole, with no separate figure for the SNR injection scheme",
+      "transfer": "When you add simulated or external data whose distribution is only close to the target, use it for pretraining and fine-tune on the real train set, and tune the generator's parameters against the real data before scaling up the volume.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/kdl-top-1-solution-deep-learning-part",
+          "quote": "mixing synthetic data with the train dataset did not work",
+          "note": "Deep learning part, synthetic data section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275507",
+          "quote": "NN was quick to converge but the result was useless on competition data.",
+          "note": "Signal generation section, on eyeballed parameter ranges"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gogogo-jarvislabs-ai-3rd-place-solution",
+          "note": "Simulation section: SNR injection ratio chosen by the training loss trend"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pretrain then finetune", "synthetic data mismatch", "distribution matching", "auxiliary regression", "snr", "simulation"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/i3",
+      "title": "Custom 1D CNNs or trainable frontends on the filtered waveform carried five of the six gold solutions read, while the silver teams read relied on CQT images and EfficientNets",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 chose a 1D approach from the start and never got CQT above 0.87. Rank 4's single residual Conv1D with an LSTM head scored 0.8838 public / 0.8823 private. Rank 3 started with 2D models, and its best 1D model scored 0.8820 private against 0.8787 for its best 2D model. Rank 2 combined a 1D-CNN, a CWT-CNN and trainable frontends (a 1D-CNN wavegram, with EfficientNet-B6 behind it in one model) and found trainable frontends better than fixed ones in general. Rank 7 shared one WaveNet frontend across three models, of which one used EfficientNet-B3, one a GRU and one WaveNet only.",
+      "field_did": "Rank 54's main models were CQT and CWT images into EfficientNet and Swin (best LB 0.8798), and its 1D model was a public kernel plus one conv layer (LB 0.8769). Rank 23 built six EfficientNets on CQT and started 1D models only in the last 1 to 2 weeks (about 0.879 public). Rank 15 used spectrograms only (best single model 0.8802). Rank 3 says that many participants focused on 2D models at first and that most did not explore 1D models widely. One gold team, rank 5, describes 2D CQT models only.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A fixed CQT discards phase and fixes the time and frequency resolution, while the signal is a weak chirp whose evidence lies in the waveform and in its coherence between detectors. Filters learned on the raw wave act like matched filters. A plain public 1D CNN was no better than a tuned EfficientNet, so the gain came from investing in the 1D architecture.",
+      "impact": "Single models: rank 4 1D 0.8823 private, rank 3 1D 0.8820 against 2D 0.8787 private; silver teams' best single models 0.8798 LB (rank 54) and 0.8802 (rank 15)",
+      "transfer": "When the input is a raw sensor signal and public notebooks convert it to spectrogram images for ImageNet backbones, build a dedicated 1D or learned-frontend model early and compare it per model, not only as a late addition to the blend.",
+      "ranks": [1, 2, 3, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/ogogog-jarvislabs-ai-4th-place-solution-brief-summ",
+          "quote": "single custom 1d architecture model scores 0.8838 public LB / 0.8823 private LB",
+          "note": "Opening summary of the write-up"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/aillis-jp-eventhorizon-2nd-place-solution-trainabl",
+          "quote": "Trainable frontend in general outperformed fixed frontend.",
+          "note": "Model architecture section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gogogo-jarvislabs-ai-3rd-place-solution",
+          "note": "Best single 1D and 2D model scores; statements that many participants focused on 2D models and that most did not explore 1D models widely"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/kdl-top-1-solution-deep-learning-part",
+          "quote": "CQT - could not make it past 0.87",
+          "note": "Inputs tried at the beginning; raw signal was 'much better'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275507",
+          "quote": "laser-focused on the 1D approach from the very beginning",
+          "note": "Rank 1, signal processing part"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/yan-zhang-7th-place-solution",
+          "note": "WaveNet frontend used by all three models, with CV per model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/afterparty-23rd-place-solution",
+          "quote": "Adding Any 1D model boosted all of our blends.",
+          "note": "1D models section; the team says it started them in the last 1 to 2 weeks"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/yuki-schulta-chizuchizu-public-69th-private-54th-s",
+          "note": "Model table with CV and LB per model"
+        },
+        {
+          "url": "https://github.com/Fkaneko/kaggle_g2net_gravitational_wave_detection",
+          "note": "Score table of the spectrogram models"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["1d cnn", "raw waveform", "cqt", "spectrogram", "trainable frontend", "wavenet", "wavegram", "conv1d", "time series"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/i4",
+      "title": "One encoder per detector, merged at the feature level, instead of feeding the three detectors as input channels",
+      "category": "model_architecture",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 gave each detector its own Conv1D encoder and put a linear classifier on the concatenated features. Rank 3 used one branch per detector with weights shared between the two LIGO branches and merged features after the extractor and Res blocks. Rank 7 folded the three observations into the batch dimension so that one WaveNet frontend processes each detector separately. Rank 1 also used Inception-style blocks with five parallel kernel sizes (16 to 256).",
+      "field_did": "The configuration without the idea is a single network that mixes the detectors from the first layer: rank 3's V0 at CV 0.8768 and rank 1's single-encoder Conv1D at 0.8836 public. Rank 54's 1D model came from a public kernel with one more conv layer, and rank 23 used a 6-layer CNN1d and a 1D ResNet; neither write-up mentions per-detector branches, but the layout of their first layers was not read.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The same wave reaches each detector with a different delay, orientation and noise spectrum. A first convolution across channels has to align raw samples, while per-detector encoders extract features first and compare them afterwards, which tolerates the relative shift. Rank 3 describes the signal as a correlation between detectors and not only a shape.",
+      "impact": "Rank 3 CV 0.8768 (V0) to 0.8789 (V1) to 0.8804 (V2); rank 1 public 0.8836 to 0.8842",
+      "transfer": "When several sensors record the same event with unknown relative delays and different noise, give each sensor its own encoder (sharing weights between like sensors) and merge at the feature level.",
+      "ranks": [1, 3, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gogogo-jarvislabs-ai-3rd-place-solution",
+          "quote": "Merge of the extracted features instead of the original signal mitigates the effect of the relative shift",
+          "note": "1D model section, architecture versions V0 to V2"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/kdl-top-1-solution-deep-learning-part",
+          "quote": "Split encoders and a linear classifier on top of concatenated features boosted the LB score",
+          "note": "Public LB 0.8836 to 0.8842"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/yan-zhang-7th-place-solution",
+          "note": "Shared frontend with the 3 observations folded into the batch dimension"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["multi-detector", "siamese branches", "shared weights", "late fusion", "per-channel encoder", "multi-scale kernels", "inception 1d"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/i5",
+      "title": "On 2-second segments per-sample whitening fails, so gold teams either left it out or whitened with a precomputed average PSD",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 skipped whitening on purpose and used a 20.43 Hz Butterworth high-pass plus a notch for a 300 Hz line, arguing that the network should learn its own filters and that whitening distorts parts of the signal on such short pieces. Rank 2 bandpassed the input of all networks and reports that whitening did not work. Rank 4 experimented with whitening, but the pipelines it lists contain only a bandpass, and rank 7 lists a 30 Hz high-pass and does not mention whitening. Rank 3 made whitening work by averaging the PSD over all negative training samples, and extended the waves with a continuous first derivative before windowing. Rank 5 whitened with a precomputed mean PSD per channel and does not say which samples the mean covers.",
+      "field_did": "Rank 1 says most other teams missed that whitening equals an arbitrary frequency-domain filter. Rank 3 says the difficulty of whitening 2-second signals may be why most participants did not explore 1D models widely, and that whitening with pycbc directly does not work. This is not a clean gap against the field: rank 15 (silver) also whitened with the average PSD, and ranks 23 and 54 only bandpassed. How many teams whitened per sample was not established.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Standard GW pipelines estimate the PSD from long stretches and discard the edges. On a 2-second window the per-sample estimate is noisy and the window leaves little usable signal. Because the simulated noise shares one PSD per detector, a PSD averaged over all noise samples removes that variance.",
+      "impact": null,
+      "transfer": "When a standard preprocessing step from the domain assumes longer or stationary records than the competition gives, test the model without it and with population-level statistics in place of per-sample estimates.",
+      "ranks": [1, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/discussion/275507",
+          "quote": "whitening is equivalent to applying an arbitrary frequency-domain filter",
+          "note": "Whitening section; the authors add that most other teams missed this"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gogogo-jarvislabs-ai-3rd-place-solution",
+          "quote": "We reduce the variance of estimated PSD by taking the average PSD for all negative training samples.",
+          "note": "Preprocessing section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/aillis-jp-eventhorizon-2nd-place-solution-trainabl",
+          "quote": "Whitening did not work.",
+          "note": "Rank 2, preprocessing notes"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gleb-5th-place-solution-instead-of",
+          "note": "PSD whitening with a precomputed mean PSD per channel"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/ogogog-jarvislabs-ai-4th-place-solution-brief-summ",
+          "note": "Rank 4: whitening named among the preprocessing experiments, bandpass only in the listed 1D and 2D pipelines"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/yan-zhang-7th-place-solution",
+          "note": "Rank 7: 30 Hz high-pass and normalization by the absolute mean, no word on whitening"
+        },
+        {
+          "url": "https://github.com/Fkaneko/kaggle_g2net_gravitational_wave_detection",
+          "quote": "Whitening: Using average PSD. Averaging over all noise samples for each site.",
+          "note": "Rank 15 README, shows that a silver team used the same whitening"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["whitening", "psd", "welch", "bandpass", "highpass", "short segments", "tukey window", "preprocessing"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/i6",
+      "title": "Retraining with soft, leak-free pseudo labels",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 retrained each model with continuous pseudo labels on the test set, taken from the same model to avoid leakage, and added the pseudo-labeled test set to the training data of each fold. Rank 3 used soft, leak-free pseudo labels from ensemble results for its 2D models. For its 1D models it lists 4 to 6 epochs of training with pseudo labels after the simulation pretraining and does not say how those labels were made.",
+      "field_did": "The silver write-ups read (ranks 15, 23, 54) mention no pseudo labels. Rank 23 tried dropping confident positives before fine-tuning, and it did not make the blend. Rank 1 did not use pseudo labels either and drew its extra data from simulation.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Train and test come from the same generator (adversarial validation AUC 0.5 at rank 3), so the test set is more data from the same distribution. Soft labels keep the uncertainty of the many samples that sit near the noise floor.",
+      "impact": "About +0.001 AUC at rank 2; rank 3 says it improved the score of its 2D models and gives no number",
+      "transfer": "When the test set is large, unlabeled, and from the same distribution as train, and scores are saturated, retrain with soft pseudo labels on it, keeping the labels out of the fold that produced them.",
+      "ranks": [2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/aillis-jp-eventhorizon-2nd-place-solution-trainabl",
+          "quote": "Re-training on soft(continuous) pseudo-labelled test dataset improved AUC by ~0.001.",
+          "note": "Pseudo-labeling section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gogogo-jarvislabs-ai-3rd-place-solution",
+          "quote": "Soft leak-free pseudo labeling from ensemble results",
+          "note": "2D models section; the 1D training list has pseudo-label training for 4 to 6 epochs"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/afterparty-23rd-place-solution",
+          "note": "No pseudo labels in the pipeline; dropping confident positives listed as not in the final blend"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo labels", "soft labels", "self-training", "test set", "semi-supervised", "leak-free"]
+    },
+    {
+      "id": "g2net-gravitational-wave-detection/i7",
+      "title": "Ensemble weights fitted on out-of-fold predictions and trusted because CV and the leaderboard agreed",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 3 ran adversarial validation (AUC 0.5), confirmed that CV tracked the public LB, and fitted ensemble weights for 15 1D and 8 2D models with CMA-ES on out-of-fold logits. For its second submission it held out 16% of the OOF during the optimization to mimic the leaderboard split, and the resulting CV matched the private 0.8828. Rank 2 stacked the OOF of all experiments with a cross-validated Ridge regression and chose models greedily by CV, and each step from 5 to 20 models rose on CV, public and private together.",
+      "field_did": "Not established from the sources. Rank 23 blended nine models with hyperopt and does not describe its validation, and rank 54 reports 5-fold CV per model and no ensembling method. No write-up read reports a shake-up, so this is a surveyor's judgment that disciplined OOF stacking was part of the fourth-decimal margin, not a documented miss of the field.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "With train and test from one generator and scores saturated near 0.88, the remaining gains were about 0.0002 per step. Gains of that size can only be chosen reliably on a few hundred thousand out-of-fold predictions, not on the public leaderboard.",
+      "impact": "Rank 2: 5 models private 0.8825, 10 models 0.8827, 20 models 0.8829 (CV 0.88242, 0.88270, 0.88283)",
+      "transfer": "When adversarial validation shows no train-test shift and CV follows the leaderboard, fit stacking or blend weights on out-of-fold predictions and select models by CV, and keep adding diverse models while CV rises.",
+      "ranks": [2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/aillis-jp-eventhorizon-2nd-place-solution-trainabl",
+          "quote": "A constant improvement in both CV and LB was observed as I add more model into the stacking model.",
+          "note": "Stacking section with CV, public and private for 5, 10 and 20 models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/gogogo-jarvislabs-ai-3rd-place-solution",
+          "note": "Ensemble section: CMA-ES on logits, 16% OOF hold-out, adversarial validation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-gravitational-wave-detection/writeups/afterparty-23rd-place-solution",
+          "note": "Hyperopt blend of 6 2D and 3 1D models"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["stacking", "ridge", "cma-es", "oof", "adversarial validation", "cv lb correlation", "greedy selection", "blend weights"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 13,
+    "limitations": "The leaderboard page returned no rows on two fetches, so ranks come from the titles of the write-ups and the solutions index, team names from the titles of the posts (rank 15 from its repository owner), and medals from Kaggle's rule for 1,219 teams (gold to rank 12, silver to rank 60). The scores of ranks 1, 4, 5, 7, 23 and 54 on the final leaderboard and the medal cutoffs were not read. The overview page and the discussion list were not fetched; the metric and the team count come from the solutions index. Public notebooks were not opened: their scores come from a web search summary. Write-ups at ranks 6, 8, 10, 11, 12, 13, 18 and 19 were not read, and no write-up below rank 54 was found, so the field below the silver zone is described only through public notebooks and top-team statements. Rank 1's write-up gives public scores only and does not describe its final ensemble. Quotes passed through a summarizing model and may differ in punctuation."
+  }
+}

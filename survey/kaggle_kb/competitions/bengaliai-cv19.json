@@ -1,0 +1,693 @@
+{
+  "schema_version": 1,
+  "slug": "bengaliai-cv19",
+  "title": "Bengali.AI Handwritten Grapheme Classification",
+  "url": "https://www.kaggle.com/competitions/bengaliai-cv19",
+  "year": 2020,
+  "kind": "research",
+  "domains": ["document_ocr", "image"],
+  "task_types": ["multiclass_classification"],
+  "traits": [
+    "train_test_shift",
+    "cv_lb_mismatch",
+    "high_shakeup",
+    "class_imbalance",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "code_competition",
+    "external_data_allowed",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Weighted Categorization Accuracy",
+  "n_teams": 2059,
+  "summary": "Classify a 137x236 image of a handwritten Bengali grapheme into three components: grapheme root (168 classes), vowel diacritic (11) and consonant diacritic (7 in the labels; rank 1 counts 8). The score is a macro-averaged recall over the classes of each component. The training set shows about 1295 of the roughly 13,000 possible combinations, and the hidden test set, above all its private part, contains combinations that train lacks, so a model that memorizes the seen graphemes scores 0.998 on a random split (rank 1's seen-class classifier) and lower on the leaderboard.",
+  "baseline": "The common approach, as the write-ups describe it, was one CNN (SE-ResNeXt50, EfficientNet, DenseNet) with three softmax heads for root, vowel and consonant, trained on the competition images with CutMix, MixUp or Cutout, validated on folds or a hold-out with no mention of splitting by grapheme, and submitted as a plain argmax. Rank 55 started from iafoss's starter kernel, and rank 4 used iafoss's 128x128 preprocessing kernel for part of its models. Rank 7 says a single-model baseline scored about 0.97 on public, that full-resolution training with cutmix/cutout reached 0.985+, and that most participants between 0.9850 and 0.9910 public were ensembles of such models. The silver write-ups read (ranks 22, 38, 55) and the rank 254 team are of this kind, except that rank 38 did build a validation split of unseen combinations. The private place of the baseline is not established, because the leaderboard rows could not be read and the public notebooks were not opened.",
+  "what_separated_top": "The private test held many more grapheme combinations absent from train than the public test, and the metric was macro recall. Several top teams treated unseen graphemes as a separate problem: ranks 1, 3, 4 and 8 detected them with a sigmoid confidence or an ArcFace distance and sent them to a second model built to generalize, and ranks 1 and 7 rendered the missing combinations from fonts. Ranks 2, 5, 13 and 14 shifted predictions toward rare classes to fit macro recall; rank 13 says it did nothing special for unseen graphemes. The silver teams read and the rank 254 team trained component-head CNNs and describe no such post-processing. Only rank 38 among them describes a validation split of unseen graphemes, and it realized the problem with about 10 days left.",
+  "leaderboard_note": "The leaderboard extract held no rows, so official scores were not read. The page says the private leaderboard uses about 54% of the test data. Medal zones derived from 2059 teams: gold to rank 14, silver to rank 102, bronze to rank 205. From the write-ups: rank 14's thread says a private score of 0.9704 would have ranked 2nd, 0.9653 3rd and 0.9552 8th; rank 8 gives about 0.993+ public and 0.950+ private for his full solution. Known moves: rank 13 was 107th on public; rank 14's single model scored 0.9916 public and 0.9544 private; rank 38's fallback ensemble scored 0.982 public and 0.931 private; the rank 254 team left unselected a model that would have placed 72nd.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/bengaliai-cv19/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The extract held the header and the sentence on the 54% private part, but no team rows."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/bengaliai-cv19/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "The extract held the task description only. Metric definition, team count and rules were not in it."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry read at offset 570000: 2,059 teams, metric name, and write-ups at ranks 1 to 10, 12, 13, 14, 21, 22, 24, 38 (two), 55."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/grandmasters-series-learning-from-bengali-character-recognition-kaggle-challenge",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Third-party recap seen in a search summary only. Nothing in this record rests on it."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "bengaliai-cv19/r1",
+      "rank": 1,
+      "team": "deoxy",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/deoxy-1st-place-solution-w-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/c/bengaliai-cv19/discussion/135984. The team name is taken from the address of the write-up."
+        }
+      ],
+      "summary": "Three parts, all classifying against the 14,784 (168 x 11 x 8) possible graphemes. An EfficientNet-b7 with sigmoid outputs decides whether a test image is a seen grapheme, an EfficientNet-b7 softmax classifier answers for seen ones, and unseen ones go through a CycleGAN that turns the handwritten image into a font-style image, which a classifier trained on font-rendered images of every combination then labels.",
+      "key_points": [
+        "Zero-shot route: 59,136 synthetic images of all combinations rendered from one TTF font per model (236x137, sizes 84 to 120), an EfficientNet-b0 font classifier, and a CycleGAN (handwritten to font) whose loss adds the frozen font classifier's supervised loss",
+        "The weight of the classifier loss was the main lever: unseen-class local CV 0.8618 at lambda_cls 1.0 and 0.8804 at 4.0",
+        "Out-of-distribution detector: EfficientNet-b7, LayerNorm-FC to 1295 outputs, BCEWithLogitsLoss; an image is Seen if any class confidence is high; local AUROC 0.9967",
+        "Seen-class classifier: EfficientNet-b7, 14,784-way softmax, AutoAugment SVHN policy, 200 epochs, batch size 32, 6 days on one V100; CV 0.9985 but LB 0.9874, a gap the author puts down to unseen classes",
+        "Two CycleGAN models, each trained on a different TTF font, were ensembled; the CycleGAN took 2.5 days on four V100s"
+      ],
+      "what_didnt_work": [
+        "The random validation split produced classes that do not exist, so the unseen evaluation was imperfect and was not rerun because training was too expensive",
+        "A higher lambda_cls improved generalization but made the generated images unnatural",
+        "The author says he cannot justify why the method improves generalization to unseen classes"
+      ],
+      "stack": ["efficientnet-b7", "efficientnet-b0", "cyclegan", "synthetic-font-rendering", "ood-detection", "autoaugment", "adamw", "bce", "zero-shot"]
+    },
+    {
+      "id": "bengaliai-cv19/r2",
+      "rank": 2,
+      "team": "The Zoo",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/the-zoo-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/competitions/bengaliai-cv19/discussion/135966. The first fetch returned an empty body."
+        }
+      ],
+      "summary": "Seven SE-ResNeXt models, most of them predicting the individual grapheme instead of the three components, trained with FMix. A post-processing step averages the grapheme probabilities per component value so that every value counts equally, as in the metric, and separate consonant models with inverse-frequency class weights cover the consonant classes that the unseen graphemes bring. Early submissions hardcoded extra C=3 and C=6 predictions; the team then looked for a better way, and the write-up does not say whether the final submission kept them.",
+      "key_points": [
+        "Switched from R, C, V heads to individual grapheme targets after seeing that other top teams reported much higher CV; the LB improved",
+        "Post-processing: for each component, average the probabilities of all graphemes that share a value and take the best average; it treats each value equally whatever its frequency and gave 'another 50 extra points on LB'",
+        "In early submissions, adding 310 predictions each of C=3 and C=6 (one extra grapheme for each) gave 30 to 40 points on LB; the team read the gap between CV and LB as unseen graphemes with C=3 and C=6",
+        "Cutout was replaced by CutMix and then by FMix, mixing each image with 2 or 3 others (beta 4); FMix was clearly better than CutMix",
+        "Hold-out rebuilt by removing some graphemes from train, including ones with C=3 and C=6",
+        "Blend: 3 grapheme models on full train, one 3-head model, one R model and two C models; six SE-ResNeXt50 and one SE-ResNeXt101; C models weighted 15 times with inverse-frequency class weights",
+        "Extra graphemes were generated for the C models; the team says this route had far more room than it realized"
+      ],
+      "what_didnt_work": [
+        "Cutout and CutMix were worse than FMix",
+        "Adam with decay was worse than SGD with step drops",
+        "Three-head models and grapheme models overfit to the seen graphemes, and C was the hardest to generalize"
+      ],
+      "stack": ["se-resnext50", "se-resnext101", "fmix", "cutmix", "grapheme-level-target", "macro-recall-postprocessing", "sgd", "class-weights"]
+    },
+    {
+      "id": "bengaliai-cv19/r3",
+      "rank": 3,
+      "team": "chinaandjapan",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/chinaandjapan-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/competitions/bengaliai-cv19/discussion/135982. The team name is taken from the address of the write-up; the authors are phalanx, earhian, spongebob, JIANJIAN and baigou."
+        }
+      ],
+      "summary": "A seen-grapheme model, an ArcFace model and an unseen-grapheme model, with no external data. The cosine similarity between test and train ArcFace embeddings decides whether a test grapheme is in train, and a stacking head combines the outputs. The write-up is a short list with a diagram and gives no scores.",
+      "key_points": [
+        "Seen or unseen decision from the cosine similarity between train and test embeddings, with the threshold set to the smallest similarity between train and validation embeddings",
+        "Pretraining set with three times the identities, made by horizontal and vertical flips; the seen model is pretrained on it and fine-tuned on the original data, and the ArcFace and unseen models start from that model",
+        "ArcFace with s=32 in training, s=1.0 at test, m=0.5",
+        "Negative log-likelihood with softmax replaced by pc-softmax; SGD with cosine annealing and Stochastic Weight Averaging",
+        "CutMix plus shift, scale, rotate and shear",
+        "Rank 8 says this team had the best score without external data"
+      ],
+      "what_didnt_work": [],
+      "stack": ["arcface", "pc-softmax", "gem-pooling", "swa", "cutmix", "stacking", "ood-detection", "sgd", "cosine-annealing"]
+    },
+    {
+      "id": "bengaliai-cv19/r4",
+      "rank": 4,
+      "team": "H2O CV",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/h2o-cv-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136982. The team name is taken from the address of the write-up; the authors are ybabakhin, wowfattie and ogrellier."
+        }
+      ],
+      "summary": "ArcFace models classify the 1295 train graphemes and give a feature center for each. A test image whose smallest cosine distance to any center is under 0.15 is in-dictionary and takes the components of its predicted grapheme from train.csv. The rest go to component models trained for only 10 epochs with mixup, with dedicated 168-class models for the root.",
+      "key_points": [
+        "ID or OOD by the smallest cosine distance to the 1295 grapheme centers, threshold 0.15, estimated locally",
+        "Local OOD validation held out the 60 rarest graphemes; the final OOD models were trained on all data",
+        "ID models: inception_resnet_v2 and seresnext101, 320x320 plain resize, ArcFace loss, 90 epochs, cutout only",
+        "OOD models: inceptions, resnets, densenets, efficientnets at 256 to 416 px, cross-entropy, 3 heads, 10 epochs, mixup only, because more training harmed OOD performance",
+        "The root for OOD images came from dedicated 1-head 168-class classifiers, not from the 3-head models",
+        "Trained on the known graphemes only, without external data"
+      ],
+      "what_didnt_work": ["Training the OOD models for longer harmed OOD performance"],
+      "stack": ["arcface", "inception-resnet-v2", "se-resnext101", "ood-detection", "mixup", "cutout", "grapheme-level-target"]
+    },
+    {
+      "id": "bengaliai-cv19/r5",
+      "rank": 5,
+      "team": "Dieter",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/team-dieter-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136129. The address of the write-up gives the team as 'team dieter'."
+        }
+      ],
+      "summary": "A bag of one SE-ResNeXt50 model with different seeds, trained on all data without resizing, with heads for root, vowel and consonant and an auxiliary grapheme head with an ArcCos loss. The main gain was to recast the consonant diacritic as a multilabel target after finding out why consonant 3 was recognized poorly. A nearest-train-sample lookup corrects uncertain root and vowel predictions.",
+      "key_points": [
+        "Consonant diacritic redesigned as a multilabel BCE target: public LB 0.990 to 0.993. Recall on consonant 3 was about 89% against about 99% for the other consonant classes, because its special forms are in train only for consonant 4",
+        "Binarization threshold 0.1 for all consonant logits: 0.9930 to 0.9937",
+        "Cosine similarity to the closest train sample for root and vowel when the top-1 probability is under 90%, after bestfitting's Human Protein solution: 0.9937 to 0.9942",
+        "Earlier fix, moving low-confidence cons4 predictions to cons3: 0.9900 to 0.9915; the author calls it fighting symptoms and says several teams did it",
+        "seresnext50_32x4d with a 1-channel first conv of stride (1,2); Adam with 4 cosine cycles and increasing augmentation (CutMix in cycles 1 and 2, then cutout, scale, translate, rotate)",
+        "Chose one best submission and one least-tuned failsafe; both were gold on private"
+      ],
+      "what_didnt_work": [
+        "A separate threshold per consonant logit was not tried, out of fear of overfitting",
+        "The author notes a high risk of overfitting to the LB from the repeated threshold and nearest-neighbor tuning, which no CV backed"
+      ],
+      "stack": ["se-resnext50", "arcface", "multilabel-bce", "cutmix", "cutout", "cosine-annealing", "nearest-neighbor-lookup", "pytorch-lightning"]
+    },
+    {
+      "id": "bengaliai-cv19/r7",
+      "rank": 7,
+      "team": "Learned Magic",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/learned-magic-7th-place-data-based-generalization-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/competitions/bengaliai-cv19/discussion/135960. The team name is taken from the address of the write-up; the members are cateek, drhabib, trytolose and youhanlee."
+        }
+      ],
+      "summary": "Standard component models (PNASNet-5-Large and MixNet, cross-entropy, CutMix) that stalled at 0.9900 to 0.9905 on public. About 24 hours before the deadline the team rendered about 47K synthetic images of roughly 3000 valid graphemes taken from a Bengali dictionary and fine-tuned its models with them, which gave the jump to gold.",
+      "key_points": [
+        "Graphemes are Unicode sequences made of their components, so valid combinations can be listed from a dictionary (MinhasKamal/BengaliDictionary) and rendered with fonts; about 3000 graphemes, about 47K images, dimmed to a maximum of 230 and Gaussian-blurred",
+        "Earlier models were fine-tuned with the synthetic images added to both train and validation; the write-up calls the result a 'quantum jump' on the LB and gives no number",
+        "The training set has about 1290 graphemes out of 12,936 possible combinations",
+        "Best single model PNASNet-5-Large: CV 0.9985, LB 0.9900; trained at 128x128 for about 100 epochs, then fine-tuned at 224x224",
+        "Removing crops, training on full resolution and adding cutmix/cutout reached 0.985+ on public; a single-model baseline was about 0.97",
+        "Augmentations other than CutMix were annealed to zero late in training"
+      ],
+      "what_didnt_work": [
+        "ArcFace loss",
+        "Focal loss",
+        "Flip augmentation in the author's attempt",
+        "Higher CV stopped translating into a better LB, and the team stalled at 0.9900 to 0.9905"
+      ],
+      "stack": ["pnasnet-5-large", "mixnet", "synthetic-font-rendering", "external-dictionary", "cutmix", "cutout", "reducelronplateau", "progressive-resizing"]
+    },
+    {
+      "id": "bengaliai-cv19/r8",
+      "rank": 8,
+      "team": "Qishen Ha",
+      "medal": "gold",
+      "score": "about 0.950+ private, 0.993+ public (author's figures for the full solution)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/qishen-ha-8th-place-solution-w-code-minimal-ver",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/competitions/bengaliai-cv19/discussion/135990."
+        }
+      ],
+      "summary": "A Seen Model and an Unseen Model in one pipeline, without external data. The Seen Model has an ArcFace head whose output flags unseen graphemes: an image detected as seen takes the decomposition of its predicted grapheme, and the rest go to the Unseen Model, which predicts the three components directly.",
+      "key_points": [
+        "ArcFace is used to find outliers at prediction time, as for unseen faces; threshold 0.825 in the public kernel, 0.7 best on public, 0.75 submitted because private was likely to hold more unseen graphemes",
+        "Seen Model: very little augmentation so that it can overfit to seen graphemes; 5 heads including ArcFace; the predicted grapheme is decomposed into components",
+        "Unseen Model: heavy augmentation, 4 heads, with Linear(1295) placed after Linear(168) instead of in parallel, which helped convergence",
+        "Minimal version (two EfficientNet-B1 at 128x128, 30 epochs): about 0.985+ public and 0.935+ private; full version (larger EfficientNets, 224x224, more epochs, ensembles): about 0.993+ public and 0.950+ private",
+        "Decomposing from the ArcFace logits was about 0.00002 better on validation than from softmax",
+        "Rank 14 notes that this solution, long first on public, did not rescale predictions for macro recall"
+      ],
+      "what_didnt_work": [],
+      "stack": ["efficientnet-b1", "efficientnet", "arcface", "ood-detection", "grapheme-level-target", "apex-amp", "heavy-augmentation"]
+    },
+    {
+      "id": "bengaliai-cv19/r13",
+      "rank": 13,
+      "team": "yama",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/yama-13th-place-brief-writeup-public-107th",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/c/bengaliai-cv19/discussion/136116. The first fetch returned an empty body."
+        }
+      ],
+      "summary": "A 5-fold ensemble of a modified SE-ResNeXt50 with component heads, with nothing done for unseen graphemes, that rose from 107th on public to 13th on private. The author divided the softmax output by the class count before the argmax, to maximize expected macro recall, and calls this step really important; he gives no private score without it.",
+      "key_points": [
+        "Post-processing: argmax(softmax(logits) / class_count), with a factor of 1.15 for the root in the final submission; the gain on local validation was small, and the author gives no private score for the step alone",
+        "The author expected a random public/private split and did nothing special for unseen graphemes",
+        "SE-ResNeXt50 with stride-2 convs replaced by stride-1 conv plus maxblur-pool, Adam with ReduceLROnPlateau, about 200 epochs",
+        "Auxiliary multilabel BCE over 61 decomposed components, loss weights 2:1:1:1/40; with it CV 0.9804 (+0.0011), public 0.9751 (+0.0005), private 0.9422 (+0.0011) in the author's comment",
+        "DropBlock after layers 0, 1 and 2; two of five folds fine-tuned with OHEM loss; much of the preprocessing and augmentation came from hengck23's posts"
+      ],
+      "what_didnt_work": [
+        "Further threshold optimization was stopped because the sample was too small",
+        "The author had not tried ArcFace or any metric learning"
+      ],
+      "stack": ["se-resnext50", "macro-recall-postprocessing", "maxblurpool", "dropblock", "ohem", "auxiliary-multilabel-head", "reducelronplateau"]
+    },
+    {
+      "id": "bengaliai-cv19/r14",
+      "rank": 14,
+      "team": "Chris Deotte, tunguz, sgalib, mykttu, jasemahmed (team name not read)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136021",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Chris Deotte's write-up 'Hacking Macro Recall', with its comment thread. The extract gave this address as the page's own URL and did not show a writeups address."
+        }
+      ],
+      "summary": "An ensemble of component models that reached gold through a post-processing step for macro recall: multiply the predicted probabilities by the class count raised to about -1.2 before the argmax. Chris's own model was an EfficientNetB6 at 128x256 trained with CAM CutMix, a CutMix that pastes the region a first model's class activation map marks.",
+      "key_points": [
+        "Post-processing on Chris's model: +0.0027 public, +0.0241 private (CV 0.9967, public 0.9916, private 0.9544)",
+        "Predictions are multiplied by diag(count^EXP), with counts from a first-pass argmax over the test set and EXP = -1.2, or [-1.2, -1.2, -0.5] per head; the train prior gives similar results",
+        "A public notebook at private 0.9552 reached 0.9704 with it, from 8th to 2nd place by score; rank 10's late submission went from private 0.9536 to 0.9653",
+        "The reasoning: macro recall has no penalty for a false positive, so predicting a rare class more often can only raise its recall",
+        "CAM CutMix on 50% of images and regular CutMix on the rest, about +0.001 CV and LB over regular CutMix",
+        "The gap between CV and LB was about 0.010 for most teams; Chris argues rare classes were rarer on private, which made the step matter more there"
+      ],
+      "what_didnt_work": [
+        "The public LB drops when the consonant exponent is too large; other users needed different exponents per head",
+        "A custom loss to exploit recall, tried by a commenter, failed",
+        "Upsampling to an equal class distribution was considered and not tested"
+      ],
+      "stack": ["efficientnet-b6", "macro-recall-postprocessing", "cam-cutmix", "cutmix", "cutout", "prior-adjustment"]
+    },
+    {
+      "id": "bengaliai-cv19/r22",
+      "rank": 22,
+      "team": "Vishy",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/vishy-22-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136870."
+        }
+      ],
+      "summary": "Three separate DenseNet201 models in fastai, one per component, each trained in 5 folds at 256x256 with one-cycle learning and layer-wise learning rates. The submission is the average of the fold probabilities with no post-processing and no handling of unseen graphemes.",
+      "key_points": [
+        "Transfer learning from DenseNet201 with one-cycle learning, then unfreezing with custom learning rates per layer; 20 to 32 epochs per fold",
+        "Light augmentation: brightness and contrast, random gamma, fastai jitter, no flips",
+        "No post-processing except the average of the 5 fold probabilities",
+        "The author's lesson is to trust local CV deeply, and he notes a large score gap between the top four places and the rest",
+        "In the comments rank 5 says the backbone was not the deciding factor: top solutions used DenseNet, SE-ResNeXt and EfficientNet alike"
+      ],
+      "what_didnt_work": ["For a long time nothing the author tried improved the public LB"],
+      "stack": ["densenet201", "fastai", "one-cycle", "5-fold", "albumentations"]
+    },
+    {
+      "id": "bengaliai-cv19/r38",
+      "rank": 38,
+      "team": "Dipam & Ram",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/dipam-ram-38th-place-zonemix-a-domain-specific-aug",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136780. The index lists a second write-up at rank 38, which was not read."
+        }
+      ],
+      "summary": "SE-ResNeXt50 component models at 128x128 with balanced sampling, validated on a split of unseen grapheme combinations. The team's own idea was ZoneMix, a cut-and-paste of grapheme zones that synthesizes new combinations, used for roots with fewer than 5 combinations and for consonants 3 and 6, on top of an older ensemble for the other heads.",
+      "key_points": [
+        "ZoneMix worked only when focused: root-only training, and consonant 3/6 models trained by pasting consonant 4 onto images with consonants 2 and 5",
+        "An 'Unseen CV' split of unseen combinations; the author expected a large shake-up from the gap between seen and unseen CV",
+        "The older fallback ensemble scored 0.982 public and 0.931 private",
+        "Balanced sampling because the metric is a macro average; ReduceLROnPlateau converged 1.5 to 2 times faster than cosine decay",
+        "Lessons the author states: do not ignore external datasets, and understand the cause of a gap between CV and LB before coding fixes"
+      ],
+      "what_didnt_work": [
+        "Cropped and preprocessed images, on which weeks were spent",
+        "ZoneMix on all heads at once produced too much noisy data",
+        "Mixup alone was weaker than Cutout and CutMix"
+      ],
+      "stack": ["se-resnext50", "resnet34", "zonemix", "cutmix", "cutout", "gridmask", "mixup", "balanced-sampling", "reducelronplateau"]
+    },
+    {
+      "id": "bengaliai-cv19/r55",
+      "rank": 55,
+      "team": "One Hot Encoder",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/one-hot-encoder-55th-place-solution-a-frugal-appro",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through the old address https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136799. The team name is taken from the address of the write-up."
+        }
+      ],
+      "summary": "A single EfficientNet-B1 built on iafoss's starter kernel and trained inside Kaggle kernels, with the number of epochs set to fill the 32,000-second run time. No handling of unseen graphemes and no post-processing is described. The author credits the choice of final submission for surviving the shake-up.",
+      "key_points": [
+        "One model: EfficientNet-B1 on 240x240 zero-padded images; B3 and larger did not fit the kernel run time",
+        "Half precision and ReLU instead of Mish bought almost one more epoch",
+        "Augmentation: crop-resize, wrapping, rotation, lightening",
+        "5-fold CV for experiments and an 80-20 split in the submission notebook",
+        "The author says that a proper choice of the final submission carried him through the shake-up"
+      ],
+      "what_didnt_work": [
+        "MixUp and CutMix gave no gain within the epochs that fit",
+        "The experiment log was too confusing to help choose the final submission"
+      ],
+      "stack": ["efficientnet-b1", "kaggle-kernels", "half-precision", "single-model"]
+    },
+    {
+      "id": "bengaliai-cv19/r254",
+      "rank": 254,
+      "team": "Nikita Mishunyayev, Andrew Lukyanenko, Vlad A, Ilya Dobrynin, Ivan Panshin (team name not read)",
+      "medal": "none",
+      "sources": [
+        {
+          "url": "https://github.com/nikita-mishunyayev/Kaggle-Bengali.AI-Handwritten-Grapheme-Classification-2020-solution",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README of the team's repository. It gives the rank as 254th (top 13%), which could not be checked against the leaderboard, and it also summarizes the top solutions."
+        }
+      ],
+      "summary": "Component models (SE-ResNeXt50, EfficientNet-B3, DenseNet121 at 128 px) in fastai and PyTorch with CutMix/MixUp and geometric augmentation, selected by fold CV. The models with the best CV did poorly on the private test, and the team says it was not ready for the new grapheme combinations there.",
+      "key_points": [
+        "Selected the best-CV models (SE-ResNeXt50, then EfficientNet-B3) as final submissions",
+        "A DenseNet121 at 128x128, the best single model on the LB, would have placed 72nd (top 4%) and was not selected",
+        "The team attributes the shake-up to the many new grapheme combinations in the private part",
+        "Public leaderboard used about 46% of the test data",
+        "Augmentation: CutMix/MixUp, ShiftScaleRotate, IAAPerspective, IAAPiecewiseAffine; Adam with ReduceLROnPlateau or OneCycle"
+      ],
+      "what_didnt_work": [
+        "The best models by CV overfit to the training graphemes and fell on private",
+        "No preparation for unseen grapheme combinations"
+      ],
+      "stack": ["se-resnext50", "efficientnet-b3", "densenet121", "fastai", "cutmix", "mixup", "albumentations"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "bengaliai-cv19/i1",
+      "title": "Detecting test graphemes absent from train with an ArcFace distance or a sigmoid confidence and routing them to a second model",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 8 trained a Seen Model and an Unseen Model and used the Seen Model's ArcFace output with a threshold (0.75 in the final submission) to decide which one answers for each test image. Rank 4 computed ArcFace feature centers for the 1295 train graphemes and called an image out-of-dictionary when its smallest cosine distance to any center was above 0.15. Rank 3 thresholded the cosine similarity between test and train embeddings at the smallest similarity seen between train and validation. Rank 1 trained an EfficientNet-b7 with 1295 sigmoid outputs as an out-of-distribution detector (local AUROC 0.9967) in front of a seen-class classifier and a zero-shot route.",
+      "field_did": "One pipeline answered for every test image. Rank 13, which rose to gold with a post-processing step for macro recall, says it expected a random public/private split and did nothing special for unseen graphemes. Rank 22 averaged 5 folds of DenseNet201 with no post-processing, and rank 55 submitted a single EfficientNet-B1. The rank 254 team says the private part held many new grapheme combinations that it was not ready for. Rank 38 knew the problem and answered it with an augmentation (ZoneMix) inside one model family, not with routing.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A model that fits the 1295 train combinations learns which root, vowel and consonant occur together, which is right for a seen grapheme and wrong for a new combination. One model could not serve both: rank 4 found that more training harmed out-of-dictionary performance, and rank 1's seen-class classifier scored 0.9985 on CV but 0.9874 on the LB. Splitting the test set gave each part the model suited to it, and the private part held more unseen graphemes than the public one.",
+      "impact": "No team gives an ablation of the routing. Rank 1's seen-class classifier alone: CV 0.9985, LB 0.9874. Rank 8's whole system: about 0.993+ public and 0.950+ private.",
+      "transfer": "When the host says that test contains label combinations (or classes) that train lacks, build an open-set detector from metric-learning embeddings (distance to the train class centers), set its threshold on held-out combinations, and send the detected novel items to a model trained to generalize instead of to fit.",
+      "ranks": [1, 3, 4, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/qishen-ha-8th-place-solution-w-code-minimal-ver",
+          "quote": "I used Arcface to distinguish unseen graphemes. Just like to distinguish unseen faces ;)",
+          "note": "Description of the pipeline"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/h2o-cv-4th-place-solution",
+          "quote": "We can then tell if a test image is ID or OOD based on its smallest feature distance to every grapheme centers.",
+          "note": "ID/OOD split, threshold 0.15"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/chinaandjapan-3rd-place-solution",
+          "quote": "So we predict whether grapheme class of test data is included in train grapheme or not."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/deoxy-1st-place-solution-w-code",
+          "note": "Model 1, the out-of-distribution detector"
+        },
+        {
+          "url": "https://github.com/nikita-mishunyayev/Kaggle-Bengali.AI-Handwritten-Grapheme-Classification-2020-solution",
+          "quote": "in the private test part there were a lot of new grapheme combinations that we were not ready for.",
+          "note": "Contrast: the rank 254 team"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/yama-13th-place-brief-writeup-public-107th",
+          "note": "Contrast: the author did nothing special for unseen graphemes"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["open-set recognition", "out-of-distribution", "OOD", "arcface", "seen unseen", "zero-shot", "compositional labels", "routing", "cosine distance"]
+    },
+    {
+      "id": "bengaliai-cv19/i2",
+      "title": "Rendering the missing grapheme combinations from fonts, and translating handwriting into font style with a CycleGAN",
+      "category": "synthetic_data_generation",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 rendered all 14,784 combinations from a TTF font (59,136 images from one font; a second model for the ensemble used another font), trained a font classifier on them, and trained a CycleGAN from handwritten to font-style images with the frozen font classifier's supervised loss added, so that an unseen grapheme is recognized in the font domain. Rank 7 listed about 3000 valid graphemes from a Bengali dictionary repository, using the fact that a grapheme's Unicode sequence is the combination of its components, rendered about 47K images with several fonts, dimmed and blurred them, and fine-tuned its models on them in the last 24 hours.",
+      "field_did": "Ranks 13, 22, 38 and 55 and the rank 254 team trained on the competition images only, which cover about 1290 of the 12,936 possible combinations by rank 7's count. Rank 38 made new combinations by cutting and pasting zones of train images (ZoneMix) and closes with the advice not to ignore external datasets. The gold teams at ranks 3, 4 and 8 also did without external data and solved the problem by detection and routing instead.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The missing combinations cannot be learned from train because they are not there, but the script is compositional and fonts can draw any combination. Synthetic images give the model at least one example of each class it will meet, and rank 1's CycleGAN removes the domain gap between handwriting and print that would otherwise make the font images weak training data.",
+      "impact": "Rank 1: unseen-class local CV 0.8618 at lambda_cls 1.0 and 0.8804 at 4.0 for the CycleGAN route. Rank 7 reports a jump on the LB on the last day without a number, after a stall at 0.9900 to 0.9905.",
+      "transfer": "When test contains label combinations that train lacks and the objects can be generated from their labels (fonts, renderers, simulators), generate every combination, and close the gap to the real domain with style transfer or by fine-tuning on the mix. Check early whether the rules allow such external resources.",
+      "ranks": [1, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/deoxy-1st-place-solution-w-code",
+          "quote": "The discriminator adds the supervised loss of the pre-trained font classifier when calculating the loss",
+          "note": "Model 3, the unseen-class pipeline, with the lambda_cls table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/learned-magic-7th-place-data-based-generalization-",
+          "quote": "the unicode sequence for the grapheme is a combination of the sequences of its roots"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/dipam-ram-38th-place-zonemix-a-domain-specific-aug",
+          "note": "Contrast: ZoneMix on train images, and the advice on external datasets"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["synthetic data", "font rendering", "ttf", "cyclegan", "style transfer", "zero-shot", "external data", "dictionary", "unicode"]
+    },
+    {
+      "id": "bengaliai-cv19/i3",
+      "title": "Dividing the class probabilities by the class frequency before the argmax to maximize macro recall",
+      "category": "metric_optimization",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 14 multiplied the predicted probabilities of each head by count^EXP with EXP near -1.2, taking the counts from a first-pass argmax over the test set. Rank 13 took argmax(softmax(logits) / class_count). Rank 2 averaged the grapheme probabilities per component value so that every value counts equally whatever its frequency, and weighted its consonant models by inverse train frequency; its early submissions had hardcoded 310 extra predictions each of C=3 and C=6. Rank 5 moved low-confidence consonant-4 predictions to the rarer consonant 3 before he redesigned the target.",
+      "field_did": "The plain argmax of the averaged softmax. Rank 22 states that it used no post-processing except the average of 5 folds, and ranks 38 and 55 and the rank 254 team describe none. Rank 14 notes that rank 8, long first on public, did not use it, and that a public notebook rose from private 0.9552 to 0.9704 when the step was added.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Macro recall counts every class equally and has no penalty for a false positive, so the best decision is the class with the highest probability relative to its prior, not the most probable class. Rare classes weigh as much as common ones, and rank 14 argues that they were rarer still in the private part, which made the correction worth about nine times more on private than on public for his model.",
+      "impact": "Rank 14 single model: +0.0027 public, +0.0241 private. A public notebook: private 0.9552 to 0.9704. Rank 10's late submission, reported in rank 14's thread: private 0.9536 to 0.9653. Rank 13: public rank 107 to private rank 13 with the step in place, without a private score for the step alone. Rank 5's earlier fix: public 0.9900 to 0.9915. Rank 2: '30-40 points on LB' from the hardcoded consonant predictions of its early submissions and '50 extra points' from its averaging step.",
+      "transfer": "When the metric is macro-averaged recall or balanced accuracy, rescale the probabilities by the class prior with a tuned exponent before the argmax, tune the exponent per head on validation, and expect a larger gain where the test set is more imbalanced than train.",
+      "ranks": [2, 5, 13, 14],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136021",
+          "quote": "There is no penalty for making a false positive!",
+          "note": "Rank 14, with the public and private gains and the public notebook example"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/yama-13th-place-brief-writeup-public-107th",
+          "quote": "maximize expected recall by argmax( softmax(logits) / np.power(class_count, 1) )"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/the-zoo-2nd-place-solution",
+          "quote": "treat each C value equally regardless of its frequency similar to the target metric"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/team-dieter-5th-place-solution",
+          "note": "Moving low-confidence cons4 predictions to cons3, 0.9900 to 0.9915"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/vishy-22-place-solution",
+          "quote": "No post processing except used the average of the 5 fold probabilities",
+          "note": "Contrast: rank 22"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["macro recall", "balanced accuracy", "prior adjustment", "class prior", "post-processing", "decision rule", "metric hacking", "class imbalance"]
+    },
+    {
+      "id": "bengaliai-cv19/i4",
+      "title": "Recasting the consonant diacritic as a multilabel target after tracing the 89% recall of class 3 to forms that train lacks",
+      "category": "target_engineering",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 5 saw that every model had about 89% recall on consonant diacritic 3 against about 99% on the other consonant classes, read about Bengali conjunct forms, found that the special forms appear in train only for consonant 4 and not for consonant 3, and recoded the 7 consonant classes into 6-dimensional multilabel vectors trained with BCE, with one binarization threshold of 0.1. The write-up does not describe the target or loss that this replaced.",
+      "field_did": "The others patched the predictions and kept the target. Rank 5 says several teams moved low-confidence consonant-4 predictions to consonant 3, which he had done himself and calls fighting symptoms. Rank 2 hardcoded 310 extra predictions each of C=3 and C=6 in early submissions and later blended class-weighted consonant models. Rank 38 trained special consonant 3/6 models by pasting consonant 4 onto images with consonants 2 and 5. Ranks 22 and 55 describe a plain consonant head.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Consonants 3 and 6 are built from other consonant diacritics (rank 38 makes them from consonant 4 plus 2 or 5), so a softmax head learns them as separate classes tied to the few graphemes that show them and fails on new combinations. A multilabel target lets the parts be recognized on their own. Under macro recall, one weak class out of seven costs the consonant score a seventh of its recall deficit.",
+      "impact": "Public LB 0.990 to 0.993 from the target change alone, then 0.9930 to 0.9937 from the threshold.",
+      "transfer": "When one class has far lower recall than its siblings, check whether it is a composition of other classes that train shows in fewer forms, and if so encode the parts as a multilabel target instead of moving predictions afterwards.",
+      "ranks": [5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/team-dieter-5th-place-solution",
+          "quote": "Purely changing the target for consonant diacritic in this way improved Public LB from 0.990 to 0.993"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/team-dieter-5th-place-solution",
+          "quote": "the special forms are in train for only cons4 but not for cons3"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/the-zoo-2nd-place-solution",
+          "quote": "Just adding 310 C=3 and 310 C=6 (which reflects one extra grapheme for each) boosted us 30-40 points on LB.",
+          "note": "Rank 2's hardcoded alternative"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/dipam-ram-38th-place-zonemix-a-domain-specific-aug",
+          "note": "Rank 38's consonant 3/6 models"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["multilabel", "compositional classes", "consonant diacritic", "per-class recall", "error analysis", "domain knowledge", "bengali script"]
+    },
+    {
+      "id": "bengaliai-cv19/i5",
+      "title": "Classifying the whole grapheme (1295 train classes, or all 14,784 combinations) and reading the components off a lookup, instead of three component heads",
+      "category": "target_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 switched from R, C, V heads to individual grapheme targets after noticing that other top teams reported much higher CV, and its LB improved. Rank 4's in-dictionary models are 1295-class ArcFace classifiers whose predicted class is looked up in train.csv. Rank 8's Seen Model decomposes its predicted grapheme into the three components. Rank 1 classifies against all 14,784 combinations. Rank 5 kept component heads and added an auxiliary grapheme head with an ArcCos loss.",
+      "field_did": "Component models only: three softmax heads on one backbone, or three separate models as at rank 22. Ranks 38 and 55 and the rank 254 team describe nothing at grapheme level. Rank 2 started the same way.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "On a grapheme that train contains, one joint class is easier than three marginal ones, because the model can use the whole shape, and rank 8 notes that decomposing from the predicted grapheme is better when the test data is seen. The price is that such models overfit to the seen graphemes, as rank 2 says, so the choice paid only together with a route for unseen graphemes (ranks 1, 4, 8) or with rank 2's averaging over the graphemes that share a component.",
+      "impact": "Rank 2 reports a better LB score than with its R, C, V model, without a number.",
+      "transfer": "When the targets are components of a compositional label and most test items show combinations present in train, train a classifier on the joint label and map back to the components, and pair it with a fallback for unseen combinations.",
+      "ranks": [1, 2, 4, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/the-zoo-2nd-place-solution",
+          "quote": "our, first trick was to switch from predicting R,C,V to predicting individual graphemes."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/deoxy-1st-place-solution-w-code",
+          "quote": "all my models classify against the 14784 (168 * 11 * 8) class."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/qishen-ha-8th-place-solution-w-code-minimal-ver",
+          "quote": "If an image is detected to be seen, I use the output of Seen Model as prediction directly."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/h2o-cv-4th-place-solution",
+          "note": "ID models: 1295-class ArcFace, components looked up in train.csv"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/team-dieter-5th-place-solution",
+          "quote": "auxiliary head for grapheme with arccos loss",
+          "note": "Rank 5's auxiliary grapheme head"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/vishy-22-place-solution",
+          "note": "Contrast: three separate component models"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["joint label", "grapheme classification", "label decomposition", "multi-head", "compositional labels", "1295 classes"]
+    },
+    {
+      "id": "bengaliai-cv19/i6",
+      "title": "Holding out whole graphemes to measure recall on unseen combinations, where rank 1's random split reported 0.998 and hid the problem",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 4 held out the 60 rarest graphemes as an out-of-dictionary validation set and estimated its distance threshold locally. Rank 2 rebuilt a hold-out by removing graphemes from train, among them ones with C=3 and C=6, and used the public LB to diagnose the gap to CV. Rank 8 found threshold 0.7 best on public and submitted 0.75, because he expected more unseen graphemes on private, and that submission was his best on private.",
+      "field_did": "Plain k-fold CV or a hold-out, with no mention of splitting by grapheme (ranks 22 and 55 and the rank 254 team do not say how their folds were drawn). Rank 13 assumed a random public/private split. The rank 254 team selected its best-CV models, which did poorly on private, and left unselected a DenseNet121 that would have placed 72nd. Rank 22 used a plain 5-fold CV. Even gold teams met the limit: rank 7 says higher CV stopped meaning a better LB, and rank 1's random split could not evaluate unseen classes properly. Rank 38 did build an unseen CV and still saw its fallback ensemble fall from 0.982 public to 0.931 private, so the split alone did not suffice without a method that used it.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The public part was about 46% of the test and held fewer unseen graphemes than the private part, so CV on a random split and the public LB both measured mostly accuracy on seen graphemes. Only a split by grapheme could rank ideas by how they generalize to new combinations, and only it could set the seen/unseen threshold that the routing of the top teams depends on.",
+      "impact": "No team reports a gain from the grapheme-level split itself. The gaps it was meant to expose: CV 0.9985 on a 9:1 random split against LB 0.9874 (rank 1's seen classifier), and CV 0.9985 against LB 0.9900 (rank 7's best single model, split method not stated). Rank 14's model: public 0.9916, private 0.9544.",
+      "transfer": "When the labels are compositional and the host says that test contains combinations absent from train, split validation by combination (group k-fold on the joint label, or hold out the rarest combinations), report seen and unseen scores separately, and set thresholds toward the unseen side when the private part may hold more novel items than the public part.",
+      "ranks": [2, 4, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/h2o-cv-4th-place-solution",
+          "note": "The 60 rarest graphemes held out for local OOD experiments"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/the-zoo-2nd-place-solution",
+          "note": "Hold-out recreated by removing graphemes from train"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/qishen-ha-8th-place-solution-w-code-minimal-ver",
+          "note": "Threshold 0.7 best on public, 0.75 submitted; the comment thread discusses that private has more unseen graphemes"
+        },
+        {
+          "url": "https://github.com/nikita-mishunyayev/Kaggle-Bengali.AI-Handwritten-Grapheme-Classification-2020-solution",
+          "quote": "We could take 72nd place (TOP 4%) with this model, but we didn't choose this as the final one.",
+          "note": "Contrast: the rank 254 team"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/learned-magic-7th-place-data-based-generalization-",
+          "quote": "higher CV does not necessary mean better LB anymore"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/dipam-ram-38th-place-zonemix-a-domain-specific-aug",
+          "note": "Rank 38's Unseen CV and its revised lesson on gaps between CV and LB"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/deoxy-1st-place-solution-w-code",
+          "quote": "Large gaps can be predicted due to the presence of Unseen Class.",
+          "note": "Rank 1's seen-class model: 9:1 random split, CV 0.9985, LB 0.9874"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/discussion/136021",
+          "note": "Rank 14's model: public 0.9916, private 0.9544"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["group k-fold", "unseen combinations", "hold-out by class", "cv lb gap", "shake-up", "public private split", "trust cv", "threshold selection"]
+    },
+    {
+      "id": "bengaliai-cv19/i7",
+      "title": "Opposite recipes for the two models: long, lightly augmented training for seen graphemes and short or heavily augmented training for unseen ones",
+      "category": "training_recipe",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 8's Seen Model used very little augmentation so that it could overfit to the seen graphemes, and its Unseen Model used heavy augmentation. Rank 4 trained its in-dictionary ArcFace models for 90 epochs with cutout only and its out-of-dictionary component models for only 10 epochs with mixup only, because more training harmed OOD performance.",
+      "field_did": "One recipe for all test images, usually a long one: rank 13 trained for about 200 epochs, rank 22 for 20 to 32 epochs per fold with one light augmentation setting, and rank 55 ran as many epochs as fit the kernel time and found that MixUp and CutMix gave no gain at that budget. None of these teams measured what long training did to unseen graphemes; that it hurt them is inferred from rank 4's finding.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Fitting the 1295 train combinations and generalizing to new ones pull in opposite directions: long training with little augmentation memorizes which components occur together, which raises accuracy on seen graphemes and lowers it on new combinations. With the test set split by a detector, each half could get the recipe that suits it.",
+      "impact": null,
+      "transfer": "When the test set mixes in-distribution and novel items and a detector can separate them, tune the training length and the augmentation strength separately for each side on a validation set of each kind, and stop the generalizing model early.",
+      "ranks": [4, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/qishen-ha-8th-place-solution-w-code-minimal-ver",
+          "quote": "Unseen Model uses heavy augmentations to make it generalize to unseen ones."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/h2o-cv-4th-place-solution",
+          "quote": "more training harmed the OOD performance"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-cv19/writeups/one-hot-encoder-55th-place-solution-a-frugal-appro",
+          "note": "Contrast: one model, epochs set by the kernel time"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["early stopping", "augmentation strength", "overfitting on purpose", "mixup", "cutout", "seen unseen", "generalization", "training length"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "The leaderboard extract held no rows, so no official score, team name or medal was read: ranks come from the write-up titles and the index, medals are derived from 2059 teams, and several team names come from the address of the write-up. The rank 254 comes from that team's README only. The overview extract held neither the metric definition nor the team count; the metric name and the count come from the index, and the description as macro-averaged recall comes from the write-ups (the component weights were not read). Write-ups at ranks 6, 9, 10, 12, 21 and 24 and the second one at rank 38 were not read, and no public notebook was opened, so the baseline rests on what the write-ups say. No bronze write-up was found; the contrast is three silver teams and one team below the medals. Ranks 3 and 4 give no scores. Quotes passed through a small extraction model and may differ in punctuation."
+  }
+}
