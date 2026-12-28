@@ -39,7 +39,7 @@ Field rules:
 - `categories` uses `taxonomy.json` categories. The first one is the primary category.
 - `supporting_insights` lists insight ids from the competition records. Each id must exist.
 - `evidence` lists sources outside the competition records, each with a `note` that says what the source states. Prefer a short quote in the note.
-- A pattern needs at least one supporting insight or one evidence entry. A pattern that rests on insights should cite at least two different competitions.
+- A pattern without an `evidence` entry must cite insights from at least two different competitions. `validate` rejects it otherwise. With an `evidence` entry, one insight or none is enough.
 - `tags` are free search keywords, including synonyms and abbreviations.
 
 Gate: `python3 tools/kaggle_kb.py validate survey/kaggle_kb/patterns/<id>.json` must exit 0.

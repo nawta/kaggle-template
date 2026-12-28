@@ -90,6 +90,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 | 自律ループの上限を超えない・ループ中に送信しない | `tools/loop_guard.py`（`make train` の前に、試行数・時間・評価器の凍結を確かめる）、`tools/_kaggle.py`（ループ中の `--execute` を断る）、`.claude/hooks/`（ループの終了と記録の変更に確認） |
 | 学習と推論を一致させる | `kernel/inference.py`（`pipeline.run`・学習の記録の設定・共有 fold 表を使い、どれを使ったかを表示）、`tools/push_kaggle.py` |
 | 落ちたジョブ・落ちた実行を成功扱いしない | `tools/run_bg.sh` の `EXIT=` 行、実行中の印（`run_status.json`）と台帳の「実行中か中断」、セッション開始時の状態表示 |
+| 過去コンペのデータベース（`survey/kaggle_kb/`）に、形式の誤ったレコード・引用していないページに基づく判定・古い一覧を残さない | `tools/kaggle_kb.py` の `validate` と `index --check`（`tests/test_kaggle_kb.py` がリポジトリの全レコードにかけ、`make check` と CI で落とす） |
 | 整形と import 順 | `.claude/hooks/format_python.py`、`make lint`、CI |
 | レビュー観点を揃える | 下の「Code Review Rules」を `/review4` と Codex が共用 |
 

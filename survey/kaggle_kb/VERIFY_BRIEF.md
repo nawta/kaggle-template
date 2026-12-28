@@ -29,7 +29,7 @@ You are the independent check on records that another agent wrote. The records c
        {
          "insight_id": "<slug>/i1",
          "verdict": "supported",
-         "url": "<the URL you fetched, without the proxy prefix>",
+         "url": "<the evidence URL the verdict rests on, copied from the insight>",
          "note": "What the page says, with its number or a short quote."
        }
      ],
@@ -37,8 +37,10 @@ You are the independent check on records that another agent wrote. The records c
    }
    ```
 
+   `url` is required for every verdict except `unverifiable`, and it must be one of the insight's `evidence` URLs, written as the insight writes it, without the proxy prefix. When you read several pages, give the main one here and name the others in `note`. When the page you relied on is not in `evidence`, add it there in step 6, before you seal. `validate` rejects a `supported` or `unsupported` verdict that rests on an uncited page, and warns about a `partial` one.
+
 6. For every `partial` or `unsupported` verdict, correct the record so that it says what the source says: fix the number, the rank, or the wording, lower `confidence`, or change `evidence_level`. Delete an insight only when nothing in the source supports it, and then also drop its check from your file and name the deletion in `corrections`. List each change in `corrections`. Leave the rest of the record untouched.
-7. Gate. When the corrections are done, run both commands. Both must exit 0, and `validate` must print no `stale verdict` line.
+7. Gate. When the corrections are done, run both commands. Both must exit 0, and `validate` must print no `stale verdict` line and no `warning:` line about your verification file.
 
    ```bash
    python3 tools/kaggle_kb.py seal survey/kaggle_kb/verification/<slug>.json
