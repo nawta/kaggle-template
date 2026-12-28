@@ -2,7 +2,8 @@
 
 設計ドキュメント: docs/agentic_kaggle.md（「提出の手順」）
 関連: tools/submit.py, tools/check_submission.py, tools/push_kaggle.py, tools/upload_model.py,
-      tests/test_tools_misc.py, tests/test_check_submission.py
+      tools/loop_guard.py（自律ループの記録）, tests/test_tools_misc.py, tests/test_check_submission.py,
+      tests/test_loop_guard.py
 
 Python API のオブジェクトは版によって属性名が変わる（publicScore → public_score など）ので、
 ここでは CLI を subprocess で呼び、JSON/CSV 出力を「どちらの書き方でも読める」ようにしている。
@@ -18,6 +19,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from utils import competition as C
+
 # 個人テンプレートなので自分のユーザー名を既定にしている。
 # 環境変数 KAGGLE_USERNAME か ~/.kaggle/kaggle.json があればそちらを優先する。
 DEFAULT_KAGGLE_USER = "naotonishida"
@@ -25,6 +28,8 @@ DEFAULT_KAGGLE_USER = "naotonishida"
 
 # Makefile の dry-run のターゲット（make submit など）が、ツールを呼ぶときに付ける環境変数
 DRY_RUN_ENV = "KAGGLE_DRY_RUN_ONLY"
+# 自律ループの記録（tools/loop_guard.py が書く）。このファイルがある間はループ中
+LOOP_STATE_FILE = "output/autoloop.json"
 
 
 class KaggleCliError(RuntimeError):
@@ -32,15 +37,24 @@ class KaggleCliError(RuntimeError):
 
 
 def refuse_execute_in_dry_run(execute: bool) -> None:
-    """dry-run 専用の入口から来たのに --execute が付いていたら、何も送らずに終了コード 2 で終わる。
+    """送ってはいけない場面で --execute が付いていたら、何も送らずに終了コード 2 で終わる。
 
-    `make submit FILE=--execute ARGS=…` のように変数の中身で --execute を紛れ込ませても、
-    ツールの側で止められるようにするため（Makefile の検査とフックに加えた、もう1段の守り）。
+    - dry-run 専用の入口から来たとき。`make submit FILE=--execute ARGS=…` のように変数の中身で --execute を
+      紛れ込ませても、ツールの側で止められるようにするため（Makefile の検査とフックに加えた、もう1段の守り）。
+    - 自律ループの間。送るかどうかは、ループを終えた人が決める。記録の中身は見ず、ファイルがあれば断る。
     """
-    if execute and os.environ.get(DRY_RUN_ENV, "").strip().lower() not in ("", "0", "false"):
+    if not execute:
+        return
+    if os.environ.get(DRY_RUN_ENV, "").strip().lower() not in ("", "0", "false"):
         sys.stderr.write(
             f"エラー: この入口は dry-run 専用です（{DRY_RUN_ENV} が設定されています）。--execute は受け付けません。\n"
             "実行するときは、人が内容を確認したうえで `make <ターゲット>-execute` を使ってください\n"
+        )
+        raise SystemExit(2)
+    if (C.project_root() / LOOP_STATE_FILE).exists():
+        sys.stderr.write(
+            f"エラー: 自律ループの間は送信できません（{LOOP_STATE_FILE} があります）。--execute は受け付けません。\n"
+            "送るときは、人が結果を確認し、`make loop-stop` でループを終えてから実行してください\n"
         )
         raise SystemExit(2)
 

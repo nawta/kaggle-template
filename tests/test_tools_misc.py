@@ -452,6 +452,8 @@ def model_dir(tmp_path, monkeypatch):
     for name in ("best_model.pt", "config.yaml", "results.json", "oof.csv"):
         (run / name).write_text("x")
     monkeypatch.setattr(K, "kaggle_username", lambda default=None: "nawta")
+    # このリポジトリで自律ループが動いている間（送信を断る）も、テストの結果が変わらないようにする
+    monkeypatch.setattr(C, "project_root", lambda: tmp_path)
     return tmp_path / "models"
 
 

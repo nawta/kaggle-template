@@ -41,6 +41,7 @@ default: build
 
 .PHONY: default help build bash jupyter down image-check uv-setup uv-jupyter lock \
         lint format typecheck test check sample debug train jobs tail wait folds freeze refreeze verify \
+        loop-start loop-status loop-stop \
         results ensemble submit submit-execute lb push-code push-code-execute push-kernel push-kernel-execute \
         upload-model upload-model-execute skills-status hooks-test
 
@@ -107,7 +108,17 @@ debug: ## 1 fold だけ手元で実行: make debug EXP=exp001_x [NUM=001]（出�
 
 train: ## バックグラウンドで学習: make train EXP=exp001_x [NUM=001] [ARGS="exp.seed=1"]
 	$(call need,EXP,make train EXP=exp001_x)
+	@$(PY) -m tools.loop_guard check
 	tools/run_bg.sh start $(EXP)-$(NUM) -- $(PY) -m experiments.$(EXP).run exp=$(NUM) $(ARGS)
+
+loop-start: ## 自律ループを始める（評価器の凍結と experiment.toml の [budget] が必要。上限に達すると make train が止まる）
+	@$(PY) -m tools.loop_guard start
+
+loop-status: ## 自律ループで使った試行数と時間
+	@$(PY) -m tools.loop_guard status
+
+loop-stop: ## 自律ループを終える（人が結果を確認してから。終えると提出とアップロードがまたできる）
+	@$(PY) -m tools.loop_guard stop
 
 jobs: ## バックグラウンドジョブの一覧（running / done / failed / died）
 	tools/run_bg.sh status

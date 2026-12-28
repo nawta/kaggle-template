@@ -5,8 +5,8 @@
 #   nstack を使う場合:     `nstack research init <task> --dir competition` で空の experiment.toml を作り、
 #                          この雛形の内容で埋めてから `nstack research validate <task>` を通す。
 #
-# 評価器の凍結（`make freeze`）は、下の [evaluator] files の5ファイルと作成済みの fold 表を
-# 必ず対象にする。この一覧にファイルを足すと対象が増える（減らすことはできない）。
+# 評価器の凍結（`make freeze`）は、`utils/evaluator.py` の DEFAULT_FILES、competition/ の下の .py、
+# 作成済みの fold 表を必ず対象にする（下の [evaluator] files に書いていなくても対象になる）。この一覧にファイルを足すと対象が増える（減らすことはできない）。
 #
 # Kaggle での読み替え:
 #   dev split  = 共有 fold での CV（OOF）。試行錯誤はここだけで行う
@@ -24,7 +24,8 @@ baselines = [
 controls = []
 ablations = []
 seeds = [1, 2]  # 改善幅が fold のばらつきより小さいときは、seed を変えて確かめる
-stop_rule = ""  # 例: "20 試行、または CV 0.85 到達、または 3 試行連続で改善なし"
+# 人とエージェントが読む打ち切り条件（コードは読まない）。試行数と時間の上限は、下の [budget] に数で書く
+stop_rule = ""  # 例: "CV 0.85 到達、または 3 試行連続で改善なし"
 
 [metric]
 name = ""        # competition/metric.py の METRIC_NAME と同じにする
@@ -44,10 +45,12 @@ correction = ""
 min_effect = ""  # 例: "fold 標準偏差の半分を超える改善だけ採用"
 power_note = ""
 
+# `make loop-start` が max_trials と wall_minutes を読み、どちらかに達すると `make train` が止まる。
+# 正の数でないと始められない。始めたあとに書き換えても、そのループの上限は変わらない
 [budget]
-gpu_hours = 0
-max_trials = 20
-wall_minutes = 120
+gpu_hours = 0      # 記録用（コードは読まない）
+max_trials = 20    # 試行数。台帳に増えた行で数える（落ちた実行も1試行。make debug は数えない）
+wall_minutes = 120 # ループを始めてからの時間（分）
 
 [evaluator]
 files = [
