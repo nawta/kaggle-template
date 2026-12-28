@@ -2074,15 +2074,22 @@ SIXTY_NUMBERS = 60 * (7 + 3) + 9 + 51 * 2  # the numbers from 1 to 60 have 9 + 5
 
 @pytest.mark.parametrize("args", [("--limit", "60"), ("--json",), ("--json", "--limit", "10000000000")])
 @pytest.mark.parametrize(
-    "columns, size",
+    "columns, size, names",
     [
-        ("i", SIXTY_NUMBERS),
-        ("'' as a", 60 * (7 + 3)),
-        ("'' as a, '' as b, '' as c, '' as d", 60 * (7 + 4 * 3)),
-        ("'four' as a", 60 * (7 + 3 + 4)),
+        ("i", SIXTY_NUMBERS, 1),
+        ("'' as a", 60 * (7 + 3), 1),
+        ("'' as a, '' as b, '' as c, '' as d", 60 * (7 + 4 * 3), 4),
+        ("'four' as a", 60 * (7 + 3 + 4), 1),
+        ("'' as {}, '' as b".format("a" * 500), 60 * (7 + 2 * 3), 501),
     ],
+    ids=["number", "empty", "four-empty", "text", "long-name"],
 )
-def test_sql_refuses_a_result_that_is_too_large_to_print(root, capsys, full_kb, small_sizes, args, columns, size):
+def test_sql_refuses_a_result_that_is_too_large_to_print(
+    root, capsys, full_kb, small_sizes, args, columns, size, names
+):
+    if "--json" in args:
+        size += 60 * names  # JSON repeats the column names on every row
+
     def run(statement, most):
         small_sizes(most)
         code = kaggle_kb.main(["--root", str(root), "sql", statement, *args])
@@ -2111,7 +2118,7 @@ def test_sql_refuses_endless_rows_of_null(root, capsys, full_kb, small_sizes, ar
 
 @pytest.mark.parametrize("args", [(), ("--json",)])
 def test_sql_does_not_count_the_rows_that_it_does_not_print_as_too_large(root, capsys, full_kb, small_sizes, args):
-    small_sizes(2 * (7 + 3 + 1))
+    small_sizes(2 * (7 + 3 + 1 + ("--json" in args)))  # JSON repeats the column name, which has 1 character
     assert kaggle_kb.main(["--root", str(root), "sql", NUMBERS.format(60), "--limit", "2", *args]) == 0
     captured = capsys.readouterr()
     assert "58 more rows" in captured.out + captured.err

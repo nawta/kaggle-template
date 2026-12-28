@@ -1638,10 +1638,11 @@ def size_in_memory(row: tuple) -> int:
 
 
 def run_statement(
-    database: sqlite3.Connection, statement: str, limit: int | None
+    database: sqlite3.Connection, statement: str, limit: int | None, as_json: bool
 ) -> tuple[list[str], list[tuple], int]:
     """Run one statement that only reads. Returns its column names, its first `limit` rows (all when None), and how
-    many rows are left. Raises ResultTooLarge when the size_in_memory of the rows to return passes RESULT_SIZE.
+    many rows are left. Raises ResultTooLarge when the size_in_memory of the rows to return passes RESULT_SIZE. JSON
+    repeats the column names on every row, so there they count for every row.
 
     SQLite works in C, where Python does not see a Ctrl-C. The progress handler returns to Python every 10,000
     steps. A Ctrl-C raised there reaches this function as an "interrupted" error, like the end of the time limit.
@@ -1651,16 +1652,18 @@ def run_statement(
     database.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
     try:
         cursor = database.execute(statement)
+        names = [column[0] for column in cursor.description or ()]
+        repeated = sum(map(len, names)) if as_json else 0
         rows, held = [], 0
         for row in islice(cursor, limit):
-            held += size_in_memory(row)
+            held += size_in_memory(row) + repeated
             if held > RESULT_SIZE:
                 raise ResultTooLarge(
                     f"the result is too large to print. Its rows take over about {RESULT_SIZE / 1e6:.0f} MB of memory. Add "
                     "a LIMIT or select fewer columns. To export everything, run build-db and read the file with another program"
                 )
             rows.append(row)
-        return [column[0] for column in cursor.description or ()], rows, sum(1 for _ in cursor)
+        return names, rows, sum(1 for _ in cursor)
     except sqlite3.OperationalError as exc:
         if str(exc) != "interrupted":
             raise
@@ -1680,7 +1683,7 @@ def cmd_sql(kb: Kb, args: argparse.Namespace) -> int:
     limit = args.limit if args.json else args.limit or TEXT_ROWS
     try:
         with build_database(kb) as database:
-            names, rows, left = run_statement(database, args.statement, limit)
+            names, rows, left = run_statement(database, args.statement, limit, args.json)
         problem = "" if names else "it returns no columns"
     except KeyboardInterrupt:
         return refuse("stopped by Ctrl-C", 130)
