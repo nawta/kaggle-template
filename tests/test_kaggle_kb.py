@@ -2294,6 +2294,60 @@ SKIPPED = "select file, problem from skipped_files order by file"
 NO_QUEUE = "missing, so there is no survey queue. Restore it from git"
 
 
+HALF_A_CHARACTER = "half of a character \ud800"  # json.dumps writes it as an escape, so the file itself is valid UTF-8
+
+
+@pytest.mark.parametrize(
+    "file, keys, value, named_in_error",
+    [
+        ("competitions/bird-audio-2024.json", ["title"], HALF_A_CHARACTER, "title"),
+        ("competitions/bird-audio-2024.json", ["url"], "https://example.com/\udfff", "url"),
+        ("competitions/bird-audio-2024.json", ["solutions", 0, "stack", 1], HALF_A_CHARACTER, "solutions[0].stack[1]"),
+        ("competitions/bird-audio-2024.json", ["insights", 0, "category"], HALF_A_CHARACTER, "insights[0].category"),
+        ("competitions/bird-audio-2024.json", ["\ud800"], "no schema has this key", "\\ud800"),
+        ("patterns/adapt-to-test-domain-with-pseudo-labels.json", ["statement"], 9 * HALF_A_CHARACTER, "statement"),
+        ("verification/bird-audio-2024.json", ["checks", 0, "note"], HALF_A_CHARACTER, "checks[0].note"),
+        ("queue/index.jsonl", ["title"], HALF_A_CHARACTER, "line 1.title"),
+        ("queue/index.jsonl", ["desc"], HALF_A_CHARACTER, "line 1.desc"),
+        ("queue/blocked.jsonl", ["reason"], HALF_A_CHARACTER, "line 1.reason"),
+    ],
+    ids=lambda value: ascii(value) if isinstance(value, str) and len(value) < 60 else "",
+)
+def test_a_text_that_utf8_cannot_store_makes_its_file_invalid(root, full_kb, file, keys, value, named_in_error):
+    path = root / file
+    lines = [path.read_text()] if path.suffix == ".json" else path.read_text().splitlines()
+    content = json.loads(lines[0])
+    _set(keys, value)(content)
+    path.write_text("\n".join([json.dumps(content), *lines[1:]]))
+
+    code, out = full_kb("validate")
+    assert code == 1
+    assert f"{path}: {named_in_error}: " in out
+    assert file in [name for name, _ in values(full_kb, SKIPPED)]
+    assert full_kb("build-db")[0] == 1
+
+
+@pytest.mark.parametrize("edit", [_set(["traits", "small_data"], HALF_A_CHARACTER), _set(["traits", "\ud800"], "x")])
+def test_a_taxonomy_that_utf8_cannot_store_is_reported(root, capsys, edit):
+    taxonomy = json.loads((root / "taxonomy.json").read_text(encoding="utf-8"))
+    edit(taxonomy)
+    write_json(root / "taxonomy.json", taxonomy)
+    assert kaggle_kb.main(["--root", str(root), "sql", "select 1"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == "" and "taxonomy.json: traits: " in captured.err
+
+
+def test_seal_keeps_a_file_that_it_could_not_write_back(root, full_kb):
+    path = root / "verification" / "bird-audio-2024.json"
+    verification = json.loads(path.read_text())
+    verification["checks"][0]["note"] = HALF_A_CHARACTER
+    write_json(path, verification)
+    before = path.read_text()
+    code, out = full_kb("seal", str(path))
+    assert (code, path.read_text()) == (1, before)
+    assert "checks[0].note" in out
+
+
 def test_build_db_keeps_the_valid_records_and_exits_non_zero_when_it_skipped_one(root, full_kb):
     assert values(full_kb, SKIPPED) == []
     edit_record(root, _set(["year"], "2024"))

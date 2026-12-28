@@ -32,10 +32,20 @@ DEFAULT_ROOT = Path(__file__).resolve().parent.parent / "survey" / "kaggle_kb"
 Check = Callable[[object, str, dict, list], None]
 
 
+def storable(value: str, path: str, errors: list) -> None:
+    """Reject half of a surrogate pair. JSON can hold one as an escape, but no UTF-8 file and no SQLite database can."""
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        errors.append(f"{path}: cannot be stored as UTF-8: {exc}")
+
+
 def text(min_len: int = 1) -> Check:
     def check(value, path, vocab, errors):
         if not isinstance(value, str) or len(value.strip()) < min_len:
             errors.append(f"{path}: expected text of at least {min_len} characters")
+        else:
+            storable(value, path, errors)
 
     return check
 
@@ -43,6 +53,8 @@ def text(min_len: int = 1) -> Check:
 def url(value, path, vocab, errors):
     if not isinstance(value, str) or not re.fullmatch(r"https?://\S+", value):
         errors.append(f"{path}: expected an http(s) URL")
+    else:
+        storable(value, path, errors)
 
 
 def digest(value, path, vocab, errors):
@@ -92,6 +104,9 @@ def nullable(inner: Check) -> Check:
 def vocabulary(value, path, vocab, errors):
     if not isinstance(value, dict) or not value or not all(isinstance(item, str) for item in value.values()):
         errors.append(f"{path}: expected an object that maps each allowed value to its description")
+    else:
+        for word in (*value, *value.values()):
+            storable(word, path, errors)
 
 
 def obj(required: dict[str, Check], optional: dict[str, Check] | None = None) -> Check:
@@ -108,7 +123,8 @@ def obj(required: dict[str, Check], optional: dict[str, Check] | None = None) ->
         for key, element in value.items():
             spec = required.get(key, optional.get(key))
             if spec is None:
-                errors.append(f"{prefix}{key}: unknown key")
+                printable = key.encode("utf-8", "backslashreplace").decode("utf-8")
+                errors.append(f"{prefix}{printable}: unknown key")
             else:
                 spec(element, f"{prefix}{key}", vocab, errors)
 
