@@ -18,10 +18,11 @@ import os
 import re
 import sqlite3
 import sys
+import time
 import uuid
 from collections import Counter
-from collections.abc import Callable, Iterable
-from contextlib import closing
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -1505,24 +1506,25 @@ APPLICATION_ID = 0x4B674B42
 SCHEMA_VERSION = 1
 
 
-def build_database(kb: Kb) -> sqlite3.Connection:
-    """Load a Kb into a new in-memory SQLite database, as TABLES and VIEWS define it.
+@contextmanager
+def build_database(kb: Kb) -> Iterator[sqlite3.Connection]:
+    """Load a Kb into a new in-memory SQLite database, as TABLES and VIEWS define it, and close it afterwards.
 
     Rows go in sorted, so a statement without ORDER BY answers the same way after every build. A value that a record
     lists twice is one row, so a join does not count it twice.
     """
-    database = sqlite3.connect(":memory:")
-    for name, (columns, rows_of) in TABLES.items():
-        database.execute(f"CREATE TABLE {name} ({columns})")
-        keys = [column[0] for column in database.execute(f"SELECT * FROM {name}").description]
-        rows = sorted({tuple(row[key] for key in keys) for row in rows_of(kb)})
-        database.executemany(f"INSERT INTO {name} VALUES ({', '.join('?' * len(keys))})", rows)
-    for name, statement in VIEWS.items():
-        database.execute(f"CREATE VIEW {name} AS {statement}")
-    database.execute(f"PRAGMA application_id = {APPLICATION_ID}")
-    database.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-    database.commit()
-    return database
+    with closing(sqlite3.connect(":memory:")) as database:
+        for name, (columns, rows_of) in TABLES.items():
+            database.execute(f"CREATE TABLE {name} ({columns})")
+            keys = [column[0] for column in database.execute(f"SELECT * FROM {name}").description]
+            rows = sorted({tuple(row[key] for key in keys) for row in rows_of(kb)})
+            database.executemany(f"INSERT INTO {name} VALUES ({', '.join('?' * len(keys))})", rows)
+        for name, statement in VIEWS.items():
+            database.execute(f"CREATE VIEW {name} AS {statement}")
+        database.execute(f"PRAGMA application_id = {APPLICATION_ID}")
+        database.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        database.commit()
+        yield database
 
 
 def written_by_build_db(path: Path) -> bool:
@@ -1563,20 +1565,19 @@ def write_database(database: sqlite3.Connection, target: Path) -> None:
 
 def cmd_build_db(kb: Kb, args: argparse.Namespace) -> int:
     target = (args.out or kb.root / "kaggle_kb.sqlite").resolve()
+    counts = []
     try:
         problem = reason_not_to_write(target)
         if problem is None:
-            database = build_database(kb)
-            write_database(database, target)
+            with build_database(kb) as database:
+                write_database(database, target)
+                for name in ("competitions", "solutions", "insights", "patterns", "heuristics"):
+                    counts.append(f"{database.execute(f'SELECT COUNT(*) FROM {name}').fetchone()[0]} {name}")
     except (OSError, sqlite3.Error) as exc:
         problem = f"cannot write {target}: {exc}"
     if problem:
         print(f"--out: {problem}", file=sys.stderr)
         return 2
-    counts = [
-        f"{database.execute(f'SELECT COUNT(*) FROM {name}').fetchone()[0]} {name}"
-        for name in ("competitions", "solutions", "insights", "patterns", "heuristics")
-    ]
     print(f"wrote {target}: {', '.join(counts)}")
     return report_skipped_files(left_out_of_the_database(kb))
 
@@ -1588,40 +1589,76 @@ def tab_separated(row: Iterable[object]) -> str:
     return "\t".join("" if value is None else re.sub(r"[\t\r\n]", " ", str(value)) for value in row)
 
 
-def cmd_sql(kb: Kb, args: argparse.Namespace) -> int:
-    warn_of_missing_queue(kb.root)
-    database = build_database(kb)
+STATEMENT_SECONDS = 30
+TEXT_ROWS = 50
+
+
+def run_statement(
+    database: sqlite3.Connection, statement: str, limit: int | None
+) -> tuple[list[str], list[tuple], int]:
+    """Run one statement that only reads. Returns its column names, its first `limit` rows, and how many rows are left.
+
+    SQLite works in C, where Python does not see a Ctrl-C. The progress handler returns to Python every few thousand
+    steps. A Ctrl-C raised there reaches this function as an "interrupted" error, like the end of the time limit.
+    """
+    deadline = time.monotonic() + STATEMENT_SECONDS
     database.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in READING else sqlite3.SQLITE_DENY)
+    database.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
     try:
-        cursor = database.execute(args.statement)
-        names = [column[0] for column in cursor.description or ()]
-        rows = cursor.fetchall()
+        cursor = database.execute(statement)
+        rows = cursor.fetchall() if limit is None else cursor.fetchmany(limit)
+        return [column[0] for column in cursor.description or ()], rows, sum(1 for _ in cursor)
+    except sqlite3.OperationalError as exc:
+        if str(exc) != "interrupted":
+            raise
+        if time.monotonic() > deadline:
+            raise TimeoutError(
+                f"stopped after {STATEMENT_SECONDS} seconds, which is the limit for a statement"
+            ) from exc
+        raise KeyboardInterrupt from exc
+
+
+def cmd_sql(kb: Kb, args: argparse.Namespace) -> int:
+    def refuse(problem: str, code: int = 2) -> int:
+        print(f"statement: {problem}", file=sys.stderr)
+        return code
+
+    warn_of_missing_queue(kb.root)
+    limit = args.limit if args.json else args.limit or TEXT_ROWS
+    try:
+        with build_database(kb) as database:
+            names, rows, left = run_statement(database, args.statement, limit)
+        problem = "" if names else "it returns no columns"
+    except KeyboardInterrupt:
+        return refuse("stopped by Ctrl-C", 130)
+    except TimeoutError as exc:
+        return refuse(str(exc))
     except (sqlite3.Error, sqlite3.Warning) as exc:  # Python 3.9 raises Warning for a second statement
         problem = str(exc)
-    else:
-        problem = "" if names else "it returns no columns"
     if problem:
-        print(
-            f"statement: {problem}. sql runs one statement that only reads, such as SELECT. To list the tables, run: "
-            "select name, sql from sqlite_master",
-            file=sys.stderr,
+        return refuse(
+            f"{problem}. sql runs one statement that only reads, such as SELECT. To list the tables, run: "
+            "select name, sql from sqlite_master"
         )
-        return 2
-    if args.json:
-        repeated = [name for name, count in Counter(name.lower() for name in names).items() if count > 1]
-        if repeated:
-            print(
-                f"statement: more than one column is named {', '.join(repeated)}, and a JSON object keeps one of them. "
-                "Name each column with AS",
-                file=sys.stderr,
-            )
-            return 2
-        objects = [{name: row[i] for i, name in enumerate(names)} for row in rows]
-        print(json.dumps(objects, indent=2, ensure_ascii=False, default=str))
+    if not args.json:
+        print("\n".join(tab_separated(row) for row in [names, *rows]))
+        if left:
+            print(f"({left} more rows. Pass --limit {len(rows) + left} or --json to see them all)")
         return 0
-    print("\n".join(tab_separated(row) for row in [names, *rows[: args.limit]]))
-    if len(rows) > args.limit:
-        print(f"({len(rows) - args.limit} more rows. Pass --limit {len(rows)} or --json to see them all)")
+    repeated = [name for name, count in Counter(name.lower() for name in names).items() if count > 1]
+    if repeated:
+        return refuse(
+            f"more than one column is named {', '.join(repeated)}, and a JSON object keeps one of them. "
+            "Name each column with AS"
+        )
+    objects = [{name: row[i] for i, name in enumerate(names)} for row in rows]
+    try:
+        output = json.dumps(objects, indent=2, ensure_ascii=False, default=str, allow_nan=False)
+    except ValueError:
+        return refuse("it returns an infinite number, which JSON does not have. Leave --json out, or cast it to text")
+    print(output)
+    if left:
+        print(f"{left} more rows. Pass --limit {len(rows) + left}, or no --limit, to print them all", file=sys.stderr)
     return 0
 
 
@@ -1721,8 +1758,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     sql = commands.add_parser("sql", help="run one reading SQL statement on a database built from the current files")
     sql.add_argument("statement", help="such as: select id, rule from heuristics where level = 'pattern'")
-    sql.add_argument("--json", action="store_true", help="print every row, whatever --limit says")
-    sql.add_argument("--limit", type=at_least_one, default=50, help="print at most this many rows (default 50)")
+    sql.add_argument("--json", action="store_true")
+    sql.add_argument(
+        "--limit",
+        type=at_least_one,
+        help=f"print at most this many rows (default: {TEXT_ROWS}, or every row with --json)",
+    )
     sql.set_defaults(run=cmd_sql)
     return parser
 

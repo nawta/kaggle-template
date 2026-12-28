@@ -11,9 +11,12 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
+import time
+import tracemalloc
 from contextlib import closing
 from pathlib import Path
 
@@ -1930,8 +1933,11 @@ def test_sql_prints_a_header_and_one_line_per_row(root, full_kb):
     assert full_kb("sql", "select id from insights where 0") == (0, "id\n")
 
 
+NUMBERS = "with recursive n(i) as (select 1 union all select i + 1 from n where i < {}) select i from n order by i"
+
+
 def test_sql_says_how_many_rows_it_cut_and_how_to_see_them(full_kb):
-    numbers = "with recursive n(i) as (select 1 union all select i + 1 from n where i < {}) select i from n"
+    numbers = NUMBERS
     lines = full_kb("sql", numbers.format(60))[1].splitlines()
     assert lines[:51] == ["i", *map(str, range(1, 51))]
     assert len(lines) == 52
@@ -1940,7 +1946,85 @@ def test_sql_says_how_many_rows_it_cut_and_how_to_see_them(full_kb):
     assert full_kb("sql", numbers.format(60), "--limit", "60")[1].splitlines()[-1] == "60"
     assert full_kb("sql", numbers.format(50))[1].splitlines()[-1] == "50"
     assert "2 more rows" in full_kb("sql", numbers.format(3), "--limit", "1")[1].splitlines()[-1]
-    assert len(json.loads(full_kb("sql", numbers.format(60), "--json", "--limit", "1")[1])) == 60
+
+
+def test_sql_json_prints_every_row_unless_the_caller_sets_a_limit(root, capsys, full_kb):
+    def run(*args):
+        assert kaggle_kb.main(["--root", str(root), "sql", NUMBERS.format(60), "--json", *args]) == 0
+        out, err = capsys.readouterr()
+        return [row["i"] for row in json.loads(out)], err
+
+    assert run() == (list(range(1, 61)), "")
+    assert run("--limit", "60") == (list(range(1, 61)), "")
+    rows, err = run("--limit", "2")
+    assert rows == [1, 2]
+    assert len(err.splitlines()) == 1 and "58 more rows" in err and "--limit 60" in err
+
+
+def test_sql_does_not_hold_the_rows_that_it_does_not_print(full_kb):
+    tracemalloc.start()
+    try:
+        code, out = full_kb("sql", NUMBERS.format(200_000).replace(" order by i", ""), "--limit", "1")
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert code == 0 and "199999 more rows" in out
+    assert peak < 200_000 * 20  # a row of one number takes over 80 bytes
+
+
+@pytest.mark.parametrize("statement", ["select 1e999 as n", "select 1 as n union all select -1e999"])
+def test_sql_json_refuses_a_number_that_json_does_not_have(root, capsys, full_kb, statement):
+    assert kaggle_kb.main(["--root", str(root), "sql", statement, "--json"]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "infinite" in captured.err and "--json" in captured.err
+    assert full_kb("sql", statement)[0] == 0
+
+
+@pytest.mark.parametrize("args", [("sql", "select 1"), ("sql", "select absent"), ("build-db",)])
+def test_a_command_closes_the_database_that_it_opened(root, full_kb, args):
+    done = run_tool(root, *args, python=(sys.executable, "-W", "always::ResourceWarning"))
+    assert "Traceback" not in done.stderr
+    assert "unclosed" not in done.stderr
+
+
+ENDLESS = "with recursive t(n) as (select 1 union all select n + 1 from t) select {} from t"
+
+
+@pytest.mark.parametrize(
+    "args", [(ENDLESS.format("count(*)"),), (ENDLESS.format("n"),), (ENDLESS.format("n"), "--json")]
+)
+def test_sql_stops_a_statement_that_has_no_end(root, capsys, monkeypatch, full_kb, args):
+    monkeypatch.setattr(kaggle_kb, "STATEMENT_SECONDS", 0.2)
+    started = time.monotonic()
+    assert kaggle_kb.main(["--root", str(root), "sql", *args]) == 2
+    assert time.monotonic() - started < 10
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert len(captured.err.splitlines()) == 1 and "0.2 seconds" in captured.err
+
+
+@pytest.mark.skipif(os.name != "posix", reason="another program cannot send Ctrl-C to one process on Windows")
+def test_ctrl_c_stops_a_statement_that_has_no_end(root, two_competitions):
+    command = [sys.executable, str(REPO / "tools" / "kaggle_kb.py"), "--root", str(root), "sql"]
+    process = subprocess.Popen(
+        [*command, ENDLESS.format("count(*)")],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        # A test run in the background ignores SIGINT, and its children would inherit that.
+        preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+    )
+    with process:
+        try:
+            assert "index.jsonl is missing" in process.stderr.readline()  # sql prints this before it starts
+            time.sleep(1)
+            process.send_signal(signal.SIGINT)
+            out, err = process.communicate(timeout=10)
+        finally:
+            process.kill()
+    assert (process.returncode, out) == (130, "")
+    assert len(err.splitlines()) == 1 and "Ctrl-C" in err
 
 
 @pytest.mark.parametrize("limit", ["0", "-1", "many"])
