@@ -25,7 +25,7 @@
   "n_teams": 6125,
   "summary": "Predict True Vertical Thickness (TVT), the stratigraphic position of a horizontal well, along the part of the well after a 'prediction start' point, from the well trajectory (MD, X, Y, Z), its gamma-ray (GR) log, the known TVT before that point, and a vertical typewell that maps TVT to GR. It is a geosteering alignment problem: the lateral GR must be matched to the typewell GR, the match is weak and multimodal (repeated beds give several plausible paths), and errors accumulate along the well. Only 773 training wells exist, submissions are notebooks with a 9-hour limit, and the public leaderboard used about 52 wells against 148 private ones.",
   "baseline": "The shared starting point was a particle filter (PF) that tracks TVT by matching the lateral GR to the well's own typewell, as in the public PF-ensemble notebook that rank 10 credits and the PF baseline rank 1 credits, sometimes followed by beam search, a candidate selector and a polynomial smoother, or by a tabular model on PF features. Forward-fill of the last known TVT scored 15.91 public. A one-input PF scored 8.163 private in rank 6's ladder and 9.651 in rank 242's, a PF plus TabM residual model finished at 8.370 (rank 242), and a GBDT/MLP/TCN stack on GR-match features finished at 9.673 (rank 3116). One participant who re-ran a popular public notebook reports that its claimed score near 7.2 came from a bundled precomputed CSV, not from the code.",
-  "what_separated_top": "The top teams stopped treating the task as row-wise regression around a tracker and recast it as dense alignment: a 2D network over a (TVT offset x measured depth) image that outputs a probability field, trained with large amounts of simulated or re-generated wells, and decoded as an expectation instead of a single committed path (ranks 1, 2, 5), or a learned combiner over many decorrelated physics candidates built from several reference GR logs (ranks 3, 6, 7). They then chose submissions by leak-free well-grouped CV over 773 wells even when the 52-well public leaderboard got worse, while the public rank 2 team, which admitted stack members on public leaderboard transfer, fell to 22nd. The public rank 3 team also fell, to 20th, although it selected its submissions on CV.",
+  "what_separated_top": "The top teams stopped treating the task as row-wise regression around a tracker and recast it as dense alignment: a 2D network over a (TVT offset x measured depth) image that outputs a probability field, trained with large amounts of simulated or re-generated wells (ranks 1, 2, 5) and, at rank 2, decoded as an expectation instead of a single committed path, or put a learned model on top of physics trackers: a combiner over candidates that draw on several reference GR logs (five candidates including two networks at rank 3, 91 particle-filter trajectories at rank 6) or a U-Net refiner that takes the first-pass prediction as an input channel (rank 7). Several of them also followed well-grouped CV over 773 wells when the 52-well public leaderboard got worse: rank 3 set its final blend weights and model selection from OOF predictions only, rank 1 kept neighbour channels that improved CV and hurt public, and the better private submissions of ranks 2 and 6 were the ones with better CV and worse public score. Rank 7 picked by public score and got the worst of its five candidates on private, and the public rank 2 team, which admitted stack members on public leaderboard transfer, fell to 22nd. The public rank 3 team also fell, to 20th, although it selected its submissions on CV.",
   "leaderboard_note": "Private: rank 1 5.639 (write-up), rank 2 5.802 (write-up), rank 3 5.836, rank 4 5.870, rank 6 5.984, rank 22 (last gold) 6.543, rank 23 (first silver) 6.555, rank 49 6.999, rank 242 8.370, rank 3116 9.673. Silver and bronze cutoff scores were not read. Public used about 52 wells and private 148. Shake-up was large: public rank 2 finished 22nd and public rank 3 finished 20th, rank 6 came from public 20th, rank 10 from public 21st, rank 242 from public 2,638th. Rank 22 measured public and private as anti-correlated inside the endgame band (Spearman -0.48) and rank 20 measured public-to-private correlation at -0.16 across its models. The index and the rank 242 write-up give 6,125 teams; the rank 10 write-up says 6,191.",
   "sources": [
     {
@@ -124,7 +124,7 @@
           "note": "Inference code."
         }
       ],
-      "summary": "AnchorCNN: an EfficientNet-B0 with an FPN-style decoder over a 9-channel 512x336 image, where every grid point is an anchor that predicts a distribution over 21 TVT move classes conditional on being at that level. The path is decoded by an exact dynamic-programming expectation over the state grid, so competing paths stay alive instead of being resolved early. Each epoch mixes about 620 real wells with 2,048 synthetic wells generated on the fly, and submissions are accepted only if their gain survives removal of the wells that contribute most.",
+      "summary": "AnchorCNN: an EfficientNet-B0 with an FPN-style decoder over a 9-channel 512x336 image, where every grid point is an anchor that predicts a distribution over 21 TVT move classes conditional on being at that level. The path is decoded by an exact dynamic-programming expectation over the state grid, so competing paths stay alive instead of being resolved early. Each epoch mixes about 620 real wells with 2,048 synthetic wells generated on the fly, and candidates whose gain vanishes after removing the few wells that contribute most are rejected.",
       "key_points": [
         "Per-anchor conditional distribution P(dTVT | anchor) over 21 move classes, trained with teacher-forced cross-entropy; decoded by an exact DP expectation, with no sampling, Viterbi or rollouts",
         "Synthetic wells: typewells consolidated into 54 master systems, vertical profiles and trajectory shapes sampled from independent pools, residual noise pasted from a bank of 773 real wells",
@@ -161,7 +161,7 @@
           "note": "Inference notebook."
         }
       ],
-      "summary": "Five candidate predictors (a 3-family HMM, a particle filter, a 'Last-PS' network with a Gaussian NLL head, a delta network, and an adaptive 1D SDF matcher) are combined at every row by a BiLSTM SoftMax gate that can only output a convex mixture of the candidates. The HMM uses sibling-lateral GR references and a self-reference from the known prefix in addition to the typewell. Everything is trained fold-safe under five different GroupKFold split patterns, and no decision used the public leaderboard.",
+      "summary": "Five candidate predictors (a 3-family HMM, a particle filter, a 'Last-PS' network with a Gaussian NLL head, a delta network, and an adaptive 1D SDF matcher) are combined at every row by a BiLSTM SoftMax gate that can only output a convex mixture of the candidates. The HMM uses sibling-lateral GR references and a self-reference from the known prefix in addition to the typewell. The neural and gate models are trained fold-safe under five different GroupKFold split patterns, and the final blend weights and model selection came from OOF predictions only, never from fitting to the public leaderboard.",
       "key_points": [
         "SoftMax gate over candidates: CV 5.2797 against 5.4023 for an unconstrained BiLSTM refiner, which lost in all five folds",
         "Reference-GR design was the most important HMM decision: a spatial-distance-weighted sibling HMM moved private 5.817 to 5.691 in another branch",
@@ -227,7 +227,7 @@
           "note": "Submission notebook."
         }
       ],
-      "summary": "No image model: 91 GPU particle-filter trajectories, each run on a different GR reference (typewell, self, XY-nearest neighbour, GR-similar neighbour, self-graft) or with a physical prior, are combined by an attention ensembler that soft-averages candidates per row, a TCN and a GBM. The author rose from public 20th to private 6th by keeping the submission with the better CV.",
+      "summary": "No image model: 91 GPU particle-filter trajectories, each run on a different GR reference (typewell, self, XY-nearest neighbour, GR-similar neighbour, self-graft) or with a physical prior, are combined by an attention ensembler that soft-averages candidates per row, a TCN and a GBM. The author rose from public 20th to private 6th, and of the two submissions the one with better CV and worse public score did better on private.",
       "key_points": [
         "Ladder from a one-input PF (CV 8.64, private 8.163) to 91 candidates (CV 5.458, private 5.984)",
         "Adding self and neighbour GR references: CV 7.50 to 6.98; a physical prior made CV and the leaderboard agree for the first time (CV 6.50, private 6.67)",
@@ -261,7 +261,7 @@
           "access": "fetched"
         }
       ],
-      "summary": "An HMM with numba forward-backward and learned emissions gives a first-pass path, and a second-pass U-Net refiner takes that path as an input channel. The refiner is pretrained on about 6,000 synthetic wells whose conditioning channel carries fabricated errors matched to the measured error distribution, then fine-tuned on real wells. Weak side signals are blended in only where the two refiners disagree. The team picked its final version by public score, and it was the worst of its five candidates on private.",
+      "summary": "An HMM with numba forward-backward and learned emissions gives a first-pass path, and a second-pass U-Net refiner takes the first-pass prediction as an extra input channel. The refiner is pretrained on about 6,000 synthetic wells whose conditioning channel carries fabricated errors matched to the measured error distribution, then fine-tuned on real wells. Weak side signals are blended in through a gate that grows with the disagreement of the two refiners. The team picked its final version by public score, and it was the worst of its five candidates on private.",
       "key_points": [
         "OOF ladder: HMM alone 5.676, plus learned emissions 5.301, plus refiner 5.209, plus gated hedges 5.2025",
         "A refiner fine-tuned only on real wells copies its input (3.20 on training wells, 9.34 on held-out wells); pretraining on fabricated mistakes teaches it when to distrust the first pass",
@@ -327,7 +327,7 @@
           "note": "Code and figures."
         }
       ],
-      "summary": "Public 3rd, private 20th. The main model is a 1D registration transformer between lateral GR and typewell with a cross-attention cost volume and RAFT-style iterative refinement, blended per point with a GPU particle filter plus residual models and with GR-free geometric models weighted by distance to the nearest neighbour well. Training mixes real wells with two synthetic loaders backed by a forward GR simulator. The author reports that blends tuned to the public board were the worst on private.",
+      "summary": "Public 3rd, private 20th. The main model is a 1D registration transformer between lateral GR and typewell with a cross-attention cost volume and RAFT-style iterative refinement, blended per point with a GPU particle filter plus residual models and with GR-free geometric models weighted by distance to the nearest neighbour well. Training mixes real wells with two synthetic loaders backed by a forward GR simulator. The blend with the best public score was the worst of its four on private; it was left out, and the submissions were selected on CV.",
       "key_points": [
         "Public ladder: single registration transformer 5.08, plus geometric path 5.03, plus physics path 4.90",
         "The best public blend (4.902) had the worst private score of the four candidates (6.914); the best-CV blend (5.398) scored 6.424 and was not selected",
@@ -337,7 +337,7 @@
         "Residual learning on a strong particle-filter base was worth about 1.5 ft for the tree model"
       ],
       "what_didnt_work": [
-        "Chasing the public leaderboard when choosing blends",
+        "The blend with the best public score (4.902), which was the worst of its four on private (6.914) and was not selected",
         "A visually realistic steep-heel synthetic variant, which made CV worse",
         "A uniform state grid and separate per-log conv stems",
         "Feeding known data far from the anchor"
@@ -484,7 +484,7 @@
         "Largest lever was a spatial formation-plane feature from offset wells, -1.85 public",
         "Reproduced a top public notebook: its pipeline scored 16 to 80 pooled RMSE on the 773 labeled wells, and the claimed 7.159 came from a bundled precomputed CSV",
         "A train-only Geology feature looked like a -0.53 CV win and was absent at inference; only the leaderboard caught it",
-        "Seed variance is about 0.05 RMSE, larger than many config effects; four blend-weight changes improved CV and regressed on public",
+        "Seed variance is about 0.05 RMSE, larger than any config effect being tested; four changes that improved CV and regressed on public were reverted",
         "Declared an honest ceiling at 13.5 and again at 11.0 and was wrong both times"
       ],
       "what_didnt_work": [

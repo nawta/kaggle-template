@@ -19,7 +19,7 @@
   "n_teams": 8751,
   "summary": "Predict which bank customers will make a specific transaction from 200 anonymized numeric variables, with 200,000 train rows, 200,000 test rows and about 10% positives. The variables are nearly uncorrelated, so ordinary feature interactions gave nothing and public models stalled near 0.901 AUC. The remaining signal was in how often each value occurs within its column, and half of the test rows were synthetic rows that had to be excluded before that signal reached the leaderboard.",
   "baseline": "Public kernels trained LightGBM or Naive Bayes on the 200 raw columns, later with class-wise shuffle augmentation (jiweiliu's lgb-2-leaves-augment kernel), and sat near 0.901 public according to the search summaries read. A team that stayed on this path reports AUC 0.89987 and place 1238 of 8802, outside the medals. A public kernel by YaG320 listed the fake test rows and the public/private split during the competition. In the sources read, notebooks with the value-count features appear only after the deadline.",
-  "what_separated_top": "Medal teams found that the count of each value within its column predicts the target and that the counts only work when the 100,000 synthetic test rows are left out; the field kept training on the raw 200 columns near 0.901. Inside the medal zone, gold teams used the independence of the variables in the model itself (an NN on 200 (value, count) pairs with shared weights, one long-format LightGBM, a product of per-variable odds), while the silver teams read fed the same counts as 400 to 600 flat columns to GBDT blends and stopped near 0.9225 to 0.9228.",
+  "what_separated_top": "The medal teams read, except rank 10, whose write-up names no counts, found that the count of each value within its column predicts the target and that the counts only work when the 100,000 synthetic test rows are left out; the field kept training on the raw 200 columns near 0.901. Inside the medal zone, gold teams used the independence of the variables in the model itself (an NN on 200 (value, count) pairs with shared weights, one long-format LightGBM, a product of per-variable odds), while the silver teams read fed the same counts as 400 to 600 flat columns to GBDT blends and stopped near 0.9225 to 0.9228.",
   "leaderboard_note": "Private AUC: rank 3 0.92467, rank 7 0.92435, rank 10 0.92421, rank 27 0.92283 (last gold by the medal rule for 8,751 teams), rank 28 0.92281, rank 49 0.92175. The rows for ranks 1, 2, 5, 8, 9, 12 and 16 were missing from the leaderboard extract; rank 1 reports 0.92546 private for its NN alone. The bronze cutoff was not read: one search summary places a 0.90383 submission in the top 10%, another places 0.89987 at 1238 of 8802. Public scores ran slightly above private for the teams that report both (rank 10: 0.92502 public, 0.92421 private); no write-up read reports a shake-up.",
   "sources": [
     {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "This URL returned no rows through the reader proxy; the old form https://www.kaggle.com/c/santander-customer-transaction-prediction/leaderboard returned ranks 3 to 49 without ranks 5, 8, 9, 12 and 16."},
@@ -112,7 +112,7 @@
         {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/kkm-5th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL /c/santander-customer-transaction-prediction/discussion/88897. The team name is taken from the URL slug. Comments from ranks 17, 58 and 180 are on the same page."},
         {"url": "https://www.kaggle.com/c/santander-customer-transaction-prediction/discussion/88929", "kind": "kaggle_writeup", "access": "not_accessed", "note": "The team's second post, on the NN architecture and the augmentation."}
       ],
-      "summary": "About 200 count features, one per variable, counted on train plus real test rows, with an augmentation that samples column values within a class and carries each value's count along. The strongest model is an NN with input shape (200, 2), one channel for the value and one for its count. Pseudo labels and an NN stacker add the last gains.",
+      "summary": "About 200 count features, one per variable, counted on train plus real test rows, with an augmentation that samples random values per column together with their counts from train plus real test rows. The strongest model is an NN with input shape (200, 2), one channel for the value and one for its count. Pseudo labels and an NN stacker add the last gains.",
       "key_points": [
         "Count of each value over train plus real test; with the fake rows included the uplift on the public leaderboard disappears",
         "LightGBM with count features about 0.914; with count-consistent augmentation (positives x20, negatives x2) about 0.920",
@@ -140,14 +140,14 @@
       "key_points": [
         "Progress on the leaderboard: full LightGBM with fixed counts 0.912, each feature fitted separately and multiplied about 0.920, hyperparameter tuning 0.922, adding the NN 0.924",
         "Pivot LightGBM (all features as one feature plus a feature-id indicator) had the best CV of the single models, 0.926",
-        "Per-feature early stopping reached 0.93 in CV and did poorly on the holdout and the leaderboard, so every per-feature model got the same hyperparameters",
+        "Per-feature early stopping reached 0.93 in CV and did poorly in what the team calls the \"splitout test\" (read here as a holdout) or on the leaderboard, so the team mostly tuned by giving every per-feature model the same hyperparameters",
         "NN: a dense block per feature with dropout 0.8 and a final combining layer; NN-Boost fits a LightGBM on the 512 NN-derived features of each of the 200 variables",
         "Unique and non-unique values are modeled separately; the full LightGBM gets unique and non-unique masks as extra features",
         "The team counted with the fake rows at first and calls the public kernel on fake test data a hit in the face",
         "Stuck at 0.924 for about a month before reaching 0.925"
       ],
       "what_didnt_work": [
-        "Per-feature early stopping: good CV, poor holdout and leaderboard",
+        "Per-feature early stopping: good CV, poor \"splitout test\" or leaderboard scores",
         "Pseudo tagging: CV gains with little leaderboard gain, dropped; the team writes that it should have used it more",
         "Train augmentation for the per-feature models; no working method for test augmentation",
         "A LightGBM variant that combines feature and count per boosting round was too weak for the blend",

@@ -25,7 +25,7 @@
   "n_teams": 6299,
   "summary": "Predict 12 knee findings (ACL, MCL, medial and lateral meniscus, medial, lateral and patellofemoral OA, effusion, synovitis, Baker's cyst, contusion, fracture) from multi-series knee MRI studies collected at about 20 hospitals. Only 58 of the 4,407 training studies carry expert labels read from the images; the rest come with free-text radiology reports in 8 to 12 languages, while the roughly 1,300 test studies are image-only and graded by experts from the images. Teams therefore had to manufacture their own training labels, and report wording follows each hospital's habits and a looser convention than the expert rubric. Inference ran offline in a 9-hour notebook on two T4 GPUs, with a separate efficiency prize.",
   "baseline": "The public path was: take a public LLM report-label table (several were shared, built by LLMs reading the report text only), train a 2.5D attention-MIL reader on three-slice windows (public DINOv2 baseline at 0.941 public, 'Reaching 0.949 with one CoAtNet' with an OAI-pretrained Raptor CoAtNet, a ConvNeXt MIL notebook titled LB 0.950, and a one-click notebook titled 0.9573), then rank-blend the public checkpoints. A team that anchored its final picks on these open stacks (0.80 weight on a public 0.958 stack in one pick) scored 0.957 to 0.958 public and 0.943 private, rank 401, in the bronze zone.",
-  "what_separated_top": "Every medal-zone team read agreed that labels, not backbones, were the bottleneck; the gold teams read at ranks 1, 2, 3, 4 and 7 differed in where the labels came from. They had a frontier vision LLM read the MRI images themselves, with the report as an untrusted hint, and calibrated the result against the 58 expert studies (label AUC on those studies 0.94 to 0.956), while the silver and bronze teams read derived labels from report text and repaired them with image-model self-training (0.90 rising to about 0.94). The top teams then pointed the classifier at the anatomy with ROI boxes, joint crops and per-finding specialists.",
+  "what_separated_top": "Every medal-zone team read agreed that labels, not backbones, were the bottleneck; the gold teams read at ranks 1, 2, 3, 4 and 7 differed in where the labels came from. They had a frontier vision LLM read the MRI images themselves, with the report as an untrusted hint, and ranks 1, 2, 4 and 7 scored the result against the 58 expert studies (0.936 to 0.947 for the reads, 0.952 to 0.956 at ranks 7 and 2 once image-model predictions were mixed in; rank 3 reports no label score), while the silver and bronze teams read derived labels from report text and repaired them with image-model self-training (0.899 rising to 0.941 at rank 47). Ranks 1, 2, 4 and 7 then pointed the classifier at the anatomy with ROI boxes, joint crops and per-finding specialists.",
   "leaderboard_note": "Private scores at three decimals: rank 1 0.960, rank 3 0.959, ranks 4 to 6 0.958, rank 22 (last gold) 0.954, rank 23 (first silver) 0.954, rank 49 0.950, rank 401 (bronze) 0.943. The bronze cutoff score was not read. Every team dropped about 0.010 to 0.015 from public to private with little reordering: rank 2 measured a rank correlation of 0.977 between the boards for its submissions at 0.955 public or more, and rank 401 measured private = public - 0.0146 (SD 0.0019, correlation 0.99) over 49 submissions. The public leader at 0.970 finished 7th at 0.957; rank 3 was 9th on public and rank 16 was 24th.",
   "sources": [
     {
@@ -158,7 +158,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "A multimodal LLM reviewed MRI plus report and assigned 12 continuous targets, with finding-specific readers refining PF OA, Lateral OA and Synovitis. Students see MRI only: 36 2.5D models (17 BiT ResNetV2-50, 7 ConvNeXt-Small, 7 DINOv3 ViT-B/16, 5 CoAtNet) with depth attention, trained to a fixed 25-epoch endpoint and averaged as probabilities, with an 8-model expert group given half the weight on the three weak findings. About 9,440 OAI knees with expert readings were mixed in as extra supervision.",
+      "summary": "A multimodal LLM reviewed MRI plus report and assigned 12 continuous targets, with finding-specific readers refining PF OA, Lateral OA and Synovitis. Students see MRI only: 36 2.5D models (17 BiT ResNetV2-50, 7 ConvNeXt-Small, 7 DINOv3 ViT-B/16, 5 CoAtNet) with depth attention, trained to a fixed 25-epoch endpoint and averaged as probabilities, with an 8-model expert group given half the weight on the three weak findings. OAI knees with expert readings, from a pool of about 9,440 and with a limited number per epoch in some runs, were mixed in as extra supervision.",
       "key_points": [
         "Supervision built by a vision LLM reading images and report; deployed readers use MRI alone",
         "OAI mixing at 50:50 expert to teacher targets on reliably mapped cells: local gold AUC 0.9408 to 0.9453 and +0.001 on both boards against the 70:30 mix",
@@ -235,10 +235,10 @@
       "summary": "Competition data only. Three vision-LLM reads per study (report plus key slices, image-only, and a verification read that treats the report as a possibly flawed draft) are rank-blended per label, corrected per hospital for Synovitis, and mixed half and half with a cross-model out-of-fold teacher. Four models (two EfficientNetV2-S, ConvNeXt-T, ConvNeXt-S) read up to 6 series plus 13 fixed zoomed regions through a label-query decoder and a gated attention-MIL head.",
       "key_points": [
         "Label AUC on the 58 gold studies: report-only LLM reads 0.89 to 0.91, image-only read 0.919, structured read 0.935, verification read 0.947, final label with teacher 0.952",
-        "Label noise had structure: the LLM marks Synovitis almost exactly when the report uses the word (92% against 6%), so each scanner-model site gets a logit shift toward the rate implied by an out-of-fold image effusion model",
+        "Label noise had structure: the LLM marks Synovitis almost exactly when the report uses the word (92% against 6%), so each scanner-model site with 30 or more studies gets a logit shift toward the rate implied by an out-of-fold image effusion model",
         "The verification read over-calls Synovitis and Effusion (prevalence 0.24 to 0.31 and 0.37 to 0.48), so those two labels use only the other two reads",
         "Cross-model teacher: single-family teacher +0.003 public / +0.002 private; the final three-read, three-family recipe a further +0.002 / +0.004 on ConvNeXt-T",
-        "Every change was checked with leaderboard submissions that differ only in that change",
+        "Every change in the author's gain chart was checked with a pair of leaderboard submissions that differ only in that change",
         "The ensemble had little diversity: +0.001 public and nothing private over the best single model (ConvNeXt-S 0.969 / 0.958 against the 4-model mean 0.970 / 0.957)"
       ],
       "what_didnt_work": [
@@ -416,11 +416,11 @@
       "summary": "A local LLM teacher and public report-label tables supply the targets, softened by cross-fitted image models, and OAI knee MRI with MOAKS and WORMS grades (up to 7,393 knee-visits) adds supervision. The team's own CoAtNet-2 and DINOv2 window models are rank-blended with open public stacks, which carry most of the weight in the final picks.",
       "key_points": [
         "Final picks lean on public work: one pick gives 0.80 to an open 0.958 notebook stack, the other mixes five equal shares of public and own components",
-        "Label quality was the biggest lever the team found: soft labels from cross-fitted fold models gave +0.0064 on a single model, graded labels +0.004 public",
+        "Label quality was the biggest lever the team found: soft labels from cross-fitted fold models gave +0.0064 on a single model on the team's own teacher-labelled validation set (not the leaderboard), graded labels +0.004 public",
         "Best own single model 0.948 public / 0.933 private",
         "The author says label work should have started first: soft and graded labels arrived in week 4 of 7",
         "Private = public - 0.0146 (SD 0.0019, correlation 0.99) across 49 submissions; in the final week a dozen candidates all read 0.941 to 0.943 private",
-        "The 58 gold studies were treated as selection-exposed and used for sanity checks only"
+        "Label changes were judged on the 58 gold studies plus the public board; the author concludes that the gold studies are selection-exposed and should serve for sanity checks only"
       ],
       "what_didnt_work": [
         "8 of 13 single-factor tests in one round were flat or negative",

@@ -22,7 +22,7 @@
   "n_teams": 3633,
   "summary": "Predict a continuous readability score for English text excerpts for grade 3 to 12 classrooms. There are only about 2,800 to 3,000 training excerpts, and the target is a Bradley-Terry score fitted from a limited number of pairwise comparisons, so it is noisy and comes with a standard error per excerpt. Fine-tuning large transformers on so little data was unstable, the public leaderboard held only about 600 excerpts, and inference had to finish in a 3-hour notebook.",
   "baseline": "The common approach came from public notebooks by rhtsingh, maunish and andretugan: fine-tune RoBERTa-base or RoBERTa-large with an attention head, sometimes after MLM pre-training on the competition text, sometimes with an SVR or Ridge on the embeddings, and average the folds. A bronze team (rank 207) stacked models from exactly these notebooks and sat in the silver zone on public before falling to bronze. The leaderboard scores of the public notebooks themselves were not read this session.",
-  "what_separated_top": "No single trick separated the gold zone. Top teams either brought in the right external text and pseudo-labeled it (ranks 1, 3, 6, with ranks 3 and 6 guarding against leakage across folds), or built very wide ensembles across many architecture families and weighted them on out-of-fold predictions, with negative weights or a second-stage model (ranks 2, 4, 5, 6). Both groups first made training and validation stable on 2,800 samples (no dropout, seed averaging, many folds), whereas silver and bronze teams mostly combined RoBERTa and DeBERTa variants from public notebooks, dropped external-data pre-training when the first attempt failed, or stopped trusting CV.",
+  "what_separated_top": "No single trick separated the gold zone. Top teams either brought in the right external text and pseudo-labeled it (ranks 1, 3, 6, with ranks 3 and 6 guarding against leakage across folds), or built ensembles across many pretrained backbones, with negative weights, worst-first pruning or a second-stage model (ranks 2, 4, 6; ranks 1 and 5 used ridge ensembles over far fewer models). Ranks 2, 3, 4 and 6 first made training stable on 2,800 samples (ranks 4 and 6 without transformer dropout, rank 2 without it in all but two models), while rank 5 kept dropout on. Ranks 4, 5 and 9 kept CV usable (seed averaging for rank 4, one shared split for rank 5, plain K-fold for rank 9), but rank 3 stopped looking at CV and selected on the public leaderboard. Among the silver and bronze teams read, rank 47 stacked four backbones with head designs from public kernels and rank 207 stacked RoBERTa models from public notebooks, ranks 40 and 47 dropped external-data pre-training when the first attempt failed (rank 40 revived it in the last three days), and rank 40 did not choose models by CV score.",
   "leaderboard_note": "The leaderboard page returned no rows through the reader proxy, so scores come from write-ups: rank 2 scored 0.446 private (public 0.444), ranks 3 and 4 0.447, ranks 5, 6 and 9 0.448. A third-party recap puts the end of the gold zone at rank 17. The gold and bronze cutoff scores were not read. The private leaderboard uses about 70% of the test set and rank 6 puts the public part at about 600 excerpts. Reported movement: rank 48 was public 25th, rank 47 was public 55th, rank 207 fell from the public silver zone to bronze, and ranks 3 and 6 each held an unselected 0.446 submission.",
   "sources": [
     {
@@ -91,7 +91,7 @@
       "key_points": [
         "External corpus (simplewiki, Wikipedia, BookCorpus, a public URL scrape) cut into snippets of about the training excerpt length",
         "Retrieval with paraphrase-MiniLM-L6-v2 sentence embeddings: the 5 most cosine-similar snippets per training excerpt",
-        "Pseudo labels first from a RoBERTa-base, later from the models of a strong public notebook and a RoBERTa-base and -large ensemble; the author says the better labeler greatly improved CV and LB",
+        "Pseudo labels first from a RoBERTa-base, later from the models of a strong public notebook and a RoBERTa-base and -large ensemble; the author reports good CV and LB improvements from the better labeler, without numbers",
         "Snippets were filtered using the standard error so the pseudo-labeled set kept roughly the training distribution",
         "Two-step training: 1 to 4 epochs on pseudo-labeled data at learning rate 7e-6 to 1e-5, best checkpoint kept, then fine-tuning on the original training data",
         "6-fold CV; models albert-xxlarge, deberta-large, roberta-large, electra-large, roberta-base; ridge ensembles trained on re-split out-of-fold predictions, blended with a bootstrapped model and one albert-xxlarge trained on all data (public 0.459)",
@@ -160,7 +160,7 @@
       "key_points": [
         "Fold-specific pseudo-labeling of external text, following the Google QUEST first place: labels from two 0.453 public models, then from the average of two 0.448 models",
         "Pseudo-label stage at low learning rate for 3 epochs with per-epoch decay factors 1, 0.5, 0.25 and no warmup; the third model mixed relabeled training data into the extra data at weight 0.5",
-        "Recipe gains on public: attention head and layer-wise learning rate decay 0.462, weighted layer average plus multisample dropout plus separate head learning rate 0.459, three-stage schedule 0.454, early stop at the start of epoch 3 0.453",
+        "Recipe gains on public: attention head and learning rate decay over 3 parameter groups 0.462, weighted layer average plus multisample dropout plus separate head learning rate 0.459, three-stage schedule 0.454, early stop at the start of epoch 3 0.453",
         "Pseudo-label cycles moved a RoBERTa model 0.453 to 0.450 to 0.448 on public while its private score stayed near 0.461",
         "DeBERTa-large alone 0.448 public and 0.449 private; RoBERTa-large plus DeBERTa-large 0.442 and 0.448; final three-model blend 0.442 and 0.447",
         "The author attributes the target noise to each text being compared with only about 1% of the dataset"
@@ -192,7 +192,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "A solo gold with no external data. Every experiment was judged on 5-fold CV averaged over 5 seeds, about 38 models from more than 15 backbones were kept after pruning the worst until the 3-hour limit was met, and the ensemble was a RidgeCV fitted with leave-one-out on out-of-fold predictions.",
+      "summary": "A solo gold with no external data. Every experiment was judged on 5-fold CV averaged over 5 seeds, about 38 models from 17 backbones were kept after pruning the worst until the 3-hour limit was met, and the ensemble was a RidgeCV fitted with leave-one-out on out-of-fold predictions.",
       "key_points": [
         "Each experiment is 5 folds times 5 seeds (25 runs); the gap between CV and public was about 0.01 with good correlation",
         "About 38 models in 3 hours, pruned by repeatedly removing the worst model, which worked better than greedily adding models",
@@ -292,14 +292,14 @@
       "key_points": [
         "BCEWithLogitsLoss on Sigmoid(target - Median(target)), with the median added back at prediction: reported as a significant gain on CV and LB, idea taken from the Google QUEST competition",
         "Raising K from 5 to 15 improved public and private by 0.002; 15 to 25 gave a slight further gain",
-        "Plain K-fold: stratifying on the binned target or on the standard error did not improve the CV to LB correlation",
+        "Plain K-fold: stratifying on the binned target or on the standard error did not seem to improve the CV to LB correlation much",
         "Weights: RoBERTa-large 25-fold 0.4, DeBERTa-large 25-fold 0.25 (public 0.458), DeBERTa-large 15-fold 0.25, DeBERTa-large 5-fold 0.1 (public 0.460)",
         "Two submissions: best public (public 0.450, private 0.451) and best CV (public 0.451, private 0.448)"
       ],
       "what_didnt_work": [
         "Pseudo labeling, data augmentation, post-processing and SWA",
         "deberta-xlarge, ernie-2.0-large, xlnet-base, albert-base, distilbert, xlm-roberta-base",
-        "Stratified K-fold by target or by standard error"
+        "Stratified K-fold by target or by standard error did not seem to improve the CV to LB correlation much"
       ],
       "stack": ["roberta-large", "deberta-large", "bce-on-sigmoid-target", "25-fold-cv", "weighted-average"]
     },
@@ -370,7 +370,7 @@
       "summary": "A two-person team that was at about 1100th three days before the end. They spent most of the competition making training stable, trained on the full data instead of folds, judged models by the stability of the validation curve rather than by CV score, and in the last three days revived ranking-loss pre-training on external Wikipedia and Simple Wikipedia excerpts.",
       "key_points": [
         "Differential learning rates made training extremely stable; switching from RMSE to MSE loss gave a good boost",
-        "Pre-training on Wikipedia and Simple Wikipedia excerpts with a ranking loss, inspired by the Bradley-Terry pairwise comparisons, worked only after training was stable and drove the climb from about 1100th to 40th in the final three days",
+        "Pre-training on Wikipedia and Simple Wikipedia excerpts with a ranking loss, inspired by the Bradley-Terry pairwise comparisons, worked only after training was stable; the team credits its climb from about 1100th to 40th in the final three days to the stable set-up",
         "An attention head that masks pad tokens; the team says most public notebooks let the attention head see pad tokens",
         "Full-data training; models were never chosen because their CV score was high, and CV to LB correlation is described as not great",
         "Members ran independent experiments to keep ensemble members uncorrelated"

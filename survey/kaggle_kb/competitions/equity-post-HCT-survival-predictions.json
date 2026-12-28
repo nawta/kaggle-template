@@ -19,7 +19,7 @@
   "n_teams": 3325,
   "summary": "Rank about 28,800 synthetic transplant patients by risk from clinical tabular features, given an event flag (efs) and a time (efs_time) that is a censoring time when efs is 0. The score is a concordance index computed inside each race group and then reduced to mean minus standard deviation over the groups, so it is a noisy ranking metric that no standard loss optimizes. The public leaderboard held 25% of the test data, CV and the leaderboard often moved in opposite directions, and teams moved by more than 1,000 places between public and private.",
   "baseline": "Public notebooks collapsed efs and efs_time into one regression target (KaplanMeier, Nelson-Aalen or Cox-derived, as in Chris Deotte's GPU LightGBM starter at CV 0.681 and LB 0.685), trained XGBoost, CatBoost and LightGBM on it, and blended in a pairwise-ranking-loss NN (public notebook title: 0.689 LB) and TabM. A fork of the starter pipeline scored 0.68960 private according to a search summary. Blends of these public components, tuned further, filled the silver zone around 0.694 private (ranks 34, 43 and 104 read here).",
-  "what_separated_top": "The gold teams from rank 1 to at least rank 7, plus rank 9, stopped predicting one collapsed survival target and factorized the ranking into two models: a classifier for whether the event happens and a regressor for the rank of efs_time among patients with an event, merged so that likely-censored patients go to the safe end (mostly by a formula; rank 6 trained a linear meta-model). Rank 2 reports that AutoGluon alone reaches gold once the problem is split this way. The second separator was restraint: top teams validated over many seeds and kept post-processing conservative, while strong single-target ensembles lost hundreds of places to race-group noise and shift tricks that had raised CV and the public score.",
+  "what_separated_top": "The gold teams from rank 1 to at least rank 7, plus rank 9, stopped predicting one collapsed survival target and factorized the ranking into two models: a classifier for whether the event happens and a regressor for the rank of efs_time among patients with an event, merged so that likely-censored patients go to the safe end (mostly by a formula; rank 6 trained a linear meta-model). Rank 2 reports that AutoGluon alone reaches gold once the problem is split this way. The second separator was restraint: ranks 3 and 6 repeated CV over several seeds (20 to 100 at rank 3, 5 at rank 6) and rank 5 kept post-processing conservative, while strong single-target ensembles lost hundreds of places to race-group noise and shift tricks that had raised CV and the public score.",
   "leaderboard_note": "Private: rank 3 0.69937, rank 4 0.69928, rank 5 0.69881, gold cutoff (rank 16) 0.69500, rank 17 0.69498, rank 49 (silver) 0.69383. Ranks 1 and 2 were missing from the leaderboard extract; the rank 1 author links a simplified notebook titled as private LB 0.700. The bronze cutoff was not read. Shake-up among the private top 50: Victor #2 up 1337 places, dexterxin up 1328, Jack (Japan) up 984, tamryow (rank 15, gold) up 937, Phi up 931; the largest drop inside the top 50 was 35 places. Outside it, Dmitry Uarov fell from public 24 to private 724 (his title says 744) and Chris Deotte finished 854 with a submission that would have been about rank 50 without its post-processing. Deotte notes many top teams scored about +0.007 on private relative to CV.",
   "sources": [
     {"url": "https://www.kaggle.com/competitions/equity-post-HCT-survival-predictions/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Reader proxy returned ranks 3 to 49 with scores, medals, write-up slugs and rank-change arrows; ranks 1 and 2 and the team count were missing."},
@@ -106,7 +106,7 @@
         "Sophisticated stacking; simple blending was preferred",
         "Outlier removal for the classifier improved ROC AUC but worsened LogLoss",
         "TF-IDF and BioNLP text embeddings of features were tested; the page does not say how they did",
-        "Generative models similar to SurvivalGAN gave no substantial score increase"
+        "Generative models gave no substantial score increase, according to a comment on the write-up"
       ],
       "stack": ["catboost", "lightgbm", "xgboost", "tabm", "mlp-odst", "bce-on-rank-target", "repeated-kfold", "bayesian-optimization", "logistic-regression-stacking", "noisy-row-removal", "two-target-factorization"]
     },
@@ -155,7 +155,7 @@
         "Models are averaged as logits; converting Cox outputs with expit made that model ensemble much better"
       ],
       "what_didnt_work": [
-        "Feature selection or removal for GBDTs",
+        "Removing features for GBDTs",
         "Most feature engineering; the author says nobody reported more than the smallest success with it",
         "Early stopping for TabM",
         "Loading the public checkpoint of the ODST model lost the SWA effect"

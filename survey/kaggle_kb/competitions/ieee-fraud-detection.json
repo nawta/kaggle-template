@@ -18,8 +18,8 @@
   "metric": "Area Under Receiver Operating Characteristic Curve (AUC)",
   "n_teams": 6381,
   "summary": "Predict whether an online card transaction from Vesta's e-commerce data is fraudulent, from about 450 mostly masked columns (C, D, M, V, id) with about 3.5% positives. The test set is later in time than train, with a gap between them, and there is no client or card key. The labels are assigned per account: the rank 1 write-up reports that once a client has fraud the whole account is marked isFraud=1, and that 68.2% of the clients in the private test set never appear in train.",
-  "baseline": "Judging by the write-ups read, the common starting point was LightGBM on frequency-encoded and group-aggregated columns, in the style of Konstantin Yakovlev's public feature-engineering kernels; ranks 5 and 76 name those kernels as their base. Rank 1 reports that this feature set without client identifiers scored 0.9245 on local validation and 0.9485 on the public leaderboard. No private score for it was read, and where it placed is not established; the last leaderboard row read (rank 49, silver) had 0.935365 private.",
-  "what_separated_top": "The top teams noticed that the label belongs to a client and not to a transaction, rebuilt a client key from card1, addr1 and the card start day (transaction day minus D1), and used it for group aggregates and for making each client's predictions consistent. Every medal write-up read used some version of this, so within the medal zone the margin came from handling clients absent from train (aggregates in place of the raw key, separate scoring and blending for seen and unseen clients) and from blending models built independently by several members.",
+  "baseline": "Judging by the write-ups read, the common starting point was LightGBM on frequency-encoded and group-aggregated columns, in the style of Konstantin Yakovlev's public feature-engineering kernels; rank 5 names such a kernel as its base, and rank 76 uses one as the preprocessing of four of its 25 models. Rank 1 reports that this feature set without client identifiers scored 0.9245 on local validation and 0.9485 on the public leaderboard. No private score for it was read, and where it placed is not established; the last leaderboard row read (rank 49, silver) had 0.935365 private.",
+  "what_separated_top": "The top teams noticed that the label belongs to a client and not to a transaction, rebuilt a client key (rank 1 from card1, addr1 and the card start day, transaction day minus D1; the columns differ by team), and used it for group aggregates and for making each client's predictions consistent. Every medal write-up read except the rank 76 README, which gives no feature detail, rebuilt some version of this key, so the surveyor's reading is that within the medal zone the margin came from handling clients absent from train (aggregates in place of the raw key, separate scoring and blending for seen and unseen clients) and from blending models built independently by several members.",
   "leaderboard_note": "Private AUC: rank 1 0.945884, rank 2 0.944210, rank 5 0.942453, gold cutoff (rank 22) 0.940076, rank 23 (first silver) 0.939770, rank 49 (silver, last row read) 0.935365. The bronze cutoff was not read. Public scores ran about 0.02 above private for every team that reports both (rank 1: 0.9677 public, 0.9459 private; rank 5: 0.964383 public, 0.942453 private), which rank 6 attributes to the larger share of unseen clients in the private part. Rank movement was small: rank 41 writes that the shake-up was less than they expected, and a search summary of the leaderboard gives moves of at most about 40 places among ranks 23 to 49.",
   "sources": [
     {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 to 9 and 11 to 49 came back from the reader proxy; rank 10 was missing and no team total was shown."},
@@ -45,12 +45,12 @@
       "summary": "Chris Deotte and Konstantin Yakovlev framed the task as classifying clients (credit cards) the model has never seen, not transactions at a later time. They built a client UID from card1, addr1 and D1n (transaction day minus D1), computed group aggregates over it, and then dropped the UID column so that the model generalizes to new clients. CatBoost, LightGBM and XGBoost were stacked, and each client's predictions were replaced by the client's mean.",
       "key_points": [
         "Konstantin's feature set without UIDs: local validation 0.9245, public 0.9485; with UIDs: local validation 0.9377, public 0.9617",
-        "The UID column and the columns that identify clients are not fed to the model directly, because 68.2% of private-test clients never appear in train; the model gets aggregates such as groupby('uid')[C and M columns].agg(['mean']) and the UID components (uid1 and D15n separately)",
+        "Part 1 advises against feeding the model the UID column or the columns that identify clients directly, because 68.2% of private-test clients never appear in train; the model gets aggregates such as groupby('uid')[C and M columns].agg(['mean']). Part 2 separately describes giving it uid1 and D15n as separate columns, so that it can decide when to combine them",
         "Adversarial validation between train and test with LightGBM was used to find which columns reveal client identity (card1, addr1, D1)",
         "Several validation schemes were run side by side: train 4 months, skip 1, predict 1; train 2, skip 2, predict 2; train 1, skip 4, predict 1; GroupKFold by month; a first-75%/last-25% holdout; and the public leaderboard treated as one more holdout",
         "Time-consistency test: one model per feature trained on the first month and scored on the last; about 5% of features failed (train AUC about 0.60, validation about 0.40) and 19 were removed, including the block V322 to V339",
         "V columns were grouped by NaN structure and reduced by PCA, correlation or averaging; XGBoost used about 250 features and trained 6 folds in about 10 minutes on GPU",
-        "Single models public/private: CatBoost 0.9639/0.9408, LightGBM 0.9617/0.9384, XGBoost 0.9602/0.9324; the final was LightGBM stacked on CatBoost and XGBoost predictions, and averaging each client's predictions added 0.001 on the leaderboard"
+        "Single models public/private: CatBoost 0.9639/0.9408, LightGBM 0.9617/0.9384, XGBoost 0.9602/0.9324; the final was LightGBM stacked on CatBoost and XGBoost predictions, plus an equal-weight ensemble, and averaging each client's predictions added 0.001 on the leaderboard"
       ],
       "what_didnt_work": [
         "Adding the script-generated UIDs as model features; the write-up says machine learning did better finding them on its own",
@@ -70,11 +70,11 @@
         {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/2-uncles-and-3-puppies-2nd-solution-cpmp-view", "kind": "kaggle_writeup", "access": "fetched", "note": "CPMP's part."},
         {"url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111554", "kind": "kaggle_writeup", "access": "fetched", "note": "The whole-team story by the original three members. The proxy reported this URL as final."}
       ],
-      "summary": "Three members already in the top 10 merged with CPMP and Giba in the last 10 days. The final is a rank blend of CatBoost, LightGBM and XGBoost models built on many proxy user ID columns, target encoding and transaction-chain features, followed by a rule that raises predictions for cards already flagged as fraud earlier in time.",
+      "summary": "Three members already in the top 10 merged with CPMP and Giba in the last 10 days. The final is a rank blend of CatBoost, LightGBM and XGBoost models built on many proxy user ID columns, target encoding and transaction-chain features, followed by a rule that overrides predictions for cards already flagged as fraud earlier in time.",
       "key_points": [
         "Public score steps for CPMP's LightGBM: 0.942 with frequency encoding and feature selection, 0.952 after UID aggregates, 0.9606 after teammates' target encoding and chain features",
         "Team steps on public: first solo CatBoost with proxy-user features 0.9606 to 0.9626, 0.9637 with CPMP's shift features and Giba's feature selection, Giba's LightGBM 0.9644, blend about 0.9662, post-processing 0.9672",
-        "Best proxy user ID: (day of TransactionDT minus D1) + card1 + addr1 + P_emaildomain; many different proxy-user columns were kept",
+        "One of the two proxy user IDs CPMP aggregated over: (day of TransactionDT minus D1) + card1 + addr1 + P_emaildomain; many different proxy-user columns were kept",
         "CPMP's validation: four time-based splits with a gap between train and validation months, AUC averaged; a feature was kept only if permuting it did not improve any of the four fold models",
         "The original members used a holdout with 500,000 train rows, tracked scores for old and new cardholders separately, and late on matched the validation set's old/new mix to the public leaderboard",
         "CatBoost did better on old cardholders and LightGBM on new users; CatBoost alone overfit slightly on old users",
@@ -102,7 +102,7 @@
         "User-group features moved a single LightGBM from LB 0.9519 to 0.9565 and CV 0.9257 to 0.9339",
         "Base models scored private 0.933088 to 0.938111 and public 0.956396 to 0.960937; their average scored private 0.942453 and public 0.964383, although all four were LightGBM with similar parameters",
         "The members shared almost no modeling ideas beyond the core user identification, which the author credits for the ensemble gain",
-        "Override to isFraud=1 for 335 test rows of users certain to be fraud in train and 207 rows confirmed by leaderboard probing: +0.0011 on the final score; a reply in the comments puts the gain from the probed rows at about +0.0004 to +0.0005, and the team says it would have had gold without the override",
+        "Override to isFraud=1 for 335 test rows of users certain to be fraud in train and 207 rows confirmed by leaderboard probing: about +0.0011 on the private score for both groups together; a reply in the comments puts the gain from the probed rows at about +0.0004 to +0.0005, and the team says it would have had gold without the override",
         "About 5,448 test rows with known labels were also used for feature selection and for tuning ensemble weights with GPyOpt",
         "A model trained only on single-transaction users fed its out-of-fold predictions to the LightGBM models as a feature",
         "Whatever the adversarial-validation AUC of a feature set, a high out-of-fold AUC went with high public and private AUC, so the team stopped avoiding features that separate train from test"
@@ -150,11 +150,11 @@
       "sources": [
         {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/alko-9th-place-solution-notes", "kind": "kaggle_writeup", "access": "fetched"}
       ],
-      "summary": "alijs and Konstantin Nikolaev, one of whom led the public leaderboard for a long time, identified users from a per-card date and checked them against the V columns that hold running transaction counts and amounts. One member used the user identity as features and the other for pseudo labels and careful label propagation. LightGBM, CatBoost and XGBoost models were blended with CV-chosen weights.",
+      "summary": "alijs and Konstantin Nikolaev, one of whom led the public leaderboard for a long time, identified users from a per-card date and checked them against the V columns that hold running transaction counts and amounts. One member used the user identity as features and the other for pseudo labels and, sparingly, for post-processing. LightGBM, CatBoost and XGBoost models were blended with CV-chosen weights.",
       "key_points": [
         "User identification from '2017-11-30' + TransactionDT - D1, checked with V95 to V97 (previous transaction counts by day, week, month) and V126 to V128 (cumulative amounts)",
         "More than 100,000 test rows were matched to train transactions of the same user and given that user's label; on local validation over 0.999 of such labels were correct",
-        "Post-processing by propagating labels across a user scored better in CV than target encoding or the card ID as a categorical feature, and still helped models that had user features",
+        "Post-processing with the user IDs scored better in CV than target encoding or the card ID as a categorical feature, and still helped models that had user features",
         "Validation: train on the first 3 months, skip 1, validate on the last 2; greedy forward feature selection by AUC with negative downsampling, models of about 30 to several hundred features",
         "CV and the public leaderboard agreed on some models that were not better on private, which led to suboptimal ensemble weights and final selections; the author suspects a 2-2-2 split would have served better"
       ],
@@ -221,7 +221,7 @@
       ],
       "what_didnt_work": [
         "Probes based on one member's own user ID worsened the public score",
-        "The authors name the lack of model diversity as a weakness: only one member trained LightGBM models",
+        "The authors name the lack of model diversity as a weakness: basically only one member trained LightGBM models",
         "They did not get to refining the user IDs with D3, D4, D5 or V307",
         "They expected a larger shake-up than occurred and missed gold"
       ],

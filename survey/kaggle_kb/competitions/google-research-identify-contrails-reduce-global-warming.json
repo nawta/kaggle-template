@@ -20,9 +20,9 @@
   "metric": "global Dice coefficient",
   "n_teams": 954,
   "summary": "Segment aircraft contrails in GOES-16 geostationary satellite infrared image sequences (8 frames per record, 256x256 pixels, one labeled frame). Contrails are only a few pixels wide and cover about 0.18% of pixels, the ground truth is a majority vote over several annotators, and the rasterized masks sit half a pixel off the imagery, which silently breaks flip and rot90 augmentation.",
-  "baseline": "Public notebooks trained segmentation_models.pytorch U-Nets (ResNeSt or EfficientNet encoders) on single-frame ash-colour images against the hard majority mask; Kaggle lists private scores of about 0.62 to 0.68 for the popular ones (search summaries only), below the 0.694 scored at rank 49. The forum consensus was that flip and rot90 augmentation 'does not work' on this data, so most teams trained without it and without TTA.",
-  "what_separated_top": "The winner and two other gold teams diagnosed why flips failed (labels offset by 0.5 pixel), corrected it, and so unlocked heavy geometric augmentation, long training and 8x TTA; ranks 2 and 3 reached the podium without that fix through 2x to 4x input upsampling, feature-level temporal mixing and large ensembles. Silver teams mostly had soft labels and 512 input too, but treated the flip failure as a fact to work around and got little or nothing from the neighbouring frames.",
-  "leaderboard_note": "Rank 1 scored 0.72432, rank 3 0.72259, gold cutoff (rank 11) 0.71059, first silver (rank 12) 0.70808, rank 49 (still silver) 0.69393. The bronze cutoff was not read. No write-up read reports a shake-up; the scores that top teams report rise slightly from public to private (rank 5 ensemble 0.71243 to 0.71756).",
+  "baseline": "Public notebooks trained segmentation_models.pytorch U-Nets (ResNeSt or EfficientNet encoders) on single-frame ash-colour images against the hard majority mask; Kaggle lists private scores of about 0.62 to 0.68 for the popular ones (search summaries only), below the 0.694 scored at rank 49. The forum consensus was that flip and rot90 augmentation 'does not work' on this data, and teams accepted that as a property of the data; ranks 2 and 8, for example, trained without it and without TTA.",
+  "what_separated_top": "The winner and two other gold teams corrected the offset between labels and imagery that made flips fail (0.5 pixel at ranks 1 and 9, a 'magic number' at rank 5), and so unlocked flip/rot90 augmentation and TTA (8x at ranks 1 and 5) and, at rank 1, training for 40 to 50 epochs; ranks 2 and 3 reached the podium without that fix through 2x to 4x input upsampling, feature-level temporal mixing and large ensembles. Silver teams had some of this too (soft or multi-threshold labels at ranks 25 and 28, 512 to 768 input at ranks 18 and 25), but rank 18 worked around the flip failure without understanding it, rank 25 found its cause only after the deadline, and the neighbouring frames gave rank 18 nothing and helped rank 25 only at the last feature layer.",
+  "leaderboard_note": "Rank 1 scored 0.72432, rank 3 0.72259, gold cutoff (rank 11) 0.71059, first silver (rank 12) 0.70808, rank 49 (still silver) 0.69393. The bronze cutoff was not read. No write-up read reports a shake-up; the scores that top teams report move in both directions from public to private (rank 5 ensemble 0.71243 to 0.71756, rank 1 single-frame model at 1024 0.719 to 0.716).",
   "sources": [
     {
       "url": "https://www.kaggle.com/competitions/google-research-identify-contrails-reduce-global-warming/leaderboard",
@@ -116,21 +116,21 @@
           "access": "search_summary"
         }
       ],
-      "summary": "An 8-model ensemble of custom U-shaped networks (CoaT, NeXtViT, SAM ViT-B, EfficientNetV2-S) that chases pixel-level accuracy by upsampling the input 2x to 4x and pixel-shuffling the output, with LSTM mixing of five frames at the res/16 and res/32 feature maps. Trained on soft labels with BCE plus a modified Lovasz loss, pretrained on pseudo-labeled external GOES-16 images, without flips, rot90 or TTA because the team had not found the label shift.",
+      "summary": "An 8-model ensemble of custom U-shaped networks (CoaT, NeXtViT, SAM ViT-B, EfficientNetV2-S) that chases pixel-level accuracy by upsampling the input 2x to 4x and pixel-shuffling the output, with LSTM mixing of five frames at the res/16 and res/32 feature maps. Trained on soft labels with BCE plus a modified Lovasz loss, with single-frame models pretrained on pseudo-labeled external GOES-16 images, without flips, rot90 or TTA because the team had not found the label shift.",
       "key_points": [
         "Input upsampling (bicubic x2 for CoaT and NeXtViT, x4 for SAM, stride-1 stem for EfficientNet) and pixel-shuffle output upsampling gave a 'substantial boost' over native-resolution models",
         "Best single model CoaT U-LSTM: 5-fold CV 0.7039, public 0.71243, private 0.71790; the 8-model ensemble: CV 0.7140, public 0.72574, private 0.72304",
         "Temporal mixing with LSTM at res/32 and res/16 of five frames adds about 0.01; clouds move 10 to 30 px between frames, so early mixing and 3D convolutions were judged ineffective",
         "Pseudo labels on external GOES-16 May images improved individual folds a lot but reduced diversity, so the fold average was about the same; single-frame PL pretraining gave a moderate CV gain and a larger private gain",
         "BCE plus a dice-based Lovasz surrogate widens the dice maximum over thresholds, which the team calls vital against private shake-up; threshold 0.46 to 0.50 chosen on CV",
-        "Validated on the provided validation set with 5 to 6 seeds trained on the full train set, because K-fold on the train tiles was judged to overestimate CV (spatial overlap)",
+        "Validated on the provided validation set with 5 to 6 seeds trained on the full train set, because K-fold on the train tiles was judged to overestimate CV (possibly because of spatial overlap)",
         "No flips, no rot90 and no TTA: they lowered the score, later attributed to the 0.5 px mask shift"
       ],
       "what_didnt_work": [
         "Extra bands (all bands, or ash plus 8/10/12 um)",
         "Flips and 90-degree rotations, and therefore TTA",
         "Transformer temporal mixing (slightly worse and less stable, kept for diversity)",
-        "3D convolutions, VideoSwin window attention, early mixing, mixing of sequential predictions",
+        "3D convolutions, VideoSwin window attention and early mixing (judged ineffective because clouds move between frames, not reported as failed runs); mixing of sequential predictions",
         "Optical-flow or prediction-based frame registration",
         "Pseudo labels on external data plus unannotated competition frames for fine-tuning single-frame models"
       ],
@@ -240,7 +240,7 @@
           "note": "Reached through discussion/430479, which redirects to this write-up."
         }
       ],
-      "summary": "A solo gold with single-frame false-colour U-Nets on heavy backbones. The author explained publicly why flip and rot90 augmentation fails (polygon rasterization leaves the mask misaligned with the image) and fixed it by shifting images by 0.5 pixel through the resize, which made flip/rot90 augmentation and flip TTA consistent. Trained on all individual annotator masks.",
+      "summary": "A solo gold with single-frame false-colour U-Nets on heavy backbones. The author explained publicly why flip and rot90 augmentation fails (polygon rasterization leaves the mask misaligned with the image) and fixed it by shifting images by 0.5 pixel through the resize, which made flip/rot90 augmentation and TTA consistent (the exact TTA set is not stated). Trained on all individual annotator masks.",
       "key_points": [
         "Fixed the image-mask misalignment by shifting images +0.5 px in the warpAffine resize to 512; the gain comes from the augmentation and TTA this allows, not from the shift itself",
         "Trained on human_individual_masks instead of the aggregated human_pixel_masks",

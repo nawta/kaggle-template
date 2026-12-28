@@ -22,7 +22,7 @@
   "n_teams": 3395,
   "summary": "Knowledge tracing on the EdNet log of a TOEIC learning app: predict whether a student answers the next question correctly from more than 100 million past interactions (questions, lectures, timestamps, elapsed time). Submissions were notebooks served by a time-series API that delivers the test in small batches and reveals the labels of a batch only with the next one, so every feature and every sequence state had to be updated online inside a 9-hour run and the notebook memory limit. Questions answered together share a task_container_id, which makes naive shift-by-one sequence training leak.",
   "baseline": "The public starting points were tito's 'CV Strategy' and 'LGBM with Loop Feature Engineering' notebooks (a fork shows public 0.76) and public SAKT kernels at sequence length about 100 (forks show 0.771 to 0.78); these public scores come from a search summary of the code tab, not from the notebooks themselves. The silver write-ups read built on exactly this: LightGBM with 30 to 130 hand features as the main model, sometimes blended with a public-style SAKT or SAINT, for 0.786 to 0.802 at ranks 52 to 149. The one bronze repository read reports LB 0.776 for LightGBM and 0.788 for its blend.",
-  "what_separated_top": "The gold write-ups read made a sequence network the main model, fed it 256 to 1728 past interactions instead of the 100 to 150 of public SAKT and SAINT kernels, and trained it without leakage across task containers, so a single model reached 0.813 to 0.818. The silver and bronze write-ups read either kept LightGBM feature engineering as the main model (0.79 to 0.80) or ran a transformer at length 100 to 128. The winner got to length 1728 by using only the last position as the attention query, which makes attention cost linear in the history length.",
+  "what_separated_top": "The gold write-ups read made a sequence network the main model, fed it 256 to 1728 past interactions instead of the 100 to 150 of public SAKT and SAINT kernels, and single models reached 0.813 to 0.818. Ranks 2, 3 and 9 also describe attention or loss masks that follow the task container, to keep training from seeing answers that are hidden at inference. The silver and bronze write-ups read either kept LightGBM feature engineering as the main model (0.79 to 0.80) or ran a transformer at length 100 to 128. The winner got to length 1728 by using only the last position as the attention query, which makes attention cost linear in the history length.",
   "leaderboard_note": "Rank 1 scored 0.820 private (0.818 public) per the winner's paper; the leaderboard extract shows 0.817 at ranks 5 to 7, 0.815 at rank 15 (gold), 0.813 at rank 19 (first silver row returned), 0.803 at rank 49. Silver write-ups report 0.802 at rank 52 and 0.793 at rank 149; the bronze cutoff was not read. Gold is derived as ranks 1 to 16 and silver as ranks up to 169 from Kaggle's medal rule for 3,395 teams. Shake-up was small in the sources read: rank 52 was public 51, and ranks 2 and 13 title their posts 'Public/Private'. Several write-ups mention that the private score was observable through the time-series API (rank 2 calls it a 'private score bug', rank 38 a 'private leak'); rank 9 describes 1-bit probing that remained after a fix and chose not to use it. Two participant sources cite 3,406 teams; the index and two other participant sources give 3,395, which is used here.",
   "sources": [
     {
@@ -141,7 +141,7 @@
         "bundle_id or normalized task_container_id as LSTM input",
         "Blending with GBDT and building diverse models",
         "Training on the full data without validation",
-        "SAINT, which the author found hard to implement without leakage",
+        "SAINT did not work well for the author, who also calls it logically very hard to implement without leakage",
         "SVD-based features",
         "Lecture information was left out of the transformer input; the author guesses this cost him first place"
       ],
@@ -166,7 +166,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "Two encoder-decoder transformers (3+3 and 4+4 layers, d_model 512, no LayerNorm, T-Fixup initialisation) on the last 500 interactions with container-aware attention masks. At inference the notebook skipped model inference on the first 20% of the test stream, which is the public leaderboard part, and spent the time limit ensembling both models on the remaining 80%.",
+      "summary": "Two encoder-decoder transformers (3+3 and 4+4 layers, d_model 512, no LayerNorm, T-Fixup initialisation) on the last 500 interactions with container-aware attention masks. Their 'Blindfolded Gunslinger' notebook skipped model inference on the first 20% of the test stream, reported on the forum to be the public leaderboard part, and spent the time saved ensembling both models on the remaining 80% for as long as the limit allowed; the write-up does not say whether that submission gave the final score.",
       "key_points": [
         "Container-aware masks in all three attentions: the encoder cannot see interactions of the same task_container_id, the decoder can; called critical by the authors",
         "User histories cut into non-overlapping chunks of 500 interactions for training; last 500 interactions kept per user at inference in pickles and memory-mapped numpy matrices",
@@ -263,10 +263,10 @@
       ],
       "summary": "A simple blend of an encoder-only transformer that predicts only the last question of a window of 300 to 600 interactions (LB 0.813), a SAINT+ (LB 0.808) and a LightGBM with 264 features (LB 0.806). Much of the write-up is inference engineering: several window sizes linked into one Keras model, LightGBM compiled with treelite, and only the users seen at inference loaded from HDF5.",
       "key_points": [
-        "Encoder-only transformer, window 300 to 600, 3 to 5 layers, dropout 0, predicts only the last question of each sequence; LB 0.813 alone",
+        "Encoder-only transformer, window 300 to 600, 3 to 5 layers, dropout 0, predicts only the last question of each sequence; LB 0.813 before blending, without saying whether that is one model or the four linked together",
         "LightGBM with 264 features reached LB 0.806 and no single feature raised CV by more than 0.0002",
         "SAINT+ loss masked to the first question of each task_container_id, with same-container questions shuffled per batch: +0.0003 LB",
-        "Feature code for training is the same functions as at inference time",
+        "LightGBM feature code for training is the same functions as at inference time",
         "treelite made LightGBM about 3x faster (about 10 ms per batch); loading only needed user_ids from HDF5 saved about 97% of RAM; four transformers of different window size linked into one Keras model to avoid repeated predict() calls",
         "Blend LB 0.814 / private 0.816"
       ],
@@ -338,7 +338,7 @@
           "note": "Japanese retrospective; rank is from the blog (public 51, private 52). Medal derived from the rank."
         }
       ],
-      "summary": "A weighted average of two LightGBM models and one CatBoost model on about 130 features, with no neural network: a teammate's transformer was started late and missed the deadline. Features were prototyped in BigQuery and the useful ones rewritten for the online inference notebook.",
+      "summary": "A weighted average of two LightGBM models and one CatBoost model on about 130 features, with no neural network: a teammate's transformer was started late and missed the deadline. Features were built locally and had to be ported to the submission code, which cost the team time.",
       "key_points": [
         "'Answer danger' feature: percentile of how often each option of a question is chosen, aggregated over the user's past choices (std, mean, min); about +0.006, the team's best feature",
         "Word2vec of each user's question sequence, compared with correct and incorrect question vectors: about +0.004, described as somewhat leaky",

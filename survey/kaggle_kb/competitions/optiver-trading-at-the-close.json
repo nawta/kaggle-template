@@ -20,7 +20,7 @@
   "n_teams": 4436,
   "summary": "Predict the short-horizon move of each of about 200 Nasdaq stocks relative to a synthetic index during the closing auction, from order book and auction data, at 55 time steps per day over about 480 training days. Submissions were notebooks served by a time-series API under run-time and memory limits, and after the deadline the frozen notebooks were scored on live market data that arrived over the following months, with earlier targets revealed day by day. The signal is weak and market conditions drift, so a model frozen at the deadline ages.",
   "baseline": "Public notebooks trained LightGBM, often with CatBoost or XGBoost, on a shared pool of order-book imbalance features (imb1, imb2, pairwise imbalances), lags and rolling statistics, with K-fold CV over date_id and a 'zero-sum' adjustment of the predictions, and kept the model fixed after the deadline. Write-ups that stayed close to this recipe without retraining report a bronze finish (rank 275) or a silver-to-bronze position (two write-ups whose final rank is not established). Features measuring a stock's deviation from the cross-sectional mean or median appear at every level read, so they did not separate the top.",
-  "what_separated_top": "Every gold write-up read retrained or incrementally updated its models inside the inference notebook as new targets were revealed, and had tested that schedule on a late time-based holdout; the lower write-ups either never retrained or tried it and judged it unstable. The top 8 teams read also added sequence and cross-sectional neural networks to the tree models, and replaced the public 'zero-sum' adjustment with subtraction of the index-weighted mean that the target definition implies.",
+  "what_separated_top": "Every gold write-up read retrained or incrementally updated its models inside the inference notebook as new targets were revealed, and ranks 1, 5, 6, 9 and 14 validated on a late time-based holdout, where rank 1 chose its online-learning settings and rank 5 its decay rates; below gold, rank 34 also retrained, while rank 275 and the two unranked write-ups either never retrained or tried it and judged it unstable. Ranks 1 and 7 also added neural networks to the tree models and rank 6 used only networks, while ranks 5, 9, 14 and 15 reached gold with trees alone. Ranks 1, 5, 9 and 15 subtracted the index-weighted mean that the target definition implies, instead of the public 'zero-sum' adjustment.",
   "leaderboard_note": "Rank 1 scored 5.4030 (write-up), rank 2 5.4041, rank 18 (last gold) 5.4476, rank 19 (first silver) 5.4481, rank 49 5.4618; the bronze cutoff was not read. The final leaderboard lists 3,225 scored teams, while a search summary of a participant's article cites 4,436 teams, which also matches gold reaching rank 18; n_teams uses 4,436. Movement from the public leaderboard was large: rank 34 came from public 1000+, a rank 14 member says their code would have ranked 1200+ on the initial leaderboard, and one team climbed from about public 1500 to 210 before its submission failed.",
   "sources": [
     {
@@ -156,7 +156,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "LightGBM combined with an LSTM and a ConvNet that use almost no feature engineering. The LightGBM features add, for each raw feature, its deviation from the median of all stocks at the same date and time step. Online learning was used for both the networks and LightGBM, and validation was a plain time split.",
+      "summary": "LightGBM combined with an LSTM and a ConvNet that use minimal feature engineering (global stock statistics and deviation features). The LightGBM features add, for each raw feature, its deviation from the median of all stocks at the same date and time step. Online learning was used for both the networks and LightGBM, and validation was a plain time split.",
       "key_points": [
         "Deviation-from-median features per date_id and seconds_in_bucket and online learning 'reduce the error by a big margin'",
         "Networks with minimal feature engineering: Conv1D blocks, lagged difference layers and an embedding of seconds_in_bucket, trained on MAE",
@@ -190,7 +190,7 @@
         "Post-processing: subtract the weight-averaged prediction per date_id and seconds_in_bucket, since the weighted sum of targets is zero by definition",
         "Sample weight 1.5 on the latest 45 days, about 0.001 better local CV",
         "Retrained only twice: at the start of the private period and 30 days later",
-        "Local CV on days after 390 tracked the public leaderboard; 45, 60 and 90-day splits agreed",
+        "Local CV tracked the leaderboard; the split on days after 390 is named in a commenter's question, and the author replied that the choice of split mattered little",
         "Polars and a memory-reduction function to fit the limits; float32 is suggested in a comment as a further saving"
       ],
       "what_didnt_work": [],

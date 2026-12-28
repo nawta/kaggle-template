@@ -21,9 +21,9 @@
   "metric": "Macro F-Score (macro-averaged F1 over the open_channels classes 0 to 10, one prediction per time step)",
   "n_teams": 2618,
   "summary": "Predict the number of open ion channels (0 to 10) at every time step of a patch-clamp current signal sampled at 10 kHz, in ten 50-second training batches and test data that changes character every 10 seconds. The open-channel sequences are simulated from hidden Markov models and injected with real electrical noise, so the task is mostly denoising: batches carry an added sine drift, 50 Hz mains noise and small per-batch offsets, and batches differ by channel type (maximum 1, 3, 5 or 10 open channels, plus a type seen only in test). Leak-free scores from rank 3 to rank 49 lie within 0.0011 macro F1.",
-  "baseline": "The common approach was the public Keras WaveNet kernel on Chris Deotte's public 'Data Without Drift' dataset, with shifted random-forest class probabilities as extra input features. The copy of that kernel read here (nxrprime, 32,692 views) shows a private score of 0.94162 and a best version of 0.94397, and the rank 23 author measured his plain WaveNet baseline at CV 0.9388 and public 0.941. A bronze-medal write-up used this kernel on the public cleaned data with signal scaling only. Rank 49, inside the silver zone, scored 0.94455, and the gold cutoff was 0.94499.",
+  "baseline": "The common approach was the public Keras WaveNet kernel on Chris Deotte's public 'Data Without Drift' dataset, with shifted random-forest class probabilities as extra input features. The copy of that kernel read here (nxrprime, 32,692 views) shows a private score of 0.94162 and a best version of 0.94397, and the rank 23 author measured his plain WaveNet baseline at CV 0.9388 and LB 0.941. A bronze-medal write-up used this kernel on the public cleaned data with signal scaling only. Rank 49, inside the silver zone, scored 0.94455, and the gold cutoff was 0.94499.",
   "what_separated_top": "Ranks 1 and 2 found that one private 10-channel test segment is a training segment plus a second 5-channel process, subtracted the known part, and scored 0.985 and 0.958 against 0.9457 for the best leak-free team. Among the leak-free gold teams the gap to the field was signal cleaning beyond the public drift-free dataset (50 Hz mains noise and per-batch offsets in train and test) and use of the generator's structure (10-channel data as a sum of two 5-channel processes, or a composed hidden Markov model), while the field trained the public WaveNet kernel on the public cleaned data. Those leak-free margins are 0.001 macro F1 or less.",
-  "leaderboard_note": "Leaderboard scores (the extract does not say public or private; they match the private scores in the write-ups): rank 1 0.98509 and rank 2 0.95824, both with the leak; rank 3 0.94568, the best leak-free score; rank 5 0.94555; rank 8 0.94539; gold cutoff (rank 15) 0.94499; first silver (rank 16) 0.94495; rank 49 0.94455, with ten teams from rank 40 to 49 tied at 0.94455. The bronze cutoff was not read. Teams that report both numbers scored 0.0011 to 0.0015 higher on public than on private (rank 2 leak-free submission 0.94664 and 0.94529, rank 5 0.94686 and 0.94555, rank 7 0.94683 and 0.94541, rank 8 0.94685 and 0.94539). The rank 1 team expected a large shake-up that did not happen; its title offers '1st (or 16th)' and a member mentions a public rank of 16.",
+  "leaderboard_note": "Leaderboard scores (the extract does not say public or private; they match the private scores in the rank 5 and rank 8 write-ups, while the rank 3 write-up gives 0.94584 for its single HMM): rank 1 0.98509 and rank 2 0.95824, both with the leak; rank 3 0.94568, the best leak-free score; rank 5 0.94555; rank 8 0.94539; gold cutoff (rank 15) 0.94499; first silver (rank 16) 0.94495; rank 49 0.94455, with ten teams from rank 40 to 49 tied at 0.94455. The bronze cutoff was not read. Teams that report both numbers scored 0.0011 to 0.0015 higher on public than on private (rank 2 leak-free submission 0.94664 and 0.94529, rank 5 0.94686 and 0.94555, rank 7 0.94683 and 0.94541, rank 8 0.94685 and 0.94539). The rank 1 team expected a large shake-up that did not happen; its title offers '1st (or 16th)' and a member mentions a public rank of 16.",
   "sources": [
     {
       "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/leaderboard",
@@ -113,10 +113,10 @@
           "note": "Only the section headings came back: extracting and analysing noise, creating new data by synthesis, inverting synthesis (channel reduction), simulating the unknown test group, more group 3, healing batch 7, augmented dataset."
         }
       ],
-      "summary": "One WaveNet for all batch types, stacked on random forest class probabilities and trained on synthetic data sets that the author built from the original batches, with flip and random shift augmentation. Models were compared by out-of-fold score on the original training data only. A second submission used a separate model on a reduced signal for test batch 7, where the leaked training channels were subtracted and added back to the prediction.",
+      "summary": "One WaveNet for all batch types, stacked on random forest class probabilities and trained on several augmented data sets, with flip and random shift augmentation. Models were compared by out-of-fold score on the original training data only. A second submission used a separate model on a reduced signal for test batch 7, where the leaked training channels were subtracted and added back to the prediction.",
       "key_points": [
         "Author's statement that preprocessing and augmentation contributed more to the score than model tuning; drift removal was the early breakthrough",
-        "Synthetic training data built from the original batches; the notebook headings name synthesis of new data, channel reduction, simulation of the unknown test group and extra group 3 data",
+        "Several augmented training data sets; the notebook headings name synthesis of new data, channel reduction, simulation of the unknown test group and extra group 3 data, and the method was not read",
         "Validation on the out-of-fold score of the original training data, which the leak does not touch and which correlated with the private score",
         "Leak-free submission: CV 0.94359, public 0.94664, private 0.94529; the leaderboard score of 0.95824 is the submission that differs only in test batch 7",
         "Predictions are extremely sensitive to a shift of the signal, so random shift augmentation improved generalization",
@@ -155,11 +155,11 @@
           "note": "Full solution blog linked from the write-up."
         }
       ],
-      "summary": "A single hidden Markov model with no trained machine learning model. A 4x4 transition matrix for the one-channel process is optimized directly and the matrices for batch types with more channels are built by combining lower-type processes (20x20, 56x56, 286x286). A customized forward-backward pass, a blend over several differently cleaned signals and an unsupervised per-batch thresholding step give the best leak-free score.",
+      "summary": "A single hidden Markov model with no trained machine learning model. A 4x4 transition matrix for the one-channel process is optimized directly and the matrices for batch types with more channels are built by combining lower-type processes (20x20, 56x56, 286x286). A customized forward-backward pass, a blend over several differently cleaned signals and an unsupervised per-batch thresholding step complete the pipeline. On the leaderboard the team has the highest score after the two leak teams.",
       "key_points": [
         "High-channel batch types are modeled as combinations of lower-type processes: the 4x4 matrix of type 1 becomes 20x20 for type 3, 56x56 for type 4 and 286x286 for type 5",
         "Customized forward-backward pass that mixes a forward 'memory' into the backward pass; the mixing coefficients and the Gaussian emission on signal minus round(signal) are optimized",
-        "Preprocessing: drift removed, offset and gain adjusted so that signal minus round(signal) approximates noise, sine peaks removed at 50 Hz and small ones near 350 Hz and 1150 Hz",
+        "Preprocessing: drift removed, offset and gain adjusted so that signal minus round(signal) equals the noise, sine peaks removed at 50 Hz and small ones near 350 Hz and 1150 Hz",
         "Unsupervised thresholding per 100,000-point batch: the share of points with |signal - round(signal)| below 0.1 or 0.25 sets the label distribution that the ranked predictions must match",
         "Single HMM 0.94584 private per the write-up; the public 'authentic modelling' notebook scores 0.94575 private",
         "Team member Zidmie documented the leak after the deadline: a first exploit scored 0.9543, and a later one that removes the signal instead of the channel counts scored a bit above rank 1"
@@ -221,8 +221,8 @@
       "key_points": [
         "Single WaveNet with input (4000, 2), features signal and baseline, 150 epochs: public 0.94683, private 0.94541",
         "With the predictions of any model as the baseline the score is 0.946; with baseline = round(signal) it is about 0.930",
-        "Narrow Hann window to attenuate the 50 Hz line noise, width and attenuation grid-searched on signal-to-noise ratio",
-        "Minor batch offsets, mostly in test, estimated from old high-scoring predictions and a Gaussian mixture with equal spacings and binomial weights; reported as a significant influence on predictions",
+        "Narrow Hann window to attenuate the 50 Hz line noise, width and attenuation bounds grid-searched, attenuation tuned to the signal-to-noise ratio at 50 Hz",
+        "Minor batch offsets, mostly in test, estimated first from old high-scoring predictions and later with a Gaussian mixture with equal spacings and binomial distributions; removing them appeared to have a significant influence on predictions",
         "Static offset of about -2.69 to -2.76 removed from the 10-channel batches; one training outlier replaced by Gaussian noise and one outlier sequence dropped",
         "700k annotated rows (3 and 5 channels) from the host's Deep-Channel repository added, with the same cleaning"
       ],
@@ -258,7 +258,7 @@
         "Cubic error terms beat plain MSE on CV and public LB, because the error matters mainly near the rounding boundary",
         "45 artificial 10-channel minibatches from pairs of 5-channel minibatches, a small CV gain",
         "Final: CV 0.94443, public 0.94685, private 0.94539",
-        "CV order of the best m10 models disagreed with their public order, so the final m10 model is a weighted ensemble that did well on both"
+        "CV order of the best m10 models disagreed with their public order, so the final m10 model is a weighted ensemble of four that was good in CV and, in the author's words, 'fortunately ok on the leaderboards'"
       ],
       "what_didnt_work": [
         "Neural nets: the best was a 2-layer dense net on the LightGBM features",
@@ -380,7 +380,7 @@
           "note": "Old id discussion/153799. Links the notebook wavenet-with-augmentation-2."
         }
       ],
-      "summary": "A WaveNet trained with synthetic multi-channel samples: random 4,000-step sequences of the one-channel signal and labels are summed, several at a time, and the mean and variance of each summed signal are rescaled to match the real data of that channel count. This lifted the plain WaveNet by about 0.004 in CV and on the public leaderboard.",
+      "summary": "A WaveNet trained with synthetic multi-channel samples: random 4,000-step sequences of the one-channel signal and labels are summed, several at a time, and the mean and variance of each summed signal are rescaled to match the real data of that channel count. This lifted the plain WaveNet by about 0.004 in CV and on the leaderboard.",
       "key_points": [
         "Baseline WaveNet: CV 0.9388, LB 0.941; with the augmentation for 5 and 10 open channels: CV 0.9423, LB 0.945",
         "Samples with up to 5 open channels made by summing five one-channel sequences, then mean and variance adjusted to the original data",

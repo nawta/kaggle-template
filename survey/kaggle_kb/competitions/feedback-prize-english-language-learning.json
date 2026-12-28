@@ -22,7 +22,7 @@
   "n_teams": 2654,
   "summary": "Score essays written by grade 8 to 12 English Language Learners on six analytic measures (cohesion, syntax, vocabulary, phraseology, grammar, conventions), each from 1.0 to 5.0 in steps of 0.5. There are only about 4K training essays, so differences between good models were smaller than the run-to-run noise: rank 1 and rank 594 are 0.0033 MCRMSE apart. The public leaderboard used about 26% of the test set and showed coarse scores, and it reshuffled heavily on private.",
   "baseline": "The common approach was the public deberta-v3-base baseline by yasufuminakama, which ranks 1, 4 and 8 built on (rank 3 says the most popular notebook used mean pooling over all token outputs, on MultilabelStratifiedKFold), the RAPIDS SVR notebook by cdeotte on frozen embeddings (CV 0.450, LB 0.44x), and public blends of these with shared fine-tuned checkpoints (for example the kojimar DeBERTa family). Rank 1 reports the public models it reused at 0.4380 to 0.4436 private as single models. A team that combined embedding regressors with four shared kojimar checkpoints scored 0.436685 private, rank 594, below the medals. The public notebooks themselves were not read this session.",
-  "what_separated_top": "With every team on DeBERTa-v3, the gold zone was decided by how the ensemble was built and chosen: 15 to 27 diverse models weighted per target or stacked on out-of-fold predictions (ranks 1, 2, 3, 4, 8), pseudo labels on the earlier Feedback Prize essays used in a way that did not leak (ranks 1, 2, 4, 5, 8), and final submissions picked on ensemble CV instead of the public leaderboard (ranks 3, 5, 15). Teams below the gold zone blended a handful of models, dropped pseudo labels after the first failed attempt, or let odd public scores pull them away from their CV.",
+  "what_separated_top": "With every team on DeBERTa-v3, the gold zone was decided by how the ensemble was built and chosen: 15 to 27 diverse models combined by per-target weights, hill climbing or stacking on out-of-fold predictions (ranks 1, 2, 3, 4, 8), pseudo labels on the earlier Feedback Prize essays used in a way that did not leak (ranks 1, 2, 4, 5, 8), and final submissions picked on ensemble CV instead of the public leaderboard (ranks 3 and 5; rank 15 used one of its three picks on the best public score). Teams below the gold zone blended a handful of models, dropped pseudo labels after the first failed attempt, or let odd public scores pull them away from their CV.",
   "leaderboard_note": "Private scores: rank 1 0.433356, rank 3 0.433736, rank 4 0.433984, rank 8 0.434223, gold cutoff (rank 15) 0.434655, rank 17 0.434772, rank 49 0.435620. A rank 594 team reports 0.436685. The bronze cutoff score was not read. Private uses about 74% of the test data. Shake-up, from a rank 15 member's recap: the public leader fell 175 places and other teams lost tens to hundreds; that team went from public 8th to private 17th, then 15th after invalid accounts were removed. Another author went from public 202nd to private 609th, and the rank 594 team rose from public 1061st.",
   "sources": [
     {
@@ -94,11 +94,11 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "An 18-model ensemble: 15 fine-tuned transformers (mostly deberta-v3-large and deberta-v3-base, plus deberta-v2-xlarge, roberta-large and distilbert) on 5 folds and 3 SVR models on frozen embeddings on 25 folds, including several public models. Weights were tuned per target with Optuna on out-of-fold predictions. Pseudo labels came from the first Feedback Prize essays, and the best variant trained on the mean of pseudo labels and true labels.",
+      "summary": "An 18-model ensemble: 15 fine-tuned transformers (mostly deberta-v3-large and deberta-v3-base, plus deberta-v2-xlarge, roberta-large and distilbert) on 5 folds and 3 SVR models on frozen embeddings on 25 folds, including several public models. Weights were tuned per target with Optuna on out-of-fold predictions. Pseudo labels came from the first Feedback Prize essays, and training on the mean of soft labels and true labels of the training essays helped both CV and LB.",
       "key_points": [
         "A model entered the ensemble only if it improved both ensemble CV and public LB; final ensemble CV 0.44096, public 0.433821, private 0.433356",
         "Per-target ensemble weights tuned with Optuna on the final out-of-fold predictions",
-        "Averaging pseudo labels with the true training labels improved both CV and LB; soft labels on the training essays alone overfit (CV about 0.437)",
+        "Averaging soft labels of the training essays with their true labels improved both CV and LB; soft labels on the training essays alone overfit (CV about 0.437)",
         "Best single models were deberta-v3-large at CV 0.4440 to 0.4460 and private 0.4343 to 0.4346; the weakest member (an SVR on roberta-large sentence embeddings) scored private 0.5001 and still stayed in",
         "Diversity from poolings (mean, concat, weighted layer, GeM, LSTM), max length 512 / 768 / 1462, layer freezing, differential learning rates and AWP from epoch 2",
         "Did not select its best-CV submission (CV 0.44073, which had the best private score) to avoid overfitting; chose the one at CV 0.44096 with good CV/LB agreement"
@@ -106,7 +106,7 @@
       "what_didnt_work": [
         "Augmentations",
         "Post-processing",
-        "Training on soft or pseudo labels generated for the training essays themselves: large overfitting, CV about 0.437"
+        "Training on soft or pseudo labels of the training essays alone, without averaging in the true labels: large overfitting, CV about 0.437"
       ],
       "stack": ["deberta-v3-large", "deberta-v3-base", "deberta-v2-xlarge", "roberta-large", "distilbert", "bart-large", "svr", "awp", "pseudo-labeling", "optuna", "multilabel-stratified-kfold"]
     },
@@ -169,7 +169,7 @@
       "key_points": [
         "Hill climbing with weights from -0.5 to 0.5 in steps of 0.01: ensemble CV 0.4420 against a best single model at 0.4470; 7 of the 24 members carry a negative weight",
         "Allowing negative weights added +0.0010 CV over positive weights only",
-        "Chose final submissions by CV and ignored the public LB, reasoning that the LB is one fold while CV covers five",
+        "Chose final submissions by CV and ignored the public LB, reasoning that the LB is the size of one fold while CV covers five",
         "Dropped pseudo labels: single-model CV went from 0.4470 to 0.4370 but the LB did not move, so the team suspected a leak it could not find",
         "High-impact training choices: per-target loss weights (cohesion and grammar 0.21, vocabulary 0.10), gradient clipping at max_norm 10, dropout 0, batch size 1, train at max_len 2048 and infer at 640",
         "Replaced the paragraph break with '|' because the DeBERTa tokenizer ignores newlines, and pooled twice: within each paragraph, then across paragraphs"

@@ -22,7 +22,7 @@
   "n_teams": 4373,
   "summary": "Predict 206 binary mechanism-of-action labels for a drug sample from about 872 anonymized gene-expression and cell-viability features, scored by log loss averaged over the label columns. Positives are rare, the same drug appears in many training rows, part of the test set comes from drugs seen in training, and drug ids were released only midway through the competition. The whole top 49 fits inside 0.0001 log loss, so tiny modelling differences and submission choices decided the medals.",
   "baseline": "Public notebooks offered three model families on QuantileTransformer or RankGauss, PCA and variance-threshold features with label smoothing and MultilabelStratifiedKFold: an MLP (one notebook cited by rank 40 reports CV 0.0145 and LB 0.01839), a TabNet kernel, and a two-headed ResNet that transfers from the non-scored targets. A tuned weighted average of exactly these three families finished rank 40 (silver) at private 0.01609 to 0.01611, and rank 27 (silver) averaged 26 models from the same families for private 0.01608.",
-  "what_separated_top": "The gold teams added a model that looked at the features in a structurally different way from the public MLP, TabNet and ResNet trio: convolutions over learned or t-SNE feature layouts (ranks 1, 2), a 2D-CNN stacker over model predictions (rank 4), a multiclass reframing of the 328 label combinations (rank 8), or per-target early stopping (rank 7). The field averaged more seeds and feature sets of the same three families, which left its blend members highly correlated. Validation choices did not separate the top cleanly: ranks 2, 4 and 5 validated on drug-grouped folds, while ranks 1 and 7 won gold mostly on row-stratified folds.",
+  "what_separated_top": "Five of the gold teams (ranks 1, 2, 4, 7 and 8) added something that the public MLP, TabNet and ResNet trio did not supply: convolutions over learned or t-SNE feature layouts (ranks 1, 2), a 2D-CNN stacker over model predictions (rank 4), a multiclass reframing of the 328 label combinations (rank 8), or per-target early stopping (rank 7). The two silver teams with a readable write-up (ranks 27 and 40) averaged more seeds and feature sets of the same three families, which added little. Validation choices did not separate the top cleanly: ranks 2, 4 and 5 validated on drug-grouped folds, while ranks 1 and 7 won gold mostly on row-stratified folds.",
   "leaderboard_note": "Private log loss: rank 1 0.01599, rank 2 0.01599 (from the write-up; the row was missing from the leaderboard extract), rank 3 0.01600, gold cutoff (rank 18) 0.01606, rank 49 (silver, last row read) 0.01609. The bronze cutoff was not read. Reported public to private moves: rank 2 from public 4th, rank 5 from 14th, rank 14 from 24th, rank 23 from 95th, rank 48 from 234th. A commenter in the rank 1 thread reports two submissions with CV 0.01574 and 0.01576 that scored 0.01833 and 0.01854 on the public leaderboard.",
   "sources": [
     {"url": "https://www.kaggle.com/competitions/lish-moa/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "45 rows through rank 49 came back from the reader proxy; ranks 2, 7, 23 and 35 were missing. Gold for ranks 1 to 18, silver from rank 19."},
@@ -64,7 +64,7 @@
         "Cosine annealing with warm restarts",
         "Removing control rows from CNN training",
         "Mixing old-CV and new-CV out-of-fold files for the weight search; log loss on the drug-grouped split was much higher",
-        "The team did not move its models to the drug_id split, for lack of time, and names this as its main concern"
+        "The team left six of its seven models on the old split instead of moving them to the drug_id split, for lack of time, and names this as its main concern"
       ],
       "stack": ["deepinsight", "efficientnet-b3-ns", "resnest", "t-sne", "tabnet", "mlp", "resnet", "stacking", "label-smoothing", "swap-noise", "quantile-transformer", "optuna", "multilabel-stratified-kfold", "pytorch-lightning"]
     },
@@ -176,13 +176,13 @@
         "Early stopping by target: weights are saved whenever one target improves, so each of the 206 targets is predicted from its own best epoch. Same model, normal versus by target: CV 0.01568 to 0.01479, public 0.01851 to 0.01824, private 0.01638 to 0.01612",
         "Repeated MultilabelStratifiedKFold, 6 or 7 folds times 5 repeats, with different folds for each model; the team guesses this is why per-target stopping did not overfit",
         "Blend 0.5 MLP + 0.3 TabNet + 0.2 ResNet: public 0.01817, private 0.01603; singles: MLP 0.01613, TabNet 0.01614, ResNet 0.01628 private",
-        "Chris Deotte's drug-grouped CV scored worse on the LB than MultilabelStratifiedKFold for this team, and train_drug.csv was not used",
+        "Chris Deotte's drug-grouped CV scored a bit worse on the LB than MultilabelStratifiedKFold for this team, and train_drug.csv was not used",
         "CV and LB alignment stayed shaky: past a certain point, further CV improvement degraded LB",
         "PReLU worked better than ReLU or LeakyReLU in the MLP"
       ],
       "what_didnt_work": [
         "Fitting PCA, SVD or ICA on the test set showed no clear benefit: train only 0.01612 private, train plus public plus private test 0.01611",
-        "Chris Deotte's CV scheme scored worse on the LB than MultilabelStratifiedKFold"
+        "Chris Deotte's CV scheme scored a bit worse on the LB than MultilabelStratifiedKFold"
       ],
       "stack": ["mlp", "tabnet", "resnet", "per-target-early-stopping", "repeated-multilabel-stratified-kfold", "prelu", "pca", "svd", "ica"]
     },
@@ -195,7 +195,7 @@
       "sources": [
         {"url": "https://www.kaggle.com/competitions/lish-moa/writeups/caio-camilli-8th-place-solution-from-multilabel-to", "kind": "kaggle_writeup", "access": "fetched", "note": "Includes comments from rank 20 and rank 110 participants and from the host."}
       ],
-      "summary": "A solo first-time competitor reframed the 206-label problem as a 328-class problem, one class per label combination seen in training, and mapped softmax outputs back to the labels with a 328 by 206 matrix. The final is an equal-weight average of four models: NN and TabNet, each in a multiclass and a multilabel version. Features follow the public notebooks.",
+      "summary": "A solo first-time competitor reframed the 206-label problem as a 328-class problem, one class per label combination seen in training, and mapped the class probabilities back to the labels with a 328 by 206 matrix. The final is an equal-weight average of four models: NN and TabNet, each in a multiclass and a multilabel version. Features follow the public notebooks.",
       "key_points": [
         "Multiclass reframing over the 328 distinct target combinations lowered the correlation between blend members; the multiclass NN was the difference maker in the blend although it was the weakest single model",
         "Singles (CV / public / private): multiclass NN 0.01361 / 0.01884 / 0.01659, multiclass TabNet 0.01484 / 0.01830 / 0.01623, multilabel NN 0.01453 / 0.01837 / 0.01626, multilabel TabNet 0.01480 / 0.01834 / 0.01620; equal-weight blend 0.01811 public, 0.01603 private",

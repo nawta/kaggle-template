@@ -21,7 +21,7 @@
   "n_teams": 4540,
   "summary": "Predict the time remaining before the next laboratory earthquake (time to failure, TTF) from a 150,000-sample segment of acoustic data. The training signal is one continuous recording that holds only 17 earthquake cycles, so the effective sample is tiny, and no feature could tell a long cycle from a short one. The test segments came from another part of the same experiment with longer cycles: commenters put the mean TTF near 4 on the public split and near 6.7 on the private split, so the public leaderboard (about 350 segments from two cycles) pointed the wrong way.",
   "baseline": "Public kernels computed hundreds of statistical, rolling and FFT features per segment (artgor's 'Earthquakes FE. More features and samples', Vettejeep's 'Masters final project model LB 1.392') and fed them to LightGBM, XGBoost or CatBoost on the raw TTF target with shuffled K-fold, then blended; public scores were about 1.39 to 1.50. Unadjusted, such kernels scored about 2.45 private (the public 1.50 CatBoost kernel, per rank 81), which is in the silver zone, and models tuned harder against the public leaderboard did worse (a 219th-place team reports a best private score of 2.59332).",
-  "what_separated_top": "The top teams treated the task as a distribution-shift problem instead of a feature-engineering contest. They ignored the public leaderboard, used a handful of features that were stable between train and test, and moved either the training set (resampling or reweighting earthquakes) or the prediction level (a normalized target times an estimated test cycle length) toward the private test set, whose longer cycles several of them had estimated from a figure in the paper on experiment p4677. The field kept the raw target, the full training distribution and hundreds of features, and tuned against a public split whose mean target was far below the private one.",
+  "what_separated_top": "Most of the gold teams read treated the task as a distribution-shift problem instead of a feature-engineering contest. Ranks 1, 2, 7 and 8 moved the training set (resampling or reweighting earthquakes) and ranks 3, 5, 9 and 11 the prediction level (a normalized or relabelled target with an estimated scale) toward the test set; ranks 3 and 11 took their estimate from experiment p4677. Ranks 1, 2, 7 and 15 say the public score did not guide them, and the same four kept their feature sets small (rank 1 screened features for train-test stability), while ranks 3 and 11 reached gold with wide sets. The field kept the raw target, the full training distribution and hundreds of features, and tuned against a public split whose mean target was far below the private one.",
   "leaderboard_note": "Private MAE: rank 1 2.26589, rank 2 2.29670, rank 3 2.29686, rank 5 2.29801, rank 11 2.34399, gold cutoff (rank 19) 2.40159, first silver (rank 20) 2.40408, ranks 42 to 49 tied at 2.43635. Rank 7 was missing from the leaderboard extract and the bronze cutoff was not read. Public scores were far lower (leading public scores near 1.24 to 1.29) because the public mean TTF was about 4 against about 6.7 on private (a rank 10 member's comment). Rank 11 reports that one team rose 4,024 places to gold with 2 submissions, and rank 7 says many teams scored much worse on private than on public. Rank 81 reached silver in five minutes by multiplying a two-month-old public kernel by 1.08.",
   "sources": [
     {
@@ -165,10 +165,10 @@
           "note": "Memo by hmdhmd and currypurin, with comments by Tom Van de Wiele (rank 11) and others."
         }
       ],
-      "summary": "The team estimated the test time to failure from the forum thread on experiment p4677 and adjusted the training TTF labels to match: as the memo and its comments describe it, every training earthquake was relabelled to one shared cycle length ('best y'). The value 12.625 was found by simulating earthquakes 1 to 11 as train and 12 to 15 as test. The models were a LightGBM with many features (mainly used) and a simple GRU on 6 features.",
+      "summary": "The team estimated the test time to failure from the forum thread on experiment p4677 and adjusted the training TTF labels to match: as the memo and its comments describe it, every training earthquake was relabelled to one shared cycle length ('best y'). The value 12.625 came from the p4677 thread; the memo shows the idea of best y on a simulation with earthquakes 1 to 11 as train and 12 to 15 as test. The models were a LightGBM with many features (mainly used) and a simple GRU on 6 features.",
       "key_points": [
         "Training TTF adjusted to a shared 'best y' of 12.625; on the simulated test (earthquakes 12 to 15) MAE went from 2.251 with default TTF to 1.948 with best y and modified TTF",
-        "Best y searched on a split of earthquakes 1 to 11 as train and 12 to 15 as test",
+        "Best y shown by example on a split of earthquakes 1 to 11 as train and 12 to 15 as test",
         "LightGBM with many features, tuned with Optuna (num_leaves 37, max_depth 9, learning_rate 0.01, feature_fraction about 0.311, bagging_fraction about 0.419)",
         "A simple GRU with only 6 features scored 2.33 private",
         "The authors say the information may be a leak and that little time went into parameter tuning"
@@ -189,7 +189,7 @@
           "access": "fetched"
         }
       ],
-      "summary": "The author predicted a 'time fraction', time_to_failure divided by the time between quakes, on a 0-1 scale and multiplied it by a tuned mean time between quakes. About 20 features from filtered signals (Butterworth, wavelets, peak removal) were chosen by forward selection with an SVR proxy, and a feed-forward PyTorch net was trained with 15-fold quake-based CV. The scaling factor was then raised toward the expected test mean.",
+      "summary": "The author predicted a 'time fraction', time_to_failure divided by the time between quakes, on a 0-1 scale and multiplied it by a tuned mean time between quakes. About 20 features from filtered signals (Butterworth, wavelets, peak removal) were chosen by forward selection with an SVR proxy, and a feed-forward PyTorch net was trained with 15-fold quake-based CV. The author worked with two scaling coefficients, one matching the training mean and one matching the test mean he expected; the write-up does not say which was submitted.",
       "key_points": [
         "Target is time_to_failure/time_between_quakes; the author says no public kernel and none of his features could tell long from short quake intervals, so models settled on the mean interval times a factor in 0-1",
         "The time-fraction target let models train longer before early stopping and converge to a better solution",
@@ -200,7 +200,7 @@
       ],
       "what_didnt_work": [
         "LightGBM worked worse than the NN on these features",
-        "The author calls the choice of scaling 'the lottery we all played' and used the public leaderboard to pick 1.05; a mean of 6.32 instead of about 5.7 would have scored 2.24127"
+        "The author calls the choice of scaling 'the lottery we all played' and checked his model with the lower coefficient (about 1.05), which gave a better public score; a mean of 6.32 instead of about 5.7 would have scored 2.24127"
       ],
       "stack": ["pytorch", "feed-forward-nn", "svr", "pywt", "butterworth-filter", "forward-feature-selection", "target-normalization", "group-kfold"]
     },
@@ -246,7 +246,7 @@
           "access": "fetched"
         }
       ],
-      "summary": "A solo XGBoost (dart booster) on features from public kernels. The author noticed that the training data has few samples with time to failure above 8 seconds and gave the long quakes 2, 7 and 14 more weight when building the training set, which improved predictions for long times to failure. Quake 4 served as validation.",
+      "summary": "A solo XGBoost (dart booster) on features from public kernels. The author noticed that the training data has few samples with time to failure above 8 seconds and used data from the long quakes 2, 7 and 14 more than from the others when building the training set, which improved predictions for long times to failure. Quake 4 served as validation.",
       "key_points": [
         "Training set rebalanced toward the long quakes 2, 7 and 14 because few training samples have TTF above 8 s",
         "XGBoost with booster dart, tree_method hist, learning_rate 0.01, max_depth 3, subsample 0.9, colsample_bytree 0.5",
@@ -303,7 +303,7 @@
           "access": "fetched"
         }
       ],
-      "summary": "The author predicted a quantile TTF, the position inside the earthquake cycle on a 0-1 scale, with LightGBM and neural networks on 4,040 FFT and quantile features, and scaled the result by a multiplier. He argues that the MAE-optimal multiplier is the median of the cycle lengths with each length repeated by its length, and estimated the test median earthquake length as 12 from the p4677 experiment.",
+      "summary": "The author predicted a quantile TTF, the position inside the earthquake cycle on a 0-1 scale, with LightGBM and neural networks on 4,040 FFT and quantile features, and multiplied 1 minus the prediction by an estimated cycle length. He argues that the MAE-optimal multiplier is the median of the cycle lengths with each length repeated by its length, and estimated the test median earthquake length as 12 from the p4677 experiment.",
       "key_points": [
         "Quantile target: 0 at the start of a cycle, 1 for its last 150,000-sample chunk; predictions change little between folds",
         "Multiplier is the length-weighted median of cycle lengths (lengths 6, 3 and 2 give 6); test median length estimated as 12",

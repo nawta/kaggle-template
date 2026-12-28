@@ -23,7 +23,7 @@
   "n_teams": 1877,
   "summary": "Detect sleep onset and wakeup events in multi-week wrist accelerometer series (anglez and enmo every 5 seconds) from the Healthy Brain Network. Each submitted event carries a step and a score, and the metric is average precision over ten time tolerances, so both the exact placement of a prediction and the ranking of its score count. The data is dirty: periods when the watch was taken off are filled with repeated copies of other days, some nights have no labels, and the annotated event times are biased toward certain minutes of a 15-minute cycle.",
   "baseline": "The common starting point was 213tubo's public repository and CMI-submit notebook: a CNN feature extractor, a UNet encoder and a UNet1D decoder on 8-hour windows (5760 steps) of anglez, enmo and hour, with a peak detection step on the event probabilities. Its author reported public 0.714, and the rank 86 write-up measured it at CV 0.7305, public 0.707, private 0.728. Tuned ensembles of this code base with overlap inference reached the silver zone: rank 86 at 0.782, rank 39 at 0.803 and rank 29 at 0.807 private, against a gold cutoff of 0.825.",
-  "what_separated_top": "The top teams treated the last step, turning per-step probabilities into scored events, as a modeling problem of its own. They re-scored candidates with a second model that sees the whole night (rank 1: private 0.829 to 0.852), emitted several predictions per event because the AP metric punishes a miss more than an extra low-score guess (rank 11: about +0.05), and encoded two data quirks, the 15-minute bias of the annotated times and the repeated-signal periods when the watch was off. The field ran one segmentation network of the public code base and a peak finder with tuned thresholds.",
+  "what_separated_top": "The top teams treated the last step, turning per-step probabilities into scored events, as a modeling problem of its own. Ranks 1, 2, 5 and 11 re-scored candidates with a second model that sees the whole night (rank 1: private 0.829 to 0.852 together with its selection step). Top teams also emitted several predictions per event because the AP metric punishes a miss more than an extra low-score guess (rank 11: about +0.05), and encoded two data quirks, the 15-minute bias of the annotated times and the repeated-signal periods when the watch was off. The field ran one segmentation network of the public code base and a peak finder with tuned thresholds.",
   "leaderboard_note": "Private scores: rank 1 0.852, rank 3 0.846, rank 6 0.842, gold cutoff (rank 13) 0.825, first silver (rank 14) 0.824, rank 49 0.799, rank 86 0.782 (from its write-up). The bronze cutoff was not read. Every team that reports both numbers scored 0.04 to 0.06 higher on private than on public (rank 1 0.790 to 0.852, rank 3 0.784 to 0.846, rank 4 0.793 to 0.845, rank 5 0.783 to 0.844, rank 39 0.759 to 0.803, rank 86 0.740 to 0.782), and the public score sat below the local CV of every team that reports both. A comment by the rank 3 team under the rank 11 write-up says that rank 11 'got hit by shakeup'; the size of the rank movement was not established.",
   "sources": [
     {"url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "39 rows came back up to rank 49; ranks 2, 5, 8, 10, 15, 26, 27, 34, 40 and 41 were missing from the extract. The page did not say public or private; the scores match the private scores in the write-ups."},
@@ -76,7 +76,7 @@
         "Stage 2 exists because the first-stage network cannot use the limit of at most two events per day; nights are split at about 2 pm and the most important feature is 'Sum of scores over itself'",
         "Stage 2 target: 1 if the top-K accuracy of the candidate exceeds 0.5 (0.3 and 0.7 were also trained and averaged)",
         "Stage 3 shifts base predictions by -16, -8, -4, -2, +2, +4, +8 and +16 minutes and labels an added prediction positive if it improves the score",
-        "Predictions offset by 60 minutes and by one day are added with very low scores to cover annotation errors",
+        "Predictions offset by 60 minutes and by one day are added after the third stage to cover annotation errors",
         "Binary input mask marking segments that repeat on another day"
       ],
       "what_didnt_work": [
@@ -175,7 +175,7 @@
         "Minute-mod-15 embedding added before and after the UNet",
         "Ten outputs per step: onset and wakeup within 0, 1, 3, 5, 7 minutes, each threshold weighted 1/(threshold+1)",
         "Post-processing repeatedly takes the highest value above 5e-5 and suppresses a 10-minute window, so many predictions are emitted per night",
-        "Each peak is shifted by +-1 minute, based on the neighboring predictions, so that it does not land exactly on a tolerance boundary",
+        "A peak that lands exactly on a tolerance boundary is shifted by +-1 minute, based on the neighboring predictions",
         "Random masking of 15-minute segments with probability 15 to 25 percent; 4 seeds with the best seed per architecture and fold kept"
       ],
       "what_didnt_work": [
@@ -198,7 +198,7 @@
       "key_points": [
         "The team judged the public leaderboard untrustworthy, since it sat far below their worst fold, and worked on CV",
         "Three-day context at one-minute resolution with only the middle day used at inference; 6 epochs at about 18 s per epoch on an RTX3090",
-        "Features that compare anglez with the same minute of the previous day expose repeated (device-off) signal",
+        "Features that compare anglez with the same minute of the previous day; the write-up does not say that they are meant for repeated (device-off) signal",
         "Targets: the adjacent minute is also set to 1 and the 2nd and 3rd minutes around the target are ignored in the loss; online hard example mining at 50 percent",
         "Post-processing takes the maximum, scores it by its probability minus the second-highest within +-4 minutes, halves the surrounding +-20 minutes and repeats; low-probability predictions are added within +-18 steps of strong events",
         "Rob's pipeline alone would have ranked about 24th with private 0.814"
@@ -221,7 +221,7 @@
         {"url": "https://www.kaggle.com/competitions/child-mind-institute-detect-sleep-states/writeups/chris-deotte-11th-place-gru-cnn-transformer-gpu-de", "kind": "kaggle_writeup", "access": "fetched", "note": "The comment thread was also read. It holds comments from the rank 3 and rank 8 teams and from a commenter who gives his rank as 96 and says his team missed the metric-specific tricks."},
         {"url": "https://www.kaggle.com/cdeotte/11th-place-gold-cv-835-public-lb-788", "kind": "kaggle_notebook", "access": "not_accessed"}
       ],
-      "summary": "A solo solution that frames the task like extractive question answering: for a random 24-hour window that contains one onset and one wakeup, a 1440-way softmax picks the minute of each event. Two diverse models (a CNN-Transformer-GRU on 80 features and a Deep-GRU on the 2 raw features) are combined with NMS and weighted box fusion, a separate classifier removes nights without events, and up to 30 guesses per night are emitted and re-ranked by a set of second-stage models.",
+      "summary": "A solo solution that frames the task like extractive question answering: for a random 24-hour window that contains one onset and one wakeup, a 1440-way softmax picks the minute of each event. Two diverse models (a CNN-Transformer-GRU on 80 features and a Deep-GRU on the 2 raw features) are combined with NMS and weighted box fusion, a separate classifier removes nights without events, and up to 30 guesses per night are emitted. A set of second-stage models re-ranks the guesses.",
       "key_points": [
         "Multiple onset and wakeup guesses per night, each level's score divided by 2^k: about +0.050 CV and LB",
         "Re-ranking the guesses with CatBoost on handmade features, 1D and 2D U-Nets, Mel-spectrogram CNNs and an audio WaveNet, averaged: about +0.020 CV and LB",

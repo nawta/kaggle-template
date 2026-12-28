@@ -24,7 +24,7 @@
   "n_teams": 3493,
   "summary": "Predict from the event logs of a children's educational app how many attempts a child needs on an assessment, as accuracy_group 0 to 3 (3 = solved on the first attempt, 0 = never solved). The training set has 17,690 labeled assessments, several per installation_id, while the test set asks for one prediction per installation_id on a history that is cut off at a random assessment. The public leaderboard scored only about 1,000 rows on a threshold-dependent metric, so it barely correlated with local CV and the private ranking moved a lot.",
   "baseline": "Public kernels shared a get_data-style function that aggregates each installation's history into counters (event codes, titles, past accuracy), trained LightGBM or XGBoost regressors on all training assessments, and converted the output to classes either with OptimizedRounder or by cutting at the label proportions of the training set; one public notebook also shifted test feature means to the training means. Where the unmodified kernels placed was not established. The one author read who stayed close to this recipe sat in the public bronze zone and finished 1193rd, and a Japanese recap says the ranks packed around the high-scoring public notebooks were the most exposed to the shake-up.",
-  "what_separated_top": "Gold teams took their decisions from validation that copies the test set (one randomly truncated assessment per installation_id, resampled tens to hundreds of times), set thresholds on that CV, and ignored the 1,000-row public leaderboard. Authors who kept public-kernel steps that raised the public score (thresholds cut at the training label proportions, test features shifted to the training means) fell on private. Truncated validation and training on labeled test histories also appear in silver write-ups (ranks 20 and 44), so among medal teams the remaining margin came from feature work and stability, not from a single trick.",
+  "what_separated_top": "Gold ranks 1, 2, 7 and 10 validated on sets that copy the test set (one randomly truncated assessment per installation_id, resampled 50 to 100 times by ranks 1, 7 and 10); ranks 1, 2 and 10 set thresholds on CV, and ranks 1 and 10 ignored the 1,000-row public leaderboard. The 1193rd-place author, who kept public-kernel steps that raised the public score (thresholds cut at the training label proportions, test features shifted to the training means), fell on private. Truncated validation also appears in silver write-ups (ranks 20 and 44), and so does training on the test histories (rank 20), so among medal teams the remaining margin came from feature work and stability, not from a single trick.",
   "leaderboard_note": "Private QWK: rank 1 0.568 (public 0.563), rank 2 0.563 (public 0.563, 38th public), rank 4 0.561 (7th public, 0.572), gold cutoff rank 16 0.557, rank 17 (first silver) 0.557, rank 49 0.551. Rows 1 to 3, 8, 10, 19, 30, 40 and 42 were missing from the leaderboard extract, so ranks 1 to 3 are scored from their write-ups. The silver and bronze cutoffs were not read. Shake-up: rank 14 says it was one of only three teams that kept gold from public to private; rank 20's selected stack scored 0.538 public and 0.556 private; one blog author fell nearly 900 places from the public bronze zone to 1193rd.",
   "sources": [
     {
@@ -200,16 +200,16 @@
           "access": "fetched"
         }
       ],
-      "summary": "A solo entry with only 51 features, cut from about 150 by dropping each feature in turn, in a blend of 0.3 LightGBM, 0.3 CatBoost and 0.4 neural network with 20-fold bagging. Validation selects one random assessment per child to mirror the test set. Assessments from the test histories are added to the training set.",
+      "summary": "A solo entry with only 51 features, cut from 151 in steps by the change in CV when features were dropped, in a blend of 0.3 LightGBM, 0.3 CatBoost and 0.4 neural network with 20-fold bagging. Validation selects one random assessment per child to mirror the test set. Assessments from the test histories are added to the training set.",
       "key_points": [
         "Truncated validation: one assessment picked at random for every child, repeated 100 times to stabilize the score (the repetition is stated in the comments); truncated CV 0.575, public 0.559, private 0.559",
-        "Feature selection by drop-one: any feature whose removal changed QWK by less than 0.0001 was treated as noise, which flagged about 100 of about 150 features; CV improved slightly",
+        "Feature selection in steps, 151 features to 51, by the change in CV when features were dropped: any feature whose removal changed QWK by less than 0.0001 was treated as noise; CV improved slightly after dropping about 100 features",
         "Feature groups designed around experience, accuracy and tempo of skill acquisition (minutes and events per level); the base distribution of each assessment was by far the strongest feature",
         "Assessments from the test set added as training samples, which adds data for exactly the children scored on the private leaderboard",
         "20-fold bagging for all models, NN averaged over 3 seeds"
       ],
       "what_didnt_work": [
-        "Adjusting feature values toward test-set statistics was judged 'very dangerous' and not used",
+        "Adjusting feature values toward test-set statistics was not done: the write-up says it 'at first glance seems very dangerous', but also that there was no time to try",
         "Adversarial validation was not done for lack of time"
       ],
       "stack": ["lightgbm", "catboost", "mlp", "truncated-validation", "drop-one-feature-selection", "bagging"]
@@ -290,12 +290,12 @@
           "access": "fetched"
         }
       ],
-      "summary": "A level-2 ElasticNet over LightGBM, XGBoost, CatBoost and a GRU-with-attention network, all trained with RMSE and judged by RMSE because QWK was too noisy to tune on. Validation is 5-fold grouped by installation_id with a truncated validation set, and the test histories extend the training folds. The team spent most of its time comparing threshold methods on bootstrapped out-of-fold predictions and submitted a stack that scored 0.538 public and 0.556 private.",
+      "summary": "A level-2 ElasticNet over LightGBM, XGBoost, CatBoost and a GRU-with-attention network, all trained with RMSE and judged by RMSE because QWK was too noisy to tune on. Validation is 5-fold grouped by installation_id with a truncated validation set, and the test histories extend the training folds. The team spent most of its time comparing threshold methods on plain and on bootstrapped out-of-fold predictions and submitted a stack that scored 0.538 public and 0.556 private.",
       "key_points": [
         "Models judged by RMSE only: LightGBM 1.0395, XGBoost 1.0457, CatBoost 1.0430, NN 1.0423, ElasticNet stack 1.0361 (each +/- about 0.03)",
         "5-fold grouped by installation_id with truncation applied to the validation set",
         "Test data extends the training set of each fold but is not used for threshold selection or validation",
-        "Three threshold methods compared on out-of-fold predictions bootstrapped per installation_id (10 samples with replacement): match the true label distribution, optimize then match the resulting distribution, optimize and apply directly; the second almost always won and tracked the private leaderboard",
+        "Three threshold methods compared on plain out-of-fold predictions and on a version bootstrapped per installation_id (10 samples with replacement): match the true label distribution, optimize then match the resulting distribution, optimize and apply directly; the second almost always won and tracked the private leaderboard",
         "The GRU network matched the tree models in score with low correlation to them",
         "No feature selection is mentioned"
       ],
@@ -324,7 +324,7 @@
         "CatBoost PairLogitPairwise (max_pairs 1,000,000, depth 6 or 7, GPU), five fold models merged with sum_model into a quasi single model",
         "5-fold truncated cross-validation, truncation repeated 5 times per fold and averaged",
         "Feature selection against overfitting: top 150 to 200 by SHAP, or drop features by truncated adversarial validation until ROC AUC is about 0.5 (863 features left)",
-        "Thresholds optimized for kappa on predictions of the whole training set, repeated 5 times, median taken",
+        "Thresholds optimized for kappa on predictions of the whole training set, repeated 5 times, median value taken for each sample",
         "Selected the most stable blend of 3 models, 0.555 to 0.56 public and 0.552 private; other submissions scored 0.553 and 0.554"
       ],
       "what_didnt_work": [
@@ -353,7 +353,7 @@
         "Test feature means shifted to the training means, following a public notebook; the author already suspected it could overfit",
         "Thresholds chosen so that predicted label proportions match the training data, on the assumption that train and test distributions are alike",
         "Five seeds picked for the highest local CV scores and averaged, which did better on the public score",
-        "Submissions made before these steps were in the bronze zone on private but were not selected",
+        "Submissions made before these steps were in the medal zone on private but were not selected",
         "Lesson stated: build a pipeline that is logically sound before improving the public score"
       ],
       "what_didnt_work": [
@@ -626,6 +626,6 @@
     "date": "2026-12-28",
     "model": "claude-fable-5-2",
     "sources_fetched": 15,
-    "limitations": "The leaderboard extract lacked rows 1 to 3, 8, 10, 19, 30, 40 and 42, so the team names of ranks 1 and 2 and the scores of ranks 1 to 3 come from the write-ups, rank 10 has no score, and the silver and bronze cutoffs are unknown. Medals for ranks 1 to 3 and 10 follow from the gold zone shown through rank 16; rank 1193 is outside the top 10% of 3,493 teams. Team counts differ: 3,493 on the overview page (used), 3,497 in the solutions index, 3,523 in the rank 10 write-up, and 3,947 in the 1193rd-place blog. The public kernels were not opened; the baseline is taken from statements in the rank 10, 14 and 20 write-ups, the 1193rd-place blog and a Japanese recap. No bronze-zone write-up was found; the only no-medal source is one blog, and it does not describe its fold scheme. The rank 37 notebook returned only headings, the 'silver medal solution that was not selected' write-up returned only its title, and a Medium post returned HTTP 403. Write-ups for ranks 8, 9, 15, 16, 19, 21, 30, 31, 40 and 42 and the three 'all solutions' threads were not read; ranks 8 and 9 are known only through the recap. The rank 2 page did not report its redirected URL, so the old discussion URL is recorded. The rank 4 extract gave conflicting accounts of why the team changed its validation scheme. Rank 1 does not define its 'weighted' RMSE in the text read. The overview extract was unclear on the internet setting of the notebooks, so the no_internet trait is not set. All pages were read through a small-model extraction, so quotes may differ in punctuation from the original."
+    "limitations": "The leaderboard extract lacked rows 1 to 3, 8, 10, 19, 30, 40 and 42, so the team names of ranks 1 and 2 and the scores of ranks 1 to 3 come from the write-ups, rank 10 has no score, and the silver and bronze cutoffs are unknown. Medals for ranks 1 to 3 and 10 follow from the gold zone shown through rank 16; rank 1193 is outside the top 10% of 3,493 teams. Team counts differ: 3,493 on the overview page (used), 3,497 in the solutions index, 3,523 in the rank 10 write-up, and 3,947 in the 1193rd-place blog. The public kernels were not opened; the baseline is taken from statements in the rank 10, 14 and 20 write-ups, the 1193rd-place blog and a Japanese recap. No bronze-zone write-up was found; the only no-medal source is one blog, and it does not describe its fold scheme. The rank 37 notebook returned only headings, the 'silver medal solution that was not selected' write-up returned only its title, and a Medium post returned HTTP 403. Write-ups for ranks 8, 9, 15, 16, 19, 21, 30, 31, 40 and 42 and the three 'all solutions' threads were not read; ranks 8 and 9 are known only through the recap. The rank 2 page did not report its redirected URL, so the old discussion URL is recorded. The rank 4 extract gave conflicting accounts of why the team changed its validation scheme. Rank 1 defines the weight in its weighted RMSE and QWK as the sampling probability of each sample. The overview extract was unclear on the internet setting of the notebooks, so the no_internet trait is not set. All pages were read through a small-model extraction, so quotes may differ in punctuation from the original."
   }
 }

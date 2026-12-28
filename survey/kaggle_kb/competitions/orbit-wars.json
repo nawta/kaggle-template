@@ -19,7 +19,7 @@
   "n_teams": 4729,
   "summary": "A real-time strategy game for 2 or 4 players on a 100x100 continuous board: planets orbit a sun and produce ships, fleets fly in straight lines at a speed that depends on their size, the sun destroys fleets that hit it, and comets cross the board as temporary planets. Every turn an agent chooses, for each planet it owns, whether to launch, at what angle and with how many ships, inside 1 second per turn on a slow CPU (plus a 60 second overage bank) and a 100 MiB submission. The official Python environment ran at roughly 150 to 300 transitions per second, the reward is one win/loss signal after up to 500 turns, and the same rating mixed 2-player and 4-player games whose share changed after the deadline.",
   "baseline": "The common approach was a hand-written heuristic planner. Slawek Biel's public 'Producer' agent and its ProducerLite / orbit-lite library (one fleet per target, net ship count scoring with a sparse flow-diff) was published in June and became a common base (ranks 48 and 220 build on its library); a blogger whose own heuristic agent had been near rank 100 reports that Producer 'completely destroys' it. Public heuristic notebooks were titled 'LB 1110+' and 'LB 1050+', and a rank-290 bronze agent scored about 1086 to 1121 (both from search summaries), against 1575.5 at the gold cutoff. Rank 220 (silver) is ProducerLite plus 3,500+ Optuna trials over 34 parameters. Where the unmodified Producer agent finished was not established.",
-  "what_separated_top": "Every gold write-up read replaced the hand-written planner with a transformer policy trained by self-play PPO on a reimplemented simulator (Rust, JAX, C++ or batched GPU) fast enough for 0.4 to 15 billion environment steps, where the official one ran at a few hundred transitions per second. The policies chose a target planet and a coarse send size while code solved the launch geometry, saw forward-projected fleet arrivals, were rewarded only for winning, and trained against pools of past checkpoints. The field tuned heuristic planners on the public Producer library or cloned the leaders' replays, which capped strength below the teachers; rank 1 additionally scaled the same recipe to a 200M-parameter model.",
+  "what_separated_top": "Every gold write-up read replaced the hand-written planner with a transformer policy trained by self-play with PPO or V-trace on a reimplemented simulator (Rust, JAX, C++ or batched GPU) fast enough for 0.4 to 15 billion environment steps, where the official one ran at a few hundred transitions per second. The policies chose a target planet and a coarse send size, and ranks 1, 3 and 7 describe solving the launch angle in code. Ranks 2, 3, 5, 6, 8 and 19 fed the policy the board projected forward in time, ranks 1, 2, 3, 5, 6, 7, 8 and 11 rewarded the game result only, and ranks 3, 5, 6, 7, 8, 11 and 19 trained against frozen past checkpoints (rank 6 in 4-player only). The field tuned heuristic planners on the public Producer library or cloned the leaders' replays, which capped strength below the teachers; rank 1 additionally scaled the same recipe to a 200M-parameter model.",
   "leaderboard_note": "Rank 1 scored 1865.1, rank 2 1800.1, rank 3 1772.1, rank 10 1681.5. The gold zone is 19 teams: rank 19 scored 1575.5 and rank 20 (first silver) 1547.1. Rank 49 (silver) scored 1339.8. The silver and bronze cutoffs were not read; search summaries put a rank-220 team in silver and a rank-256 team in bronze. There is no public/private split. Rank 2's post 'Alternative Orbit Wars Rankings' refits the final week of games: under a final-week average or a Bradley-Terry model rank 1 stays first and the same 19 teams stay gold, but ranks 2 to 14 reorder (official rank 5 becomes 2nd or 3rd, official rank 8 becomes 14th under Bradley-Terry), and rank 2 estimates the probability of his own 2nd place at about 25%. Ranks 1, 7, 11 and 49 report that matchmaking at the top shifted heavily to 4-player games after the deadline. Rank 49 briefly held rank 6 on the ladder before a reset.",
   "sources": [
     {
@@ -109,7 +109,7 @@
         "Raw angle, source and fleet-size action space",
         "Gamma 1.0: the model built a ship lead and then had no incentive to win sooner, which wasted compute on decided games",
         "Weighting training 90% toward 2-player games in the second half, on the assumption that top players would meet in 2-player games; after the deadline the top of the ladder was heavily 4-player",
-        "Omitting league play, which a few other competitors used to great effect",
+        "Omitting league play, which a few other competitors used to great effect (listed under 'Things I would do differently')",
         "3-bit quantization: the loss outweighed the benefit of a larger model",
         "An action mask during training made the model worse (it was restored for late fine-tuning and at test time)",
         "Planet-fleet cross-attention and discrete fleet-size bins seemed unnecessary"
@@ -152,7 +152,7 @@
       ],
       "what_didnt_work": [
         "A third head predicting the fraction of ships (25/50/75/100%) instead of all-in only",
-        "Look-ahead horizons of 30 or 50 instead of 20",
+        "Look-ahead horizons of 30 or 50 instead of 20 (listed among the dropped ideas, with no result given)",
         "Smaller or larger CNNs and transformers",
         "A pool of frozen checkpoints for 2 of the 4 seats in 4-player games, dropped in the final run",
         "Autoresearch-style automatic improvement of rule-based agents plateaued quickly",
@@ -346,7 +346,7 @@
       "key_points": [
         "Imitation alone placed about 25th; RL on top of it placed 11th (1642.2)",
         "Imitating two consistent players, in games where they were rated at least 1600, was clearly better than a broad mix of the top five",
-        "Pure self-play stalled at about 50% against the imitation policy; PFSP with past checkpoints and a heuristic sparring partner broke the stall and moved past the imitation ceiling",
+        "Pure self-play stalled at about 50% against the imitation policy; PFSP with past checkpoints and a heuristic sparring partner broke the stall, and the team finished 11th",
         "Entropy bonus zero and a constant KL penalty to the imitation policy: removing the penalty collapsed the policy, and an entropy bonus blew entropy up from 0.29 to 3.12 in one run",
         "Scaling from 3.7M to 15M parameters gave a large jump in strength; about 1,150 GPU-hours of self-play and league RL, about 14B transitions across all experiments",
         "Only all-in or no launch is representable in the action space",

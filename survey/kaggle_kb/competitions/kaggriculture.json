@@ -20,7 +20,7 @@
   "n_teams": 10148,
   "summary": "Two agents each run a farm for 30 days of 24 turns (720 steps): they move a farmer and hired workers over a 10x10 farm, plant, water, feed, harvest, buy land plots, and place up to 10 market orders per turn, with 1 second per step on CPU. The opponent's warehouse is hidden, actions are simultaneous, each step holds about 26 to 31 separate decisions, and the rating depends only on who ends with more money, so the reward is one bit after 719 transitions. Every team's two latest submissions produce public replays, so the strongest agents could be copied by anyone.",
   "baseline": "Early in the competition LLM-written agents led the leaderboard (rank 2's account), and public heuristic notebooks set the default: one built on Milan Leonard's strategy was widespread by late August (rank 1's account) and 'Three-Day Shop Router' was the strongest public notebook rank 32 found. Rank 47 reports that its hand-written strategies had public scores of about 400 to 2,710 and its public-notebook rebase about 2,700, against a best of 2,916 for its cloned ensembles (its first entries above 2,850). A heuristic opening-book and search agent built on the public router reached 3rd on the public board on Sep 23 and finished 32nd (silver). The bronze cutoff and where the unmodified public notebooks finished were not established.",
-  "what_separated_top": "The gold zone stopped writing strategy by hand and instead behavior-cloned the newest replays of the strongest teams with transformers, after cleaning the labels and narrowing the data to one consistent teacher. Ranks 1 and 3 then went past their teachers with PPO self-play that started from the clone, used a pretrained critic and a pure win/loss reward on a reimplemented fast engine at the scale of 8 to 21 million games, and injected strategies PPO could not find by itself. Everyone at the top added a few narrow rules (sell overflow at day end, liquidate on the last turn) and picked checkpoints by paired full games, while most other teams' PPO runs stalled, regressed or gained little and heuristic agents were overtaken in the last week.",
+  "what_separated_top": "The gold teams at ranks 1, 2, 3, 4, 5 and 7 based their agents on behavior cloning of the strongest teams' public replays with transformers instead of on hand-written strategy; ranks 3, 4 and 7 cleaned the labels or filtered the games first, and ranks 2, 4 and 7 narrowed the data to one team by fine-tuning. Ranks 1 and 3 then took PPO self-play past the clone, with a pretrained critic and a pure win/loss reward on a reimplemented fast engine at the scale of 8 to 21 million games, and injected strategies PPO could not find by itself. Ranks 1, 2, 3, 4 and 7 added a few narrow rules (sell overflow at day end, liquidate on the last turn) and judged their agents by full games against several opponents (rank 2 used the live leaderboard) rather than by imitation loss, while most other teams' PPO runs stalled, regressed or gained little and heuristic agents were overtaken in the last week.",
   "leaderboard_note": "Rank 1 scored 5890.3, rank 2 5823.4, rank 4 5487.4, rank 7 5459.9 (from its write-up), rank 10 5334.0. The last gold row is rank 30 at 5099.6 and the first silver row is rank 31 at 5098.0; rank 49 (silver) scored 4999.9. The bronze cutoff was not read. Team scores on the leaderboard are on a different scale from the per-agent ladder scores quoted inside write-ups (rank 48 reports agents at 2662.5 and 2669.5 for a team score of 5004.4). There is no public/private split; ranks moved because the field kept improving until the deadline and ratings settled in post-deadline games: rank 32 was 3rd on Sep 23 and rank 47 was 10th on Sep 25.",
   "sources": [
     {
@@ -130,7 +130,7 @@
       ],
       "summary": "One 10.4M-parameter transformer (gen70) with several stages of inference-time post-processing. It was cloned from top public replays replayed in the team's own C++ engine, then trained with asynchronous league PPO (past generations, external policies and BC-cloned virtual rivals, PFSP sampling) behind a statistical promotion gate. Rules that rewrite the sampled move during training, recorded as the policy's own action, taught the fourth plot and melon purchases. The whole project used about 17,400 A100 GPU-hours and about 21M games.",
       "key_points": [
-        "PPO took off only after pre-warming the critic, applying the ratio and clip per decision (31 decisions per step) instead of per step, and using a separate antisymmetric critic V = (v(own) - v(opp)) / 2: league win rate 0.359 to 0.542",
+        "PPO took off only after pre-warming the critic, applying the ratio and clip per decision (31 decisions per step) instead of per step, and using a separate antisymmetric critic V = (v(own) - v(opp)) / 2: league win rate 0.359 to 0.542 for the three changes together (no per-change breakdown)",
         "Reward +1 or -1 at game end only, gamma = 1, GAE lambda 0.95, KL penalty to the last promoted version, no entropy term; from-scratch PPO without BC collapsed",
         "Training-time interventions: a rule rewrites the sampled move before the environment sees it and the rewritten move is recorded as the policy's action, so PPO learns it and the rule can be removed; the fourth-plot intervention moved the win rate against a strong 3-plot opponent from 0.656 to 0.875",
         "Inference post-processing on gen70 (1,792 games per arm, 7 team opponents): wasted-move fixes, overflow and last-step sells and a last-day collection plan +4.99pp, buying melon seeds on days 16 to 17 +8.15pp, full chain 74.2% to 87.8%",
@@ -176,7 +176,7 @@
         "Fine-tuning on a single team after broad pretraining: +$9.2k and 89/96 against the previous model, better than training on that team from scratch; a pooled corpus was worse than cloning one team (a clone matched its teacher on 88% of unit actions while top teams agreed with each other on only 66 to 68%)",
         "Corrector over 42 decision tokens: without it money fell from about $100k to about $14k and all 48 paired games were lost",
         "Logit adjustment by subtracting training class priors: +$3.2k and 44/48 against raw logits; averaging two fine-tunes of the same pretrain: about +$1k, best soup +$3.3k (46/48)",
-        "Checkpoints were chosen only by paired-seed money against a panel of 5 to 7 opponents (about 19k CPU games); whole-turn validation accuracy correlated negatively with money (rank correlation -0.86 over eight versions)",
+        "Checkpoints were chosen only by paired-seed money, in the final week against a panel of 5 to 7 opponents (about 19k CPU games); whole-turn validation accuracy correlated negatively with money (rank correlation -0.86 over eight versions)",
         "Three narrow rules for states the teachers never show: feed guard, night-shed sell (+$0.5k average over five opponents), sell the whole shed on the final turn"
       ],
       "what_didnt_work": [
@@ -220,7 +220,7 @@
         "Forcing an unsupervised label onto every tile before deciding (a chain-of-thought step)",
         "Recurrence in depth, depth over width, and 36 heads of width 12",
         "Some validation games leaked into the late training pool",
-        "The team found only 3 wins against the first-place agent to learn from"
+        "The team could find only 3 wins against the first-place agent when it trained"
       ],
       "stack": ["behavior-cloning", "sft", "encoder-decoder-transformer", "autoregressive-action-decoder", "winner-only-data", "recency-weighting"]
     },
@@ -247,7 +247,7 @@
         "Fresh data mattered more than anything else: game weight 0.5^(age in days / 3), and at play time the model is conditioned on the strongest team, the newest date bucket and won = 1",
         "The specialist fine-tune on one team's newest versions was the only way found to learn a new opening; mixed into the pool it was averaged out",
         "Data filters: full 720 steps on one engine version, no error or timeout status, repeated byte-identical action streams dropped, own seats never used",
-        "Two rules: sell what the end-of-day unload would throw away (about +$300 per game) and a last-day drop-off and sale; on 61 held-out forks from lost games they turned 6 losses into wins and no win into a loss",
+        "Two rules: sell what the end-of-day unload would throw away (about +$300 per game) and a last-day drop-off and sale; over 61 forked games they turned 6 losses into wins and no win into a loss",
         "Evaluation by paired games on identical seeds on a community C++ engine with a parity check, counting flipped games and running sign tests; forks of 99 real games reproduced to the dollar",
         "Post-deadline record against the teams above: 0-15 against 1st, 16-66 against 2nd, 102-200 against 3rd; the author notes a clone has no way to get past the team it copies"
       ],
@@ -345,7 +345,7 @@
         "Three BC stages: 18,667 seats from many teams, then 1,150 seats from selected versions of one reference team with newer games weighted up, then that team's recent games with extra weight on games against opponents rated 2,800 and above",
         "Replays indexed by submission ID because a team's agent changes over time",
         "About 92% accuracy on held-out unit commands and 83% on non-trivial market kinds within a week, yet single clones lost close games; ensembles were the first entries above 2,850 (best 2,916)",
-        "Checkpoints selected by full games against cloned opponents, because validation loss rose while accuracy stayed flat and 10 validation seats were too few",
+        "Checkpoints selected by full games against cloned opponents, because validation loss rose while accuracy stayed flat",
         "Post-decoder rules: add a missing order kind, sell before the shed overflows, liquidate in the last turns"
       ],
       "what_didnt_work": [

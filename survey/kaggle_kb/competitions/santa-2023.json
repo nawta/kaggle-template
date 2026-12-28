@@ -12,7 +12,7 @@
   "n_teams": 1054,
   "summary": "Solve 398 twisty permutation puzzles of three families (NxNxN cubes up to 33x33x33, 'globes' of latitude rows that rotate and halves that flip, and two-ring 'wreaths') in as few moves as possible, where each single-layer quarter turn counts as one move. All instances are public and there is no hidden test, so the leaderboard is a pure search contest; a handful of huge cubes and globes hold most of the total score.",
   "baseline": "The sample submission (reversed scramble paths) scored about 1.22 million moves (third-party search summary). Public notebooks shortened existing solutions with generic optimizers (a group-theory substitution notebook, a 'humble hillclimber') and fed cubes to public NxNxN solvers such as dwalton76's; a team that ensembled the best public solutions with its own improvements finished 85th at 683,920 moves, against 53,770 for rank 1.",
-  "what_separated_top": "The top four built their own solvers around short, machine-enumerated move sequences that permute only three pieces (found by exhaustive search up to about 8 moves and extended by conjugation), inserted them at the best position anywhere in a roughly solved move sequence so that moves cancel, and ran this with beam widths and thread counts that needed compiled code and large machines. Silver and lower teams wrapped human-style cube solvers whose move counting did not match the metric, solved orbits one by one and concatenated them, or shortened the sample paths.",
+  "what_separated_top": "The top three built their own solvers around short, machine-enumerated move sequences that permute only three (or a few) pieces (rank 1: 8 to 14 moves on cubes; rank 2: up to 8; rank 3: up to 8 or 9 on cubes and 10 on globes) and extended them by conjugation (ranks 1 and 3 describe this for globes only). Ranks 1 and 2 inserted them anywhere in the move sequence rather than only at the end, although rank 1 looks only near the previous insertion on the largest cubes; rank 4's post describes no method, but a search summary names insertions as his main tool. Rank 1 used beams about 100,000 wide on smaller cubes and globe clusters and one-step lookahead greedy on larger cubes; rank 3 ran beam search on 180 threads with more than 200 GB of memory for the 33x33x33 cube. Silver and lower teams wrapped human-style cube solvers whose move counting did not match the metric, solved orbits one by one and concatenated them, or shortened the sample paths.",
   "leaderboard_note": "Rank 1 scored 53,770, rank 4 64,423, last gold row seen (rank 11) 91,974, rank 12 95,484, first silver row seen (rank 13) 99,743, rank 49 (silver) 491,136. The bronze cutoff was not read. Public and private leaderboards are the same rows, so there was no shake-up; the host removed some teams for rule violations after the deadline, which shifted some ranks by one.",
   "sources": [
     {
@@ -59,12 +59,12 @@
           "access": "fetched"
         }
       ],
-      "summary": "One principle for cubes and globes: enumerate the shortest '3-rot' sequences (8 or more moves that cycle three pieces and leave everything else fixed), fix parity first, bring the puzzle to a roughly solved state with elementary moves and 4-move sequences, then insert 3-rots at the best position anywhere in the move sequence so that moves cancel. Smaller cubes are finished with beam search of width about 100,000 and larger ones with one-step lookahead greedy insertion; globe row pairs are solved separately and merged by dynamic programming. Wreaths got a simple beam search and low priority.",
+      "summary": "One principle for cubes and globes: enumerate the shortest '3-rot' sequences (8 or more moves that cycle three pieces and leave everything else fixed), fix parity first, bring the puzzle to a roughly solved state with elementary moves and 4-move sequences, then insert 3-rots at the best position anywhere in the move sequence (on the largest cubes, only near the previous insertion) so that moves cancel. Smaller cubes are finished with beam search of width about 100,000 and larger ones with one-step lookahead greedy insertion; globe row pairs are solved separately and merged by dynamic programming. Wreaths got a simple beam search and low priority.",
       "key_points": [
         "3-rots enumerated by bidirectional search for each cube cluster type (longest shortest 3-rot found: 14 moves) and reached on the globe by conjugation A.R.-A of one base 3-rot found with BFS",
         "All 3-rots are even permutations, so parity of every cluster is fixed first: mod-2 linear equations plus simulated annealing on cubes (cost = sequence length + about 1.5 x misaligned pieces)",
         "Rough alignment with cheap sequences (4-move di.rj.-di.-rj, greedy) until about half the pieces remain, because a 3-rot costs at least 8 moves",
-        "3-rots inserted at arbitrary times in the sequence, not appended; beam search (width about 100,000) for small cubes and one-step lookahead greedy for large ones",
+        "3-rots inserted at arbitrary times in the sequence, not appended; beam search (width about 100,000) for small cubes and one-step lookahead greedy, which looks only near the previous insertion, for large ones",
         "Globe: each row-pair cluster solved independently with beam search (width about 100,000), then clusters merged with dynamic programming that shares flip moves, O(C^2 L^2) for two clusters",
         "Corners, face centres and edge centres are reduced to 3x3x3 (or 2x2x2) and solved with an existing optimal solver, with results cached between runs",
         "Example results: 33x33x33 cube (id 281) in 4,719 moves, 9x50 globe (id 396) in 949 moves, 10x10x10 cube in 454 moves"
@@ -125,7 +125,7 @@
       ],
       "summary": "Beam search for every puzzle family. Big cubes are reduced to a 3x3x3 by solving faces and then edges with beam search over precomputed sequences of up to 8 or 9 moves that change few pieces, and the 3x3x3 is finished with a quarter-turn-metric optimal solver. Globes are split into two-row units solved separately and merged by dynamic programming that shares flips. The search ran on 180 threads and needed more than 200 GB of memory for the 33x33x33 cube.",
       "key_points": [
-        "Transitions are precomputed sequences with few changed pieces, found by DFS with pruning (up to 8 moves, 9 for small cubes; depth 10 on the globe) and augmented as A.X.-A",
+        "Transitions are precomputed sequences with few changed pieces, found by DFS with pruning (up to 8 moves, 9 for small cubes; depth 10 on the globe), and on the globe augmented as A.X.-A",
         "Faster score computation plus multi-threading (180 threads) allowed both a diverse transition set and a large beam width; the first implementation could not solve the 33 cube in realistic time",
         "The final 3x3x3 uses a QTM-optimal solver from kociemba.org because half-turn-metric optimal solutions differ from the competition's quarter-turn counting",
         "Edge parity fixed by rules outside the beam search; on globes one 'r' move is applied first when parity is odd and only even-length moves are searched",
@@ -182,7 +182,7 @@
           "access": "fetched"
         }
       ],
-      "summary": "The same family of ideas as the top teams (parity fix, then beam search over parity-preserving 3-rots and short commutators) at a much smaller search scale: beam width 1 to 100 on cubes and 1 to 10 on globes. Small puzzles were solved with bidirectional BFS, and the results were post-optimized with public notebooks. The medal row was missing from the leaderboard text read; rank 12 lies between the last gold and first silver rows seen.",
+      "summary": "The same family of ideas as the top teams (parity fix, then beam search over parity-preserving 3-rots and short commutators) with much narrower beams than rank 1 used on smaller cubes and globe clusters: beam width 1 to 100 on cubes and 1 to 10 on globes. Small puzzles were solved with bidirectional BFS, and the results were post-optimized with public notebooks. The medal row was missing from the leaderboard text read; rank 12 lies between the last gold and first silver rows seen.",
       "key_points": [
         "Totals: cube 76,719, globe 17,293, wreath 1,472",
         "Parity on large cubes fixed with the moves that occur an odd number of times in the sample submission, then trimmed by hand",
@@ -300,7 +300,7 @@
           "note": "A team member's 'tricks and lessons learned' post."
         }
       ],
-      "summary": "A five-person team that ensembled the best public solutions with its own improvements: hill climbing and group-theory substitution to shorten the reversed scramble paths of the sample submission, recolouring so a public solver could handle unusual cubes, A* runs for wreaths, and ML for the smallest globes. A member generated cube and globe commutators analytically but his Python search was too slow to use them at scale.",
+      "summary": "A five-person team that ensembled the best public solutions with its own improvements: hill climbing and group-theory substitution to shorten the reversed scramble paths of the sample submission, recolouring so a public solver could handle unusual cubes, A* runs for wreaths, and ML for the smallest globes. A member generated cube and globe commutators analytically, but the globe search took too much computation.",
       "key_points": [
         "Shortening the sample submission's scramble paths was 'the best option left to us for most of the bigger puzzles'",
         "ML gave good solves only on globe_2/6 and globe_3/4 and did not scale to larger puzzles",
@@ -310,7 +310,7 @@
       ],
       "what_didnt_work": [
         "ML for the larger puzzles",
-        "Generalized 4-piece globe commutators: the solution search needed too much compute in Python",
+        "Generalized 4-piece globe commutators: the solution search needed too much compute",
         "Running the same scripts across three computers"
       ],
       "stack": ["public-solution-ensemble", "hill-climbing", "group-theory-optimizer", "a-star", "ml-heuristic", "python"]

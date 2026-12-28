@@ -22,8 +22,8 @@
   "metric": "Mean Average Precision @ 3 (MAP@3)",
   "n_teams": 2664,
   "summary": "Rank the five options of multiple-choice science questions that GPT-3.5 wrote from Wikipedia snippets, with easy questions filtered out. Only 200 labeled questions were provided, the notebook had to finish in 9 hours without internet, and the facts needed sat somewhere in Wikipedia, so the task was open-book question answering where the book had to be brought along and searched offline.",
-  "baseline": "The public default was the 'open book' recipe: retrieve context with TF-IDF or MiniLM/bge-small FAISS over MB's public 270K STEM Wikipedia article dataset, then score the options with a DeBERTa-v3-large multiple-choice model trained on Chris Deotte's public 60k generated-question dataset. Chris Deotte's single-model RAPIDS TF-IDF notebook scored public 0.904 and private 0.902 (search summary), below the 0.909 of rank 49; where exactly that placed was not established. The silver teams read at ranks 45, 47, and 49 are ensembles built on this recipe.",
-  "what_separated_top": "The top teams treated it as a retrieval competition: they re-parsed Wikipedia themselves, indexed all of it at passage level (30M to 74M chunks) with BM25, Elasticsearch, or several dense embedders, and tuned rerankers on their own retrieval output, while the lower-ranked teams read kept public-notebook retrieval, mostly TF-IDF over the 270K-article set, and worked on the reader. On top of that retrieval, ranks 1, 2, 3, 5, 6, and 7 fit fine-tuned 7B or zero-shot 70B LLMs into the 9-hour limit with KV-cache reuse, layer-by-layer inference, and confidence-gated cascades, and they validated on a few thousand generated questions because the 200 provided ones saturated near 0.99.",
+  "baseline": "The public default was the 'open book' recipe: retrieve context with TF-IDF or MiniLM/bge-small FAISS over MB's public 270K STEM Wikipedia article dataset, then score the options with a DeBERTa-v3-large multiple-choice model trained on Chris Deotte's public 60k generated-question dataset. Chris Deotte's single-model RAPIDS TF-IDF notebook scored public 0.904 and private 0.902 (search summary), below the 0.909 of rank 49; where exactly that placed was not established. The silver teams read at ranks 45, 47, and 49 are ensembles built on this recipe, though rank 45 used the 270K set only to build training contexts and searched other public Wikipedia data at inference.",
+  "what_separated_top": "The top teams treated it as a retrieval competition: they re-parsed Wikipedia themselves, indexed all of it at passage level (30M to 74M chunks) with BM25, Elasticsearch, or several dense embedders, and tuned rerankers on inference-like candidates (rank 3) or teacher labels (rank 2), while the lower-ranked teams read kept public-notebook retrieval, mostly TF-IDF over the 270K-article set, and worked on the reader. On top of that retrieval, ranks 1, 2, 5, 6, and 7 fit fine-tuned 7B or zero-shot 70B LLMs, and rank 3 LLMs of unstated size and tuning, into the 9-hour limit with KV-cache reuse, layer-by-layer inference, and confidence-gated cascades, and ranks 1, 4, 5, and 7 validated on 1,000 to 6,000 public or generated questions because the 200 provided ones saturated near 0.99.",
   "leaderboard_note": "Rank 1 scored 0.933208. Gold reached rank 15 (0.920183); rank 16, the first silver row, scored 0.918672. Rank 49 (silver) scored 0.909346; the bronze cutoff was not read. Shake-up was moderate: the rank 15 team sat at public top 3, rank 18 at public 8, and rank 7 went from public 0.931 to private 0.925. Rank 2 says he expected a stronger shake-up.",
   "sources": [
     {
@@ -165,10 +165,10 @@
           "access": "fetched"
         }
       ],
-      "summary": "One-stage passage-level retrieval over a self-parsed Wikipedia, a reranker fine-tuned from ibm/re2g-reranker-nq on hard negatives from that retrieval, an ensemble of DeBERTa, ELECTRA, and RoBERTa readers, and Platypus2 and Xwin LLMs. The author calls the first-stage retrieval the weakest part and the reranker the largest gain.",
+      "summary": "One-stage passage-level retrieval over a self-parsed Wikipedia, a reranker fine-tuned from ibm/re2g-reranker-nq on hard negatives and passages from that processed Wikipedia, an ensemble of DeBERTa, ELECTRA, and RoBERTa readers, and Platypus2 and Xwin LLMs. The author calls the first-stage retrieval the weakest part and the reranker the largest gain.",
       "key_points": [
         "Ablation of the final submission (private / public 0.9284 / 0.9286): without reranker 0.9113 / 0.9130; without both LLMs 0.9165 / 0.9201; without Xwin 0.9272 / 0.9257; without ELECTRA and RoBERTa 0.9246 / 0.9268",
-        "Reranker tuning took an earlier pipeline from 0.912 to 0.927 private; it starts from a model already pretrained for reranking and is tuned on Wikipedia passages from the author's own retrieval with hard negatives",
+        "Reranker tuning took an earlier pipeline from 0.912 to 0.927 private; it starts from a model already pretrained for reranking and is tuned with hard negatives on passages from the author's own processed Wikipedia, distributed like the candidates seen at inference",
         "Modified wikiextractor to stop numerical values being deleted, because the existing processed dumps had missing numbers and articles",
         "Search in one stage at passage level instead of article then sentence, which can miss the needed context",
         "Two retrievers (bge-small, MiniLM-L6-v2); removing either cost 0.0012 to 0.0026 private",
@@ -262,13 +262,13 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "A retriever-reader pipeline on a self-crawled STEM Wikipedia corpus of about 500k pages, with gte-base and bge-base retrievers fine-tuned on synthetic MCQs, a DeBERTa-v3-base cross-encoder reranker, DeBERTa and Mistral-7B readers, and zero-shot 70B models on the least confident 5 to 10% of questions.",
+      "summary": "A retriever-reader pipeline on a self-crawled STEM Wikipedia corpus of about 500k pages, with gte-base and bge-base retrievers fine-tuned on synthetic MCQs, a DeBERTa-v3-base cross-encoder reranker, DeBERTa and Mistral-7B readers, and zero-shot 70B models on the least confident 5% of questions.",
       "key_points": [
         "Retrievers fine-tuned with NCE loss and dynamically computed in-batch hard negatives on synthetic MCQs from GPT-3.5, GPT-4, LLaMA2 70b, and Falcon 180b",
         "About 300-token chunks, a short version for search and a longer version with neighbours as reader context",
         "Union of the top 10 chunks of two retrievers, reranked by a cross-encoder, keeping 2 to 4 chunks by a dynamic threshold on relevance",
         "Readers: DeBERTa span classification with cross-option pooling, DebertaV2ForMultipleChoice, PET, and one LoRA-tuned Mistral-7B-OpenOrca",
-        "The least confident 5 to 10% by prediction entropy go to platypus2-70b-instruct and sheep-duck-llama-2 70b zero-shot, scored one option at a time by the yes-minus-no token difference",
+        "The least confident 5% by prediction entropy (after experiments with 5 to 10%) go to platypus2-70b-instruct and sheep-duck-llama-2 70b zero-shot, scored one option at a time by the yes-minus-no token difference",
         "Local validation of the 70B scoring: all options at once 0.91, one option at a time yes-minus-no 0.891"
       ],
       "what_didnt_work": [
@@ -412,7 +412,7 @@
         "Found and fixed a reversed sort order in the public MB notebook's context selection"
       ],
       "what_didnt_work": [
-        "Off-the-shelf ms-marco rerankers did not help the public LB and were dropped; they seemed good on private. ColBERT and the re2g reranker were not pursued",
+        "Off-the-shelf ms-marco rerankers did not help the public LB, though they seemed good on private. ColBERT and the re2g reranker were not pursued",
         "Wikipedia cleaning with mwparserfromhell, LatexNodes2Text, and BeautifulSoup was abandoned",
         "FAISS with other embeddings scored worse than TF-IDF and was dropped; BGE and e5 were not tested",
         "A Llama multiple-choice classifier had CV 0.92 on 100 questions but did poorly on the LB and took 4 to 5 hours of inference, so it was left out"

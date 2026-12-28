@@ -12,7 +12,7 @@
   "n_teams": 2605,
   "summary": "Predict the airway pressure at each of 80 time steps of a breath from a ventilator attached to an artificial test lung, given the inspiratory valve input u_in, the expiratory valve flag u_out and the lung attributes R and C. The valve input was not an independent signal: a PID controller had produced it from the measured pressure, and the pressure sensor reported only 950 discrete values, so the target could be recovered exactly for a large part of the data by anyone who reconstructed the controller. For everyone else it was a dense sequence-regression contest in which scores were packed within a few thousandths.",
   "baseline": "Public notebooks trained bidirectional LSTM models (Theo Viel's simple LSTM starter, tenffe's TensorFlow bidirectional LSTM, DLastStark's 'gb-vpp-pulp-fiction' LSTM-GRU set) on a shared pool of lag, difference and cumulative-sum features scaled with RobustScaler, regressed pressure alone, and blended by median with rounding to the discrete pressure values. A five-person team that relied on these notebooks and their ensembles reports LB 0.1295, which it places at 76th, silver level; rank 49 scored 0.1293 and the last gold 0.1119.",
-  "what_separated_top": "Ranks 1, 2 and 4 read the hosts' paper, worked out that u_in was the output of a PID controller driven by the measured pressure, and inverted that controller to get the exact pressure for a large share of the rows; rank 2 did this on top of an unmodified public notebook. The best teams without the inversion (ranks 3, 5, 6) won on execution of sequence models: auxiliary pressure-difference targets, mixup, very long training, and many full-data seeds of one strong architecture, where the silver zone blended many weaker models derived from public notebooks.",
+  "what_separated_top": "Ranks 1, 2 and 4 used the hosts' paper, each for different parts of the solution, worked out that u_in was the output of a PID controller driven by the measured pressure, and inverted that controller to get the exact pressure for a large share of the rows; rank 2 did this on top of the seven models of a public notebook. The best teams without the inversion (ranks 3, 5, 6) won on execution of sequence models: auxiliary pressure-difference targets (ranks 3 and 6), mixup (rank 3), very long training (ranks 5 and 6), and seeds of one strong architecture (all three, trained on the full data at ranks 5 and 6), where the removed silver-level team took a median of about 50 models built on public notebooks.",
   "leaderboard_note": "Private scores: rank 1 0.0575, rank 3 0.0970, rank 5 0.1022, rank 6 0.1023, rank 10 0.1097, rank 15 (last gold) 0.1119, rank 16 (first silver) 0.1124, rank 49 0.1293. The rows for ranks 2, 4 and 9 and the bronze cutoff were not read. Shake-up was small: ranks 6 and 33 both say CV, public and private agreed.",
   "sources": [
     {
@@ -97,14 +97,14 @@
         "The integral term of the PID had to be written in a decaying, weight-decay form; the textbook formula did not match the data",
         "Brute force over the discrete pressure values was made about 1000 times faster by a linear extrapolation shortcut",
         "Handling the triangular noise from section 4.2 of the hosts' paper and running the equations backward matched another 5 to 6% of the data",
-        "Neural part: LSTM on u_in, u_out, time_step and R, C dummies trained far past the public starter (validation loss about 0.15 to 0.139, LB 0.1209), LSTM plus CNN-transformer LB 0.1250, blend near 0.1107",
+        "Neural part: LSTM on u_in, u_out, time_step and R, C dummies trained far past the public starter (validation loss about 0.15 to 0.139, LB 0.1209), LSTM plus CNN-transformer LB 0.1250, blend 'somewhat higher than 0.1107'",
         "The team notes that public notebooks built the 'area' feature without the time-step difference, so it was not a true integral"
       ],
       "what_didnt_work": [
         "Vanilla textbook PID formulas did not reproduce u_in",
         "Random initial values of the integral limited how many breaths could be matched",
         "Brute force over both pressure values (950 x 950 combinations) without the extrapolation shortcut was too slow",
-        "Extra feature engineering did not help the raw-feature LSTM",
+        "Extra feature engineering for the raw-feature LSTM: the write-up only implies that it did not help, by saying that only the second architecture benefited",
         "Pseudo labeling looked good on the leaderboard but did not improve the final score (team member's comment in the rank 6 thread)"
       ],
       "stack": ["pid-inversion", "matching", "brute-force-search", "lstm", "cnn-transformer", "adamw", "reducelronplateau", "pytorch"]
@@ -124,7 +124,7 @@
       ],
       "summary": "The neural predictions are seven models of the public notebook 'gb-vpp-pulp-fiction', combined with the publicly shared better_than_median() function. For each breath the author then identifies the P or PI controller that generated u_in and replaces the network's prediction with the output of the inverse controller wherever that is possible.",
       "key_points": [
-        "The base models were taken unchanged from a public notebook; the author says he would not have invented the architecture",
+        "The base models are seven models of a public notebook; the author says he would not have invented the architecture",
         "Key observation: u_in is not an independent variable, and the pressure sensor returns one of 950 discrete values",
         "The inverse of the PI controller is searched over candidate first pressures in order of decreasing frequency, vectorized with numpy and run in parallel over breaths; it takes more than nine hours on local CPUs",
         "The author states that PI controllers cover about 85% of the data; a D term was not investigated",
@@ -183,8 +183,8 @@
         "u_in depends linearly on the measured pressure through the controller, so the mapping can be inverted to recover the pressure exactly",
         "Exact values for about 30% of inspiratory rows, touching about 50% of breaths; the search takes about 5 minutes for the whole test set",
         "The integral is a moving average with exponential decay and the derivative term is unused; the discrete values of Kp, Ki and the target pressure come from the hosts' paper",
-        "Clue that led there: an LSTM predicts the first pressure with MAE about 0.15, while u[0], R and C alone allow only about 0.5",
-        "The author found the dependence in the final week, after treating u_in as a fixed function for several weeks"
+        "The author noticed that an LSTM predicts the first pressure with MAE about 0.15, while u[0], R and C alone allow only about 0.5",
+        "The author found the dependence about a week before the deadline, after treating u_in as a fixed function for several weeks"
       ],
       "what_didnt_work": [
         "An ODE-style recurrent network dq/dt = F(q, u_in) that ignores future u_in reached only about 0.5",
@@ -239,14 +239,14 @@
           "access": "fetched"
         }
       ],
-      "summary": "A single four-layer bidirectional LSTM (hidden size 512) on a few unnormalized features, with two additions: the u_in and pressure curves of a similar training breath are fed as extra input, and the model is trained on several auxiliary targets. The final submission is more than 30 seeds trained on the full data, plus pseudo-labeled models.",
+      "summary": "A single four-layer bidirectional LSTM (hidden size 512) on unnormalized features, with two additions: the u_in and pressure curves of a similar training breath are fed as extra input, and the model is trained on several auxiliary targets. The final submission is more than 30 seeds trained on the full data, plus pseudo-labeled models.",
       "key_points": [
         "Neighbour input: within the same R and C, breaths are ranked by MAE of u_in; one of the top 5 neighbours is drawn at random in training and its u_in, pressure and their differences are added as features",
         "At inference the model runs with each of the 5 neighbours and the outputs are averaged",
         "Auxiliary targets: pressure diff, diff2, pressure minus the neighbour's pressure, and a 950-class label with weight 0.025; a member puts all targets together at 0.005 or more",
         "20 fold models LB 0.1040; 30+ seeds on the full data 0.0999; 14 pseudo-labeled models 0.0998",
-        "The team reports good correlation between CV and both leaderboards and says full-data training is safe only because of that",
-        "After pseudo labeling the CV is no longer correct, so the original validation set should be kept"
+        "The team reports good correlation between CV and both leaderboards; comments under the write-up warn that full-data training is dangerous without it",
+        "After pseudo labeling the CV is no longer correct; a comment under the write-up suggests trying to keep the original validation set"
       ],
       "what_didnt_work": [
         "Many features and normalization",

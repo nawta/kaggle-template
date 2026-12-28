@@ -22,7 +22,7 @@
   "n_teams": 2706,
   "summary": "Score student argumentative essays on a 1 to 6 scale. The roughly 17k training essays came from two sources, about 13k from the public Persuade 2.0 corpus and about 4.4k new 'Kaggle-only' essays, and the two were scored with slightly different criteria. The hidden test set resembled the Kaggle-only part, and QWK reacts strongly to rounding thresholds, so the public leaderboard was a poor guide.",
   "baseline": "The common start was the public DeBERTa-v3-small regression starter (CV 0.820, public 0.800) trained on all essays mixed together. The most forked public notebooks added LightGBM and XGBoost on about 13,000 count, tf-idf and DeBERTa out-of-fold features; according to a silver medalist's blog these notebooks and their derivatives scored 0.83518 or more on private, inside the top 5%, and at least ranks 33 to 49 of the leaderboard share the identical score 0.83525.",
-  "what_separated_top": "The top teams treated the Persuade essays and the Kaggle-only essays as two distributions with incompatible labels: they pre-trained on the old source and fine-tuned on the new one (ranks 1, 2, 3, 5) or told the model the source (ranks 4, 6), and they chose models by validation on the Kaggle-only part. Most of the field trained on the mixed data and tuned thresholds and blends against a public leaderboard that did not track private; rank 1 sat at public rank 619 and rank 4 at public rank 1277.",
+  "what_separated_top": "The top teams treated the Persuade essays and the Kaggle-only essays as two distributions with incompatible labels: they trained first on the old source (ranks 3 and 5 on both sources together) and then fine-tuned on the new one (ranks 1, 2, 3, 5) or told the model the source (ranks 4, 6), and ranks 3, 4, 5 and 6 validated on the Kaggle-only part. Most of the field trained on the mixed data and tuned thresholds and blends against a public leaderboard that did not track private; rank 1 sat at public rank 619 and rank 4 at public rank 1277.",
   "leaderboard_note": "Rank 1 scored 0.84128 (blog of the rank 110 author; the write-up says 0.841). Rank 14, the last gold row visible, scored 0.83588 and rank 16 (silver) 0.83581; the same blog gives the gold cutoff as 0.83583. Silver reached down to about 0.83518. The bronze cutoff was not read. Shake-up was large: a third-party recap says ranks moved strongly for roughly the top 1,300 teams; rank 1 came from public 619, rank 4 from public 1277, rank 6's chosen submission sat at public 1,200+, and rank 5 fell from public 3.",
   "sources": [
     {
@@ -76,12 +76,12 @@
           "access": "fetched"
         }
       ],
-      "summary": "DeBERTa-large regressors pre-trained on the old Persuade essays and fine-tuned on the new essays, then retrained on old essays relabeled by the fine-tuned ensemble in two pseudo-label rounds. Every model was a 3-seed average, thresholds were fitted per model, and the final submission was a simple average of 4 models chosen by CV while the author was at public rank 619.",
+      "summary": "DeBERTa-large regressors pre-trained on the old Persuade essays and fine-tuned on the new essays, then retrained on old essays relabeled in two pseudo-label rounds, first by the fine-tuned ensemble and then by the ensemble retrained on those labels. Every model was a 3-seed average, thresholds were fitted per model, and the winning one of three final submissions was a simple average of 4 models chosen by CV while the author was at public rank 619.",
       "key_points": [
-        "Pre-train on old data, fine-tune on new data: +0.015 on the public leaderboard",
-        "Two rounds of pseudo-labeling the old essays with the ensemble fine-tuned on new data: +0.004 to 0.007; round 1 target was mean(score, prediction), round 2 the prediction alone, kept as floats",
+        "Pre-train on old data, fine-tune on new data: at least +0.015 on the public leaderboard",
+        "Two rounds of pseudo-labeling the old essays: +0.004 to 0.007, on a score the author does not name; round 1 target was mean(score, prediction) from the ensemble fine-tuned on new data, round 2 the prediction alone from the ensemble retrained on round 1 labels, kept as floats",
         "3-seed averaging of every model to make results predictable",
-        "Thresholds fitted per model (Powell on 1 - QWK, averaged over 15 starts), never refitted after ensembling; simple averages to limit ensemble overfitting",
+        "Thresholds fitted per model (Powell on 1 - QWK, averaged over 15 starts), never refitted after ensembling; the winning submission was a simple average, the other two used fitted weights",
         "Chosen submission: 4 DeBERTa-large, pseudo-label rounds 1+2, simple average, CV 0.832, public 0.824, private 0.841; the two diversity-selected submissions scored 0.837 and 0.838",
         "Regression with MSE or BCE on targets scaled to [0, 1], context 1024, CLS and GeM pooling, dropout 0, added newline and double-space tokens",
         "DeBERTa-base looked fine on public, but CV and private both favoured large"
@@ -150,10 +150,10 @@
           "note": "Fetched through /discussion/517014, which resolves to this write-up."
         }
       ],
-      "summary": "DeBERTa-v3 base and large regressors with MLM pre-training and frozen lower layers, trained in two stages: stage 1 on both sources with checkpoints picked on the new data (Data B), stage 2 on Data B with soft labels from stage-1 out-of-fold predictions and checkpoints picked on the Persuade data (Data A). Ten models were combined with Nelder-Mead weights and plain rounding.",
+      "summary": "DeBERTa-v3 base and large regressors with MLM pre-training and frozen lower layers, trained in two stages: stage 1 on both sources with checkpoints picked on the new data (Data B), stage 2 on Data B with soft labels from stage-1 out-of-fold predictions and checkpoints picked on the Persuade data (Data A). Ten models were combined with Nelder-Mead weights, and threshold adjustment did not work.",
       "key_points": [
         "The author names the use of the competition-specific data (Data B) as the most important factor",
-        "Ablation: GroupKFold by prompt gave CV 0.818, public 0.826, private 0.828; the Data B focused scheme gave CV 0.828, public 0.826, private 0.838",
+        "Comparison: GroupKFold by prompt gave CV 0.818, public 0.826, private 0.828; the Data B focused scheme, which changed the folds and the training stages together, gave CV 0.828, public 0.826, private 0.838",
         "Cross-evaluation between stages: stage 1 checkpoints chosen on Data B, stage 2 checkpoints chosen on Data A to limit overfitting to the 4.4k new essays",
         "Soft labels from stage-1 out-of-fold predictions in stage 2, MLM pre-training, and dropout off are listed as what worked",
         "Validation moved from GroupKFold by prompt to MultilabelStratifiedKFold on prompt and score, split separately for Data A and Data B",
@@ -161,7 +161,7 @@
         "deberta-v3-base gave steadier CV and leaderboard behaviour than large"
       ],
       "what_didnt_work": [
-        "Threshold adjustment; simple rounding was kept",
+        "Threshold adjustment",
         "Pseudo-labeling FeedbackPrize essays",
         "Auxiliary labels from FeedbackPrize models: no CV or public gain",
         "Gaussian process regression",
@@ -239,7 +239,7 @@
         "A persuade flag as a feature, set to 0 for every test essay",
         "TfidfVectorizer and CountVectorizer fitted on the test set only; DeBERTa inference length raised to 1536",
         "LightGBM labels moved toward the DeBERTa prediction when they differed by more than 2; original labels kept for validation",
-        "Final choice by 50% CV and 50% leaderboard; the chosen submission scored 0.817 on public, and a 0.824 public submission (25th at the time) scored 0.832 private, about rank 500",
+        "Final choice by 50% CV and 50% leaderboard; the chosen submission scored 0.817 on public, and a 0.824 public submission (25th at the time) scored 0.832 private, rank 500+",
         "The author says the gains were subtle and luck may have played a large part"
       ],
       "what_didnt_work": [
@@ -294,7 +294,7 @@
       "key_points": [
         "Validation on Kaggle-only data, which he reports tracked the public leaderboard",
         "Bootstrapped Nelder-Mead threshold optimization, ordinal log loss and new tokens rated high impact",
-        "Persuade 2.0 data and relabeling with out-of-fold predictions rated low impact",
+        "Persuade 2.0 data rated low impact; relabeling with out-of-fold predictions 'slightly worked'",
         "No two-stage schedule and no source information in the model"
       ],
       "what_didnt_work": [

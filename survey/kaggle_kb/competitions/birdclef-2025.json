@@ -21,9 +21,9 @@
   ],
   "metric": "Birdclef ROC AUC (macro-averaged ROC-AUC over species)",
   "n_teams": 2025,
-  "summary": "Predict the probability of 206 species (birds, amphibians, mammals, insects) for every 5-second window of one-minute soundscapes from the Middle Magdalena Valley of Colombia. Training audio is clip-level-labeled focal recordings from Xeno-canto, iNaturalist and the Colombian Sound Archive, many with spoken commentary and unlabeled background species, while the test set is passive soundscapes; some classes have fewer than five recordings. Inference runs on CPU in 90 minutes, and no team found a local validation scheme that tracked the leaderboard.",
+  "summary": "Predict the probability of 206 species (birds, amphibians, mammals, insects) for every 5-second window of one-minute soundscapes from the Middle Magdalena Valley of Colombia. Training audio is clip-level-labeled focal recordings from Xeno-canto, iNaturalist and the Colombian Sound Archive, many with spoken commentary and unlabeled background species, while the test set is passive soundscapes; some classes have fewer than five recordings. Inference runs on CPU in 90 minutes, and no write-up read describes a local validation scheme that tracked the leaderboard throughout (rank 2's did only up to about 0.9 public).",
   "baseline": "Supervised training of an EfficientNet CNN or SED model on 5-second mel-spectrogram crops of train_audio scored about 0.82 to 0.87 on the public leaderboard: rank 2 gives 0.83 to 0.84 for its baseline, rank 5 gives 0.836 to 0.842 for stage-1 ensembles, rank 13 gives 0.84 to 0.85 for its starting SED code, and rank 38 gives 0.817 for its own EfficientNet-B0. Rank 38 also cites public SED kernels at 0.86 and 0.85 and blended their predictions into a 0.902 private submission. The silver zone read here spans 0.918 (rank 15) to below 0.899 (rank 49), so a supervised-only baseline sat well under it; where the baseline placed exactly was not established.",
-  "what_separated_top": "Gold teams made the unlabeled train_soundscapes the main training signal through repeated self-training (up to three rounds at rank 2, four at ranks 1 and 7, six to seven at rank 5) with explicit noise control on the pseudo labels, then added inference context (overlapping framewise averaging or file-level rescaling) and manual cleaning of the training audio. The silver write-ups read stopped at zero to two pseudo-label rounds on 5-second crops, with automated voice removal only, and one of them leaned on public SED predictions.",
+  "what_separated_top": "Six gold teams (ranks 1, 2, 5, 6, 7 and 10) trained on the unlabeled train_soundscapes through repeated self-training (up to three rounds at rank 2, four at ranks 1 and 7, four to five on train_audio plus two with soundscapes at rank 5), with explicit noise control on the pseudo labels at ranks 1, 2, 6 and 10. Some gold teams also added inference context (overlapping framewise averaging or file-level rescaling) and manual cleaning of the training audio. The silver write-ups read stopped at zero to two pseudo-label rounds; ranks 28 and 38 trained on 5-second crops with automated voice removal only, and rank 38 leaned on public SED predictions.",
   "leaderboard_note": "Private scores: rank 1 about 0.930 (from the rank 1 and rank 38 write-ups; the row was missing from the leaderboard extract), rank 2 0.92893, rank 3 0.92801, gold cutoff (rank 14) 0.91848, first silver (rank 15) 0.91787, rank 49 (silver, last row read) 0.89873. The bronze cutoff was not read. Shake-up looks mild: rank 1 says most public results correlated with private, rank 4 rose from public 11th, rank 26 fell from public 20th, and the rank 38 author reports public 45th.",
   "sources": [
     {
@@ -83,15 +83,15 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "A solo seven-model ensemble of SED models on 20-second mel chunks, trained with four iterations of Noisy Student self-training in which every labeled clip is mixed with a pseudo-labeled soundscape chunk. Pseudo labels are sharpened with a power above 1, students use stochastic depth, and a separate EfficientNet-B0 trained on extra insect and amphibian recordings covers the non-bird tail. Inference averages overlapping framewise predictions from neighboring chunks.",
+      "summary": "A solo seven-model ensemble of SED models on 20-second mel chunks, trained with four iterations of Noisy Student self-training in which every labeled clip is mixed with a pseudo-labeled soundscape chunk. Pseudo labels are sharpened with a power above 1 from the second iteration on, students use stochastic depth, and a separate EfficientNet-B0 trained on extra insect and amphibian recordings covers the non-bird tail. Inference averages overlapping framewise predictions from neighboring chunks.",
       "key_points": [
         "Four self-training iterations: public 0.909, 0.918, 0.927, 0.930; iteration 5 gave nothing",
         "MixUp of each labeled clip with a random pseudo-labeled soundscape chunk at constant weight 0.5; mixing ratio 0 to 1.0 moved public 0.872 to 0.898",
-        "Power above 1 on pseudo-label probabilities per iteration to cut noise; temperature scaling on logits made results worse",
+        "Power above 1 on pseudo-label probabilities from the second iteration on to cut noise; temperature scaling on logits made results worse",
         "Chunk length ablation on a supervised 5-model SED EfficientNet-B0 ensemble: 5 s 0.842, 10 s 0.864, 15 s 0.87, 20 s 0.872, 30 s 0.872 public",
         "drop_path_rate 0.15 in students: up to +0.005 public for some models; no gain in supervised training",
         "Separate Amphibia/Insecta EfficientNet-B0 on 17,197 extra Xeno-Canto recordings (544 insect and 113 amphibian species): +0.002 to +0.003",
-        "No CV tracked the leaderboard, so ideas were judged on public LB with 2 to 5 fold models ensembled to reduce seed variance"
+        "The author did not find a good correlation between CV and the leaderboard, so ideas were judged on public LB with 2 to 5 fold models ensembled to reduce seed variance"
       ],
       "what_didnt_work": [
         "Putting pseudo-labeled samples into batches separately instead of mixing them into labeled clips",
@@ -191,7 +191,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "A solo ensemble of 16 EfficientNet-family SED models on 10-second clips, trained with a custom pairwise soft-AUC loss that accepts soft labels, on labeled clips plus soundscapes pseudo-labeled by 10 first-stage SED models. No external data or pretraining is used.",
+      "summary": "A solo ensemble of 16 EfficientNet-family SED models on 10-second clips, trained on labeled clips plus soundscapes pseudo-labeled by 10 first-stage SED models. The author wrote a custom pairwise soft-AUC loss that accepts soft labels; the write-up does not say which of the final models used it. No external data or pretraining is used.",
       "key_points": [
         "SoftAUCLoss, a pairwise log-loss AUC surrogate with soft-label support, plus semi-supervised learning: single tf_efficientnetv2_b0 LB 0.850 to 0.901",
         "Cross-entropy models had clearly better CV and clearly worse LB than soft-AUC models",
@@ -230,7 +230,7 @@
       "summary": "Thirteen EfficientNet SED models on random 10-second segments, using only the 2025 data. The team framed the task as missing secondary labels: four to five rounds of self-distillation on train_audio enrich the labels, then two more rounds add pseudo-labeled train_soundscapes at 1:1 per batch. Training audio was cleaned by hand after Silero VAD flagged human voice, and inference uses 2.5-second overlap with OpenVINO.",
       "key_points": [
         "Self-distillation with re-initialized weights each round, tf_efficientnetv2_s public: 0.839 stage 1, 0.863 after 2 rounds, 0.884 after 5, 0.921 after two more rounds with soundscapes",
-        "Inference with 2.5-second overlap: ensemble 0.919 to 0.928 public and 0.917 to 0.924 private; smoothing added nothing on top",
+        "Inference with 2.5-second overlap: ensemble 0.919 to 0.928 public and 0.917 to 0.924 private (the page labels the starting row \"Raw Score (Group A only)\"); smoothing added nothing on top",
         "Silero VAD to flag human voice, then manual removal with a listening tool; call segments hand-picked for classes with fewer than about 30 files",
         "Teacher predictions mixed with the original primary and secondary labels as targets",
         "Declined a power adjustment for low-ranked classes that raised public LB, citing overfitting risk"
@@ -275,13 +275,13 @@
           "note": "Fetched through the old URL https://www.kaggle.com/c/birdclef-2025/discussion/584015."
         }
       ],
-      "summary": "A blend of two pipelines: SED expert models for all species, 146 bird species, 70 major bird species and 136 rare species, trained over four pseudo-label cycles with half of each batch from soundscapes, plus two CNNs on 5 and 8 second chunks. Logits are min-max scaled before a weighted mean, and a soundscape-level adjustment with per-chunk maxima is applied.",
+      "summary": "A blend of two pipelines: SED expert models for all species, 146 bird species, 70 major bird species and 136 rare species, trained over four pseudo-label cycles with half of each batch from soundscapes, plus two CNNs on 5 and 8 second chunks. Logits are min-max scaled before a weighted mean, and a soundscape-level adjustment with the per-species maximum over 12 chunks is applied.",
       "key_points": [
         "All-species SED: baseline 0.866 public / 0.873 private, pseudo iteration 2 0.898 / 0.900, linear merge of iteration checkpoints 0.891 / 0.908",
-        "Soundscape-level post-processing with per-chunk max logits: about +0.01 LB",
-        "Human-in-the-loop cleaning and label correction: little change on public, about +0.02 private",
+        "Soundscape-level post-processing with the per-species maximum over 12 chunks: about +0.01 LB",
+        "Human-in-the-loop cleaning and label correction: little change on public, about +0.02 private, listed by the authors under \"Not Fully Verified\"",
         "Expert models per species group, including a 136-rare-species SED with insect-only mixup and focal loss scaled by 0.25",
-        "Several tricks raised public and hurt private (insect-restricted mixup strongly, BirdNET clip extraction slightly helped private only)",
+        "Two tricks raised public and hurt private (insect-restricted mixup strongly, BirdNET clip extraction slightly helped private only)",
         "OpenVINO with async queue and NNCF quantization to fit the ensemble"
       ],
       "what_didnt_work": [
@@ -339,7 +339,7 @@
       ],
       "summary": "A four-step build on the BirdCLEF 2023 2nd-place SED code: a cleaned tf_efficientnetv2_s base model with sumix, pseudo-labeled 5-second soundscape clips sampled into training, an ensemble with seresnext26t and v2_b3, and an added rare-species model.",
       "key_points": [
-        "Starting SED code scored 0.84 to 0.85; voice removal (+0.003), data cleaning (+0.003) and sumix instead of mixup (+0.01) brought the base model to 0.865 public",
+        "Starting SED code scored 0.84 to 0.85; voice removal (+0.003 LB), data cleaning (+0.003 LB) and sumix instead of mixup (+0.01) brought the base model to 0.865 public",
         "Pseudo-labeled 5-second soundscape clips sampled into training: +0.03 to +0.04",
         "seresnext26t (0.899) and v2_b3 (0.901) added to the ensemble",
         "A rare-species model added in the last step is credited with a large boost; the page prints \"+0.1\" LB, implausible next to models at about 0.90 and a final 0.91858",

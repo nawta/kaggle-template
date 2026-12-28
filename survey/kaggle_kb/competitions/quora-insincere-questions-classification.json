@@ -26,9 +26,9 @@
   ],
   "metric": "F1 score on the binary label at a threshold the team chooses (the solutions index names it F-Score)",
   "n_teams": 4037,
-  "summary": "Classify Quora questions as sincere or insincere, with about 6% positives and F1 as the metric, so the decision threshold is part of the model. Training and prediction had to fit in one Kaggle kernel (2 hours on GPU, 6 on CPU) with no internet and no external data except four whitelisted pretrained word-embedding files, and the kernel was rerun on a hidden stage-2 test set. Single RNN runs varied by about as much as the improvements people were comparing, and cross-validation and the public leaderboard disagreed for most participants.",
+  "summary": "Classify Quora questions as sincere or insincere, with about 6% positives and F1 as the metric, so the decision threshold is part of the model. Training and prediction had to fit in one Kaggle kernel (2 hours on GPU, 6 on CPU) with no internet and no external data except four whitelisted pretrained word-embedding files, and the kernel was rerun on a hidden stage-2 test set. Single RNN runs varied by about as much as the improvements people were comparing, and the roughly 18 participants who compared cross-validation with the public leaderboard in a mid-competition thread found no consistent relation.",
   "baseline": "The public-kernel recipe, as the teams that forked it describe it (ranks 4 and 20, the bronze repository, and the kernels rank 22 links): clean the text with contraction and misspelling tables, tokenize with the Keras Tokenizer, load frozen GloVe and Paragram vectors (averaged or concatenated), train one LSTM/GRU network over 4 to 5 folds and search the threshold on out-of-fold predictions. Participants running such models reported CV near 0.675 to 0.69 and about 0.69 to 0.70 on the public leaderboard in a mid-competition thread. The 'PyTorch starter' kernel that rank 4 built its preprocessing on scores 0.69487 private, about 0.011 below rank 49 (0.70568). The code of the public kernels and the bronze cutoff were not read, so their exact placement is not established.",
-  "what_separated_top": "With a 2-hour kernel and only frozen word vectors allowed, architecture hardly mattered. The top teams won on the embedding layer (a vector for as many words of a cased, uncapped train+test vocabulary as possible; ranks 2 and 4 also trained embeddings on the competition text), on speed tricks that bought more runs of one small RNN, and on judging every change by cross-validated ensembles of runs, where the field compared single runs or followed a noisy public leaderboard that the 0.70 public kernels overfitted.",
+  "what_separated_top": "With a 2-hour kernel and only frozen word vectors allowed, architecture hardly mattered. The top teams won on the embedding layer (a vector for as many words of a cased, uncapped train+test vocabulary as possible; ranks 2 and 4 also trained embeddings on the competition text), on speed tricks that bought more runs of one small RNN, and, at ranks 1 and 2, on judging changes by cross-validated ensembles of runs, where the field compared single runs or followed a noisy public leaderboard that the 0.70 public kernels overfitted.",
   "leaderboard_note": "Private: rank 3 0.71157, rank 5 0.71134, rank 9 0.70999, rank 10 0.70964 (from the write-up), rank 17 0.70774 (gold), rank 19 0.70750 (first silver row shown), rank 49 0.70568. The rows for ranks 1, 2, 4, 7, 10 and 18 were missing from the extract; with 4,037 teams Kaggle's rule puts the gold zone at ranks 1 to 18, silver to 201 and bronze to 403. The bronze cutoff score was not read. Ranks 3 to 49 span 0.006. The same submission scored about 0.004 to 0.009 higher on private than on public (rank 10: 0.70551 to 0.70964 and 0.70061 to 0.70921; an unranked solution: 0.69536 to 0.70140). Shake-up: rank 26 came from about 400th on public, and rank 20 never passed 0.70 on public.",
   "sources": [
     {
@@ -126,7 +126,7 @@
       ],
       "summary": "One small network, a Bi-LSTM with 128 units followed by a Conv1D of kernel size 1 and global max pooling plus a few statistical features, fitted more than 10 times on the full training set and combined by averaging predicted ranks. The work went into the embedding lookup (a weighted GloVe and Paragram mix over an uncapped, cased train+test vocabulary with fallback lookups), into per-batch padding that bought more runs inside the time limit, and into a 10-fold validation that scored ensembles of repeated fits instead of single runs.",
       "key_points": [
-        "Vocabulary from train and test, no lowercasing, no vocabulary limit; each token is looked up as is, then as singular/plural, lowercase and with special tokens removed; about 50k public-test tokens stay unmatched and share one random OOV vector",
+        "Vocabulary from train and test, no lowercasing, no vocabulary limit; tokens are also looked up in singular/plural and lowercase forms and with special tokens removed; about 50k public-test tokens stay unmatched and share one random OOV vector",
         "Validation: 10-fold CV, the same model fitted up to v times per fold and the cumulative ensemble scored, compared by median or mean over folds; the author says a single out-of-fold score misleads",
         "Padding and truncation per batch, truncating to the 95th percentile length inside the batch, so that more models fit the 2-hour limit; the best private run took about 6000 seconds",
         "More than 10 fits of the same model on the full training set, combined by averaging ranks, which was more stable than averaging probabilities",
@@ -208,13 +208,13 @@
           "note": "Post plus the author's replies in the comments. The linked kernel https://www.kaggle.com/wowfattie/3rd-place was not read."
         }
       ],
-      "summary": "A network with two global max pooling layers on top of pretrained vectors (the write-up does not describe the layers further), where the effort went into finding a vector for as many tokens as possible: spaCy tokenization without truncation, punctuation kept, and stemmers, lemmatizers and spell correctors as lookup fallbacks. All hyperparameters were tuned on a local 5-fold CV, the submission kernel trained on all the data, and checkpoints of the run were combined by a weighted average of probabilities before thresholding.",
+      "summary": "A network with two global max pooling layers on top of pretrained vectors (the write-up does not describe the layers further), where the effort went into finding a vector for as many tokens as possible: spaCy tokenization without truncation, punctuation kept, and stemmers, lemmatizers and spell correctors tried to find word vectors. All hyperparameters were tuned on a local 5-fold CV, the submission kernel trained on all the data, and the author lists a checkpoint ensemble and, separately, a weighted average of probabilities before thresholding, without tying the weights to the checkpoints.",
       "key_points": [
         "Names word-vector coverage as one of the keys: more of the training text is usable, and words unseen in training still land near similar words",
         "spaCy tokenizer, no truncation of tokens, punctuation kept; no heavy manual cleaning",
-        "Stemmers, lemmatizers and spell correctors used only to find a vector for a token that has none",
+        "Stemmers, lemmatizers and spell correctors tried to find word vectors",
         "Local 5-fold CV to tune every hyperparameter, then training on all data in the kernel because of the time limit",
-        "Checkpoint ensemble: weighted average of the probabilities of several checkpoints, then one threshold; no other post-processing"
+        "Checkpoint ensemble; in a separate reply, a weighted average of probabilities (not tied to the checkpoints), then one threshold; no other post-processing"
       ],
       "what_didnt_work": [
         "Filtering out PUNCT tokens had no effect",
@@ -242,7 +242,7 @@
           "note": "Team name taken from the URL slug; the author is k-fujikawa. Code at https://github.com/k-fujikawa/Kaggle-Quora-Insincere-Questions-Classification, not read."
         }
       ],
-      "summary": "A two-layer BiLSTM (128 units) with max pooling and an MLP head, trained over 5 folds and averaged. The pretrained GloVe and Paragram vectors were fine-tuned on the competition's train and test text with Word2Vec (CBOW), and each fold model received a random 400 of the 600 embedding dimensions, which cut cost and made the fold models differ.",
+      "summary": "A two-layer BiLSTM (128 units) with max pooling and an MLP head, trained over 5 folds and averaged. The word embeddings were fine-tuned on the competition's train and test text with Word2Vec (CBOW), and each fold model received a random 400 of the 600 embedding dimensions, which cut cost and made the fold models differ.",
       "key_points": [
         "Word2Vec (CBOW) fine-tuning of the pretrained embeddings on train+test text",
         "Each fold samples 400 of 600 embedding dimensions at random: cheaper, and more diverse fold models; local CV went down while the public score went up, and the author kept it",
@@ -279,7 +279,7 @@
       "summary": "Two stacked Bi-LSTM layers (128 per cell) with average pooling, max pooling and attention over a fixed 300-d average of GloVe and Paragram, trained over 5 folds. The author credits two things: bucketing by sequence length, which made training more than 3 times faster and allowed 9 epochs per fold, and checkpoint ensembling inside each fold.",
       "key_points": [
         "Bucketing by sequence length: training more than 3x faster, so 9 epochs per fold fit in the kernel (max sequence length 400, batch size 512)",
-        "Checkpoint ensembling within each fold: average validation F1 about 0.694 without it and about 0.700 with it",
+        "Checkpoint ensembling within each fold: average validation score about 0.694 without it and about 0.700 with it",
         "Fold models averaged by probability, and the per-fold thresholds averaged",
         "NLTK TweetTokenizer; words containing '*' mapped to one FWORD token whose vector is an average of swear-word vectors; OOV words get an averaged vector",
         "Plain average of GloVe and Paragram, kept frozen; Adam with default parameters"
