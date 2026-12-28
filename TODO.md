@@ -19,7 +19,7 @@
 - [x] Claude Code を起動し、セッション開始時の状態表示・`input/` への編集の拒否・提出コマンド前の確認が働くこと（macOS・Claude Code 2.1.355 のヘッドレス実行で確認。`docs/guardrail_audit.md` の実験4）
 - [ ] 対話画面で、確認のダイアログが出て、承認すると実行されること（ヘッドレスでは「実行しない」になることだけ確認した）
 - [ ] `bypassPermissions` のモードで、フックの ask がどう扱われるか（このマシンでは bypass に入れず未測定。`docs/guardrail_audit.md` の実験1）
-- [ ] `/review4` を1回実行し、`reviewers.env` のモデル名が通ること（通らなければ出力の注記に従って直す）
+- [x] `/review4` を1回実行し、`reviewers.env` のモデル名が通ること（macOS で Claude 2 モデルと Codex 2 モデルが結果を返した。CodeRabbit は `cr` が未インストールで未実行）
 - [ ] `/doctor prompt-audit` で指示ファイルの矛盾と古い記述を確認
 - [ ] `~/.claude/skills/review4` が残っていれば消すか別名にする（personal 側が優先されるため。`tools/setup_agent_skills.sh status`）
 - [ ] GitHub Actions の CI が通ること（push 後）
@@ -28,8 +28,8 @@
 - [x] macOS で: `tools/run_bg.sh stop` が子プロセスごと止めること、TERM で止まらないジョブが 10 秒後に強制終了されること（macOS の bash 3.2.57 でテストが通る。同名ジョブの拒否が落ちていたのは、全角文字の隣の変数名の読み違いで、修正済み）
 - [x] macOS で: 提出台帳のロック（フォルダへの `flock`）が働くこと（macOS でテストが通る）
 - [ ] Hydra で学習した run の `config.yaml` と、`kernel/inference.py` が表示する設定が一致すること。学習の記録が無い run の yaml の読み直しは、本物の Hydra と突き合わせていない
-- [ ] Claude Code で: Bash のガードが日常のコマンドで止めすぎないこと。止めすぎたコマンドは `tests/test_guard_bash.py` の PASS に足してから直す（独立に書いた「通すべき」133 件は通る。実際の作業での確認はまだ）
-- [ ] Codex と CodeRabbit を含めた `/review4` でのレビュー（実装時は Claude の2モデルでしかレビューできていない。2回目のレビューの修正は、第三者の目を通していない）
+- [ ] Claude Code で: Bash のガードが日常のコマンドで止めすぎないこと。止めすぎたコマンドは `tests/test_guard_bash.py` の PASS に足してから直す（コマンド集の「通すべき」コマンドは通る。うち実装を見ずに書いたものは 110 件。実際の作業での確認はまだ）
+- [ ] CodeRabbit を含めた `/review4` でのレビュー（Claude 2 モデルと Codex 2 モデルでのレビューは、ガードレールの修正に対して2回行った。記録は `docs/guardrail_audit/`）
 
 ### 見送り・未着手
 
@@ -44,7 +44,7 @@
 - [ ] `--mark keep` に、監査エージェント（`score-skeptic`）の判定の記録を求める。いまは文章の手順だけ
 - [ ] アンサンブルのメンバー選びと名前のやり直しによる過学習（`--min-delta` の既定が 0）
 - [ ] `session_context.py` の「今日の提出」は日付の先頭 10 文字で数える。日付の崩れた台帳では 0 と表示される（`tools/submit.py` はエラーにする）
-- [ ] `[validation]` の `time_column` を設定して `train_on="rest"` で学習しても止まらない。`[validation]` 自体は凍結の対象外（編集時の確認だけ）
+- [ ] `competition.toml` の `[validation]` は凍結の対象外（編集時の確認だけ）。台帳の行は、実行のフォルダが消えても以前の「比較可能」のまま残る
 - [ ] 自律ループ: `python -m experiments…` や `run_bg.sh start` を直接呼ぶと上限の検査を通らない。時間切れになっても実行中のジョブは止めない
 - [ ] スキーマ 3 より前の成果物は比較対象外になり、提出もできない（学習し直す）。`--allow-partial` が、評価器の変更など記録された理由を何でも通す。提出のロックは作業ツリーごと（別の作業ツリーからの同時提出は直列にならない）
 - [ ] アンサンブルの nested CV は、他の fold の OOF を作ったベースモデルが外側 fold の正解を見ているので、やや楽観的（`docs/agentic_kaggle.md` に明記）

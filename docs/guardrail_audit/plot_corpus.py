@@ -80,7 +80,7 @@ def main() -> None:
     for text in legend.get_texts():
         text.set_color(TEXT)
     ax.set_title(
-        "Guard decisions on 369 independently written commands, by class",
+        "Guard decisions on 369 audit commands, by class (the 314 in classes were written before reading the guard)",
         fontsize=11,
         color=TEXT,
         loc="left",
