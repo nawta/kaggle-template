@@ -1712,7 +1712,7 @@ def test_the_tables_hold_the_fields_of_the_records(full_kb, statement, expected)
     assert values(full_kb, statement) == expected
 
 
-VERDICT_COLUMNS = ("", "_note", "_url", "_date", "_model")
+VERDICT_COLUMNS = ("", "_when_checked", "_note", "_url", "_date", "_model")
 
 
 @pytest.mark.parametrize(
@@ -1778,6 +1778,17 @@ def test_the_verdict_of_an_insight_is_the_one_that_show_prints(root, full_kb):
     assert verdict("credit-tabular-2018/i1") == ("not checked", None, None, None, None)
     edit_record(root, _set(["insights", 0, "impact"], "+0.20 private LB"))
     assert verdict("bird-audio-2024/i1") == ("stale", note, WRITEUP, "2026-12-28", "opus")
+
+
+def test_an_edit_does_not_hide_the_verdict_that_the_verifier_gave(root, kb, two_competitions, write_checks):
+    assert kb("seal", str(write_checks(check(verdict="unsupported"))))[0] == 0
+    verdicts = "select id, verdict, verdict_when_checked from insights order by id"
+    unchecked = [(f"credit-tabular-2018/i{number}", "not checked", None) for number in (1, 2)]
+    assert values(kb, verdicts) == [("bird-audio-2024/i1", "unsupported", "unsupported"), *unchecked]
+
+    edit_record(root, _set(["insights", 0, "impact"], "+0.20 private LB"))
+    assert "stale, was unsupported" in kb("show", "bird-audio-2024/i1")[1]
+    assert values(kb, verdicts) == [("bird-audio-2024/i1", "stale", "unsupported"), *unchecked]
 
 
 def test_heuristics_lists_each_pattern_and_each_insight_as_a_rule(full_kb):

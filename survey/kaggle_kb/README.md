@@ -143,7 +143,7 @@ python3 tools/kaggle_kb.py build-db
 | `competitions`、`competition_facets` | コンペと、その属性。`facet` は `domain`、`task_type`、`trait` のどれか |
 | `solutions`、`solution_points` | 解法と、その要点。`kind` は `key_point`、`what_didnt_work`、`stack` のどれか |
 | `sources` | 出典。`owner_kind` は `competition` か `solution`、`owner_id` はその id |
-| `insights`、`insight_ranks`、`insight_tags`、`insight_evidence` | insight と、その順位、タグ、根拠。`verdict` は今の判定で、照合していなければ `not checked` |
+| `insights`、`insight_ranks`、`insight_tags`、`insight_evidence` | insight と、その順位、タグ、根拠。`verdict` は今の判定で、照合していなければ `not checked`。`verdict_when_checked` は照合したときの判定で、`stale` になる前の判定が分かる（照合していなければ空） |
 | `patterns`、`pattern_steps`、`pattern_categories`、`pattern_domains`、`pattern_insights`、`pattern_evidence`、`pattern_tags` | 定石と、その手順、カテゴリ、ドメイン、根拠の insight、外部の出典、タグ |
 | `taxonomy` | 列挙値と、その説明 |
 | `queue` | 調査キュー。`status` は `recorded`（レコードがある）、`queued`、`blocked` のどれか。`write_ups` は writeup がある順位の数（重複と、`all solutions`、`?` は数えない） |

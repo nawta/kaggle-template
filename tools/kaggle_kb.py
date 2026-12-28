@@ -1321,6 +1321,7 @@ def insight_records(kb: Kb) -> Iterable[dict]:
             **insight,
             "slug": insight_id.split("/")[0],
             "verdict": verification.get("verdict", "not checked"),
+            "verdict_when_checked": verification.get("verdict_when_checked"),
             "verdict_note": verification.get("note"),
             "verdict_url": verification.get("url"),
             "verdict_date": verification.get("date"),
@@ -1416,8 +1417,9 @@ TABLES: dict[str, tuple[str, Callable[[Kb], Iterable[dict]]]] = {
     "insights": (
         "id TEXT PRIMARY KEY, slug TEXT, title TEXT, category TEXT, gap_type TEXT, winners_did TEXT, field_did TEXT, "
         "contrast_basis TEXT, why_it_mattered TEXT, impact TEXT, transfer TEXT, evidence_level TEXT, confidence TEXT, "
-        f"verdict TEXT /* {VERDICT_REACH}, and field_did only where verdict_note says so */, verdict_note TEXT, "
-        "verdict_url TEXT, verdict_date TEXT, verdict_model TEXT",
+        f"verdict TEXT /* {VERDICT_REACH}, and field_did only where verdict_note says so */, "
+        "verdict_when_checked TEXT /* what verdict was before it went stale */, verdict_note TEXT, verdict_url TEXT, "
+        "verdict_date TEXT, verdict_model TEXT",
         insight_records,
     ),
     "insight_ranks": (
