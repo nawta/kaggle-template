@@ -1,0 +1,696 @@
+{
+  "schema_version": 1,
+  "slug": "AI4Code",
+  "title": "Google AI4Code – Understand Code in Python Notebooks",
+  "url": "https://www.kaggle.com/competitions/AI4Code",
+  "year": 2022,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["ranking_retrieval"],
+  "traits": [
+    "code_competition",
+    "no_internet",
+    "inference_time_limit",
+    "external_data_allowed",
+    "two_stage",
+    "live_forecasting",
+    "temporal_split",
+    "custom_metric",
+    "long_sequences",
+    "large_data",
+    "compute_heavy",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Kendall tau correlation between predicted and true cell orders, with swaps summed over all test notebooks: K = 1 - 4 * sum(S_i) / sum(n_i * (n_i - 1))",
+  "n_teams": 1025,
+  "summary": "Given a Kaggle Python notebook whose code cells are in their true order and whose markdown cells are shuffled, predict the full cell order. About 160,000 public notebooks were provided, notebooks range from a few cells to hundreds, and the adjacent-swap count is summed over notebooks, so long notebooks carry most of the score. Submissions were notebooks with a 9-hour limit and no internet, and the final leaderboard came from rerunning the frozen submissions on notebooks written after the submission deadline.",
+  "baseline": "The reference public notebook was Khoi Nguyen's 'Stronger baseline with code cells': a point-wise codebert-base model that reads one markdown cell plus up to 20 sampled code cells in 512 tokens and predicts the markdown cell's position. Its README expects 0.84+ validation after 3 epochs (model details and score from a search summary of the repository). The 4th place author wrote that most participants used it or a variant as their key model. Variants with 50 code cells and a simple ensemble reached about 0.87 (rank 31, 0.8704 on the final leaderboard), and point-wise blends placed at ranks 38 and 41, in the silver zone.",
+  "what_separated_top": "Ranks 1, 2, 3, 6 and 9 left the point-wise baseline and modeled the whole notebook, or about a hundred cells of it, at once in a list-wise or cell-embedding model. Ranks 1 and 6 ran inference at 5,120 and 4,250 tokens, longer than they trained, and ranks 1 and 2 say that long notebooks weigh more in the metric. Ranks 1, 3 and 6 added a recurrent layer (rank 1 does not say which vectors it reads), and rank 2 added positional encodings on the code side. Ranks 2 and 3 also replaced argmax placement with the position that minimizes expected misplacement, ranks 1, 3, 4 and 6 used MLM pretraining, and ranks 3 and 9 trained on extra Kaggle notebooks. Rank 4 instead chose the code context with a recall model. Among the silver teams read here, ranks 38 and 41 stayed with point-wise models on sampled code cells and rank 25 blended one with bi-encoders, while rank 18 did model the whole notebook but reports it undertrained.",
+  "leaderboard_note": "Final leaderboard after the rerun on newly written notebooks: rank 5 0.9158, rank 7 0.9092, gold cutoff (rank 12) 0.9006, rank 13 0.8990, rank 49 0.8599. The rows for ranks 1 to 4 and the bronze cutoff were not in the extract. Movement between the deadline leaderboard and the final one was not established.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/AI4Code/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The extract held 33 of the top 49 rows. Ranks 1-4, 6, 9-11, 15, 19-21, 28, 34, 38 and 41 were missing in both address forms. After rank 49 it shows the collapsed row range '50 - 1025'."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/AI4Code/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric definition, timeline, 9-hour limit, and the count of 1,135 teams at the submission deadline."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 515 lists the write-up threads for ranks 1-6, 9-11, 15, 18-21, 25, 28, 38 and 41."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/AI4Code/discussion/326970",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Khoi Nguyen's thread 'Open sourcing my solution' for the public baseline. Comments by the 4th place author (gezi) and by xianchao wu (rank 31) say how widely it was used and what it scored."
+    },
+    {
+      "url": "https://github.com/suicao/ai4code-baseline",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "Repository behind the public baseline notebook. The search summary gave the training command (md_max_len 64, total_max_len 512, up to 20 sampled code cells) and the expected 0.84+ validation score."
+    },
+    {
+      "url": "https://github.com/t3bol90/ai4code-but-a-bunch-of-ensembles",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "A team that blended the public point-wise and pair-wise notebooks and reports 0.8531. Final rank unknown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/AI4Code/discussion/365587",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Thread the index lists for rank 5. The page came back as 'This topic has been deleted.' The rank 5 account is shown as deleted on the leaderboard."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "AI4Code/r1",
+      "rank": 1,
+      "team": "author of the 1st place write-up (hyd)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/hyd-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/360501"
+        },
+        {
+          "url": "https://github.com/hydantess/2022-Google-AI4Code-1st-Place-Solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A single list-wise deberta-v3-large with an LSTM head, trained on all competition data. The whole notebook is one input, with cells separated by [SEP] and [CLS] tokens, and the model predicts a percentile rank for every cell with MAE loss. It was pretrained with MLM, fine-tuned at 2048 tokens, and run at 5120 tokens at inference.",
+      "key_points": [
+        "List-wise input: all cells of a notebook in one sequence, separated by [SEP] and [CLS] tokens, percentile-rank targets, MAE loss",
+        "Inference at max_length 5120 (about 6 of the 9 hours) after fine-tuning at 2048 for 10 epochs (about 7 days); one A100 80GB in the last two weeks and one 3090 before",
+        "MLM pretraining on the training notebooks for 15 epochs at max_length 1024 (about 3 days)",
+        "Preprocessing that shortens cell text so more cells fit; the author says 5120 tokens is not enough without it",
+        "deberta-v3-large beat CodeBERT, and an LSTM head helped",
+        "Post-processing: predict ranks for code and markdown cells, then restore the given code order",
+        "A single model, no ensemble and no external data"
+      ],
+      "what_didnt_work": [
+        "Translating markdown with facebook/mbart-large-50-many-to-one-mmt",
+        "Adding code-rank information through dense layers",
+        "Extracting cell embeddings and training a transformer on them without pretraining the extractor",
+        "xlm-roberta-large and mdeberta-v3-base were much worse than deberta-v3-large and could not be ensembled directly"
+      ],
+      "stack": ["deberta-v3-large", "listwise-ranking", "lstm-head", "mlm-pretraining", "mae-loss", "long-context-inference"]
+    },
+    {
+      "id": "AI4Code/r2",
+      "rank": 2,
+      "team": "author of the 2nd place write-up (Dmytro Poplavskiy)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dmytro-poplavskiy-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/343659"
+        },
+        {
+          "url": "https://github.com/pdima/kaggle_ai4code_solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A poly-encoder style model trained end to end with one notebook per batch. Each cell is encoded separately by CodeBERT (or CodeBERT for code and a multilingual mpnet for markdown), code cells are converted to the N+1 gaps between them, and two parallel stacks of transformer decoder layers let code and markdown attend to each other. Three outputs (markdown before gap, markdown at gap, markdown before markdown) are trained with BCE and decoded by minimizing expected misplacement.",
+      "key_points": [
+        "Per-cell encoding plus 2 or 6 cross-attending transformer decoder layers over all cells of the notebook, with absolute and relative positional encodings on the code side",
+        "Each markdown cell is placed in the gap that minimizes expected misplacement computed from the 'before gap' output; the author says this worked much better than argmax over the 'at gap' output",
+        "Larger notebooks were sampled more often in training because they weigh more in the metric; the author calls this most useful",
+        "Shared CodeBERT scored 0.9113 overall and 0.8652 on non-English notebooks; CodeBERT + paraphrase-multilingual-mpnet-base-v2 scored 0.9088 overall and 0.8825 on non-English (one fold); ensembling the two gave a much bigger jump than language-specific ensembles",
+        "Second-level encoder-only models trained on the per-cell outputs of the first level, with the Zenodo notebook dataset added for these only",
+        "Final ensemble: weighted average of the three outputs over 4 folds and two model types; weights mattered little"
+      ],
+      "what_didnt_work": [
+        "T5-based models",
+        "Different preprocessing of code and markdown had little effect, so raw text was used",
+        "GRU or LSTM in place of the dual-branch transformer decoder",
+        "The multilingual model alone: better on non-English notebooks, worse overall",
+        "External data gave only a small ensemble gain; there was no time to retrain the full models with it"
+      ],
+      "stack": ["codebert", "paraphrase-multilingual-mpnet-base-v2", "poly-encoder", "transformer-decoder", "bce-loss", "expected-misplacement-decoding", "4-fold-cv"]
+    },
+    {
+      "id": "AI4Code/r3",
+      "rank": 3,
+      "team": "author of the 3rd place write-up (yufuin)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/yufuin-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/367600. The /c/ form returned a page shell; the /competitions/ form returned the text."
+        }
+      ],
+      "summary": "A shared-weight BERT, with an LSTM on the code side, builds a representation of each markdown cell (128 subwords) and of each pair of consecutive code cells (up to 256), and a cross-entropy classifier picks the pair a markdown cell belongs between by cosine similarity. A small attention model then sorts markdown cells that fall in the same gap. The final ensemble is one deberta-v3-large and two distilroberta checkpoints, pretrained with MLM and trained on crawled Kaggle notebooks.",
+      "key_points": [
+        "The LSTM at code encoding is called the most important part: a single deberta-v3-large reached 88.5% dev with it and 86-87% without; the text does not say what it runs over",
+        "Post-processing that picks the position with minimum expected deviation instead of the argmax: +0.8 to 1% dev",
+        "MLM pretraining on the training set: about +1% dev for deberta-v3-large, after about 40 days on a 3090 (5 days for distilroberta)",
+        "External notebooks crawled with KGTorrent: more than +0.42% on the private leaderboard; the best submission trained on the external set only, to avoid duplicates with the original set",
+        "Markdown sorting model within a gap: +0.15% public for deberta-v3-large, about a quarter of the possible +0.6% dev",
+        "Checkpoint averaging (EMA for deberta, strict averaging for distilroberta), FP16 weights and length-sorted batches at inference"
+      ],
+      "what_didnt_work": [
+        "Changing the softmax temperature at post-processing; the training temperature was best",
+        "Strict checkpoint averaging beat EMA for deberta too, but took 2-3x longer and was not retrained in time"
+      ],
+      "stack": ["deberta-v3-large", "distilroberta", "lstm", "cosine-similarity-classifier", "mlm-pretraining", "kgtorrent", "ema", "fp16", "expected-deviation-decoding"]
+    },
+    {
+      "id": "AI4Code/r4",
+      "rank": 4,
+      "team": "author of the 4th place write-up (gezi)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/gezi-4th-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/343595"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/discussion/326970",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "gezi's comment in the public baseline thread about how widely that model was used."
+        },
+        {
+          "url": "https://github.com/chenghuige/Google-AI4Code-Understand-Code-in-Python-Notebooks",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A recall-then-rank cascade. A two-tower all-mpnet-base-v2 recall model scores which code cell follows each markdown cell, a pair-wise deberta-v3-small reranks only the low-confidence markdown cells, and a context model derived from the public baseline reads 3 markdown cells with the 40 code cells the recall model selects. CatBoost and LightGBM stack the three scores.",
+      "key_points": [
+        "Recall model output picks the code cells shown to the context model: online 8806 without it, 8892 with it, on one context model",
+        "Recall model: MLM-pretrained two-tower, 9 in-notebook negatives (better than 4), each code cell encoded with 2 cells before and 2 after, a fake final cell 'the end of notebook', cross-entropy over cosine similarity with a learned temperature; offline tau 897",
+        "Pair-wise reranker runs only where the recall model's max probability is below 0.8, about 50% of markdown cells; offline 905",
+        "Context model with classification (100 classes) and MAE regression heads, offline 916 and 914; GBDT stack of all three, offline 922, online 9147",
+        "Kept one final submission with recall OOF scores as inputs (9147) and one without (9143) because the author was unsure whether the OOF inputs overfit",
+        "The author's own verdict: most top teams used many more code cells, and more context is the key to winning"
+      ],
+      "what_didnt_work": [
+        "External data: tried, little gain, not used",
+        "A public Kaggle notebook dataset was dropped because of duplicates; the author later called this the wrong direction and says more Kaggle notebooks should have been used",
+        "Using 9 negatives in the recall model is GPU-costly"
+      ],
+      "stack": ["all-mpnet-base-v2", "deberta-v3-small", "two-tower-recall", "pairwise-rerank", "catboost", "lightgbm", "stacking", "mlm-pretraining"]
+    },
+    {
+      "id": "AI4Code/r6",
+      "rank": 6,
+      "team": "author of the 6th place write-up (Shujun)",
+      "medal": "gold",
+      "score": "between 0.9092 and 0.9158 (row missing from the leaderboard extract; bracketed by ranks 7 and 5)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/shujun-6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/368500. The discussion address returned a page shell; the /writeups/ address returned the text."
+        },
+        {
+          "url": "https://github.com/Shujun-He/Google_AI4code_6th_place_solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Markdown and code cells are concatenated into one long input for a DeBERTa-large encoder, each cell is mean-pooled, and a GRU over the cell vectors predicts every markdown cell's position relative to the code cells with MAE loss. Training grows the input in three steps to 20 markdown and 80 code cells at 3160 tokens, and inference runs 100 code and 30 markdown cells at 4250 tokens with shuffled-markdown TTA.",
+      "key_points": [
+        "Started from Khoi Nguyen's public solution and moved to a list-wise input with a GRU over pooled cell vectors",
+        "Progressive length: 10 markdown + 20 code cells at 1100 tokens, then 10 + 40 at 1600, then 20 + 80 at 3160",
+        "Inference at max length 4250 with up to 100 code cells (26 tokens each) and 30 markdown cells (64 tokens each) per pass, notebooks sorted by cell count",
+        "Notebooks with more than 30 markdown cells need several passes; markdown cells are reshuffled for each TTA cycle on short and long notebooks alike: 3x TTA lifts 0.9067 to 0.9100",
+        "MLM pretraining for 10 epochs (masking 0.15, max length 768, 5 markdown and 10 code cells)",
+        "Notebook-level features: markdown count / 128, code count / 128, markdown ratio, and absolute positions on code-cell features"
+      ],
+      "what_didnt_work": [
+        "Translating non-English markdown with m2m100 418M",
+        "Separate DeBERTa forward passes for code and markdown",
+        "CuBERT (tokenizer could not be fixed)",
+        "Max pooling instead of mean pooling"
+      ],
+      "stack": ["deberta-large", "gru", "listwise-ranking", "mlm-pretraining", "progressive-length-training", "tta", "mae-loss"]
+    },
+    {
+      "id": "AI4Code/r9",
+      "rank": 9,
+      "team": "author of the 9th place write-up (ogy; members qiaoshiji, guoday, mahluo)",
+      "medal": "gold",
+      "score": "between 0.9006 and 0.9084 (row missing from the leaderboard extract; bracketed by ranks 12 and 8)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/ogy-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/368190"
+        }
+      ],
+      "summary": "Two stages. UniXcoder is fine-tuned with cell-ordering pretext tasks to produce one embedding per cell, and a simple transformer over up to 512 code and 512 markdown cell embeddings predicts positions with three joint targets. The final blend is three models of the same architecture trained on the competition data and two sets of notebooks crawled with KGTorrent.",
+      "key_points": [
+        "Second stage reads 512 code cells and 512 markdown cells as embeddings, so nearly every notebook fits whole",
+        "First-stage backbone comparison: codebert 0.8226, graphcodebert 0.8482, plbart 0.8492, codet5 0.8475, unixcoder 0.8594",
+        "UniXcoder needs the encoder-only prefix '<s> <encoder-only> </s>' or it performs very badly, which the team gives as the reason other teams found it weak",
+        "Multi-task targets: position regression, the gap between two code cells a markdown cell belongs to, and the number of markdown cells between each pair of code cells",
+        "Blend of three models that differ only in training data: raw, raw + external set 1, raw + external set 2"
+      ],
+      "what_didnt_work": [
+        "A classification model as an ensemble member",
+        "Grouping notebooks by number of cells and training one model per group"
+      ],
+      "stack": ["unixcoder", "cell-embeddings", "transformer", "multitask", "kgtorrent", "external-data"]
+    },
+    {
+      "id": "AI4Code/r18",
+      "rank": 18,
+      "team": "Andres Torrubia Bustos",
+      "medal": "silver",
+      "score": "0.8894",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/andres-torrubia-bustos-a-high-schooler-s-solo-jour",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/354336"
+        }
+      ],
+      "summary": "CodeBERT encodes each cell separately, the first vector of each cell is kept, code vectors with positional encodings pass through an encoder, and a decoder attends from markdown vectors to all cells and regresses a position in [-0.2, 1.2]. The loss is a differentiable approximation of Kendall tau built on soft ranks and the Spearman rho formula. The author entered one month before the deadline and reports the model as undertrained.",
+      "key_points": [
+        "Whole-notebook encoder-decoder over per-cell CodeBERT vectors, regression output",
+        "Loss approximates Kendall tau through soft ranking instead of MSE or MAE",
+        "Competition data only, no MLM pretraining or ensemble described",
+        "Ran out of compute and time, so the model was undertrained"
+      ],
+      "what_didnt_work": [
+        "The author names limited compute and a late start as the reason the model was undertrained"
+      ],
+      "stack": ["codebert", "encoder-decoder", "soft-rank-loss", "regression"]
+    },
+    {
+      "id": "AI4Code/r25",
+      "rank": 25,
+      "team": "Punch Cards Are All You Need",
+      "medal": "silver",
+      "score": "0.8825",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/punch-cards-are-all-you-need-my-part-of-team-s-sol",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/343603. The title says 'LB Rank 24', written before the final leaderboard; the final row is rank 25."
+        }
+      ],
+      "summary": "One member's part of the team solution: a bi-encoder (CodeBERT, GraphCodeBERT) that scores whether a markdown cell and a code cell are adjacent by cosine similarity, trained with multiple negatives ranking loss and in-notebook hard negatives. The team averaged two bi-encoders with a teammate's point-wise DeBERTa-v3-base, with weights fitted to Kendall tau.",
+      "key_points": [
+        "Fake code cells for the start and end of the notebook: about +0.01 on the leaderboard, called the main modeling trick",
+        "Each cell encoded independently at 256 tokens, 3 epochs, about 17 hours on an A6000, on 80k notebooks",
+        "Blend on fractional predictions instead of integer ranks, weights from Nelder-Mead on Kendall tau, plus a confidence weight from logit sharpness: +0.0037 over a linear blend",
+        "Single GraphCodeBERT bi-encoder 0.8555 on both leaderboards; team blend 0.8824",
+        "Inference of the single bi-encoder took 1h20m"
+      ],
+      "what_didnt_work": [],
+      "stack": ["codebert", "graphcodebert", "bi-encoder", "multiple-negatives-ranking-loss", "deberta-v3-base", "nelder-mead"]
+    },
+    {
+      "id": "AI4Code/r38",
+      "rank": 38,
+      "team": "author of the 38th place write-up (Allohvk)",
+      "medal": "silver",
+      "score": "between 0.8633 and 0.8646 (row missing from the leaderboard extract; bracketed by ranks 39 and 37)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/allohvk-38th-place-solution-my-learnings-from-ai4c",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/367140"
+        }
+      ],
+      "summary": "A blend of point-wise models that follow the public baseline (DeBERTa-V3-Small and GraphCodeBERT-base, max 768 tokens) with a pair-wise model at about 20% weight. The author filtered the training notebooks to about 70%, down-sampling old, R, TF1 and copied kernels, and worked on free Kaggle and Colab GPUs plus a rented A5000.",
+      "key_points": [
+        "Point-wise model with sampled code context at 768 tokens, built on Khoi Nguyen's kernel",
+        "Data selection: old kernels, R and TF1 kernels, forks and manual copies sampled sparingly",
+        "Preprocessing: keep the last tokens of long markdown cells, move class and function names to the top of code cells",
+        "If the last cell is markdown, use the point-wise prediction alone: a gain in the 4th decimal"
+      ],
+      "what_didnt_work": [
+        "Five attention-head variants, none clearly better than the default",
+        "A Bi-LSTM on top of the point-wise model",
+        "ArcFace and CosFace in the pair-wise model",
+        "BigBird and Longformer performed poorly below 4096 tokens",
+        "A tokenization bug that wasted token space, and memory errors in the last days"
+      ],
+      "stack": ["deberta-v3-small", "graphcodebert", "pointwise-ranking", "pairwise-ranking", "public-notebook-based"]
+    },
+    {
+      "id": "AI4Code/r41",
+      "rank": 41,
+      "team": "author of the 41st place write-up (dl; members KhanhVD and Dzung)",
+      "medal": "silver",
+      "score": "between 0.8624 and 0.8628 (row missing from the leaderboard extract; bracketed by ranks 42 and 40)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dl-41th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/AI4Code/discussion/367280"
+        }
+      ],
+      "summary": "A weighted average of point-wise models (DistilBERT-base, DeBERTa-v3-base, CodeBERT-base) in two input settings: 45 sampled code cells truncated to 10 tokens each, and the public baseline's 20 cells at 23 tokens. Training used MLM pretraining (the write-up does not say for which of the models) and FGM on two A6000 GPUs with a 90/10 split.",
+      "key_points": [
+        "Dynamic tokenizer that lengthens code cells when the notebook has fewer than 45: local CV +0.007, LB +0.005, the team's largest gain",
+        "MLM pretraining: +0.002 local and LB, which the team calls little for the pretraining time",
+        "FGM adversarial training: +0.002 at about twice the training time",
+        "DeBERTa-v3-base was the best single model on CV and LB",
+        "Initial experiments did not beat Khoi Nguyen's baseline"
+      ],
+      "what_didnt_work": [
+        "DeBERTa-v3-large and DeBERTa-v3-xlarge",
+        "AWP and Fast AWP",
+        "EMA",
+        "Custom heads: mean/max pooling, last-4-layer concatenation, attention pooling, LSTM and Bi-LSTM",
+        "The sentence-ordering papers, distillation and augmentation were left untried for lack of time and compute"
+      ],
+      "stack": ["deberta-v3-base", "distilbert", "codebert", "pointwise-ranking", "mlm-pretraining", "fgm"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "AI4Code/i1",
+      "title": "Ordering all cells of a notebook in one list-wise or cell-embedding model instead of scoring one markdown cell against 20 sampled code cells",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 fed the whole notebook to one deberta-v3-large, with cells separated by [SEP] and [CLS] tokens, and predicted a percentile rank for code and markdown cells alike. Rank 6 concatenated up to 80 code and 20 markdown cells in training and 100 and 30 at inference. Ranks 2 and 9 encoded each cell on its own and let the cell vectors of the notebook interact, through transformer decoder layers (rank 2) or a transformer over up to 512 code and 512 markdown cell embeddings (rank 9). Rank 3 represented every pair of consecutive code cells and every markdown cell with a shared BERT plus an LSTM on the code side, and predicted a distribution over the pairs from cosine similarities.",
+      "field_did": "The public baseline was point-wise: one markdown cell plus up to 20 sampled code cells in 512 tokens, one forward pass per markdown cell. The 4th place author wrote that most participants used that model or a variant as their key model. Rank 41 kept it with 45 code cells of 10 tokens each, rank 38 kept it at 768 tokens, and rank 25 scored markdown-code pairs with a bi-encoder that encoded each cell on its own. Rank 18 did model the whole notebook over per-cell CodeBERT vectors and still finished silver, reporting an undertrained model, so the framing alone was not enough.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A markdown cell's position depends on the other markdown cells and on the full run of code, not on a sample of it. A point-wise model has to guess a percentile from a thin sample and cannot settle the order of two markdown cells against each other. The 4th place author states it directly: more context and more code cells were the key to winning.",
+      "impact": null,
+      "transfer": "When the task is to order or place items within a set and the public baseline scores each item alone against sampled context, build a model that sees the whole set first, either as one long input or as per-item embeddings with an interaction layer, before tuning the point-wise model.",
+      "ranks": [1, 2, 3, 6, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/hyd-1st-place-solution",
+          "quote": "I used single list-wise deberta-v3-large trained on all competition data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dmytro-poplavskiy-2nd-place-solution",
+          "quote": "The next stage is a few layers (2 or 6) of transformer decoders"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/yufuin-3rd-place-solution",
+          "quote": "This model builds representations of each consecutive two code cells and each markdown cells"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/shujun-6th-place-solution",
+          "quote": "a max length of 4250 with 100 code blocks and 30 markdown blocks."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/gezi-4th-solution",
+          "quote": "more context/codes is a key point for win.",
+          "note": "The 4th place author on what the teams above did"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/discussion/326970",
+          "quote": "I think most of us used this model(or based on this model) as a key model.",
+          "note": "gezi's comment on the public baseline"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/ogy-9th-place-solution",
+          "quote": "Using longer sequence input in second stage, 512 code cells and 512 markdown cells for our final model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dl-41th-place-solution",
+          "quote": "We sample 45 cells with shorter code cell's length (10 tokens)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/allohvk-38th-place-solution-my-learnings-from-ai4c",
+          "note": "Point-wise model at 768 tokens following the public kernel"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["listwise", "pointwise", "set ordering", "sentence ordering", "cell embeddings", "notebook context", "poly-encoder"]
+    },
+    {
+      "id": "AI4Code/i2",
+      "title": "Placing each markdown cell at the position with minimum expected misplacement instead of the argmax of the predicted distribution",
+      "category": "metric_optimization",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 2 and 3 chose, for every markdown cell, the gap between code cells with the lowest expected misplacement. Rank 3 predicted a probability distribution over the pairs of consecutive code cells and took the position with the minimum expected deviation. Rank 2 predicted for each gap the probability that the markdown cell lies before it, trained with BCE, and took the position that minimizes the summed probability of wrong placement over all gaps, as a proxy for the expected number of swaps. Rank 3 cites its own notebook for the statement that the loss of Kendall tau is proportional to total deviation.",
+      "field_did": "The configuration without the idea takes the argmax gap, which both authors tested and found worse. None of the four silver write-ups read (ranks 18, 25, 38, 41) describes such a decoding step. Whether other teams used it is not shown by any source.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Kendall tau counts adjacent swaps, so an error costs in proportion to its distance. When the model is unsure between two far-apart gaps, a middle position loses fewer swaps in expectation than the more likely of the two.",
+      "impact": "+0.8 to 1% dev at rank 3. Rank 2 says it worked much better than argmax and gives no number.",
+      "transfer": "When the metric penalizes an error by its distance (Kendall tau, MAE on positions, ordinal metrics) and the model outputs a distribution over positions, decode by minimum expected cost instead of argmax.",
+      "ranks": [2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/yufuin-3rd-place-solution",
+          "quote": "Choosing the minimum expected deviation position is a much better strategy"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dmytro-poplavskiy-2nd-place-solution",
+          "quote": "to have a proxy for expected number of cell swaps used in the competition metric."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["kendall tau", "expected loss decoding", "bayes decision", "minimum expected deviation", "argmax", "post-processing"]
+    },
+    {
+      "id": "AI4Code/i3",
+      "title": "Spending the 9-hour limit on long notebooks: inference at 4,250 to 5,120 tokens, longer than the training length, because swaps are summed over notebooks",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 fine-tuned at 2048 tokens and ran inference at 5120 (about 6 hours), with preprocessing that shortens cell text so more cells fit. Rank 6 trained at up to 3160 tokens and inferred at 4250 with 100 code and 30 markdown cells per pass, covered notebooks with more than 30 markdown cells in several passes, and ran every notebook three times with the markdown cells reshuffled. Rank 2 sampled larger notebooks more often in training. Rank 3 used FP16 weights and length-sorted batches to speed up inference.",
+      "field_did": "Rank 41 gave each markdown cell 45 code cells of 10 tokens, rank 38 stopped at 768 tokens after BigBird and Longformer failed below 4096, and the public baseline used 512. Rank 25 lists 1h20m of inference for its single bi-encoder and does not give the runtime of the team blend.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric divides the summed swap count by the summed n(n-1)/2, so a notebook's weight grows with the square of its cell count. A model that truncates long notebooks to a small sample loses most on the notebooks that count most.",
+      "impact": "Rank 6: 3x shuffled-markdown TTA 0.9067 to 0.9100, without saying whether that is CV or leaderboard. Ranks 1 and 2 give no number for length or for size-weighted sampling.",
+      "transfer": "When the metric pools errors over samples so that large samples dominate, check the weight of each size bucket first, then train with size-weighted sampling and push inference length as far as the time limit allows, even past the training length.",
+      "ranks": [1, 2, 3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/hyd-1st-place-solution",
+          "quote": "metric function cares more about long text."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dmytro-poplavskiy-2nd-place-solution",
+          "quote": "Large notebooks have a larger impact on the final score"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/shujun-6th-place-solution",
+          "quote": "3xTTA improves from score from 0.9067 to 0.9100."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/punch-cards-are-all-you-need-my-part-of-team-s-sol",
+          "note": "Inference runtime 1h20m, listed for the single bi-encoder"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/allohvk-38th-place-solution-my-learnings-from-ai4c",
+          "note": "Max 768 tokens; BigBird and Longformer poor below 4096"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["long context", "max_length", "inference budget", "size-weighted sampling", "tta", "long notebooks", "train short infer long"]
+    },
+    {
+      "id": "AI4Code/i4",
+      "title": "A recurrent or positional layer on top of the encoder in models that see the whole notebook, where LSTM heads on point-wise models brought no gain",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 3 put an LSTM in its code encoding and calls it the most important part of the architecture; its text does not say what the LSTM runs over. Rank 1 lists an LSTM head on its list-wise model among what worked, without saying which vectors it reads. Rank 6 ran a GRU over the pooled cell vectors, with absolute positions concatenated to the code features, and rank 2 added absolute and relative positional encodings to the code vectors before the decoder layers.",
+      "field_did": "Rank 41 and rank 38 tried LSTM or Bi-LSTM heads on their point-wise models and report no gain. Rank 25's bi-encoder embedded each cell separately, and its write-up describes no layer that tells a code cell where it sits in the notebook.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The code order is given, so it is free information. A sequence layer over per-cell vectors lets each code cell's representation carry its place and its neighbours, which is what a markdown cell must be matched against. In a point-wise model the head sees tokens of one sampled input, so the same layer has nothing ordered to run over.",
+      "impact": "Rank 3: single deberta-v3-large 86-87% dev without the LSTM, 88.5% with it.",
+      "transfer": "When part of the input comes with a known order and the model pools items to vectors, add a sequence layer (LSTM, GRU, or transformer with positions) over those vectors before matching; do not judge that layer by a test on a model that has no per-item vectors.",
+      "ranks": [1, 2, 3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/yufuin-3rd-place-solution",
+          "quote": "The most important part of the model architecture is LSTM at code encoding."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/hyd-1st-place-solution",
+          "note": "What worked: '+lstm head', with no number"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dmytro-poplavskiy-2nd-place-solution",
+          "note": "Positional encoding added to the code activations, 'the combination of the absolute and relative encodings'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/shujun-6th-place-solution",
+          "quote": "My network architecture consists mainly of a deberta encoder and a GRU layer"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dl-41th-place-solution",
+          "note": "List of what did not work: custom heads including LSTM and Bi-LSTM"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/allohvk-38th-place-solution-my-learnings-from-ai4c",
+          "note": "A Bi-LSTM on top did not help"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["lstm head", "gru", "positional encoding", "code order", "sequence over embeddings", "cell vectors"]
+    },
+    {
+      "id": "AI4Code/i5",
+      "title": "MLM pretraining on the competition notebooks for days to weeks on large encoders, where the same step in a point-wise solution returned +0.002",
+      "category": "pretraining_transfer",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 ran MLM for 15 epochs at 1024 tokens (3 days) before fine-tuning. Rank 3 ran it for about 40 days on a 3090 for deberta-v3-large and reports that longer MLM kept improving dev and test. Rank 6 ran 10 epochs with the fine-tuning input layout, and rank 4 continued MLM on its recall model.",
+      "field_did": "Rank 41 also used MLM pretraining for its point-wise solution, without saying for which of its models, measured +0.002, and judged it little for the time spent. Ranks 18, 25 and 38 describe no in-domain pretraining; rank 18 says it ran out of compute.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "deberta-v3 was pretrained on prose, and notebooks mix code, markdown and output-like text in long sequences. A dataset of about 160,000 notebooks gives enough in-domain text for MLM to adapt a large encoder, and rank 3 reports that its deberta-v3-large scores kept rising with longer pretraining.",
+      "impact": "About +1% dev for deberta-v3-large at rank 3, against +0.002 local and LB at rank 41.",
+      "transfer": "When the corpus is large and far from the encoder's pretraining text (code, logs, domain jargon), budget in-domain MLM with the same input layout as fine-tuning, and judge it on the large model you will ship, not on a small one.",
+      "ranks": [1, 3, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/yufuin-3rd-place-solution",
+          "note": "MLM: about +1% dev for deberta-v3-large; about 40 days on a 3090"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/hyd-1st-place-solution",
+          "note": "MLM listed first under what worked: 15 epochs at max_length 1024, about 3 days"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/shujun-6th-place-solution",
+          "quote": "the input text is arranged in the same manner as in finetuning."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/gezi-4th-solution",
+          "quote": "continued mlm on training data",
+          "note": "Listed under the recall model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dl-41th-place-solution",
+          "note": "Medium impact: MLM pretraining +0.002 local and LB"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["mlm", "masked language modeling", "domain adaptive pretraining", "dapt", "tapt", "in-domain pretraining"]
+    },
+    {
+      "id": "AI4Code/i6",
+      "title": "Crawling more public Kaggle notebooks with KGTorrent as training data, made safe by a final test set written after the deadline",
+      "category": "external_data",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 3 crawled public Kaggle notebooks with KGTorrent code and trained its best submission on the external set alone to avoid duplicates with the original set. Rank 9 trained two of its three blended models on the competition data plus a KGTorrent set each. Rank 2 used the Zenodo set of licensed notebooks for its second-level encoders only.",
+      "field_did": "Ranks 18, 25, 38 and 41 trained on the competition data only; rank 38 used about 70% of it after filtering and rank 25 used 80k notebooks. Rank 4 dropped a public notebook dataset over duplicates and afterwards called that the wrong direction. Rank 1 won without external data, so this was a gain on top of the modeling gap and not a requirement.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test notebooks come from the same public Kaggle population as the crawl, so the extra notebooks are in-distribution training data. Because the final score came from notebooks written after the deadline, a crawl could not contain the scored test set, which removed the usual leak worry about external data.",
+      "impact": "More than +0.42% on the private leaderboard at rank 3. Rank 2 reports a small ensemble gain. Rank 4 tried external data and saw little gain.",
+      "transfer": "When the competition data is a sample of a public corpus and the rules allow external data, collect more of that corpus early and deduplicate it against the training set; check first whether the final test set postdates the crawl.",
+      "ranks": [2, 3, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/yufuin-3rd-place-solution",
+          "quote": "My best submission used only external dataset for training to prevent duplication with original training dataset."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dmytro-poplavskiy-2nd-place-solution",
+          "quote": "Time permitting, I would re-train models using the external data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/ogy-9th-place-solution",
+          "note": "Model 1 on raw data, models 2 and 3 on raw data plus one external set each; the external data is from KGTorrent"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/gezi-4th-solution",
+          "quote": "the direction is wrong I should have tried to use more kaggle notebooks"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/andres-torrubia-bustos-a-high-schooler-s-solo-jour",
+          "quote": "The models were trained only with the dataset provided by the competition."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["kgtorrent", "external notebooks", "crawled data", "zenodo", "deduplication", "more data"]
+    },
+    {
+      "id": "AI4Code/i7",
+      "title": "Ensembling a code-only encoder with a multilingual-markdown variant instead of translating or routing by language",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 2 trained one model with a shared CodeBERT for both cell types and one with CodeBERT for code plus paraphrase-multilingual-mpnet-base-v2 for markdown, and averaged both for every notebook regardless of language.",
+      "field_did": "Without the multilingual variant the shared CodeBERT model scored 0.8652 on non-English notebooks against 0.9164 on English ones. Ranks 1 and 6 tried machine translation of the markdown and got no gain, and rank 1 found xlm-roberta-large and mdeberta-v3-base much worse. None of the silver write-ups read mentions non-English notebooks.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A minority of notebooks have non-English markdown, where a code-pretrained encoder is weak. The multilingual variant was worse overall (0.9088 against 0.9113) but better on that slice (0.8825), so the two models made different errors and the blend gained more than language-specific ensembles did.",
+      "impact": "One fold: shared CodeBERT 0.9113 all / 0.9164 English / 0.8652 non-English; CodeBERT + mpnet 0.9088 / 0.9117 / 0.8825. The ensemble gain is described as a much bigger jump, with no number.",
+      "transfer": "When a minority slice of the data is in other languages, score that slice separately, then add a variant with a multilingual encoder to the ensemble for all samples before trying translation or per-language routing.",
+      "ranks": [2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dmytro-poplavskiy-2nd-place-solution",
+          "quote": "allows to reduce the score gap between English and non-English notebooks",
+          "note": "Language-split table on one fold"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/hyd-1st-place-solution",
+          "note": "What did not work: translation with mbart-large-50, xlm-roberta-large, mdeberta-v3-base"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/shujun-6th-place-solution",
+          "note": "What did not work: translating non-English markdown with m2m100"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["multilingual", "non-english", "translation", "slice evaluation", "mpnet", "codebert", "ensemble diversity"]
+    },
+    {
+      "id": "AI4Code/i8",
+      "title": "Choosing the code cells in a markdown cell's context with a recall model instead of sampling them",
+      "category": "retrieval_candidates",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 4 trained a two-tower recall model that scores which code cell follows each markdown cell, then fed the context model the 40 code cells with the highest recall probability, reranked only the markdown cells where recall confidence was below 0.8, and stacked the three models' scores with GBDT.",
+      "field_did": "The public baseline sampled up to 20 code cells for the context without looking at the markdown cell, and rank 41 sampled 45. Rank 4's own context model without the recall model scored 8806 online.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "With a fixed token budget, sampled code cells mostly lie far from where the markdown cell belongs. Cells chosen by a retrieval model put the likely neighbours in the window, so a small deberta-v3-small context model can decide among them. The author still judged that the teams above won by fitting far more code cells, so retrieval was a way to use a small window well, not a substitute for a large one.",
+      "impact": "Online 8806 to 8892 on one context model with recall-selected code cells; GBDT stack of recall, pair-wise and context scores reached 9147 online and 922 offline.",
+      "transfer": "When each query can see only a small part of a large candidate set, pick that part with a cheap bi-encoder retrieval pass instead of random or evenly spaced sampling, and reuse the retrieval scores as features in the final stack.",
+      "ranks": [4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/gezi-4th-solution",
+          "quote": "recall model is a key model, as rank model and context rank model all using its output"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/AI4Code/writeups/dl-41th-place-solution",
+          "quote": "We sample 45 cells with shorter code cell's length (10 tokens)."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["recall then rank", "two-tower", "candidate selection", "context selection", "cascade", "gbdt stacking", "rerank"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 14,
+    "limitations": "The leaderboard extract dropped the rows for ranks 1-4, 6, 9-11, 15, 19-21, 28, 34, 38 and 41 in both address forms, so the team names of ranks 1, 2, 3, 4, 6, 9, 38 and 41 are author handles taken from the write-up pages and URLs, and their scores are unknown or given only as brackets from neighbouring rows. n_teams is 1025, read from the collapsed row range '50 - 1025' on the final leaderboard, which was computed on notebooks written after the deadline; the overview page counts 1,135 teams at the deadline. The rank 5 write-up thread is deleted. The write-ups for ranks 10, 11, 15, 19, 20, 21 and 28 were not read. Every write-up listed in the index is gold or silver, so no bronze or no-medal write-up was read; the picture of the field below silver rests on the public baseline thread, a comment by the 4th place author, and search summaries of two GitHub repositories. The baseline's 0.84 validation score and the 0.8531 public-notebook blend come from search summaries. The bronze cutoff and the scores of ranks 1-4 were not read. No source discusses shake-up between the deadline leaderboard and the final rerun or trust in CV against the leaderboard, so the record has no validation insight. Several gains are reported on dev sets or on the pre-rerun leaderboard without saying which."
+  }
+}

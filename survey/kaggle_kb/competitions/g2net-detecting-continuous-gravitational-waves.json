@@ -1,0 +1,739 @@
+{
+  "schema_version": 1,
+  "slug": "g2net-detecting-continuous-gravitational-waves",
+  "title": "G2Net Detecting Continuous Gravitational Waves",
+  "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves",
+  "year": 2023,
+  "kind": "research",
+  "domains": ["signal_sensor"],
+  "task_types": ["binary_classification"],
+  "traits": [
+    "low_signal_to_noise",
+    "synthetic_data",
+    "small_data",
+    "train_test_shift",
+    "leak_present",
+    "cv_lb_mismatch",
+    "unlabeled_data_available"
+  ],
+  "metric": "AUC (area under the ROC curve)",
+  "n_teams": 936,
+  "summary": "Decide whether months of short Fourier transforms (SFTs) from the two LIGO detectors H1 and L1, in a 360-bin frequency band, contain a weak long-lasting continuous gravitational wave from a spinning neutron star. The host gave only 600 labeled training samples and pointed competitors to PyFstat to simulate their own data, while about one fifth of the test set used real detector noise with lines, glitches, gaps and non-stationarity that simulated noise does not have. The signal is far below the noise in any single time bin and drifts in frequency with the Doppler shift of the Earth's motion and the star's spin-down.",
+  "baseline": "The common approach in the silver write-ups read was a 2D CNN on time-averaged, normalized 360-bin power spectrograms, trained on PyFstat-simulated signals injected into noise. A top public notebook 'partially based upon large kernel' scored 0.761 public according to the rank 20 author, who blended it into the final submission. Rank 22 took its normalization from the public notebook 'G2NET large kernel inference', and rank 13 trained its own large-kernel CNN. The silver teams read here (ranks 12, 13, 20, 22) finished between 0.772 and 0.781 private.",
+  "what_separated_top": "Five of the top six teams submitted no machine learning: they treated the task as a signal search and summed spectrogram power along candidate frequency tracks. Ranks 1, 2 and 5 did so with their own GPU or Julia code, ranks 1 and 2 over millions of candidates per sample. The silver teams read trained CNNs on simulated spectrograms and plateaued near 0.77 to 0.78. On top of that, ranks 2 and 3 found that real-noise test samples shared the same underlying noise and used it, rank 3 by subtracting overlapping samples, worth about +0.02 for each of them.",
+  "leaderboard_note": "Private scores: rank 1 0.86376, rank 2 0.85545, rank 3 0.82634, rank 5 0.81069, rank 10 (last gold row in the extract) 0.78864, rank 12 (first silver row) 0.78076, rank 49 0.76525 (still silver in the extract). The bronze cutoff was not established. From rank 13 to rank 49 the scores span only 0.011. The rank 12 author reports rising from public 281st to private 12th with a single CNN.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Extract gave 46 rows up to rank 49. Rows for ranks 6, 9 and 11 were missing and no team total was shown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Returned the task description only. No metric, team count or timeline."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 524: 936 teams, year 2023, empty metric, write-ups at ranks 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 20, 22."
+    },
+    {
+      "url": "https://www.kaggle.com/code/laeyoung/g2net-large-kernel-inference",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "The public notebook that ranks 10 and 22 link. The rank 20 author gives 0.761 public for a top notebook 'partially based upon large kernel', which may be another one."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r1",
+      "rank": 1,
+      "team": "🐢 Jun Koda",
+      "medal": "gold",
+      "score": "0.86376",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jun-koda-1st-place-solution-summing-the-power-with",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/junkoda/kaggle_g2net2_solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "No machine learning. For each test sample the solution subtracts the Doppler shift for 4000 sky patterns, weights each time bin by the expected signal amplitude, sums the normalized power along straight lines in the time-frequency plane, and submits the maximum. A second pass recomputes the power around the best line with a sinc kernel at sub-bin resolution. The author states no external data and no leak were used.",
+      "key_points": [
+        "Sums power (absolute value squared) along signal tracks: 4000 Doppler patterns x 360 frequency intercepts x 241 slopes in [-120, 120], then takes the maximum",
+        "Sinc kernel follow-up (width 8, stride 1/8 frequency bin) around the largest-power line for 400 templates: public 0.825 to 0.848",
+        "Weights the data in proportion to the signal amplitude pattern over time, the optimal linear weight w(t)",
+        "Noise normalization in three steps: divide by the noise rms at each time, mask anomalously large single-frequency bins, normalize the remaining frequency dependence",
+        "Incoherent power sum chosen over coherent complex addition, which needs very accurate phase patterns and did not fit the compute budget",
+        "5 days on one RTX 3090. The full slope range [-360, 360] was dropped because [-120, 120] already took long enough"
+      ],
+      "what_didnt_work": [
+        "Coherent addition of the complex Fourier data: more than a month without progress",
+        "A 3D CNN over frequency, frequency derivative and time, which needed orders of magnitude more templates",
+        "Tiny ResNet-like 1D models were no better than simple 2D image models",
+        "Adjusting predictions for the noise level did not improve the score",
+        "The noise model is not always a product of a time and a frequency dependence, so some false positives remain"
+      ],
+      "stack": ["power-summation", "doppler-demodulation", "sinc-interpolation", "template-search", "gpu", "pyfstat", "no-ml"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r2",
+      "rank": 2,
+      "team": "PreferredWave",
+      "medal": "gold",
+      "score": "0.85545",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/preferredwave-2nd-place-solution-gpu-accelerated-r",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "No neural network. A GPU-accelerated random search over the signal parameters (f0, f1, alpha, delta) scores each candidate by the STFT power along its Doppler track, and the prediction is the mean score of the two detectors. Eight hours before the deadline the team found that real-noise test samples in close frequency ranges can share the same noise, and using that raised the score further.",
+      "key_points": [
+        "Random search of 3,276,800 parameter points in about 20 seconds per file with CuPy on a V100: about 3 GPU hours for train and 2 GPU days for test",
+        "Hand-chosen sampling distributions for alpha, delta, f0 (Beta(2,2) over the band extended 20% on both sides) and f1, which the team says enhanced performance a lot",
+        "Linear interpolation between the two nearest frequency bins worked best",
+        "For the roughly 1/5 of test data with real noise: a rule-based frequency mask, then time-wise normalization",
+        "Validated by mean AUC over 5 seeds on the train data, best 0.902940. Train scores above about 1.541 were almost surely positive",
+        "Leak version 0.855/0.849 against 0.835/0.826 without it. The write-up does not label the pairs. The first numbers match the private leaderboard score 0.85545 and a team member's comment on the rank 1 write-up that the team scored 0.835 private without the leak"
+      ],
+      "what_didnt_work": [
+        "Training neural network models, which the team struggled with before the random search",
+        "For real-noise data, a validation set made by adding signals to low-score samples did not correlate well with the leaderboard, so the team focused more on leaderboard scores"
+      ],
+      "stack": ["random-search", "cupy", "gpu", "pyfstat", "doppler-demodulation", "power-summation", "leak", "no-ml"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r3",
+      "rank": 3,
+      "team": "BearWaves (not prize eligible)",
+      "medal": "gold",
+      "score": "0.82634",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/bearwaves-not-prize-eligible-3rd-place-solution-ho",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/iafoss/creative-denoising-part-of-top-3-solution/notebook",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://www.kaggle.com/code/analokamus/fast-online-noise-generation/notebook?scriptVersionId=115544433",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "The strongest neural network solution read. Many CNN and ViT classifiers with large-kernel denoising stems were trained on noise generated online to match each test sample's statistics, with 32k to 128k noise-free PyFstat signal templates injected, and combined by hierarchical ridge stacking. A final step subtracted overlapping real-noise test samples from each other to cancel their shared noise, which the team itself calls a leak.",
+      "key_points": [
+        "Denoising by differencing test samples whose frequency bins overlap (about 1100 samples): best ensemble 0.784 to 0.807 public and 0.801 to 0.826 private",
+        "Online noise generation from a chi-square model matched to each test sample's statistics, plus 32k to 128k signal templates generated with sqrtSX=0, which the team says prevented overfitting to the background noise",
+        "Validation set in one-to-one correspondence with the test set, positive ratio 0.66 and signal depth 25 to 50, reported to correlate well with the public leaderboard",
+        "Large-kernel denoising layers (3x31 up to 7x65), denoising and segmentation auxiliary heads, signal depth scheduled from 10-20 to 25-50",
+        "Best single models: ViT with frequency features 0.779 public / 0.793 private, UNet EfficientNet-b7 0.774 / 0.792, matched-filter-like convolution bank 0.768 / 0.782",
+        "Stacking split by noise type with two-stage ridge regression and a Bayesian-like average over 8192 weakly regularized linear models. Rank average of three ensembles: 0.784 public / 0.801 private before the leak step"
+      ],
+      "what_didnt_work": [
+        "Noise-to-noise denoising",
+        "Noise-to-void denoising",
+        "Diffusion models",
+        "Advanced stacking with extra features"
+      ],
+      "stack": ["efficientnet-b7", "vit-large", "unet", "convnext", "large-kernel-conv", "online-noise-generation", "pyfstat", "ridge-stacking", "auxiliary-denoising-head", "leak"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r4",
+      "rank": 4,
+      "team": "Space Coders",
+      "medal": "gold",
+      "score": "0.81523",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/space-coders-4th-place-solution-dynamic-programmin",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "No machine learning. Dynamic programming on the merged H1 and L1 power spectrogram finds a coarse frequency track, a parametric fit turns it into two candidate sky positions, and Nelder-Mead refines (F0, F1, alpha, delta) on the complex SFTs. One judge function scores every method's parameters by the signal-to-noise ratio per detector and keeps the best parameter set per test case.",
+      "key_points": [
+        "Coarse track by two dynamic programming variants on abs(SFT_H1)^2 + abs(SFT_L1)^2, with optional non-stationary noise correction and x2 or x4 frequency densification",
+        "Parametric fit (f0 + f1*t)*(1 + A*cos(phi + w*t)) gives two candidate source positions, refined with scipy Nelder-Mead on the complex SFTs",
+        "A single judge function scores all methods on the same scale: min(SNR_H1, SNR_L1), chosen on the public score",
+        "Linear-regression score correction for high-frequency spectra: +0.002 to +0.005",
+        "The alternative metric 2*min + max scored 0.821 private but 0.807 public and was not selected"
+      ],
+      "what_didnt_work": [
+        "A machine learning attempt did not lead to anything satisfying",
+        "The sum SNR_H1 + SNR_L1 scored better on train but worse on the public leaderboard",
+        "High-frequency spectra scored lower, likely because the daily Doppler shift moves the signal by one pixel"
+      ],
+      "stack": ["dynamic-programming", "nelder-mead", "scipy", "snr", "parametric-fit", "no-ml"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r5",
+      "rank": 5,
+      "team": "Hidden Neural Layers",
+      "medal": "gold",
+      "score": "0.81069",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/hidden-neural-layers-5th-place-solution-stack-slid",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Two theoretical particle physicists implemented the stack-slide method from the gravitational wave literature from scratch: shift the SFTs so that the signal stays in one frequency bin, sum the powers, and maximize the sum over (alpha, delta, f1) with differential evolution. The prediction is a logistic function of the maximum power.",
+      "key_points": [
+        "Stack-slide search with differential evolution (BlackBoxOptim.jl) maximizing Power_L1 + Power_H1",
+        "Summing the powers of the two detectors: public 0.747 to 0.804",
+        "Rewritten from Python to Julia for about a 240x speed-up. The whole test set took about 10 hours on 8 cores of a 5-year-old desktop",
+        "Normalization |SFT|^2 / std(Re(SFT)), with glitches isolated during the scan",
+        "The team calls the method very similar to the rank 1 solution, which added amplitude weighting and the sinc kernel"
+      ],
+      "what_didnt_work": [
+        "Transformers on the time series",
+        "CNNs, because of unaligned timestamps, gaps, too many time steps and out-of-distribution test data",
+        "Daily and twice-daily modulation filters",
+        "Rolling median normalization, which seemed to increase the look-elsewhere effect",
+        "The team thinks it spent too long isolating glitches, which make up at most 2% of the test set"
+      ],
+      "stack": ["stack-slide", "differential-evolution", "julia", "blackboxoptim", "power-summation", "no-ml"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r6",
+      "rank": 6,
+      "team": "author of the 6th place write-up (shun-pi, from the write-up URL)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/shun-pi-6th-place-solution-simulated-annealing-app",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/g2net-detecting-continuous-gravitational-waves/discussion/375923, which reports this address."
+        }
+      ],
+      "summary": "A solo solution with no machine learning and no data generation. After removing line and stripe noise from a 360x256 power image, simulated annealing fits a sinusoidal track A*sin(vx+theta)+h and scores the summed power along it. A high percentile over several hundred restarts is the prediction, and several such runs are blended.",
+      "key_points": [
+        "Simulated annealing over a sinusoidal track with v fixed at 0.31, tens of thousands of iterations per run, several hundred restarts, final score the k-th percentile with k around 90 to 100",
+        "Iterative removal of horizontal line noise, replacing flagged rows with column means: about +0.005",
+        "Real-noise samples tended to score slightly higher than generated-noise samples, so their rank is divided by about 1.1, which the author says improved the score by several points",
+        "Vertical stripe removal by subtracting column means and dividing by std squared, which scored slightly better than dividing by std",
+        "No CV: blend weights of several annealing runs were tuned on the public leaderboard",
+        "One Core i9-9900K CPU, several hours to a day for the test set"
+      ],
+      "what_didnt_work": [
+        "The author gave up on calculating a CV score"
+      ],
+      "stack": ["simulated-annealing", "line-noise-removal", "rank-postprocessing", "cpu", "no-ml"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r8",
+      "rank": 8,
+      "team": "MC Digital",
+      "medal": "gold",
+      "score": "0.79033",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/mc-digital-8th-place-solution-matched-filter-and-c",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A hybrid of a matched filter and CNNs. PyFstat's SemiCoherentSearch gives a detection statistic twoF per sample, and samples above a threshold that had 100% precision on the train set are ranked above everything else. The remaining samples are ranked by two CNNs, one for stationary and one for non-stationary noise, trained with the matched-filter detections as pseudo labels.",
+      "key_points": [
+        "Matched filter with PyFstat SemiCoherentSearch (nsegs=1000): grid over alpha and delta, Optuna over f0 and f1 with about 600 explorations per sample",
+        "twoF above 4600 had 100% precision on the 600 train samples. About 1700 test samples passed and became pseudo labels",
+        "Override ensemble: matched-filter detections get scores 0.9 to 1.0, all other samples get CNN scores of 0.0 to 0.9",
+        "The matched filter alone scored 0.764 private / 0.760 public, with AUC 0.8406 on the train samples",
+        "Stationary training data synthesized as train1*alpha + train2*beta with alpha^2 + beta^2 = 1, non-stationary noise from a public notebook"
+      ],
+      "what_didnt_work": [
+        "The matched filter alone was not competitive, which the team attributes, without proof, to the non-stationary noise"
+      ],
+      "stack": ["matched-filter", "pyfstat", "semicoherent-search", "optuna", "cnn", "pseudo-labeling", "override-ensemble"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r10",
+      "rank": 10,
+      "team": "anonamename",
+      "medal": "gold",
+      "score": "0.78864",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/anonamename-10th-place-solution-cnn-with-pseudo-la",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/riron1206/kaggle-G2Net-Detecting-Continuous-Gravitational-Waves-10th-Place-Solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A CNN solution: tf_efficientnet_b5_ap on two-channel power spectrograms reduced to 360x127, trained on PyFstat signals that match the test set's timestamps, frequency range and amplitudes. The author names RobustScaler normalization, a second head that predicts the frequency band, and soft pseudo labels on the simulated-noise part of the test set as the important parts.",
+      "key_points": [
+        "Squared amplitudes normalized with RobustScaler because the real noise in the test data has large outliers",
+        "Multitask model: one head for the target, one for frequency//50 over 11 classes",
+        "Soft pseudo labels from the simulated-noise test samples only, excluding real data with outlier amplitudes. Soft labels beat hard labels",
+        "Mixup in which two positive samples are never mixed, plus injected horizontal and vertical outlier lines that mimic the real test data",
+        "Simulated data: 3000 gap-noise, 2983 non-stationary-noise and 5400 signal samples with signal depth in [1, 50]",
+        "Rank averaging of several models. A teammate's stacking scored slightly better on private and was not used"
+      ],
+      "what_didnt_work": [],
+      "stack": ["tf_efficientnet_b5_ap", "robustscaler", "multitask", "pseudo-labeling", "mixup", "pyfstat", "rank-averaging", "tta"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r12",
+      "rank": 12,
+      "team": "Jungwoo Park",
+      "medal": "silver",
+      "score": "0.78076",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jungwoo-park-12th-place-solution-from-public-281st",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/affjljoo3581/G2Net-Detecting-Continuous-Gravitational-Waves",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A single ConvNeXt-Small trained for 5 epochs on about 2 million combinations of 30k noise-free PyFstat signals and random noise backgrounds. The author rose from public 281st to private 12th and calls the result very weird.",
+      "key_points": [
+        "30k pure signals generated with sqrtSX=0, flipped and stretched at random, combined with random noise into 2m samples",
+        "Single ConvNeXt-Small: public 0.76, private 0.78. ConvNeXt-Tiny: public 0.757, private 0.78",
+        "Overfitting showed as a sudden rise of training accuracy on the weakest-signal group while every validation metric got worse",
+        "Augmentation with random shuffling, flips, virtual horizontal lines and beams. 4-way flip TTA"
+      ],
+      "what_didnt_work": [
+        "An ensemble of many models gave a bad final score",
+        "Overfitting was hard to control even with 2m samples"
+      ],
+      "stack": ["convnext-small", "pyfstat", "signal-injection", "adamw", "tta"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r13",
+      "rank": 13,
+      "team": "assign",
+      "medal": "silver",
+      "score": "0.77649",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/assign-13th-place-solution-plain-machine-learning",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Plain machine learning: a CNN with a large kernel implemented as an FFT convolution, trained only on PyFstat-generated data, with the 600 host train samples used as validation. The author published the large-kernel inference notebook about a week before the deadline and found the correct parameter ranges for the simulation only 5 days before the end.",
+      "key_points": [
+        "Cumulative ablation, private / public: Gen1 data 0.761 / 0.747, corrected parameter ranges (Gen2) 0.770 / 0.756, plus dense stem 0.771 / 0.760, plus EMA 0.773 / 0.761",
+        "Adding frequency-axis normalization to percentile normalization: 0.766 to 0.770 private, 0.739 to 0.751 public",
+        "Training SNR range [6, 10] beat [5, 10] and [6, 15]",
+        "Weight decay 1e-3 on the large-kernel layer beat 1e-4: 0.761 against 0.756 private",
+        "The last epoch often beat the best-validation checkpoint on the leaderboard: Gen2 best valid 0.759 private, last epoch 0.770"
+      ],
+      "what_didnt_work": [
+        "Filling time gaps with noise made training unstable and lowered every score",
+        "Doubling the epochs made the model diverge",
+        "Low SNR ranges diverged and high SNR ranges made the model less discerning",
+        "The author says too much time went into tooling and that using the train set only for statistics might be a dumb choice"
+      ],
+      "stack": ["large-kernel-conv", "fft-conv", "pyfstat", "ema", "weight-decay", "cnn"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r20",
+      "rank": 20,
+      "team": "Jonathan McKinney",
+      "medal": "silver",
+      "score": "0.77234",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jonathan-mckinney-20th-place-solution-how-i-spent-",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A tf_efficientnet_b5_ns classifier on cleaned 360x360 spectrogram features, trained on about 200k samples that mix PyFstat signals with Gaussian and real-type noise following the test set's gaps and noise levels. The final submission blended the author's models half and half with a top public notebook partially based on a large-kernel model. The write-up is mostly a long list of what did not work.",
+      "key_points": [
+        "Data generation that mirrors the test set: gaps taken from the test data, the same real/fake mix, signal strength set by normalized total power instead of h0",
+        "Line and spot noise removed from the test data, gaps filled with the surrounding noise level, features abs value and H1 x conj(L1)",
+        "Mixup was required to avoid overfitting",
+        "Blending half own models and half the top public kernel (0.761 public) did best on private",
+        "The author reports that CV matched the public leaderboard very well"
+      ],
+      "what_didnt_work": [
+        "PyFstat's MCMC and grid-search detectors",
+        "Test-set overlap matching and noise subtraction, and matching real test segments against downloaded detector data",
+        "Per-time-point normalization was dismissed at first, which the author calls a mistake",
+        "Denoising VAE (AUC about 0.5) and stable diffusion",
+        "RepLKNet and custom large-kernel models, which did not reproduce the public kernel's strength on weak signals",
+        "Larger inputs (360x720, 360x1440), regression on power fraction, BiLSTM on ISFT data, ViT variants, training on real and fake data separately"
+      ],
+      "stack": ["tf_efficientnet_b5_ns", "pyfstat", "mixup", "tta", "public-notebook-blend", "large-kernel-conv"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/r22",
+      "rank": 22,
+      "team": "HyeongChan Kim",
+      "medal": "silver",
+      "score": "0.77171",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/hyeongchan-kim-22th-place-solution-simulated-cw-si",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble of mostly convnext-xlarge classifiers trained on 100K simulated samples, with the preprocessing of the public large-kernel notebook, heavy augmentation, smooth pseudo labels and TTA. The author found that the range of simulated signal depth decided the score, and chose ensemble weights and final submissions by the public leaderboard.",
+      "key_points": [
+        "Signal depth (sqrtSX / h0) range of the simulated data moved a single model from public 0.73x-0.74x (10-50) to 0.75x (10-80) to 0.761 (10-100)",
+        "The normalize function of the public notebook gave about +0.02 CV and LB over a power spectrogram",
+        "Pair-stratified 8-fold CV that keeps each signal with its noise in the same fold",
+        "Ensemble weights set by LB score. The two best public submissions (public 0.768, private 0.771) were selected and a private 0.778 submission (public 0.766) was not"
+      ],
+      "what_didnt_work": [
+        "A segmentation model with a classification head diverged",
+        "Adding more samples with cosi == 0 lowered the score",
+        "Swapping with random negatives and random resized crop",
+        "Custom stem layers with large kernels and pool sizes"
+      ],
+      "stack": ["convnext-xlarge", "eca-nfnet-l2", "efficientnetv2-xl", "pyfstat", "pseudo-labeling", "mixup", "specaugment", "tta"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/i1",
+      "title": "Five of the top six teams submitted no machine learning and searched for the signal directly by summing power along candidate frequency tracks",
+      "category": "problem_framing",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 1, 2, 4, 5 and 6 used no machine learning. Each wrote a search that proposes source parameters or a track shape, follows the predicted frequency track through the spectrogram, sums the power along it and turns the result into the score: a template grid whose maximum is submitted (rank 1), random search with the mean score of the two detectors (rank 2), dynamic programming plus Nelder-Mead with min(SNR_H1, SNR_L1) (rank 4), stack-slide with differential evolution (rank 5), simulated annealing over a sinusoid with fixed angular frequency, scored by a high percentile over several hundred restarts (rank 6). Ranks 1, 2 and 5 report neural network attempts that they gave up, and rank 4 a machine learning attempt that it does not describe.",
+      "field_did": "Ranks 12, 13, 20 and 22, like the public large-kernel notebook, treated the time-averaged spectrogram as an image and trained CNN classifiers on PyFstat-simulated signals. Their effort went into backbones, augmentation and the range of simulated signal strength, and they finished between 0.772 and 0.781 private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The signal is far below the noise in every pixel and only becomes visible when power is accumulated along exactly the right track over months of data. The track is fully determined by four physical parameters, so an explicit search integrates over the whole observation with nothing to learn and nothing to overfit, and it does not depend on simulated training noise matching the real-noise part of the test set. A CNN has to learn that integration from simulated examples and loses the weakest signals.",
+      "impact": "Private leaderboard: non-ML ranks 1, 4 and 5 scored 0.864, 0.815 and 0.811, and rank 2 reports 0.835 without its leak step. CNN-only silver ranks 12, 13, 20 and 22 scored 0.781, 0.776, 0.772 and 0.772. The best neural network ensemble read (rank 3, CNN and ViT models) reached 0.801 before its leak step.",
+      "transfer": "When the target is a parametric physical signal buried in noise and the signal model is known, build the direct search over the signal parameters (matched filtering, track summation) first and measure it against the learned classifier before investing in architectures.",
+      "ranks": [1, 2, 4, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jun-koda-1st-place-solution-summing-the-power-with",
+          "quote": "Sum power (absolute-value squared) along various signal patterns",
+          "note": "Summary at the top of the write-up"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/preferredwave-2nd-place-solution-gpu-accelerated-r",
+          "quote": "we found that a very simple solution could work: a random search of signals.",
+          "note": "After the team's neural network attempts"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/shun-pi-6th-place-solution-simulated-annealing-app",
+          "quote": "It is NOT based on machine learning/deep learning/data generation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/hidden-neural-layers-5th-place-solution-stack-slid",
+          "note": "Lists why transformers and CNNs were abandoned"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/space-coders-4th-place-solution-dynamic-programmin",
+          "quote": "We are sorry that we did not use a machine learning method.",
+          "note": "Dynamic programming, then Nelder-Mead on the complex SFTs, scored by min(SNR_H1, SNR_L1)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/bearwaves-not-prize-eligible-3rd-place-solution-ho",
+          "note": "Best ensemble 0.801 private before the leak step"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/leaderboard",
+          "note": "Private scores of ranks 1, 4, 5, 12, 13, 20 and 22"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/hyeongchan-kim-22th-place-solution-simulated-cw-si",
+          "quote": "Generating samples is the most crucial part of boosting the score.",
+          "note": "Field side: a CNN pipeline whose main lever was the simulated data"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["no machine learning", "matched filter", "template search", "stack-slide", "physics-based", "signal processing", "continuous wave", "hough", "cnn plateau"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/i2",
+      "title": "Own GPU or Julia implementations of an incoherent power search, with millions of candidates per sample at ranks 1 and 2, outscored off-the-shelf PyFstat searches",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 2 wrote the search in CuPy and evaluated 3,276,800 parameter points in about 20 seconds per file on a V100. Rank 1 scanned 4000 sky patterns x 360 intercepts x 241 slopes per sample on an RTX 3090 for 5 days. Rank 5 rewrote stack-slide from Python to Julia for about a 240x speed-up and ran the test set in 10 hours on 8 CPU cores. All three chose the cheap incoherent statistic, the sum of power, and rank 1 abandoned the coherent sum after more than a month because it needs very accurate phase patterns.",
+      "field_did": "Rank 20 tried PyFstat's own MCMC and grid-search detectors and lists them among the things that did not work, then returned to CNNs. Rank 8, a gold team, ran PyFstat's SemiCoherentSearch with about 600 Optuna explorations per sample, and that matched filter alone scored 0.764 private, so the team needed CNNs for the samples it could not decide.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The detection statistic is a maximum over a four-dimensional parameter space with narrow peaks, so the score depends on how densely that space is covered. A general-purpose library that evaluates a few hundred points per sample leaves many weak signals unfound, while a batched array implementation of the simple power sum covers the space within the compute a competitor has.",
+      "impact": "Private scores of own-implementation searches: 0.811 (rank 5), 0.835 (rank 2 without leak), 0.864 (rank 1). The PyFstat matched filter of rank 8 alone: 0.764 private / 0.760 public. The methods differ in more than search density, so the gap is not a clean ablation.",
+      "transfer": "When a detection statistic must be maximized over a continuous parameter space for every test sample, write the simplest statistic as a batched GPU or compiled routine and spend the budget on search density, before reaching for the exact but expensive statistic or a general library.",
+      "ranks": [1, 2, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/hidden-neural-layers-5th-place-solution-stack-slid",
+          "quote": "we have implemented the method from scratch, first in python and then in Julia"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jun-koda-1st-place-solution-summing-the-power-with",
+          "quote": "Adding wave is very delicate, requires very accurate phase patterns",
+          "note": "Why the coherent sum was abandoned"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/preferredwave-2nd-place-solution-gpu-accelerated-r",
+          "note": "3,276,800 points in about 20 seconds per data file with CuPy on a V100"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jonathan-mckinney-20th-place-solution-how-i-spent-",
+          "note": "PyFstat MCMC and grid-search detectors listed as not working"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/mc-digital-8th-place-solution-matched-filter-and-c",
+          "note": "PyFstat SemiCoherentSearch alone: 0.764 private, 0.760 public"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["cupy", "julia", "gpu search", "random search", "differential evolution", "semi-coherent", "incoherent sum", "pyfstat", "search density", "f-statistic"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/i3",
+      "title": "Recomputing the power with a sinc kernel at 1/8-bin frequency resolution recovered signal that leaks between frequency bins",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 took the largest-power line of the coarse search and recomputed the power around it with a sinc kernel of width 8 at a stride of 1/8 frequency bin, for a subsample of 400 templates. Rank 2 used a cheaper form of the same idea, linear interpolation between the two nearest frequency bins, and rank 4 lists a densification of the frequency axis by 2 or 4 as an optional step.",
+      "field_did": "The configuration without the idea is the same power sum read at whole frequency bins, which is what rank 1 scored before the follow-up. Rank 5 ran a very similar stack-slide method and, according to its member's comment in the rank 1 thread, did not implement the sinc kernel. No silver write-up read mentions sub-bin resolution: those CNN pipelines averaged the spectrogram over time at bin resolution.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A signal whose frequency falls between two SFT bins spreads its power over neighbouring bins with a sinc profile. Summing only the nearest bin throws part of the already weak signal away, and the loss differs from time step to time step as the Doppler shift moves the frequency across bins.",
+      "impact": "Public 0.825 to 0.848 for rank 1",
+      "transfer": "When a narrowband signal is searched in short Fourier transforms and its frequency drifts across bins, interpolate between bins with the transform's own kernel, at least around the best candidate, instead of reading the nearest bin.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jun-koda-1st-place-solution-summing-the-power-with",
+          "quote": "This gives a surprisingly large boost to the public score 0.825 -> 0.848",
+          "note": "Section on the sinc kernel follow-up. The remark that rank 5 did not implement it is in the comment thread."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jun-koda-1st-place-solution-summing-the-power-with",
+          "quote": "The signal spread among frequency bins with sinc function"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/preferredwave-2nd-place-solution-gpu-accelerated-r",
+          "note": "Linear interpolation between the nearest two frequency bins worked best"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/space-coders-4th-place-solution-dynamic-programmin",
+          "quote": "A frequency densification x2 or x4 is also optionally considered"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["sinc interpolation", "spectral leakage", "sub-bin resolution", "frequency interpolation", "dirichlet kernel", "sft", "stft"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/i4",
+      "title": "Real-noise test samples shared one underlying noise recording, which ranks 2 and 3 exploited, rank 3 by subtracting overlapping samples",
+      "category": "leak_exploitation",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 3 worked out that the non-stationary test data was cut from one large chunk of real detector noise, with white noise added, a random subset of time ids kept in sorted order under randomly selected timestamps, and the frequency apparently shifted by a whole number of Hz. For about 1100 samples with overlapping frequency bins it subtracted the amplitudes of one sample from the other, which leaves the injected signal nearly noise-free, and it blended the resulting prediction with the original one by frequency coverage. Rank 2 found the same shared noise eight hours before the deadline and used it on top of its search, without saying how. Both teams label it a leak and report their score without it.",
+      "field_did": "Rank 20 tried test-set overlap matching with noise subtraction, and also tried to match real test segments against downloaded detector data, and lists both as not working. None of the other write-ups read (ranks 4, 5, 6, 8, 10, 12, 13, 22) mentions the shared noise. Rank 1 states it used no leakage and still won.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The real-noise samples were the hardest part of the test set, because their lines and glitches cause false positives. If two samples contain the same noise realization and different injections, their difference removes exactly that noise, so these samples go from the hardest to nearly certain.",
+      "impact": "Rank 3: 0.784 to 0.807 public and 0.801 to 0.826 private. Rank 2: 0.835 to 0.855 on the first number of its unlabeled score pair and 0.826 to 0.849 on the second, read here as private and public. A rank 2 member confirms 0.835 as the private score without the leak in a comment on the rank 1 write-up.",
+      "transfer": "When test samples are built by injecting synthetic signals into a limited stock of real recordings, check whether different samples reuse the same background (correlate samples in overlapping frequency or time ranges), and keep a clean solution next to the leak version because the host may judge it separately.",
+      "ranks": [2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/bearwaves-not-prize-eligible-3rd-place-solution-ho",
+          "quote": "we realized that the nonstationary noise test data was generated by taking a large single chunk",
+          "note": "Section on denoising, with the public and private scores before and after"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/preferredwave-2nd-place-solution-gpu-accelerated-r",
+          "quote": "we realized that real data in close frequency range might have exactly the same noise"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jun-koda-1st-place-solution-summing-the-power-with",
+          "quote": "scored 0.835 in private LB without leakage",
+          "note": "Comment by knshnb, a member of the rank 2 team, on the rank 1 write-up"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jonathan-mckinney-20th-place-solution-how-i-spent-",
+          "note": "Test-set overlap matching and noise subtraction listed among the failed attempts"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["leak", "shared noise", "noise subtraction", "denoising", "test set construction", "real detector noise", "duplicate background"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/i5",
+      "title": "Per-time-step noise normalization and explicit masking of line artifacts for the fifth of the test set with real detector noise",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 divided the data by the noise rms at each time, masked anomalously large single-frequency bins, then normalized the remaining frequency dependence. Rank 2 applied a rule-based frequency mask and then time-wise normalization to the roughly 1/5 of test data with real noise. Rank 6 iteratively removed horizontal line noise, removed vertical stripes by column statistics, and divided the rank of real-noise samples by about 1.1 because they tended to score slightly higher.",
+      "field_did": "Rank 20 at first dismissed per-time-point normalization and calls that a mistake in the write-up, but it did remove line and spot noise from the test data. Rank 22 relied on the normalization function of the public large-kernel notebook and does not mention line removal. Rank 13 used percentile and frequency-axis normalization, does not mention line masking, and chose not to inject lines into its training data. The silver teams did normalize and one of them cleaned lines, so this step alone does not separate the top from the field.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Real detector noise changes level over time and carries narrow spectral lines. A statistic that sums power along a track is dominated by a loud time segment or a line unless each time step is scaled by its own noise level and the lines are removed, and those false positives sit at the top of the ranking where AUC is most sensitive.",
+      "impact": "Rank 6: horizontal line removal about +0.005. Rank 13's own ablation on the field side: adding frequency-axis normalization moved 0.766 to 0.770 private and 0.739 to 0.751 public. Ranks 1 and 2 give no number for this step.",
+      "transfer": "When part of the test set comes from a real instrument and the training data is simulated, split the test set by noise type, inspect the top-scoring real-noise samples for artifacts, and normalize per time step and mask lines before any scoring.",
+      "ranks": [1, 2, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/preferredwave-2nd-place-solution-gpu-accelerated-r",
+          "quote": "we performed time-wise normalization after a simple rule-based frequency mask"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/shun-pi-6th-place-solution-simulated-annealing-app",
+          "quote": "This removes almost all of the real noise and improves the score by about 0.005."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jun-koda-1st-place-solution-summing-the-power-with",
+          "note": "Noise normalization section: h / sigma(t), mask of large single-frequency bins, sigma(f)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jonathan-mckinney-20th-place-solution-how-i-spent-",
+          "quote": "I was simply wrong to think that.",
+          "note": "About having dismissed per-time-point normalization"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/assign-13th-place-solution-plain-machine-learning",
+          "quote": "Fnormalize + Pnormalize | 0.770 | 0.751",
+          "note": "Private and public score, against 0.766 and 0.739 with Pnormalize only"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["noise normalization", "whitening", "line removal", "glitch", "non-stationary noise", "real noise", "time-wise normalization", "domain shift"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/i6",
+      "title": "The best neural network team generated noise online to match each test sample and injected a large bank of noise-free signal templates",
+      "category": "synthetic_data_generation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 found that the background noise follows a chi-square distribution, generated noise online with the statistics of each test sample, and injected 32k to 128k signal templates produced by PyFstat with sqrtSX=0 at matching frequencies, with the signal depth scheduled from easy (10-20) to hard (25-50). The team describes the result as almost infinite background noise patterns.",
+      "field_did": "Rank 22 trained on 100K generated samples and rank 10 (the last gold) on about 11,400 simulated samples, and both leaned on mixup and heavy augmentation. Rank 20 used about 200k samples and says mixup was required to avoid overfitting. Rank 12, a silver team, did decouple 30k pure signals from random noise into 2m combinations, still reported overfitting on the weakest signals, and reached 0.781 with a single model, so the idea was not exclusive to the top.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With signals this weak a CNN memorizes the noise realizations of a fixed set before it learns the signal. Fresh noise for every batch removes what can be memorized, and matching the noise statistics, timestamps and gaps of the test samples closes part of the gap between simulated training data and the test set.",
+      "impact": "Rank 3 gives no number and says it improved the model performance significantly. Its ensemble of CNN and ViT models scored 0.801 private before the leak step, against 0.772 to 0.781 for the silver CNN teams read. On the field side, rank 22's sweep of the simulated signal depth range moved a single model from public 0.73x-0.74x (10-50) to 0.761 (10-100).",
+      "transfer": "When training data is simulated and the signal is much weaker than the noise, store noise-free signals and noise separately, combine them on the fly, and draw the noise from a model fitted to the statistics of the actual test samples.",
+      "ranks": [3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/bearwaves-not-prize-eligible-3rd-place-solution-ho",
+          "quote": "This prevented the model from overfitting to the background noise, and improved the model performance significantly."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/bearwaves-not-prize-eligible-3rd-place-solution-ho",
+          "quote": "we found that background noise follows a chi square distribution"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/hyeongchan-kim-22th-place-solution-simulated-cw-si",
+          "quote": "In short, signal depth (`sqrtSX / h0`) takes a huge impact.",
+          "note": "100K generated samples and the depth range table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jungwoo-park-12th-place-solution-from-public-281st",
+          "quote": "Generate 30k pure signals with sqrtSX=0."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["online data generation", "signal injection", "simulated data", "pyfstat", "signal depth", "curriculum", "overfitting to noise", "chi-square noise"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/i7",
+      "title": "Ranking matched-filter detections with 100% train precision above every CNN score instead of averaging the two",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 8 computed the matched-filter statistic twoF with PyFstat and found on the 600 train samples that every sample above 4600 was a true positive. About 1700 test samples were above that threshold. Detections above it were given scores 0.9 to 1.0, and all other samples received CNN scores of 0.0 to 0.9. The same detections served as pseudo labels for the CNNs.",
+      "field_did": "The silver teams read combined only CNNs. Rank 20 tried PyFstat's detectors, lists them as not working, and blended its CNNs half and half with a top public notebook that was partially based on a large-kernel model. Rank 22 weighted a ConvNeXt ensemble by leaderboard score, and rank 12 submitted a single CNN.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "AUC only depends on the ordering. A detector that is never wrong above a threshold but weak below it should fix the top of the ranking and leave the rest to the model that is better on ambiguous samples. Averaging would let CNN noise reorder samples that the matched filter had already decided.",
+      "impact": "Matched filter alone 0.764 private / 0.760 public. The team's final score on the leaderboard was 0.79033 private. The write-up gives no CNN-only score.",
+      "transfer": "When one detector has near-perfect precision on a subset and the metric is rank-based, place its detections above all other scores in a cascade and use them as pseudo labels, instead of averaging it with a weaker but broader model.",
+      "ranks": [8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/mc-digital-8th-place-solution-matched-filter-and-c",
+          "quote": "if MF result(twoF) is greater than 4600, the precision is 100%"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/mc-digital-8th-place-solution-matched-filter-and-c",
+          "quote": "placing less confident CNN results afterwards, we can maximize the AUC score."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/jonathan-mckinney-20th-place-solution-how-i-spent-",
+          "note": "PyFstat detectors listed as not working. Final blend is CNNs plus the public kernel."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["cascade ensemble", "override ensemble", "matched filter", "high precision detector", "auc", "rank-based metric", "pseudo labels", "hybrid physics ml"]
+    },
+    {
+      "id": "g2net-detecting-continuous-gravitational-waves/i8",
+      "title": "Tuning weights and choosing submissions on the public leaderboard cost private score, while a validation set built to mirror the test set gave rank 3 a usable signal",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 3 generated a validation set in one-to-one correspondence with the test samples, with a positive ratio of 0.66 and signal depth 25 to 50, and reports good correlation with the public leaderboard.",
+      "field_did": "Rank 22 set ensemble weights by public score and selected its two best public submissions (public 0.768, private 0.771), leaving a private 0.778 submission unselected. Rank 13 saw last-epoch checkpoints beat best-validation checkpoints on the leaderboard. Rank 12 moved from public 281st to private 12th. The same habit appears inside the gold zone, so this is not a clean top-against-field gap: rank 2 averaged the train AUC over 5 seeds, but its validation set for real-noise data did not correlate well with the leaderboard and it focused more on leaderboard scores, rank 6 gave up on CV and tuned blend weights on the public leaderboard, and rank 4 chose its scoring rule on the public score and left a 0.821 private submission unselected.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Only 600 labeled samples were provided and every team's training data was its own simulation, so a hold-out from the simulation measures fit to the simulator, not to a test set that is one fifth real noise. The public leaderboard was the only view of the real test distribution, and in the range of 0.77 where scores differ in the third decimal it was too noisy to pick between close submissions.",
+      "impact": "Rank 22: selected 0.771 private, unselected 0.778, in a zone where rank 12 scored 0.78076 and rank 13 0.77649. Rank 4: selected 0.815 private, unselected 0.821 (public 0.807). Rank 13: best-validation checkpoint 0.759 private, last epoch 0.770.",
+      "transfer": "When the training data is your own simulation and the test set is public, build the validation set from the test samples' own metadata and noise statistics, and choose one final submission by that validation set instead of taking the two best public scores.",
+      "ranks": [3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/bearwaves-not-prize-eligible-3rd-place-solution-ho",
+          "note": "Validation set with one-to-one correspondence to the test set, positive ratio 0.66, depth 25 to 50"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/preferredwave-2nd-place-solution-gpu-accelerated-r",
+          "quote": "it did not correlate well with LB, so we focused more on LB scores",
+          "note": "About a validation set made by adding signals to low-score real-noise samples. Mean train AUC over 5 seeds, best 0.902940."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/assign-13th-place-solution-plain-machine-learning",
+          "quote": "but the last epoch still performs better.",
+          "note": "Gen2: best-validation checkpoint 0.759 private, last epoch 0.770"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/hyeongchan-kim-22th-place-solution-simulated-cw-si",
+          "quote": "I selected the two best LB submissions (LB 0.768 PB 0.771).",
+          "note": "An unselected submission scored PB 0.778 (LB 0.766). Ensemble weights were set by LB score."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/shun-pi-6th-place-solution-simulated-annealing-app",
+          "quote": "I gave up on calculating the CV score, and adjusted the weights so that Public LB would be higher."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/g2net-detecting-continuous-gravitational-waves/writeups/space-coders-4th-place-solution-dynamic-programmin",
+          "quote": "We determined empirically (on public score) that the best metric to keep was min(SNR_H1, SNR_L1)"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["submission selection", "public leaderboard overfitting", "simulated validation", "cv lb correlation", "shake-up", "test-mirrored validation"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The overview extract returned the description only, so the metric name (AUC) comes from the write-ups and the team count (936) from the index row. The leaderboard extract showed silver medals down to rank 49, more than the usual rule gives for 936 teams, so the count or the extract may be off, and the bronze cutoff was not established. The rows for ranks 6, 9 and 11 were missing: the rank 6 team name and score are unknown, its medal is derived from the rank, and the name given is the handle in the write-up URL. The write-ups at ranks 9 and 11 were not read. The lowest write-up in the index is rank 22, so the contrast comes from four silver teams (ranks 12, 13, 20, 22) and no bronze or unmedaled team was read. The discussion list and the public large-kernel notebook were not fetched, so the baseline score is the rank 20 author's statement. Rank 2 gives its score pairs without saying which is public and which is private. The order used here follows the private leaderboard score and a rank 2 member's comment on the rank 1 write-up. No code repository was read. Extraction went through a small model, so quotes may differ from the page in punctuation."
+  }
+}

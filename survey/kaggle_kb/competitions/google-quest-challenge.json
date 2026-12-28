@@ -1,0 +1,726 @@
+{
+  "schema_version": 1,
+  "slug": "google-quest-challenge",
+  "title": "Google QUEST Q&A Labeling",
+  "url": "https://www.kaggle.com/competitions/google-quest-challenge",
+  "year": 2020,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["regression", "ordinal_regression"],
+  "traits": [
+    "small_data",
+    "many_targets",
+    "annotator_disagreement",
+    "group_structure",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "code_competition",
+    "inference_time_limit",
+    "external_data_allowed"
+  ],
+  "metric": "Mean Columnwise Spearmans r (rank correlation coefficient)",
+  "n_teams": 1571,
+  "summary": "Predict 30 subjective quality scores (21 about the question, 9 about the answer) for question-answer pairs taken from about 70 StackExchange-style sites, with labels averaged over a few crowd raters so that each target takes only a handful of discrete values. The training set has a few thousand rows and repeats a question across several answers, while the test set has one pair per question. The metric is the mean Spearman correlation per column, so only the order and the ties of the predictions count, and columns with very few positive rows such as question_type_spelling make the score unstable.",
+  "baseline": "Public kernels fine-tuned one BERT-base on the competition rows. Rank 1 puts the public PyTorch baseline it started from near 0.377, and the rank 45 team reports that its 13 or more vanilla TensorFlow BERT and XLNet models from public kernels scored about 0.385 to 0.387 before post-processing. A public discussion thread (118724) pointed out that Spearman rewards tied predictions, and a public kernel carried a quantile post-processing, so teams in the silver zone had the tie-making post-processing as well. Where the untouched public kernels placed on the private leaderboard was not established.",
+  "what_separated_top": "Making ties in the predictions was worth 0.03 to 0.05 and was shared in public. Every gold and silver write-up read had some post-processing, so it does not explain gold against silver. What the gold write-ups add differs by team: rank 1 used language models pre-trained on StackExchange data and per-fold pseudo labels; ranks 2, 4, 6 and 9 handled the question and the answer with separate encoders, passes or models, which silver teams did too; ranks 6 and 9 fitted blend weights together with the post-processing on out-of-fold predictions, and rank 3 fitted TPE weights over twelve models; ranks 1, 6 and 12 describe a post-processing with no or two tuned parameters, although rank 12 also used thresholds.",
+  "leaderboard_note": "Private scores: rank 1 0.43100, rank 2 0.42895, rank 13 (last gold) 0.42278, rank 14 (first silver) 0.42178, rank 49 0.40443 (still silver). The bronze cutoff was not read. Public scores were much higher than private ones on a different test subset: rank 1 reports 0.468 public against 0.430 to 0.433 private. Rank 12 reports a shakedown from a public score in 'the 0.48 zone', rank 9 held 9th on both leaderboards, and the rank 55 author was around 90th on public before adding post-processing.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/google-quest-challenge/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "43 rows between rank 1 and rank 49 came back. Rows 3, 5, 9, 24, 39 and 44 were missing, and no team total was shown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/google-quest-challenge/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Returned the description only: no metric, team count, timeline or rules."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 362 at offset 570000. Source of the metric name, the team count (1,571) and the list of write-up addresses."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/google-quest-challenge/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list. Only 8 titled threads came back, among them the rank 9 and rank 55 write-ups."
+    },
+    {
+      "url": "https://www.kaggle.com/c/google-quest-challenge/discussion/118724",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Public thread from during the competition that explains why tied predictions raise Spearman. Only the opening post came back, without title, author, date or comments. Ranks 1 and 22 name this thread as the origin of their post-processing."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "google-quest-challenge/r1",
+      "rank": 1,
+      "team": "bibimorph",
+      "medal": "gold",
+      "score": "0.43100",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/bibimorph-1st-place-solution-with-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/oleg-yaroshevskiy/quest_qa_labeling",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A linear blend of BERT-base, BERT-large, RoBERTa, RoBERTa-large, BART and a BERT whose language model the team pre-trained on StackExchange data with auxiliary regression targets. About 100k extra samples, by context StackExchange and StackOverflow posts, were pseudo-labeled per fold without target leakage, and the predictions of some hard targets were discretized based on the distribution of each column in the training set, with no thresholds.",
+      "key_points": [
+        "Post-processing: discretization of predictions for some targets, based on each column's distribution in the training set, gave +0.027 to +0.030 on almost every model (BERT-base to 0.448, BART to 0.454). The idea came from the public thread 118724",
+        "BERT language model pre-trained on StackExchange data with a 110k-token dictionary that includes code tokens, trained with MLM plus auxiliary regression on six StackExchange fields (question_score, view count, favorite count, answer_score, answers_count, is_answer_accepted): 0.396 (BERT-base with tricks) and 0.402 (BERT-large) to 0.414",
+        "Pseudo labels for about 100k additional samples (source not named outright, by context StackExchange and StackOverflow posts) from three base BERT models, generated as five sets, one per train/validation split, using only models trained on that split's train part: 0.414 to 0.422",
+        "Pseudo labels from the ensemble of all folds raised the score of the StackExchange-pretrained BERT from 0.414 to 0.445 (local validation by context), but the leaderboard did not agree, so the team dropped them as leaked",
+        "BART from fairseq scored 0.427 locally and was decorrelated from the BERT models, while other BERT and RoBERTa models at about 0.420 added no major blend gain",
+        "Training tricks on the public baseline (about 0.377): multi-sample dropout, different learning rates for encoder and head, a learnable weighted sum of the CLS outputs of all layers",
+        "GroupKFold with question_title as the group. Local validation and public score were both 0.468 in the last week, and the private score was 0.430 to 0.433"
+      ],
+      "what_didnt_work": [
+        "StackExchange meta-features: helped at the start, no significant difference at the end",
+        "GPT, GPT2-medium, GPT2-large: mediocre scores",
+        "Backtranslation",
+        "Stacking: linear blends worked better",
+        "Whole-word-masking language models trained on 7M StackExchange samples: the first StackExchange model stayed best",
+        "Per-target loss weights and other loss functions: plain BCE was kept",
+        "The best private-scoring submission was not among the selected ones"
+      ],
+      "stack": ["bert-base", "bert-large", "roberta-base", "roberta-large", "bart", "fairseq", "domain-mlm-pretraining", "auxiliary-targets", "pseudo-labeling", "multi-sample-dropout", "bce", "groupkfold", "linear-blend", "prediction-discretization"]
+    },
+    {
+      "id": "google-quest-challenge/r2",
+      "rank": 2,
+      "team": "Berts and the holy Grail",
+      "medal": "gold",
+      "score": "0.42895",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/berts-and-the-holy-grail-two-berts-are-better-than",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An equal-weight average of five dual or siamese transformers (roberta-base, roberta-large, xlnet-base) that encode the question and the answer as two separate inputs of up to 512 tokens, trained with BCE on an ordinal binary encoding of the targets. Predictions were clipped per column from both ends with thresholds that optimize the median score over 1000 random samples with one question-answer pair per question, and the validation scheme was built to imitate the one-pair-per-question structure of the test set.",
+      "key_points": [
+        "Two transformers, one for the question and one for the answer, instead of one: +0.01 (the page does not label it as CV), the first big improvement after it was 'quite difficult to beat public kernels'",
+        "Validation: 5-fold GroupKFold on question body; within each fold, sample one question-answer pair per question group 100 times and take the median score; the spelling column is left out of the CV score",
+        "Targets encoded as ordinal binaries (t > v), 170 output columns, BCE loss; the prediction is the expected value",
+        "Post-processing: per-column clipping from both ends, thresholds chosen to optimize the median score over 1000 random samples with one question-answer pair per question; called 'very important', no number given",
+        "The two final submissions differed only in how question_type_spelling was handled (calculated thresholds, or top 6 predictions set to 1 and the rest to 0)",
+        "Leaving question_type_spelling raw and post-processing every other column would have scored 0.432 private, above rank 1; the team says no CV experiment could have shown this",
+        "Transformer learning rate 3e-5, head 0.005, cosine schedule with one warmup epoch, 3 epochs; roberta-large cut to 256 tokens per input to fit the kernel run-time limit of about 2 hours"
+      ],
+      "what_didnt_work": [
+        "MSE loss and other regression variants",
+        "One-hot target encoding",
+        "Concatenated max and mean pooling",
+        "Sliding-window text capture",
+        "Ranked blending"
+      ],
+      "stack": ["roberta-base", "roberta-large", "xlnet-base", "dual-encoder", "siamese-encoder", "ordinal-binary-targets", "bce", "groupkfold", "threshold-clipping", "equal-weight-average"]
+    },
+    {
+      "id": "google-quest-challenge/r3",
+      "rank": 3,
+      "team": "author of the 3rd place write-up (sakami)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/sakami-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Read through the old address https://www.kaggle.com/c/google-quest-challenge/discussion/129927, which reports this address."
+        }
+      ],
+      "summary": "A weighted blend of twelve models: an LSTM on Universal Sentence Encoder features, several cased and uncased BERT base and large models, ALBERT, RoBERTa, GPT2 and XLNet, with varied truncation schemes. Blend weights came from TPE optimization, and predictions were clipped with lower and upper thresholds found by golden section search.",
+      "key_points": [
+        "Clipping predictions, thresholds decided by golden section search: CV 0.4434 to 0.4852",
+        "Blend weights from TPE optimization over 12 models; the largest weights went to BERT large uncased (0.1670), XLNet (0.1607), BERT large cased (0.1369) and the LSTM (0.1145)",
+        "Diversity through truncation: pre-truncation, post-truncation, head plus tail tokens, and a longer max_len for the answer",
+        "Min-max target scaling and weight 2.0 on minority labels (under 10% of samples)",
+        "Two stacked Linear layers without activation sometimes beat one Linear layer; cosine warmup schedule and EMA"
+      ],
+      "what_didnt_work": [
+        "Pre-training with masked LM",
+        "Pre-training with input-response prediction",
+        "Data augmentation with inverse translation",
+        "Manifold mixup",
+        "Up-sampling minor labels"
+      ],
+      "stack": ["bert-base", "bert-large", "albert-base", "roberta-base", "gpt2", "xlnet-base", "lstm", "universal-sentence-encoder", "ema", "tpe-blend-weights", "golden-section-search", "prediction-clipping"]
+    },
+    {
+      "id": "google-quest-challenge/r4",
+      "rank": 4,
+      "team": "BaBaConda & Jigsaw winners",
+      "medal": "gold",
+      "score": "0.42788",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/babaconda-jigsaw-winners-4th-place-solution-overvi",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble of two models, one with three BERTs and one with three XLNets. The three encoders read title plus question body, title plus answer, and question body plus answer, each with its own BCE loss on its subset of the 30 columns, and a final linear layer over the concatenated outputs has a fourth loss.",
+      "key_points": [
+        "Three encoders in one model: title+body predicts the 21 question columns, title+answer predicts the 9 answer columns, body+answer predicts all 30; four BCE losses, each backpropagated separately",
+        "Post-processing from an idea a teammate shared in discussion 129831: by the author's recollection about 0.405 to 0.445 on the leaderboard",
+        "Back-translation through Spanish with TextBlob on about 20% of the data at load time: about +0.004 to +0.005 on the leaderboard",
+        "Flexible length for two texts: the token budget one text does not use goes to the other",
+        "MultiStratifiedKFold for validation; BERT beat XLNet after learning-rate tuning"
+      ],
+      "what_didnt_work": [],
+      "stack": ["bert", "xlnet", "triple-encoder", "multi-loss", "bce", "back-translation", "textblob", "multilabel-stratified-kfold"]
+    },
+    {
+      "id": "google-quest-challenge/r6",
+      "rank": 6,
+      "team": "CoolKidsOfUtrecht",
+      "medal": "gold",
+      "score": "0.42705",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/coolkidsofutrecht-6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/robinniesert/kaggle-google-quest",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A weighted blend of four siamese or double transformers (RoBERTa, XLNet, ALBERT, BERT base) and a Universal Sentence Encoder model with engineered features, validated with 10-fold GroupKFold. Predictions were rounded down to multiples of 1/d, and the two rounding parameters and five blend weights were set together by a small grid search on out-of-fold predictions.",
+      "key_points": [
+        "Post-processing plus weighted ensembling: about +0.05 on 10-fold GroupKFold CV; single models scored 0.410 to 0.416 without post-processing",
+        "Feeding title+body and title+answer separately into the transformer: up to +0.01 CV, 'easily the biggest difference maker in terms of architecture'",
+        "A separate rounding parameter per model improved the out-of-fold score but no longer translated to the leaderboard, so the team kept one shared d_local for the models and one d_global for the blend",
+        "The grid search ignored question targets for rows with duplicate questions",
+        "Targets rank-transformed then min-max scaled before BCE: +0.003 to +0.005 CV",
+        "Two-layer head that also takes a one-hot category: about +0.005 CV; a second stage with frozen backbone and head-only fine-tuning: about +0.002 CV",
+        "The USE plus feature engineering model (CV 0.393 alone) added about +0.005 to the stack on CV and LB"
+      ],
+      "what_didnt_work": [
+        "A separate rounding parameter for each model: out-of-fold gains did not reach the leaderboard",
+        "Shared (siamese) weights for ALBERT: two separate transformers worked better",
+        "Average pooling did not clearly help every model"
+      ],
+      "stack": ["roberta-base", "xlnet-base", "albert-base-v2", "bert-base-uncased", "siamese-encoder", "universal-sentence-encoder", "bce", "rank-transformed-targets", "groupkfold", "one-cycle-lr", "prediction-rounding", "grid-search-blend"]
+    },
+    {
+      "id": "google-quest-challenge/r9",
+      "rank": 9,
+      "team": "author of the 9th place write-up (Phi)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/no-shake-for-us-9th-public-and-private-solution-30",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Separate models for the 21 question columns and the 9 answer columns, built on BERT base, BERT large and XLNet with the last four layers fed to an LSTM head. Out-of-fold predictions were saved, and a heuristic search chose blend weights per column, with the post-processed values used for the columns that depend on post-processing.",
+      "key_points": [
+        "Per-column blend weights found by heuristic search on saved out-of-fold predictions, found on the last day and called 'the key part in boosting our score': single models CV 0.411 to 0.426, blend CV 0.435",
+        "Post-processing (rounding some columns to the nearest value at set thresholds): blend CV 0.435 to 0.478; the author says it is 'not different from others''",
+        "For columns that depend heavily on post-processing, the weight search scored the post-processed values",
+        "Question models: title and body with head-and-tail truncation and special tokens for site and category; answer models without special tokens because they worsened CV",
+        "9th on both the public and the private leaderboard"
+      ],
+      "what_didnt_work": [
+        "Back-translation through French and Italian",
+        "SWA",
+        "Multi-dropout (worked for the teammate's architecture, not the author's)",
+        "XLNet-large and ALBERT",
+        "Special tokens in the answer models"
+      ],
+      "stack": ["bert-base", "bert-large", "xlnet", "lstm-head", "head-tail-truncation", "bce-with-logits", "per-column-blend-weights", "oof-blending", "prediction-rounding"]
+    },
+    {
+      "id": "google-quest-challenge/r11",
+      "rank": 11,
+      "team": "ConQUEST",
+      "medal": "gold",
+      "score": "0.42425",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/conquest-11th-solution-a-threshold-oriented-compet",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "The write-up describes almost only the post-processing: for nine question columns, the smallest predictions up to a per-column percentage are set to zero, with the percentages tuned on 5-fold CV predictions. The author reports that a model from 23 days before the deadline already had the final private score and that the 23 days of work after it, described as turning the threshold (other changes are not listed), raised only the public score.",
+      "key_points": [
+        "Zero-out post-processing: private 0.386 to 0.424 and public 0.409 to 0.450",
+        "23 more days of work, which the author describes as turning the threshold (other changes are not listed): public 0.450 to 0.465, private unchanged at 0.424; 'actually a harm to the PB score'",
+        "Per-column zero-out percentages, for example question_type_spelling 0.99, question_not_really_a_question 0.94, question_type_choice 0.44",
+        "The author notes that the rank 1 and rank 10 teams described their own solutions as threshold-free"
+      ],
+      "what_didnt_work": [
+        "Mapping every value to 0.3, 0.5 or 0.7",
+        "23 more days of work after the earlier model, mainly on thresholds by the author's account: no private gain"
+      ],
+      "stack": ["zero-out-thresholds", "per-column-thresholds", "5-fold-cv"]
+    },
+    {
+      "id": "google-quest-challenge/r12",
+      "rank": 12,
+      "team": "Khoi Nguyen",
+      "medal": "gold",
+      "score": "0.42305",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/khoi-nguyen-12th-place-post-processing",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo gold whose models were, by the author's account, very similar to the double-headed transformers of the rank 2 team. The write-up covers the post-processing: scale each column to [0, 1], then round to the number of rater levels estimated for that column from the training targets, which needs no tuned parameter. The author also applied the usual threshold trick and suspects that it caused a drop on the private leaderboard.",
+      "key_points": [
+        "Rounding to rater levels: min-max scale each column, then np.round(raters * preds) / raters, with raters per column of 3, 6, 18 or 90",
+        "The rater count is the smallest integer that turns every unique training value of the column into an integer",
+        "The author says the models of the top 30 to 50 teams were similar and the ranking came down to the robustness of the post-processing",
+        "Both this rounding and the regular threshold trick raised the public score into 'the 0.48 zone'; the author got a shakedown on private and suspects the threshold trick",
+        "A commenter's numbers with this method: private 0.37647 to 0.40230, public 0.40449 to 0.43409"
+      ],
+      "what_didnt_work": [
+        "The threshold trick is the author's suspect for the private drop; late submissions to verify this crashed"
+      ],
+      "stack": ["dual-transformer", "rater-level-rounding", "min-max-scaling", "threshold-clipping"]
+    },
+    {
+      "id": "google-quest-challenge/r22",
+      "rank": 22,
+      "team": "[kaggler-ja]kurupical",
+      "medal": "silver",
+      "score": "0.41702",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/kaggler-ja-kurupical-22nd-place-solution-nlp-begin",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A self-described NLP novice who built on public kernels: bert-base cased and uncased, xlnet-base, and twin models with one BERT for the question and one for the answer, trained with BCE. Three outputs were combined with fixed weights 0.25, 0.25 and 0.5, and each column was binned with pd.cut, following the public thread 118724.",
+      "key_points": [
+        "Base code and the twin (question BERT plus answer BERT) idea both came from public kernels",
+        "Post-processing: each target column binned with pd.cut into a per-column number of bins (4 to 100)",
+        "question_type_spelling set to 0 for every host except ell.stackexchange.com and english.stackexchange.com",
+        "Final output: a * 0.25 + b * 0.25 + c * 0.5; the page does not say what a, b and c are or how the weights were chosen",
+        "About $200 of compute"
+      ],
+      "what_didnt_work": [
+        "DistilBert",
+        "bert-large-cased, bert-large-uncased, bert-large-uncased-whole-masking",
+        "Category and host embeddings",
+        "L1 loss, L2 loss, focal loss",
+        "A subtask that predicts the category",
+        "Concatenating the CLS token with average pooling"
+      ],
+      "stack": ["bert-base-cased", "bert-base-uncased", "xlnet-base", "twin-encoder", "bce", "pd-cut-binning", "fixed-weight-blend"]
+    },
+    {
+      "id": "google-quest-challenge/r45",
+      "rank": 45,
+      "team": "The Unstoppables",
+      "medal": "silver",
+      "score": "0.40743",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/the-unstoppables-45th-place-simple-solution-4-mode",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An average of four models: BERT base with separate question and answer models and statistical features, a sequence model with statistical features, and two models on DistilBERT embeddings. The team applied a quantile post-processing collected from a public kernel and an OptimizedRounder fitted with Nelder-Mead, and states that it used no trick at training time.",
+      "key_points": [
+        "Quantile post-processing from a public kernel lifted an ensemble of public-kernel TensorFlow BERT and XLNet models from about 0.385 to 0.387 to above 0.401, and to 0.417 with more models",
+        "OptimizedRounder with Nelder-Mead cut points that maximize Spearman: lowest bin set to 0, highest bin set to 1, the middle kept raw; 'gave a lot of boost'",
+        "One single PyTorch model, whose architecture the page does not give, scored 0.409 without post-processing, against 0.385 to 0.387 for the vanilla public-kernel models",
+        "An average of four models, by the title (the body does not say how they were combined); 'We have not used any trick in training time.'"
+      ],
+      "what_didnt_work": [
+        "Vanilla TensorFlow BERT and XLNet models from public kernels plateaued below 0.400 before post-processing and were dropped",
+        "A variant with GPT2 in place of the sequence model scored slightly better on private but was not selected"
+      ],
+      "stack": ["bert-base", "distilbert", "gpt2", "lstm", "universal-sentence-encoder", "statistical-features", "quantile-postprocessing", "optimized-rounder", "nelder-mead", "simple-average"]
+    },
+    {
+      "id": "google-quest-challenge/r55",
+      "rank": 55,
+      "team": "author of the 55th place write-up (Liyan Tang, lytang)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/lytang-a-general-walk-through-my-solution-with-tri",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The rank comes from the thread title in the discussion list ('with trick 55th') and from the index. The page body states no rank."
+        }
+      ],
+      "summary": "Two RoBERTa-base models built from public notebooks, one on title plus body for the question targets and one on title plus answer for the answer targets, each concatenated with 1,090 Universal Sentence Encoder and one-hot host and category features, averaged over six folds. Each prediction was snapped to the nearest rating value that occurs in the training set, which took the public score from 0.415 to above 0.450.",
+      "key_points": [
+        "Snapping predictions to the discrete rating values of the training set: public 0.415 (around 90th at that time) to above 0.450, when the top public scores were above 0.480",
+        "The author did not believe that models explained the gap to the top and looked for a trick",
+        "Hard-coded per-column threshold tuning took about two days and was seen as an overfitting risk; a kernel with it and a kernel without it were both selected as final submissions, and 'the one with no fine-tuning won out'",
+        "Model, feature and EDA ideas came from three public notebooks; one architecture, averaged over folds",
+        "GroupKFold validation"
+      ],
+      "what_didnt_work": [
+        "Convolutions over the token outputs: averaging was better",
+        "Random word dropping after the two-model split",
+        "Regex removal of code and links lowered the score",
+        "Regrouping the categories into four sub-categories",
+        "Not done for lack of time: frozen-backbone head fine-tuning and special tokens for code"
+      ],
+      "stack": ["roberta-base", "universal-sentence-encoder", "one-hot-host-features", "groupkfold", "fold-average", "snap-to-training-values"]
+    },
+    {
+      "id": "google-quest-challenge/u1",
+      "rank": null,
+      "team": "Ceshine Lee (final rank not stated in the post)",
+      "medal": "unknown",
+      "sources": [
+        {
+          "url": "https://blog.ceshine.net/post/tf21-quest/",
+          "kind": "blog",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/ceshine/kaggle-quest",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A participant who trained a siamese RoBERTa-base in TensorFlow 2.1 on a Colab TPU, with average pooling and three heads for the question-only, answer-only and joint targets, five folds in about an hour. The author missed the post-processing during the competition because the time went to TensorFlow and TPU problems, and says that with it the final model would have been around 65th place.",
+      "key_points": [
+        "Missed the tie-making post-processing during the competition; by the author's estimate, the same model with it would have been at 'around 65th place (silver medal)'",
+        "Siamese RoBERTa-base with one shared encoder for question and answer, average pooling, three target-group heads, dropout 0.5",
+        "One multitask model, where the author saw top solutions train two or three separate models",
+        "5-fold training took about an hour on one TPUv2 in Colab"
+      ],
+      "what_didnt_work": [
+        "The author names missing the post-processing trick as the miss and gives lost time on tooling as the reason"
+      ],
+      "stack": ["roberta-base", "siamese-encoder", "tensorflow-2.1", "tpu", "multitask-heads"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "google-quest-challenge/i1",
+      "title": "Turning continuous predictions into tied, discrete values for a Spearman metric was worth about 0.03 to 0.05",
+      "category": "metric_optimization",
+      "gap_type": "domain_insight",
+      "winners_did": "Six gold teams describe a post-processing that gives many rows of a column the same value. Rank 1 discretized the predictions of some targets based on each column's distribution in the training set, rank 3 clipped predictions with thresholds from golden section search, rank 6 rounded down to multiples of 1/d, rank 9 rounded some columns to the nearest value, rank 11 zeroed the smallest predictions in nine question columns, and rank 12 rounded to the estimated number of rater levels.",
+      "field_did": "A participant outside the ranks read here (Ceshine Lee, final rank not stated) trained a siamese RoBERTa and missed the post-processing: by the author's estimate, the same model with it would have been around 65th. The idea was not private to the top. A public thread explained it during the competition and a public kernel carried a quantile version, and the silver teams at ranks 22, 45 and 55 all used one. The step therefore does not separate gold from silver, and no source read shows where submissions without it placed.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Each target is the mean of a few raters' grades, so it takes a handful of values with many ties, and some columns are almost all zero. Spearman scores the order only. A model that gives slightly different values to rows whose true labels are tied is penalized for an order that does not exist, and collapsing those predictions to one value removes the penalty.",
+      "impact": "Rank 3: CV 0.4434 to 0.4852. Rank 9: blend CV 0.435 to 0.478. Rank 1: +0.027 to +0.030 per model. Rank 11: private 0.386 to 0.424. Rank 6: about +0.05 CV together with weighted ensembling. Rank 55: public 0.415 to above 0.450.",
+      "transfer": "When the metric is a rank correlation and the targets are discrete or heavily tied, check early whether rounding, binning or clipping the predictions to the label levels raises the out-of-fold metric, before spending time on model changes that are worth less.",
+      "ranks": [1, 3, 6, 9, 11, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/bibimorph-1st-place-solution-with-code",
+          "quote": "we found that discretization of predictions for some challenging targets led to better spearman corr",
+          "note": "Post-processing section; +0.027 to +0.030 on almost every model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/sakami-3rd-place-solution",
+          "quote": "This improve my score from 0.4434 to 0.4852. (CV score)",
+          "note": "Post-processing section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/coolkidsofutrecht-6th-place-solution",
+          "quote": "it improved our 10 fold GroupKFold CV by ~0.05",
+          "note": "Rounding down to a multiple of 1/d, together with weighted ensembling"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/no-shake-for-us-9th-public-and-private-solution-30",
+          "quote": "The best CV score after blending is 0.435, and after post-processing is 0.478.",
+          "note": "Rounding of some columns to the nearest values with certain thresholds"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/conquest-11th-solution-a-threshold-oriented-compet",
+          "note": "Score table: zero-out moves private 0.386 to 0.424 and public 0.409 to 0.450"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/khoi-nguyen-12th-place-post-processing",
+          "note": "Code: np.round(raters*preds)/raters after scaling each column to [0, 1]"
+        },
+        {
+          "url": "https://blog.ceshine.net/post/tf21-quest/",
+          "quote": "I missed the post-processing trick in the QUEST competition",
+          "note": "The contrast: a participant who missed the post-processing"
+        },
+        {
+          "url": "https://www.kaggle.com/c/google-quest-challenge/discussion/118724",
+          "quote": "I guess it will affect to the score by postprocessing the values to be same.",
+          "note": "Public thread that made the idea available to the field"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/lytang-a-general-walk-through-my-solution-with-tri",
+          "quote": "the ratings were DISCRETE in the training set.",
+          "note": "A silver team that also used it"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["spearman", "rank correlation", "ties", "discretization", "rounding", "binning", "clipping", "post-processing magic", "discrete targets", "rater averages"]
+    },
+    {
+      "id": "google-quest-challenge/i2",
+      "title": "Post-processing with no or two tuned parameters at ranks 1 and 6, while 23 days of threshold work at rank 11 raised only the public score",
+      "category": "postprocessing",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 discretized some columns based on their distribution in the training set and used no thresholds. Rank 6 found that a separate rounding parameter per model improved the out-of-fold score but not the leaderboard, and cut the search to one shared parameter for the models and one for the blend.",
+      "field_did": "The configuration without the idea is a free threshold per column, or per model and column. Rank 11, a gold team, tuned a zero-out percentage per column on 5-fold CV predictions; 23 more days of work, which the author describes as turning the threshold, moved public from 0.450 to 0.465 with private flat at 0.424. Rank 12 used the regular threshold trick next to its parameter-free rounding and guesses that the thresholds caused the private drop. The rank 55 author spent about two days on hard-coded per-column tuning, selected one final submission with it and one without, and reports that the one without it won out. One case points the other way: a commenter on the rank 12 page scored 0.40230 private with the parameter-free rounding and 0.40760 with their own post-processing.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The post-processing moved the score by about 0.03 to 0.05, more than the single model changes that the write-ups report, so its parameters were the main place to overfit. Several columns have very few non-zero rows, and a threshold fitted to them on a small public subset or on out-of-fold rows does not carry to the private rows.",
+      "impact": "Rank 11: 23 days of further work, mainly on thresholds by the author's account, gave +0.015 public and 0.000 private. Rank 6 gives no number for the per-model parameters, and rank 1 does not compare its method with thresholds.",
+      "transfer": "When a post-processing step is worth more than the modeling, derive its parameters from the training label distribution or share them across models and columns, and stop tuning once out-of-fold gains stop showing on the leaderboard.",
+      "ranks": [1, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/coolkidsofutrecht-6th-place-solution",
+          "quote": "using a separate rounding parameter for each model, OOF score improvements would no longer translate to LB",
+          "note": "Post-processing and ensembling section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/bibimorph-1st-place-solution-with-code",
+          "quote": "we used no thresholds but discretized such columns based on their distribution in the training set",
+          "note": "Post-processing section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/lytang-a-general-walk-through-my-solution-with-tri",
+          "quote": "the one with no fine-tuning won out",
+          "note": "Rank 55 selected one final submission with per-column tuning and one without"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/conquest-11th-solution-a-threshold-oriented-compet",
+          "quote": "What I did later after turning the threshold is actually a harm to the PB score.",
+          "note": "Score table: private 0.424 at both public 0.450 and public 0.465. Quote as the page gives it, 'turning' included"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/khoi-nguyen-12th-place-post-processing",
+          "quote": "it all came down to who had a more robust post-processing method",
+          "note": "The author's view of what ordered the top"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["threshold overfitting", "public leaderboard overfitting", "robust post-processing", "threshold-free", "rounding parameters", "oof vs lb"]
+    },
+    {
+      "id": "google-quest-challenge/i3",
+      "title": "A validation score computed on one sampled question-answer pair per question, to match the structure of the test set",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 used 5-fold GroupKFold on the question body and, inside each validation fold, sampled one question-answer pair per question group 100 times and took the median score, leaving the unstable spelling column out. It chose its clipping thresholds to optimize the median score over 1000 such samples, and its final blend was its best on CV, public and private. Rank 6 used 10-fold GroupKFold and ignored the question targets of rows with duplicate questions when it fitted rounding and blend weights.",
+      "field_did": "Not established from a source. The write-ups read from ranks 22 and 45 do not describe their fold scheme, rank 55 used GroupKFold without the sampling step, and rank 4 (gold) used MultiStratifiedKFold. That the field scored its validation on all rows, repeated questions included, is the surveyor's judgment.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The training set repeats a question for several answers, so the 21 question targets are duplicated inside a fold and their Spearman is computed with extra ties that the test set does not have. A score on one pair per question measures the test condition, which matters most when thresholds are fitted on that score.",
+      "impact": null,
+      "transfer": "When the training rows contain repeated entities that the test set has once each, group the folds by the entity and also compute the validation metric on one sampled row per entity, repeated and averaged.",
+      "ranks": [2, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/berts-and-the-holy-grail-two-berts-are-better-than",
+          "quote": "Test data is different to training data in the sense that it only has one question-answer pair",
+          "note": "Validation section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/berts-and-the-holy-grail-two-berts-are-better-than",
+          "quote": "Our final blend is both our best one on CV, public LB and private LB",
+          "note": "Closing section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/coolkidsofutrecht-6th-place-solution",
+          "note": "Post-processing and ensembling section: duplicate-question rows ignored for question targets"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["groupkfold", "duplicate questions", "test structure", "cv design", "sampled validation", "median over samples"]
+    },
+    {
+      "id": "google-quest-challenge/i4",
+      "title": "A BERT language model pre-trained on StackExchange text with auxiliary targets from the site's own metadata",
+      "category": "pretraining_transfer",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 pre-trained a BERT language model on StackExchange data with a 110k-token dictionary that includes code and other domain tokens, using MLM together with auxiliary regression on six StackExchange fields such as question_score, view count and is_answer_accepted, and then fine-tuned it on the competition targets.",
+      "field_did": "The other write-ups read (ranks 2, 3, 4, 6, 9, 22, 45, 55) fine-tuned public checkpoints on the few thousand competition rows and mention no external data. Rank 3 tried masked-LM pre-training and reports that it did not work; the write-up does not say on which text.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The questions and answers come from StackExchange-style sites and contain code, formulas and site-specific vocabulary that general checkpoints tokenize poorly, while the labeled set is small. Votes, views and accepted flags are a free signal of the same kind of quality judgment that the raters gave.",
+      "impact": "0.396 (BERT-base with training tricks) and 0.402 (BERT-large) to 0.414 for the StackExchange-pretrained BERT, on the score the write-up tracks without saying whether it is local or public",
+      "transfer": "When the labeled set is small and a large public corpus from the same source exists with its own metadata, pre-train the encoder on that corpus with MLM plus regression on the metadata before fine-tuning.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/bibimorph-1st-place-solution-with-code",
+          "note": "Sections on the StackExchange-pretrained language model and its auxiliary targets; score steps 0.396, 0.402, 0.414"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/sakami-3rd-place-solution",
+          "note": "List of what did not work: pre-training with masked LM"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["domain adaptive pretraining", "dapt", "stackexchange", "mlm", "auxiliary regression", "metadata targets", "custom vocabulary", "external data"]
+    },
+    {
+      "id": "google-quest-challenge/i5",
+      "title": "Pseudo labels generated separately for each fold, only by models that never saw that fold's validation rows",
+      "category": "pseudo_labeling",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 pseudo-labeled about 100k additional samples with three base BERT models; the write-up does not name their source outright, but discusses the leak in terms of similar StackOverflow and StackExchange posts. After labels from the ensemble of all folds gave a large gain that the leaderboard did not confirm, it generated five pseudo-label sets, one per train/validation split, each from models trained only on that split's train part.",
+      "field_did": "The configuration without the idea is one pseudo-label set from the ensemble of all fold models, which is what rank 1 tried first: the labels carry information about each fold's validation rows, so the local score is inflated. No other write-up read used pseudo labels at all, so no source shows the field making this mistake.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "With a few thousand labeled rows, 100k pseudo-labeled rows dominate training, so any leak in them dominates the validation score too. A validation score inflated by 0.02 would have hidden which models and which post-processing really helped.",
+      "impact": "For the StackExchange-pretrained BERT, leaked pseudo labels: 0.414 to 0.445 (local validation by context), not confirmed by the leaderboard. Per-fold pseudo labels: 0.414 to 0.422.",
+      "transfer": "When pseudo labels come from cross-validated models and the same folds are used to validate the student, build one pseudo-label set per fold from the models that did not train on that fold's validation rows.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/bibimorph-1st-place-solution-with-code",
+          "quote": "eliminated any possible source of target leakage",
+          "note": "Pseudo-labeling section; 0.445 with leaked labels against 0.422 with per-split labels"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pseudo label leakage", "fold-wise pseudo labels", "self-training", "target leakage", "oof", "external unlabeled data"]
+    },
+    {
+      "id": "google-quest-challenge/i6",
+      "title": "Separate encoders, passes or models for the question and the answer instead of one transformer for everything",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 used two transformers, one per text, each with an input of up to 512 tokens. Rank 6 fed title+body and title+answer separately into a siamese or double transformer. Rank 4 put three BERTs in one model (title+body for the 21 question columns, title+answer for the 9 answer columns, body+answer for all) with one loss each. Rank 9 trained separate models for the question columns (title and body) and the answer columns (all three texts).",
+      "field_did": "The configuration without the idea is one transformer over the concatenated title, body and answer within 512 tokens, by the surveyor's reading: rank 2 says only that it measured from one transformer, and rank 6 does not name its baseline. The split was not private to the gold teams: the silver teams at ranks 22, 45 and 55 used it too, and rank 22 took it from a public kernel.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Question bodies and answers are often long, so one 512-token sequence truncates both. The 21 question targets do not depend on the answer, so a separate pass gives each text the full length and keeps answer noise out of the question targets.",
+      "impact": "Rank 2: +0.01, without saying whether on CV. Rank 6: up to +0.01 CV. Ranks 4 and 9 give no number for the split.",
+      "transfer": "When an input pairs two long texts and most targets depend on only one of them, encode the texts separately with the full token budget each and route each target group to the encoder that sees its text.",
+      "ranks": [2, 4, 6, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/berts-and-the-holy-grail-two-berts-are-better-than",
+          "quote": "We saw a first big improvement when using 2 transformers instead of one (+0.01)",
+          "note": "Architecture section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/coolkidsofutrecht-6th-place-solution",
+          "quote": "this was easily the biggest difference maker in terms of architecture, adding up to 0.01 to CV scores.",
+          "note": "Architecture section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/the-unstoppables-45th-place-simple-solution-4-mode",
+          "quote": "BERT_Base 5 Folds (Question Model and Answer Model separate)",
+          "note": "Silver team that used the split in one of its four final models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/babaconda-jigsaw-winners-4th-place-solution-overvi",
+          "quote": "model1 takes 3 texts as input, and has 3berts in it",
+          "note": "Rank 4: which encoder predicts which columns, no gain given"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/no-shake-for-us-9th-public-and-private-solution-30",
+          "quote": "models for predicting first 21 question columns and for last 9 answer columns",
+          "note": "Rank 9, no gain given"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["dual encoder", "siamese", "twin bert", "two towers", "question answer split", "truncation", "512 tokens", "target routing"]
+    },
+    {
+      "id": "google-quest-challenge/i7",
+      "title": "Blend weights fitted by search over different models, at ranks 6 and 9 on out-of-fold predictions with the post-processing inside the search",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 9 saved out-of-fold predictions and searched blend weights per column, scoring the post-processed values for the columns that depend on post-processing. Rank 6 grid-searched five model weights, one per model, together with two rounding parameters on out-of-fold predictions, and kept a weak Universal Sentence Encoder model because it helped the blend. Rank 3 fitted TPE weights, one per model, over twelve models that include an LSTM, GPT2 and XLNet next to the BERT family; it does not say on which predictions the weights were fitted or whether the clipping was inside the search.",
+      "field_did": "The silver write-ups read mention no weight search: rank 22 used a * 0.25 + b * 0.25 + c * 0.5 without saying how the weights were chosen, rank 45 calls its solution a 4 model average, and rank 55 averaged the folds of one architecture. Not every gold team needed fitted weights: rank 2 averaged five models with equal weights and rank 1 used linear blends.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The score is a mean over 30 columns, and each model was better on some columns. With the post-processing applied after blending, the best weights for the raw predictions are not the best weights for the final values, so the search has to score what is submitted.",
+      "impact": "Rank 9: single models CV 0.411 to 0.426, blend CV 0.435, 0.478 with post-processing. Rank 6: the USE model (CV 0.393 alone) added about +0.005 on CV and LB.",
+      "transfer": "When the metric is averaged over many targets and a post-processing step follows the blend, save out-of-fold predictions for every model and fit blend weights per target on the post-processed out-of-fold score.",
+      "ranks": [3, 6, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/no-shake-for-us-9th-public-and-private-solution-30",
+          "quote": "Later I found out that each model better in predicting some columns",
+          "note": "Blending section; called the key part in boosting the score"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/coolkidsofutrecht-6th-place-solution",
+          "note": "Post-processing and ensembling section: grid search of 2 rounding parameters and 5 weights on OOF predictions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/sakami-3rd-place-solution",
+          "quote": "I used TPE optimization, same method as previous solution.",
+          "note": "Blending section with the weight list"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/kaggler-ja-kurupical-22nd-place-solution-nlp-begin",
+          "quote": "Final output: a * 0.25 + b * 0.25 + c * 0.5",
+          "note": "The contrast: round weights at rank 22, with no search mentioned"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["oof blending", "per-column weights", "per-target weights", "tpe", "optuna", "grid search", "model diversity", "weighted average"]
+    },
+    {
+      "id": "google-quest-challenge/i8",
+      "title": "The handling of one column with almost no positive rows could have changed the order at the top, and the rank 2 team spent both final submissions on hedging it",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 2 left question_type_spelling out of its CV score and made its two final submissions differ only in that column: one with calculated thresholds, one with the top 6 predictions set to 1 and the rest to 0. After the deadline it found that leaving the column raw and post-processing all the others would have scored 0.432 private, above rank 1's 0.431.",
+      "field_did": "Not established. Among the lower ranks read, rank 22 handled the column with a domain rule (zero for every host except the two English-language sites) and does not say how it chose its final submissions, and rank 11 zeroed 99% of its predictions. Rank 55 also used its two final submissions as a hedge, but on per-column threshold tuning as a whole. That the field did not hedge this column is the surveyor's judgment.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The metric gives each of the 30 columns the same weight. A column with a handful of non-zero rows has a Spearman that swings with one or two rows, and its distribution differed between the public and the private rows, so neither CV nor the public leaderboard could say which treatment was right.",
+      "impact": "0.432 private with the spelling column left raw (rank 2's own post-deadline figure), against its final 0.42895 and rank 1's 0.43100",
+      "transfer": "When a column-averaged metric includes a target with only a handful of positive rows, leave that target out of model selection and use the two final submissions to cover two treatments of it.",
+      "ranks": [2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/berts-and-the-holy-grail-two-berts-are-better-than",
+          "quote": "Our only regret is that the final score depends too heavily on the question_type_spelling column",
+          "note": "Closing section; also the 0.432 figure and the two final submissions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/leaderboard",
+          "note": "Rank 1 0.43100, rank 2 0.42895"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/lytang-a-general-walk-through-my-solution-with-tri",
+          "note": "Rank 55's two final submissions: one with per-column tuning, one without"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/google-quest-challenge/writeups/kaggler-ja-kurupical-22nd-place-solution-nlp-begin",
+          "note": "Post-processing section: question_type_spelling set to 0 except for ell.stackexchange.com and english.stackexchange.com"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["rare target", "question_type_spelling", "metric instability", "final submission choice", "hedging", "column-wise metric", "sparse column"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "The overview page returned only the description, so the metric name and the team count (1,571) come from the index row. The leaderboard extract had 43 rows between rank 1 and rank 49 and lacked rows 3, 5, 9, 24, 39 and 44, so the team names at ranks 3, 9 and 55 are unknown and those entries carry the author's handle; ranks 3, 9 and 55 also have no score. The bronze cutoff and the size of the public-to-private rank movement were not read. Every contrast write-up with a known rank is from the silver zone (ranks 22, 45, 55): no bronze or non-medal Kaggle write-up was found, and the one account of a submission without post-processing is a blog post whose author does not state the final rank. Write-ups at ranks 5, 7, 8, 10, 13 and the lower silver ranks in the index were not read. Scores in the rank 1 write-up are given without saying whether they are local or public. The public thread 118724 came back as its opening post only, and the public kernels that the silver teams name were not fetched, so the description of the public baseline rests on what the write-ups say about it. The code-competition and run-time-limit traits rest on the rank 2 write-up's mention of kernel inference within about 2 hours."
+  }
+}

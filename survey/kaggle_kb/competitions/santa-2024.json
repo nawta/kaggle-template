@@ -1,0 +1,653 @@
+{
+  "schema_version": 1,
+  "slug": "santa-2024",
+  "title": "Santa 2024 - The Perplexity Permutation Puzzle",
+  "url": "https://www.kaggle.com/competitions/santa-2024",
+  "year": 2025,
+  "kind": "featured",
+  "domains": ["optimization", "llm"],
+  "task_types": ["combinatorial_optimization"],
+  "traits": ["no_hidden_test", "custom_metric", "compute_heavy"],
+  "metric": "Santa 2024 Metric: average perplexity of the six submitted word sequences under Gemma 2 9B (lower is better)",
+  "n_teams": 1514,
+  "summary": "Six scrambled holiday-themed word lists (10, 20, 20, 30, 50 and 100 words) must each be reordered, as an exact permutation of the given words, so that Gemma 2 9B assigns the sequence the lowest perplexity; the score is the mean over the six. All instances are public and there is no hidden test. Every evaluation is a forward pass of a 9B-parameter model, the landscape is full of deep local minima, and the lowest-perplexity orders are not grammatical English, so intuition about language misleads.",
+  "baseline": "Public notebooks ran simulated annealing with word swaps and insertions against the Gemma metric. A bronze-zone team reports the best public notebook at 250.07098 and a public 'Alphabetical' notebook that sorted the 100-word sample before the search; that team reran the public code with other seeds and finished at 249.50762, 'just' inside bronze. Rank 10 says the idea of two alphabetically sorted blocks also came from a public notebook (woosungyoon).",
+  "what_separated_top": "The gold zone ends in a tie at 246.81784, the best total any source reports. Two things recur in the gold write-ups and are missing from the lower-ranked ones that were read: (1) a hand-set, non-linguistic shape for the long samples (ranks 3, 4, 9 and 10: function words first, then content words in two alphabetically sorted blocks; ranks 4 and 10 also took 'and' out of the leading block; ranks 2 and 4 fixed the last or the first word of the 30-word sample), and (2) a search built to leave local minima on purpose (iterated local search with kicks, rank 2's local search with history backtracking and kicks, population or multi-chain annealing) with enough throughput from batching, caches and cheap surrogates. The one bronze-zone team that was read reran public simulated annealing from one alphabetical sort with different seeds and stayed near 31 on the 100-word sample against 28.52.",
+  "leaderboard_note": "Ranks 6, 8 and 12 show 246.81784 (gold), which is also the best leaderboard score a bronze team's table reports, so ranks 1 to 12 tie at 246.81784; the sources read do not say how the tie was ordered. Rank 14, the first silver row seen, scored 246.82532, rank 22 247.07765, rank 49 (silver) 248.36757. A team that 'just' reached bronze scored 249.50762. Rank 4 gives the per-sample values behind the top score: 469.77, 424.38, 298.93, 191.73, 67.54 and 28.52 for ids 0 to 5. Public and private leaderboards use the same rows, so there was no shake-up.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/santa-2024/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Read through the reader proxy; rows 1 to 5, 7, 9 to 11, 13 and 23 and everything past rank 49 were missing from the returned text. The page states that the private leaderboard is calculated over the same rows as the public one."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/santa-2024/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric (average perplexity under Gemma 2 9B), permutation rule, 1,514 teams, 23,729 submissions, final deadline 2025-01-31."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 638 lists write-ups for ranks 1, 2, 3, 4, 5, 7, 9, 10, 11, 13 and 23; the entry was in the chunk at offset 95000."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/santa-2024/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list; only nine titled threads came back, among them the bronze team's write-up and two 16th-place posts whose addresses were not in the text."
+    },
+    {
+      "url": "https://www.kaggle.com/code/woosungyoon/alphabetical-sample-5",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public notebook that rank 10 names as the origin of the two-sorted-block start for the 100-word sample."
+    },
+    {
+      "url": "https://github.com/Creative-Ataraxia/Kaggle_Solutions",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "A search summary describes a bronze-medal notebook here that lists iterated local search with beam search, a pinned final word and cyclic annealing; the repository was not read, so when those parts were added is unknown."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "santa-2024/r1",
+      "rank": 1,
+      "team": "Hamiltonians (name from the write-up URL slug; kibuna, nagiss, c-number)",
+      "medal": "gold",
+      "score": "246.81784",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/hamiltonians-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/santa-2024/discussion/560560. The post body is a thank-you and a link to the repository; the team members' comments below it were read."
+        },
+        {
+          "url": "https://github.com/Lgeu/santa2024",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README with the method description."
+        }
+      ],
+      "summary": "Iterated local search: a depth-first local search over neighbours that move a few words, followed by a kick, with the best result kept. Because each exact score is a Gemma 2 9B forward pass, a ConvNet of about 1.3 million parameters, trained online during the search, screens the neighbours so that fewer than one in ten is scored exactly.",
+      "key_points": [
+        "Iterated local search; the pseudocode runs three kick-and-search steps per outer iteration and keeps the best",
+        "Local search is depth-first: it takes the first improving neighbour and otherwise descends into neighbours under a threshold, about best_score x 1.1 at shallow depth and best_score deeper",
+        "Kicks: swap two random words, or remove a random contiguous segment and reinsert each removed word at a random position",
+        "A lightweight NN (about 1.3 million parameters, less than 1/5000 of Gemma) screens neighbours so that under 1/10 of them get exact Gemma scoring",
+        "The NN is a ConvNet inspired by SE-ResNet, chosen because the arrangement of nearby words mattered more than global relations; it is optimized online during the search",
+        "A team member names block rotation as the key to the 100-word sample (comment under the post)",
+        "Members say in comments that they were never confident of not being overtaken: one left his GPU running, another stopped after seeing the same scores line up at the top of the leaderboard"
+      ],
+      "what_didnt_work": [
+        "Pretraining the screening NN was not necessary; online learning during the search was enough",
+        "The NN size was fixed early so that training would not slow the search and was never tuned, so its effect is unknown"
+      ],
+      "stack": ["iterated-local-search", "depth-first-local-search", "kick", "surrogate-model", "convnet", "se-resnet", "online-learning", "gemma-2-9b"]
+    },
+    {
+      "id": "santa-2024/r2",
+      "rank": 2,
+      "team": "Word Salad (name from the write-up URL slug; the author's teammates are solverworld and zaburo)",
+      "medal": "gold",
+      "score": "246.81784",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/word-salad-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/santa-2024/discussion/560540"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/discussion/560533",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed",
+          "note": "Zaburo's part of the same team's solution."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/discussion/560565",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed",
+          "note": "Solverworld's part of the same team's solution."
+        },
+        {
+          "url": "https://www.kaggle.com/code/danielphalen/santabasinclimberv7-final",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Example code linked from the write-up."
+        }
+      ],
+      "summary": "The moves are described in travelling salesman terms ('TSP-like methods'). A local search over three neighbourhoods (move one word, move a phrase, swap two phrases) records its path; at a local minimum it jumps back a random number of steps in that history and continues from a good solution not yet marked as a minimum, and after a time without progress it applies a kick. Pinning the last word opened the last basin on the 30-word sample; on the 100-word sample new starts left the 32.5 minimum and a custom kick then reached 28.5.",
+      "key_points": [
+        "Neighbourhoods: delete one word and reinsert (a restricted 3-opt), delete a phrase and reinsert (all 3-opts without segment reversal), swap two phrases (a double-bridge move)",
+        "History backtracking: at a local minimum, step back a random number of moves and continue from a good solution outside the set of known minima",
+        "Kicks: scramble a small subset of words, move words from the front to the back, or apply a few neighbourhood moves; on the 100-word sample a custom kick built from a local minimum reached 28.5, after new starts had left the 32.5 minimum",
+        "30-word sample: pinning the last word moved the search from the 197.5 minimum to 191.5",
+        "100-word sample: its words are those of problems 1, 3 and 4, so starts were built from those solutions to leave the 32.5 minimum",
+        "Neighbourhood by sample: phrase swaps for problems 1 to 3, phrase moves for problem 4, single-word moves for problem 5",
+        "One RTX A6000 is the only hardware named"
+      ],
+      "what_didnt_work": [
+        "Simulated annealing and late acceptance hill climbing: not methodical enough at climbing out of basins",
+        "Segment-reversal moves: they change the perplexity too much",
+        "Splitting into phrases and brute-forcing over them, or fixing some phrases",
+        "Branch and bound: it did not eliminate enough of the search space",
+        "A multi-armed bandit over random permutations"
+      ],
+      "stack": ["local-search", "3-opt", "or-opt", "double-bridge", "kick", "history-backtracking", "tsp", "gemma-2-9b"]
+    },
+    {
+      "id": "santa-2024/r3",
+      "rank": 3,
+      "team": "Santamizers (name from the write-up URL slug; asalhi, siavrez)",
+      "medal": "gold",
+      "score": "246.81784",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santamizers-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/santa-2024/discussion/560620"
+        },
+        {
+          "url": "https://www.kaggle.com/code/asalhi/3rd-place-sa-weighted-candidate-generator-sol1",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://www.kaggle.com/code/siavrez/3rd-place-sa-weighted-candidate-generator-sol2",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Simulated annealing with a weighted candidate generator: twelve to fifteen move operators whose selection weights follow the scores they produced, cyclic cooling, a bounded acceptance range and top-k paths explored in parallel. The team says the start mattered most: stop words sorted, then verbs sorted, then the other words sorted.",
+      "key_points": [
+        "Start 'sorted stopwords, sorted verbs, sorted other words' was the best for samples 3, 4 and 5 and 'the most important one' for sample 5",
+        "Twelve operators in approach 1 (swap, reverse, remove-insert, rotate, shift, block_shift, block_swap and others), about fifteen in approach 2",
+        "Operator weights adapt: the best operator gets x1.2, the others x0.9 to x1.0, then weights are normalized",
+        "Approach 2: cyclic cooling, a limited acceptable energy range, and top-k selection of the next text, with top-k paths explored in parallel",
+        "Texts with an equal best score are kept as alternatives to leave dead-end paths",
+        "Approach 1 reached 30.x on sample 5, approach 2 reached 28.5x",
+        "Alphabetical sort was the best start for sample 2; random parallel starts gave the best result for sample 3"
+      ],
+      "what_didnt_work": [
+        "A fully sorted start has a lower starting score but worked worse on sample 5 than the three-category sort"
+      ],
+      "stack": ["simulated-annealing", "adaptive-operator-selection", "cyclic-cooling", "top-k-paths", "sorted-initialization", "gemma-2-9b"]
+    },
+    {
+      "id": "santa-2024/r4",
+      "rank": 4,
+      "team": "Santa Master (name from the write-up URL slug; the post is by ONODERA)",
+      "medal": "gold",
+      "score": "246.81784",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santa-master-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/santa-2024/discussion/560536"
+        },
+        {
+          "url": "https://gist.github.com/KazukiOnodera/ff74dd5d9171cddac773e03f7d3457f3",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Iterated local search whose kick deletes N random words and reinserts them with beam search, followed by a local step (shuffle subsections, swap words, move words) run until nothing improves. Two findings about the model's behaviour then set the shape of the long samples: function words grouped at the beginning, and content words in alphabetical order, split into two sorted groups for the 100-word sample.",
+      "key_points": [
+        "Per-sample scores behind the top total: 469.77 (10 words), 424.38 (20), 298.93 (20), 191.73 (30), 67.54 (50), 28.52 (100)",
+        "Finding 1: grouping function (stop) words at the beginning lowers the loss; id4 went from 74.33 to 67.54 (the gain on id3, 198.93 to 191.73, is credited to starting with 'magi')",
+        "Finding 2: alphabetical order of content words lowers the loss; 'Function + sorted(Content1) + sorted(Content2)' took id5 from 32.41 to 28.574555 (LB 246.82532)",
+        "Removing 'and' from the function-word group took id5 from 28.574555 to 28.529695 (LB 246.81784)",
+        "Kick: delete a random set of N words and reinsert them with beam search (idea credited to daiwakun)",
+        "Starting word per sample: 'reindeer' for id0 and id1, 'sleigh' for id2, 'magi' for id3; with 'magi' the id3 optimum is found in about 3 hours",
+        "Run times before the findings: 10 hours for id3 (198.93), 1 day each for id4 (74.33) and id5 (36.58)"
+      ],
+      "what_didnt_work": [
+        "The search without the structural findings stayed at 74.33 on id4 and 36.58 on id5 after 1 day each; on id3 it stayed at 198.93 after 10 hours without the 'magi' start"
+      ],
+      "stack": ["iterated-local-search", "beam-search", "kick", "sorted-initialization", "function-words-first", "gemma-2-9b"]
+    },
+    {
+      "id": "santa-2024/r5",
+      "rank": 5,
+      "team": "author of the 5th place write-up (name not shown on the page; teammate horeahoreastefan)",
+      "medal": "gold",
+      "score": "246.81784",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/santa-2024/discussion/560597",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page reported no /writeups/ address and does not state the rank; rank 5 comes from the index entry."
+        }
+      ],
+      "summary": "A multi-point variant of simulated annealing: as many chains as fit in one GPU batch (104 for the 100-word sample on an A100) are modified and scored together, chains within a margin of the best survive, and the rest are crossed with the best solution. Acceptance uses a global upper bound that is lowered over time, and a position-discounted perplexity so that edits near the start count as much as edits near the end.",
+      "key_points": [
+        "N parallel chains with N the largest batch that fits the GPU (104 for sample 5 on an A100); GPU use about 98%",
+        "Acceptance: keep a new solution if its score is under a global upper bound that is lowered from time to time, instead of the exponential rule",
+        "Moves: k-opt with k up to about 10, remove-and-reinsert of subsequences, and doubly rooted stem-and-cycle ejection chains taken from ATSP heuristics",
+        "A global dictionary cache of text scores was the main speed-up",
+        "Discounted perplexity: logits are normalized by per-position averages before the mean, used only for acceptance",
+        "Restricting moves to a prefix (teammate's idea) brought the team closer to the best score on sample 5",
+        "From random shuffles the method finds the best score more than half the time, but it does not seem able to find the best of sample 3 without some word grouping from the teammate"
+      ],
+      "what_didnt_work": [
+        "A Sinkhorn permutation-matrix model trained with KL divergence: nowhere near the local search results",
+        "Solving an ATSP on the logit matrix and iterating: did not work at all",
+        "MCTS with reinforcement learning to predict good sequences"
+      ],
+      "stack": ["simulated-annealing", "parallel-chains", "crossover", "k-opt", "ejection-chain", "atsp", "score-cache", "threshold-acceptance", "gemma-2-9b"]
+    },
+    {
+      "id": "santa-2024/r7",
+      "rank": 7,
+      "team": "miner2024 (name from the write-up URL slug; author max2020)",
+      "medal": "gold",
+      "score": "246.81784",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/miner2024-7th-place-solution-sa-sa-sa",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/santa-2024/discussion/561091 (that form returned a page shell; https://www.kaggle.com/competitions/santa-2024/discussion/561091 returned the text)."
+        },
+        {
+          "url": "https://www.kaggle.com/code/max2020/santa24-7th-place-solution",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Iterated local search around repeated simulated annealing in which each step generates 500,000 to 1,000,000 neighbours, prunes them with a 2-gram distance matrix built from recorded local optima, scores 1,000 to 5,000 of them with the model and takes the best. The perturbation strength adapts to whether the last run improved.",
+      "key_points": [
+        "Each step scores a batch of 1,000 to 5,000 candidates and accepts the best; if none improves, one of the top 10 is accepted with some probability",
+        "Neighbourhoods: insert a contiguous subsequence, swap two subsequences (lengths 1 to 20, later 1 to 65), shuffle a segment of 1 to 5 words; about 500K to 1M candidates per step",
+        "Pruning with a 2-gram TSP-style distance matrix: edges seen in about 20 recorded local optima start at 47, unseen edges at 100; keep the top 5/6 and sample 1/6 from the rest",
+        "The author estimates that the pruning made the search roughly 100 times more efficient",
+        "The matrix is updated during the search from solutions under best + 2, each edge averaging the scores of the solutions that contain it",
+        "Perturbation rank starts at 35 and is multiplied by 2/3 after a new global best, by 5/6 after a local improvement, else reset to 35",
+        "Score cache with integer-encoded words in binary arrays (msgpack): 121 bytes per sentence instead of 685"
+      ],
+      "what_didnt_work": [
+        "The hand-maintained distance matrix drifts toward historical local optima; a finer edge-level update was planned but not built",
+        "Repeated SA alone tends to get trapped in local optima"
+      ],
+      "stack": ["iterated-local-search", "simulated-annealing", "batched-neighbour-evaluation", "2-gram-distance-matrix", "candidate-pruning", "score-cache", "msgpack", "gemma-2-9b"]
+    },
+    {
+      "id": "santa-2024/r9",
+      "rank": 9,
+      "team": "Fu Ryo",
+      "medal": "gold",
+      "score": "246.81784",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/fu-ryo-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/santa-2024/discussion/560601"
+        },
+        {
+          "url": "https://gist.github.com/FujiwaraRyo/9a30b1cc7b615789de0aa264d2e63faa",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo gold with a genetic algorithm using Edge Assembly Crossover (GA-EAX), taken from a paper on the asymmetric travelling salesman problem. The first generation comes from simulated annealing, children get local search and annealing, and the logits Gemma outputs for the parents are kept to estimate what placing one word after another costs when edges are chosen.",
+      "key_points": [
+        "GA-EAX adapted from Nagata and Soler (2012) for ATSP, found by searching the literature for 'ATSP' and 'GA-EAX'",
+        "Gemma logits of the parents are retained and used to select edges, as a rough estimate of the effect of placing one word next to another",
+        "Selection 'SEL1' from the paper plus a diversity penalty; eliminated individuals can be reused as parents",
+        "Starts: random for ids 0 to 3; stop words first for id4; stop words, then two randomly split sorted groups for id5",
+        "For id5, moves that shift words between the groups while keeping alphabetical order were prioritized",
+        "Ids 0, 1 and 2 were finished with plain simulated annealing"
+      ],
+      "what_didnt_work": [
+        "Other crossover operators: 'almost only EAX worked effectively'"
+      ],
+      "stack": ["genetic-algorithm", "eax", "edge-assembly-crossover", "atsp", "simulated-annealing", "3-opt", "logit-edge-costs", "sorted-initialization", "gemma-2-9b"]
+    },
+    {
+      "id": "santa-2024/r10",
+      "rank": 10,
+      "team": "B-A-G-E-L (name from the write-up URL slug; the post is by egortrushin, with titericz, deeper, lucienderubempre, nlztrk)",
+      "medal": "gold",
+      "score": "246.81784",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/b-a-g-e-l-santa24-10th-place-my-takeaways",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/santa-2024/discussion/560531"
+        },
+        {
+          "url": "https://github.com/EgorTrushin/Kaggle-Competitions/tree/main/Santa24",
+          "kind": "github",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://www.kaggle.com/code/egortrushin/santa24-improving-sample-2/notebook",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Notebook the author shared during the competition, close to the final code."
+        }
+      ],
+      "summary": "Plain simulated annealing with two moves (swap two words, extract a word and reinsert it) plus cyclic rotation. The author says the start decided the result: stop words without 'and', a sorted block, 'and and and', a second sorted block, with the split between blocks sampled at random.",
+      "key_points": [
+        "Start [stopwords without 'and'] + [sorted block 1] + [and and and] + [sorted block 2] reached 28.5 on the 100-word sample",
+        "Start [stopwords] + [sorted text] gave a perplexity around 48, which was not enough for gold",
+        "The two-sorted-block idea came from a public notebook by woosungyoon",
+        "Three kinds of run: high-temperature exploration from an unoptimized start, a warm-up run at high temperature to leave a local minimum, low-temperature exploration near a minimum",
+        "Only swap and extract-insert moves, plus cyclic rotation (12345 to 45123)",
+        "'Computational resources were very important in this competition'"
+      ],
+      "what_didnt_work": [
+        "More complicated neighbour generators suggested in public: no benefit, derivable from the basic moves, wasted compute",
+        "Stopword-only moves once the stop words were near good positions"
+      ],
+      "stack": ["simulated-annealing", "swap", "insertion", "cyclic-rotation", "sorted-initialization", "reheating", "gemma-2-9b"]
+    },
+    {
+      "id": "santa-2024/r23",
+      "rank": 23,
+      "team": "to the the the (name from the write-up URL slug; this post is TanakaAI's part, teammates felixmneumann, asimandia, veniaminnelin, ivanisaev)",
+      "medal": "silver",
+      "score": "between 247.07765 (rank 22) and 247.10679 (rank 24); row 23 was missing from the leaderboard text",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/to-the-the-the-23rd-solution-tanakaai-s-part",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/santa-2024/discussion/560616. One member's part of a five-person team."
+        }
+      ],
+      "summary": "One member's part of a silver team: a large simulated annealing run with some positions fixed produced candidates, and two small runs refined them, a local window search based on a public notebook and n-gram replacement for n up to 4. The post describes no kick, surrogate or population, and no start structure for the 100-word sample.",
+      "key_points": [
+        "Large run: simulated annealing with a function that fixes chosen positions",
+        "Small run 1: local window search based on jazivxt's public notebook",
+        "Small run 2: replacing n-grams throughout the sentence, n up to 4",
+        "ID 4: once the perplexity dropped below 70, the first 10 and last 4 words were fixed and annealing continued",
+        "Strings and perplexities for ID 4 were cached in a CSV file that grew to 3 GB"
+      ],
+      "what_didnt_work": [
+        "The CSV score cache: the author calls it 'not the fastest method'"
+      ],
+      "stack": ["simulated-annealing", "position-pinning", "local-window-search", "n-gram-replacement", "csv-score-cache", "public-notebook", "gemma-2-9b"]
+    },
+    {
+      "id": "santa-2024/u1",
+      "rank": null,
+      "team": "Santa is here (name from the write-up URL slug; the post is by Koshiro)",
+      "medal": "bronze",
+      "score": "249.50762",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santa-is-here-how-we-barely-secured-a-bronze-medal",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The post gives the score and says the team 'just managed to squeeze into the bronze medal range'; the exact rank is not stated."
+        }
+      ],
+      "summary": "A bronze-zone team that, in its own words, did nothing groundbreaking: it took the public optimization notebook, applied the public 'Alphabetical' idea of sorting the 100-word sample before the search, reran it 10 to 20 or more times with other seeds and iteration counts on a Colab A100 and Kaggle T4, and finished with a local search. Against the best public notebook the 100-word sample improved from 34.43 to 30.988, the 30-word sample only from 202.21 to 202.07.",
+      "key_points": [
+        "Total 249.50762 against 250.07098 for the best public notebook and 246.81784 for the top of the leaderboard",
+        "100-word sample: 34.43 (best public notebook) to 32.22 with the alphabetical start, 31.11 after many seeds, 30.988 after local search; the top teams have 28.5",
+        "The alphabetical start did not help the 30-word and 50-word samples, which stayed at 202.07 and 70.93 in the team's table against 191.5 and 67.5 at the top",
+        "The result depended strongly on the seed and the number of iterations, so the same code was run 10 to 20 or more times",
+        "ChatGPT was used to modify the public code"
+      ],
+      "what_didnt_work": [
+        "The 30-word and 50-word samples 'seemed to be stuck' in a local optimum",
+        "The team suspects that a kick during simulated annealing would have helped and did not test it"
+      ],
+      "stack": ["simulated-annealing", "public-notebook", "sorted-initialization", "multi-seed-restarts", "local-search", "gemma-2-9b"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "santa-2024/i1",
+      "title": "Starting the 100-word sample from function words followed by two alphabetically sorted blocks of content words instead of one sorted list",
+      "category": "data_understanding",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 3, 4, 9 and 10 set the shape of the 100-word sample by hand before searching: stop (function) words first, then the content words in alphabetical order split into two sorted groups (rank 3: sorted stop words, sorted verbs, sorted other words). In the search that followed, rank 9 prioritized moves that shift words between the groups and keep the alphabetical order; the other three do not describe such a restriction. Rank 10 says the two-block idea came from a public notebook. Rank 2 got there another way: starts of stop words and one sorted list left it stuck at 32.5, starts assembled out of its solutions to three smaller samples that share the words let it leave that minimum, and a custom kick then reached 28.5.",
+      "field_did": "The bronze-zone team sorted the whole 100-word sample alphabetically, as a public 'Alphabetical' notebook suggested, reran public simulated annealing with 10 to 20 or more seeds and ended at 30.988. Rank 10 reports that the one-block form [stopwords] + [sorted text] starts near 48 and was not enough for gold, and rank 4's own search without the structure stood at 36.58 after a day.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Gemma assigns low perplexity to list-like text: a run of function words and then words in dictionary order is highly predictable token by token, more than any grammatical sentence built from the same words. That optimum lies far from fluent English and from a single sorted list in move distance, so local search with swaps and insertions does not reach it from a generic start within the available compute; the start has to encode it.",
+      "impact": "id5 32.41 to 28.574555 with two sorted blocks (rank 4); one-block start near 48 against a final 28.5 from the two-block start (rank 10); bronze team 30.988 from a single alphabetical sort",
+      "transfer": "When the objective is a model's score and not human judgment, probe the scoring model with degenerate structured inputs (sorted, grouped by word class, repeated) before investing in search, and start the search from the best structural template instead of from a random or 'natural' arrangement.",
+      "ranks": [3, 4, 9, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santa-master-4th-place-solution",
+          "quote": "Alphabetical order of content words decreases loss",
+          "note": "Finding 2: id5 32.41 to 28.574555 with two sorted groups; the page does not say which arrangement had 32.41"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/word-salad-2nd-place-solution",
+          "note": "Problem 5: stuck at 32.5 from '(stop words) (sorted remaining words)', then starts combined from problems 1, 3 and 4, then a custom kick to 28.5"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/b-a-g-e-l-santa24-10th-place-my-takeaways",
+          "quote": "two alphabetically sorted blocks can lead to starting sentences with even lower perplexity",
+          "note": "Also the statement that the one-block start gave about 48 and that the idea came from woosungyoon's notebook"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santamizers-3rd-place-solution",
+          "quote": "Gave best-starting points for Sample 3 and 4 and the most important sample 5",
+          "note": "About the start 'sorted stopwords, sorted verbs, sorted other words'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/fu-ryo-9th-place-solution",
+          "note": "Initial individuals for ID=5: stop words, then two randomly split sorted groups"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santa-is-here-how-we-barely-secured-a-bronze-medal",
+          "quote": "sorting Sample6 alphabetically before running the optimization improved the score",
+          "note": "The bronze team's progression 34.43, 32.22, 31.11, 30.988 on the 100-word sample (its 'Sample6')"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["initial solution", "alphabetical sort", "stop words first", "function words", "two sorted blocks", "LLM perplexity", "structured start", "sample 5"]
+    },
+    {
+      "id": "santa-2024/i2",
+      "title": "Taking 'and' out of the leading function-word block was the last 0.0075 between the gold tie and the first silver score",
+      "category": "data_understanding",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4 found, as its last step, that 'and' does not belong in the leading function-word block (the post does not say how it found this): removing it took the 100-word sample from 28.574555 to 28.529695 and the leaderboard total from 246.82532 to 246.81784. Rank 10 used the same shape, [stopwords without 'and'] + [sorted block 1] + [and and and] + [sorted block 2].",
+      "field_did": "Rank 14, the first silver row on the leaderboard, scored 246.82532, exactly the total rank 4 reports with 'and' still inside the function-word block. No write-up from rank 14 was read, so that this team held that solution is the surveyor's inference from the matching score.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "With the gold zone tied at the best known total, one template assumption decided the medal colour. Moving three copies of a word from the front block to a spot between the sorted blocks is a multi-word, long-distance change that single-word moves do not cross from the 28.57 minimum, so it had to be found by questioning the template, not by more search time.",
+      "impact": "id5 28.574555 to 28.529695; leaderboard 246.82532 to 246.81784 (rank 4)",
+      "transfer": "When a hand-made structural template brings you close to a saturated leaderboard, test the template's own assumptions one by one (which element belongs to which block, where the block borders are), because the remaining gap may sit in a choice that no local move changes.",
+      "ranks": [4, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santa-master-4th-place-solution",
+          "quote": "Lastly, we found and should be removed from function words.",
+          "note": "With the two leaderboard totals, 246.82532 and 246.81784"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/b-a-g-e-l-santa24-10th-place-my-takeaways",
+          "note": "The start structure with 'and and and' between the two sorted blocks"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/leaderboard",
+          "note": "Rank 12 (gold) 246.81784, rank 14 (silver) 246.82532"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["tie at the top", "saturated leaderboard", "template assumption", "function words", "and", "gold cutoff", "last decimal"]
+    },
+    {
+      "id": "santa-2024/i3",
+      "title": "A hand-set constraint (pinned first or last word, grouped words) moved the 30-word sample from the 197.5 to 198.9 basin to 191.7",
+      "category": "search_optimization",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 pinned the last word of the 30-word sample and let the search generate minima under that constraint, which took it from the 197.5 minimum to 191.5. Rank 4 started the sequence with the word 'magi', after which the optimum 191.73 was found in about 3 hours where 10 hours had given 198.93. Rank 5 reports that its generic search finds the best score from random shuffles more than half the time, but does not seem able to find it on this sample without some word grouping from a teammate; the post does not say what the grouping was.",
+      "field_did": "The bronze-zone team ran unconstrained public simulated annealing on this sample and reports 202.07 against 202.21 for the best public notebook, calling the search 'stuck'. The rank 23 write-up pins positions too, but on the 50-word sample and only to hold a region the search had already found (first 10 and last 4 words once below 70).",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Perplexity of every later token depends on the prefix, so the first words (and the word the sequence must end on) change the whole landscape. The 191.7 solution sits in a basin separated from the 197.5 to 198.9 one by more than the moves and kicks cross in hours; fixing one end removes most of the bad basin from the reachable space.",
+      "impact": "id3 197.5 to 191.5 (rank 2); 198.93 after 10 hours to 191.73 in 3 hours (rank 4); bronze team 202.07",
+      "transfer": "When a sequence objective is strongly order-dependent and the search stalls at one value across seeds, enumerate or sample a hard constraint on the highest-leverage positions (first or last element, block membership) and rerun the search inside each constraint, instead of lengthening the unconstrained run.",
+      "ranks": [2, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/word-salad-2nd-place-solution",
+          "note": "Problem 3: pinning the last word (Zaburo's idea) to generate minima, 197.5 to 191.5"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santa-master-4th-place-solution",
+          "quote": "the optimal solution can be discovered in about 3 hours",
+          "note": "Said of id3 when the sequence starts with 'magi'; the two run tables give id3 198.93 in 10 h and 191.73 in 3 h"
+        },
+        {
+          "url": "https://www.kaggle.com/c/santa-2024/discussion/560597",
+          "note": "Sample 3: the method 'doesn't seem to be able to find it without some of his input (some word grouping)', about the teammate who had the best score"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santa-is-here-how-we-barely-secured-a-bronze-medal",
+          "note": "The team's 'Sample4' (30 words) at 202.07, described as stuck in a local optimum"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pinning", "fixed position", "first word", "last word", "basin", "local minimum", "constraint", "sample 3", "prefix"]
+    },
+    {
+      "id": "santa-2024/i4",
+      "title": "Search built to leave local minima on purpose (iterated local search with kicks, history backtracking, beam-search reinsertion) instead of rerunning annealing with new seeds",
+      "category": "search_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1, 4 and 7 used iterated local search, and rank 2 a local search with history and kicks that it does not call by that name. Rank 1 kicks by swapping two words or by removing a contiguous segment and reinserting its words at random. Rank 2 records the path, jumps back a random number of steps at a local minimum and kicks after a time without progress; it rejected simulated annealing and late acceptance hill climbing as not methodical enough. Rank 4 deletes N random words and reinserts them with beam search. Rank 7 shuffles random positions with a strength that adapts (35, x2/3 after a global best, x5/6 after a local improvement).",
+      "field_did": "The bronze-zone team reran the same public simulated annealing 10 to 20 or more times with different seeds and iteration counts, saw the 30-word and 50-word samples stuck, and names an untested kick as its likely miss. The rank 23 post describes annealing with pinned positions and small refinement runs, with no kick or restart scheme. Not every gold team needed iterated local search: ranks 3, 5 and 10 reached the same total with annealing that carries its own escape device (cyclic cooling and top-k paths, parallel chains crossed with the best, high-temperature warm-up runs).",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The landscape has few, deep, well-separated minima, and each evaluation costs a 9B-model forward pass. A fresh seed spends most of its budget re-descending into the same basins, while a kick or a step back in the history keeps most of the good structure and spends the budget on the neighbourhood of what is already known to be good.",
+      "impact": "Bronze team's table: 202.07 (30 words) and 70.93 (50 words), against 191.73 and 67.54 in rank 4's table; rank 2, long stuck at 32.5 on the 100-word sample, left that minimum with new starts and then reached 28.5 with a custom kick",
+      "transfer": "When repeated runs of an annealer from new seeds land on the same few values, stop adding seeds and add an explicit escape step that preserves most of the incumbent (segment kick, destroy-and-repair with beam search, backtracking along the accepted path), with a strength that adapts to recent success.",
+      "ranks": [1, 2, 4, 7],
+      "evidence": [
+        {
+          "url": "https://github.com/Lgeu/santa2024",
+          "quote": "We employ an Iterated Local Search (ILS) framework for our solution.",
+          "note": "README, with the kick definitions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/word-salad-2nd-place-solution",
+          "quote": "It seems they were not methodical enough in terms of climbing out of basins",
+          "note": "About simulated annealing and late acceptance hill climbing"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santa-master-4th-place-solution",
+          "quote": "Our main solution is loop of followings(ILS).",
+          "note": "Insert step: delete N random words, reinsert with beam search"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/miner2024-7th-place-solution-sa-sa-sa",
+          "quote": "Repeat SA search tends to get trapped in local optima",
+          "note": "Reason given for wrapping repeated SA in ILS with an adaptive perturbation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/santa-is-here-how-we-barely-secured-a-bronze-medal",
+          "quote": "Running the same algorithm multiple times with different seeds & iterations is crucial.",
+          "note": "The same post says a kick during annealing might have helped and was not tested"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["ILS", "iterated local search", "kick", "perturbation", "destroy and repair", "backtracking", "simulated annealing", "SA", "restarts", "local optimum"]
+    },
+    {
+      "id": "santa-2024/i5",
+      "title": "A cheap surrogate chose which neighbours the 9B model scores: an online-trained 1.3M-parameter ConvNet or a 2-gram edge matrix from past local optima",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 trained a ConvNet of about 1.3 million parameters online during the search to drop neighbours that clearly worsen the score, so that under 1/10 of them reach Gemma. Rank 7 generated 500K to 1M neighbours per step and kept a few thousand for exact scoring with a 2-gram distance matrix built from recorded local optima and updated from good solutions. Rank 9 kept Gemma's logits for the parents and used them as edge costs when the crossover picks edges.",
+      "field_did": "The rank 23 and bronze-zone write-ups score every candidate with the full model; rank 23 only cached strings and perplexities in a 3 GB CSV file. This is not a clean gold-against-field line: ranks 5 and 10 also took gold with exact scoring only, helped by full-GPU batches and a score cache (rank 5).",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The exact objective is one forward pass of a 9B model per candidate, so evaluations per hour are the scarce resource. Perplexity is driven mostly by which words stand next to each other, so a small local model or an edge table predicts the ranking of neighbours well enough to discard most of them.",
+      "impact": "Exact scoring cut to under 1/10 of the neighbours (rank 1); search roughly 100 times more efficient by the author's estimate (rank 7)",
+      "transfer": "When each evaluation of the objective is expensive and the search generates far more neighbours than it can score, fit a small surrogate on the scores the search itself produces (online, no pretraining needed) and use it only to filter, keeping the exact objective for acceptance.",
+      "ranks": [1, 7, 9],
+      "evidence": [
+        {
+          "url": "https://github.com/Lgeu/santa2024",
+          "quote": "Exact score computation is very costly, so we first use a lightweight NN to screen for promising neighbors.",
+          "note": "README; the NN has about 1.3 million parameters and is optimized online"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/hamiltonians-1st-place-solution",
+          "note": "Comments by nagiss: the NN is not a replacement for Gemma, it excludes clearly worse sequences; pretraining was not necessary"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/miner2024-7th-place-solution-sa-sa-sa",
+          "quote": "Each time the algorithm becomes stuck in a local optimum, I record that solution",
+          "note": "Section on the pruned distance matrix; the factor of about 100 is the author's estimate"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/fu-ryo-9th-place-solution",
+          "quote": "the logits of the parent individuals output from Gemma model were used to select edges"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/to-the-the-the-23rd-solution-tanakaai-s-part",
+          "note": "CSV cache only; no filtering before scoring"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["surrogate model", "candidate pruning", "online learning", "expensive objective", "LLM scoring", "bigram", "2-gram", "edge cost", "screening"]
+    },
+    {
+      "id": "santa-2024/i6",
+      "title": "Treating word order as a TSP (asymmetric for ranks 5 and 9) and importing its move set: segment moves without reversal, double-bridge, ejection chains, EAX crossover",
+      "category": "problem_framing",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 2 named its neighbourhoods in TSP terms (restricted 3-opt, phrase moves that cover all 3-opts without reversing a segment, a double-bridge phrase swap) and excluded reversals because they change perplexity too much. Rank 5 used k-opt and doubly rooted ejection chains from the ATSP literature. Rank 9 searched the literature for ATSP and applied GA-EAX with edge costs from Gemma's logits; other crossovers barely worked. Rank 7 pruned with a TSP-style distance matrix.",
+      "field_did": "The rank 23 and bronze-zone write-ups use simulated annealing on word positions with a window search or n-gram replacement and make no reference to the TSP literature. The framing was not required for gold: rank 10 used only swap and extract-insert moves and saw no benefit from the more complicated neighbour generators proposed in public.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The cost of a sequence is close to a sum of directed word-to-word transition costs plus context effects, which is the structure of an asymmetric tour. That tells which classic moves keep most of the cost unchanged (moving or swapping whole phrases) and which destroy it (reversal), and it gives a population method, EAX, that recombines good adjacencies from two parents.",
+      "impact": null,
+      "transfer": "When a sequence-ordering objective is dominated by adjacent-pair effects and is not symmetric, start from the ATSP toolbox (Or-opt style segment insertion, double-bridge, EAX) and drop reversal moves, before inventing custom operators.",
+      "ranks": [2, 5, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/word-salad-2nd-place-solution",
+          "note": "The three neighbourhoods described as 3-opt variants and a double-bridge kick; reversal variants excluded"
+        },
+        {
+          "url": "https://www.kaggle.com/c/santa-2024/discussion/560597",
+          "note": "Moves: k-opt and doubly rooted stem-and-cycle ejection chains adapted from ATSP heuristics"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/fu-ryo-9th-place-solution",
+          "quote": "I tried other crossovers, but almost only EAX worked effectively."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/miner2024-7th-place-solution-sa-sa-sa",
+          "note": "Turns the perplexity calculation into a TSP-style distance calculation, used for pruning"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/santa-2024/writeups/b-a-g-e-l-santa24-10th-place-my-takeaways",
+          "quote": "I have not seen any benefit in using the more complicated ways of generating neighbors",
+          "note": "Counter-evidence from a gold team that used only basic moves"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["ATSP", "asymmetric TSP", "3-opt", "or-opt", "double bridge", "EAX", "edge assembly crossover", "genetic algorithm", "ejection chain", "permutation"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The leaderboard proxy omitted rows 1 to 5, 7, 9 to 11, 13 and 23 and everything past rank 49. Team names for ranks 1, 2, 3, 4, 7, 10 and 23 and for the bronze team therefore come from the write-up URL slugs, and the rank 5 team name is unknown. Scores for the gold teams read are set to 246.81784 because rows 6, 8 and 12 show it and the bronze team's table gives it as the best leaderboard score; the rank 13 row, the rank 23 score and the bronze cutoff were not read, and medals for the missing rows are derived from the rank and 1,514 teams. The bronze team's exact rank is not stated in its post, so it is recorded as u1. Its per-sample numbers do not average to its leaderboard total, so they may be locally computed values; the comparison in i4 uses them as the post gives them. The rank 1 post body is only a link to the repository README, which gives no per-sample scores, start structure or hardware. Write-ups for ranks 11 and 13, the rank 2 teammates' posts, two 16th-place posts and all linked code were not read. A search summary of a bronze-medal repository lists iterated local search, beam search and a pinned final word; it was not read, so it is unknown whether that team used them during the competition. Rank 14's solution in i2 is inferred from its score. All instances are public and the leaderboard has no hidden part, so there is no validation or shake-up insight to record. Quotes were extracted by a small model and were not re-checked character by character."
+  }
+}

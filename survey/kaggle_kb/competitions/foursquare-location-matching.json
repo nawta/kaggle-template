@@ -1,0 +1,688 @@
+{
+  "schema_version": 1,
+  "slug": "foursquare-location-matching",
+  "title": "Foursquare - Location Matching",
+  "url": "https://www.kaggle.com/competitions/foursquare-location-matching",
+  "year": 2022,
+  "kind": "featured",
+  "domains": ["text_nlp", "geospatial", "tabular"],
+  "task_types": ["matching_dedup", "ranking_retrieval", "metric_learning"],
+  "traits": [
+    "leak_present",
+    "cv_lb_mismatch",
+    "code_competition",
+    "inference_time_limit",
+    "large_data",
+    "multi_stage_pipeline",
+    "group_structure",
+    "class_imbalance",
+    "custom_metric",
+    "threshold_sensitive_metric"
+  ],
+  "metric": "Jaccard (mean intersection over union between the predicted and the true set of matching ids, per place entry)",
+  "n_teams": 1079,
+  "summary": "For each of about 600,000 hidden test place entries (name, coordinates, address, city, state, zip, country, URL, phone, categories, with noise and many missing fields, in many languages), list every other entry that refers to the same point of interest (POI). The train set has about 1.1 million entries, so teams cannot score all pairs: the solutions read first retrieve candidates per entry, then classify pairs, then turn pair scores into match sets (rank 23 reports no post-processing for that last step) inside a code competition. The data page said the test POIs were distinct from the train POIs, but a platform error left about two thirds of the scored test rows identical to train rows, which decided the final ranking.",
+  "baseline": "The public starting point was a LightGBM baseline notebook on candidate pairs. Rank 1 says its features were based on that notebook, rank 7 took its string-distance features (SequenceMatcher, Levenshtein, Jaro-Winkler) from public notebooks, and rank 21 kept the post-processing of the public notebooks. Rank 21 reports the 0.84 to 0.85 leaderboard range for distance-only candidates. A submission that matches each entry only to itself scores 0.65. The public notebooks themselves and their final ranks were not read; that the baseline retrieved coordinate neighbours as candidates is the surveyor's recall. A notebook published after the deadline that uses only the train/test overlap and no model scores 0.884 private, which its author places at rank 74.",
+  "what_separated_top": "On the scored leaderboard the gap came from the train/test overlap. Ranks 1, 2 and 4 joined test rows to train rows on name, latitude and longitude to copy the true matches (rank 1 also removed pairs that the train labels contradict); ranks 1 and 4 say they found the overlap in the last days, rank 2 does not say when. Ranks 3, 6 and 7 describe no such join but trained on all data with long schedules (ranks 6 and 7 without early stopping), which let the models memorise train POIs; ranks 3 and 7 say they had not noticed the leak, rank 6 only that he regretted it. When the host rescored the top teams on non-overlapping data the order changed: ranks 10, 13 and 14 came out ahead of ranks 1 and 3. Apart from the leak, the write-ups read point to two things: a pair-level multilingual transformer (next to a GBDT for ranks 1, 2 and 13, without one for rank 3), and a learned or graph-based step that turns pair scores into match sets (most clearly the GNN of rank 13, second on the clean rescoring). The solutions of ranks 10 and 14 were not found.",
+  "leaderboard_note": "Scored (overlapping) private leaderboard: rank 1 re:waiwai 0.977683, rank 3 Psi 0.967847, rank 4 0.95717, rank 5 0.95296, rank 10 Ri 0.948152, rank 13 team merge master 0.946495, rank 14 0.945548, rank 17 0.93441, rank 21 0.92488, rank 49 0.89815. With 1,079 teams the medal rule gives gold through rank 12, silver through rank 53 and bronze through rank 107; the cutoff scores were not read. Public and private agree where teams report both (rank 1: 0.978 public, 0.977 private). After the deadline Kaggle rescored submissions on the intended non-overlapping data and published only the top 5 (non-overlap private score, with the scored rank in brackets): Ri 0.932782 (10), team merge master 0.922937 (13), Ethan & qyxs & hyd 0.922847 (14), re:waiwai 0.920594 (1), Psi 0.919698 (3). The scored leaderboard stayed final, and Kaggle paid a second set of prizes to the top 3 of the non-overlap table.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/foursquare-location-matching/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "This address returned the table header only. The other form, https://www.kaggle.com/c/foursquare-location-matching/leaderboard, returned 36 rows between rank 4 and rank 49; ranks 1 to 3, 6 to 9, 11 to 13, 15, 16 and 23 were missing. Gold shown at rank 10, silver from rank 14. No team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/foursquare-location-matching/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Task description only. Metric, team count and dates were not in the extract."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 380000: 1,079 teams, metric Jaccard, 18 write-up links for ranks 1 to 23."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list. It showed about ten threads, three of them write-ups already known, and no write-up for ranks 5, 10, 14 or 20."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/335799",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "'Leakage (67% of test rows leaked - more than anyone expected.)' by dropout (rank 20). Self-match submission 0.65, leaked rows only 0.435, leak-only notebook 0.884 private (rank 74 by the author's count). Comments by members of ranks 2, 3, 4, 7, 12 and 27."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/338035",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "'Competition is Finalized - Investigation Update' by Kaggle staff: cause of the overlap and the top-5 table rescored on non-overlapping data. Comments by members of ranks 2, 3, 14, 15 and 16."
+    },
+    {
+      "url": "https://www.kaggle.com/c/foursquare-location-matching/discussion/335897",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "'Why was the private train set replaced?' by nyanp (rank 19, team 4seq). The train.csv seen by the scoring run differed from the public one; the team used train.csv at inference time, for example for target encoding. Not a solution write-up, although the index lists it as the rank 19 write-up."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/336448",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "'Simulation result of artificial leaks: hint of noticing leak during competition' by Bilzard: with half of the test rows leaked, a model trained on all data beats the fold models by about 2.0% IoU. The result figure is an image and was not read."
+    },
+    {
+      "url": "https://github.com/oasidorshin/FoursquareLocationMatching",
+      "kind": "github",
+      "access": "fetched",
+      "note": "'Part of 53/1079 solution using sklearn, LightGBM, CatBoost, SHAP'. The README gives no pipeline description and no scores."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "foursquare-location-matching/r1",
+      "rank": 1,
+      "team": "re:waiwai (Takoi, pao, charmq)",
+      "medal": "gold",
+      "score": "0.977683 private on the scored leaderboard (0.978 public); 0.920594 private on the host's non-overlap rescoring, 4th there",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/re-waiwai-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/336055"
+        }
+      ],
+      "summary": "A four-stage pipeline: 100 candidates per id from coordinates and 100 from name-embedding kNN, a LightGBM that keeps about 40, a second LightGBM on about 120 features that cuts 90% of the pairs, then a weighted blend of CatBoost, xlm-roberta-large, mdeberta-v3-base and a LightGBM at weight 0.01 on the survivors, and a post-processing step that merges overlapping match sets. In the final days the team found that test rows repeat train rows and joined them on name, latitude and longitude to add true pairs and remove contradicted pairs.",
+      "key_points": [
+        "Train merge: stage-2 submission 0.900 without it, 0.943 after adding true pairs from train (1), 0.971 after also removing pairs between two train-tied ids (2) and between a train-tied and an untied id (3)",
+        "Final private/public: non-overfit models 0.941/0.941 without the merge and 0.977/0.978 with (1)+(2)+(3); with (1)+(2) only 0.966/0.966",
+        "Suspicion came from a CV/LB gap larger than the max IOU headroom, from LB rising with overfit models, and from the host's note about test instances in the sample data",
+        "The train.csv given to the scoring run had been replaced, so the merge only raised the score with other data that the team had uploaded earlier for debugging",
+        "CV by model: LightGBM 0.875, CatBoost 0.878, mdeberta-v3-base with about 90 numeric features 0.907, weighted ensemble 0.911, post-processing 0.9166",
+        "Candidate stages keep recall high while shrinking the set: max IOU 0.979 after stage 1 (about 40 candidates per id), 0.974 after the stage-2 threshold of 0.01 removes about 90% of pairs",
+        "Submitted one version with (1)+(2) and one with (1)+(2)+(3) because the team was unsure that (3) would hold on private"
+      ],
+      "what_didnt_work": [
+        "FGM on the transformers raised CV a lot but lowered the leaderboard score",
+        "More epochs (8 for both transformers) and no dropout in mdeberta raised the leaderboard score and lowered CV (0.946 private without the merge against 0.941); the team dropped these overfit models from the final submission",
+        "The first train-merge attempt with the train.csv of the scoring run gave no gain, because that file had been replaced"
+      ],
+      "stack": ["lightgbm", "catboost", "xlm-roberta-large", "mdeberta-v3-base", "bert-base-multilingual-uncased", "cuml-knn", "forest-inference", "fgm", "ema", "jaro-winkler", "levenshtein", "svd", "train-test-join"]
+    },
+    {
+      "id": "foursquare-location-matching/r2",
+      "rank": 2,
+      "team": "team of T0m, tkm2261, yukia18, ria and colum2131 (the team name is not shown in the write-ups and the leaderboard row was missing)",
+      "medal": "gold",
+      "score": "LB 0.949 without the train join, LB 0.971 with it (the write-up does not say public or private); private score not read",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/foursquare-location-matching/discussion/336062",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Brief summary by T0m with the two inference notebooks (LB 0.972 and 0.955). The summary diagram is an image and was not read. The page reported no /writeups/ address."
+        },
+        {
+          "url": "https://www.kaggle.com/c/foursquare-location-matching/discussion/336072",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Candidate generation and Transformer blocking part, by T0m. The page reported no /writeups/ address."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/2-30-2nd-place-solution-colum2131-part",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "GBDT and BERT stacking part and the leak post-process, by colum2131. Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/336090"
+        }
+      ],
+      "summary": "128 candidates per id from coordinate distance and name TF-IDF similarity, mixed with ratios tuned per country, then a self-built Transformer that reads an entry's candidates together and blocks them down to 4.1 per id. XGBoost, LightGBM and an xlm-roberta-base pair classifier decide the matches. Test rows were then merged with train on name, latitude and longitude, and the recovered POI groups overwrote the model's matches.",
+      "key_points": [
+        "Leak post-process: LB 0.949 to 0.971 by overwriting predictions with POI groups recovered from train",
+        "Candidates: 128 per id with country-specific ratios between the two retrieval routes, max IoU 0.9895",
+        "Transformer blocker on absolute and relative features of the candidate set; threshold 0.005 plus union-find leaves 4.1 candidates per id at max IoU 0.986, and scores 0.918 on the leaderboard as a single model",
+        "GBDT folds changed from GroupKFold(2) by point_of_interest to GroupKFold(5) by src_id, which lets train and validation share records; the author says this leakage improved CV and public LB",
+        "xlm-roberta-base on lowercased name and categories of both records plus country, with log haversine distance as numeric input, dropout 0.0, 5 epochs on all train data",
+        "A team member says the team did not use the leak until it had reached 0.955"
+      ],
+      "what_didnt_work": [
+        "Directly optimizing IoU in the Transformer blocker did not succeed"
+      ],
+      "stack": ["xgboost", "lightgbm", "xlm-roberta-base", "transformer-blocking", "tf-idf", "union-find", "rapidfuzz", "cudf", "train-test-join"]
+    },
+    {
+      "id": "foursquare-location-matching/r3",
+      "rank": 3,
+      "team": "Psi",
+      "medal": "gold",
+      "score": "0.967847 private on the scored leaderboard; 0.919698 private on the host's non-overlap rescoring, 5th there",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/psi-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/338112"
+        }
+      ],
+      "summary": "A deep-learning-only solo solution in two stages. An xlm-roberta-large trained with ArcFace embeds each entry (all columns joined with SEP tokens, coordinates split every third digit) and all pairs above a similarity threshold become candidates. Models that the author calls bi-encoders, although their input pastes the columns of both records next to each other, then classify each candidate pair, and the two stages' probabilities are blended and thresholded. The author did not find the overlap and validated on the public leaderboard.",
+      "key_points": [
+        "ArcFace was clearly better than triplet-style models once it trained stably",
+        "No local validation: holding out 600k records would have left half the data, so the author trained on everything and read the public leaderboard",
+        "Longer training led to a better leaderboard score; the author later attributes this to the overlap and says model choices were biased toward it",
+        "Stage-2 classifiers trained on all true pairs plus as many false pairs from in-sample stage-1 results as time allowed",
+        "The author says he never used the leak explicitly and that the models are strong with and without it (0.9197 on the non-overlap rescoring)"
+      ],
+      "what_didnt_work": [
+        "Special tokens or other changes for NaN fields; empty strings were as good",
+        "Triplet-style models",
+        "Query-expansion post-processing gave little"
+      ],
+      "stack": ["xlm-roberta-large", "arcface", "bi-encoder", "metric-learning", "query-expansion"]
+    },
+    {
+      "id": "foursquare-location-matching/r4",
+      "rank": 4,
+      "team": "Youri & Vincent & Théo",
+      "medal": "gold",
+      "score": "0.95717 private",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/youri-vincent-th-o-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/335810"
+        },
+        {
+          "url": "https://github.com/TheoViel/kaggle_foursquare",
+          "kind": "github",
+          "access": "search_summary",
+          "note": "Repository of the 4th place solution; only its search summary was read."
+        }
+      ],
+      "summary": "A GBDT-only pipeline: seven candidate routes (neighbours, name similarity, shared name words, grouped category, phone, address, TF-IDF), a 5-fold LightGBM on a few features that drops pairs below 0.007, and a 20-fold LightGBM on more than 200 features. Match sets are merged with thresholds that depend on the sizes of the groups. On the last day the team found the overlap and auto-matched test rows that share cleaned name and rounded coordinates.",
+      "key_points": [
+        "Overlap join on cleaned_name + round(latitude, 5) + round(longitude, 5): 0.939 (15th) to 0.957 (4th), found on the last day",
+        "The team used the overlap only to add matches, not to remove false positives, and says removal would surely have given a big boost",
+        "Post-processing thresholds adapted to the sizes of the groups being merged, named as the key post-processing idea",
+        "Domain features: similar categories grouped, and per category group the distances within which 50%, 75%, 90% and 95% of true matches fall",
+        "Text cleaning with unidecode and pykakasi; names, cities and states that designate the same place grouped"
+      ],
+      "what_didnt_work": [
+        "TF-IDF candidates added less than 3% of true matches and brought hard false positives",
+        "Translating foreign languages was no better than unidecode, except pykakasi for Japanese",
+        "An offline reverse geocoder",
+        "Stacking with XGBoost and CatBoost gave very little for the effort"
+      ],
+      "stack": ["lightgbm", "unidecode", "pykakasi", "tf-idf", "train-test-join", "group-size-thresholds"]
+    },
+    {
+      "id": "foursquare-location-matching/r6",
+      "rank": 6,
+      "team": "author of the 6th place write-up (tomo20180402); the leaderboard row was missing",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/tomo20180402-6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/348399"
+        }
+      ],
+      "summary": "A single CatBoost model. For each id the 6,500 nearest points by k-d tree are ranked by a weighted sum of distance and string similarities and the top 28 kept (IoU 0.978). Features are distances, string and set similarities, count encodings and per-id ranks across the 28 candidates. A graph step averages pair probabilities through shared neighbours twice before the threshold.",
+      "key_points": [
+        "Final model trained on all data with early stopping removed and more iterations, which the author labels as overfit",
+        "28 candidates per id from a weighted-sum score over the 6,500 nearest points, IoU 0.978",
+        "Graph probability convolution: the probability of A to B is replaced by a weighted average over A's candidates with probability 0.5 or more, repeated twice",
+        "Per-id rank of every feature across the 28 candidates",
+        "The author writes that he regretted the leakage and does not say whether he used the overlap explicitly"
+      ],
+      "what_didnt_work": [],
+      "stack": ["catboost", "kd-tree", "jaro-winkler", "levenshtein", "count-encoding", "graph-postprocessing", "pykakasi", "unidecode"]
+    },
+    {
+      "id": "foursquare-location-matching/r7",
+      "rank": 7,
+      "team": "author of the 7th place write-up (nadare); the write-up address suggests the team name 'In Tokyo', the leaderboard row was missing",
+      "medal": "gold",
+      "score": "0.951 as stated in the write-up (public or private not said)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/in-tokyo-7th-place-solution-with-inference-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/335800"
+        }
+      ],
+      "summary": "A LightGBM binary classifier on pairs from five small candidate routes (32 candidates in total), with self-trained SentencePiece embeddings (skip-gram, category prediction and SimCSE objectives), language-specific normalisation, and cluster ids ordered in one dimension by Word Tour. Pairs above a threshold are pruned by betweenness centrality, grouped with union-find, and matches within 2 hops are kept.",
+      "key_points": [
+        "The jump from 0.933 to 0.951 came from replacing one of the five fold models with a model trained 2,000 iterations on all data instead of early stopping at 500",
+        "The author did not notice the overlap until the end and estimates that overfitting added about 0.02",
+        "Per-language text processing (Sudachi and pykakasi for Japanese, zh_segmentation for Chinese, PyThaiNLP for Thai), three variants of every text field",
+        "Negative samples for embedding pretraining from random walks weighted by negative log haversine distance over 128 neighbours",
+        "Graph post-processing: remove edges by betweenness centrality, union-find, keep matches within 2 hops",
+        "String-distance features (SequenceMatcher, Levenshtein, Jaro-Winkler) were taken from public notebooks"
+      ],
+      "what_didnt_work": [
+        "Fold models that early-stopped at 500 iterations scored lower than the all-data model with 2,000 iterations"
+      ],
+      "stack": ["lightgbm", "sentencepiece", "simcse", "skip-gram", "word-tour", "kmeans", "rouge", "tf-idf", "union-find", "betweenness-centrality", "forest-inference", "sudachi", "pykakasi", "geonames"]
+    },
+    {
+      "id": "foursquare-location-matching/r13",
+      "rank": 13,
+      "team": "team merge master",
+      "medal": "silver",
+      "score": "0.946495 private on the scored leaderboard (0.946 public); 0.922937 private on the host's non-overlap rescoring, 2nd there",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/team-merge-master-13th-place-solution-gnn",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/336124"
+        }
+      ],
+      "summary": "60 candidates per id (30 by TF-IDF similarity of a one-sentence text, 30 by haversine distance), a LightGBM filter down to about 3.7M pairs, DITTO-style pair classifiers on xlm-roberta-base and mdeberta-v3-base, and a graph neural network that classifies the nodes of each id's 2-hop subgraph as match or not. The write-up does not say whether the team used the overlap.",
+      "key_points": [
+        "GNN post-processing improved both CV and LB by about 0.02 (public 0.924 with LightGBM stacking against 0.946 with the GNN)",
+        "The 2-hop subgraph raises max IoU from 0.971 after the LightGBM filter to 0.993",
+        "GNN loss is per-graph IoU loss plus 0.1 times BCE, which optimizes the competition metric directly; edges carry the transformer and LightGBM predictions and Jaro similarities",
+        "Validation by GroupKFold(2) on point_of_interest, CV 0.920",
+        "Public timeline: 20 candidates with mdeberta and LightGBM stacking 0.907; 60 candidates with xlm-roberta-base added 0.924",
+        "Multitask head on match and country gave +0.003; id_1/id_2 flip as training and test-time augmentation"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "xlm-roberta-base", "mdeberta-v3-base", "ditto", "gnn", "pnaconv", "iou-loss", "tf-idf", "nlpaug", "multitask", "forest-inference"]
+    },
+    {
+      "id": "foursquare-location-matching/r15",
+      "rank": 15,
+      "team": "author of the 15th place write-up (Shun_PI); the leaderboard row was missing",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/shun-pi-15th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/335818"
+        }
+      ],
+      "summary": "12 candidates per id from kNN on a weighted matrix of coordinates, name TF-IDF and a category embedding plus exact matches on several fields, then a single mdeberta-v3-base pair classifier with Ditto-style input and distance tokens, trained on all data without validation. A custom group-average clustering with a priority queue and union-find builds the match sets. The write-up does not mention the overlap.",
+      "key_points": [
+        "Post-processing by group-average-style clustering was expected to add roughly 0.025 over no post-processing; merging stops when merges reach 35% of the test length",
+        "Single model, single fit on the entire train set with no validation, about 160 GPU hours on a Colab V100",
+        "Haversine distance fed to the transformer as percentile bucket tokens [D0] to [D49] plus a country token",
+        "kNN on a combined matrix with three weightings of coordinates against name and categories; blocking max IOU about 0.983",
+        "Raw predictions before the sigmoid in the clustering gave about +0.002 over probabilities"
+      ],
+      "what_didnt_work": [
+        "Deep-learning embeddings for blocking: poor results and too much inference time",
+        "Word-level TF-IDF was worse than char_wb n-grams",
+        "Standard group-average clustering was too slow at O(N^2)"
+      ],
+      "stack": ["mdeberta-v3-base", "ditto", "fgm", "tf-idf", "knn", "mds", "union-find", "group-average-clustering"]
+    },
+    {
+      "id": "foursquare-location-matching/r16",
+      "rank": 16,
+      "team": "author of the 16th place write-up (Silogram); the leaderboard row was missing",
+      "medal": "silver",
+      "score": "0.935 on the leaderboard for the ensemble of 10 models, as stated in the write-up; single-model CV 0.908",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/foursquare-location-matching/discussion/335860",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page reported no /writeups/ address. The rank is taken from the index and from the author's rank label in the thread at discussion/338035."
+        }
+      ],
+      "summary": "A GBDT-only solution: the 200 nearest neighbours per id plus exact-key merges as candidates, 40 shallow LightGBM filters with a percentile threshold per neighbour group, and about 50 features into LightGBM and XGBoost, with the pipeline repeated five times for a 10-model ensemble. Post-processing adds inverse pairs and transitive pairs above 0.65. The author did not use the overlap explicitly.",
+      "key_points": [
+        "CV 0.908 for a single model against 0.935 on the leaderboard for the ensemble; the author expected some gain from ensembling and afterwards attributes the rest to the leak and overfitting",
+        "Candidate filter keeps about 95% of positives and removes about 90% of negatives with a percentile threshold per group of 10 neighbours (top 15% for neighbours 1 to 10, top 0.05% for 190 to 199)",
+        "Train split 50/50 by point_of_interest, with a 20% holdout grouped by POI for CV",
+        "Post-processing: AB implies BA, and AB with AC implies BC inside subgraphs above a 0.65 threshold",
+        "No neural text model; the author found pre-trained text models less useful because most text is multilingual names"
+      ],
+      "what_didnt_work": [
+        "Pre-trained text models were judged less useful for multilingual names and were not used"
+      ],
+      "stack": ["lightgbm", "xgboost", "rapids", "forest-inference", "knn", "transitive-closure"]
+    },
+    {
+      "id": "foursquare-location-matching/r21",
+      "rank": 21,
+      "team": "[Bulian.ai]",
+      "medal": "silver",
+      "score": "0.92488 private",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/bulian-ai-21st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/335857"
+        }
+      ],
+      "summary": "Five SBERT models trained for one epoch on name, address, categories and rounded coordinates; their concatenated embeddings give 20 kNN neighbours per id (max IOU above 99). One heavily regularised LightGBM on the embedding similarities scores the pairs, and the post-processing is the one from the public notebooks. The team says it could not figure out the leak.",
+      "key_points": [
+        "Blocking moved from distance only (0.84 to 0.85 on the leaderboard) to TF-IDF char 3-grams to concatenated SBERT embeddings with max IOU above 99",
+        "Local CV on a 20% split about 0.943, about 0.945 with count features that were added too late to submit",
+        "Post-processing kept the same as in the public notebooks",
+        "The team did not find the train/test overlap"
+      ],
+      "what_didnt_work": [
+        "mDeBERTa-v3 gave many NaN weights in the state dict",
+        "Adding city and state to the SBERT training text",
+        "XGBoost"
+      ],
+      "stack": ["sbert", "paraphrase-xlm-r-multilingual-v1", "msmarco-bert-base-dot-v5", "lightgbm", "cuml-knn", "forest-inference", "tf-idf", "pykakasi", "unidecode"]
+    },
+    {
+      "id": "foursquare-location-matching/r23",
+      "rank": 23,
+      "team": "author of the 23rd place write-up (handle 'pla' in the write-up address); the leaderboard row was missing",
+      "medal": "silver",
+      "score": "0.923 public for the last model described",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/pla-23rd-place-solution-arcmargin",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/foursquare-location-matching/discussion/335883"
+        }
+      ],
+      "summary": "An ArcMargin model on TF-IDF, one-hot and sinusoidally encoded coordinate inputs produces 512-dimensional embeddings whose neighbours are the candidates (max IOU above 0.98), with a second text-only ArcMargin model on XLM-Roberta. A LightGBM on embedding cosine distance, coordinate distances and string distances scores the pairs. The write-up reports no post-processing and does not mention the overlap.",
+      "key_points": [
+        "Public progression: ArcMargin candidates alone 0.89, LightGBM matching 0.908, text-only ArcMargin with XLM-Roberta 0.917, LightGBM with embedding-rank features 0.923",
+        "L2 regularization of 1e-4 on the ArcMargin layer, which has over 200M parameters for more than 500k POIs; margin warmup from 0.2 to 0.8",
+        "Sinusoidal positional-style encoding of latitude and longitude (size 20, precision 1e6) so that high-precision coordinates are usable inputs",
+        "Later features: embedding rankings and cosine distance to the nearest neighbour"
+      ],
+      "what_didnt_work": [],
+      "stack": ["arcface", "arcmargin", "xlm-roberta", "tf-idf", "lightgbm", "thefuzz", "positional-encoding"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "foursquare-location-matching/i1",
+      "title": "Joining test rows to train rows on name, latitude and longitude copied the true POI groups for the two thirds of the test set that repeated train",
+      "category": "leak_exploitation",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1, 2 and 4 used the fact that test entries repeat train entries. Rank 1 turned to the leak in the few days before the deadline and rank 4 found it on the last day; rank 2 does not say when, only that it did not use the leak until it had reached 0.955. Rank 2 merged test with train on name, latitude and longitude and overwrote its predictions with the recovered POI groups. Rank 4 auto-matched on cleaned name plus coordinates rounded to 5 decimals. Rank 1 went furthest: it added the true pairs from train, removed predicted pairs between two train-tied ids that train does not confirm, and removed pairs between a train-tied id and an untied id. Rank 1 also saw that the train.csv of the scoring run had been replaced, after other data that it had uploaded earlier for debugging raised the score.",
+      "field_did": "Rank 21 writes that the team could not figure out the leak and submitted model predictions only. Ranks 3, 7 and 16 say they did not find or did not explicitly use the overlap, and the rank 6, 13, 15 and 23 write-ups do not mention using it. A notebook published after the deadline by the rank 20 author, which uses only the join and no model, scores 0.884 private, which he places at rank 74.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "About 67% of the scored test rows were exact copies of train rows whose POI label is known, so for those rows a table join is more accurate than any model. Removing contradicted pairs matters as much as adding true ones, because a train POI group is complete and every other predicted partner of such a row is a false positive.",
+      "impact": "Rank 1: stage-2 submission 0.900 without the join, 0.943 with added true pairs, 0.971 with the two removal rules as well; final 0.941 to 0.977 private. Rank 2: LB 0.949 to 0.971 (public or private not said). Rank 4: 0.939 (15th) to 0.957 (4th). Join only, no model: 0.884 private.",
+      "transfer": "When the leaderboard score exceeds CV by more than the pipeline can explain, join the test rows to the train rows on the raw key fields before the deadline, inside the submission notebook and with your own uploaded copy of the train file. If rows repeat, use the known labels both to add matches and to delete predictions they contradict. Expect the host to rescore: here the leak-driven ranks were kept but a second prize table was paid on clean data.",
+      "ranks": [1, 2, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/re-waiwai-1st-place-solution",
+          "quote": "we noticed that the contents of train.csv had been replaced",
+          "note": "Train merge section with the 0.900, 0.943 and 0.971 scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/2-30-2nd-place-solution-colum2131-part",
+          "quote": "We processed this matches overwriting the matches of LB0.949.",
+          "note": "Leak post-process section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/youri-vincent-th-o-4th-place-solution",
+          "quote": "some rows of the private test set were very similar to rows of the train set",
+          "note": "0.939 (15th) to 0.957 (4th)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/bulian-ai-21st-place-solution",
+          "quote": "we couldn't figure out the leak!",
+          "note": "Rank 21 names the miss"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/335799",
+          "quote": "About 67% entries in test set are exactly the same as in train set.",
+          "note": "Leak-only notebook 0.884 private, self-match 0.65"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["leak", "train test overlap", "duplicate rows", "exact match join", "magic", "false positive removal", "data leakage"]
+    },
+    {
+      "id": "foursquare-location-matching/i2",
+      "title": "Final models fit on all train data with long schedules and no early stopping memorised the POIs that reappeared in the test set",
+      "category": "training_recipe",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 7 replaced one of five fold models by a LightGBM trained 2,000 iterations on all data in place of one early-stopped at 500. Rank 6 trained its single CatBoost on all data with early stopping removed and more iterations. Rank 3 trained on the full data and found that longer training gave a better leaderboard score. Rank 2 set dropout to 0.0 in its xlm-roberta-base and trained it on all data, and switched its GBDT to folds that share records. Rank 1 measured the same effect with 8-epoch transformers (no dropout in mdeberta), then left those models out of its final submission.",
+      "field_did": "The configuration without the idea is the early-stopped fold model that a team validates with: rank 7's scored 0.933 and rank 1's regularised 3 to 4 epoch transformers scored 0.941 private without the join. Among the lower ranks read, rank 13 reports a GroupKFold(2) by POI pipeline with CV 0.920 and names no all-data refit, rank 16 reports CV 0.908 against 0.935 on the leaderboard for a 10-model ensemble, and a rank 14 member says teams that focused on CV were punished. Rank 15 also trained on all data. No source shows how many teams refit on all data, and rank 16 and a rank 12 member say every model used the leak implicitly to some degree.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A fold model never sees the POIs of its held-out fold, and early stopping on unseen POIs stops before the model memorises individual places. With two thirds of the test rows copied from train, memorised coordinates and names were directly rewarded. The gain did not hold on clean data: on the host's non-overlap rescoring rank 1 fell from 0.9777 to 0.9206 and rank 3 from 0.9678 to 0.9197, while rank 10 fell only from 0.9482 to 0.9328 and rank 13 from 0.9465 to 0.9229.",
+      "impact": "Rank 7: 0.933 to 0.951. Rank 1 without the join: 0.941 private for the regularised models, 0.946 for the 8-epoch models. Simulation by another participant: with half the test rows leaked, an all-data model beats fold models by about 2.0% IoU.",
+      "transfer": "When a model refit on all data, or trained far past the CV optimum, scores clearly higher on the leaderboard than its fold models, treat it as evidence that test rows overlap train, and look for the overlap directly. Do not read it as a better recipe: when the host rescored on clean data, rank 1 fell to 4th and rank 3 to 5th, behind teams from ranks 10, 13 and 14.",
+      "ranks": [1, 2, 3, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/in-tokyo-7th-place-solution-with-inference-code",
+          "quote": "The jump to 0.933-> 0.951 that everyone cares about happened when I replaced one of the 5-folds",
+          "note": "All-data model with 2,000 iterations against early stopping at 500"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/tomo20180402-6th-place-solution",
+          "quote": "remove early stopping & increase iterations (overfit)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/re-waiwai-1st-place-solution",
+          "note": "Overfit version (mdeberta without dropout, 8 epochs) 0.946/0.947 without merge against 0.941/0.941"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/psi-3rd-place-solution",
+          "note": "Longer training improved LB; the author links it to the leak afterwards"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/2-30-2nd-place-solution-colum2131-part",
+          "quote": "This model was trained for 5 epochs on all train data.",
+          "note": "BERT part; dropout 0.0. The shared-record folds are in the GBDT part"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/338035",
+          "quote": "What really frustrated me is that teams focused on cv was punished implicitly.",
+          "note": "Rescoring table and a comment by hyd of rank 14"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/336448",
+          "quote": "the LB score of all-data should be higher than that of N-folds",
+          "note": "Simulation with artificial leak ratios"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["overfit", "no early stopping", "full data refit", "memorization", "implicit leak", "train on all data", "dropout 0"]
+    },
+    {
+      "id": "foursquare-location-matching/i3",
+      "title": "Rank 1 read a CV/LB gap larger than the remaining candidate-recall headroom as a sign of a leak and went looking for it",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 kept a 2-fold CV and compared it with the leaderboard. Three signs made the team search for a leak in the final days: the gap between CV and LB was larger than the distance to max IOU allows, overfit models that lowered CV raised LB, and the host had said that the sample data holds instances selected from the test set, some of which were also in train. Other data that they had uploaded earlier for debugging, used in place of the online train.csv, then raised LB sharply and exposed that the scoring run's train.csv had been replaced.",
+      "field_did": "Rank 16 saw the leaderboard above CV throughout (0.908 CV, 0.935 LB) and put it down to ensembling until the leak was announced. Rank 21 writes that it could not figure out the leak. Rank 3, a gold team, stopped optimizing CV, validated on the public leaderboard and never suspected a leak. A rank 27 member says teams chose final models on a leaderboard score they did not know was misleading.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The task has a measurable ceiling: max IOU of the candidate set. A leaderboard gain that this ceiling and the fold scores cannot account for has to come from the data, and only a team that still tracks CV can see the discrepancy. Teams without CV saw the same gains as ordinary progress.",
+      "impact": null,
+      "transfer": "Keep a grouped CV running even when the leaderboard looks more informative, and write down an upper bound for your pipeline (here candidate recall). When LB minus CV exceeds what that bound allows, or regularisation moves CV and LB in opposite directions, stop tuning and test for duplicated or overlapping rows between train and test.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/re-waiwai-1st-place-solution",
+          "quote": "Max IOU is already high, so a gap of this magnitude is unnatural.",
+          "note": "Section on how the leak was found"
+        },
+        {
+          "url": "https://www.kaggle.com/c/foursquare-location-matching/discussion/335860",
+          "quote": "I expected some increase due to the ensembling but this was more than expected.",
+          "note": "Rank 16 on its CV 0.908 against LB 0.935"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/psi-3rd-place-solution",
+          "note": "The author relied on the public leaderboard and did not suspect the leak"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/335799",
+          "quote": "The problem is that we all optimized our model based on the LB score without knowing leakage.",
+          "note": "Comment by kanopri of rank 27"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["cv lb gap", "leak detection", "anomaly", "max iou", "recall ceiling", "trust cv", "public leaderboard"]
+    },
+    {
+      "id": "foursquare-location-matching/i4",
+      "title": "A learned or graph-based step turned pair probabilities into match sets, where others kept the public post-processing or a fixed-threshold transitive closure",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 13 trained a GNN that classifies the nodes of each id's 2-hop subgraph with a per-graph IoU loss, using the pair models' predictions as edge features. Rank 15 wrote a group-average clustering with a priority queue and union-find. Rank 1 merged two ids' match sets when they share more than 50% and rescored the new pairs with xlm-roberta-large. Rank 4 set merge thresholds by the sizes of the groups. Rank 6 averaged probabilities through shared neighbours twice. Rank 7 removed edges by betweenness centrality before union-find and kept matches within 2 hops.",
+      "field_did": "Rank 21 kept the post-processing of the public notebooks unchanged and rank 23 reports none. Rank 16 added inverse pairs and transitive pairs inside subgraphs above a fixed 0.65 threshold. Ranks 13 and 15 are silver teams themselves, so the gap is between an elaborate set-building step and the public default, not strictly between gold and the rest.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric is the mean IoU of whole match sets, so one wrong edge that joins two groups, or one missed member, costs every entry of the group. Pairwise classifiers score each pair in isolation; a set-level step can use the other edges around an id to add the missing members (the 2-hop subgraph lifts max IoU from 0.971 to 0.993 for rank 13) and to refuse merges that one weak edge would cause.",
+      "impact": "Rank 13: about +0.02 on CV and LB (public 0.924 with LightGBM stacking, 0.946 with the GNN). Rank 15: roughly +0.025 expected over no post-processing. Rank 1: CV 0.911 to 0.9166. On the host's non-overlap rescoring rank 13 placed 2nd with 0.9229.",
+      "transfer": "When the metric scores sets or clusters and the model scores pairs, build the pair graph, measure the recall ceiling of 1-hop against 2-hop neighbourhoods, and spend effort on a set-level step (group-size-aware thresholds, average-linkage clustering, or a GNN trained on the set metric) before adding more pair models.",
+      "ranks": [1, 4, 6, 7, 13, 15],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/team-merge-master-13th-place-solution-gnn",
+          "quote": "By using GNN, both CV and LB are improved by about 0.02x.",
+          "note": "Stage 4, called the most important part of the solution"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/shun-pi-15th-place-solution",
+          "quote": "The score was expected to be improved by roughly 0.025 compared to the case where postprocessing was not used."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/youri-vincent-th-o-4th-place-solution",
+          "quote": "the key idea was to adapt the thresholds to the sizes of the groups we were merging"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/re-waiwai-1st-place-solution",
+          "note": "Stage 4 post-processing, CV 0.911 to 0.9166"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/tomo20180402-6th-place-solution",
+          "note": "Graph probability convolution, repeated twice"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/in-tokyo-7th-place-solution-with-inference-code",
+          "note": "Edges removed by centrality, union-find, matches within distance 2"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/bulian-ai-21st-place-solution",
+          "note": "Post-processing 'same as public notebooks'"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["graph post-processing", "gnn", "union-find", "clustering", "transitive closure", "iou loss", "2-hop", "entity resolution", "connected components"]
+    },
+    {
+      "id": "foursquare-location-matching/i5",
+      "title": "A cheap first-stage model pruned a wide candidate pool so that the expensive matcher saw few pairs at almost unchanged recall",
+      "category": "retrieval_candidates",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 retrieved 200 candidates per id from two routes, kept about 40 with a LightGBM, and cut about 90% of the rest with a second LightGBM at threshold 0.01 before any transformer ran (max IOU 0.979, then 0.974). Rank 2 retrieved 128 per id with country-specific ratios and blocked them to 4.1 per id with a Transformer (max IoU 0.9895, then 0.986). Rank 4 dropped pairs below 0.007 with a 5-fold LightGBM on a few features before a 20-fold LightGBM on more than 200. Rank 13 filtered 60 candidates per id to about 3.7M pairs, and rank 16 filtered 200 neighbours per id with shallow LightGBM models per neighbour group.",
+      "field_did": "Rank 21 passed 20 kNN neighbours per id straight into one LightGBM, rank 23 scored its embedding neighbours with one LightGBM, and rank 15 sent 12 candidates per id straight into a single mdeberta, which took about 160 hours on a V100 to train. Rank 6, a gold team, also kept the top 28 by a weighted sum of distance and string similarities and describes no learned filter. The split is not clean by medal: ranks 13 and 16 are silver.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "With about 600k test entries inside a code competition, the pair count limits how many features and how heavy a model each pair can get. A narrow retrieval loses true matches for good, and a wide one makes transformers and 100 to 200 feature GBDTs unaffordable. A learned filter keeps the wide pool's recall and buys compute for the last stage.",
+      "impact": "Rank 1: about 90% of pairs removed while max IOU moves from 0.979 to 0.974. Rank 2: 128 to 4.1 candidates per id while max IoU moves from 0.9895 to 0.986. Rank 16: about 95% of positives kept, about 90% of negatives removed. No leaderboard ablation is given.",
+      "transfer": "When a matching or retrieval task must run inside a notebook limit and the final model is costly per pair, retrieve wide from several routes, measure the recall ceiling (max IoU) after each stage, and put a small GBDT or a set-level blocker between retrieval and the main model. Tune the filter threshold for recall kept, not for accuracy.",
+      "ranks": [1, 2, 4, 13, 16],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/re-waiwai-1st-place-solution",
+          "quote": "We divided the generation of candidates and the determination of whether they were the same POI",
+          "note": "Stages 1 and 2 with max IOU 0.979 and 0.974"
+        },
+        {
+          "url": "https://www.kaggle.com/c/foursquare-location-matching/discussion/336072",
+          "quote": "threshold=0.005, and union find post process average candidates per id 4.1",
+          "note": "Transformer blocker, max IoU 0.986"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/youri-vincent-th-o-4th-place-solution",
+          "note": "Stage 1 LightGBM with threshold 0.007 before the 200-feature model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/team-merge-master-13th-place-solution-gnn",
+          "quote": "Reduce to 3.7M pairs with high match probability using LightGBM",
+          "note": "60 candidates per id before the filter"
+        },
+        {
+          "url": "https://www.kaggle.com/c/foursquare-location-matching/discussion/335860",
+          "quote": "It captured about 95% of the positives",
+          "note": "Rank 16 candidate filter; about 90% of negatives removed"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/shun-pi-15th-place-solution",
+          "note": "12 candidates per id straight into mdeberta, 40 hours per epoch"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/bulian-ai-21st-place-solution",
+          "note": "20 neighbours per id into one LightGBM"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["blocking", "candidate generation", "cascade", "two-stage filter", "max iou", "recall ceiling", "candidate pruning", "record linkage"]
+    },
+    {
+      "id": "foursquare-location-matching/i6",
+      "title": "A multilingual cross-encoder on the serialized pair, fed numeric features, beat the GBDTs in rank 1's CV and was blended with them",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 fine-tuned xlm-roberta-large and mdeberta-v3-base on name, categories, address, city and state of both records, fed numeric features next to the text (about 70 stage-2 features for xlm-roberta-large, about 90 stage-2 and new features for mdeberta), and blended them with CatBoost (weights 0.29, 0.38 and 0.32) and a LightGBM at weight 0.01. Rank 2 stacked an xlm-roberta-base pair classifier with log haversine distance as numeric input next to XGBoost and LightGBM. Rank 13 used DITTO-style xlm-roberta-base and mdeberta-v3-base with haversine features, and rank 15 a single Ditto-style mdeberta with distance bucket tokens and no GBDT mentioned. Rank 3 used transformers only, with the coordinates as text and no distance feature mentioned.",
+      "field_did": "The configuration without the idea is a GBDT on string-distance and coordinate features, the approach of the public LightGBM baseline as far as ranks 1 and 7 describe what they took from it (the notebook was not read). Rank 16 used no neural text model and judged pre-trained text models less useful for multilingual names. Ranks 21 and 23 used transformers only as embedders and gave the cosine similarities to a LightGBM. Gold ranks 4, 6 and 7 were also GBDT-only, so on the scored leaderboard this was not required for gold.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Names in many scripts, abbreviations and partially missing fields are hard to compare with edit distances, and a cross-encoder reads both records jointly and learns which tokens matter. Coordinates still carry most of the signal, so the transformer needs the distance as an input, and the GBDT adds the per-id rank and count features that the transformer does not see.",
+      "impact": "Rank 1 CV: LightGBM 0.875, CatBoost 0.878, mdeberta-v3-base 0.907, weighted ensemble 0.911. Of the five teams on the host's non-overlap table, the three whose write-ups were read (ranks 1, 3 and 13) all used pair-level transformers.",
+      "transfer": "When records to be matched are short multilingual texts with a strong numeric signal beside them, fine-tune a multilingual cross-encoder on the serialized pair after candidate pruning, pass the numeric distance in as tokens or as features concatenated to the pooled output, and blend with the GBDT. Do not stop at embedding cosine similarity as a GBDT feature.",
+      "ranks": [1, 2, 3, 13, 15],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/re-waiwai-1st-place-solution",
+          "note": "Stage 3: CV per model and ensemble weights"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/2-30-2nd-place-solution-colum2131-part",
+          "quote": "GBDT mainly used the edit distance feature, while BERT used text created in particular columns."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/team-merge-master-13th-place-solution-gnn",
+          "note": "Stage 3 DITTO-style matching with xlm-roberta-base and mdeberta-v3-base"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/shun-pi-15th-place-solution",
+          "note": "Single mdeberta-v3-base, Ditto-style input, distance tokens"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/writeups/psi-3rd-place-solution",
+          "note": "Transformers only; the columns of both records are pasted next to each other, coordinates as text"
+        },
+        {
+          "url": "https://www.kaggle.com/c/foursquare-location-matching/discussion/335860",
+          "note": "Rank 16: GBDT only, pre-trained text models judged less useful"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/foursquare-location-matching/discussion/338035",
+          "note": "Non-overlap top-5 table"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["cross-encoder", "ditto", "xlm-roberta", "mdeberta", "entity matching", "pair classification", "numeric features in transformer", "gbdt stacking"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "fable",
+    "sources_fetched": 22,
+    "limitations": "The metric and the team count come from the index row; the overview extract gave the task description only. The leaderboard extract lacked ranks 1 to 3, 6 to 9, 11 to 13, 15, 16 and 23, so the scores of ranks 1, 3, 10, 13 and 14 come from the host's rescoring post, and the team names of ranks 2, 6, 7, 15, 16 and 23 stay unknown (author handles are given). Ri (rank 10, first on the non-overlap rescoring) and Ethan & qyxs & hyd (rank 14, third there) have no write-up that was found, so what made the best clean-data solution is not established. Write-ups for ranks 5 (none listed), 8, 9, 11 and 12 were not read. No bronze or non-medal write-up exists in the index; the contrast teams are five silver teams (ranks 13, 15, 16, 21, 23), and the index's rank 19 link is a discussion about the replaced train file, not a solution. The public baseline notebook was not read: the baseline description rests on statements in the rank 1, 7 and 21 write-ups, and the ranks of public notebooks are unknown. Rank 7's 0.933 to 0.951 is not labelled public or private. The rank 2 summary diagram and the figure of the leak simulation are images and were not read. The silver and bronze cutoff scores were not read. Quotes came through a summarising reader and may differ in punctuation from the pages."
+  }
+}

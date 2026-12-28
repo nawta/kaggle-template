@@ -1,0 +1,557 @@
+{
+  "schema_version": 1,
+  "slug": "open-problems-multimodal",
+  "title": "Open Problems - Multimodal Single-Cell Integration",
+  "url": "https://www.kaggle.com/competitions/open-problems-multimodal",
+  "year": 2022,
+  "kind": "featured",
+  "domains": ["bio_chem", "tabular"],
+  "task_types": ["regression"],
+  "traits": [
+    "train_test_shift",
+    "temporal_split",
+    "group_structure",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "many_targets",
+    "large_data",
+    "custom_metric",
+    "unlabeled_data_available",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Mean Pearson correlation coefficient, computed per cell across its targets and averaged over the cells of both tasks (Multiome and CITEseq)",
+  "n_teams": 1220,
+  "summary": "Predict one single-cell modality from another in a time course of bone marrow stem cells from four donors: gene expression from chromatin accessibility (Multiome, 228,942 input peaks and 23,418 targets) and 140 surface protein levels from gene expression (CITEseq). The public leaderboard scored one donor that was absent from training on days that were present, while the private leaderboard scored a later day that no training cell came from (day 7 for CITEseq, day 10 for Multiome), so the public score measured a different shift than the one that decided the ranking. The matrices are large and sparse, and the score is a per-cell correlation that MSE does not optimize.",
+  "baseline": "The public notebooks named in the write-ups (AmbrosM's EDA and list of 'important' columns found by matching gene and protein names, pourchot's Keras notebook, xiafire's Multiome CatBoost notebook) reduce the host-normalized inputs with TruncatedSVD, append the important columns, and train an MLP with a correlation loss. Rank 826 says GroupKFold by donor was what many public notebooks used, and rank 88 notes that many of them had no metadata features. Rank 5 reached gold with pourchot's preprocessing plus an ensemble, and rank 41's blend, which included two public notebooks, scored 0.813 public and 0.769 private. The final placing of an unchanged public notebook was not established; the winner's blog says a simple public notebook put him at about 200th early in the competition.",
+  "what_separated_top": "No single technique separated the gold zone. The teams that held or gained places on private had a validation scheme they trusted more than the public leaderboard (folds that hold out a day, or the training cells closest to the test set) and chose submissions by it, rebuilt the inputs from raw counts or with single-cell-specific normalization instead of SVD on the host matrix, and stacked model families on out-of-fold predictions. The field followed donor-grouped CV from public notebooks, which agreed with a public leaderboard that contained no unseen day: a public 47th team fell to 826th and a public 4th team to 29th. Ranks 4, 5 and 6 reached gold with donor-grouped or stratified folds, so the validation design was not sufficient or necessary by itself.",
+  "leaderboard_note": "Private: rank 1 0.775690, rank 2 0.774669, rank 3 0.773518, rank 11 0.771580, rank 13 (first silver row in the extract) 0.771553, rank 49 0.769384. With 1,220 teams the gold zone ends at rank 12, silver at rank 61 and bronze at rank 122 by Kaggle's medal rule; the rows for ranks 12, 16 and 43 were missing from the extract and the bronze cutoff score was not read. Public scores were about 0.81 and private scores about 0.77 (rank 5: 0.814 public, 0.772 private; rank 41: 0.813 public, 0.769 private). Shake-up: rank 2 led the public leaderboard from start to end and finished 2nd; public 3rd finished 6th, public 6th finished 13th, public 4th finished 29th, a public 47th solo entrant finished 826th, and a CatBoost-only entrant rose 580 places to 88th. Three write-up titles give a rank one lower than the leaderboard (8th as 9th, 11th as 12th, 13th as 14th), which suggests a team above them was removed later.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 to 49 through the reader proxy; the rows for ranks 12, 16 and 43 were missing and no team total was shown."},
+    {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/overview", "kind": "competition_page", "access": "fetched", "note": "Returned the description only: task, four donors, five time points, test from a later time point. No metric, team count or split details."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry 517 at offset 285000: 1,220 teams, metric field empty, 16 write-up links."},
+    {"url": "https://www.kaggle.com/code/alexandervc/heatmap-of-atac-seq-multiome-data/input", "kind": "kaggle_notebook", "access": "search_summary", "note": "A search summary of the data description mirrored on this page: public test is donor 27678 only (training donors 13176, 31800, 32606); Multiome train days 2, 3, 4, 7, public days 2, 3, 7, private day 10; CITEseq train and public days 2 to 4, private day 7; metric is the Pearson correlation coefficient."},
+    {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/discussion/359355", "kind": "kaggle_discussion", "access": "not_accessed", "note": "The hosts' thread that released the raw count data; ranks 4 and 6 link to it."},
+    {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/discussion/349242", "kind": "kaggle_discussion", "access": "not_accessed", "note": "The thread on matching gene names to protein names for 'important' CITEseq columns; rank 6 links to it."}
+  ],
+  "solutions": [
+    {
+      "id": "open-problems-multimodal/r1",
+      "rank": 1,
+      "team": "Shuji Suzuki",
+      "medal": "gold",
+      "score": "0.775690",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/shuji-suzuki-1st-place-solution-summary", "kind": "kaggle_writeup", "access": "search_summary", "note": "Old address https://www.kaggle.com/c/open-problems-multimodal/discussion/366961. The reader proxy returned only a reader's comment with a traceback under three forms of the address, never the post. Two search summaries gave fragments of the post: tSVD-based imputation of zeros for Multiome, CITEseq gene selection by per-batch correlation, and the author's comment that a tSVD round trip recovers the host-normalized data at about 0.70 correlation."},
+        {"url": "https://github.com/shu65/open-problems-multimodal", "kind": "github", "access": "fetched", "note": "README: setup and commands only; names the HGNC gene set and the Reactome pathway gene set as inputs to make_cite_input_mask.py."},
+        {"url": "https://raw.githubusercontent.com/shu65/open-problems-multimodal/main/ss_opm/pre_post_processing/pre_post_processing.py", "kind": "github", "access": "fetched", "note": "Input and target preprocessing with its default parameters."},
+        {"url": "https://raw.githubusercontent.com/shu65/open-problems-multimodal/main/ss_opm/model/encoder_decoder/cite_encoder_decoder_module.py", "kind": "github", "access": "fetched", "note": "CITEseq model module: heads, loss and its weight schedule, prediction."},
+        {"url": "https://raw.githubusercontent.com/shu65/open-problems-multimodal/main/script/train_model.py", "kind": "github", "access": "fetched", "note": "Training driver: cross-validation setup, Optuna tuning, metrics."},
+        {"url": "https://www.mattari-benkyo-note.com/2022/11/19/open-problems-multimodal/", "kind": "blog", "access": "fetched", "note": "The winner's own retrospective in Japanese: working process, ensembling, submission choice. No method details."}
+      ],
+      "summary": "A solo entry built around one encoder-decoder MLP per task that predicts SVD-compressed, batch-centred targets and is trained with a correlation loss on the reconstructed targets plus an MAE term that fades out. The description here comes from the published code and its defaults, from the author's blog and from search summaries, because the write-up itself could not be read; the settings of the final submission may differ from the code defaults. The author improved single models through many small experiments, left ensembling until late, and reports that his best local-CV model was also his best private model.",
+      "key_points": [
+        "Targets (code): per-row clipping to quantiles (0 to 0.99 for Multiome, 0.01 to 0.99 for CITEseq), median normalization, row normalization, subtraction of batch medians (per batch group for CITEseq), then TruncatedSVD to 128 components by default",
+        "Loss (CITEseq module): correlation loss between the original targets and the prediction projected back with the SVD components, plus w times L1 on the compressed targets with w = (1 - training_length_ratio)^2, averaged over n_decoder_block + 1 output heads",
+        "Prediction: each head's reconstruction is row-normalized and the heads are averaged; fold models are averaged the same way",
+        "Multiome inputs (code): row quantile normalization and a binary (>0) copy, each reduced with a 128-component SVD and concatenated; the SVD is fit on training and test inputs stacked together",
+        "CITEseq inputs (code): expm1, median normalization and log1p to redo the host normalization, medians subtracted, 128-component SVD, plus columns picked by a mask built with the HGNC and Reactome gene sets; a search summary of the write-up says genes were kept when their correlation with the targets was high in many batches",
+        "Model inputs include a metadata vector and a trainable embedding of the donor's sex added in the encoder",
+        "Process (blog): 3 to 4 ideas per day with one git branch each, 351 branches from September 1 to November 15; several large jumps came from ideas that grew out of failed ones; cross-validation defaults to 3 splits and switches to GroupKFold on batch group ids"
+      ],
+      "what_didnt_work": [
+        "Ensembling was left until near the deadline; the author had no finished way to evaluate an ensemble and judged ensembles by the public score, which he calls a weak basis",
+        "He says he worried too much about the public score when choosing the final submission",
+        "Late ideas were small variations on earlier attempts and gave little gain",
+        "A tSVD round trip recovers the library-size-normalized log1p data at only about 0.70 correlation (search summary of the author's comment), which is why he looked for another preprocessing"
+      ],
+      "stack": ["encoder-decoder-mlp", "truncated-svd", "correlation-loss", "mae-loss", "loss-weight-schedule", "batch-median-centering", "row-normalization", "quantile-normalization", "reactome", "optuna", "pytorch", "group-kfold"]
+    },
+    {
+      "id": "open-problems-multimodal/r2",
+      "rank": 2,
+      "team": "senkin & tmp",
+      "medal": "gold",
+      "score": "0.774669",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/senkin-tmp-2nd-place-solution-senkin-part-with-cod", "kind": "kaggle_writeup", "access": "fetched", "note": "senkin's part and his replies in the comments. The teammate's part (baosenguo) is described only through this post."}
+      ],
+      "summary": "The team that led the public leaderboard from start to end. For CITEseq it used the hosts' raw counts only, normalized them with CLR and a hand-tuned transform, and fed 1,009 input columns to a three-layer MLP with a GRU layer; 400 of those columns are out-of-fold predictions of four LightGBM models. Validation started as random KFold, which followed the public leaderboard, and moved to GroupKFold by day after the team merge to screen each feature group.",
+      "key_points": [
+        "CITEseq input of 1,009 columns for 70,988 cells: CLR transform (200), LightGBM out-of-fold predictions (400), baosenguo's fine-tuned transforms (164), high-correlation and important raw features (245)",
+        "Four LightGBM models on different inputs (library-size log1p then TSVD, CLR then TSVD, raw counts, raw counts with raw target); raw sparse counts go in directly with feature_fraction 0.1, which the author says improved the NN a lot",
+        "NN: a three-layer MLP with a GRU replacing the first dense layer or added after the last; ELU beat ReLU because the dsb-transformed CITEseq targets have negative values",
+        "Cosine similarity was the best loss among MSE, MAE, Pearson correlation and cosine similarity; MSE and Huber models were added after the merge for diversity",
+        "Row-wise z-score of the input before the NN, about +0.0003 CV by the author's recollection",
+        "baosenguo's transform: sample normalization by feature means, sqrt, feature z-score, and subtraction of a per-day median sample as batch correction",
+        "Random KFold matched the public leaderboard (donor shift); out-of-day GroupKFold was used after the merge to check feature groups one by one"
+      ],
+      "what_didnt_work": [
+        "Batch-effect correction gave little improvement, though the author calls it low-risk",
+        "Random KFold did not fit the private leaderboard",
+        "The author regrets not ensembling more models",
+        "The team expected to win from its public lead; the author writes that the time domain shift is unpredictable"
+      ],
+      "stack": ["lightgbm", "mlp", "gru", "clr-normalization", "truncated-svd", "oof-meta-features", "cosine-similarity-loss", "elu", "row-zscore", "group-kfold-by-day", "raw-counts"]
+    },
+    {
+      "id": "open-problems-multimodal/r3",
+      "rank": 3,
+      "team": "Makotu",
+      "medal": "gold",
+      "score": "0.773518",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/makotu-3rd-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo entry whose models are close to the public MLP and whose gain came from the inputs. For Multiome it replaced TF-IDF with Okapi BM25 and SVD with the LSI of the muon library, and added cluster-level and word2vec features; about 20 MLPs and 2 or 3 CatBoost models per task are averaged with CV-based weights. Validation used the 10% of training cells that a train-versus-test classifier placed closest to the private test.",
+      "key_points": [
+        "Multiome preprocessing: Okapi BM25 instead of TF-IDF and muon.atac.tl.lsi with 64 components instead of SVD; the author says preprocessing contributed greatly",
+        "A classifier separated the private-test cells from the rest with very high accuracy, so the author judged the leaderboard dangerous to trust and validated on the 10% of training data closest to the private test",
+        "The submission with the highest CV was also the highest on private",
+        "Extra Multiome features, each reduced to 16 dimensions: a binary copy, word2vec embeddings of the top 100 expressed genes per cell, means of 23 Leiden clusters, and the Leiden connectivity matrix",
+        "Multiome targets reduced to 128 dimensions by SVD for a four-layer MLP (RMSE loss) and for CatBoost",
+        "CITEseq: host-style normalization, Leiden cluster means (raw counts for important genes), word2vec features, a four-layer MLP with correlation loss and CatBoost"
+      ],
+      "what_didnt_work": [
+        "The author reports no failed experiments; the correlation-loss MLP is described as no different from the public notebook"
+      ],
+      "stack": ["okapi-bm25", "lsi", "muon", "leiden-clustering", "word2vec", "gensim", "mlp", "catboost", "truncated-svd", "adversarial-validation", "correlation-loss"]
+    },
+    {
+      "id": "open-problems-multimodal/r4",
+      "rank": 4,
+      "team": "Oliver Wang",
+      "medal": "gold",
+      "score": "0.773145",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/oliver-wang-4th-place-solution-with-code", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo entry focused on CITEseq: six feature blocks from log1p of the raw counts feed a three-layer stack of neural nets, tree models and kernel ridge, validated with GroupKFold on donors. The author tried a validation like the private test first and found that one like the public test worked better. Multiome is a smaller NN, CatBoost and LightGBM set on SVD-reduced inputs and targets.",
+      "key_points": [
+        "Three-layer stacking on out-of-fold predictions (KNN, CNN, ridge, random forest, CatBoost, NN; then CNN, CatBoost, NN; then a simple MLP): CV 0.89677 against 0.89596 for the best single NN",
+        "Single-model CITEseq CV: NN 0.89596, NN from pourchot's public notebook 0.89580, CNN 0.89530, kernel ridge 0.89326, LightGBM 0.89270, CatBoost 0.89100",
+        "Switching to the hosts' raw data with log1p moved the public score from 0.812 to 0.813",
+        "Feature blocks: TruncatedSVD 128, UMAP 128, the SVD of the NeurIPS 2021 'Novel' method, name-matched important columns, the top 3 correlated inputs per target (about 104), the top 128 by random forest importance",
+        "The main NN is transformer-like with an MLP in place of the attention dot product",
+        "Multiome: TF-IDF, log1p, TruncatedSVD to 512 for inputs; targets standardized and reduced to 1024 by SVD, with the NN output multiplied by the SVD components and trained with a correlation loss"
+      ],
+      "what_didnt_work": [
+        "MAGIC and TF-IDF preprocessing did not improve CITEseq CV",
+        "PCA gave little help and overfit badly when combined with TruncatedSVD",
+        "KernelPCA, LocallyLinearEmbedding and SpectralEmbedding did not finish in 24 hours",
+        "TabNet and rtdl models",
+        "CatBoost MultiRMSE, and LightGBM inside the stack (too slow)",
+        "Using only the 'Novel' SVD features in place of the log1p SVD lowered CV",
+        "A validation scheme like the private test worked worse for him than GroupKFold on donors"
+      ],
+      "stack": ["stacking", "mlp", "1d-cnn", "kernel-ridge", "catboost", "lightgbm", "truncated-svd", "umap", "ray-tune", "group-kfold-by-donor", "raw-counts", "correlation-loss"]
+    },
+    {
+      "id": "open-problems-multimodal/r5",
+      "rank": 5,
+      "team": "Lucky Shake",
+      "medal": "gold",
+      "score": "0.772827",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/lucky-shake-private-5th-solution-a-beginner-part", "kind": "kaggle_writeup", "access": "fetched", "note": "One member's part; the parts of the two teammates are not on this page."}
+      ],
+      "summary": "One member's part of a three-person team, built from public notebooks, the top method of the NeurIPS 2021 competition and ensembling. CITEseq uses pourchot's public preprocessing and MLPs with different activation functions plus two LightGBM models; Multiome uses TF-IDF, log1p, a normalizer and PCA with four MLPs. The author calls it probably the easiest way to a gold medal.",
+      "key_points": [
+        "Ensembling MLPs with different activation functions greatly improved CITEseq CV; best CV 0.896 (donor folds) from 4 NNs and 2 LightGBMs weighted on out-of-fold predictions",
+        "CITEseq preprocessing from pourchot's public notebook worked better than the author's own PCA 128 plus correlated columns, which was kept only for the ensemble; rows are normalized after both",
+        "Multiome: TF-IDF, log1p, sklearn Normalizer (l2 or max), PCA 512, row normalization; best CV 0.670 (donor folds) from 4 averaged NNs",
+        "Two validation schemes, GroupKFold by donor and by donor and day: the first scored higher on public, the second slightly better on private",
+        "Submission scored 0.814 public and 0.772 private"
+      ],
+      "what_didnt_work": [
+        "The author's own CITEseq preprocessing was less effective than the public notebook's"
+      ],
+      "stack": ["mlp", "lightgbm", "pca", "tf-idf", "activation-ensemble", "public-notebook-preprocessing", "group-kfold-by-donor", "row-normalization"]
+    },
+    {
+      "id": "open-problems-multimodal/r6",
+      "rank": 6,
+      "team": "[Risk-ZaloPay] Aggressive",
+      "medal": "gold",
+      "score": "0.772712",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/risk-zalopay-aggressive-6th-private-3rd-public-sum", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Public 3rd and private 6th. The team used stratified 5-fold over day, donor and cell type on purpose, because day-based splits lowered both its CV and its leaderboard score, and reports that its best CV submissions were its best on both leaderboards. It ran the whole CITEseq pipeline twice, on the host data and on the raw counts, and blended MLP, XGBoost, TabNet and 1D-CNN from both, with cross-model stacking features and pseudo labels.",
+      "key_points": [
+        "Stratified 5-fold by day, donor and cell type, called the key to a stable placing; GroupKFold and day-based splits were rejected",
+        "The whole CITEseq pipeline repeated on the raw-count dataset and blended with the original (8 models): about +1e-3",
+        "A denoising autoencoder with 256 latent dimensions: about +1e-3 CV over SVD or PCA",
+        "Dropping all-zero Multiome targets from training and setting them to zero afterwards: about +1e-3 CV",
+        "Stacking features (XGBoost predictions into the MLP and the reverse): about +5e-4 for a single model; pseudo-labeling about 2e-4 to 3e-4; SVD with 50 or 200 iterations instead of 5: about +2e-4",
+        "A loss that combines weighted correlation and MSE, C-mixup for TabNet, SWA, Adam at learning rate 1e-2",
+        "Each fold's CITEseq output is standard-scaled per row before averaging"
+      ],
+      "what_didnt_work": [
+        "Day-based GroupKFold lowered both CV and the leaderboard score",
+        "An encoder for the Multiome task",
+        "Important-feature selection for Multiome",
+        "Ivis and MAGIC",
+        "Raw labels for training"
+      ],
+      "stack": ["mlp", "xgboost", "tabnet", "1d-cnn", "denoising-autoencoder", "truncated-svd", "stacking", "pseudo-labeling", "swa", "c-mixup", "stratified-kfold", "raw-counts", "correlation-mse-loss"]
+    },
+    {
+      "id": "open-problems-multimodal/r7",
+      "rank": 7,
+      "team": "chromosom",
+      "medal": "gold",
+      "score": "0.772635",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/chromosom-7th-place-solution-summary", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "The team built a local 'true CV' that mirrors the private split by holding out days and followed it against the public leaderboard. On that CV a Multiome model trained on all days lost accuracy on day 7, so the team trained the Multiome models on day 7 only; the public score fell and the submission became its best on private. pyBoost was the best single model in both tasks.",
+      "key_points": [
+        "Multiome models trained on day 7 only: about +0.02 local CV, public 0.814 to 0.808, best private submission of the team",
+        "True CV built to resemble the private part: 6 splits for CITEseq (three training days) and 9 for Multiome; later each validation fold held only the nearest single day",
+        "Tuning on true CV, then retraining the chosen models with shuffled KFold for the final blend, because the last day always sat in a validation fold",
+        "pyBoost as best single model in both tasks; splitting the targets into groups with one pyBoost model per group improved CV a lot, and random groups worked as well as clustered ones",
+        "Features aggregated over metadata, such as per-donor means: +0.0003 local CV for the GBDT",
+        "Ensembles: 3 MLPs, 1 Conv1D and 1 pyBoost for CITEseq; 1 MLP, 1 TabNet and 1 pyBoost for Multiome, with pyBoost targets reduced to 64 PCA components"
+      ],
+      "what_didnt_work": [
+        "An autoencoder was slightly worse than PCA on CITEseq",
+        "Clustering the targets before grouping them for pyBoost was no better than random grouping",
+        "Multiome training on all days dropped clearly on day 7 in local validation"
+      ],
+      "stack": ["pyboost", "mlp", "conv1d", "tabnet", "pca", "out-of-day-cv", "last-day-training", "metadata-aggregates"]
+    },
+    {
+      "id": "open-problems-multimodal/r8",
+      "rank": 8,
+      "team": "vialactea",
+      "medal": "gold",
+      "score": "0.772142",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/vialactea-9th-place-solution-strong-fundamentals", "kind": "kaggle_writeup", "access": "fetched", "note": "The title says 9th place; the final leaderboard lists the team at rank 8."}
+      ],
+      "summary": "A solo entry that credits 'strong fundamentals, particularly a solid CV strategy' and no novel idea. Optuna-tuned MLPs, residual nets and 1D CNNs on PCA inputs (up to 2048 components) with metadata features are validated with folds by day and by day and donor, then combined by linear regression on out-of-fold predictions balanced to equal cell counts per day and donor. The leaderboard was used only to check that CV gains transferred.",
+      "key_points": [
+        "Three fold schemes: by day (3 folds, 4 for Multiome), by day and donor (9 folds, 12 for Multiome) with the validation donor and day excluded from training, and a variant that adds the remaining data back and that the author says overfits",
+        "Ensembling by linear regression on out-of-fold predictions added +0.0012: the best single CITEseq and Multiome models alone scored 0.770982 on private, which would be about 37th",
+        "Features: PCA with and without the important columns, cell type (CITEseq only), donor gender, day, KNN-mean PCA, donor/day mean PCA, donor/day non-zero-count PCA, binarized inputs",
+        "Training PCA targets with many components and predicting fewer raised single-model CV by up to 0.002 but hurt the ensemble",
+        "Out-of-fold data balanced to equal cell counts per day and donor, because the split of cells per day and donor differed between train and test",
+        "The author expected a shake-up and says CV and leaderboard correlated well"
+      ],
+      "what_didnt_work": [
+        "Raw count data was skipped; the author says later write-ups suggest this may have been a mistake",
+        "Pseudo-labeling: 'very disappointing'",
+        "Filtering training cells by adversarial validation: most training data was easily told apart from the private test, so the idea was dropped",
+        "Denoising autoencoders, binary targets, multi-head and multi-loss models, cell-type prediction for Multiome",
+        "XGBoost and ElasticNet did not help even in the ensemble",
+        "Time-series approaches, dropped because of the few days and the risk of overfitting",
+        "A DeBERTa transformer for Multiome ran out of time"
+      ],
+      "stack": ["mlp", "resnet-mlp", "1d-cnn", "pca", "optuna", "linear-stacking", "out-of-day-cv", "metadata-features", "correlation-loss"]
+    },
+    {
+      "id": "open-problems-multimodal/r13",
+      "rank": 13,
+      "team": "Protein Shake",
+      "medal": "silver",
+      "score": "0.771553",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/protein-shake-public-6th-private-14-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "The title says private 14; the final leaderboard lists the team at rank 13. CITEseq part only; the Multiome part is a teammate's notebook that was not read. The author says the post would be updated with what did not work."}
+      ],
+      "summary": "Public 6th and the first silver place on private. The CITEseq part stacks ridge, MultiTaskElasticNet, KernelRidge and HistGradientBoosting predictions into a neural blender, and validates with GroupKFold on KMeans clusters of the target values, which the author argues covers the shifts over donor, day and cell type at once.",
+      "key_points": [
+        "GroupKFold on KMeans clusters of the targets instead of folds by day, donor or random rows; the author reports gains on both public and private",
+        "Base-model predictions go into an NN blender with heavy Gaussian noise so that the net also learns from the other features",
+        "Inputs: raw counts, TruncatedSVD 128, a denoising autoencoder with 128 hidden nodes, name-matched and correlated columns, and a feature list shared by the hosts",
+        "Mixup (alpha 5) in an early stage, then normal training, then SWA; seed bagging"
+      ],
+      "what_didnt_work": [
+        "The author notes that MSE is not a good loss for the competition metric; no failed experiments are listed"
+      ],
+      "stack": ["ridge", "multitask-elasticnet", "kernel-ridge", "hist-gradient-boosting", "mlp-blender", "denoising-autoencoder", "truncated-svd", "mixup", "swa", "target-cluster-group-kfold", "raw-counts"]
+    },
+    {
+      "id": "open-problems-multimodal/r21",
+      "rank": 21,
+      "team": "One&Only",
+      "medal": "silver",
+      "score": "0.771196",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/one-only-part-of-21st-place-solutions-methods-driv", "kind": "kaggle_writeup", "access": "fetched", "note": "A short post that points to a notebook of biology-inspired ideas; the notebook was not read."}
+      ],
+      "summary": "One member's short account of the biology-inspired ideas the team tried. The post states that only two of them worked for the best model: selecting important genes and binarizing the Multiome data. Models, validation and scores are not described.",
+      "key_points": [
+        "Of the ideas from biology and bioinformatics that were tried, only selecting important genes and binarizing the Multiome data worked for the best model",
+        "A commenter notes that the important genes in the notebook are ones involved in translation",
+        "No models, validation scheme or scores are given"
+      ],
+      "what_didnt_work": [
+        "The other biology-inspired ideas, which the post does not list"
+      ],
+      "stack": ["gene-selection", "binarized-atac"]
+    },
+    {
+      "id": "open-problems-multimodal/r29",
+      "rank": 29,
+      "team": "Barry",
+      "medal": "silver",
+      "score": "0.770875",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/barry-private-29th-place-public-4th-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "The linked notebook's name says private 39th; the final leaderboard lists the team at rank 29."}
+      ],
+      "summary": "Public 4th, private 29th, by a first-time competitor. The work went into feature engineering with several reduction and denoising methods and into a blend of NN, LightGBM, CatBoost, XGBoost and kernel ridge. Validation split the data by batch, and the author doubts that this suited the private score; the final plans were not finished in time.",
+      "key_points": [
+        "Feature engineering as the main effort: DCA, MAGIC, TruncatedSVD, factor analysis and LDA are each said to help, without numbers",
+        "TruncatedSVD parameters changed slightly from the shared public notebook",
+        "Models: NN (best single), LightGBM, CatBoost, XGBoost, kernel ridge (plain ridge for CITEseq)",
+        "Validation split by batch; the author does not think it was a good guide for the private score"
+      ],
+      "what_didnt_work": [
+        "The author did not manage his time and left the final plans unfinished and unsubmitted",
+        "The batch-wise validation is named as a doubt; no numbers are given"
+      ],
+      "stack": ["mlp", "lightgbm", "catboost", "xgboost", "kernel-ridge", "truncated-svd", "dca", "magic", "factor-analysis", "lda"]
+    },
+    {
+      "id": "open-problems-multimodal/r41",
+      "rank": 41,
+      "team": "ponkots",
+      "medal": "silver",
+      "score": "0.769808",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/ponkots-private-41st-solution-summary", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://imokuri.com/blog/2022/11/kaggle-multimodal-single-cell-integration/", "kind": "blog", "access": "search_summary", "note": "A team member's Japanese retrospective: adversarial validation separated CITEseq train from test with 99% accuracy."}
+      ],
+      "summary": "The team treated the task as domain generalization and built its validation from adversarial validation: training rows that a train-versus-test classifier mistook for test rows served as 'good validation' data for stratified folds and for Optuna blend weights. CITEseq is a blend of TabNet, MLP, ResNet, 1D CNN and XGBoost with a Pearson loss; Multiome is a single 1D CNN. The final blend also included two public notebooks and scored 0.813 public and 0.769 private.",
+      "key_points": [
+        "An adversarial train-versus-test classifier; the training rows it misclassified are the 'good validation' set, used as the positive label in StratifiedKFold and as the target of Optuna weight tuning",
+        "Each model's output is normalized before blending; the final blend includes two public notebooks and teammates' submissions",
+        "CITEseq inputs: PCA 100 keeping the important columns, 100 Ivis features, mitochondrial RNA sum and cell type; Multiome: PCA of about 100 per group of columns with the same name prefix, plus Ivis",
+        "Pearson correlation loss, with a custom Pearson objective for XGBoost built by autodiff",
+        "TabNet with pre-training was more accurate than without"
+      ],
+      "what_didnt_work": [
+        "Dropping features to lower the adversarial classifier's accuracy: the public score fell clearly",
+        "Blending other models with the Multiome 1D CNN did not score well",
+        "The custom Pearson objective for XGBoost learns slowly",
+        "The author writes that ignoring the date feature was undesirable because the data varies by date"
+      ],
+      "stack": ["tabnet", "mlp", "resnet-mlp", "1d-cnn", "xgboost", "pca", "ivis", "adversarial-validation", "optuna", "pearson-loss", "public-notebook-blend"]
+    },
+    {
+      "id": "open-problems-multimodal/r88",
+      "rank": 88,
+      "team": "author of the write-up (Artem Fedorov); the leaderboard row was not read",
+      "medal": "bronze",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/artem-fedorov-up-580-positions-on-lb-and-a-bronze-", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through https://www.kaggle.com/competitions/open-problems-multimodal/discussion/366503. The page header gives the rank as 88th."}
+      ],
+      "summary": "A CatBoost-only solution without ensembling that rose 580 places from public to private and took a bronze medal. Donor (one-hot) and day (a single integer) are model features, inputs are a few SVD components plus columns chosen by CatBoost importance, and validation holds out one day or one male donor. The author believes the integer day was a key reason for the private result.",
+      "key_points": [
+        "Day as one integer feature instead of one-hot, tested on Multiome and then used for CITEseq; named as a key reason the private result was much better than the public one",
+        "Donor as one-hot over the training donors, which works as a sex feature because only one donor is female; day and sex were often among the most important features for the 140 CITEseq targets",
+        "Validation holding out one day or one male donor (5 folds), later 3 folds by day for CITEseq and 2 folds (first or last training day) for Multiome",
+        "CITEseq: about 600 columns chosen by CatBoost importance from batches of 2,000; Multiome: 30 SVD components plus three peaks that were as important as those components",
+        "CITEseq targets split into groups with different CatBoost parameters; stronger parameters for the first components of the Multiome target SVD"
+      ],
+      "what_didnt_work": [
+        "Features engineered from the raw data: results were better without them",
+        "One-hot day vectors were worse than the integer day",
+        "Holding out the female donor gave much worse validation results",
+        "No neural nets and no second-level model were tried, for lack of time and accelerator quota"
+      ],
+      "stack": ["catboost", "truncated-svd", "feature-importance-selection", "metadata-features", "day-as-integer", "out-of-day-cv"]
+    },
+    {
+      "id": "open-problems-multimodal/r826",
+      "rank": 826,
+      "team": "author of the blog post (moritake04), a solo entrant; the leaderboard row was not read",
+      "medal": "none",
+      "sources": [
+        {"url": "https://moritake04.hatenablog.com/entry/2022/11/16/212304", "kind": "blog", "access": "fetched", "note": "Japanese retrospective: public 47th, private 826th."}
+      ],
+      "summary": "A solo entrant who stood 47th on public and fell to 826th on private. The pipeline is close to the public notebooks: SVD features, MLPs and 1D CNNs, GroupKFold by donor, and a Nelder-Mead weighted blend with ridge and GBDT models. The author standardized the features per date to reduce batch effects and names that step, validated only with donor folds, as the main cause of the fall.",
+      "key_points": [
+        "Features standardized per date against batch effects; the author calls this preprocessing the main culprit for the gap between public and private",
+        "GroupKFold by donor, following many public notebooks; CV and public agreed, and the author believes folds by date would have exposed the problem",
+        "Date was left out as a feature although it improved both CV and public, for fear of extrapolating on the private day",
+        "Inputs: SVD with 64 components, feature selections from public notebooks, columns most correlated with the targets, UMAP (10 components for Multiome), raw data",
+        "1D CNNs were the strongest models in both tasks; ridge, LightGBM, XGBoost and CatBoost were added for the CITEseq blend, with seed averaging and Nelder-Mead weights",
+        "The author says a simpler early model would have earned a bronze or silver medal on private"
+      ],
+      "what_didnt_work": [
+        "Per-date standardization, judged afterwards",
+        "Cell type as a feature gave little gain",
+        "GBDT and ridge were too slow for the Multiome targets"
+      ],
+      "stack": ["mlp", "1d-cnn", "ridge", "lightgbm", "xgboost", "catboost", "truncated-svd", "umap", "group-kfold-by-donor", "nelder-mead-blend", "per-day-standardization"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "open-problems-multimodal/i1",
+      "title": "Validation folds that hold out a day, or the training cells closest to the test set, instead of donor folds that agree with the public leaderboard",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 7 built a 'true CV' that mirrors the private split by holding out days (6 splits for CITEseq, 9 for Multiome, later only the nearest single day per validation fold), tuned on it and followed 'trust your cv'. Rank 2 moved from random KFold to GroupKFold by day after its team merge and re-checked each feature group. Rank 3 trained a classifier that told the private-test cells apart very easily, concluded that the leaderboard was dangerous to trust, and validated on the 10% of training cells closest to the private test. Rank 8 ran folds by day and by day and donor and used the leaderboard only to confirm that CV gains transferred. Ranks 1, 3 and 6 each report that their best CV submission was also their best on private.",
+      "field_did": "Rank 826, 47th on public, used GroupKFold by donor 'following many public notebooks', saw CV and public agree, standardized its features per date, and writes that folds by date would have exposed the problem. Rank 29, 4th on public, split by batch and doubts that this suited the private score. The gap is not clean: rank 4 found donor GroupKFold better than a scheme like the private test, rank 6 chose stratified folds because day-based splits lowered both its CV and its leaderboard score, and both stayed in gold, while rank 41 built an adversarial 'good validation' set and finished in silver.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The public leaderboard scored a held-out donor on days present in training, and the private leaderboard scored a later day absent from training. Donor folds and the public score therefore measured the same shift and agreed with each other while saying nothing about the shift that decided the ranking, so preprocessing that depends on the day could look safe and fail on private.",
+      "impact": "No score ablation. Rank 826 fell from public 47th to private 826th and rank 29 from public 4th to 29th; ranks 3, 6 and 7 report that their best CV or CV-chosen submission was their best on private.",
+      "transfer": "When the hosts state that the private test comes from a time point or group that neither the training set nor the public test contains, build folds that hold out the nearest such group and decide on them, and treat agreement between another CV scheme and the public leaderboard as evidence about the public shift only.",
+      "ranks": [2, 3, 7, 8],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/chromosom-7th-place-solution-summary", "quote": "design our local validation as similar as possible to the private part", "note": "Validation section; the post ends with 'trust your cv'."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/makotu-3rd-place-solution", "quote": "So I think it is dangerous to trust LB.", "note": "Validation section: train-versus-test classifier and the closest 10% as validation."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/senkin-tmp-2nd-place-solution-senkin-part-with-cod", "quote": "after team merge, we check our features one by one with out-of-day validation", "note": "The author adds in a comment that feature groups, not single features, were checked."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/vialactea-9th-place-solution-strong-fundamentals", "note": "Fold schemes d, dd and dde; the final position is credited to a solid CV strategy."},
+        {"url": "https://moritake04.hatenablog.com/entry/2022/11/16/212304", "quote": "これが逆にpublicとprivateの乖離を引き起こしてしまっていたっぽいです", "note": "On per-date standardization validated with donor GroupKFold; public 47th to private 826th."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/risk-zalopay-aggressive-6th-private-3rd-public-sum", "quote": "We do not use GroupKFold to avoid overfitting in public", "note": "Counterexample inside the gold zone: stratified 5-fold."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["out-of-day validation", "group kfold by day", "adversarial validation", "trust your cv", "temporal shift", "unseen donor", "shake-up", "domain generalization"]
+    },
+    {
+      "id": "open-problems-multimodal/i2",
+      "title": "Training the Multiome model on the last available day only and submitting it although the public score fell from 0.814 to 0.808",
+      "category": "data_understanding",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 7 saw on its day-wise CV that a Multiome model trained on all days lost accuracy on day 7, the last training day. It trained the Multiome models on day 7 only, accepted the lower public score, and that submission became its best on private.",
+      "field_did": "The configuration without the idea is a Multiome model trained on all four training days, which is what rank 7 started from. None of the other write-ups read (ranks 2 to 6, 8, 13, 41, 88, 826) describes restricting the training days, so they appear to have trained on all days, but none says so explicitly. A team that decided by the public leaderboard would have rejected the change, because the public test has no unseen day and the public score dropped.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The cells change along the time course, and the private Multiome test is day 10, beyond the last training day. Earlier days pull the model toward cell states that are further from the test day than day 7 is. The public test contains days 2, 3 and 7, so it rewards the model trained on all days.",
+      "impact": "About +0.02 local CV on the held-out day; public 0.814 to 0.808; the team's best private submission (private score not given)",
+      "transfer": "When the test lies beyond the end of a short time course, compare on a held-out last period a model trained on all periods with one trained only on the periods nearest the test, and keep the winner even if a public leaderboard without the unseen period disagrees.",
+      "ranks": [7],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/chromosom-7th-place-solution-summary", "quote": "train the model not on all available days, but only on the last available one", "note": "Multiome section, with the local CV gain and the public scores."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["recency", "train on last day", "temporal extrapolation", "multiome", "public lb drop", "covariate shift"]
+    },
+    {
+      "id": "open-problems-multimodal/i3",
+      "title": "Rebuilding the CITEseq inputs from the hosts' raw counts and running the full pipeline on them as a second view",
+      "category": "input_representation",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 2 used the raw CITEseq counts exclusively, with its own CLR normalization and with the sparse raw counts fed straight into LightGBM. Rank 6 repeated its whole CITEseq pipeline on the raw-count dataset and blended the two sets of four models. Rank 4 switched its source to the raw data with log1p. Rank 13 lists the raw counts among its inputs. Rank 1's code undoes the host normalization (expm1, median normalization, log1p) before its SVD.",
+      "field_did": "The configuration without the idea is the host-normalized matrix reduced with TruncatedSVD, as in the public notebooks. The field did have the raw counts, which the hosts released during the competition, but the lower-ranked write-ups used them marginally: rank 88 tried features engineered from the raw data in CatBoost and dropped them, and rank 826 added one overfit raw-data model to its blend. Rank 8, in gold, skipped the raw data and says later write-ups suggest this may have been a mistake.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The host normalization had already scaled each cell by library size and taken logs, which fixes one view of the counts and discards the depth of each cell. Teams that started from raw counts could choose a normalization suited to their model and got a second, differently distributed input whose models were diverse enough to add in a blend.",
+      "impact": "Rank 4: public 0.812 to 0.813 after switching to raw data. Rank 6: about +1e-3 on CITEseq from the raw-count pipeline.",
+      "transfer": "When the hosts provide normalized features and also release the raw measurements, rebuild the features from the raw data with at least one alternative normalization and train the full pipeline on both, instead of adding a few raw-derived columns to the normalized set.",
+      "ranks": [1, 2, 4, 6, 13],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/risk-zalopay-aggressive-6th-private-3rd-public-sum", "quote": "apply the whole training process above for the raw count dataset", "note": "External data section, about +1e-3 for CITEseq."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/oliver-wang-4th-place-solution-with-code", "quote": "My preprocessing method is using `np.log1p` to change the raw data.", "note": "Public 0.812 to 0.813 after the switch."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/senkin-tmp-2nd-place-solution-senkin-part-with-cod", "quote": "input sparse matrix of raw count to lightgbm directly with small \"feature_fraction\": 0.1"},
+        {"url": "https://raw.githubusercontent.com/shu65/open-problems-multimodal/main/ss_opm/pre_post_processing/pre_post_processing.py", "quote": "np.log1p(median_normalize(np.expm1(transformed_inputs_values.toarray())))", "note": "CITEseq input branch of the winner's preprocessing."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/artem-fedorov-up-580-positions-on-lb-and-a-bronze-", "note": "Rank 88: features engineered from raw data did not help."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/vialactea-9th-place-solution-strong-fundamentals", "note": "Rank 8 skipped the raw data and names it as a possible mistake."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["raw counts", "renormalization", "clr", "centered log ratio", "library size", "second view", "cite-seq", "host preprocessing"]
+    },
+    {
+      "id": "open-problems-multimodal/i4",
+      "title": "Single-cell-specific normalization and reduction of the inputs (Okapi BM25 with LSI, CLR, a binarized copy) in place of SVD on the host matrix",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 3 replaced TF-IDF with Okapi BM25 and SVD with the LSI of the muon library (64 components) for the Multiome inputs, added a binarized copy, Leiden cluster means and word2vec gene embeddings, and says the preprocessing contributed greatly. Rank 2 found CLR the best normalization for both tasks, citing a published paper. Rank 5 took the top Multiome method of the NeurIPS 2021 competition (TF-IDF, log1p, a normalizer, PCA 512, row normalization). Rank 1's code row-quantile-normalizes the Multiome inputs and reduces them and a binary copy with separate SVDs.",
+      "field_did": "The public MLP notebooks reduced the host matrix with TruncatedSVD and appended name-matched 'important' columns. Rank 3 states that its MLP has no major differences from the public one, so its gain came from the inputs. The lower-ranked write-ups stayed with generic reductions: rank 826 used a 64-component SVD plus UMAP, rank 88 used 30 SVD components plus selected columns, and rank 41 used PCA and Ivis. Not every domain tool paid off: ranks 4 and 6 report that MAGIC, TF-IDF on CITEseq and Ivis did not help, and rank 21 found that of its biology-inspired ideas only gene selection and binarizing the Multiome data worked.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Chromatin accessibility counts are almost binary and extremely sparse over 228,942 peaks, so the weighting applied before the low-rank projection decides how much of the signal survives it. With models close to the public MLP, the input representation was where a solo entrant could still differ from the field.",
+      "impact": null,
+      "transfer": "When the inputs are sparse counts from an assay with an established analysis toolchain, test that field's weighting and reduction (BM25 or TF-IDF with LSI, CLR, binarization) against plain SVD before tuning the model, and expect only some of the field's tools to help.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/makotu-3rd-place-solution", "quote": "use okapi bm25 instead of tfidf", "note": "Multiome preprocessing; the next line is 'use lsi(implemented in muon) instead of svd'."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/senkin-tmp-2nd-place-solution-senkin-part-with-cod", "quote": "centered log ratio transformation (CLR) is the best normalization method for both of cite and multi"},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/lucky-shake-private-5th-solution-a-beginner-part", "quote": "Public notebooks, the top scheme of last year, and ensemble have helped me a lot."},
+        {"url": "https://raw.githubusercontent.com/shu65/open-problems-multimodal/main/ss_opm/pre_post_processing/pre_post_processing.py", "quote": "binary_transformed_inputs_values = transformed_inputs_values > 0", "note": "Multiome input branch: row quantile normalization, then SVD of the values and of the binary copy."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/one-only-part-of-21st-place-solutions-methods-driv", "note": "Rank 21: only gene selection and binarizing the Multiome data worked."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["bm25", "lsi", "latent semantic indexing", "tf-idf", "clr", "atac-seq", "scatac", "muon", "binarization", "dimensionality reduction", "word2vec"]
+    },
+    {
+      "id": "open-problems-multimodal/i5",
+      "title": "Out-of-fold predictions of one model family used as inputs to another (LightGBM on sparse raw counts into a GRU-MLP, three-layer stacks) instead of a weighted blend",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 2 turned the out-of-fold predictions of four LightGBM models into 400 of the 1,009 input columns of its NN and says the raw-count LightGBM improved the NN a lot. Rank 4 stacked three layers (KNN, CNN, ridge, random forest, CatBoost, NN; then CNN, CatBoost, NN; then an MLP). Rank 6 fed XGBoost predictions to the MLP and the reverse. Rank 13 passed ridge, elastic net, kernel ridge and gradient boosting predictions into an NN blender with heavy input noise. Rank 8 fitted a linear regression on out-of-fold predictions balanced per day and donor.",
+      "field_did": "Rank 88 (bronze) used CatBoost alone, with no ensemble; a second-level model was considered and never tried. Rank 41 (silver) blended normalized predictions with Optuna weights, public notebooks included, and kept a single 1D CNN for Multiome because blending did not help there. Rank 826 seed-averaged and blended with Nelder-Mead weights. Stacking was not required for gold: rank 5 only weighted 4 NNs and 2 LightGBMs on out-of-fold predictions.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The targets are many and correlated (140 proteins, 23,418 genes), and a second-level model sees all first-level target predictions at once, so it can correct one target with another, which a per-model weight cannot. Tree models on raw sparse counts and neural nets on reduced inputs also err differently, which is what makes their predictions useful as features.",
+      "impact": "Rank 4: CV 0.89596 (best single NN) to 0.89677 (stack). Rank 6: about +5e-4 for a single model from stacking features. Rank 8: +0.0012 private from ensembling, from a 0.770982 that would have placed about 37th.",
+      "transfer": "When a regression task has many correlated targets and both tree models and neural nets work, feed the out-of-fold predictions of one family to the other as features, with noise or dimension reduction on them, before settling for blend weights.",
+      "ranks": [2, 4, 6, 8, 13],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/oliver-wang-4th-place-solution-with-code", "note": "CV table: stacking 0.89677, NN 0.89596, CNN 0.89530, kernel ridge 0.89326, LGBM 0.89270, CatBoost 0.89100."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/senkin-tmp-2nd-place-solution-senkin-part-with-cod", "quote": "input sparse matrix of raw count to lightgbm directly with small \"feature_fraction\": 0.1", "note": "The LightGBM out-of-fold predictions become TSVD meta-features for the NN."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/vialactea-9th-place-solution-strong-fundamentals", "quote": "Ensembling boosted it by +0.0012, which is consistent with what I measured with the CV."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/protein-shake-public-6th-private-14-solution", "quote": "We added heavy noise to their predictions to make sure the NN can learn from other features as well"},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/risk-zalopay-aggressive-6th-private-3rd-public-sum", "note": "Stacking features, about +5e-4 for a single model."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/artem-fedorov-up-580-positions-on-lb-and-a-bronze-", "note": "Rank 88: CatBoost only, second-level model never tried."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/ponkots-private-41st-solution-summary", "note": "Rank 41: Optuna-weighted blend."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["stacking", "oof features", "meta features", "multi-output regression", "lightgbm to nn", "blender", "second-level model"]
+    },
+    {
+      "id": "open-problems-multimodal/i6",
+      "title": "Day and donor sex given to the model as features, with day as one integer, where others left metadata out for fear of extrapolating to an unseen day",
+      "category": "feature_engineering",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 8 added donor gender, day, cell type (CITEseq only) and donor/day mean features. Rank 7 added features aggregated over metadata such as per-donor means. Rank 1's model concatenates a metadata vector to the input and adds a trainable embedding of the donor's sex. Rank 88 rose 580 places to bronze with CatBoost alone, donor one-hot and day as a single integer, and names the integer day as a key reason.",
+      "field_did": "Rank 88 observes that many public notebooks had no metadata features. Rank 826 left the day out although it improved both CV and the public score, because the author feared extrapolation on the private day, and standardized the features per date instead; it fell from public 47th to private 826th. Rank 41 (silver) writes afterwards that ignoring the date feature was undesirable.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The cells differentiate over the time course, so the day carries real signal about the expected expression profile, and only one donor is female, so a donor or sex indicator separates a group that rank 88 found among the most important features. An integer day lets a tree or a net continue a trend to the next time point, which a one-hot day cannot do for a day never seen in training.",
+      "impact": "Rank 7: +0.0003 local CV for the GBDT from metadata aggregates. Rank 88: 580 places gained from public to private, credited mainly to the integer day; no score given.",
+      "transfer": "When the test set is a later time point of a process with a trend, encode time as an ordered number and check it on held-out last-period folds instead of dropping it, and encode known group attributes such as donor sex explicitly.",
+      "ranks": [1, 7, 8, 88],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/artem-fedorov-up-580-positions-on-lb-and-a-bronze-", "quote": "Day and sex metadata features were often among the most important features for most of 140 CITE targets."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/vialactea-9th-place-solution-strong-fundamentals", "note": "Feature list: cell type (CITE only), donor gender, day, donor/day mean PCA."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/chromosom-7th-place-solution-summary", "note": "Aggregated features over metadata, +0.0003 for the GBDT on local CV."},
+        {"url": "https://raw.githubusercontent.com/shu65/open-problems-multimodal/main/ss_opm/model/encoder_decoder/cite_encoder_decoder_module.py", "quote": "h = torch.hstack((x, info.reshape((x.shape[0], self.info_dim))))", "note": "Metadata vector concatenated to the input; a two-row gender embedding is added after the first layer."},
+        {"url": "https://moritake04.hatenablog.com/entry/2022/11/16/212304", "quote": "日付を特徴量にするとCV、public LBともに向上したのですが", "note": "Rank 826 left the date out for fear of extrapolation."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["metadata features", "day feature", "time as numeric", "donor sex", "extrapolation", "batch covariates", "one-hot vs integer"]
+    },
+    {
+      "id": "open-problems-multimodal/i7",
+      "title": "The winner predicted batch-median-centred, SVD-compressed targets with a correlation loss on the reconstruction and an MAE term that decays to zero",
+      "category": "target_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1's code clips each target row to quantiles, median-normalizes and row-normalizes it, subtracts the median of the cell's batch group (CITEseq) or the mean of the batch medians (Multiome), and compresses the result to 128 SVD components. The encoder-decoder has several output heads that each predict the compressed targets. The loss is a correlation loss between the original targets and the prediction projected back through the SVD components, plus an L1 term on the compressed targets whose weight falls as (1 - training progress) squared. At inference each head's reconstruction is row-normalized and the heads are averaged.",
+      "field_did": "The public MLP notebooks regressed the targets with a correlation loss; rank 3 calls its own CITEseq loss no different from the public notebook's. Other gold teams also reduced the Multiome targets with SVD or PCA (ranks 3, 4, 7 and 8), and rank 6 mixed correlation and MSE in one loss, but none of the write-ups read describes centring the targets per batch or a regression term that is scheduled away. Whether lower-ranked teams tried these is not established, and the winner's write-up, which might hold an ablation, could not be read.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The surveyor's reading, not the winner's statement: the metric is a per-cell correlation, so offsets shared by a batch are noise for the model, and removing them from the targets leaves the between-cell variation that the metric scores. The MAE term on the compressed targets gives a stable regression signal early in training, and the correlation term on the reconstruction, which matches the metric, takes over at the end.",
+      "impact": null,
+      "transfer": "When the metric is a per-row correlation over many targets and the targets carry batch offsets, centre the targets per batch, predict a low-rank compression, compute the metric-shaped loss on the reconstruction, and add a regression term that fades during training.",
+      "ranks": [1],
+      "evidence": [
+        {"url": "https://raw.githubusercontent.com/shu65/open-problems-multimodal/main/ss_opm/model/encoder_decoder/cite_encoder_decoder_module.py", "quote": "w = (1 - training_length_ratio) ** 2", "note": "loss(): loss_corr + w * loss_mae, averaged over the decoder heads."},
+        {"url": "https://raw.githubusercontent.com/shu65/open-problems-multimodal/main/ss_opm/pre_post_processing/pre_post_processing.py", "quote": "transformed_targets_values[s_group, :] -= self.preprocesses[\"targets_batch_medians\"][group_id][None, :]", "note": "CITEseq target branch; the targets are then reduced with a 128-component TruncatedSVD by default."},
+        {"url": "https://www.kaggle.com/competitions/open-problems-multimodal/writeups/makotu-3rd-place-solution", "note": "Rank 3: SVD targets with RMSE loss for Multiome, correlation loss as in the public notebook for CITEseq."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["target svd", "low-rank targets", "batch effect", "median centering", "pearson loss", "loss schedule", "multi-head decoder", "encoder-decoder", "row normalization"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 21,
+    "limitations": "The 1st place write-up could not be read: under three forms of its address the reader proxy returned only a reader's comment, so rank 1 is described from the published code and its default parameters (three files and the README), the winner's blog, and two search summaries, and the final submission may have used other settings. The overview page returned the description only, so the team count comes from the index row, the Pearson metric from a search summary of the data page, and its per-cell averaging from the surveyor's recall, supported by the row normalization of predictions in the rank 1 and rank 6 pipelines. The donor and day split of train, public and private comes from that search summary and agrees with ranks 1, 7 and 8. The discussion list was not fetched. The write-ups listed in the index for ranks 11, 12, 16 and 43 were not read, nor were the teammates' parts for ranks 2, 5 and 13. The rank 88 and rank 826 teams were not seen on the leaderboard, and their names are the authors' handles. No public notebook's final score or rank was established, and the bronze cutoff score was not read. Rank 21's post is a few lines long. Quotes passed through a small extraction model and may differ in punctuation."
+  }
+}
