@@ -14,11 +14,14 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import sqlite3
 import sys
+import uuid
 from collections import Counter
 from collections.abc import Callable, Iterable
+from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -1200,6 +1203,13 @@ def index_markdown(kb: Kb) -> str:
     return "\n".join(lines) + "\n"
 
 
+def report_skipped_files(kb: Kb) -> int:
+    """Name each file that a generated file leaves out. Returns the exit code of the command that generated it."""
+    for skipped in kb.invalid_files():
+        print(f"skipped an invalid file: {skipped}")
+    return 1 if kb.errors else 0
+
+
 def cmd_index(kb: Kb, args: argparse.Namespace) -> int:
     path = kb.root / "INDEX.md"
     expected = index_markdown(kb)
@@ -1213,9 +1223,7 @@ def cmd_index(kb: Kb, args: argparse.Namespace) -> int:
             print("\n".join(str(file) for file in [path, *kb.files]))
             return 0
         print(f"wrote {path}")
-    for skipped in kb.invalid_files():
-        print(f"skipped an invalid file: {skipped}")
-    return 1 if kb.errors else 0
+    return report_skipped_files(kb)
 
 
 def cmd_stats(kb: Kb, args: argparse.Namespace) -> int:
@@ -1464,6 +1472,62 @@ def build_database(kb: Kb) -> sqlite3.Connection:
     return database
 
 
+def written_by_build_db(path: Path) -> bool:
+    """Read the SQLite header itself. Opening the file as a database could change it or the files beside it."""
+    if not path.is_file():
+        return False
+    with path.open("rb") as file:
+        header = file.read(72)
+    return header.startswith(b"SQLite format 3\0") and header[68:] == APPLICATION_ID.to_bytes(4, "big")
+
+
+def reason_not_to_write(target: Path) -> str | None:
+    if not target.parent.is_dir():
+        return f"the directory {target.parent} does not exist"
+    if target.exists() and not written_by_build_db(target):
+        return f"{target} exists and build-db did not write it. Name another path"
+    for ending in ("-wal", "-journal"):
+        leftover = target.with_name(target.name + ending)
+        if leftover.exists():
+            return (
+                f"{leftover} holds changes that another program made to the database, and SQLite would apply them to "
+                "the new one. Close that program, or delete both files"
+            )
+    return None
+
+
+def write_database(database: sqlite3.Connection, target: Path) -> None:
+    """Put a complete file in place in one step. A build that is killed leaves a file that .gitignore covers."""
+    temporary = target.with_name(f".{uuid.uuid4().hex}-{target.name}")
+    try:
+        with closing(sqlite3.connect(temporary)) as file:
+            file.execute("PRAGMA journal_mode = MEMORY")  # a journal file would outlive a write that fails
+            database.backup(file)
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def cmd_build_db(kb: Kb, args: argparse.Namespace) -> int:
+    target = (args.out or kb.root / "kaggle_kb.sqlite").resolve()
+    try:
+        problem = reason_not_to_write(target)
+        if problem is None:
+            database = build_database(kb)
+            write_database(database, target)
+    except (OSError, sqlite3.Error) as exc:
+        problem = f"cannot write {target}: {exc}"
+    if problem:
+        print(f"--out: {problem}", file=sys.stderr)
+        return 2
+    counts = [
+        f"{database.execute(f'SELECT COUNT(*) FROM {name}').fetchone()[0]} {name}"
+        for name in ("competitions", "solutions", "insights", "patterns", "heuristics")
+    ]
+    print(f"wrote {target}: {', '.join(counts)}")
+    return report_skipped_files(kb)
+
+
 READING = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
 
@@ -1592,6 +1656,14 @@ def build_parser() -> argparse.ArgumentParser:
     stats = commands.add_parser("stats", help="count records by facet")
     stats.add_argument("--json", action="store_true")
     stats.set_defaults(run=cmd_stats)
+
+    build_db = commands.add_parser("build-db", help="write the knowledge base to an SQLite file")
+    build_db.add_argument(
+        "--out",
+        type=Path,
+        help="file to write, or to replace if build-db wrote it (default: kaggle_kb.sqlite in the knowledge base)",
+    )
+    build_db.set_defaults(run=cmd_build_db)
 
     sql = commands.add_parser("sql", help="run one reading SQL statement on a database built from the current files")
     sql.add_argument(

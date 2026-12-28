@@ -9,8 +9,10 @@ import importlib.util
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -927,10 +929,20 @@ def _python39():
 def test_the_tool_runs_on_the_oldest_python_the_readme_names(root, two_competitions, write_checks):
     assert "Python 3.9" in (REAL_ROOT / "README.md").read_text(encoding="utf-8")
     old = (_python39(),)
-    for args in (("seal", str(write_checks())), ("index",), ("validate",), ("search", "pseudo labels", "--json")):
+    for args in (
+        ("seal", str(write_checks())),
+        ("index",),
+        ("validate",),
+        ("build-db",),
+        ("search", "pseudo labels", "--json"),
+        ("sql", "select id from heuristics", "--json"),
+    ):
         done = run_tool(root, *args, python=old)
         assert done.returncode == 0, done.stderr
-    assert json.loads(done.stdout)[0]["id"] == "bird-audio-2024/i1"
+        if "--json" in args:
+            assert json.loads(done.stdout)[0]["id"] == "bird-audio-2024/i1"
+    two_statements = run_tool(root, "sql", "select 1; select 2", python=old)
+    assert two_statements.returncode == 2 and "Traceback" not in two_statements.stderr
 
 
 def test_repo_knowledge_base_is_valid_and_index_is_in_sync(capsys):
@@ -1799,6 +1811,7 @@ def test_sql_leaves_out_an_invalid_record_and_warns(root, capsys, full_kb):
         "insert into patterns (id) values ('x')",
         "update insights set impact = 'x'",
         "delete from insights",
+        "delete from insights returning id",
         "drop table insights",
         "alter table insights rename to x",
         "create table x (a)",
@@ -1881,3 +1894,134 @@ def test_sql_json_refuses_two_columns_with_one_name(root, capsys, full_kb, colum
     assert captured.out == ""
     assert "id" in captured.err and "AS" in captured.err
     assert full_kb("sql", f"select {columns} from insights")[0] == 0
+
+
+def read_file(path, statement):
+    with closing(sqlite3.connect(path)) as database:
+        return database.execute(statement).fetchall()
+
+
+def test_build_db_writes_the_database_that_sql_queries(root, full_kb):
+    code, out = full_kb("build-db")
+    assert code == 0
+    path = root / "kaggle_kb.sqlite"
+    assert out.splitlines() == [
+        f"wrote {path.resolve()}: 2 competitions, 2 solutions, 3 insights, 1 patterns, 4 heuristics"
+    ]
+    names = [name for (name,) in values(full_kb, "select name from sqlite_master where type in ('table', 'view')")]
+    assert {"heuristics", "heuristic_competitions", "competitions", "queue"} < set(names)
+    for name in names:
+        assert read_file(path, f"select * from {name}") == values(full_kb, f"select * from {name}")
+
+
+def test_build_db_again_replaces_its_own_file_with_the_current_records(root, full_kb, tmp_path_factory):
+    path = tmp_path_factory.mktemp("elsewhere") / "kb.db"
+    assert full_kb("build-db", "--out", str(path))[0] == 0
+    edit_record(root, _set(["title"], "Bird Audio 2024 renamed"))
+    assert full_kb("build-db", "--out", str(path))[0] == 0
+    title = "select title from competitions where slug = 'bird-audio-2024'"
+    assert read_file(path, title) == [("Bird Audio 2024 renamed",)]
+    assert [entry.name for entry in path.parent.iterdir()] == ["kb.db"]
+
+
+def test_build_db_keeps_the_valid_records_and_exits_non_zero_when_it_skipped_one(root, full_kb):
+    edit_record(root, _set(["year"], "2024"))
+    code, out = full_kb("build-db")
+    assert code == 1
+    assert "skipped an invalid file" in out and "bird-audio-2024.json" in out
+    assert read_file(root / "kaggle_kb.sqlite", "select slug from competitions") == [("credit-tabular-2018",)]
+
+
+def _text_file(path):
+    path.write_text("notes that nobody else has")
+
+
+def _empty_file(path):
+    path.touch()
+
+
+def _database_of_another_program(path):
+    with closing(sqlite3.connect(path)) as database:
+        database.execute("create table notes (text)")
+
+
+def _own_database_with_uncommitted_leftovers(path):
+    assert kaggle_kb.main(["--root", str(REAL_ROOT), "build-db", "--out", str(path)]) == 0
+    path.with_name(f"{path.name}-wal").write_bytes(b"pages that are not in the main file yet")
+
+
+def _folder(path):
+    path.mkdir()
+
+
+def contents(folder):
+    return {path: path.read_bytes() if path.is_file() else None for path in folder.rglob("*")}
+
+
+@pytest.mark.parametrize(
+    "occupy",
+    [_text_file, _empty_file, _database_of_another_program, _own_database_with_uncommitted_leftovers, _folder],
+)
+def test_build_db_does_not_replace_a_file_that_it_does_not_own(root, capsys, tmp_path_factory, full_kb, occupy):
+    folder = tmp_path_factory.mktemp("elsewhere")
+    path = folder / "target.sqlite"
+    occupy(path)
+    before = contents(folder)
+    capsys.readouterr()
+    assert kaggle_kb.main(["--root", str(root), "build-db", "--out", str(path)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "--out" in captured.err and "target.sqlite" in captured.err
+    assert contents(folder) == before
+
+
+def test_build_db_does_not_create_a_missing_folder(root, capsys, full_kb):
+    path = root / "no-such-folder" / "kb.sqlite"
+    assert kaggle_kb.main(["--root", str(root), "build-db", "--out", str(path)]) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "--out" in captured.err and "no-such-folder" in captured.err
+    assert not path.parent.exists()
+
+
+def test_build_db_writes_through_a_link_and_keeps_the_link(root, full_kb, tmp_path_factory):
+    folder = tmp_path_factory.mktemp("elsewhere")
+    link, target = folder / "link.sqlite", folder / "target.sqlite"
+    link.symlink_to(target)
+    assert full_kb("build-db", "--out", str(link))[0] == 0
+    assert link.is_symlink()
+    assert read_file(target, "select count(*) from competitions") == [(2,)]
+
+
+def test_a_write_that_fails_leaves_the_old_database_and_no_other_file(capsys, full_kb, tmp_path_factory):
+    resource = pytest.importorskip("resource")
+    path = tmp_path_factory.mktemp("elsewhere") / "kb.sqlite"
+    assert full_kb("build-db", "--out", str(path))[0] == 0
+    before = contents(path.parent)
+    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (65536, hard))
+    try:
+        # SQLite leaves its journal behind only when a large database fails, so this builds the repo knowledge base.
+        code = kaggle_kb.main(["--root", str(REAL_ROOT), "build-db", "--out", str(path)])
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert "--out" in captured.err and "kb.sqlite" in captured.err
+    assert contents(path.parent) == before
+
+
+def test_validate_and_index_ignore_a_database_in_the_root(root, full_kb):
+    listed = {args: full_kb(*args) for args in (("validate",), ("index",), ("index", "--list-files"))}
+    assert full_kb("build-db")[0] == 0
+    assert (root / "kaggle_kb.sqlite").is_file()
+    assert {args: full_kb(*args) for args in listed} == listed
+    assert full_kb("index", "--check")[0] == 0
+
+
+def test_git_ignores_the_database_and_a_leftover_of_an_interrupted_build():
+    names = ("kaggle_kb.sqlite", ".0f3a-kaggle_kb.sqlite")
+    paths = [str(REAL_ROOT / name) for name in names]
+    done = subprocess.run(["git", "check-ignore", *paths], cwd=REPO, capture_output=True, text=True)
+    assert done.stdout.splitlines() == paths, done.stderr
