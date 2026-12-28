@@ -1598,13 +1598,22 @@ def tab_separated(row: Iterable[object]) -> str:
 
 STATEMENT_SECONDS = 30
 TEXT_ROWS = 50
+RESULT_CHARACTERS = 64_000_000  # about 64 MB
+
+
+class ResultTooLarge(Exception):
+    pass
+
+
+def characters(value: object) -> int:
+    return len(value if isinstance(value, (str, bytes)) else str(value))
 
 
 def run_statement(
     database: sqlite3.Connection, statement: str, limit: int | None
 ) -> tuple[list[str], list[tuple], int]:
     """Run one statement that only reads. Returns its column names, its first `limit` rows (all when None), and how
-    many rows are left.
+    many rows are left. Raises ResultTooLarge when the rows to return hold more than RESULT_CHARACTERS.
 
     SQLite works in C, where Python does not see a Ctrl-C. The progress handler returns to Python every 10,000
     steps. A Ctrl-C raised there reaches this function as an "interrupted" error, like the end of the time limit.
@@ -1614,7 +1623,15 @@ def run_statement(
     database.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
     try:
         cursor = database.execute(statement)
-        rows = list(islice(cursor, limit))
+        rows, held = [], 0
+        for row in islice(cursor, limit):
+            held += sum(map(characters, row))
+            if held > RESULT_CHARACTERS:
+                raise ResultTooLarge(
+                    f"the result is too large to print, over {RESULT_CHARACTERS:,} characters. Add a LIMIT or select "
+                    "fewer columns. To export everything, run build-db and read the file with another program"
+                )
+            rows.append(row)
         return [column[0] for column in cursor.description or ()], rows, sum(1 for _ in cursor)
     except sqlite3.OperationalError as exc:
         if str(exc) != "interrupted":
@@ -1639,7 +1656,7 @@ def cmd_sql(kb: Kb, args: argparse.Namespace) -> int:
         problem = "" if names else "it returns no columns"
     except KeyboardInterrupt:
         return refuse("stopped by Ctrl-C", 130)
-    except TimeoutError as exc:
+    except (TimeoutError, ResultTooLarge) as exc:
         return refuse(str(exc))
     except (sqlite3.Error, sqlite3.Warning) as exc:  # Python 3.9 raises Warning for a second statement
         problem = str(exc)

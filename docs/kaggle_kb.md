@@ -93,7 +93,7 @@
 
 **定石の `verdict` を、空にせず `not checked` にした。** 空（NULL）だと、`verdict <> 'unsupported'` と書いただけで、定石が1件も残りません。
 
-**文を 30 秒で止める。** SQLite は C で動くので、終わらない文の実行中は、Python に Ctrl-C が届きません。progress handler で1万手順ごとに Python へ戻り、Ctrl-C と制限時間を調べます。制限時間は定数 `STATEMENT_SECONDS` です。
+**文を 30 秒で止める。** SQLite は C で動くので、終わらない文の実行中は、Python に Ctrl-C が届きません。progress handler で1万手順ごとに Python へ戻り、Ctrl-C と制限時間を調べます。制限時間は定数 `STATEMENT_SECONDS` です。30 秒のあいだにもメモリーは埋まるので、出すために持つ行の文字数が合計で定数 `RESULT_CHARACTERS`（約 64 MB）を超えたときも、そこで読むのをやめます。
 
 **`queue` の `status` では、不正なレコードも `recorded` と数える。** `queue` コマンドは、不正でもレコードがあるコンペを調査の候補に出しません。`queued` とすると、もうレコードがあるコンペをエージェントがもう一度調査します。`stats` の `surveyed` は正しいレコードだけを数えるので、不正なレコードがある間は、その分だけ少なくなります。`stats` の `blocked` は、データベースと同じく、レコードがあるコンペを数えません。
 
