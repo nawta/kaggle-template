@@ -1,20 +1,26 @@
 {
   "id": "raise-first-stage-recall-and-diversity-before-the-reader",
   "title": "In retrieve-then-predict pipelines, improve what is retrieved before the model that reads it",
-  "statement": "When the solution retrieves candidates or context and a second model ranks or reads them, top teams put their first weeks into the retrieval stage: more candidates, several corpora and retrievers, exact search. They then ensemble second-stage models that each see a different retrieval. The field keeps one public retrieval setup and tunes the reader or ranker.",
-  "applies_when": "Retrieval-augmented question answering with an offline corpus, or two-stage recommendation and matching. Check with an oracle test: how often is the needed passage or item in the retrieved set, and does the score move when you double the set or swap the retriever? In the LLM Science Exam the first retrieval run with a small MiniLM embedder beat every earlier model without context.",
+  "statement": "When the solution retrieves candidates or context and a second model ranks or reads them, top teams put much of their effort into the retrieval stage: more candidates, several corpora and retrievers, or exact search. The LLM Science Exam winner then ensembled second-stage models that each see a different retrieval. The field keeps one public retrieval setup and tunes the reader or ranker.",
+  "applies_when": "Retrieval-augmented question answering with an offline corpus, or two-stage recommendation and matching. Check with an oracle test: how often is the needed passage or item in the retrieved set, and does the score move when you double the set or swap the retriever? In the LLM Science Exam the first retrieval run with a small MiniLM embedder beat every earlier model without context. The records show the split clearly in the LLM Science Exam and H&M, and only for the length of the candidate list in Eedi and OTTO. In the LLM Science Exam the top teams searched all of Wikipedia at passage level (30M to 60M chunks at rank 1, 74M paragraphs at rank 5), while the silver teams at ranks 45, 47 and 49 took their retrieval from public notebooks, mostly TF-IDF, MiniLM or bge-small over a 270K-article subset (kaggle-llm-science-exam/i1). In Eedi most gold teams read worked with lists of 32 to 104 candidates where the public notebook's reranker picked from up to 9, and rank 5 scored 0.572 private at 52 candidates and 0.581 at 104, with a weak 1.5B retriever (eedi-mining-misconceptions-in-mathematics/i7). In H&M rank 30 names its single itemCF recall as the main reason for its rank, and its ranker added only about 0.003 on top of recall (h-and-m-personalized-fashion-recommendations/i1). In OTTO rank 7's GNN gained 0.0027 private from 384 to 1024 candidates (otto-recommender-system/i3). Limits: OTTO rank 3 reranked only 50 to 100 candidates and rank 59 saw no CV gain from 50 to 75 (otto-recommender-system/i3), and Eedi rank 2 reordered only the top 17.",
   "how_to_apply": [
-    "Measure the recall of the first stage separately from the final metric.",
-    "Build more than one corpus or candidate source (different dumps, chunk sizes of 256, 512, 1024 characters, different co-occurrence definitions) and more than one retriever (several embedding models).",
-    "Encode the corpus with useful context attached to each chunk, for example the article title joined to the chunk.",
+    "Measure the recall of the first stage separately from the final metric, per candidate source and at several list lengths.",
+    "Build more than one corpus or candidate source (different dumps, chunk sizes of 256, 512, 1024 characters, different co-occurrence definitions) and more than one retriever (several embedding models, sparse and dense). LLM Science Exam rank 3 lost 0.0012 to 0.0026 private when one of its two retrievers was removed (kaggle-llm-science-exam/i1).",
+    "Check the corpus itself: compare raw pages with the public preprocessed text for the content the questions depend on. LLM Science Exam ranks 3 and 5 re-parsed the Wikipedia dump to keep numbers and formulas that the public processed datasets had dropped, and ranks 1 and 4 used the rendered CirrusSearch dump (kaggle-llm-science-exam/i2). Encode each chunk with useful context attached, for example the article title joined to the chunk.",
     "Use exact top-k search on GPU when the corpus fits in batches, and treat the approximate index as an optional speedup.",
-    "Train the second stage with fewer or noisier retrieved items than it will see at inference (3 chunks in training, 5 at inference), so it tolerates retrieval errors.",
+    "Train the second stage with fewer or noisier retrieved items than it will see at inference (3 chunks in training, 5 at inference), so it tolerates retrieval errors. LLM Science Exam rank 18 gained about 0.005 LB by training on contexts from a weaker retriever than the one used at inference (kaggle-llm-science-exam/i8).",
     "Ensemble second-stage models that differ in corpus, retriever and number of retrieved items, and select the combination on local CV."
   ],
-  "anti_pattern": "Filtering the corpus by hand to what looks relevant, keeping one retriever, and spending the compute on a larger reader or more reader seeds over the same context.",
+  "anti_pattern": "Filtering the corpus by hand to what looks relevant or accepting a public pre-filtered subset as the corpus, keeping one retriever, and spending the compute on a larger reader or more reader seeds over the same context.",
   "domains": ["llm", "text_nlp", "recsys"],
   "categories": ["retrieval_candidates", "llm_prompting_finetuning", "ensembling_stacking"],
-  "supporting_insights": [],
+  "supporting_insights": [
+    "kaggle-llm-science-exam/i1",
+    "kaggle-llm-science-exam/i2",
+    "eedi-mining-misconceptions-in-mathematics/i7",
+    "h-and-m-personalized-fashion-recommendations/i1",
+    "otto-recommender-system/i3"
+  ],
   "evidence": [
     {
       "url": "https://www.kaggle.com/competitions/kaggle-llm-science-exam/writeups/team-h2o-llm-studio-1st-place-solution",
@@ -33,5 +39,5 @@
       "note": "Cross-solution summary of the LLM Science Exam, as quoted in search results and not read in full: 'The \"silver bullet\" for this competition was the quality and diversity of retrieved context.'"
     }
   ],
-  "tags": ["rag", "retrieval augmented generation", "retriever", "recall", "context quality", "wikipedia dump", "chunking", "embedding model", "e5", "bge", "gte", "exact search", "candidate count", "llm science exam", "検索拡張", "リトリーバル"]
+  "tags": ["rag", "retrieval augmented generation", "retriever", "recall", "context quality", "wikipedia dump", "corpus parsing", "chunking", "embedding model", "bm25", "e5", "bge", "gte", "exact search", "candidate count", "llm science exam", "eedi", "検索拡張", "リトリーバル"]
 }

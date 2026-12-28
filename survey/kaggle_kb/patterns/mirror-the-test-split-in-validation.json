@@ -1,16 +1,17 @@
 {
   "id": "mirror-the-test-split-in-validation",
   "title": "Build the validation split the way the host split train from test",
-  "statement": "When the test set differs from train by time, by group (user, patient, donor, site) or by unseen entities, top teams split their local data the same way and judge model choices there, for example retraining settings, ensemble weights or checkpoints. They keep random K-fold only after a check shows that the grouping variable has no effect.",
-  "applies_when": "The data page, the host's posts or EDA show a time gap between train and test, test entities that never appear in train, or a statement that test holds unseen conditions. Also when random K-fold scores sit well above the leaderboard. The records disagree on one point: when the mirrored split would throw away the data closest to the test set, teams used it for decisions and trained the final models with plain K-fold or on all data (MSCI ranks 2 and 7).",
+  "statement": "When the test set differs from train by time, by group (user, patient, donor, site) or by unseen entities, top teams split their local data the same way and judge model choices there, for example retraining settings, ensemble weights or checkpoints. When only part of train resembles the test set (one source, the well-annotated rows, the labs that appear in the test), they score validation on that part alone. Some keep random K-fold after a check shows that the grouping variable has little effect.",
+  "applies_when": "The data page, the host's posts or EDA show a time gap between train and test, test entities that never appear in train, or a statement that test holds unseen conditions. Also when random K-fold scores sit well above the leaderboard: in ASL Signs rank 2's random folds read 0.898 against a leaderboard of about 0.80 while rank 1's signer-grouped CV read 0.80, and in Great Barrier Reef rank 69 on the public subsequence folds had CV 0.732 against 0.684 private. The records disagree on three points. (1) When the mirrored split would throw away the data closest to the test set, teams used it for decisions and trained the final models with plain K-fold or on all data (MSCI ranks 2 and 7). (2) Grouping is not always needed, and the key matters. In ASL Fingerspelling rank 5 dropped GroupKFold by participant after CV and leaderboard disagreed, and a random 5% holdout improved together with the public score. In MoA drug-grouped folds served ranks 2, 4 and 5 while ranks 1 and 7 won gold on row-stratified folds. In Automated Essay Scoring 2.0 GroupKFold by prompt defended against unseen prompts that the test set did not contain. In Eedi rank 1 found folds grouped by QuestionId overly optimistic and by SubjectId overly pessimistic, and kept ConstructId. (3) In three records (U.S. Patent Phrase Matching, OTTO, HMS) the mirrored split was common ground inside the medal zone and not what separated gold from silver.",
   "how_to_apply": [
-    "Write down how the test set was made: a later period, new users or donors or sites, new combinations of known parts. Read the host's text for this first; hosts often say it outright.",
-    "Pick the matching splitter: a time-based holdout or TimeSeriesSplit for a later-period test, GroupKFold for unseen groups, both at once when the test is a new period and a new group.",
-    "Test each suspected effect on its own. If random K-fold already tracks a public leaderboard made of an unseen group, that group has little effect and grouping by it costs data for nothing; then test the next variable (for example day) with GroupKFold on it.",
-    "Keep every fitted step inside the fold: target encoding, feature selection and pseudo-labels. With K folds, compute K sets of pseudo-labels so that no validation row is scored by a model that saw its label.",
+    "Write down how the test set was made: a later period, new users or donors or sites, new combinations of known parts, one sampled row per group. Read the host's text for this first; hosts often say it outright.",
+    "Pick the matching splitter: a time-based holdout or TimeSeriesSplit for a later-period test, GroupKFold for unseen groups, both at once when the test is a new period and a new group. Forms in the records: folds grouped by prompt, subject, signer or anchor for a test set of unseen ones (CommonLit Evaluate Student Summaries, TLVMC, ASL Signs, U.S. Patent Phrase Matching), the last block of days replayed in order as the API serves them (Optiver rank 14; Riiid rank 9 built training features with the same functions as at inference), the last week as validation (H&M ranks 1, 5 and 6), forward splits with skipped months like the gap before the test (IEEE fraud), one video or one embryo per fold even when that leaves two or three folds (Great Barrier Reef, Biohub), whole hospitals held out (ISIC 2024 rank 7 trained on five and predicted on seven), one randomly truncated row per user (Data Science Bowl 2019), several past windows of the test horizon (M5), and in retrieval a validation index with the training-fold items added as distractors (Shopee rank 4).",
+    "Test each suspected effect on its own. If random K-fold already tracks a public leaderboard made of an unseen group, that group has little effect and grouping by it costs data for nothing; then test the next variable (for example day) with GroupKFold on it. Compare two or three candidate groupings against early leaderboard scores before settling (Eedi rank 1, ISIC 2024 rank 7).",
+    "Score only the rows that resemble the test set, even when you train on more: Kaggle-only essays (Automated Essay Scoring 2.0), rows with 10 or more votes (HMS), the 15 labs of the test set (MABe rank 7). When the test set mixes seen and unseen entities, report the two parts separately: IEEE fraud rank 6 optimized one blend per part, Eedi rank 4 scored 0.601 on misconceptions absent from training against 0.653 overall, and Coleridge rank 1 removed predictions that matched train labels before reading the public score.",
+    "Keep every fitted step inside the fold: target encoding, feature selection and pseudo-labels. With K folds, compute K sets of pseudo-labels so that no validation row is scored by a model that saw its label. See keep-validation-rows-out-of-every-upstream-step.",
     "Use the mirrored split to accept or reject ideas. For the final models, retrain on all data or with plain K-fold if the mirrored split cannot use the most recent or most test-like rows."
   ],
-  "anti_pattern": "Running the default random or stratified K-fold because the template has it, reading the optimistic score as progress, and meeting the gap on the private leaderboard. A second form: the host states that test contains combinations absent from train, and the team still picks the formulation that scores best on a public set without them. yu4u reports this from Bengali.AI, where solving the task as combination classes gave a better leaderboard score and then a large fall on private.",
+  "anti_pattern": "Running the default random or stratified K-fold because the template has it, reading the optimistic score as progress, and meeting the gap on the private leaderboard. A second form: the host states that test contains combinations absent from train, and the team still picks the formulation that scores best on a public set without them. yu4u reports this from Bengali.AI, where solving the task as combination classes gave a better leaderboard score and then a large fall on private. A third form is validating on top of shared checkpoints: in Biohub cell tracking the public checkpoints had been trained on all 199 movies, so every local score downstream of them was in-sample, and the unchanged public pipeline went from 0.953 public to 0.917 private.",
   "domains": [],
   "categories": [
     "validation_strategy",
@@ -19,7 +20,28 @@
   "supporting_insights": [
     "optiver-trading-at-the-close/i4",
     "google-research-identify-contrails-reduce-global-warming/i6",
-    "learning-agency-lab-automated-essay-scoring-2/i2"
+    "learning-agency-lab-automated-essay-scoring-2/i2",
+    "biohub-cell-tracking-during-development/i1",
+    "tensorflow-great-barrier-reef/i1",
+    "asl-signs/i7",
+    "asl-fingerspelling/i8",
+    "eedi-mining-misconceptions-in-mathematics/i3",
+    "isic-2024-challenge/i3",
+    "commonlit-evaluate-student-summaries/i5",
+    "us-patent-phrase-to-phrase-matching/i6",
+    "lish-moa/i6",
+    "tlvmc-parkinsons-freezing-gait-prediction/i5",
+    "h-and-m-personalized-fashion-recommendations/i6",
+    "ieee-fraud-detection/i4",
+    "ieee-fraud-detection/i2",
+    "otto-recommender-system/i6",
+    "data-science-bowl-2019/i1",
+    "m5-forecasting-accuracy/i1",
+    "hms-harmful-brain-activity-classification/i1",
+    "MABe-mouse-behavior-detection/i6",
+    "coleridgeinitiative-show-us-the-data/i1",
+    "shopee-product-matching/i5",
+    "riiid-test-answer-prediction/i5"
   ],
   "evidence": [
     {
@@ -61,6 +83,10 @@
     "分割をまねる",
     "バリデーション設計",
     "leaky folds",
-    "nested pseudo labels"
+    "nested pseudo labels",
+    "leave one group out",
+    "test-like rows only",
+    "seen and unseen entities",
+    "replay the api"
   ]
 }

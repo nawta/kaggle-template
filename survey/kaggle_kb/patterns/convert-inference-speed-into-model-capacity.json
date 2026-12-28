@@ -1,20 +1,34 @@
 {
   "id": "convert-inference-speed-into-model-capacity",
   "title": "Under an inference limit, buy capacity with throughput engineering",
-  "statement": "When a code competition caps inference time and hardware, top teams treat tokens or samples per second as a modeling lever: they quantize, compile and batch until a larger model, more ensemble members, or more sampled candidates fit in the limit, and they schedule the time budget inside the notebook. The field submits the largest model that fits in its default framework and precision.",
-  "applies_when": "Notebook competitions with a fixed run time (for example 9 hours on 2x T4, 5 hours on 4x L4, or a 120-minute CPU limit) where the score still rises with model size, ensemble size, context length or number of sampled answers. Check with one experiment: does doubling the model or the number of candidates improve local CV? If yes, throughput is worth engineering time. Budget for the worst case when the notebook is rerun on more data than you tested (optiver-trading-at-the-close/i5).",
+  "statement": "When a code competition caps inference time and hardware, top teams treat tokens or samples per second as a modeling lever: they quantize, compile and batch until a larger model, more ensemble members, a longer context or more sampled candidates fit in the limit, and they schedule the time budget inside the notebook. The field submits the largest model that fits in its default framework and precision.",
+  "applies_when": "Notebook competitions with a fixed run time (for example 9 hours on 2x T4, 5 hours on 4x L4, a 90- or 120-minute CPU limit, 100 ms per video on CPU, or a 2-hour kernel that holds training and inference) where the score still rises with model size, ensemble size, context length or number of sampled answers. Check with one experiment: does doubling the model or the number of candidates improve local CV? If yes, throughput is worth engineering time. The records put two limits on the rule. Faster serving was not necessary for gold in AIMO Progress Prize 2, where ranks 3, 4, 8 and 9 kept the public 4-bit AWQ model in vLLM (ai-mathematical-olympiad-progress-prize-2/i3). A larger model may not pay when it leaves too little budget for the rest: in AIMO 2 rank 20 used the 32B model, could not afford enough tokens to reach boxed answers and scored 27, against 28 to 30 for the untrained 14B solutions at ranks 3, 4, 5, 7 and 8, a comparison that is confounded by the teams' other choices (ai-mathematical-olympiad-progress-prize-2/i6). Size was also not sufficient alone: in MAP, ranks 31 and 55 ran 32B classifiers for silver while rank 5 reached gold with 7B to 14B models (map-charting-student-math-misunderstandings/i4). So measure each model size at the sample count and token limit you can afford. More candidates are also not sufficient alone: in Drawing with LLMs rank 1 generated 64 images in about 30 s and converted all of them in 2.5 s to select among them, while rank 4 reached 0.74314 with only 5 or 6 candidates (drawing-with-llms/i5). Budget for the worst case when the notebook is rerun on more data than you tested (optiver-trading-at-the-close/i5).",
   "how_to_apply": [
-    "Measure the baseline throughput and the share of the time limit each stage uses.",
-    "For LLMs, quantize for inference (8-bit, 4-bit, or FP8) and serve with a batching engine such as vLLM or TensorRT-LLM. Measure the accuracy cost of each precision on a local set and keep the fastest setting whose loss is covered by the extra candidates or context it buys.",
-    "For CNNs and small transformers on CPU or GPU, export to ONNX Runtime, OpenVINO or TensorRT and share preprocessing across models.",
-    "Cache what repeats: run the shared prefix (context and question) once and reuse the key-value cache for each answer option.",
+    "Measure the baseline throughput and the share of the time limit each stage uses, and write a time budget per ensemble member before training. BirdCLEF 2026 rank 2 fit seven members into about 87 of the 90 CPU minutes and left ConvNeXt and PaSST out as too slow (birdclef-2026/i7).",
+    "For LLMs, quantize for inference (8-bit, 4-bit, or FP8) and serve with a batching engine such as vLLM, lmdeploy or TensorRT-LLM. Benchmark the formats for speed and not only for memory, measure the accuracy cost of each on a local set, and keep the fastest setting whose loss is covered by the extra candidates or context it buys. LMSYS rank 16 found 8-bit about 10% faster than 4-bit, the format the public notebook ran (lmsys-chatbot-arena/i7). In AIMO 2, rank 5 measured 304 tokens/s with lmdeploy against 238 with vLLM, and rank 7 found that a 4-bit KV cache lost too much accuracy (ai-mathematical-olympiad-progress-prize-2/i3). Models of 32B to 72B ran on two T4s with INT8, AWQ or GPTQ weights and layer-wise loading (map-charting-student-math-misunderstandings/i4, eedi-mining-misconceptions-in-mathematics/i4).",
+    "For CNNs, small transformers and tree models, export or compile for the target runtime (ONNX Runtime, OpenVINO, TensorRT, layers written natively for TFLite, treelite, RAPIDS ForestInference) and compute shared preprocessing once. Check the exported model's score against the original: BirdCLEF 2024 rank 3 lost about 0.01 with OpenVINO and rank 7 lost 0.01 quantizing one model (birdclef-2024/i3). Shopee rank 2 cut tree inference from 40 minutes on CPU to 2 minutes with ForestInference (shopee-product-matching/i8), ASL Signs rank 2's hand-written DepthwiseConv2D ran in 1.24 ms against 3.70 ms for the built-in TFLite op (asl-signs/i5), and Riiid rank 9's treelite-compiled LightGBM was about 3x faster (riiid-test-answer-prediction/i6).",
+    "Cut padding and repeated work. Sort inputs by length, pad per batch or size batches by token count: Quora rank 7 trained more than 3x faster with length bucketing and rank 2 fit 6 models into the kernel instead of 5 (quora-insincere-questions-classification/i3), and LMSYS rank 21 gained about 18% from dynamic batch sizing on top of dynamic padding (lmsys-chatbot-arena/i7). Cache what repeats: run the shared prefix (context and question) once and reuse the key-value cache for each answer option. ASL Fingerspelling rank 1 used fp16 export, decoder early stopping and key-value caching to run two seeds in one 40 MB file at 4.5 of the 5 hours (asl-fingerspelling/i5). Drawing with LLMs rank 6 cached text embeddings and cut nine generations from 49.5 s to 24.9 s (drawing-with-llms/i5).",
     "Stop early when the answer is decided: cancel remaining generations once the first few of a batch agree, and move unused seconds of an item into a shared buffer that hard items can draw on.",
-    "Guard the deadline: put a time check around optional stages so that the notebook finishes even on the slowest rerun."
+    "Guard the deadline. Test the wall-clock time of the full pipeline before the last week, and put a time check around optional stages so that the notebook finishes even on the slowest rerun. Optiver rank 1 skipped a scheduled retrain whenever inference time passed a threshold (optiver-trading-at-the-close/i5). BirdCLEF 2026 rank 96's three-way and four-way ensembles timed out and scored blank (birdclef-2026/i7)."
   ],
-  "anti_pattern": "Choosing the model by what runs in half-precision PyTorch out of the box, running out of time with a longer context, and leaving a third of the time limit unused or losing the submission to a timeout.",
+  "anti_pattern": "Choosing the model by what runs in half-precision PyTorch out of the box or in the public notebook's 4-bit setup, converting through a generic exporter without profiling the result, running out of time with a longer context, and leaving a third of the time limit unused or losing the submission to a timeout.",
   "domains": [],
   "categories": ["efficiency_engineering", "tta_inference", "llm_prompting_finetuning"],
-  "supporting_insights": ["birdclef-2024/i3", "optiver-trading-at-the-close/i5"],
+  "supporting_insights": [
+    "birdclef-2024/i3",
+    "optiver-trading-at-the-close/i5",
+    "ai-mathematical-olympiad-progress-prize-2/i3",
+    "asl-fingerspelling/i5",
+    "asl-signs/i5",
+    "birdclef-2026/i7",
+    "drawing-with-llms/i5",
+    "eedi-mining-misconceptions-in-mathematics/i4",
+    "lmsys-chatbot-arena/i7",
+    "map-charting-student-math-misunderstandings/i4",
+    "quora-insincere-questions-classification/i3",
+    "riiid-test-answer-prediction/i6",
+    "shopee-product-matching/i8"
+  ],
   "evidence": [
     {
       "url": "https://mlcontests.com/state-of-machine-learning-competitions-2024/",
@@ -37,5 +51,5 @@
       "note": "Counter-case from simulation competitions: the 4th-place RL team in Lux AI Season 2 dropped a larger model after about 100M training steps because it 'could not satisfy Kaggle's CPU inference limit'. The limit has to be tested before the training budget is spent."
     }
   ],
-  "tags": ["quantization", "8-bit", "4-bit", "fp8", "vllm", "tensorrt", "onnx", "openvino", "unsloth", "speculative decoding", "kv cache", "early stopping generations", "time budget", "inference time limit", "code competition", "量子化", "推論時間制限"]
+  "tags": ["quantization", "8-bit", "4-bit", "fp8", "awq", "gptq", "vllm", "lmdeploy", "tensorrt", "onnx", "openvino", "tflite", "treelite", "forest inference library", "unsloth", "speculative decoding", "kv cache", "length bucketing", "dynamic padding", "layer-wise loading", "early stopping generations", "time budget", "inference time limit", "code competition", "量子化", "推論時間制限"]
 }

@@ -1,23 +1,40 @@
 {
   "id": "decompose-the-task-and-try-a-second-framing",
   "title": "Split the task into sub-problems and try more than one framing of the target",
-  "statement": "When a direct end-to-end model sits near the public baseline, top teams decompose the task into stages with their own targets, or recast it (counting as detection, a time series as sequence modeling, per-row classification as assignment, row-level models aggregated per entity), and often keep two framings in the final solution.",
-  "applies_when": "The output is structured (a trajectory, a count, a set, a ranking). Several data sources feed one prediction. Every public notebook shares one formulation. Check any framing against what the host says about the test set: a framing that cannot represent test cases fails on private, as the combination-class framing did in Bengali.AI.",
+  "statement": "When a direct end-to-end model sits near the public baseline, top teams decompose the task into stages with their own targets, or recast it (counting as detection, a time series as sequence modeling, per-row classification as assignment, row-level models aggregated per entity, token labels as span detection, a pooled regression as a summed density, one multiclass head as one score per candidate), and often keep two framings in the final solution.",
+  "applies_when": "The output is structured (a trajectory, a count, a set, a ranking, spans). Several data sources feed one prediction. Every public notebook shares one formulation. The target mixes two questions, such as whether an event happens and how large or how early it is (equity-post-HCT-survival-predictions/i1, elo-merchant-category-recommendation/i1). The label belongs to a group of rows or images and the baseline predicts each one alone (home-credit-default-risk/i2, amex-default-prediction/i1, rsna-breast-cancer-detection/i5). Check any framing against what the host says about the test set: a framing that cannot represent test cases fails on private, as the combination-class framing did in Bengali.AI, and the per-question candidate scoring of MAP is expected to fail on unseen questions (map-charting-student-math-misunderstandings/i2). The records disagree on how much a second framing is worth. In some it set the top teams apart: ranks 1 to 6 and 9 of the HCT survival competition all split the risk into an event classifier and a time regressor, and ranks 1 and 5 of ROGII scored private 5.639 to 5.993 with the 2D alignment framing against 8.370 and 9.673 for the tabular residual stack, although that framing paid off only together with simulated data and augmentation (rogii-wellbore-geology-prediction/i1). In others it was optional. In Feedback Prize 2021 one gold team used span detection and the other twelve solutions read kept token labels (feedback-prize-2021/i5). In RSNA breast three of the top six read all views of a breast in one model, but ranks 1, 5 and 10 won gold with image scores averaged or max-pooled per breast and rank 5's multi-image transformer failed. In Home Credit rank 1 did not get the expected boost from row-level sub-models. In CSIRO rank 10 reports that patch tokens did not work for it (csiro-biomass/i2). In the Parkinson's FOG competition rank 8 reached gold with the short-window framing (tlvmc-parkinsons-freezing-gait-prediction/i1). In US Patent the gain of the token-classification recast probably came from the sibling targets it lets the model see, since text classifiers that only append the siblings did as well or better (us-patent-phrase-to-phrase-matching/i2).",
   "how_to_apply": [
     "Write the task as a chain of steps and ask, for each link, which label and which model fit it.",
-    "List alternative framings: regression, classification or ordinal; per row or per group; detect and count or regress the count; a model family borrowed from another field.",
-    "Build a quick baseline for two framings and compare their CV scores and the correlation of their errors.",
-    "Keep both when the errors differ, and blend or stack them. In a team, give each framing its own pipeline and optimize them separately.",
+    "List alternative framings: regression, classification or ordinal; per row or per group; detect and count or regress the count; a pooled output or a density per patch that is summed; a label per window or per time step; one multiclass head or one score per candidate (in the LLM Science Exam rank 7's reward model that scores one option at a time reached 0.897 private against 0.874 for its causal-LM version); a model family borrowed from another field (a 2D network over a rasterized alignment image in ROGII, language models on the masked reconstructed essay in Linking Writing Processes, an object-detection head for text spans in Feedback Prize 2021).",
+    "Where the target mixes an event with a magnitude, train a classifier for the event and a regressor on the rows that have the magnitude, and merge them with an explicit formula that CV scores end to end. Elo rank 1 predicted p times the outlier value plus (1 - p) times a no-outlier regressor, for +0.015 local CV over direct regression on the same features. The pattern redesign-the-training-target-instead-of-inheriting-it covers the target side.",
+    "Where a threshold or a rule turns scores into the final set, try a second stage trained on candidates. In place of a constant cosine threshold Shopee ranks 2, 3, 5 and 10 trained a model on candidate pairs and rank 14 a small network that shifts the threshold per product, and Coleridge rank 2 generated candidates by a surface pattern and classified each one (coleridgeinitiative-show-us-the-data/i3).",
+    "Build a quick baseline for two framings and compare their CV scores and the correlation of their errors. Keep both when the errors differ, and blend or stack them; judge the second framing by what it adds to the blend, not by its single score, as with the 328-class recast of the 206 MoA labels (lish-moa/i2). In a team, give each framing its own pipeline and optimize them separately.",
     "Confirm that each framing can produce every case the host says the test contains."
   ],
-  "anti_pattern": "Staying with the formulation of the public notebook and investing only in backbones and hyper-parameters; or choosing the framing with the best public score although the host has said the test contains cases it cannot express.",
+  "anti_pattern": "Staying with the formulation of the public notebook and investing only in backbones and hyper-parameters; or choosing the framing with the best public score although the host has said the test contains cases it cannot express; or joining two sub-models with a hard decision, as the Elo teams did that wrote -33 onto the cards with the highest outlier probability.",
   "domains": [],
   "categories": [
-    "problem_framing"
+    "problem_framing",
+    "target_engineering"
   ],
   "supporting_insights": [
     "home-credit-default-risk/i2",
-    "santa-2023/i3"
+    "santa-2023/i3",
+    "amex-default-prediction/i1",
+    "equity-post-HCT-survival-predictions/i1",
+    "elo-merchant-category-recommendation/i1",
+    "shopee-product-matching/i1",
+    "coleridgeinitiative-show-us-the-data/i3",
+    "feedback-prize-2021/i5",
+    "rogii-wellbore-geology-prediction/i1",
+    "tlvmc-parkinsons-freezing-gait-prediction/i1",
+    "lish-moa/i2",
+    "us-patent-phrase-to-phrase-matching/i2",
+    "csiro-biomass/i2",
+    "kaggle-llm-science-exam/i6",
+    "map-charting-student-math-misunderstandings/i2",
+    "rsna-breast-cancer-detection/i5",
+    "linking-writing-processes-to-writing-quality/i2"
   ],
   "evidence": [
     {
@@ -55,6 +72,14 @@
     "assignment",
     "問題設定",
     "捉え直し",
-    "pipeline blocks"
+    "pipeline blocks",
+    "two-part model",
+    "hurdle model",
+    "label powerset",
+    "span detection",
+    "dense sequence labeling",
+    "density regression",
+    "pointwise scoring",
+    "second-stage pair model"
   ]
 }

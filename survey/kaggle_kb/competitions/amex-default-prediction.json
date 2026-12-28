@@ -49,7 +49,7 @@
       "score": "0.80977",
       "sources": [
         {"url": "https://www.kaggle.com/competitions/amex-default-prediction/writeups/lucky-shake-1st-solution-update-github-code", "kind": "kaggle_writeup", "access": "fetched", "note": "Short post by the solo winner (daishu); the pipeline is a diagram, so details below come from the code."},
-        {"url": "https://github.com/jxzly/Kaggle-American-Express-Default-Prediction-1st-solution", "kind": "github", "access": "fetched", "note": "README plus the raw files run.sh, S2_manual_feature.py, S3_series_feature.py, S4_feature_combined.py, S5_LGB_main.py and S7_ensemble.py on the master branch. S6_NN_main.py, model.py and utils.py were not read."}
+        {"url": "https://github.com/jxzly/Kaggle-American-Express-Default-Prediction-1st-solution", "kind": "github", "access": "fetched", "note": "README plus the raw files run.sh, S2_manual_feature.py, S3_series_feature.py, S4_feature_combined.py, S5_LGB_main.py and S7_ensemble.py on the master branch, and the LightGBM training function in utils.py. S6_NN_main.py and model.py were not read."}
       ],
       "summary": "A solo entry that blends two LightGBM DART models and two recurrent neural nets. A first LightGBM is trained on single statement rows with the customer's label, and its out-of-fold prediction for each of the 13 months becomes 13 extra features for the second LightGBM and for the NN. Hand-built features are aggregates over all, the last 3 and the last 6 statements, differences between consecutive statements, and percentile ranks within the customer and within the calendar month. The author says features were kept when both CV and the leaderboard improved and that luck played a part.",
       "key_points": [
@@ -267,7 +267,7 @@
       "key_points": [
         "CV gains tracked the public leaderboard but, in the authors' words, were not a great measurement for the private leaderboard",
         "Final selection was best public and best CV, which were 'not that different'; the authors name more hedging and more use of test data (distillation, pretraining) as what they would change",
-        "Feature selection by permutation importance on the Gini part alone worked much better than on the Amex metric, which was noisy",
+        "Feature selection by permutation importance on the Gini part alone worked much better than on the Amex metric, whose capture part D the team found noisy and unstable",
         "Single models, CV / public / private: LightGBM 0.796 to 0.801 / 0.799 / 0.805 to 0.806; XGBoost 0.797 to 0.800 / 0.798 / 0.805; CatBoost 0.796 to 0.799 / 0.797 / 0.804; TabNet 0.793 / 0.794 / 0.801",
         "Nested model: LightGBM on the 5,531,451 statement rows with the label, aggregated back to customers; the last predicted value alone scores 0.785",
         "Augmentation by shifting statements forward by one and appending, about 2x data, for the Transformer and some DART models"
@@ -515,22 +515,23 @@
     },
     {
       "id": "amex-default-prediction/i6",
-      "title": "Model and feature decisions were made on AUC, Gini or logloss because the top-4% capture half of the Amex metric was too noisy to steer by",
+      "title": "AUC, Gini or logloss was used to make or cross-check model and feature decisions, because the Amex metric was too noisy to steer by alone",
       "category": "metric_optimization",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 2 chose AUC as the decision metric for feature selection and model choice, tracking the Amex metric and log loss only alongside. Rank 1's LightGBM code evaluates on binary_logloss. Rank 11 tracked local logloss next to the Amex metric because the latter was unstable. Rank 13 reports that focal loss, sample-weight changes and optimizing other mixes of the two metric parts did not help.",
-      "field_did": "The configuration without the idea is selecting features, rounds or weights on the Amex metric itself. Rank 21 (silver) ran that comparison: permutation importance scored with the Amex metric was noisy and unstable, and scoring with the Gini part alone worked much better. No source read here shows how much of the field tuned on the Amex metric. The practice was not limited to gold teams (ranks 21 and 45, both silver, also used Gini or AUC only), so it reads as a precondition for the top, not as the margin.",
+      "winners_did": "Rank 2 used ROC AUC for decisions in its experiments, forward feature selection included, because the Amex metric was too unstable for decision making, and tracked the Amex metric and log loss only alongside. Rank 11 also checked local logloss next to the Amex metric because the latter was not stable. Rank 45 (silver) used AUC only for all optimization and tuning, without giving a reason, and rank 21 (silver) selected features on the Gini part alone. Rank 1 is not an example: its LightGBM monitors binary_logloss during training, but its code scores each fold and the full out-of-fold set with the Amex metric. Rank 13 reports that focal loss, sample-weight changes and optimizing other mixes of the two metric parts did not work well.",
+      "field_did": "The configuration without the idea is selecting features, rounds or weights on the Amex metric itself. Rank 21 (silver) ran that comparison: permutation importance scored with the Amex metric did not work, the team found the capture part D noisy and unstable, and scoring with the Gini part alone worked much better. No source read here shows how much of the field tuned on the Amex metric. The practice was not limited to gold teams (rank 21 used Gini alone for feature selection and rank 45 AUC alone for tuning, both silver), so it reads as a precondition for the top, not as the margin.",
       "contrast_basis": "ablation",
       "why_it_mattered": "The capture rate at 4% is decided by the few customers near the cutoff, so it jumps between folds and seeds, while Gini uses the whole ranking. With differences of 0.0003 deciding which features stay, a selection signal with that much variance keeps and drops features at random.",
       "impact": null,
       "transfer": "When a competition metric contains a top-k or threshold component, make feature-selection and tuning decisions on the smooth rank-based part (AUC or Gini) or on logloss, and use the full metric only as a final check.",
-      "ranks": [1, 2, 11, 21, 45],
+      "ranks": [2, 11, 21, 45],
       "evidence": [
+        {"url": "https://www.kaggle.com/competitions/amex-default-prediction/writeups/shaorooon-11th-place-solution-lightgbm-with-meta-f", "quote": "Also checked local logloss because amex_metric was not stable."},
         {"url": "https://www.kaggle.com/competitions/amex-default-prediction/writeups/bydefault-junehomes-2nd-place-solution-team-juneho", "note": "AUC chosen for decisions because of the instability of the Amex metric; forward selection threshold 0.0003 ROC AUC."},
         {"url": "https://www.kaggle.com/competitions/amex-default-prediction/writeups/angus-ryota-joe-21st-solution-and-code-sharing", "quote": "So we selected features by monitoring G (Gini score) alone and it worked much better!"},
         {"url": "https://www.kaggle.com/competitions/amex-default-prediction/writeups/robert-hatch-45th-place-with-xgboost-in-first-kagg", "quote": "Note: I used auc score not logloss nor amex metric for any optimization or tuning along the way"},
         {"url": "https://www.kaggle.com/competitions/amex-default-prediction/writeups/ci-2-k-uncle-giba-13th-place-gold-solution", "note": "List 'did not work well': focal loss, sample weights, 0.4G+0.6D and 0.8G+0.2D."},
-        {"url": "https://github.com/jxzly/Kaggle-American-Express-Default-Prediction-1st-solution", "note": "S5_LGB_main.py: 'metric' : 'binary_logloss'."}
+        {"url": "https://github.com/jxzly/Kaggle-American-Express-Default-Prediction-1st-solution", "note": "S5_LGB_main.py: 'metric' : 'binary_logloss'. utils.py: no feval in lgb.train; fold and overall out-of-fold scores come from amex_metric_mod."}
       ],
       "evidence_level": "primary",
       "confidence": "medium",
@@ -582,6 +583,6 @@
     "date": "2026-12-28",
     "model": "claude-fable-5-2",
     "sources_fetched": 23,
-    "limitations": "No bronze or non-medal write-up was found; the lowest rank read is 211 (silver), plus a solo silver recap whose exact rank is not stated, so the contrast is gold against silver and against the public notebooks. The rank 1 write-up is a short post with a diagram, and its details here come from the code files read (S2 to S5, S7, run.sh); S6_NN_main.py, model.py and utils.py were not read, so the NN architecture is known only as a recurrent net with packed sequences. The rank 3 write-up shows its pipeline only as an image. Ranks 4, 6, 7 and 8 have no write-up. The leaderboard extract lacked the rows for ranks 3 and 10 and stopped at rank 49, so the silver and bronze cutoff scores are not recorded. The public and private split (51% and 49%, April 2019 and October 2019) comes from search summaries and a third-party recap, not from an official page read this session. The thread 'Share your shake up/down reasons' could not be located, one silver recap (cpptake.com) returned 403, and a code walkthrough page returned 429. The public notebooks themselves were not opened; the baseline is described from what the write-ups and the host recap say about them."
+    "limitations": "No bronze or non-medal write-up was found; the lowest rank read is 211 (silver), plus a solo silver recap whose exact rank is not stated, so the contrast is gold against silver and against the public notebooks. The rank 1 write-up is a short post with a diagram, and its details here come from the code files read (S2 to S5, S7, run.sh, and the LightGBM training function in utils.py); S6_NN_main.py and model.py were not read, so the NN architecture is known only as a recurrent net with packed sequences. The rank 3 write-up shows its pipeline only as an image. Ranks 4, 6, 7 and 8 have no write-up. The leaderboard extract lacked the rows for ranks 3 and 10 and stopped at rank 49, so the silver and bronze cutoff scores are not recorded. The public and private split (51% and 49%, April 2019 and October 2019) comes from search summaries and a third-party recap, not from an official page read this session. The thread 'Share your shake up/down reasons' could not be located, one silver recap (cpptake.com) returned 403, and a code walkthrough page returned 429. The public notebooks themselves were not opened; the baseline is described from what the write-ups and the host recap say about them."
   }
 }

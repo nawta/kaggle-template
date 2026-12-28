@@ -1,17 +1,17 @@
 {
   "id": "use-test-set-structure-and-train-test-linkage",
   "title": "Use the structure of the test set: links to train, frequencies, and constraints across rows",
-  "statement": "When test rows are not independent draws (they share entities with train, come in pairs or neighbouring windows, or obey a rule such as 'each class once per batch'), top teams turn that structure into features or into one joint decision over a group of test rows. Teams that miss it predict each row alone or enforce only a rough version of the constraint: in Optiver Trading at the Close, public notebooks used a zero-sum adjustment where ranks 1, 5, 9 and 15 subtracted the index-weighted mean of the predictions. The idea is not exclusive to the top: in BirdCLEF 2024, rank 31 also blended in the file mean, while rank 5 used no post-processing.",
-  "applies_when": "Pairwise and matching tasks. Train and test share users, items or locations. The host's experimental design fixes counts per plate, batch or session. Rows are shuffled or anonymized but really form an ordered series. Predictions for one time step or one recording must satisfy a known sum or share context. Check the rules first: some competitions forbid using test features, and in code competitions the structure must be computed inside the notebook.",
+  "statement": "When test rows are not independent draws (they share entities with train, come in pairs or neighbouring windows, or obey a rule such as 'each class once per batch'), top teams turn that structure into features or into one joint decision over a group of test rows. Teams that miss it predict each row alone or enforce only a rough version of the constraint: in Optiver Trading at the Close, public notebooks used a zero-sum adjustment where ranks 1, 5, 9 and 15 subtracted the index-weighted mean of the predictions. In CMI Detect Behavior, ranks 1 to 4 constrained a subject's predictions by the collection protocol's counts per gesture, and the subject-level step was worth 0.014 to 0.027 private for ranks 2, 3 and 9, where the silver write-ups read took an argmax per sequence. The idea is not exclusive to the top: in BirdCLEF 2024, rank 31 also blended in the file mean, while rank 5 used no post-processing, and in IEEE Fraud silver teams also post-processed predictions per client, so the step did not separate gold from silver there.",
+  "applies_when": "Pairwise and matching tasks. Train and test share users, items or locations. The host's experimental design fixes counts per plate, batch, session or subject, and a group id is visible at test time. Rows are shuffled or anonymized but really form an ordered series. Predictions for one time step, one recording or one client must satisfy a known sum or share context. The data is simulated: in Liverpool Ion Switching a private test segment was a training segment plus a second process, and removing the known half was worth 0.98509 against 0.94568 for the best leak-free team. An earlier competition of the same host holds the same items (PetFinder). Two warning signs from the records: a gap at the top of the public leaderboard that tuning does not close (in CMI Detect Behavior a rival's sudden jump was one of the clues for rank 3, and in US Patent Phrase Matching rank 10 reached the sibling input two days before the deadline), and a feature built on train plus test that raises CV and leaves the leaderboard flat (in Santander half of the test rows were synthetic and had to be removed before counting). Check the rules first: some competitions forbid using test features, and in code competitions the structure must be computed inside the notebook.",
   "how_to_apply": [
-    "Count how often each entity and key combination occurs over train and test together, and use frequencies and train-test matches as features.",
-    "Read the experimental design. If each class occurs at most once per plate or batch, solve an assignment problem over the predicted probabilities instead of taking the argmax per row.",
-    "For shuffled or anonymized rows, try to rebuild the original order or the neighbours (nearest-neighbour analysis) and add features of the neighbouring rows.",
-    "Where rows of one group share context (windows of one recording, stocks at one time step), adjust each prediction with statistics of its group or project the group onto its known constraint.",
-    "Check whether data released for one task reveals the target of another.",
-    "Reproduce the same structure inside the validation folds so that CV measures the gain honestly."
+    "Count how often each entity and key combination occurs over train and test together, and use frequencies and train-test matches as features. Compute them on real test rows only, after checking for synthetic or duplicated rows.",
+    "Read the experimental design. If each class occurs at most once, or a fixed number of times, per plate, batch or subject, solve an assignment problem over the predicted probabilities (for example scipy linear_sum_assignment on negative log-probabilities) instead of taking the argmax per row. In a streaming API, recompute it over everything seen so far.",
+    "For shuffled or anonymized rows, try to rebuild the original order or the neighbours (nearest-neighbour analysis) and add features of the neighbouring rows. For simulated data, correlate each test segment against the training segments and against their sums and differences.",
+    "Where rows of one group share context (windows of one recording, stocks at one time step, transactions of one client, phrases under one anchor), adjust each prediction with statistics of its group, give the model the other rows of the group as input, or project the group onto its known constraint.",
+    "Check whether data released for one task reveals the target of another. This includes an earlier competition whose items overlap: match them by image hash or embedding similarity and join the old attributes for the matched rows.",
+    "Reproduce the same structure inside the validation folds so that CV measures the gain honestly. Compare KFold with GroupKFold scores: a large difference says that the other rows of a group carry signal."
   ],
-  "anti_pattern": "Treating every test row as an independent sample and applying a per-row argmax or threshold, while the design of the data guarantees relations between rows.",
+  "anti_pattern": "Treating every test row as an independent sample and applying a per-row argmax or threshold, while the design of the data guarantees relations between rows. In CMI Detect Behavior and US Patent Phrase Matching, the silver teams read answered the leaders' gap with more architectures and more ensemble members.",
   "domains": [],
   "categories": [
     "leak_exploitation",
@@ -20,7 +20,24 @@
   ],
   "supporting_insights": [
     "birdclef-2024/i2",
-    "optiver-trading-at-the-close/i2"
+    "optiver-trading-at-the-close/i2",
+    "cmi-detect-behavior-with-sensor-data/i1",
+    "cmi-detect-behavior-with-sensor-data/i6",
+    "us-patent-phrase-to-phrase-matching/i7",
+    "liverpool-ion-switching/i1",
+    "petfinder-pawpularity-score/i3",
+    "santander-customer-transaction-prediction/i2",
+    "ieee-fraud-detection/i3",
+    "birdclef-2025/i8",
+    "tensorflow-great-barrier-reef/i4",
+    "coleridgeinitiative-show-us-the-data/i5",
+    "shopee-product-matching/i6",
+    "shopee-product-matching/i2",
+    "santander-customer-transaction-prediction/i1",
+    "cmi-detect-behavior-with-sensor-data/i2",
+    "cmi-detect-behavior-with-sensor-data/i3",
+    "us-patent-phrase-to-phrase-matching/i2",
+    "us-patent-phrase-to-phrase-matching/i8"
   ],
   "evidence": [
     {

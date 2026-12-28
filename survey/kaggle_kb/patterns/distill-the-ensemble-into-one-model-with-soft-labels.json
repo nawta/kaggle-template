@@ -1,19 +1,20 @@
 {
   "id": "distill-the-ensemble-into-one-model-with-soft-labels",
   "title": "Distill the ensemble into a single model when inference time is scored or capped",
-  "statement": "When inference time is limited or scored (efficiency tracks, CPU-only or time-capped notebooks), top teams label the training data and extra unlabeled data with their full ensemble and train one model on those soft labels, which keeps most of the ensemble's accuracy. The field submits a cut-down ensemble or trains the single model on the hard labels.",
-  "applies_when": "The accuracy leaderboard solution is an ensemble that cannot run in the inference budget, and unlabeled or earlier-edition data exists to carry the teacher's predictions. It applies less when the final submission is itself an average of folds and seeds: in the contrails competition rank 2 found that pseudo labels improved each fold but reduced diversity, so the average over folds was comparable to training without them, and rank 1 saw a large single-model gain but an unimpressive one after the 5-fold mean. For LLM-scale teachers that are too large to run at all, see the pattern distill-large-llm-teachers-into-a-student-that-fits.",
+  "statement": "When inference time is limited or scored (efficiency tracks, CPU-only or time-capped notebooks), top teams label the training data and extra unlabeled data with their full ensemble, or with teachers that could not be submitted, and train one model on those soft labels, which keeps most of the ensemble's accuracy. The field submits a cut-down ensemble or trains the single model on the hard labels.",
+  "applies_when": "The accuracy leaderboard solution is an ensemble, or a set of teachers, that cannot run in the inference budget, and training data, unlabeled data or earlier-edition data exists to carry the teachers' predictions. In the records: LMSYS rank 1 distilled the fold logits of Llama3-70B and Qwen2-72B into one Gemma2-9B; PII Detection rank 1 distilled teachers trained on disparate datasets into students on the same validation folds, for about +0.005 to +0.01 on CV and LB, where the other solutions read added models per external-data subset and the 9-hour limit capped them at about 10 to 14 models; MAP rank 4 distilled a 72B teacher into an 8B reranker (private 0.94270 to 0.94502); Eedi rank 1's 14B reranker went from 0.531 to 0.575 private with pseudo labels from 72B rerankers on its synthetic examples. The teachers matter: LMSYS rank 13 distilled from a single Gemma 27B without success and says an ensemble of large teachers would have been better, a rank 21 member there says distillation mostly overfit, and MAP rank 24 reports no boost from self-distillation or a stronger teacher. It applies less when the final submission is itself an average of models, folds and seeds: MAP rank 2's single models scored 0.945 to 0.948 private with external data and distillation against 0.943 to 0.946 without, with no benefit after fusion; in the contrails competition rank 2 found that pseudo labels improved each fold but reduced diversity, so the average over folds was comparable to training without them, and rank 1 saw a large single-model gain but an unimpressive one after the 5-fold mean. For LLM-scale teachers that are too large to run at all, see the pattern distill-large-llm-teachers-into-a-student-that-fits.",
   "how_to_apply": [
     "Build the best ensemble without regard to the inference limit.",
     "Predict the competition training data out of fold, and predict any extra unlabeled or earlier-edition data, keeping probabilities or logits.",
-    "Train the largest single model that fits the limit on these soft targets, alone or combined with the true labels.",
-    "Compare the student with the same architecture trained on hard labels, and with the ensemble, on the same folds.",
+    "Prefer several strong teachers to one, and teachers that differ in what they were trained on: PII Detection rank 1 took models trained on disparate datasets as the teachers of its students.",
+    "Train the largest single model that fits the limit on these soft targets, alone or combined with the true labels (PII Detection rank 1: class-weighted cross-entropy at alpha 0.5 plus KL divergence on temperature-3 logits scaled by T squared).",
+    "Compare the student with the same architecture trained on hard labels, and with the ensemble, on the same folds, and check the gain again after fusion.",
     "Spend the freed inference time on what the limit allows next: longer inputs, test-time augmentation, or a second distilled model."
   ],
   "anti_pattern": "Meeting the time limit by dropping ensemble members until the notebook finishes, or training the one model that fits on the hard labels and accepting the gap to the ensemble.",
   "domains": [],
   "categories": ["knowledge_distillation", "pseudo_labeling", "efficiency_engineering"],
-  "supporting_insights": ["google-research-identify-contrails-reduce-global-warming/i5"],
+  "supporting_insights": ["google-research-identify-contrails-reduce-global-warming/i5", "lmsys-chatbot-arena/i1", "pii-detection-removal-from-educational-data/i6", "map-charting-student-math-misunderstandings/i5", "eedi-mining-misconceptions-in-mathematics/i6", "birdclef-2024/i3"],
   "evidence": [
     {
       "url": "https://zenn.dev/yume_neko/articles/6e8f78a12a1d2a",
@@ -36,5 +37,5 @@
       "note": "NVIDIA interview with Kaggle Grandmasters. Ruchi Bhatia on efficiency: 'we intuitively design for it by pruning, optimizing inference time, or using model distillation.'"
     }
   ],
-  "tags": ["knowledge distillation", "ensemble distillation", "teacher student", "soft labels", "efficiency track", "inference time limit", "single model", "deberta", "feedback prize", "lmsys", "pseudo labels as distillation", "蒸留", "知識蒸留", "efficiency"]
+  "tags": ["knowledge distillation", "ensemble distillation", "teacher student", "soft labels", "efficiency track", "inference time limit", "single model", "deberta", "feedback prize", "lmsys", "pii detection", "kl divergence", "temperature", "pseudo labels as distillation", "蒸留", "知識蒸留", "efficiency"]
 }

@@ -1,20 +1,34 @@
 {
   "id": "add-in-domain-external-data-and-filter-it",
   "title": "Add in-domain external data at scale when the provided set is small, and filter it before training",
-  "statement": "When the rules allow external data and the provided training set is small or narrower than the test set, winners add in-domain data far larger than the provided set and filter it for quality and distribution match. When the extra data does not come from the test domain, adding more of it raw has not reliably helped, and adding all of it without a cap has hurt.",
-  "applies_when": "The rules permit publicly available external data (a study of 80 biomedical challenges found 24% did not). The labeled set is small for the task (1,000 images, a 2MB text set), or earlier editions of the competition and public archives hold data from the test domain. The records disagree on the effect: in a satellite competition the winner relied on a million external images, while in BirdCLEF 2024 ranks 1 and 4 found extra Xeno-canto recordings did not help. There rank 1 used no external data and gained by filtering the provided audio, while rank 3 did add external records but capped them at 500 per species. The deciding signals are how small the provided set is and whether the external data matches the test distribution.",
+  "statement": "When the rules allow external data and the provided training set is small or narrower than the test set, winners add in-domain data far larger than the provided set and filter it for quality and distribution match. When the extra data does not come from the test domain, adding more of it raw has not reliably helped, and adding all of it without a cap has hurt. The data enters in one of three ways: as extra training rows, as a pretraining stage only, or through a scorer trained on it whose predictions become features.",
+  "applies_when": "The rules permit publicly available external data (a study of 80 biomedical challenges found 24% did not). The labeled set is small for the task (1,000 images, a 2MB text set, 2,471 essays, or no training set at all), positives are rare, or earlier editions of the competition and public archives hold data from the test domain. The records disagree on the effect. Where it paid: in a satellite competition the winner relied on a million external images. In Jigsaw Toxic Severity Rating the host gave no training set, and models trained on the Jigsaw 2018 labels, which come from the same source as the test text, scored about 0.02 higher on private than models fine-tuned on the host's validation pairs at the same validation score. In RSNA Breast Cancer Detection rank 1 added five external mammography sets with 4,691 positives and reports about +0.02 on out-of-fold and private scores. In BirdCLEF 2025 rank 1 trained a separate model on 17,197 extra recordings of insects and amphibians and merged only its target-species columns, for +0.002 to +0.003 on the leaderboard, while extra recordings of the target species themselves usually hurt. Used by a winner without a measured gain: in BirdCLEF 2026 rank 1 trained its Amphibia/Insecta specialist on 41,127 extra recordings, and in Linking Writing Processes to Writing Quality rank 1 trained scorers on eight external essay sets and fed their predicted scores in as features. Where it paid little or nothing: in BirdCLEF 2024 ranks 1 and 4 found extra Xeno-canto recordings did not help. There rank 1 used no external data and gained by filtering the provided audio, while rank 3 did add external records but capped them at 500 per species. In US Patent Phrase to Phrase Matching external patent text, MLM pretraining and pseudo labels brought little or nothing to the teams that reported on them, and the context that helped was inside the competition rows (us-patent-phrase-to-phrase-matching/i8). In RSNA Knee Abnormality Detection external knee MRI graded under another rubric added 0.001 to 0.002, and rank 7 used none. In RSNA Breast ranks 4 and 6 saw no gain from VinDr and DDSM pretraining, and in Linking Writing rank 4 reports that past competition data did not help. In Sartorius, pretraining on the larger LIVECell set was common to the medal zone and separated no one inside it: rank 6 won gold without it. The deciding signals are how small the provided set is, whether the external data comes from the test's own source or modality, and whether its labels follow the rubric of the test labels.",
   "how_to_apply": [
     "Read the external-data rule and the license of each source first. Rules often limit external data to sources that are public and free for all participants, and useful sources are often posted in the discussion forum.",
-    "List in-domain sources: earlier editions of the competition, the host's public archives, and public datasets for the same modality and task (for question answering, SQuAD and Stack Exchange data).",
+    "List in-domain sources: earlier editions of the competition, the host's public archives, a labeled dataset drawn from the same source as the test data, and public datasets for the same modality and task (for question answering, SQuAD and Stack Exchange data).",
     "Prefer in-domain data over generic data. The biomedical study found in-domain data use 'much more important' than generic pretraining.",
     "Run the same EDA on the added data as on the provided data: read raw samples and compare statistics or embeddings (UMAP), keeping what lies near the test distribution.",
-    "Filter and cap before training: remove duplicates and low-quality segments, limit samples per class, and correct labels where a stronger model disagrees.",
-    "Decide between mixing the data in and using it only for a pretraining stage by CV and the leaderboard together: a gain on both is likely to hold on private, a gain on CV only suggests a leak, a gain on the public leaderboard only suggests overfitting."
+    "Filter and cap before training: remove duplicates and low-quality segments, limit samples per class, and correct labels where a stronger model disagrees. Bring each source into the competition's representation, with a label rule and an intensity or format normalization per dataset (RSNA Breast rank 1), or the same anonymization as the competition text (Linking Writing rank 1).",
+    "Decide between mixing the rows in, using them only for a pretraining stage, and training a scorer on them whose predictions become features. Run a competition-only ablation, and read CV and the leaderboard together: a gain on both is likely to hold on private, a gain on CV only suggests a leak, a gain on the public leaderboard only suggests overfitting."
   ],
-  "anti_pattern": "Either ignoring external data that the rules allow, or downloading everything available and concatenating it unfiltered, so that off-distribution samples and noisy labels dilute the provided data.",
+  "anti_pattern": "Either ignoring external data that the rules allow, or downloading everything available and concatenating it unfiltered, so that off-distribution samples and noisy labels dilute the provided data. A third form is putting the effort into a large external set whose labels follow another rubric: in RSNA Knee a bronze team built supervision from 7,393 external knee-visits, while gold ranks 3 and 4 gained 0.001 to 0.002 from such data.",
   "domains": [],
   "categories": ["external_data", "data_cleaning_relabeling", "pretraining_transfer"],
-  "supporting_insights": ["birdclef-2024/i5", "learning-agency-lab-automated-essay-scoring-2/i1"],
+  "supporting_insights": [
+    "birdclef-2024/i5",
+    "jigsaw-toxic-severity-rating/i2",
+    "rsna-breast-cancer-detection/i3",
+    "birdclef-2025/i6",
+    "birdclef-2026/i6",
+    "linking-writing-processes-to-writing-quality/i4",
+    "rsna-knee-abnormality-detection/i7",
+    "sartorius-cell-instance-segmentation/i3",
+    "commonlitreadabilityprize/i1",
+    "ranzcr-clip-catheter-line-classification/i2",
+    "lmsys-chatbot-arena/i2",
+    "siim-covid19-detection/i1",
+    "linking-writing-processes-to-writing-quality/i3"
+  ],
   "evidence": [
     {
       "url": "https://mlcontests.com/state-of-machine-learning-competitions-2024/",
@@ -41,5 +55,5 @@
       "note": "2022 report: Kaggle's US Patent Phrase to Phrase Matching 'provided just over 2MB of data', 'though — importantly — the use of external training data was allowed'."
     }
   ],
-  "tags": ["external data", "in-domain data", "additional data", "previous competition data", "xeno-canto", "data filtering", "license", "rules", "small data", "pretraining data", "solafune", "birdclef", "miccai", "外部データ", "オープンデータ"]
+  "tags": ["external data", "in-domain data", "additional data", "previous competition data", "xeno-canto", "data filtering", "license", "rules", "small data", "pretraining data", "solafune", "birdclef", "miccai", "same-source labels", "external predictions as features", "different rubric", "competition-only ablation", "mammography", "livecell", "外部データ", "オープンデータ"]
 }

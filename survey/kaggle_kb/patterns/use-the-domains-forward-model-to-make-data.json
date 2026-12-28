@@ -1,23 +1,33 @@
 {
   "id": "use-the-domains-forward-model-to-make-data",
-  "title": "Where the domain has an exact forward model or classical detector, use it to make data or candidates",
-  "statement": "When physics or the rules of the domain give an exact way to compute the observation from the target (a simulator, a signal template), top teams put it to work: they run the forward model on new targets, including their own predictions, to create labelled pairs, or they build the classical detector and engineer its throughput. Others train only on the pairs provided.",
-  "applies_when": "Scientific inverse problems and signal detection: waveform inversion, gravitational-wave or radio signal search, any task whose training data was itself simulated. A simulator is published by the host or in the literature and the rules allow generated data.",
+  "title": "Where the domain has an exact forward model or classical method, use it to make data, features or refined predictions",
+  "statement": "When physics or the rules of the domain give an exact way to compute the observation from the target (a simulator, a signal template, a game engine), top teams put it to work: they run the forward model on new targets, including their own predictions, to create labelled pairs; they run it at inference to compute features or to refine each prediction against its own measurement; or they build the domain's classical detector or model and engineer its throughput. Others train only on the pairs provided.",
+  "applies_when": "Scientific inverse problems and signal detection: waveform inversion, gravitational-wave or radio signal search, any task whose training data was itself simulated, and tasks whose rows describe something that can be executed (a game ruleset, a simulator configuration). A simulator is published by the host or in the literature and the rules allow generated data. What the records show: in Waveform Inversion ranks 1, 3, 4, 5, 6 and 9 made new velocity maps and paired them with seismograms from a forward simulator (about 4.7M samples at rank 1, about 10M at rank 6), with no clean ablation; rank 9 says its main boost came from these augmentations. Rank 1 forward-modelled its own validation and test predictions after every epoch, and rank 6 gained about 1.1 from two epochs of it (public/private 9.9/10.0 to 8.8/8.9). That loop did not separate gold from silver: ranks 20 and 24 had it, and gold ranks 3, 4, 5 and 9 report no use of it. Rank 2 trained nothing and refined the predictions of a public model against the measured seismograms, 28.8 to 7.6, while rank 20 found back-propagation through the forward model too slow. In ROGII Wellbore Geology Prediction rank 2 mixed about 620 real wells with 2,048 freshly generated ones every epoch, and rank 5's synthetic-only training reached private 6.342; but rank 22's wells made by relocating donor wells gave +/-0.00 in the blend, and rank 6 reports that pretraining on synthetic wells did not help and attributes it to poor generation. In UM Game-Playing Strength of MCTS Variants rank 1 ran a 15-second tree search on each game's starting position inside the notebook and used its evaluation and speed as features (about 0.045 CV and 0.012 LB), and simulated matches on 484 generated rulesets (about 0.004 CV and 0.001 to 0.002 LB, with diminishing returns); none of the other nine write-ups read computed anything by playing the game. He also recomputed the organizer's nondeterministic features 5 times and his own search features 10 times, sampled among the runs in training, and dropped 43 features whose recomputed values differed systematically from the supplied ones (0.001 to 0.002 CV). In Liverpool Ion Switching rank 3 fitted the simulator's own model family, a hidden Markov model, with no trained network, while teams that tried an HMM as an add-on did not gain. The two ROGII failures are attributed by their authors to the generator, so when a naive generator gives nothing, improve its noise model before dropping the idea.",
   "how_to_apply": [
-    "Ask whether the input can be computed from the target, and look for the host's simulator or a published one.",
-    "Check that the simulator reproduces the provided pairs closely before trusting it.",
-    "Generate new pairs from targets near the test distribution; one source of such targets is the model's own predictions on test inputs, passed through the forward model.",
-    "Retrain on the enlarged set and repeat, so that data generation and model training feed each other.",
-    "Consider the domain's classical method (for example matched filtering against templates) as a model in its own right, and work on how many templates or candidates can be tried per second.",
-    "Treat simulated labels as clean and real labels as noisy when the two are mixed."
+    "Ask whether the input can be computed from the target, and look for the host's simulator, a published one, or the engine the host used to make the labels.",
+    "Check that the simulator reproduces the provided pairs closely before trusting it, and make it fast (a GPU port, batching) so that it can run during training.",
+    "Generate new pairs from targets near the test distribution: augment in target space and simulate again, instead of augmenting the inputs. One source of such targets is the model's own predictions on test inputs, passed through the forward model. Keep real data in the mix.",
+    "Retrain on the enlarged set and repeat, so that data generation and model training feed each other. Give the hold-out the same treatment as the test set, so that validation still measures what the leaderboard measures.",
+    "Use the forward model at inference as well: run it for each test row to compute features, or treat the network output as an initial guess and optimize each test sample against its own measurement, with a prior per data regime. If the tool is stochastic, run it several times, sample among the runs during training, and drop supplied features that your own runs do not reproduce.",
+    "Consider the domain's classical method (matched filtering against templates, the simulator's own model family) as a model in its own right, and work on how many templates or candidates can be tried per second. Treat simulated labels as clean and real labels as noisy when the two are mixed; when your own simulation budget is smaller than the host's, the generated labels are the noisier ones and need a lower sample weight."
   ],
-  "anti_pattern": "Treating the task as generic image-to-image or sequence regression on the given pairs, with augmentation as the only source of new data.",
+  "anti_pattern": "Treating the task as generic image-to-image or sequence regression on the given pairs, with augmentation as the only source of new data, and never comparing a prediction with the measurement it should reproduce. In Waveform Inversion the public notebooks trained on the given pairs with horizontal flip as the only augmentation.",
   "domains": [],
   "categories": [
     "domain_knowledge",
-    "synthetic_data_generation"
+    "synthetic_data_generation",
+    "tta_inference"
   ],
-  "supporting_insights": [],
+  "supporting_insights": [
+    "waveform-inversion/i1",
+    "waveform-inversion/i2",
+    "waveform-inversion/i3",
+    "rogii-wellbore-geology-prediction/i2",
+    "um-game-playing-strength-of-mcts-variants/i2",
+    "um-game-playing-strength-of-mcts-variants/i3",
+    "um-game-playing-strength-of-mcts-variants/i4",
+    "liverpool-ion-switching/i5"
+  ],
   "evidence": [
     {
       "url": "https://mlcontests.com/state-of-machine-learning-competitions-2025/",
@@ -41,6 +51,13 @@
     "synthetic pairs",
     "self-generated data",
     "waveform inversion",
+    "full waveform inversion",
+    "test-time optimization",
+    "run the engine at inference",
+    "tree search features",
+    "generated rulesets",
+    "synthetic wells",
+    "hidden markov model",
     "g2net",
     "シミュレーション"
   ]

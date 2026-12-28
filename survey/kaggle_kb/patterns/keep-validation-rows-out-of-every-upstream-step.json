@@ -1,0 +1,60 @@
+{
+  "id": "keep-validation-rows-out-of-every-upstream-step",
+  "title": "Keep validation rows out of every step that feeds the model: pseudo labels, stacked features, external duplicates, shared checkpoints",
+  "statement": "When a pipeline has more than one fitted stage or brings in data beyond the labeled train set, top teams keep the validation rows out of the step their pipeline adds: pseudo labels or distillation targets are made per fold, the stages share one group-aware fold assignment, external data is de-duplicated and put into folds by the same group key, or features are built only from data outside the validation rows or period. Several suspect a leak when the leaderboard does not confirm a CV gain.",
+  "applies_when": "The pipeline uses pseudo labels, soft labels from fold models, stacking, co-occurrence or target-derived features, embeddings fitted on all rows, external data from the same source as the competition data, shared checkpoints or pretrained weights whose training set may contain your holdout, near-duplicate rows (burst photos, spatially overlapping tiles, duplicate texts), or data reshaped so that one sample spans many rows. The signal in several records is the same: the local score rises and the leaderboard does not follow. In some records the guard was a requirement and not a separator: in ISIC 2024 the lower-ranked authors with their own pipelines also grouped by patient, so the gap was against teams that forked public notebooks, and in Riiid rank 74 built its features as in the online loop and took silver. The records disagree on what to do once a leak is suspected. RANZCR rank 2 gave up pseudo labeling with external chest X-rays because of 'severe leaking' and still took gold, and Cassava rank 10 left out its highest-CV distilled model for fear of an implicit leak, while ranks 1 and 3 in RANZCR fixed the folds and kept the external data, and a Cassava rank 11 member kept a ViT trained on self-distilled soft labels in the final ensemble.",
+  "how_to_apply": [
+    "Fix one group-aware fold file at the start and reuse it in every stage, for every model you plan to stack and for external data that shares the group key. In ISIC 2024, rank 3 used the same patient-grouped folds for image and tabular models, rank 5 gave its second image-model family the folds of its tabular models, and rank 6 re-split patients shared between the 2020 and 2024 data so that they land in the same fold; RANZCR rank 1 linked NIH patient IDs so that a patient's external images fall in the fold of that patient; U.S. Patent rank 2 used one seed of anchor-grouped folds for every model.",
+    "Remove or group duplicates before reading any gain: de-duplicate external images against train by image hash (RANZCR rank 1), group duplicate texts into one fold (MAP rank 5 found plain StratifiedKFold optimistic because of duplicate explanations), drop validation items that are near-duplicates of pseudo-labeled test items (Happywhale rank 3), and keep all long-format rows of one original sample in one fold (Santander rank 2). In the contrails competition rank 2 judged that K-fold on the train tiles overestimates CV, possibly because tiles overlap spatially, and scored on the host's validation set instead.",
+    "Make pseudo labels and distillation targets separately for each fold, or keep a fold whose models never contributed to them (RANZCR rank 3 used different pseudo labels for each fold; the Happywhale rank 1 README warns that pseudo labels used as they are cause a leak in cross-validation).",
+    "Build the features of a validation period only from data outside it, with the code that runs at inference: co-visitation matrices built separately for the training, validation and test periods (OTTO rank 7), embeddings fitted per cutoff date instead of on all transactions (the leak H&M rank 5 found in its word2vec feature), the same feature functions for training as at inference (Riiid rank 9).",
+    "Audit what you did not train. Check whether a public checkpoint or pretrained weight saw your holdout; if it did, retrain it on your folds or count only large effects. In Biohub cell tracking rank 23 found in a checkpoint audit that the public networks had seen every training movie, and its leave-one-embryo-out check halved the post-processing gain from +0.022 to +0.011.",
+    "Score tuned thresholds and blend weights on rows they were not fitted on (MABe rank 9 fitted a fold's threshold on the other folds; RSNA knee rank 2 split its 58 gold exams into 24 for tuning and 34 held out and caught a change that gained 0.066 on the 24 and lost 0.019 on the 34). Treat a stacker whose out-of-fold score is far better than its base models, or a CV gain the leaderboard contradicts, as a leak to find: a Cassava rank 11 member measured self-distillation at +0.003 CV and -0.001 to -0.002 on the leaderboard and did not choose it for the final submission."
+  ],
+  "anti_pattern": "Selecting models on a CV that rose after pseudo labels, soft labels, a stacker, external data or a forked public pipeline entered, without asking what had seen the validation rows. In ISIC 2024, rank 5 reports that many public notebooks split the images and the tables differently, so the image predictions their GBDTs consumed were not out-of-fold. In Ventilator Pressure, rank 20 quotes a final CV of 0.0966 that training on pseudo labels had inflated, against 0.1131 on the leaderboard, and rank 33's second-level stacker scored 0.112 out of fold and 0.258 on the leaderboard. In Riiid, a rank 139 author computed target encodings over the whole training set and saw the local score rise while the submission score stayed flat.",
+  "domains": [],
+  "categories": [
+    "validation_strategy",
+    "pseudo_labeling",
+    "ensembling_stacking",
+    "external_data"
+  ],
+  "supporting_insights": [
+    "happy-whale-and-dolphin/i7",
+    "ranzcr-clip-catheter-line-classification/i6",
+    "cassava-leaf-disease-classification/i6",
+    "isic-2024-challenge/i2",
+    "biohub-cell-tracking-during-development/i1",
+    "ventilator-pressure-prediction/i7",
+    "h-and-m-personalized-fashion-recommendations/i6",
+    "riiid-test-answer-prediction/i5",
+    "otto-recommender-system/i6",
+    "santander-customer-transaction-prediction/i6",
+    "us-patent-phrase-to-phrase-matching/i6",
+    "map-charting-student-math-misunderstandings/i1",
+    "MABe-mouse-behavior-detection/i6",
+    "rsna-knee-abnormality-detection/i6",
+    "google-research-identify-contrails-reduce-global-warming/i6",
+    "commonlitreadabilityprize/i2",
+    "feedback-prize-english-language-learning/i2",
+    "amex-default-prediction/i2"
+  ],
+  "evidence": [],
+  "tags": [
+    "validation leakage",
+    "leaky cv",
+    "inflated cv",
+    "out-of-fold",
+    "shared folds",
+    "fold file",
+    "pseudo label leak",
+    "distillation leak",
+    "stacking leak",
+    "duplicate images",
+    "public checkpoint",
+    "nested cv",
+    "cv up lb down",
+    "リーク",
+    "fold間リーク"
+  ]
+}

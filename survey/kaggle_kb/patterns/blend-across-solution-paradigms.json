@@ -1,19 +1,42 @@
 {
   "id": "blend-across-solution-paradigms",
   "title": "Blend solvers of different kinds before adding more of the same kind",
-  "statement": "When two different ways of solving the task each reach a similar score (program synthesis and direct prediction, a feature-based ranker and a graph network, a tree model and a sequence model), several top teams build both and gain from blending them, because their errors differ. Teams that add seeds, folds or hyperparameter variants of one approach get a much smaller gain.",
-  "applies_when": "You have one working pipeline and a second approach that models the data in a different way is feasible. Check the correlation of out-of-fold predictions or the overlap of solved items: low overlap at similar accuracy predicts a blend gain. The gain shrinks when one member is much stronger: NVARC's small recursive model lifted the 2B language model from 21.53 to 22.50 and added nothing to the 4B model (27.22 to 27.22). Nor is it required for a top place: in Optiver Trading at the Close ranks 1 and 7 blended networks with trees, but rank 6 used only networks and ranks 9, 14 and 15 reached gold with trees alone.",
+  "statement": "When two ways of solving the task that differ in kind each reach a similar score (program synthesis and direct prediction, a feature-based ranker and a graph network, GBDT on engineered features and a sequence network, a raw-waveform model and a spectrogram model, detectors of different families or input scales, models trained on different data sources), several top teams build both and gain from blending them, because their errors differ. Teams that add seeds, folds or hyperparameter variants of one approach usually get a smaller gain, except where one architecture is clearly ahead of the others.",
+  "applies_when": "You have one working pipeline and a second approach that models the data in a different way is feasible. Check the correlation of out-of-fold predictions or the overlap of solved items: low overlap at similar accuracy predicts a blend gain. Measured gains in the records, of which only the first compares ensembles of equal size: ASL Signs rank 4 scored private 0.8766 with a fixed-length and a variable-length CNN against 0.8722 with two seeds of the fixed-length one, and 0.8824 against 0.8774 with six members each (asl-signs/i4); MABe rank 9's GBDT ensemble (0.492 private) and TCN ensemble (0.489) combined to 0.514 (MABe-mouse-behavior-detection/i4); BirdCLEF 2024 rank 5's raw-waveform model (0.666671) and mel model (0.672360) combined to 0.687173; Jigsaw Toxic Severity rank 1's 15 models over three training sources scored 0.8139 private against 0.8103, 0.8012 and 0.7983 for the three single-source ensembles (jigsaw-toxic-severity-rating/i4). Members of the same kind added little: in Rogii a transformer that restated a TCN at correlation 0.9997 and six TCN seeds did not help, and rank 6 reports that only candidates wrong in a different direction helped (rogii-wellbore-geology-prediction/i7); in OTTO, LightGBM plus CatBoost on the same features gave one silver solo +0.0015 public and another, who also averaged CatBoost and LightGBM on different candidate setups, reports that ensembling did not work after 0.6 LB, against +0.003 private for rank 7's LightGBM plus GNN blend (otto-recommender-system/i5). A different backbone is not always a different kind: in BirdCLEF 2026 students distilled from one teacher stayed very correlated across mel settings, backbones and data splits, which silver rank 25 names as its miss, and ranks 1, 2, 3, 4 and 7 used a second teacher or members without distillation (ranks 4 and 7 do not name diversity as the reason); rank 2 gave up about +0.02 per model from distillation to keep its models decorrelated, and no source isolates the gain (birdclef-2026/i2). In US Patent, ensembles of 14 to 155 models that varied backbones, heads and losses ended between 0.8641 and 0.8663 private, and rank 31's 40-model subset scored 0.8650 against 0.8652 for all 155, while the leaders varied how the sibling targets entered the input across members, which was worth only 0.0003 private in rank 1's own comparison (us-patent-phrase-to-phrase-matching/i4). The same contrast, without a matched comparison, shows in SIIM COVID-19 (three detector families each at ranks 1, 2, 3 and 5; silver rank 47 stayed inside the YOLOv5 family and names the correlation of its models as its regret) (siim-covid19-detection/i2), HMS (raw-signal images and several time-frequency transforms at the top, six seeds of one TinyViT at rank 16), Petfinder (seven backbone families and four losses at rank 2, four variants of one Swin Large at rank 51), CommonLit Readability (17 backbones at ranks 2 and 4, four at rank 47), Linking Writing Processes (rank 4's tree and neural groups at CV 0.5963 and 0.5868 combined to 0.5858, while a silver team dropped its networks) and IEEE Fraud (rank 76 stacked 25 variants of preprocessing, hyperparameters and seeds and stayed in the silver zone). The gain shrinks when one member is much stronger: NVARC's small recursive model lifted the 2B language model from 21.53 to 22.50 and added nothing to the 4B model (27.22 to 27.22). Records disagree on whether diversity is needed. It is not required for a top place: in Optiver Trading at the Close ranks 1 and 7 blended networks with trees, but rank 6 used only networks and ranks 9, 14 and 15 reached gold with trees alone; MABe ranks 2, 5 and 6 used networks only; M5 ranks 4 and 5 used one forecasting mode where rank 1 averaged recursive and non-recursive models (m5-forecasting-accuracy/i4, no gain measured); in Cassava a single ViT matched rank 3's ensemble and an unselected average of ten CNNs scored above the gold cutoff (cassava-leaf-disease-classification/i3); Great Barrier Reef rank 10 found that mixing YOLO architectures failed. And seeds of one model won where one architecture was clearly ahead: Ventilator ranks 3, 5 and 6 ensembled seeds of a single architecture (ventilator-pressure-prediction/i6), and Quora ranks 1 and 2 averaged 6 to 10+ fits of one small recurrent network (quora-insincere-questions-classification/i6).",
   "how_to_apply": [
-    "Name the paradigm of your current best model and list one or two alternatives that use other information or another output form: induction (write a program) against transduction (predict the output), learned ranker against graph model, raw-signal model against spectrogram model.",
+    "Name the paradigm of your current best model and list one or two alternatives that use other information or another output form: induction (write a program) against transduction (predict the output), learned ranker against graph model, raw-signal model against spectrogram model, GBDT on window features against a sequence network, fixed-length against variable-length input, another detector family or input scale, another training source.",
     "Build the alternative to a reasonable single-model score on the same validation split, even if it stays below the first model.",
     "Measure complementarity: correlation of predictions, or the share of items only one approach solves.",
+    "Confirm with a matched comparison: a pair of the same kind (two seeds) against a mixed pair with the same number of members.",
     "Bring the outputs to a common scale before blending: rank averaging, or calibrate one model's scores so their mean matches the other's.",
     "Split the inference time limit between the paradigms according to their marginal gain, and let one model score the other's candidates when the outputs are discrete."
   ],
-  "anti_pattern": "Averaging many seeds and checkpoints of one architecture on one feature set, which reduces variance only, and dropping a second approach because its single-model score is lower.",
+  "anti_pattern": "Averaging many seeds and checkpoints of one architecture on one feature set, which reduces variance only, swapping the GBDT library on the same feature table, and dropping a second approach because its single-model score is lower.",
   "domains": [],
   "categories": ["ensembling_stacking", "problem_framing", "model_architecture"],
-  "supporting_insights": ["birdclef-2024/i6", "optiver-trading-at-the-close/i3", "home-credit-default-risk/i6"],
+  "supporting_insights": [
+    "birdclef-2024/i6",
+    "optiver-trading-at-the-close/i3",
+    "home-credit-default-risk/i6",
+    "asl-signs/i4",
+    "MABe-mouse-behavior-detection/i4",
+    "rogii-wellbore-geology-prediction/i7",
+    "tensorflow-great-barrier-reef/i6",
+    "hms-harmful-brain-activity-classification/i5",
+    "petfinder-pawpularity-score/i4",
+    "commonlitreadabilityprize/i3",
+    "otto-recommender-system/i5",
+    "linking-writing-processes-to-writing-quality/i5",
+    "ieee-fraud-detection/i5",
+    "jigsaw-toxic-severity-rating/i4",
+    "m5-forecasting-accuracy/i4",
+    "birdclef-2026/i2",
+    "us-patent-phrase-to-phrase-matching/i4",
+    "siim-covid19-detection/i2",
+    "lish-moa/i1",
+    "lish-moa/i2",
+    "otto-recommender-system/i2"
+  ],
   "evidence": [
     {
       "url": "https://arxiv.org/abs/2412.04604",
@@ -40,5 +63,5 @@
       "note": "2022 report: over half of winning solutions used an explicit ensemble of separately trained models, usually a weighted average; the largest mentioned was the Jigsaw Toxic Comments winner with 'a weighted average of the output of 15 models'."
     }
   ],
-  "tags": ["ensemble diversity", "induction transduction", "heterogeneous ensemble", "complementary errors", "prediction correlation", "rank averaging", "score calibration before blending", "gnn plus gbdt", "多様性", "アンサンブル"]
+  "tags": ["ensemble diversity", "induction transduction", "heterogeneous ensemble", "complementary errors", "prediction correlation", "rank averaging", "score calibration before blending", "gnn plus gbdt", "gbdt plus sequence network", "raw waveform plus mel", "model family diversity", "backbone diversity", "seed ensemble", "training source diversity", "多様性", "アンサンブル"]
 }

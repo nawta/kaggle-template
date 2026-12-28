@@ -1,19 +1,24 @@
 {
   "id": "distill-large-llm-teachers-into-a-student-that-fits",
   "title": "Fine-tune LLMs too large for the notebook, then distill them into one that fits",
-  "statement": "When an LLM competition has an inference limit that only a mid-size model can meet, winners fine-tune much larger teachers offline (70B class with QLoRA), save their out-of-fold logits on the training set, and train the largest student that fits the limit on those logits. The field fine-tunes the mid-size model on the hard labels alone.",
-  "applies_when": "Code competition with an LLM-scale text task (classification, preference prediction, reranking), a GPU and time limit that excludes the largest open models at inference (for example 2x T4 and 9 hours), no rule against training-time compute, and access to multi-GPU hardware for the teachers. One medalist reports that a very large teacher was not essential: distilling from the 14B model's own logits gave the same CV as a 72B teacher in the WSDM Cup (reported in search summary of the 3rd-place write-up, not read in full), so try self-distillation first when compute is short.",
+  "statement": "When an LLM competition has an inference limit that only a mid-size model can meet, some winners fine-tune much larger teachers offline (70B class with QLoRA), save their predictions (out-of-fold logits on the training set, or labels for extra generated examples), and train the largest student that fits the limit on them. The field fine-tunes the mid-size model on the hard labels alone.",
+  "applies_when": "Code competition with an LLM-scale text task (classification, preference prediction, reranking), a GPU and time limit that excludes the largest open models at inference (for example 2x T4 and 9 hours), no rule against training-time compute, and access to multi-GPU hardware for the teachers. One medalist reports that a very large teacher was not essential: distilling from the 14B model's own logits gave the same CV as a 72B teacher in the WSDM Cup (reported in search summary of the 3rd-place write-up, not read in full), so try self-distillation first when compute is short. The records agree on the direction and differ on the size of the gain. LMSYS rank 1 won with one Gemma2-9B distilled from the fold logits of Llama3-70B and Qwen2-72B, while rank 13 distilled from a single Gemma 27B without success and a rank 21 member says distillation mostly overfit for them (lmsys-chatbot-arena/i1). In Eedi, pseudo labels from 72B teacher rerankers on the synthetic examples moved rank 1's 14B reranker from 0.531 to 0.575 private (eedi-mining-misconceptions-in-mathematics/i6). In MAP, rank 4's distillation of a 72B teacher into an 8B model moved private 0.94270 to 0.94502, rank 2 saw no benefit after fusion, and rank 24 reports no boost from self-distillation or a stronger teacher (map-charting-student-math-misunderstandings/i5).",
   "how_to_apply": [
     "Post-pretrain every model for an epoch on larger, noisier external data of the same task, then fine-tune on the competition data.",
     "Train the teachers in K folds with LoRA or QLoRA on all linear layers, and infer each teacher on its held-out fold so the whole training set gets leak-free teacher logits. Save the logits to disk.",
-    "Train the student on a combined loss that includes a KL term to the teacher distribution and the label loss. Use several teachers: the winner reports that this improves stability.",
+    "Train the student on a combined loss that includes a KL term to the teacher distribution, as LMSYS rank 1 did without naming its other losses, or on hard-label plus soft-label losses, as MAP rank 2 did (map-charting-student-math-misunderstandings/i5). Use several teachers: the winner reports that this improves stability, and one mid-size teacher did not work for LMSYS rank 13 (lmsys-chatbot-arena/i1).",
+    "When generated examples widen the training set, label them with the teachers instead of keeping the label from the generation prompt: Eedi rank 1 trained two 72B rerankers on the competition data only and used them to pseudo-label the synthetic examples for its 14B and 32B rankers (eedi-mining-misconceptions-in-mathematics/i6).",
     "Sweep the learning rate. The LMSYS winner reports that 1e-5 versus 5e-5 changed the score by 0.01.",
-    "Average the fold students in weight space where possible (LoRA matrices and heads), merge the adapter, and quantize to 8-bit so the single model can run with a longer context and test-time augmentation inside the limit."
+    "Average the fold students in weight space where possible (LoRA matrices and heads), merge the adapter, and quantize to 8-bit so the single model can run with a longer context and test-time augmentation inside the limit. Check the gain on the final ensemble as well as on the single student, since MAP rank 2 saw it disappear after fusion (map-charting-student-math-misunderstandings/i5)."
   ],
   "anti_pattern": "Fine-tuning only the model that fits the inference limit on hard labels, and spending the inference budget on an ensemble of several such models with short context.",
   "domains": ["llm", "text_nlp"],
   "categories": ["llm_prompting_finetuning", "knowledge_distillation", "efficiency_engineering", "compute_scaling"],
-  "supporting_insights": [],
+  "supporting_insights": [
+    "lmsys-chatbot-arena/i1",
+    "eedi-mining-misconceptions-in-mathematics/i6",
+    "map-charting-student-math-misunderstandings/i5"
+  ],
   "evidence": [
     {
       "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
@@ -28,5 +33,5 @@
       "note": "3rd place, WSDM Cup Multilingual Chatbot Arena, as summarized in search results and not read in full: reused the LMSYS winner's recipe; CV of a Qwen2.5-14B student rose from about 0.7051 without distillation to about 0.7169 with more teachers; self-distillation from the 14B model's own logits matched a 72B teacher on CV."
     }
   ],
-  "tags": ["knowledge distillation", "teacher student", "qlora", "lora", "gemma2", "llama3 70b", "qwen2 72b", "logit distillation", "kl loss", "8-bit quantization", "post-pretrain", "lmsys", "wsdm cup", "蒸留"]
+  "tags": ["knowledge distillation", "teacher student", "qlora", "lora", "gemma2", "llama3 70b", "qwen2 72b", "logit distillation", "kl loss", "8-bit quantization", "post-pretrain", "teacher pseudo labels", "lmsys", "wsdm cup", "eedi", "蒸留"]
 }

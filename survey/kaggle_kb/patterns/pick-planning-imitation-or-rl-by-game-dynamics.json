@@ -1,20 +1,25 @@
 {
   "id": "pick-planning-imitation-or-rl-by-game-dynamics",
   "title": "In agent competitions, choose planning, imitation or RL from the game's dynamics",
-  "statement": "When the game's dynamics are exact and cheap to simulate forward and its actions group into meaningful macro-actions, the top places go to rule-based planners with forward simulation (Halite 2020, Kore 2022, Lux AI Season 2). When value depends on global coordination or opponent responses that are hard to write down, large-scale self-play RL wins (Lux AI Season 1, Hungry Geese, Orbit Wars). Winners decide this in the first weeks. Imitation of top replays serves as an initialization or a proposal model and does not win as the final method.",
-  "applies_when": "Kaggle simulation competitions and other agent-versus-agent leaderboards with a CPU inference limit per move. Check: can you write an exact forward simulator and enumerate a small set of macro-actions (routes, roles, task assignments)? Can a hand-written evaluation rank those options? If both answers are yes, plan. If units must coordinate globally and the evaluation is unclear, learn. Check the per-move inference limit before choosing a network size.",
+  "statement": "When the game's dynamics are exact and cheap to simulate forward and its actions group into meaningful macro-actions, the top places go to rule-based planners with forward simulation (Halite 2020, Kore 2022, Lux AI Season 2). When value depends on global coordination or opponent responses that are hard to write down, large-scale self-play RL wins (Lux AI Season 1, Hungry Geese, Orbit Wars). Winners decide this in the first weeks. Imitation of top replays serves as an initialization or a proposal model. As the final method it reached the top 7 in Kaggriculture, but it took first place in none of the competitions cited here.",
+  "applies_when": "Kaggle simulation competitions and other agent-versus-agent leaderboards with a CPU inference limit per move. Check: can you write an exact forward simulator and enumerate a small set of macro-actions (routes, roles, task assignments)? Can a hand-written evaluation rank those options? If both answers are yes, plan. If units must coordinate globally and the evaluation is unclear, learn. Check the per-move inference limit before choosing a network size. The two agent competitions in the records both went to learned agents, by different routes. In Orbit Wars all nine gold teams read moved training off the official environment for speed and trained policies with PPO or V-trace self-play, and rank 2 reports its own ladder: hand-crafted heuristic and search agents reached the top 50, imitation the top 10, RL the top 5 and then 2nd; rank 19 still shipped a calibrated clone for 2-player (orbit-wars/i1). In Kaggriculture, with public replays and a sparse win/loss outcome, cloning the strongest teams' replays replaced hand-written strategy as the base of the agents at ranks 1 to 5 and 7: rank 32 stayed with an opening book plus simulated annealing and beam search and fell from 3rd to 32nd, and rank 3's from-scratch PPO collapsed (kaggriculture/i1). Imitation alone reached ranks 4, 5 and 7 there, but it did not pass the leaders: ranks 1 and 3 added PPO on top of the clone, and the imitation-only rank 7 went 0-15 against rank 1 after the deadline (kaggriculture/i4, kaggriculture/i8).",
   "how_to_apply": [
-    "Write or obtain a fast, exact forward simulator first. Every approach on the podium uses one.",
+    "Write or obtain a fast, exact forward simulator first. All top-three solutions in Kore 2022 emphasized forward simulation. All nine Orbit Wars gold teams read moved training off the official environment (Rust, C, C++, JAX or a batched GPU simulator); rank 19 measured 150 to 300 transitions per second in the reference environment against 300,000 to 700,000 per GPU in its own (orbit-wars/i1). Kaggriculture rank 1 ran its 8.29M and 9.04M self-play games on a Rust engine (kaggriculture/i4). Check parity against real replays.",
     "List macro-actions and try a planner: simulate candidate routes or task assignments forward, score them, resolve conflicts between units, and keep a time-indexed record of threats.",
-    "If hand-written scoring stalls, download top-ranked replays, filter them to games the imitated agent won, and train a policy by behavioral cloning. Use it as initialization, as a move proposer inside search, or to discover features. Do not submit it alone.",
+    "If hand-written scoring stalls, download top-ranked replays, filter them to games the imitated agent won, and train a policy by behavioral cloning. Use it as initialization, as a move proposer inside search, or to discover features. Do not submit it alone when the leaders can train past what their replays show: Kaggriculture rank 1 held its strongest agents back until close to the deadline, and rank 5 could find only 3 wins against the first-place agent to train on (kaggriculture/i8).",
     "Move to self-play RL when global coordination matters: one network that controls all units, illegal actions masked, trained at scale and combined with search (MCTS) where the per-move time allows.",
-    "Keep exact rules for geometry, legality and collisions even in a learned agent, and let the model rank the strategic candidates.",
-    "Verify each change with many head-to-head games against a fixed pool of opponents. A parameter correlation in leaderboard results is not a causal test."
+    "Keep exact rules for geometry, legality and collisions even in a learned agent, and let the model rank the strategic candidates. In Orbit Wars ranks 1, 3 and 7 let code compute the launch angle while the policy chose the target; rank 1 says raw angle actions were far from competitive, and rank 2 finished 2nd with all-in launches only (orbit-wars/i2).",
+    "Verify each change with many head-to-head games against a fixed pool of opponents. A parameter correlation in leaderboard results is not a causal test, and neither is imitation loss: Kaggriculture rank 4 selected checkpoints only by paired-seed games, in the final week against a panel of 5 to 7 opponents, and its whole-turn validation accuracy had a rank correlation of -0.86 with money earned over eight versions (kaggriculture/i7). In Orbit Wars rank 7 played about 512 games per matchup and rank 3 ran 1,024 evaluation games in parallel (orbit-wars/i8)."
   ],
   "anti_pattern": "Starting end-to-end RL because it is the modern method in a game where an exact planner is tractable, or submitting an open-loop clone of the current leader, which 'inherits demonstrator blind spots'.",
   "domains": ["simulation_agents"],
   "categories": ["rl_selfplay", "problem_framing", "search_optimization"],
-  "supporting_insights": [],
+  "supporting_insights": [
+    "kaggriculture/i1",
+    "kaggriculture/i4",
+    "kaggriculture/i8",
+    "orbit-wars/i1"
+  ],
   "evidence": [
     {
       "url": "https://www.kaggle.com/writeups/zoli800/winning-kaggles-reinforcement-learning-competitio",
@@ -29,5 +34,5 @@
       "note": "Lux AI Season 3, 3rd place, as summarized in search results and not read in full: the author's rule-based bot stalled by mid-January and an imitation-learned agent trained in a couple of hours beat it; replays were filtered to matches the imitated agent won."
     }
   ],
-  "tags": ["simulation competition", "rule-based bot", "forward simulation", "planning", "imitation learning", "behavioral cloning", "self-play", "ppo", "impala", "mcts", "halite", "kore", "lux ai", "hungry geese", "orbit wars", "強化学習", "模倣学習", "ルールベース"]
+  "tags": ["simulation competition", "rule-based bot", "forward simulation", "fast simulator", "engine rewrite", "planning", "imitation learning", "behavioral cloning", "replays", "self-play", "ppo", "impala", "mcts", "action space", "halite", "kore", "lux ai", "hungry geese", "orbit wars", "kaggriculture", "強化学習", "模倣学習", "ルールベース"]
 }

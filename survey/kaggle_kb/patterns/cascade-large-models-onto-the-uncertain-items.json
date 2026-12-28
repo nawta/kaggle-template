@@ -1,0 +1,25 @@
+{
+  "id": "cascade-large-models-onto-the-uncertain-items",
+  "title": "Under an inference limit, run the heavy model only on the items the cheap model leaves undecided",
+  "statement": "When inference time caps the ensemble and a cheap model already decides most items, some top teams build a cascade: every item goes through the small model, and the larger model, the longer context or the extra pass runs only on the low-confidence rows or on the last few candidates of a ranked list. Teams that run every model on every item have to size the whole pipeline to what fits everywhere.",
+  "applies_when": "Code competitions with a run-time limit where a larger model is better per item but too slow for all items, and where a cheap score separates easy from hard items: a small model that is already confident on most rows (LLM Science Exam, MAP), rare positives under a metric decided among the top-scoring cases (RSNA breast cancer), or a ranking metric where the larger model is needed only on the head of the candidate list (Eedi). Check on out-of-fold predictions that the rows you would skip are rows the cheap model gets right, or that the rejected quantile contains almost no positives. The records differ on how much the routing is worth. In Eedi the quantized 72B step on the last 5 to 10 candidates separated ranks 1 and 2 from gold teams that stopped at 32B: rank 1 scored 0.615 private with the 14B ranker alone, 0.625 with the 32B added and 0.638 with the 72B listwise ranker (eedi-mining-misconceptions-in-mathematics/i4). In MAP, rank 3's cascade cut 72B inference from about 3 hours to about 1 hour, but rank 18 also escalated to an extra-large model in a pyramid and took silver (map-charting-student-math-misunderstandings/i4). In the LLM Science Exam rank 5's three-stage cascade scored 0.926 private against 0.925 for its single 70B with 5x TTA, and rank 3's final ablation scored 0.9288 without its LLM on 500 hard questions against 0.9284 with it (kaggle-llm-science-exam/i5). In RSNA only rank 6 used stepwise rejection, the other gold and silver teams read ran each model on every image, and no source measures what the cascade added (rsna-breast-cancer-detection/i8).",
+  "how_to_apply": [
+    "Measure the per-item cost of each model, and on out-of-fold or local validation predictions the share of items on which the cheap model is already confident.",
+    "Pick the routing signal. For classification use prediction entropy or the maximum probability: LLM Science Exam rank 6 sent the top 5% of questions by entropy to two zero-shot 70B models and rank 7 stopped at DeBERTa for questions with max probability above 0.7 (kaggle-llm-science-exam/i5); MAP rank 3 ran its GPTQ 72B model only on rows where the 14B and 32B models had low top-1 probability (map-charting-student-math-misunderstandings/i4). For rare positives use the score quantile: RSNA rank 6 set the bottom 25% of scores to 0 after two models, the bottom 40% of the rest after a third, and ran a fourth model on the remaining 45% (rsna-breast-cancer-detection/i8).",
+    "For ranking, let the model grow as the candidate list shrinks: Eedi rank 1 gave 32 to 64 candidates to a 14B pointwise ranker, 8 to a 32B ranker and 5 to a 72B listwise ranker (eedi-mining-misconceptions-in-mathematics/i4).",
+    "Make the largest model loadable on the given GPUs with quantization (AWQ with a task-specific calibration set, GPTQ, 4-bit auto-round) or layer-by-layer loading, and budget time for multi-GPU loading problems. Eedi rank 2 had to pad the 72B model's intermediate_size from 29568 to 29696 to split it over two GPUs.",
+    "Set the routed share from the time limit and time the full run: LLM Science Exam rank 5 ran Mistral-7B on every question, the 70B model on the bottom 40% by confidence, and the 70B again with a 2 to 3 times longer context on the bottom 5%.",
+    "Compare the cascade on local validation with the best single configuration that fits the limit before keeping it, because the final LLM Science Exam numbers at ranks 3 and 5 show a gain of 0.001 or none and RSNA gives no measurement."
+  ],
+  "anti_pattern": "Running every model on every item and then dropping the large model because it does not fit. LLM Science Exam rank 45 left its Llama reader out because inference alone took 4 to 5 hours, and MAP rank 45 dropped Qwen 32B for lack of inference time and blended six models of 4B to 14B.",
+  "domains": [],
+  "categories": ["efficiency_engineering", "tta_inference", "llm_prompting_finetuning"],
+  "supporting_insights": [
+    "kaggle-llm-science-exam/i5",
+    "rsna-breast-cancer-detection/i8",
+    "map-charting-student-math-misunderstandings/i4",
+    "eedi-mining-misconceptions-in-mathematics/i4"
+  ],
+  "evidence": [],
+  "tags": ["cascade", "confidence gating", "routing by confidence", "entropy routing", "early exit", "stepwise rejection", "hard examples", "model size cascade", "reranker cascade", "72b", "70b", "inference time limit", "code competition", "カスケード", "推論時間制限"]
+}

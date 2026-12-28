@@ -18,8 +18,8 @@
   "metric": "orbit_wars: ladder rating from 2-player and 4-player games against other submissions. A game is won by the highest ship count (planets plus fleets) after 500 turns or by being the last player standing. The final leaderboard came from games played after the submission deadline and, per rank 2's analysis, appears to use each team's latest rating. The rating formula itself was not read.",
   "n_teams": 4729,
   "summary": "A real-time strategy game for 2 or 4 players on a 100x100 continuous board: planets orbit a sun and produce ships, fleets fly in straight lines at a speed that depends on their size, the sun destroys fleets that hit it, and comets cross the board as temporary planets. Every turn an agent chooses, for each planet it owns, whether to launch, at what angle and with how many ships, inside 1 second per turn on a slow CPU (plus a 60 second overage bank) and a 100 MiB submission. The official Python environment ran at roughly 150 to 300 transitions per second, the reward is one win/loss signal after up to 500 turns, and the same rating mixed 2-player and 4-player games whose share changed after the deadline.",
-  "baseline": "The common approach was a hand-written heuristic planner. Slawek Biel's public 'Producer' agent and its ProducerLite / orbit-lite library (one fleet per target, net ship count scoring with a sparse flow-diff) was published in June and became a common base (ranks 48 and 220 build on its library); a blogger whose own heuristic agent had been near rank 100 reports that Producer 'completely destroys' it. Public heuristic notebooks were titled 'LB 1110+' and 'LB 1050+', and a rank-290 bronze agent scored about 1086 to 1121 (both from search summaries), against 1575.5 at the gold cutoff. Rank 220 (silver) is ProducerLite plus 3,500+ Optuna trials over 34 parameters. Where the unmodified Producer agent finished was not established.",
-  "what_separated_top": "Every gold write-up read replaced the hand-written planner with a transformer policy trained by self-play with PPO or V-trace on a reimplemented simulator (Rust, JAX, C++ or batched GPU) fast enough for 0.4 to 15 billion environment steps, where the official one ran at a few hundred transitions per second. The policies chose a target planet and a coarse send size, and ranks 1, 3 and 7 describe solving the launch angle in code. Ranks 2, 3, 5, 6, 8 and 19 fed the policy the board projected forward in time, ranks 1, 2, 3, 5, 6, 7, 8 and 11 rewarded the game result only, and ranks 3, 5, 6, 7, 8, 11 and 19 trained against frozen past checkpoints (rank 6 in 4-player only). The field tuned heuristic planners on the public Producer library or cloned the leaders' replays, which capped strength below the teachers; rank 1 additionally scaled the same recipe to a 200M-parameter model.",
+  "baseline": "The common approach was a hand-written heuristic planner. Slawek Biel's public 'Producer' agent and its ProducerLite / orbit-lite library (one fleet per target, net ship count scoring with a sparse flow-diff) was published in June and became a common base (ranks 48 and 220 build on its library); a blogger whose own heuristic agent had been near rank 100 reports that Producer 'completely destroys' it. Public heuristic notebooks were titled 'LB 1110+' and 'LB 1050+' (from search summaries), and the rank 290 bronze team's tuned planner scored 1086.2 and its other submission 1121.3, against 1575.5 at the gold cutoff. Rank 220 (silver) is ProducerLite plus 3,500+ Optuna trials over 34 parameters. Where the unmodified Producer agent finished was not established.",
+  "what_separated_top": "Every gold write-up read replaced the hand-written planner with a transformer policy trained by self-play with PPO or V-trace on a reimplemented simulator (Rust, JAX, C++ or batched GPU) fast enough for 0.4 to 15 billion environment steps in the runs whose total is given (ranks 6 and 19 give none), where the official one ran at a few hundred transitions per second (rank 19 used self-play for its 4-player agent only and shipped a calibrated clone for 2-player). The policies chose a target planet and a coarse send size, and ranks 1, 3 and 7 describe solving the launch angle in code. Ranks 2, 3, 5, 6, 8 and 19 fed the policy the board projected forward in time, ranks 1, 2, 3, 5, 6, 7, 8 and 11 rewarded the game result only, and ranks 3, 5, 6, 7, 8, 11 and 19 trained against frozen past checkpoints (rank 6 in 4-player only). The field tuned heuristic planners on the public Producer library or cloned the leaders' replays, which capped strength below the teachers; rank 1 additionally scaled the same recipe to a 200M-parameter model.",
   "leaderboard_note": "Rank 1 scored 1865.1, rank 2 1800.1, rank 3 1772.1, rank 10 1681.5. The gold zone is 19 teams: rank 19 scored 1575.5 and rank 20 (first silver) 1547.1. Rank 49 (silver) scored 1339.8. The silver and bronze cutoffs were not read; search summaries put a rank-220 team in silver and a rank-256 team in bronze. There is no public/private split. Rank 2's post 'Alternative Orbit Wars Rankings' refits the final week of games: under a final-week average or a Bradley-Terry model rank 1 stays first and the same 19 teams stay gold, but ranks 2 to 14 reorder (official rank 5 becomes 2nd or 3rd, official rank 8 becomes 14th under Bradley-Terry), and rank 2 estimates the probability of his own 2nd place at about 25%. Ranks 1, 7, 11 and 49 report that matchmaking at the top shifted heavily to 4-player games after the deadline. Rank 49 briefly held rank 6 on the ladder before a reset.",
   "sources": [
     {
@@ -67,8 +67,8 @@
     {
       "url": "https://github.com/nkwork9999/orbit-wars-solution",
       "kind": "github",
-      "access": "search_summary",
-      "note": "Rank 290 (bronze) parameter-tuned agent; the search summary gives final scores of 1086.2 and 1121.3 for its two agents."
+      "access": "fetched",
+      "note": "Rank 290 (bronze): its parameter-tuned ProducerLite-based planner scored 1086.2; the team's leaderboard score of 1121.3 came from its other submission."
     },
     {
       "url": "https://github.com/MorS1337/orbit-wars",
@@ -205,7 +205,7 @@
         {
           "url": "https://github.com/tonykozlovsky/orbit-wars-2026-pub",
           "kind": "github",
-          "access": "not_accessed"
+          "access": "fetched"
         }
       ],
       "summary": "Behavior cloning of a top player's replays initializes a planet/edge cross-attention policy (hidden size 128, 16 blocks), which is then fine-tuned with an asynchronous IMPALA-style actor-learner and V-trace on a C++ reimplementation of the simulator. Rollouts mix the live policy with frozen checkpoints from across training, and a delayed copy of the policy acts as a KL teacher. The whole RL stage ran for about one week on a single RTX 5090, with separate 2-player and 4-player models exported through AOTInductor to a C++ runner.",
@@ -215,7 +215,7 @@
         "A pool of frozen historical opponents plus 2-player and 4-player specialist checkpoints keeps the policy from only exploiting its latest version",
         "A moving teacher, a copy of the policy delayed by hundreds of thousands of environment steps, regularizes updates through a KL term",
         "Explicit planet, projected-arrival and directed-edge features, with one action per source planet over destination x send-amount buckets",
-        "C++ simulator verified against the Python reference for identical transitions and model inputs"
+        "C++ simulator, for which the repository offers an optional check against the Python reference for identical transitions and model inputs"
       ],
       "stack": ["behavior-cloning", "impala", "v-trace", "self-play", "league", "cross-attention", "c++", "aotinductor"]
     },
@@ -303,6 +303,12 @@
           "url": "https://github.com/sinking-point/ender",
           "kind": "github",
           "access": "not_accessed"
+        },
+        {
+          "url": "https://github.com/sinking-point/ender/blob/master/writeup.md",
+          "kind": "github",
+          "access": "fetched",
+          "note": "The write-up as kept in the repository"
         }
       ],
       "summary": "PPO trained only by self-play and a league of the author's own past checkpoints, with no replays or public agents, on a JAX port of the engine. Each turn is factored into up to 16 micro-steps (launch or halt, origin and send fraction, target or abort), and a small transformer (4 layers, d_model 192) scores targets with an MLP that sees the projected outcome of the launch. The 2-player model took 3.4 days on a rented RTX 4090 and the 4-player model was trained on an RTX 3080; total cost was about 170 USD.",
@@ -312,7 +318,7 @@
         "Reward 0 for a loss, 1 for a draw, 2 for a win, gamma 0.998: negative rewards with gamma below 1 would reward delaying a loss, and gamma 1 made the policy stop acting once ahead",
         "League opponents are past checkpoints sampled by recent win rate, favouring the harder ones; the 4-player mode gained most from the league",
         "Fleet paths are computed once at launch, so the simulator only shifts per-planet arrival bins each turn: about 4k environment steps per second on one RTX 4090 including PPO",
-        "At inference the 4-player agent samples 10 full-turn action sets, samples opponent actions from a small distilled policy, simulates one step and picks the best mean value; 2-player uses the plain sampled policy"
+        "At inference the first submission's 4-player agent samples 10 full-turn action sets, samples opponent actions from a small distilled policy, simulates one step and picks the best mean value, while its 2-player agent uses the plain sampled policy; the second submission uses launch/halt search in both modes"
       ],
       "what_didnt_work": [
         "Large transformer models learned more slowly with no clear benefit at this compute",
@@ -342,7 +348,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "Imitation learning on about 3,500 episodes from two consistent top players (Jake Will and Isaiah) reached about 25th place, and PPO from that policy against a league moved the team to 11th. PPO runs with the entropy bonus off and a constant KL penalty of about 0.05 toward the imitation policy; prioritized fictitious self-play against past checkpoints and a fast heuristic broke a stall at 50% against the imitation policy. The submitted transformer has about 15M parameters (7.6M at inference), trained on a Rust port of the environment that was about 32 times faster.",
+      "summary": "Imitation learning on about 3,500 episodes from two consistent top players (Jake Will and Isaiah) reached about 25th place, and PPO from that policy against a league moved the team to 11th. PPO runs with the entropy bonus off and a constant KL penalty of about 0.05 toward the imitation policy; prioritized fictitious self-play against past checkpoints and a fast heuristic broke a stall at 50% against the imitation policy. The submitted transformer has about 15M parameters (7.6M at inference), trained on a Rust port of the environment; the port, parallel environments, fused forward passes and GPU sampling together made it about 32 times faster.",
       "key_points": [
         "Imitation alone placed about 25th; RL on top of it placed 11th (1642.2)",
         "Imitating two consistent players, in games where they were rated at least 1600, was clearly better than a broad mix of the top five",
@@ -375,13 +381,18 @@
           "url": "https://www.kaggle.com/competitions/orbit-wars/writeups/19th-place-gold-writeup",
           "kind": "kaggle_writeup",
           "access": "fetched"
+        },
+        {
+          "url": "https://github.com/natalia-jaskowska/orbit-wars",
+          "kind": "github",
+          "access": "fetched"
         }
       ],
-      "summary": "Behavior cloning on historical Kaggle replays and on games simulated by the team's own models, then PPO self-play against several past versions on a batched GPU simulator, then a deployment calibration of two biases. The model scores every directed launch between planets and 64 candidate fleet sizes per pair, using 32 future time buckets of incoming fleets. 2-player and 4-player agents were trained and calibrated as separate pipelines.",
+      "summary": "Behavior cloning on historical Kaggle replays and on games simulated by the team's own models, then, for the 4-player agent only, PPO self-play against several past versions on a batched GPU simulator, then a deployment calibration of two biases. The model scores every directed launch between planets and 64 candidate fleet sizes per pair, using 32 future time buckets of incoming fleets. 2-player and 4-player agents were trained and calibrated as separate pipelines.",
       "key_points": [
         "The batched GPU simulator ran at roughly 300,000 to 700,000 transitions per second per GPU against 150 to 300 for the reference CPU environment",
         "Behavior cloning gave RL a strong start and was good enough to compare architectures before spending RL compute; RL from scratch reached good results but took much longer",
-        "PPO started from the cloned policy with the value head warmed up first",
+        "PPO started from the cloned policy with the value head warmed up first; the repository marks this stage as used in 4-player and lists only cloning and calibration for 2-player",
         "Checkpoints were judged by direct head-to-head games rather than training loss",
         "Two deployment biases (launch count and fleet size) were tuned with head-to-head games before greedy selection",
         "4-player games were treated as strategically different and much harder on the CPU runtime, so they got their own pipeline"
@@ -483,11 +494,11 @@
       "title": "Gold teams rewrote the simulator for speed and trained a policy by self-play; the field tuned heuristic planners in the official environment",
       "category": "rl_selfplay",
       "gap_type": "engineering_under_constraints",
-      "winners_did": "All nine gold teams read (ranks 1, 2, 3, 5, 6, 7, 8, 11, 19) reimplemented the game for speed: Rust for ranks 1 and 11, Rust and C under PufferLib for rank 2, JAX for ranks 3, 7 and 8, C++ for ranks 5 and 6, a batched GPU simulator for rank 19; ranks 1, 5 and 7 state that they checked parity against the reference engine or real replays. On top of it they trained transformer policies with PPO or V-trace self-play for 0.4B to 15B environment steps. Rank 2 reports its own ladder: hand-crafted heuristic and search agents reached the top 50, imitation the top 10, RL the top 5 and then 2nd.",
+      "winners_did": "All nine gold teams read (ranks 1, 2, 3, 5, 6, 7, 8, 11, 19) moved training off the official environment for speed: Rust for ranks 1 and 11, PufferLib with features ported from Rust to C plus a Rust evaluation arena for rank 2, JAX for ranks 3, 7 and 8, C++ for ranks 5 and 6, a batched GPU simulator for rank 19. Ranks 1 and 7 state that they checked parity against real replays or the reference engine, and rank 5's repository offers such a check. On top of it they trained attention-based policies with PPO or V-trace self-play; rank 19 did so for its 4-player agent only and shipped a calibrated clone for 2-player. Where a total is given it runs from about 0.4B steps (rank 11's winning lineage, rank 8's 4-player model) to 15B (rank 1); ranks 6 and 19 give none. Rank 2 reports its own ladder: hand-crafted heuristic and search agents reached the top 50, imitation the top 10, RL the top 5 and then 2nd.",
       "field_did": "Rank 220 (silver) built on the public ProducerLite heuristic library and ran 3,500+ Optuna trials over 34 parameters, each trial playing games through kaggle_environments.make; it names the lack of any opponent model as its weakness. The blogger's heuristic agent sat near rank 100 until the simpler public Producer agent overtook it. Rank 48 (silver) spent the first stage on a hand-coded optimization agent and reached self-play only four days before the deadline. Rank 2 notes that automatic improvement of rule-based agents plateaued quickly.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The reference environment ran at roughly 150 to 300 transitions per second, which makes RL impossible and makes even parameter search slow. A hand-written planner scores launches against a fixed model of the opponent, while a self-play policy learns timing and reaction against opponents that fight back. The fast simulator was the entry ticket: without it a team could only tune heuristics or clone replays.",
-      "impact": "Rank 19: 150 to 300 transitions per second in the reference environment against 300,000 to 700,000 per GPU in its batched simulator. Rank 11: a Rust rewrite raised throughput from 188 to 6,068 steps per second (about 32x). Rank 2: heuristics reached the top 50, RL finished 2nd. Gold cutoff 1575.5 against about 1086 to 1121 for a rank-290 heuristic agent (search summary).",
+      "impact": "Rank 19: 150 to 300 transitions per second in the reference environment against 300,000 to 700,000 per GPU in its batched simulator. Rank 11: a Rust rewrite together with parallel environments, fused forward passes and GPU sampling raised throughput from 188 to 6,068 steps per second (about 32x). Rank 2: heuristics reached the top 50, RL finished 2nd. Gold cutoff 1575.5 against 1086.2 for the parameter-tuned ProducerLite-based planner of the rank 290 team, whose leaderboard score of 1121.3 came from its other submission.",
       "transfer": "When a simulation competition ships a slow reference environment and the game has a long horizon with a win/loss outcome, spend the first weeks on a vectorised or compiled reimplementation with parity tests against real replays, and treat a hand-written planner only as a sparring partner and a sanity check.",
       "ranks": [1, 2, 3, 5, 6, 7, 8, 11, 19],
       "evidence": [
@@ -512,6 +523,42 @@
         {
           "url": "https://blog.ceshine.net/post/orbit-wars-2026-kaggle/",
           "quote": "The Producer agent, despite being conceptually much simpler, completely destroys my agent."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/orbit-wars/writeups/1st-place-solution-scaling-reinforcement-learnin",
+          "quote": "The included Python environment was too slow for RL, so I rewrote it in Rust.",
+          "note": "Parity tests against actual replays; 15 billion steps of self-play"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/orbit-wars/writeups/3rd-place-ab-in-den-orbit",
+          "quote": "I rewrote the full environment and feature engineering in JAX"
+        },
+        {
+          "url": "https://github.com/tonykozlovsky/orbit-wars-2026-pub",
+          "quote": "a C++ implementation of the Orbit Wars simulation and observation path",
+          "note": "Rank 5's repository: V-trace in an IMPALA-style setup, optional check against the Python reference, target of hundreds of millions of steps"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/orbit-wars/writeups/6th-rl-league-search-with-a-custom-edge-atte",
+          "quote": "reimplementation of env in C++ for faster training"
+        },
+        {
+          "url": "https://github.com/sinking-point/ender/blob/master/writeup.md",
+          "quote": "I ported the game engine to JAX to get the necessary throughput.",
+          "note": "Rank 8's write-up as kept in its repository: about 1B steps for 2-player, 413M for 4-player"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/orbit-wars/writeups/11th-place-solution-standing-on-the-shoulders-of",
+          "quote": "This took throughput from 188 to 6,068 steps per second, about 32×",
+          "note": "Several changes together, not the Rust rewrite alone; about 14B transitions over all experiments, about 0.4B in the winning lineage"
+        },
+        {
+          "url": "https://github.com/natalia-jaskowska/orbit-wars",
+          "note": "Rank 19's repository: graph transformer; the 2-player pipeline is behavior cloning plus calibration, self-play PPO is 'used in 4p'"
+        },
+        {
+          "url": "https://github.com/nkwork9999/orbit-wars-solution",
+          "note": "Rank 290 (bronze): parameter-tuned ProducerLite-based planner 1086.2, the team's leaderboard score 1121.3 from another submission"
         }
       ],
       "evidence_level": "primary",
@@ -566,7 +613,7 @@
       "title": "Billions of self-play steps passed the ceiling of cloning the leaders' replays, and rank 1 won by scaling the same recipe to a 200M-parameter model",
       "category": "rl_selfplay",
       "gap_type": "scale_compute",
-      "winners_did": "Ranks 1, 2, 3, 6, 7 and 8 trained by self-play with no imitation at all: rank 1 for about 15B steps (about 2,400 B200-hours) with a 200M-parameter transformer, rank 2 for 10B steps in three days on 8 H100s, rank 3 for 8.4B and 2.7B steps on two GPUs, rank 7 for 2.2B and 1.6B steps, rank 8 for about 1B steps on one RTX 4090. Rank 2 had an imitation-initialized line and reports that RL from scratch quickly outperformed it. Ranks 5, 11 and 19 started from a clone and then used RL to go past it: rank 11 was about 25th with imitation alone and 11th after RL.",
+      "winners_did": "Ranks 1, 2, 3, 6, 7 and 8 trained by self-play with no imitation at all: rank 1 for about 15B steps (about 2,400 B200-hours) with a 200M-parameter transformer, rank 2 for 10B steps in three days on 8 H100s, rank 3 for 8.4B and 2.7B steps on two GPUs, rank 7 for 2.2B and 1.6B steps, rank 8 for about 1B steps (2-player, rented RTX 4090) and 413M steps (4-player, RTX 3080). Rank 2 had an imitation-initialized line and reports that RL from scratch quickly outperformed it. Ranks 5 and 11 started from a clone and then used RL to go past it: rank 11 was about 25th with imitation alone and 11th after RL. Rank 19 fine-tuned only its 4-player clone with PPO, shipped a calibrated clone for 2-player, and does not report how far PPO passed the clone.",
       "field_did": "Rank 49 (silver) shipped pure clones of top-10 ladder players; its self-play, warm-started on a single GPU, matched the clone but did not exceed it on the ladder, and the author calls that RL 'several orders of magnitude short' of the winners and lists early, larger from-scratch self-play as the first thing to change. Rank 48 (silver) reached about 24th at the time with imitation of the top 5 players and started self-play four days before the deadline. The discussion list also shows a 151st-place imitation-learning solution (not read).",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "A clone is bounded by its teachers and by how cloneable they are: rank 49 found that imitation fidelity and playing strength diverged in every test and that the rank 1 agent could not be cloned. Self-play has no such bound but needs billions of steps to turn a single win/loss bit per game into precise launch timing, which only the fast simulators allowed. Model size was a second axis that only rank 1 pushed to the end; ranks 2 to 8 reached the gold zone with 2.5M to 9M parameters, and rank 8 saw no benefit from larger models at its compute.",
@@ -599,6 +646,15 @@
         {
           "url": "https://www.kaggle.com/competitions/orbit-wars/writeups/8th-place-how-i-made-ender",
           "note": "Large transformer models listed under what did not help at this compute"
+        },
+        {
+          "url": "https://github.com/sinking-point/ender/blob/master/writeup.md",
+          "quote": "My 4-player model was trained entirely on my 3080.",
+          "note": "Rank 8's write-up as kept in its repository: about 1B steps for 2-player, 413M for 4-player"
+        },
+        {
+          "url": "https://github.com/natalia-jaskowska/orbit-wars",
+          "note": "Rank 19's repository: self-play PPO is 'used in 4p'; the 2-player pipeline is behavior cloning plus calibration"
         }
       ],
       "evidence_level": "primary",
@@ -740,7 +796,7 @@
       "title": "The final ladder was played mostly as 4-player games, so a real 4-player agent decided places that 2-player strength did not",
       "category": "submission_selection_risk",
       "gap_type": "risk_management",
-      "winners_did": "Ranks 3, 5, 6, 7, 8 and 19 trained a separate 4-player model, and rank 2 trained one model with 40% of its games 4-player. Rank 7's 4-player model held about 25% or better against every top finisher and, in the author's words, saved a 2-player model that was weak against most of the top 10. Ranks 6 and 8 gave the 4-player model its own league, and rank 8 added a sampled-action search for 4-player only. The gold zone was not uniform: rank 1 weighted training 90% toward 2-player in the second half and calls that a mistake, and rank 11 reused 2-player weights.",
+      "winners_did": "Ranks 3, 5, 6, 7, 8 and 19 trained a separate 4-player model, and rank 2 trained one model with 40% of its games 4-player. Rank 7's 4-player model held about 25% or better against every top finisher and, in the author's words, saved a 2-player model that was weak against most of the top 10. Rank 6 used a league for 4-player only, and rank 8 says its league seemed especially important for 4-player; one of rank 8's two submissions ran a sampled-action search in 4-player only. The gold zone was not uniform: rank 1 weighted training 90% toward 2-player in the second half and calls that a mistake, and rank 11 reused 2-player weights.",
       "field_did": "Rank 49 (silver) fielded a small clone of one player with no 4-player features for 4-player games; in the finals it took first place in only 19% and 20% of them, below the 25% of a random seat, while winning 55% and 52% of its 2-player games, and the author says the mostly 4-player final matchmaking drove the placement down. Rank 220 (silver) used one parameter preset for both modes and reports that 4-player lagged. The blogger's heuristic agent treated the three opponents as a single opponent.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "One rating mixed both modes, and the share of 4-player games among top agents rose sharply after the submission deadline, when nobody could react. During the competition the top players mostly met in 2-player games, so a team that read the live ladder as the target tuned for the wrong mix. 2-player skill did not carry over: rank 11's strongest 2-player policy scored a 0.117 top-scorer rate in 4-player melees.",
@@ -769,6 +825,11 @@
         {
           "url": "https://www.kaggle.com/competitions/orbit-wars/writeups/orbit-wars-silver-medal-solution-220-4730",
           "note": "4-player free-for-all lagged 2-player; a single preset is too coarse"
+        },
+        {
+          "url": "https://github.com/sinking-point/ender/blob/master/writeup.md",
+          "quote": "Sampled action search for 4p, plain policy (sampled) for 2p.",
+          "note": "Rank 8, first submission; the second used launch/halt search in both modes"
         }
       ],
       "evidence_level": "primary",
@@ -817,6 +878,14 @@
         {
           "url": "https://blog.ceshine.net/post/orbit-wars-2026-kaggle/",
           "quote": "I got hooked on the dopamine rush of getting a marginal leaderboard jump from minor tweaks."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/orbit-wars/writeups/3rd-place-ab-in-den-orbit",
+          "quote": "I ran 1024 eval games in parallel"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/orbit-wars/writeups/19th-place-gold-writeup",
+          "quote": "Calibration values were searched with head-to-head games."
         }
       ],
       "evidence_level": "primary",
@@ -827,7 +896,7 @@
   "survey": {
     "date": "2026-12-28",
     "model": "claude-fable-5-2",
-    "sources_fetched": 18,
-    "limitations": "Write-ups for ranks 9 and 10 exist and were not read; rank 4 (Jake Will) has no write-up. The leaderboard extract lacks rows 5, 6, 8, 9, 13 and 48, so the scores of ranks 5, 6 and 8 are missing and the team name of rank 48 is not established (its rank comes from the solutions index, and its silver medal from the neighbouring rows). The team name and score of rank 220 are not stated in its write-up. The overview page returned only the game rules through the proxy, so the rating formula, the timeline and the 2-player/4-player matchmaking shares were not read from the host; the post-deadline shift to 4-player games rests on the accounts of ranks 1, 7, 11 and 49. The bronze cutoff, the finish of the unmodified public Producer agent and the scores of public notebooks come from search summaries or were not established. Lower-rank posts listed in the discussion index (80th, 151st, 381st, a bronze solution) were not read, so the contrast below silver rests on rank 220, one blog and search summaries. No code repository was opened. Quotes were extracted by a small model and may differ from the page in punctuation."
+    "sources_fetched": 22,
+    "limitations": "Write-ups for ranks 9 and 10 exist and were not read; rank 4 (Jake Will) has no write-up. The leaderboard extract lacks rows 5, 6, 8, 9, 13 and 48, so the scores of ranks 5, 6 and 8 are missing and the team name of rank 48 is not established (its rank comes from the solutions index, and its silver medal from the neighbouring rows). The team name and score of rank 220 are not stated in its write-up. The overview page returned only the game rules through the proxy, so the rating formula, the timeline and the 2-player/4-player matchmaking shares were not read from the host; the post-deadline shift to 4-player games rests on the accounts of ranks 1, 7, 11 and 49. The bronze cutoff, the finish of the unmodified public Producer agent and the scores of public notebooks come from search summaries or were not established. Lower-rank posts listed in the discussion index (80th, 151st, 381st, a bronze solution) were not read, so the contrast below silver rests on rank 220, one blog and search summaries. Of the code repositories only the front pages of ranks 5, 19 and 290 and the write-up file of rank 8 are cited; no source code was read. Quotes were extracted by a small model and may differ from the page in punctuation."
   }
 }

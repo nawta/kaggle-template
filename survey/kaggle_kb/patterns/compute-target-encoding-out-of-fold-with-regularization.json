@@ -2,7 +2,7 @@
   "id": "compute-target-encoding-out-of-fold-with-regularization",
   "title": "Compute target encodings out of fold, smooth rare levels, and use an expanding mean on ordered data",
   "statement": "When a feature is computed from the target (target, mean or likelihood encoding), top finishers compute it for each training row from other rows only, inside the validation folds, and shrink rare levels toward the global mean. A plain groupby mean over the whole training set, which is the first thing most people write, leaks each row's own label and inflates CV.",
-  "applies_when": "Any feature that aggregates the target by a key: high-cardinality categoricals for a GBDT, combinations of columns, user or item ids. A check that the leak is present: CV jumps when the encoding is added while the leaderboard does not move or falls. The book notes say the method is weak on data with strong time dependence unless the encoding uses past rows only.",
+  "applies_when": "Any feature that aggregates the target by a key: high-cardinality categoricals for a GBDT, combinations of columns, user or item ids. A check that the leak is present: CV jumps when the encoding is added while the leaderboard does not move or falls. The book notes say the method is weak on data with strong time dependence unless the encoding uses past rows only. The competition records show the failure once and say little about the remedy: in Riiid Answer Correctness Prediction, where the test set is served through an online API, a rank 139 author computed target encodings over the whole training set, saw the local score rise while the submission score stayed flat, and names it a classic leak. Rank 9 there built its LightGBM training features with the same functions as at inference time, and the record's advice is to write the state-update code once and use it for the training features too.",
   "how_to_apply": [
     "Inside each CV split, split the training part again into inner folds and encode each inner fold from the others. Encode the validation part from the whole training part of that split, and encode the test set from all training rows.",
     "Use 4 to 10 inner folds (the book notes) or 4 to 5 (the course notes). Do not push the fold count up: the book notes warn that with too many folds the influence of the row's own target grows and the leak returns.",
@@ -14,7 +14,7 @@
   "anti_pattern": "Running df.groupby(col)[target].mean() on the full training set, merging it back as a feature, and trusting the CV gain that follows. Adding random noise as the only regularizer is a weaker variant: the course notes say the right amount of noise is hard to choose.",
   "domains": ["tabular"],
   "categories": ["feature_engineering", "validation_strategy"],
-  "supporting_insights": [],
+  "supporting_insights": ["riiid-test-answer-prediction/i5"],
   "evidence": [
     {
       "url": "https://github.com/MartinBarus/notes",

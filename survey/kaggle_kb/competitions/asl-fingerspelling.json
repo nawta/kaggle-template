@@ -19,7 +19,7 @@
   "n_teams": 1315,
   "summary": "Transcribe fingerspelled phrases, addresses, phone numbers and URLs into characters from MediaPipe hand, face and pose landmarks of smartphone videos recorded by over 100 Deaf signers. The submission is a single TensorFlow Lite model under 40 MB that must finish inference on the hidden test set in under 5 hours, so model depth, decoding strategy and ensembling all compete for the same budget. The data is dirty: the dataset card says clip boundaries are not accurate, and the winner estimates that about 10% of the sequences are corrupted.",
   "baseline": "Public notebooks reused the 1st place network of the earlier isolated-sign competition (Conv1D plus Transformer blocks) with a CTC head (Rohith Ingilela's notebook) or a small encoder-decoder transformer (Mark Wijkhuizen's notebook). Version 17 of the CTC notebook scored CV 0.689 and LB 0.697 with 128 frames, 50 epochs and TFRecords that removed every frame without a hand. The rank 109 team (bronze zone) started from the encoder-decoder notebook at LB 0.659 and ended at public 0.713, private 0.665. The rank 449 author followed the CTC notebook for about 100 epochs. A constant-string submission (anokas, '2 a-e -aroe') scored 0.157.",
-  "what_separated_top": "The top five rebuilt the model the way speech recognition does, with deep encoders (12 to 24 layers of Squeezeformer, Conformer, Transformer or Conv1D-Transformer blocks). Every gold team read trained for 300 to 1500 epochs under heavy time-axis augmentation, and ranks 9 and 12 did so with shallower, wider networks. Ranks 1, 2 and 4 added an autoregressive decoder made usable by corrupting its input tokens and made affordable by cached decoding, so that two or three models fit in one 40 MB TFLite graph. The field ran the public CTC notebook with small changes. Four settings of that notebook together (frames without hands removed, 128 frames, a smaller batch and learning rate, 50 epochs) cost about 0.07: changing them took rank 42 from LB 0.697 to 0.763, and to 0.770 with one augmentation and a fallback rule.",
+  "what_separated_top": "The top five rebuilt the model the way speech recognition does, with deep encoders (12 to 24 layers of Squeezeformer, Conformer, Transformer or Conv1D-Transformer blocks). Every gold team read trained for 300 to 1500 epochs under heavy augmentation, which in the top five and rank 9 included resampling along time, and ranks 9 and 12 did so with shallower, wider networks. Ranks 1, 2 and 4 added an autoregressive decoder made usable by corrupting its input tokens and run with cached decoding, and each ensembled two or three models inside the 40 MB TFLite limit. The field ran the public CTC notebook with small changes. Four settings of that notebook together (frames without hands removed, 128 frames, a smaller batch and learning rate, 50 epochs) cost about 0.07: changing them took rank 42 from LB 0.697 to 0.763, and to 0.770 with one augmentation and a fallback rule.",
   "leaderboard_note": "Private scores from the leaderboard extract: rank 5 0.792, rank 9 0.787, gold cutoff (rank 12) 0.779, first silver (rank 13) 0.777, rank 17 0.774, rank 49 0.737. Ranks 1 to 4 were missing from the extract; rank 2 reports public 0.82 and private 0.81 in its write-up. The bronze cutoff was not read; rank 109 reports private 0.665. Public to private drops among the teams that report both: rank 2 0.82 to 0.81, rank 12 0.794 to 0.779, rank 109 0.713 to 0.665. Rank 9's best private submission (0.788) was not selected because it was lower on public. Kaggle's recap says some teams were disqualified when the leaderboard was cleaned.",
   "sources": [
     {
@@ -485,14 +485,14 @@
     },
     {
       "id": "asl-fingerspelling/i2",
-      "title": "Training for 300 to 1500 epochs under heavy time-axis augmentation, where the public notebook stopped at 50",
+      "title": "Training for 300 to 1500 epochs under heavy augmentation, where the public notebook stopped at 50",
       "category": "training_recipe",
       "gap_type": "better_execution",
-      "winners_did": "Every gold team read trained far longer than the public recipe: rank 1 400 epochs, rank 2 400, rank 3 400 plus 10 of fine-tuning, rank 4 300, rank 5 830 for the student, rank 9 500+, rank 12 1500. They kept this from overfitting with time resampling or stretching and with masking of 50 to 60% of the frames (ranks 3 and 4), plus spatial affine, flip and landmark dropout. Rank 2 says longer training always improved CV and LB.",
+      "winners_did": "Every gold team read trained far longer than the public recipe: rank 1 400 epochs, rank 2 400, rank 3 400 plus 10 of fine-tuning, rank 4 300, rank 5 830 for the student, rank 9 500+, rank 12 1500. Ranks 1 to 5 and 9 all name resampling or resizing along time and spatial transforms such as scale and rotation; rank 3 also masked 50% of the frames at random, rank 4 up to 60%, and rank 1 dropped 2 to 6 fingers over time windows. Rank 12 reused the augmentations of the previous competition's solution on a circular window. Ranks 1 and 9 say that the augmentation is what prevented overfitting. Rank 2 says longer training always improved CV and LB.",
       "field_did": "The public notebook trained 50 epochs. Rank 42 raised it to 200 with one mild augmentation and concluded afterwards that more aggressive augmentation and longer training were what it lacked. Rank 449 trained about 100 epochs with few augmentations and names both as misses. Rank 109's runs lasted 45 minutes to 1.5 hours, and adopting the previous winner's augmentations was its largest single gain (+0.033 LB).",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The training set is small for a from-scratch sequence model (rank 1 could barely use the supplemental data), so capacity only pays off when augmentation supplies the variation and the schedule is long enough to fit it. Short runs also mislead: rank 2 chose its augmentations from 60-epoch runs and says that likely discarded ones that help at 400 epochs.",
-      "impact": "Rank 3: 300 to 400 epochs gave '4 points' on LB and '2 points' on private (the write-up's unit). Rank 12: about 300 epochs public 0.779, 1500 epochs with a larger model and filtering public 0.794. Rank 42: 50 to 100 epochs on the unmodified notebook 0.697 to about 0.700. Rank 109: augmentation +0.033 LB.",
+      "impact": "Rank 3: 300 to 400 epochs gave '4 points' on LB and '2 points' on private (the write-up's unit). Rank 12: about 300 epochs public 0.779; 1500 epochs, together with a larger model, modified augmentation and second-step filtering, public 0.794. Rank 42: 50 to 100 epochs, LB 0.697 to about 0.700 (from the author's comment).",
       "transfer": "When a model is trained from scratch on tens of thousands of sequences and the score is still rising at the end of the public schedule, multiply the epochs by 5 to 10 with strong augmentation before changing the architecture, and judge an augmentation at the long schedule, not in a short proxy run.",
       "ranks": [1, 2, 3, 4, 5, 9, 12],
       "evidence": [
@@ -516,6 +516,26 @@
         {
           "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/aaryam-sharma-449th-position-solution-for-google-a",
           "note": "About 100 epochs; says 300 or more would have been better and that too few augmentations were used"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/darragh-dieter-1st-place-solution-improved-squeeze",
+          "quote": "Augmentations were essential to prevent overfitting, generalize to new signers and enable deep models.",
+          "note": "400 epochs with a cosine schedule; finger dropout over 2 to 3 time windows"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/gezi-3rd-place-solution-with-code-17-layers-squeez",
+          "quote": "For 17 layer model from 300 to 400 improve LB 4 points and PB 2 points.",
+          "note": "400 epochs plus 10 of fine-tuning; 50% of the frames masked at random"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/flg-4th-place-solution-conformer-encoder-decoder-e",
+          "quote": "Mask up to 60% of all frames (worked better than masking sequences)",
+          "note": "300 epochs, the first 100 with the supplemental data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/asl-fingerspelling/writeups/jungwoo-park-5th-place-solution-vanilla-transforme",
+          "quote": "Transformer Small (24L 256d): 830 epochs",
+          "note": "Fine-tuning of the student; its pretraining took another 437 epochs"
         }
       ],
       "evidence_level": "primary",

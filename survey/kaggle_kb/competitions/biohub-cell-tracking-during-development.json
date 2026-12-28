@@ -27,7 +27,7 @@
   "n_teams": 3947,
   "summary": "Detect every nucleus in 3D light-sheet movies of zebrafish embryos (100 frames of 64x256x256 voxels, anisotropic 1.625 / 0.40625 µm) and link them through time into a lineage graph with divisions. Only about 3% of cells are annotated (about 133k cells and 151 divisions in 199 training movies from two embryos), the metric scores edges against that sparse ground truth with a penalty for over-predicting nodes, and the public and private test sets are each a different unseen embryo, the private one sparse and dim.",
   "baseline": "The host baseline (royerlab) is a TemporalUNet3D detector with a node transformer linker and an ILP solved through tracksdata. The field converged on pilkwang's public 'learned graph' notebook and its checkpoints, which were trained on all 199 training movies, and on a chain of forks (frontier947, Harmonic Fusion, anvithpothula's x138 / 'Biohub 0.953 LB') that added a two-seed blend, flip TTA, a coordinate-refinement head, motion relinking, gap filling, geometric 'safe divisions' and line-fit smoothing. x138 unchanged scored 0.953 public and 0.917 to 0.918 private, below the rank 347 bronze score of 0.9204, while hundreds of teams sat at 0.953 or more on the public board.",
-  "what_separated_top": "The top teams trained their own detectors and linkers and judged them on data those models had not seen, then put most of their modelling effort into a learned division model whose scores enter the global solve. The field post-processed shared public checkpoints that had been trained on every training movie, validated in-sample, tuned graph-repair knobs to a one-embryo public leaderboard, and lost about 0.035 from public to private.",
+  "what_separated_top": "The top teams trained their own detectors and linkers and judged them on data those models had not seen, and the largest reported gain at ranks 1, 3, 4 and 5 came from a step that added learned division scores to the linking decision. The field post-processed shared public checkpoints that had been trained on every training movie, validated in-sample, tuned graph-repair knobs to a one-embryo public leaderboard, and lost about 0.035 from public to private.",
   "leaderboard_note": "Private: rank 1 0.97759, rank 2 0.97041, rank 3 0.96714, rank 4 0.96234, gold cutoff (rank 17) 0.94235, first silver (rank 18) 0.94188, rank 49 0.93498, rank 224 0.92247, rank 347 (bronze) 0.92042; the bronze cutoff was not established. Shake-up was large and one-directional for public-notebook pipelines: x138 went 0.953 public to 0.917 private, rank 23 went 0.971 to 0.939, and the rank 10 team rose from public rank 1838 (0.937) to private rank 10 (0.948). Among released top pipelines the move was small: rank 1 0.976 to 0.977, rank 2 0.968 to 0.970, rank 3 0.977 to 0.967, rank 4 0.969 to 0.962. Public and private are separate embryos; a post-mortem thread reports 141 private movies at 60 to 100 cells per frame against 160 to 260 for the public embryo, and the rank 9 write-up gives the split as 29% / 71%.",
   "sources": [
     {
@@ -77,7 +77,7 @@
       ],
       "summary": "A solo tracking-by-detection pipeline in three learned stages plus greedy decoding. A 3.1M-parameter 3D U-Net with a Cellpose-style foreground and flow head segments nuclei (MAE-pretrained, fine-tuned on manual masks and stamps on the annotated cells, then retrained on track-filtered pseudo labels). A small 'Soon Net' classifies each cell as interphase, soon-to-divide or just-divided and predicts occupancy maps for where the cell or its daughters go, and a transformer linker over 42 node features with a pair head and a fork head decides continuations and divisions.",
       "key_points": [
-        "The soon-to-divide model was the largest step: public LB about 0.925 to about 0.963 from divisions alone",
+        "The soon-to-divide model was the largest reported step: public LB about 0.925 to about 0.963 from divisions alone",
         "Soon Net reads 16x64x64 crops of frames t-1, t, t+1 plus a Gaussian channel marking the queried cell; a 236K-parameter 3D CNN tokenizer and 508K parameters of EVA-style blocks output a 3-class head and FPN occupancy maps for continuation and division",
         "Divisions were mined up to 515 training examples against 151 in the original ground truth; round 2 added 2,492 out-of-fold hard negatives",
         "Linker fork head scores 137 options per parent (no child, 16 single children, 120 pairs) split into a 'kind' step and a 'who' step, because one softmax over the 120 pairs drowned the rare division decision",
@@ -143,13 +143,13 @@
           "access": "fetched"
         }
       ],
-      "summary": "A heatmap detection ensemble (two 2.5D EfficientNet U-Nets and a MONAI SegResNet), a self-supervised dense flow model, an attention matcher, and dedicated division models feed calibrated probabilities into a joint MILP that chooses nodes, ordinary links and divisions together. Each candidate carries an estimated probability of being evaluated by the sparse ground truth and of being correct, so the solver maximizes an expected-Jaccard surrogate. Gap closing, small-component removal and affine coordinate refinement follow.",
+      "summary": "A heatmap detection ensemble (two 2.5D EfficientNet U-Nets and a MONAI SegResNet), a self-supervised dense flow model, an attention matcher, and dedicated division models feed calibrated probabilities into a joint optimization (LP relaxation, then MILP if needed) that chooses nodes, ordinary links and divisions together. Each candidate carries an estimated probability of being evaluated by the sparse ground truth and of being correct, so the solver maximizes an expected-Jaccard surrogate. Gap closing, small-component removal and affine coordinate refinement follow.",
       "key_points": [
         "Out-of-fold ablation on all 199 movies: detection + Hungarian 0.890211; + dense flow 0.901919; + matcher 0.901953; + division models, calibration and joint optimization 0.964493 (division Jaccard 0 to 0.534759); + gap closing 0.969587; + removal of components under 6 nodes 0.971297; + affine coordinate refinement 0.977801",
         "Each candidate gets two calibrated probabilities, being evaluated (a) and being correct given evaluation (q), so expected TP is a*q and expected FP is a*(1-q); logistic regression for ordinary links, LightGBM and XGBoost for divisions",
         "Joint selection with HiGHS (LP relaxation first, MILP if needed) under one-parent, one-outgoing-event and paired-daughter constraints, re-linearized up to three rounds per movie",
         "Detection loss uses Gaussian targets (sigma 2 µm) and masks uncertain background around DoG candidates that match no annotation (6 µm exclusion); MSE is averaged separately over positives and background",
-        "Division model sees five volumes from three time points including flow-aligned neighbours; sampling is 25% frames with parents, 25% hard negatives around divisions, 50% ordinary",
+        "The main division model sees five volumes from three time points including flow-aligned neighbours; sampling is 25% frames with parents, 25% hard negatives around divisions, 50% ordinary",
         "TensorRT, mixed precision and two GPUs in parallel to fit the ensemble; detection takes 55% of runtime",
         "Public 0.977 to private 0.967, with division Jaccard 0.52 to 0.47"
       ],
@@ -178,7 +178,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "A dual-encoder 3D U-Net with temporal attention predicts cell probability and a vector field to the nucleus centre. A LightGBM edge model with 47 features (geometry, a transformer linker run in both directions, an InfoNCE cell embedding) and a stack of division models (CNN, CatBoost graph model, pair model) set the costs of an ILP solved with SCIP through tracksdata. The team validated with the official evaluator on out-of-fold detections and with cross-embryo checks, and used a second detector only as a check in sparse movies.",
+      "summary": "A dual-encoder 3D U-Net with temporal attention predicts cell probability and a vector field to the nucleus centre. A LightGBM edge model with 47 features (geometry, a transformer linker run in both directions, an InfoNCE cell embedding) and a stack of division models (a CNN whose score is an input to a CatBoost graph model, and a pair model; the higher of the graph and pair scores is used) set the costs of an ILP solved with SCIP through tracksdata. The team validated with the official evaluator on out-of-fold detections and with cross-embryo checks, and used a second detector only as a check in sparse movies.",
       "key_points": [
         "A learned per-node division cost in the ILP (6 - 16*s, with s = max(pair score, graph score)) was the largest single gain: leaderboard 0.913 to 0.948, +0.035 on public and on private",
         "Detector work moved the score 0.875 to 0.906; removing the neighbouring-frame input dropped the cross-embryo detection score from 0.93 to 0.73",
@@ -288,7 +288,7 @@
       ],
       "summary": "A solo entry that kept the public x138 tracker but blended in six detection-only TemporalUNet3D models trained from scratch (three recipes, each on a 159-movie split and on all 199) and its own linker, then restored the divisions that the public ILP never produced. The write-up carries a 19-row public/private ablation and a clear validation rule: own models are judged on movies they did not see, anything involving the public checkpoints is judged on the leaderboard.",
       "key_points": [
-        "Own models inside the public pipeline were worth +0.004 public but +0.023 private (0.963 / 0.926 without them, 0.967 / 0.949 with them)",
+        "Own models (detectors, offsets and linker together) inside the public pipeline were worth +0.004 public but +0.023 private (0.963 / 0.926 without them, 0.967 / 0.949 with them)",
         "x138 variants built on public checkpoints only lost 0.037 to 0.039 from public to private; the 41 submissions with the author's detectors lost a median of 0.013",
         "DIVCARRY: x138's ILP (appearance 0, division 1.2) produced zero forks on all 40 held-out movies; re-solving with other costs and carrying gated forks over gave +0.011 public, +0.013 private",
         "Rounding coordinates instead of truncating in the CSV writer: +0.009 public, +0.013 private; float coordinates cost -0.011 / -0.007",
@@ -412,9 +412,9 @@
           "access": "fetched"
         }
       ],
-      "summary": "The public x138 notebook with a refit coordinate-refinement head, an end-trim step and one retuned threshold. The team built a train-on-one-embryo, test-on-the-other harness late and used it to show that most in-sample gains and almost every knob change did not transfer, then picked its final submission by a small public difference and lost its best private result.",
+      "summary": "The public x138 notebook with a refit coordinate-refinement head, an end-trim step and one retuned threshold. The team built a train-on-one-embryo, test-on-the-other harness late and used it to show that most in-sample gains and almost every knob change did not transfer, then swapped one of its two final picks on a small public difference and so dropped its best private submission.",
       "key_points": [
-        "x138 verbatim 0.95387 public / 0.91780 private; + refit V1284 head 0.95498 / 0.92312; final pick 0.95648 / 0.92247",
+        "x138 verbatim 0.95387 public / 0.91780 private; + refit V1284 head 0.95498 / 0.92312; better of the two final picks 0.95648 / 0.92247",
         "Spearman correlation between public and private was 0.26 across 11 refit-head submissions and 0.40 across 15; the best public submission ranked 7th of 15 on private",
         "Held-out deltas of about 0.05 or more transferred roughly 1:1, model-quality gains at about 60%, deltas near 0.02 on 6 movies did not transfer",
         "Line-fit smoothing was worth +0.035 on held-out movies and the geometric safe-division step 0.035 on the leaderboard; every proposed change to them lost",
@@ -424,7 +424,7 @@
       "what_didnt_work": [
         "Motion relink off: +3.77 points in-sample, -0.001 on the leaderboard",
         "Most knob changes within +-0.002; ILP division weight 0.4 was -0.0002 public, -0.0016 private",
-        "End-trim: all 36 held-out settings negative, yet it was kept in the final pick because public rose 0.0001; private -0.0009",
+        "End-trim: all 36 held-out settings negative, yet a trim variant replaced the head-only hedge as a final pick on the last day because public rose 0.0001; private -0.0009",
         "Centre-of-mass relocation, sub-voxel peaks and a z+1 edge shift",
         "Fine-tuning public weights with Ultrack / ZebraHub pseudo labels or synthetic data: no leaderboard gain",
         "Swapping the public secondary model: 0.93586 public, 0.90800 private"
@@ -591,11 +591,11 @@
     },
     {
       "id": "biohub-cell-tracking-during-development/i3",
-      "title": "A dedicated learned division model inside the linking decision was the largest single gain at ranks 1, 3 and 4; the public pipeline's ILP never branched and added divisions by a geometric rule afterwards",
+      "title": "A dedicated learned division model inside the linking decision was the largest reported gain at ranks 1, 3 and 4; the public pipeline's ILP never branched and added divisions by a geometric rule afterwards",
       "category": "metric_optimization",
       "gap_type": "domain_insight",
-      "winners_did": "Rank 1 trained a 'Soon Net' that recognises a cell about to divide or just divided from a 3-frame crop and predicts where the daughters will be, then a linker fork head that chooses among 137 options per parent. Rank 3 trained division (parent) models on flow-aligned volumes, calibrated them, and let a joint MILP pick links and divisions together. Rank 4 turned a division score from a CNN, a graph model and a pair model into a per-node division cost in the ILP. Rank 5 added new-cell and division heads to the linker and let a strict first ILP solve decide which divisions are allowed.",
-      "field_did": "The public x138 pipeline solved its ILP with costs under which starting a new track is cheaper than branching, so it produced zero forks on all 40 of rank 9's held-out movies; divisions came only from a later geometric 'safe divisions' repair. Rank 41 measured that this base finds 14 of 93 ground-truth divisions, and rank 224 cites a forum count of about 35 of 151 surviving the public gates. Ranks 23, 41 and 347 then bolted a small mitosis classifier or fork ranker onto the finished graph, each calling it their biggest private gain, but as a post-hoc filter on a graph whose links were already fixed.",
+      "winners_did": "Rank 1 trained a 'Soon Net' that recognises a cell about to divide or just divided from a 3-frame crop and predicts where the daughters will be, then a linker fork head that chooses among 137 options per parent. Rank 3 trained division (parent) models, the main one on flow-aligned volumes, calibrated them, and picked links and divisions in one joint optimization (an LP relaxation, then a MILP if decisions stay fractional). Rank 4 turned the higher of a pair-model and a graph-model score, with a division CNN's score as an input to the graph model, into a per-node division cost in the ILP. Rank 5 added new-cell and division heads to the linker and let a strict first ILP solve decide which divisions are allowed.",
+      "field_did": "The public x138 pipeline solved its ILP with costs under which starting a new track is cheaper than branching, so it produced zero forks on all 40 of rank 9's held-out movies; divisions came only from a later geometric 'safe divisions' repair. Rank 41 measured that this base finds 14 of 93 ground-truth divisions, and rank 224 cites another competitor's count of about 35 of 151 surviving the public gates. Ranks 23, 41 and 347 then bolted a small mitosis classifier or fork ranker onto the finished graph, as a post-hoc filter on a graph whose links were already fixed.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The division term has weight 0.1 but ran from 0 to about 0.5 Jaccard, so it was worth about 0.05, more than most edge-side work at this level, and a missed division also loses the daughter's edge. Rank 3 notes that fixing ordinary links first can hand a true daughter to another parent and block the division, which is why deciding divisions inside the solve beat repairing them afterwards. With only 151 annotated divisions the event is too rare for a shared softmax or a fixed cost to find.",
       "impact": "Rank 1: public about 0.925 to about 0.963 from the soon-to-divide model. Rank 3 out-of-fold: 0.901953 to 0.964493 when division models, calibration and joint optimization are added. Rank 4: 0.913 to 0.948 (+0.035 public and private). Rank 5: +0.020 public, +0.024 private for new-cell and division heads. Post-hoc classifiers in the field: +0.010 private (rank 23), +0.014 private (rank 41), +0.0079 private (rank 347).",
@@ -770,14 +770,14 @@
     },
     {
       "id": "biohub-cell-tracking-during-development/i7",
-      "title": "Final picks were made on local evidence and spread across two pipeline families, not on public differences of a few thousandths",
+      "title": "Rank 9 spread its final picks across two pipeline families, and rank 6 did not select its best public submission; public differences of a few thousandths did not order private scores",
       "category": "submission_selection_risk",
       "gap_type": "risk_management",
-      "winners_did": "Rank 9 chose its second final submission from a different post-processing family as a hedge. Rank 6 ranked models end to end on local validation and selected on it: its best public submission (0.96285) would have scored 0.94824 private against 0.95398 for the one it chose.",
-      "field_did": "Rank 224 kept a variant on the final day because it was 0.0001 better on public although all 36 of its held-out settings were negative, and lost its best private result (0.92312 against 0.92247); it names this as its mistake. Rank 23 selected with a model built on a leaderboard snapshot and lists 'use the second slot to cover a different outcome' among what it would change. Hedging was not exclusive to the top: ranks 41 and 347 gave local validation and the public board one slot each, and in both cases the locally preferred pick was the better one on private.",
+      "winners_did": "Rank 9 paired its best public submission with the best one from a different post-processing family as a hedge. Rank 6 ranked its models end to end on the validation score and lists choosing the final submission by public score among what did not work: its best public submission (0.96285) scored 0.94824 private, against 0.95398 for the one it selected (0.96185 public). Its write-up does not state the rule by which it selected.",
+      "field_did": "On the last day rank 224 followed the public board and swapped its head-only hedge for a trim variant that was 0.0001 better on public, although all 36 held-out settings of the trim step were negative. The hedge was its best private submission (0.92312, against 0.92247 and 0.92218 for the two final picks), and its lessons say that following the held-out evidence would have kept it. Rank 23 selected with a model built on a leaderboard snapshot and lists 'use the second slot to cover a different outcome' among what it would change. Hedging was not exclusive to the top: rank 347 gave local validation and the public board one slot each, and rank 41 kept a fine-tuned submission that was lower on public than its other pick (0.944 against 0.956). In both cases the pick that local validation favoured was the better of the two on private.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "With the public board measuring one embryo that shared post-processing had been tuned to, public differences below about 0.01 did not order submissions on private (rank 224 measured a Spearman correlation of 0.26). Two picks from the same family fail together, while two from different families cover both the case where the public embryo resembles private and the case where it does not.",
-      "impact": "Rank 6: 0.95398 private selected against 0.94824 for its best public submission. Rank 9: a variant +0.003 on public over the hedge pick was -0.018 on private. Rank 41: the hedge pick was worth about 0.005 private (0.936 against 0.931). Rank 224: 0.00065 private lost by following public.",
+      "impact": "Rank 6: 0.95398 private selected against 0.94824 for its best public submission. Rank 9: a variant +0.003 on public over the hedge pick was -0.018 on private. Rank 41: the pick that was lower on public was about 0.005 better on private (0.936 against 0.931). Rank 224: 0.00065 private lost by following public (0.92312 for the dropped hedge against 0.92247 for the better final pick).",
       "transfer": "When public and private test sets are different groups and your public-private correlation across past submissions is low, pick one final submission by local out-of-group validation and the second from a structurally different pipeline. Do not let a public difference inside the noise band override a negative held-out result.",
       "ranks": [6, 9],
       "evidence": [
@@ -793,7 +793,7 @@
         {
           "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/224th-place-out-of-sample-validation-and-what-did",
           "quote": "Do not select final submissions by public differences of a few thousandths.",
-          "note": "Admitted mistake: kept the trim variant over the head-only hedge"
+          "note": "Lessons; the head-only hedge was swapped for the trim variant on the last day"
         },
         {
           "url": "https://www.kaggle.com/competitions/biohub-cell-tracking-during-development/writeups/347th-place-solution",

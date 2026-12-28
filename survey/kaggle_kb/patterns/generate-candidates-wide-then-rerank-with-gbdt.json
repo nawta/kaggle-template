@@ -1,20 +1,30 @@
 {
   "id": "generate-candidates-wide-then-rerank-with-gbdt",
   "title": "In recommendation tasks, generate hundreds of candidates per user and rerank them with a GBDT",
-  "statement": "When the task is to recommend a few items out of a catalog of millions, top teams split it into candidate generation (co-visitation counts and embedding neighbors that cut millions of items to hundreds per user) and a GBDT ranker over one row per user-candidate pair with item, user and interaction features. The public baseline stops at a hand-weighted co-visitation score and has no learned ranker.",
-  "applies_when": "Session or user-history data, a top-k metric (Recall@k, MRR, MAP@k, NDCG), and a catalog too large to score every user-item pair. Check the recall of your candidate set at the size you can afford: the ranker cannot recover an item that stage 1 dropped.",
+  "statement": "When the task is to recommend a few items out of a catalog of millions, top teams split it into candidate generation (co-visitation counts and embedding neighbors that cut millions of items to hundreds per user) and a GBDT ranker over one row per user-candidate pair with item, user and interaction features. The public baseline stops at a hand-weighted co-visitation score and has no learned ranker, and in H&M three silver teams ranked the output of only one or two candidate sources.",
+  "applies_when": "Session or user-history data, a top-k metric (Recall@k, MRR, MAP@k, NDCG), and a catalog too large to score every user-item pair. Check the recall of your candidate set at the size you can afford: the ranker cannot recover an item that stage 1 dropped. In H&M the gold teams read merged several recall sources (four families at rank 6, 21 methods at rank 5), with candidate counts from about 100 per customer at rank 1 to about 1,000 in one pipeline each at ranks 2 and 6, while the silver teams at ranks 30, 44 and 142 had one or two sources and 50 to 100 candidates (h-and-m-personalized-fashion-recommendations/i1, h-and-m-personalized-fashion-recommendations/i2). More is not a rule by itself. In OTTO rank 1 reranked about 1,200 candidates per session and rank 7's GNN gained 0.0027 private going from 384 to 1024, but rank 3 reranked only 50 to 100 and rank 59 saw no CV gain from 50 to 75 (otto-recommender-system/i3). In H&M more recalled candidates without recall-strategy features gave rank 3 a very poor CV score (h-and-m-personalized-fashion-recommendations/i2). More co-visitation variants were not required for gold either: OTTO rank 4's first recall method kept the four public matrices (otto-recommender-system/i1). Candidate count and training weeks are bought with memory: a 50 GB RAM limit held H&M rank 44 to an average of 50 candidates per user and 4 training weeks (h-and-m-personalized-fashion-recommendations/i7), and OTTO rank 59, working in 30 GB kernels, capped clicks at 50 candidates (otto-recommender-system/i4). Memory alone did not buy gold: H&M rank 25 used machines with up to 512 GB RAM and took silver.",
   "how_to_apply": [
-    "Build co-visitation matrices: for each item, count the items that co-occur with it in user sessions, with variants weighted by event type and by time gap, and keep the top items per source item.",
-    "Add a second candidate source with different errors: nearest neighbors by cosine similarity to a predicted user embedding, with item embeddings initialized from a pretrained text model when titles exist.",
-    "Measure candidate recall on a validation week, per target type. Raise the number of candidates until recall or compute stops you. One gold team kept 200 per session for training and 300 at inference.",
-    "Create one row per user-candidate pair with a binary target. Add item features (popularity, price), user features (history length, unique items) and interaction features (similarity between the user's last items and the candidate, co-visitation scores).",
+    "Build co-visitation matrices: for each item, count the items that co-occur with it in user sessions, with variants weighted by event type and by time gap, and keep the top items per source item. Make one matrix cheap to compute, generate many variants and keep those that raise rules-only CV: OTTO rank 3 computed hundreds on GPU and kept 20, which moved its rules-only LB from 0.575 with the public matrices to 0.590 (otto-recommender-system/i1).",
+    "Add candidate sources with different errors: nearest neighbors by cosine similarity to a predicted user embedding, with item embeddings initialized from a pretrained text model when titles exist, next to repurchase, item-CF and popularity lists. For users with no recent activity, treat popular-item selection as its own learned stage: H&M rank 2 took about 600 popular products per user and kept 130 with a binary LightGBM recall model (h-and-m-personalized-fashion-recommendations/i5). A retrieval network built for the gap paid at OTTO rank 1 (CV 0.588359 with it, 0.583055 without), where silver teams dropped off-the-shelf sequence models; it was not required for gold, since ranks 2, 6 and 10 report none (otto-recommender-system/i2).",
+    "Measure candidate recall on a validation week, per target type and per source. Raise the number of candidates until recall or compute stops you. One gold team kept 200 per session for training and 300 at inference. H&M rank 3 grew from dozens to hundreds of candidates and lifted recall from about 10% to about 18% (h-and-m-personalized-fashion-recommendations/i1). Settle memory early (a cached feature store, inference per user group, GPU dataframes, or a high-memory machine) so that the count is set by validation and not by RAM (h-and-m-personalized-fashion-recommendations/i7, otto-recommender-system/i4).",
+    "Create one row per user-candidate pair with a binary target. Add item features (popularity, price), user features (history length, unique items) and interaction features (similarity between the user's last items and the candidate, co-visitation scores). For every candidate source add a flag for whether it returned the candidate, its score and the candidate's rank in its list: H&M rank 3 says the rank feature contributed most when the candidate sets grew (h-and-m-personalized-fashion-recommendations/i2).",
     "Train XGBoost or LightGBM with a binary or LambdaRank objective, with one model per target type.",
     "For sparse segments (small languages, cold items), borrow counts, item features and training rows from the large segments."
   ],
-  "anti_pattern": "Stopping at a hand-tuned weighted sum of co-visitation counts, never measuring candidate recall, and never training a ranker with user-item interaction features on top of the candidates.",
+  "anti_pattern": "Stopping at a hand-tuned weighted sum of co-visitation counts, ranking the output of a single recall source, never measuring candidate recall, and never training a ranker with user-item interaction features on top of the candidates.",
   "domains": ["recsys"],
   "categories": ["retrieval_candidates", "feature_engineering", "problem_framing"],
-  "supporting_insights": [],
+  "supporting_insights": [
+    "h-and-m-personalized-fashion-recommendations/i1",
+    "h-and-m-personalized-fashion-recommendations/i2",
+    "h-and-m-personalized-fashion-recommendations/i3",
+    "h-and-m-personalized-fashion-recommendations/i5",
+    "h-and-m-personalized-fashion-recommendations/i7",
+    "otto-recommender-system/i1",
+    "otto-recommender-system/i2",
+    "otto-recommender-system/i3",
+    "otto-recommender-system/i4"
+  ],
   "evidence": [
     {
       "url": "https://developer.nvidia.com/blog/pro-tips-for-building-multilingual-recommender-systems/",
@@ -33,5 +43,5 @@
       "note": "NVIDIA news post on KDD Cup 2023, as summarized in search results and not read in full: a five-person team won all three tasks in a field of more than 450 teams; one task depended on transfer from large English, German and Japanese data to French, Italian and Spanish sets about a tenth as large."
     }
   ],
-  "tags": ["candidate generation", "reranker", "two-stage recommender", "co-visitation matrix", "lambdarank", "recall@k", "otto", "kdd cup 2023", "h&m", "session-based recommendation", "item2vec", "embedding retrieval", "推薦", "候補生成", "リランキング"]
+  "tags": ["candidate generation", "reranker", "two-stage recommender", "co-visitation matrix", "lambdarank", "recall@k", "recall strategy features", "popular items", "cold users", "memory limit", "feature store", "otto", "kdd cup 2023", "h&m", "session-based recommendation", "item2vec", "embedding retrieval", "推薦", "候補生成", "リランキング"]
 }

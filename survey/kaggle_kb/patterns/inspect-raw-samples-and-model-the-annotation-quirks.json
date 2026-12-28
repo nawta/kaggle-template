@@ -1,25 +1,32 @@
 {
   "id": "inspect-raw-samples-and-model-the-annotation-quirks",
   "title": "Look at raw samples, labels and errors until the annotation quirks are known, then model them",
-  "statement": "When labels come from human annotation or from a processing pipeline, top teams inspect raw inputs, labels and model errors, often with a small viewer, and find systematic quirks: offsets, truncated annotations, damaged masks, differences between labs or sources. They then reproduce the quirk where the test labels share it and correct it where they do not. The field tunes models on data it has not looked at.",
-  "applies_when": "Image, video, sensor or tracking data with human labels. Data from several labs, sites or sources. Forum folklore of the form 'X does not work on this dataset' without an explanation. A public score that reacts to a geometric tweak. Ground truth that looks odd in a few samples.",
+  "statement": "When labels come from human annotation or from a processing pipeline, top teams inspect raw inputs, labels and model errors, often with a small viewer, and find systematic quirks: offsets, truncated annotations, damaged masks, copied or mis-timed recordings, sensors mounted the wrong way, differences between labs or sources. They then reproduce the quirk where the test set shares it and correct it where it does not. The field tunes models on data it has not looked at, or treats a known quirk as a nuisance of the training set only.",
+  "applies_when": "Image, video, sensor or tracking data with human labels. Data from several labs, sites or sources. Forum folklore of the form 'X does not work on this dataset' without an explanation. A public score that reacts to a geometric tweak. Ground truth that looks odd in a few samples. What the records show: in Contrails a 0.5-pixel offset between masks and imagery explained why flips hurt, and rank 3 names the missed shift as the reason it lost 2nd place. In MABe a forum thread showed that one lab's 25 fps videos carry labels timed as if they were 30 fps; rank 2 rescaled its predicted frames for that data in one final submission (private 0.521 to 0.530), ranks 3 and 4 dropped the videos, and rank 7 left its submission unchanged because it expected the host to fix the video. In Child Mind Sleep States rank 1 flagged the periods where the signal had been copied from another day, as an output filter and as an input feature (CV 0.7699 to 0.7870), and concatenated minute features at the final layer to model the 15-minute bias of the annotated event times (CV 0.8142 to 0.8206). In CMI Detect Behavior rank 6 traced two training subjects to a device worn rotated by 180 degrees, trained a detector and corrected such sequences in the test set: private 0.860 to 0.873 with the public score unchanged at 0.871. In RSNA Knee the report-derived labels carried each site's reporting habit, and silver ranks 32 and 37 added a per-site term in training and dropped it at inference (rank 37: 0.949 / 0.935 to 0.955 / 0.941 with 29 sites), while rank 16 tried a site term on one to three findings and saw no gain. In BirdCLEF 2025 gold teams listened to the training audio and curated it by hand, beyond the automated voice removal that silver teams also ran. In several of these cases the quirk had been posted in a public thread. What separated teams there was acting on it, and in the MABe and CMI cases acting on it for the test set.",
   "how_to_apply": [
     "Build a viewer in a day or two (for example with Streamlit) that shows input, label and prediction together and can be filtered by source or lab.",
-    "Review the worst errors by loss and a random sample per source, and write each anomaly down.",
-    "For each anomaly, decide whether the test labels share it. If they do, reproduce it in the output (for example a second model that predicts where annotation stops). If it is a defect of the training set only, clean or mask it.",
+    "Review the worst errors by loss and a random sample per source, write each anomaly down, and repeat the review after each large change of model.",
+    "For each anomaly, decide whether the test labels or test inputs share it. If the labels do, reproduce it in the output (for example a second model that predicts where annotation stops, or the annotators' time grid as an input next to the output head). If the inputs do, detect and correct it at inference: synthesize the error on clean data, train a detector, and flag or fix the affected test samples. If it is a defect of the training set only, clean or mask it.",
     "Turn unexplained folklore into a hypothesis and test it; a rule such as 'flips hurt here' usually has a cause that can be measured.",
     "Score your predictions with the host's metric code; a mismatch exposes a misreading of the task.",
-    "Repeat the review after each large change of model."
+    "Do not assume the host will repair a documented error that also sits in the test set. Measure on CV whether correcting or dropping the affected predictions helps, and give it one of the two final submissions when the public leaderboard cannot show the effect."
   ],
   "anti_pattern": "Going straight to larger backbones, hyper-parameter search and ensembles. hirune924 describes this as his dark period: after a first gold he assumed that ensembling many models would be enough, fought with tuning and compute, and missed even silver: 'Kaggleコンペはそんな舐めたプレイで勝てるほど簡単ではありません。'",
   "domains": [],
   "categories": [
     "data_understanding",
-    "data_cleaning_relabeling"
+    "data_cleaning_relabeling",
+    "leak_exploitation"
   ],
   "supporting_insights": [
     "google-research-identify-contrails-reduce-global-warming/i1",
-    "learning-agency-lab-automated-essay-scoring-2/i2"
+    "MABe-mouse-behavior-detection/i1",
+    "child-mind-institute-detect-sleep-states/i3",
+    "child-mind-institute-detect-sleep-states/i4",
+    "cmi-detect-behavior-with-sensor-data/i4",
+    "rsna-knee-abnormality-detection/i3",
+    "birdclef-2025/i5",
+    "rsna-2024-lumbar-spine-degenerative-classification/i4"
   ],
   "evidence": [
     {
@@ -47,6 +54,13 @@
     "label offset",
     "truncated annotation",
     "per-lab differences",
+    "frame rate mismatch",
+    "copied signal",
+    "annotation time grid",
+    "sensor mounted wrong",
+    "site reporting habit",
+    "correct at inference",
+    "label artifact",
     "look at the data",
     "データを見る",
     "エラー解析"

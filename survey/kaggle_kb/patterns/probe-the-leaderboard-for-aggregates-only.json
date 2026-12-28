@@ -1,13 +1,14 @@
 {
   "id": "probe-the-leaderboard-for-aggregates-only",
   "title": "Probe the leaderboard only for aggregate facts that also hold on the private set",
-  "statement": "When train and test differ in a quantity the metric exposes (a class prior, the target mean, the latest level of a series), top teams spend a few submissions to measure it on the public set and adjust their predictions. They keep row-level labels inferred from the public score, and quirks of the public subset, out of the final model.",
-  "applies_when": "The metric decomposes over rows or classes, so a constant or one-group submission reveals a mean or a frequency. The public and private parts are a random split of one test set, or the public period directly precedes the private period in a forecasting task. The evidence is mixed: probing helped the GoDaddy winner and hurt in ICR, where the probed information was about public rows only.",
+  "statement": "When train and test differ in a quantity the metric exposes (a class prior, the share of classes unseen in train, the target mean, the latest level of a series), top teams spend a few submissions to measure it on the public set and adjust their predictions. They keep row-level labels inferred from the public score, and quirks of the public subset, out of the final model.",
+  "applies_when": "The metric decomposes over rows or classes, so a constant or one-group submission reveals a mean or a frequency. The public and private parts are a random split of one test set, or the public period directly precedes the private period in a forecasting task. Aggregates probed in the records: the share of misconceptions unseen in train (Eedi rank 3: seen-only predictions scored 0.154 and unseen-only 0.444, read as a ratio of about 1:3), the class mix (HMS rank 4 upsampled three classes after a probe suggested the test set holds more of them), and the number of rows of each attack group inside the public subset (LLMs - You Can't Please Them All rank 5). CSIRO Biomass rank 2 fitted a correction on the public board instead of measuring an aggregate: per-state scale factors for the clover and dead targets. The evidence is mixed: probing helped the GoDaddy winner and hurt in ICR, where the probed information was about public rows only. The public gain can overstate the private one: Eedi rank 3 gained 0.068 public and 0.036 private from its rescaling. In LANL Earthquake the public aggregate pointed the wrong way: the public rows had a mean time to failure of about 4 against about 6.7 on private, the field left its level where the public split rewarded it, and ranks 3, 9 and 11 set the level of their predictions from their own estimate of the private target (rank 5 worked with one coefficient for the training mean and one for the test mean it expected).",
   "how_to_apply": [
-    "Decide which aggregate would change your predictions: the test target mean, the class frequencies, the most recent values of a few volatile series.",
+    "Decide which aggregate would change your predictions: the test target mean, the class frequencies, the share of classes with no training example, the most recent values of a few volatile series.",
     "Design constant submissions, or submissions that change one category, so that the score difference identifies the aggregate. Categories tied to an ID-like field are the ones this can reach.",
     "Apply the result as a shift or reweighting, and test the mechanism locally by simulating the same shift in CV.",
-    "Check transfer: with a split by time or group the public aggregate may not hold on private. In that case use it in at most one final submission.",
+    "Check transfer: with a split by time or group the public aggregate may not hold on private. In that case use it in at most one final submission, or take the aggregate from a source that describes the private part (data description, host papers, physical reasoning) if the rules allow that source.",
+    "When the metric contains a statistic over the scored subset (a minimum or a variance over groups) and the public subset is fixed but hidden, use submissions that change one group to find how your groups fall inside it, and balance them inside each subset.",
     "Do not train on labels inferred row by row from the public score."
   ],
   "anti_pattern": "Burning submissions to fit the public rows themselves. Whitehill inferred all 512 labels of a first-stage test set in 98 rounds from the log-loss score and reached rank 4 of 848 with a log loss of 0.00000 'without ever downloading the training set'; a public rank obtained this way says nothing about the private one.",
@@ -16,7 +17,13 @@
     "leak_exploitation",
     "submission_selection_risk"
   ],
-  "supporting_insights": [],
+  "supporting_insights": [
+    "eedi-mining-misconceptions-in-mathematics/i1",
+    "hms-harmful-brain-activity-classification/i6",
+    "csiro-biomass/i3",
+    "llms-you-cant-please-them-all/i3",
+    "LANL-Earthquake-Prediction/i1"
+  ],
   "evidence": [
     {
       "url": "https://github.com/julianyulu/Machine-Learning-Notes",

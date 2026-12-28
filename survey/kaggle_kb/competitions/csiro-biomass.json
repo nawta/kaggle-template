@@ -27,7 +27,7 @@
   ],
   "metric": "R2 Score (one weighted R2 pooled over five biomass targets)",
   "n_teams": 3802,
-  "summary": "Predict five dry-biomass values (Dry_Green_g, Dry_Dead_g, Dry_Clover_g, GDM_g, Dry_Total_g) from one 2000x1000 top-view photo of a pasture quadrat. Only 357 labeled training images exist, taken in four Australian states and clustered by sampling date, the targets are zero-inflated and tied by sums (GDM = green + clover, total = GDM + dead), and the score is a weighted R2 in which Dry_Total_g counts 0.5 and GDM_g 0.2. Public scores ran about 0.10 above private scores for every team and no validation scheme tracked the private set.",
+  "summary": "Predict five dry-biomass values (Dry_Green_g, Dry_Dead_g, Dry_Clover_g, GDM_g, Dry_Total_g) from one 2000x1000 top-view photo of a pasture quadrat. Only 357 labeled training images exist, taken in four Australian states and clustered by sampling date, the targets are zero-inflated and tied by sums (GDM = green + clover, total = GDM + dead), and the score is a weighted R2 in which Dry_Total_g counts 0.5 and GDM_g 0.2. Public scores ran about 0.10 above private scores for every team, and ranks 3, 20 and 146 report that their validation was not a reliable guide to the leaderboard.",
   "baseline": "The common approach was a DINOv3 ViT (Large or Huge+) on the left and right halves of the image, with pooled features joined by concatenation, a FiLM layer or a Mamba fusion block and fed to regression heads. The write-ups say this is what the public notebooks did: rank 1 calls the split similar to 'most excellent open-source notebooks', rank 3 calls the Mamba fusion what 'everyone was using', rank 20 took FiLM from public notebooks. Rank 7 reports that one such model with 5 folds scores 0.76 public and 0.65 private, which is already above the gold cutoff of 0.644, so the whole medal zone sat within about 0.04 of the baseline. Fixed scale factors on clover and dead also circulated: rank 2 credits a discussion comment for the idea, and ranks 1 and 4 use identical factors. Public notebooks were not opened in this survey.",
   "what_separated_top": "Almost every medal team fine-tuned DINOv3 on half images, so the backbone did not separate the field. The gold teams that explain their gains got them from adapting to the test set (test-time training on pseudo-labeled test images at ranks 1 and 7, per-state and per-target rescaling at rank 2), from treating biomass as a density over patch tokens instead of a regression on a pooled vector (rank 5, which sums it, and half of the models at rank 2, which average it), from pooling frozen patch tokens four ways instead of by the mean alone (rank 13), and from one auxiliary idea at rank 1 (interval classification heads, +0.03). Teams that led the public leaderboard with frozen-feature blends or heads tuned on public score fell from public ranks 10, 11 and 17 to private ranks 36, 76 and 146.",
   "leaderboard_note": "Private: rank 1 about 0.67 to 0.68 (its write-up gives 0.67; the row is missing from the leaderboard extract), rank 2 0.67558, rank 4 0.66177, rank 10 0.65089, gold cutoff (rank 17) 0.64424, rank 49 (silver) 0.63400. The bronze cutoff was not established. Public scores were about 0.10 higher (0.76 to 0.78 public against 0.64 to 0.68 private). Shake-up was large: public top 10 to private 36, public 11th to private 76, public 17th to private 146, public 25th to private 20, and a search summary reports one team rising from public 105th to private 26th.",
@@ -149,7 +149,7 @@
         "Synthetic images (weather changes, gravel, bare soil) lowered the public score in the first experiments and were used in the final models once pseudo-labeled by a model trained on the original data",
         "Separate checkpoints per target (green at epoch 15, clover and dead at epoch 26): public 0.76128 to 0.76731, private 0.64744 to 0.65615",
         "RandomResizedCrop and RandomErasing are called crucial; Mixup and CutMix (alpha 0.4) helped CV and public",
-        "Accepted that the state-stratified 5-fold split leaks and judged models on the public leaderboard; submitted one final with and one without the post-processing as a hedge",
+        "Accepted that the state-stratified 5-fold split leaks and judged models on the CV-LB correlation and the LB score; submitted one final with and one without the post-processing as a hedge",
         "ViT-L models scored higher on public and ViT-H higher on private; the ensemble before scaling (0.66153 private) was below a single model that the write-up links (0.67156)"
       ],
       "what_didnt_work": [
@@ -201,7 +201,7 @@
       ],
       "summary": "An ensemble of 19 models across model types and CV schemes, built as a hedge against shake-up. The later models fuse two or three backbones (DINOv3 Huge+, ConvNeXtV2-Large, MAE ViT-Base) with a Mamba block over left and right halves and predict green, dead and clover through Softplus heads, with GDM and total derived by sums. Clover and dead predictions are rescaled after the ensemble.",
       "key_points": [
-        "Bet on a large ensemble (19 models, all folds of each architecture) to guard against a shake-up, after giving up on CV in the first month",
+        "Bet on a large ensemble (19 models, all folds of each architecture) to guard against a shake-up, after giving up on CV after the first month",
         "Augmentation that keeps the label: three random vertical cuts with the four strips permuted, plus a left/right swap at p=0.5, and MixUp with lambda 0.2 to 0.3",
         "Three heads (green, dead, clover) with Softplus; GDM = green + clover and total = GDM + dead",
         "Scaling of clover (test distribution looked different) and dead (predictions biased toward the mean): under 0.01 on public",
@@ -959,14 +959,14 @@
     },
     {
       "id": "csiro-biomass/i7",
-      "title": "No validation scheme tracked the private set, and public top-20 pipelines selected on public score or image-level folds fell to ranks 36, 76 and 146 while gold teams hedged",
+      "title": "Several teams could not trust their CV, and three public top-20 pipelines fell to private ranks 36, 76 and 146, while ranks 2 and 3 hedged and other gold teams grouped folds by sampling date or checked seeds",
       "category": "submission_selection_risk",
       "gap_type": "risk_management",
-      "winners_did": "Rank 2 submitted one final with and one without its public-tuned post-processing. Rank 3 gave up on CV after a month and put 19 models from several architectures and CV schemes into the final blend as protection. Rank 5 trained and evaluated with two seeds to verify that its models generalize and grouped folds as a public discussion post advised, which it says made CV and LB agree. Ranks 1 and 10 also built folds from state and sampling date, and rank 7 grouped by sampling date. Rank 10 saw CV and LB as correlated and tried to improve both; rank 1 lists a ranking loss with a strong CV and a poor LB among its failures.",
-      "field_did": "Rank 36 (public top 10) reports only public scores for a weighted blend of five frozen-feature pipelines and judged its synthetic data on the public score. Rank 76 (public 11th) used folds grouped by image, which its README says do not separate dates or regions, and fit per-target blend weights on the same out-of-fold predictions. Rank 146 (public 17th) used date-grouped folds that matched public and, in the author's words, had nothing to do with private. Rank 20 built ensembles without knowing which parts helped. The split is not clean: rank 4 (gold) picked its final by highest public score and credits luck, rank 13 (gold) used shuffled KFold, and rank 2 judged models on the public score while accepting a leaky split.",
+      "winners_did": "Rank 2 submitted one final with and one without its public-tuned post-processing. Rank 3 gave up on CV after a month and put 19 models from several architectures and CV schemes into the final blend as protection. Rank 5 trained and evaluated with two seeds to verify that its models generalize and grouped folds as a public discussion post advised, which it says made CV and LB agree. Ranks 1 and 10 also built folds from state and sampling date, and rank 7 grouped by sampling date. Rank 10 saw CV and LB as correlated and tried to improve both; rank 1 lists a ranking loss with a strong CV and a poor LB among its failures. The write-ups of ranks 1, 7 and 10 describe no hedge in the final selection.",
+      "field_did": "Rank 36 (public top 10) reports only public scores for a weighted blend of five frozen-feature pipelines and judged its synthetic data on the public score. Rank 76 (public 11th) used folds grouped by image, which its README says do not separate dates or regions, and fit per-target blend weights on the same out-of-fold predictions. Rank 146 (public 17th) used date-grouped folds that matched public and, in the author's words, had nothing to do with private. Rank 20 built ensembles without knowing which parts helped. The split is not clean: rank 4 (gold) picked its final by highest public score and credits luck, rank 13 (gold) used shuffled KFold, and rank 2 judged models on the CV-LB correlation and the public score while accepting a leaky split.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Public scores were about 0.10 higher than private for every team and the whole gold zone spans 0.03, so differences of 0.01 on the public leaderboard carried little information. Head designs and blend weights tuned to that signal fit the public images, while seeds, broad ensembles and an untuned second submission average the noise out.",
-      "impact": "Public rank about 10 to private 36, public 11 to private 76, public 17 to private 146. Rank 2's hedge covered a step worth +0.014 private had it failed. Ensembles were not always the safe side: rank 2's ensemble before scaling scored 0.66153 private against 0.67156 for a single model it links, and rank 20's ensembles scored 0.64 against 0.65.",
+      "impact": "Public rank about 10 to private 36, public 11 to private 76, public 17 to private 146. The post-processing that rank 2 hedged turned out to add 0.014 on private (0.66153 to 0.67558), so its hedge was not needed. Ensembles were not always the safe side: rank 2's ensemble before scaling scored 0.66153 private against 0.67156 for a single model it links, and rank 20's ensembles scored 0.64 against 0.65.",
       "transfer": "When the training set has a few hundred samples from a handful of sessions and the public and private scores of early submissions disagree with CV, group folds by session, repeat every comparison over seeds, treat a public gain of the size of the seed noise as no gain, and split the two final submissions between the public-tuned pipeline and one without the public-tuned step.",
       "ranks": [
         1,
@@ -1015,6 +1015,14 @@
           "url": "https://www.kaggle.com/competitions/csiro-biomass/writeups/21nd-soluion-simple-model-data-augmentation",
           "quote": "Everything felt extremely random.",
           "note": "Closing remarks"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/csiro-biomass/writeups/8th-place-solution-singledual-ttt",
+          "note": "StratifiedGroupKFold with sampling date as the group; no hedge or CV-LB relation is described"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/csiro-biomass/writeups/top-10-public-top-36-private-solution",
+          "note": "Title gives public top 10 and private top 36; the score table is public only and no fold scheme is described"
         }
       ],
       "evidence_level": "primary",

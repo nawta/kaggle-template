@@ -86,7 +86,7 @@
         "Adding the bi-LSTM, auxiliary losses and ensembling: public LB 0.35 to 0.33",
         "Augmentation before cropping imitates stage-1 error: x/y shift of plus or minus 10 px and a slice-index shift of plus or minus 2 applied with a probability set from each stage-1 model's measured error rate; the author calls the slice shift crucial",
         "Slice index from a 3D ConvNeXt with a 32-way classification head and an L1 regression head (z/32), five folds per task combined by the per-level median; exact slice 71.08% (classification) and 67.48% (regression), within one slice about 98%",
-        "x/y models pretrained on brendanartley's coordinate dataset were slightly better than ImageNet-pretrained ones",
+        "Sagittal x/y models pretrained on brendanartley's coordinate dataset were slightly better than ImageNet-pretrained ones",
         "Axial slice index follows hengck23's sagittal-to-axial projection method",
         "Small encoders won: ConvNeXt-small beat base and large, trained for 7 epochs (ConvNeXt-small) and 14 epochs (EfficientNet-V2-S)"
       ],
@@ -121,7 +121,7 @@
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/ianpan-kevin-yuji-bartley-2nd-place-solution",
           "kind": "kaggle_writeup",
           "access": "fetched",
-          "note": "Old URL https://www.kaggle.com/c/rsna-2024-lumbar-spine-degenerative-classification/discussion/539452. Three fetches returned only Ian Pan's section; the sections by Yuji, Kevin and Bartley did not come back. The noise threshold in key_points is from a web search summary of this page."
+          "note": "Old URL https://www.kaggle.com/c/rsna-2024-lumbar-spine-degenerative-classification/discussion/539452. Earlier fetches gave only Ian Pan's section; two later ones gave only another section, Yuji's by its code links and the noise step, which states the noise threshold in key_points. The sections by Kevin and Bartley did not come back."
         },
         {
           "url": "https://www.kaggle.com/code/yujiariyasu/rsna-lumbar-spine-2nd-place-solution",
@@ -130,11 +130,11 @@
           "note": "Yuji's inference notebook, named in the search summary as an ensemble of small models."
         }
       ],
-      "summary": "A four-person ensemble; only Ian Pan's part was read. It localizes the slice per level with CNN-transformer models that predict both the distance to the target slice and a slice label, regresses keypoints in 2D, then grades 3-channel crops with simple 2D CNNs trained on 27 jittered crops per target and aggregated over those crops by median or mean at test time. Spinal canal stenosis is predicted from both sagittal T2 and axial T2, and the team retrained on data with noisy samples removed as a last-minute step.",
+      "summary": "A four-person ensemble; this describes Ian Pan's part. (Yuji's part, read later, selects slices, crops with YOLOX boxes and grades five slices on the sagittal side.) Ian's part localizes the slice per level with CNN-transformer models that predict both the distance to the target slice and a slice label, regresses keypoints in 2D, then grades 3-channel crops with simple 2D CNNs trained on 27 jittered crops per target and aggregated over those crops by median or mean at test time. Spinal canal stenosis is predicted from both sagittal T2 and axial T2, and the team retrained on data with noisy samples removed as a last-minute step.",
       "key_points": [
         "27 crops per target (3 slice offsets times 9 in-plane offsets) used for training and aggregated by median or mean at inference; Ian says this improved performance significantly and lists it first among his top three elements",
         "Spinal canal stenosis graded from both sagittal T2 and axial T2 crops, averaged with weight 1 and 0.5 (equal weights made little difference)",
-        "Noise reduction as a last-minute step: per a search summary of Yuji's section, not confirmed on the page, samples whose label differed from the ensemble out-of-fold prediction (CV 0.3687) by 0.8 or more were removed and the classifiers retrained; Ian reports a notable LB improvement and had expected none",
+        "Noise reduction as a last-minute step: samples whose label differed from the ensemble out-of-fold prediction (CV 0.3687) by 0.8 or more were removed and the classifiers retrained; Yuji's section says it improved the score by 1% on both public and private leaderboards, and Ian reports a notable LB improvement and had expected none",
         "Axial slices are labeled into 11 level classes, and a length-5 vector of distances to the sagittal T2 canal levels (mapped with hengck23's code) is concatenated to each slice embedding, which significantly improved predictions that were often off by one level",
         "Slice selection differs by series: minimum predicted distance was better for foraminal, maximum classification score for subarticular",
         "Simple 2D CNNs were the best single models; attention pooling and CLAM-style MIL models (maxvit_tiny_tf_512, coatnet_1_rw_224, NFNet-0, CSN-ResNet101) were added for diversity",
@@ -239,7 +239,7 @@
         "The foraminal stacker takes the outputs for all three conditions, while the gradient-boosted stackers use only inputs of the same condition; predictions for other targets did not help there",
         "For the multi-view model, attention pooling on the features before the transformer with an auxiliary loss is named as a key technique for training it",
         "Patches are normalized by anatomy: sagittal crop scale from the mean distance between the five level keypoints, axial patches warped by an affine transform that puts the left and right keypoints at fixed positions",
-        "Axial levels come from a 2.5D CNN plus LSTM on 128 x 128 slices, sagittal keypoints from UNet-style models trained on the shared Lumbar Coordinate Dataset",
+        "Axial levels come from a 2.5D CNN plus LSTM on 128 x 128 slices, sagittal keypoints from UNet-style models, with the shared Lumbar Coordinate Dataset used in one member's sagittal model",
         "Backbones caformer_s18, resnetrs50, rdnet_tiny, maxxvitv2_nano with several slice-sampling schemes for diversity"
       ],
       "what_didnt_work": [
@@ -278,7 +278,7 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "Stage 1 detects the 25 points as heatmaps with a 2D UNet plus a sequence model, using Gaussian-expanded labels and pretraining on the public coordinate dataset. Stage 2 crops a (5, 64, 64) block around each point and grades it with a 2.5D CNN plus RNN that models only the conditions of the same disc level together, trained in two steps and with CutMix at p = 1.0.",
+      "summary": "Stage 1 detects the 25 points as heatmaps with a 2D UNet plus a sequence model, using Gaussian-expanded labels and the public coordinate dataset. Stage 2 crops a (5, 64, 64) block around each point, resizes it to (5, 128, 128) and grades it with a 2.5D CNN plus RNN that models only the conditions of the same disc level together, trained in two steps and with CutMix at p = 1.0.",
       "key_points": [
         "Level-wise sequence modeling: only the classes of one disc level are modeled together instead of all 25, because conditions co-occur within a level; the authors say it significantly improved the score",
         "Two-step training: first train without class weights to maximize AUC, then freeze the backbone and fine-tune only the head with the weighted competition loss; training with the weighted loss from the start overfit and gave poor AUC",
@@ -611,11 +611,11 @@
       "title": "Localizing each disc level in x, y and slice and grading small crops was the entry ticket to the medal zone, not what split gold from silver",
       "category": "problem_framing",
       "gap_type": "better_execution",
-      "winners_did": "Every gold team read built two stages: models that predict the level keypoints and the slice index for each series (3D ConvNeXt plus 2D regression at rank 1, CNN-transformer slice localizers at rank 2, CenterNet at rank 3, UNet heatmaps with a sequence model at rank 5), then a grader on crops of about five slices around each point. Rank 3 lists the one-stage solution among what did not work, and ranks 1, 3, 4 and 5 trained their keypoint models with brendanartley's public coordinate dataset.",
+      "winners_did": "Every gold team read localized the disc levels first (a 3D ConvNeXt for the slice index plus 2D regression of x and y at rank 1, slice selection plus YOLOX boxes in Yuji's part of rank 2, CenterNet at rank 3, UNet heatmaps with a sequence model at rank 5) and then graded crops around them; rank 7 ensembled this two-stage approach with a one-stage one. The depth of the crops differed: five slices at ranks 1 and 5 and in Yuji's sagittal models at rank 2, 15 sagittal and 10 axial slices at rank 3, and three rather than five at rank 7. Rank 3 lists the one-stage solution among what did not work. Ranks 1, 3, 4 and 5 used the public coordinate dataset shared by brendanartley for keypoint models, at rank 1 to pretrain the sagittal ones and at rank 4 in one member's sagittal model.",
       "field_did": "The public baseline stacked ten evenly spaced slices of each series into one whole-image input with 75 outputs and no localization. Whole-image variants scored 0.55 public (rank 75's attention MIL before crops) and 0.47 public (the full-slice input quoted by rank 27). The silver teams read (ranks 24, 27, 31, 75) had all moved to crops as well, and rank 67 replaced the second stage with YOLOv8 box classes that encode severity, so two-stage cropping separates the medal zone from the baseline and not gold from silver.",
       "contrast_basis": "public_baseline",
       "why_it_mattered": "The finding occupies a few centimetres in a few slices of a whole-spine study. A whole-image model downsamples it away and must learn anatomy and grading from one sample per study, while a crop model sees the lesion at full resolution and gets one training sample per level.",
-      "impact": "Rank 75: public 0.55 on whole slices to 0.43 with YOLOv8 level crops plus adjacent slices. The gold teams that report a public score had 0.33 to 0.355.",
+      "impact": "Rank 75: public 0.55 on whole slices to 0.43 with YOLOv8 level crops plus adjacent slices. The gold write-ups that give a public score give 0.33 (rank 1), 0.35 (Ian Pan's part of rank 2, and rank 7) and 0.355 (rank 6).",
       "transfer": "When the label describes a small anatomical region inside a large volume and point annotations exist for part of the data, build a localizer first and classify crops; expect that everyone near the medals does the same, and plan the remaining effort for the grading stage.",
       "ranks": [
         1,
@@ -642,6 +642,30 @@
         {
           "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/ngel-jacinto-s-nchez-ruiz-27th-place-solution-algo",
           "note": "Quotes 0.47 public for full-slice inputs and explains the move to crops."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/ianpan-kevin-yuji-bartley-2nd-place-solution",
+          "quote": "I use 5 slices centered on those predicted in the 1st stage",
+          "note": "Yuji's section, sagittal models; boxes come from YOLOX."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/spine-chart-4th-place-solution",
+          "quote": "The xy coordinates of the keypoints were taken from the shared",
+          "note": "Said of tattaka's sagittal keypoint model and the Lumbar Coordinate Dataset. Both members grade crops around keypoints."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/two-people-5th-place-solution",
+          "quote": "we ultimately opted for a 2d unet along with a sequential model (transformer, lstm).",
+          "note": "Crops of (5, 64, 64) are resized to (5, 128, 128) for stage 2."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/nvspine-6th-place-solution",
+          "quote": "For localisation of crops, augmenting the target coord position was very effective"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-2024-lumbar-spine-degenerative-classification/writeups/hlip-7th-solution",
+          "quote": "Our solution is an ensemble of 1 stage and 2 stage.",
+          "note": "Crops of 3 or 5 slices; 'we found that 3 works best for my purposes'."
         }
       ],
       "evidence_level": "primary",
@@ -1019,6 +1043,6 @@
     "date": "2026-12-28",
     "model": "claude-fable-5-2",
     "sources_fetched": 17,
-    "limitations": "Write-ups at ranks 8, 9, 11, 12, 13, 14 and 15 exist and were not read. For rank 2 the proxy returned only Ian Pan's section; the parts by Yuji, Kevin and Bartley, including the noise-removal rule, are known only from a search summary. For rank 7 only lhwcv's part was read, not hengck23's one-stage part. The thread 'Summary of Top Team Solutions' and the overview page did not load, so the metric definition and class weights are not from the competition page and n_teams is from the index. The leaderboard extract stops at rank 49, so the silver and bronze cutoffs, the public leaderboard ranks and the size of any shake-up are not established; ranks 67 and 75 are self-reported. No bronze or no-medal write-up was found, so the contrast side is silver teams (ranks 24 to 75) plus the public baseline as rank 75 describes it; the baseline notebook itself was not read. Most write-ups give no ablation numbers, so impact is null for four insights."
+    "limitations": "Write-ups at ranks 8, 9, 11, 12, 13, 14 and 15 exist and were not read. For rank 2 the proxy returned Ian Pan's section and, on a later fetch, Yuji's with the noise-removal rule; the parts by Kevin and Bartley were not read, and i4 was written before Yuji's section was. For rank 7 only lhwcv's part was read, not hengck23's one-stage part. The thread 'Summary of Top Team Solutions' and the overview page did not load, so the metric definition and class weights are not from the competition page and n_teams is from the index. The leaderboard extract stops at rank 49, so the silver and bronze cutoffs, the public leaderboard ranks and the size of any shake-up are not established; ranks 67 and 75 are self-reported. No bronze or no-medal write-up was found, so the contrast side is silver teams (ranks 24 to 75) plus the public baseline as rank 75 describes it; the baseline notebook itself was not read. Most write-ups give no ablation numbers, so impact is null for four insights."
   }
 }

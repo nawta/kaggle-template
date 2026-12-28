@@ -1,26 +1,40 @@
 {
   "id": "reconstruct-the-data-generating-process",
   "title": "Reconstruct how the data and the target were produced, and build that rule into the solution",
-  "statement": "When the data comes from a known collection procedure or the target from a known formula, top teams reverse-engineer it and encode the result (a discrete grid of possible positions, a target whose index-weighted sum is zero, a hidden quantity such as a loan's interest rate) as a feature, an output constraint or a search step. The field models the columns as given, or stops at the generic adjustment found in public notebooks.",
-  "applies_when": "The description defines the target by a formula. The data was collected at fixed points or by a fixed protocol. Predictions or labels take few distinct values. A business quantity that drives the target is missing from the main table but can be derived from related tables. Features are anonymized but may be decodable.",
+  "statement": "When the data comes from a known collection procedure, simulator or generator, or the target from a known formula, top teams reverse-engineer it and encode the result (a discrete grid of possible positions, a target whose index-weighted sum is zero, a hidden quantity such as a loan's interest rate, the constants of the controller that produced an input, a guaranteed minimum group size, the test rows that are not real) as a feature, an output constraint, a training target or a search step. The field models the columns as given, or stops at the generic adjustment found in public notebooks.",
+  "applies_when": "The description defines the target by a formula. The data was collected at fixed points or by a fixed protocol. Predictions or labels take few distinct values. A business quantity that drives the target is missing from the main table but can be derived from related tables. Features are anonymized but may be decodable. The host has published a paper or code about how the data was made, or says the data is synthetic and names the generator. A simple model fits some rows perfectly, a model predicts better than its causal inputs should allow, or a feature built on train plus test raises CV and leaves the leaderboard flat. What the records show: in Home Credit ranks 2, 5 and 10 predicted the hidden term of the current loan from previous applications to rebuild its interest rate (rank 5: +0.002 CV and +0.004 LB). In Optiver ranks 1, 5, 9 and 15 subtracted the index-weighted mean of the predictions. In Ventilator Pressure Prediction ranks 1, 2 and 4 reconstructed the controller behind u_in and solved for the pressure; rank 1 reports that 66% of the data matched, and it scored 0.0575 private against 0.0970 for rank 3, the best team read that did not match. In the NVIDIA Nemotron reasoning challenge, working out how the bit manipulation puzzles were generated raised solver coverage from 85.1% for the public baseline to 97.50% (rank 1), about 99% (rank 2) and 99.4% (rank 4) of the category. In CIBMTR post-HCT survival rank 2 read the SurvivalGAN paper and split the problem accordingly. In Santander the medal teams read removed the synthetic half of the test set before computing value counts on train plus the real test rows (rank 1: about 0.914 to about 0.921 LB once the fake rows were identified). In Shopee every label group has at least two postings, and rank 1's rule, which keeps the nearest other posting unless its distance is over a separate high threshold, moved public 0.724 to 0.743. In CMI Detect Behavior the protocol gives each subject at most one sequence per combination of gesture, orientation and initial behavior, and ranks 2 and 4 made that combination the training target. In Liverpool Ion Switching rank 3 fitted the generator itself, a hidden Markov model composed from the one-channel case. In IEEE-CIS Fraud Detection rank 1 kept its reconstructed client ID for EDA, validation tests and post-processing and gave the model the looser components. Limits: the reconstruction was often open to all (the Ventilator paper and the Shopee rule were on the forum, and silver teams also used the Shopee rule), so the gap came from acting on it. Much of what this finds exists only because of how the data set was built (a simulator's constants, synthetic test rows, a protocol that fixes counts per subject). That is why the pattern also carries the leak_exploitation category: read the rules, and do not expect such a finding to hold for data collected another way.",
   "how_to_apply": [
-    "Read the data description and the host's posts for how each field and the target were made, and rewrite the target formula yourself.",
-    "Check labels for discreteness: unique values, grids, rounding. If the true answers lie on a grid, search over the grid instead of regressing freely.",
-    "Derive exact identities (a weighted sum equal to zero, monotone relations) and project predictions onto them, with the true weights and not a plain average.",
-    "Try to recover hidden quantities from related tables, and to decode anonymized features by guessing their types.",
-    "Validate each reconstructed rule on out-of-fold predictions before relying on it.",
-    "Extend the reconstruction to the test set where it differs from train, for example by adding grid points for areas the training data does not cover."
+    "Read the data description, the host's posts and any paper or code the host has published for how each field and the target were made, and rewrite the target formula yourself. If the data is synthetic, read the generator's paper for how labels are produced.",
+    "Check labels for discreteness: unique values, grids, rounding. If the true answers lie on a grid, search over the grid instead of regressing freely, and use discreteness as an exactness test: accept a reconstructed value only where it lands on the allowed values.",
+    "Derive exact identities (a weighted sum equal to zero, monotone relations, a minimum group size, a count per group that the protocol fixes) and project predictions onto them, with the true weights and not a plain average.",
+    "Try to recover hidden quantities from related tables, and to decode anonymized features by guessing their types. When a key can only be reconstructed approximately, give the model its components and two or three granularities of it, and keep the strictest version for post-processing and diagnostics.",
+    "Validate each reconstructed rule on out-of-fold predictions before relying on it. Where rows come from a hidden program, measure how many of them a deterministic solver built from the reconstruction covers, per category.",
+    "Extend the reconstruction to the test set where it differs from train, for example by adding grid points for areas the training data does not cover, or by finding the test rows that are synthetic or duplicated before computing statistics over them."
   ],
-  "anti_pattern": "Feeding the columns to a strong generic model and stopping at standard aggregates. In Indoor Location & Navigation the well-known models were a baseline; the winners' margin, more than 30% better than second place, came from the grid structure left by the collection process.",
+  "anti_pattern": "Feeding the columns to a strong generic model and stopping at standard aggregates. In Indoor Location & Navigation the well-known models were a baseline; the winners' margin, more than 30% better than second place, came from the grid structure left by the collection process. In Ventilator Pressure Prediction rank 3 writes that it missed the hosts' paper, and rank 16 had the paper, did not follow its controller material and spent two days snapping predictions to the discrete values with no gain.",
   "domains": [],
   "categories": [
     "data_understanding",
     "domain_knowledge",
-    "postprocessing"
+    "postprocessing",
+    "leak_exploitation"
   ],
   "supporting_insights": [
     "home-credit-default-risk/i1",
-    "optiver-trading-at-the-close/i2"
+    "optiver-trading-at-the-close/i2",
+    "ventilator-pressure-prediction/i2",
+    "ventilator-pressure-prediction/i1",
+    "nvidia-nemotron-model-reasoning-challenge/i1",
+    "equity-post-HCT-survival-predictions/i7",
+    "santander-customer-transaction-prediction/i2",
+    "shopee-product-matching/i2",
+    "cmi-detect-behavior-with-sensor-data/i2",
+    "cmi-detect-behavior-with-sensor-data/i1",
+    "liverpool-ion-switching/i5",
+    "liverpool-ion-switching/i1",
+    "liverpool-ion-switching/i4",
+    "ieee-fraud-detection/i6",
+    "ieee-fraud-detection/i1"
   ],
   "evidence": [
     {
@@ -45,6 +59,15 @@
     "constraint projection",
     "decode anonymized features",
     "collection quirk",
+    "host paper",
+    "pid controller",
+    "puzzle generator",
+    "synthetic test rows",
+    "fake test rows",
+    "minimum group size",
+    "protocol counts",
+    "reconstructed id",
+    "solver coverage",
     "データの生成過程"
   ]
 }

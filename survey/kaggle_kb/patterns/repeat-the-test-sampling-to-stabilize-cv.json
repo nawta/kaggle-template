@@ -1,24 +1,45 @@
 {
   "id": "repeat-the-test-sampling-to-stabilize-cv",
   "title": "Stabilize a noisy validation score by repeating the test set's sampling and averaging",
-  "statement": "When one validation run moves by more than the gain under test, top teams re-create the test set's sampling many times (random truncation, new seeds, new fold assignments) and judge each change on the average. Before the final choice they also look at how much a candidate varies across simulated public/private splits.",
-  "applies_when": "Small data, a discrete or threshold-based metric such as QWK, a test set built by sampling one item per user, fold scores that differ widely, or a score that changes when only the seed changes. Check by retraining one configuration with several seeds.",
+  "statement": "When one validation run moves by more than the gain under test, top teams re-create the test set's sampling many times (random truncation, new seeds, new fold assignments, several past time windows) and judge each change on the average. Before the final choice some also look at how much a candidate varies across simulated public/private splits or across windows.",
+  "applies_when": "Small data, a discrete or threshold-based metric such as QWK, a metric computed per subgroup (the stratified C-index of the post-HCT survival competition), a test set built by sampling one item per user, fold scores that differ widely, stochastic generation, or a score that changes when only the seed changes. Check by retraining one configuration with several seeds: in MAP, rank 1's three seeds of one configuration ranged from 0.9421 to 0.9450 validation MAP@3, while a larger model moved the 3-seed ensemble by 0.0007. The repeats are not needed where the data is large and one fixed sample or holdout already tracks the leaderboard: OTTO rank 1 ran experiments with 5% of the data for training and another 10% for evaluation, and in ASL Fingerspelling, where a full K-fold per idea was unaffordable, top teams validated on a single holdout. Less noise did not always buy a result: in ICR a rank 2555 author cut the fold standard deviation from over 0.1 to 0.05-0.06 and reports no change in outcome. When a few groups carry the score, see make-validation-robust-to-the-few-groups-that-dominate-the-metric.",
   "how_to_apply": [
-    "Measure the noise floor first: retrain the same configuration with several seeds and record the spread of the validation score.",
-    "If the test set is a sample of a process you can replay (for example one randomly truncated history per user), draw the validation set the same way many times and average the metric over the draws.",
-    "Average several seeds or repeated K-fold runs before comparing two configurations. Tune on one split and confirm on another, so that a tuned value is not a property of the split.",
-    "Before choosing final submissions, cut the out-of-fold predictions into many random virtual public/private parts and compare the spread of each candidate's rank or score, not only its mean.",
-    "If the spread of single models is large and averaging shrinks it, plan for an ensemble of seeds or models as the final submission instead of one best model."
+    "Measure the noise floor first: retrain the same configuration with several seeds and record the spread of the validation score. In BirdCLEF 2026 rank 9 measured seed noise of about +/-0.02 on local validation.",
+    "If the test set is a sample of a process you can replay (for example one randomly truncated history per user, or a forecast horizon), draw the validation set the same way many times and average the metric over the draws. Data Science Bowl 2019 teams averaged tens to hundreds of truncated draws; M5 teams scored 3 to 14 past 28-day windows, and rank 1 selected on the mean and the standard deviation across them.",
+    "Average several seeds or repeated K-fold runs before comparing two configurations: 5 seeds on 5 folds (CommonLit Readability rank 4), 20 to 100 split seeds (post-HCT rank 3), 45 seeds on 10 folds for XGBoost and LightGBM (Linking Writing Processes rank 2). Tune on one split and confirm on another, so that a tuned value is not a property of the split. When the final submission will average several runs, score the averaged ensemble inside each fold and never tune the seed (Quora rank 1); the same holds for leaderboard checks (BirdCLEF 2025 rank 1 submitted each idea as an ensemble of 2 to 5 fold models).",
+    "Keep the cost down by screening: three seeds on one fold, and the full 5 folds only for changes that pass (Feedback Prize ELL rank 5), or all windows on a three-store subset (M5 rank 7). With stochastic generation, store many samples per problem once and re-score subsets for each setting (AIMO 2 rank 9).",
+    "For a gain smaller than the spread, test it on the repeats and limit how many ideas go through the test: a paired t-test over 10 repeated 5-fold runs (ISIC 2024 rank 1), or a promotion gate of 768 to 1,536 games with z above 2 (Kaggriculture rank 3). In ladder competitions the repeats are games: Orbit Wars rank 3 ran 1,024 evaluation games in parallel and rank 7 about 512 games per matchup. Check also that the gain holds under several split patterns (ROGII rank 3 trained its models under five).",
+    "Before choosing final submissions, cut the out-of-fold predictions into many random virtual public/private parts and compare the spread of each candidate's rank or score, not only its mean. If the spread of single models is large and averaging shrinks it, plan for an ensemble of seeds or models as the final submission instead of one best model."
   ],
-  "anti_pattern": "Accepting or rejecting each idea from a single 5-fold run whose seed noise exceeds the idea's effect, and then fitting thresholds to a public board of about 1,000 rows.",
+  "anti_pattern": "Accepting or rejecting each idea from a single 5-fold run whose seed noise exceeds the idea's effect, and then fitting thresholds to a public board of about 1,000 rows. Two related forms in the records: fixing the seed or tuning it as if it were a hyperparameter (Quora, by rank 1's account of the field), and giving up on CV instead of averaging seeds (CommonLit Readability, where rank 3 stopped looking at CV, selected on the public leaderboard and left a 0.446 private model unselected).",
   "domains": [],
   "categories": [
     "validation_strategy",
     "submission_selection_risk"
   ],
   "supporting_insights": [
-    "learning-agency-lab-automated-essay-scoring-2/i5",
-    "google-research-identify-contrails-reduce-global-warming/i5"
+    "data-science-bowl-2019/i1",
+    "m5-forecasting-accuracy/i1",
+    "commonlitreadabilityprize/i4",
+    "equity-post-HCT-survival-predictions/i4",
+    "linking-writing-processes-to-writing-quality/i1",
+    "quora-insincere-questions-classification/i4",
+    "map-charting-student-math-misunderstandings/i1",
+    "feedback-prize-english-language-learning/i5",
+    "isic-2024-challenge/i4",
+    "kaggriculture/i7",
+    "rogii-wellbore-geology-prediction/i4",
+    "ai-mathematical-olympiad-progress-prize-2/i5",
+    "birdclef-2025/i7",
+    "birdclef-2026/i5",
+    "icr-identify-age-related-conditions/i6",
+    "otto-recommender-system/i6",
+    "asl-fingerspelling/i8",
+    "orbit-wars/i8",
+    "data-science-bowl-2019/i2",
+    "data-science-bowl-2019/i5",
+    "cmi-detect-behavior-with-sensor-data/i5",
+    "llms-you-cant-please-them-all/i7"
   ],
   "evidence": [
     {
@@ -53,6 +74,10 @@
     "robustness",
     "bootstrap leaderboard",
     "シード平均",
-    "安定したCV"
+    "安定したCV",
+    "paired t-test",
+    "backtest windows",
+    "noise floor",
+    "multi-seed comparison"
   ]
 }

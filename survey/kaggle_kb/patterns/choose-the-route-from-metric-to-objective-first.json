@@ -1,19 +1,25 @@
 {
   "id": "choose-the-route-from-metric-to-objective-first",
   "title": "Decide how the competition metric will be optimized before building models",
-  "statement": "When the competition metric is not a loss the model library optimizes natively, top teams decide at the start which of five routes connects the metric to training: a native objective, a transformed training set, a proxy plus post-processing, a custom loss, or a proxy with early stopping on the metric. The field trains on the default loss and reads the metric only at the end.",
-  "applies_when": "Any competition whose metric is not plain MSE or log loss: percentage errors (MSPE, MAPE), RMSLE, MAE with tree models, AUC, accuracy, kappa, F-scores, or a host-defined score. Signal that the route is wrong: a model with a better training loss gets a worse metric, or predictions are systematically biased in one direction.",
+  "statement": "When the competition metric is not a loss the model library optimizes natively, top teams decide at the start which of five routes connects the metric to training: a native objective, a transformed training set, a proxy plus post-processing, a custom loss, or a proxy with early stopping on the metric. In the records, some lower-ranked teams trained and judged on a standard loss (M5 rank 385) or submitted raw detector confidences as probabilities (RSNA 2024 Lumbar Spine rank 67).",
+  "applies_when": "Any competition whose metric is not plain MSE or log loss: percentage errors (MSPE, MAPE), RMSLE, MAE with tree models, AUC, accuracy, kappa, F-scores, or a host-defined score. Signal that the route is wrong: a model with a better training loss gets a worse metric, or predictions are systematically biased in one direction. The records add a caution to 'optimize exactly that metric': the direct route failed for some top teams, who then brought the metric in at the edges. In M5, rank 3 found WRMSSE as a training loss did not work and rank 14 found that a custom objective did not improve CV; ranks 3, 4 and 14 kept a Tweedie objective, ranks 3 and 4 scored every candidate with a local WRMSSE, and rank 14 weighted training rows by the dollar sales that weight the metric. In RSNA 2024 Lumbar Spine, rank 5 found that training on the weighted loss from the start overfit, trained without class weights first, and then fine-tuned only the head on the weighted competition loss, while rank 6 fitted an MLP on its models' logits directly to the competition metric. The output side of the same decision, which predictions the metric pays for, is the pattern decode-to-what-the-metric-pays-for.",
   "how_to_apply": [
-    "Write down the metric formula and what constant prediction optimizes it. This shows the bias the metric rewards.",
+    "Write down the metric formula and what constant prediction optimizes it. This shows the bias the metric rewards. Build an exact local scorer first if the metric is weighted, hierarchical or host-defined.",
     "Pick the route. Native: MSE and log loss need nothing. Transform the training set and optimize a standard loss: MSPE, MAPE, RMSLE. Optimize a proxy and post-process: accuracy, kappa. Custom loss: when the metric has a usable smooth form. Otherwise optimize a proxy and early-stop on the metric.",
     "For MAE with GBDT, where the gradient is discontinuous, use a smooth stand-in such as Fair or Pseudo-Huber as a custom objective.",
-    "For log loss, check calibration of the final predictions and fix it with Platt scaling (logistic regression on the predictions), isotonic regression, or a stacked model on the predictions.",
-    "Set the early-stopping and model-selection metric to the competition metric, or to a stable proxy of it, never to the training loss by default."
+    "For log loss, check calibration of the final predictions and fix it with Platt scaling (logistic regression on the predictions), isotonic regression, a stacked model on the predictions, or a temperature.",
+    "Set the early-stopping and model-selection metric to the competition metric, or to a stable proxy of it, never to the training loss by default.",
+    "When a loss built from the metric is unstable or overfits, keep a likelihood suited to the target and bring the metric in through sample weights, or train the backbone on the stable loss and fit only the head or a small stacker on the exact metric."
   ],
-  "anti_pattern": "Training with the library default objective, selecting checkpoints by that loss, and submitting raw outputs for a metric that rewards a different decision boundary or a different central tendency.",
+  "anti_pattern": "Training with the library default objective, selecting checkpoints by that loss, and submitting raw outputs (for example detector confidences or similarity scores as probabilities under a log loss) for a metric that rewards a different decision boundary or a different central tendency.",
   "domains": [],
   "categories": ["metric_optimization", "loss_function", "postprocessing"],
-  "supporting_insights": ["google-research-identify-contrails-reduce-global-warming/i6"],
+  "supporting_insights": [
+    "google-research-identify-contrails-reduce-global-warming/i6",
+    "m5-forecasting-accuracy/i6",
+    "rsna-2024-lumbar-spine-degenerative-classification/i7",
+    "birdclef-2025/i4"
+  ],
   "evidence": [
     {
       "url": "https://github.com/MachineLearningJournalClub/HowToTackleAMLCompetition",

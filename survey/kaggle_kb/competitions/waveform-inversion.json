@@ -19,7 +19,7 @@
   "metric": "Mean Absolute Error",
   "n_teams": 1365,
   "summary": "Full waveform inversion as supervised learning: predict a 70x70 subsurface velocity map (values 1500 to 4500) from simulated seismic recordings of shape (5 sources, 1000 time steps, 70 receivers), on OpenFWI data from ten families (FlatVel, CurveVel, FlatFault, CurveFault and Style, each in an A and a B variant). The input is the output of a known acoustic wave simulator applied to the target, so anyone who reproduces that simulator can label new data exactly, check any prediction against the measured input, and do both on the test set. The data is large (about 470k samples, roughly 600 GB) and the error concentrates in a few families such as Style_B and CurveFault_B.",
-  "baseline": "Bartley's public notebooks set the default: a U-Net with a pretrained ConvNeXt or CAFormer encoder trained on the OpenFWI pairs as given, with horizontal flip as the only augmentation. The 'CAFormer - Full Resolution Improved' notebook scores 28.81635 private, which is worse than rank 50 (23.64); its exact rank was not read. Rank 45 (silver, 23.1) is that code trained for 150 to 200 epochs on five backbones and combined with a weighted median, with no synthetic data.",
+  "baseline": "Bartley's public notebooks set the default: a U-Net with a pretrained ConvNeXt or CAFormer encoder trained on the OpenFWI pairs as given, with horizontal flip as the only augmentation. The 'CAFormer - Full Resolution Improved' notebook scores 28.81635 private, which is worse than rank 50 (23.64); its exact rank was not read. Rank 45 (silver, 23.1) is that code trained on five backbones (150 to 258 epochs per ConvNeXt or CAFormer run, 50 for InternImage), with a weighted median of submissions as the final entry and no synthetic data.",
   "what_separated_top": "The top teams got a copy of the host's forward simulator running (their own GPU port or a public notebook's) and used it as an unlimited source of exact supervision: new (velocity, seismic) pairs from augmented or blended velocity maps (ranks 1, 3, 4, 5, 6, 9; 10x or more at ranks 1, 3, 4, 5 and 6), exactly labelled test-like pairs made by simulating their own test predictions (ranks 1 and 6), or direct physics inversion of each test sample from a neural initial guess (ranks 2 and 5). The field trained the public ConvNeXt/CAFormer U-Net on the fixed dataset, where larger models overfit and extra epochs ran out near 23 MAE.",
   "leaderboard_note": "Private scores (MAE, lower is better): rank 1 6.92, rank 2 7.66, rank 3 8.43, rank 6 8.93, rank 7 10.73, gold cutoff (rank 12) 12.42, rank 21 13.93, rank 22 16.05, rank 49 (still silver) 23.60. The silver cutoff (rank 68 by Kaggle's 5% rule) and the bronze cutoff were not read. No shake-up: the rank 1 write-up notes that no team in the top 28 changed place, and every team that reports both scores (ranks 1, 3, 6, 24, 45) has public and private within 0.1 of each other. Rank 3's leaderboard score comes from a submission with an inference bug; the author reports 7.99 private after the fix, which does not change the rank.",
   "sources": [
@@ -93,7 +93,7 @@
         "Synthetic data: FiveCrop and 5x RandomAffine of existing velocity maps pushed through a public forward-modelling notebook that the author sped up with torch.compile, about 4.7M samples",
         "Iterative Pseudo: after each epoch predict validation and test (about 95k samples), forward-model the predictions into seismic inputs and train on those pairs in the next epoch",
         "Top4: the model trained further on four families only: CV 7.5, public/private 7.0/7.0; adding an 896x896 Top4 model: CV 7.28, public/private 6.9/6.9",
-        "The author judged the model 'severely underfitting' and kept restarting at larger image size; the write-up counts 570 epochs with pretraining epochs weighted 10x",
+        "The author judged the model 'severely underfitting' and wrote that a larger image size and restarted training could lead to much better scores; the write-up counts 570 epochs with pretraining epochs weighted 10x",
         "AdamW, LR 1e-4 with cosine annealing to about 1e-5, horizontal flip, flip TTA, EMA; 440k train and 30k validation samples"
       ],
       "what_didnt_work": [
@@ -197,7 +197,7 @@
         "Model: input 288x70x5 patched to 18x18x384, 28 conv + transformer blocks, projected to 70x70; the conv blocks 'help a lot with convergence'",
         "Loss MAE plus a confidence head trained to predict its own MAE",
         "A third model focused on Style families improved Style_B by about 2; two flip-variant models ensembled reached 8.7 on the leaderboard",
-        "Validation set of 10K samples, 1K per family, used for per-family ensemble weights and post-processing decisions; about 10 checkpoints per model are averaged",
+        "Validation set of 10K samples, 1K per family, used to set per-family ensemble weights and to measure post-processing; about 10 checkpoints per model are averaged",
         "Post-processing on validation: clip and round to integers outside the Style families 0.03, snapping grouped values to the most prominent value 0.1; the author says this decided 4th versus 5th place"
       ],
       "what_didnt_work": [
@@ -383,7 +383,7 @@
           "note": "Old URL: https://www.kaggle.com/competitions/waveform-inversion/discussion/587553"
         }
       ],
-      "summary": "Bartley's public code trained longer on the full OpenFWI data with no resizing, no augmentation and no synthetic data: ConvNeXt-Base and -Large, two CAFormers and Flash InternImage for 150 to 200 epochs, combined as a weighted median of 9 submissions. Public 23.2, private 23.1. The author names synthetic data and higher resolution as what the top teams had.",
+      "summary": "Bartley's public code trained longer on the full OpenFWI data with no resizing, no augmentation and no synthetic data: ConvNeXt-Base and -Large and two CAFormers for 150 to 258 epochs per run and Flash InternImage for 50, with a weighted median of 9 submissions as the final entry. Public 23.2, private 23.1. The author names synthetic data and higher resolution as what the top teams had.",
       "key_points": [
         "Weighted median of 9 submissions: public 23.2 against 25.7 for the best single model (ConvNeXt-Base, 200 epochs, CV 23.87); simple median 23.4",
         "On the fixed dataset ConvNeXt-Large was worse than Base (CV 26.08 against 25.58 at 150 epochs) with more overfitting and an earlier plateau",
@@ -616,11 +616,11 @@
     },
     {
       "id": "waveform-inversion/i6",
-      "title": "With simulator data the models underfit, so the top spent days to weeks of multi-GPU training where the field stopped at 150 to 200 epochs on one card",
+      "title": "With simulator data the models underfit, so the top spent days to weeks of multi-GPU or TPU training, while longer training on the fixed data ended near 23",
       "category": "compute_scaling",
       "gap_type": "scale_compute",
-      "winners_did": "Rank 1 trained for about 15 days on 4x RTX 5090, judged the model 'severely underfitting' and kept restarting at larger image size. Rank 3 used more than 13 TB of storage and 5.5 days on 4x A100 80G and says more data and epochs would improve further. Rank 4 trained for about three weeks on TPU on probably more than 10M samples. Rank 5 used several 8x A100 nodes plus 32 rented 4090s. Rank 2's physics inversion cost about $700 of cloud compute, which the author calls in line with other top solutions.",
-      "field_did": "Rank 27 had one GPU on which a single run over the roughly 600 GB of data took more than a week, so only a few trials were possible. Rank 45 trained on an RTX 3090 and an A100 for 150 to 200 epochs on the fixed data, where ConvNeXt-Large overfit and scored worse than Base. Rank 24 ran its simulations on CPU instances. The public CAFormer notebook trains in 48 minutes on two T4s on 72x72 preprocessed data.",
+      "winners_did": "Rank 1 trained for about 15 days on 4x RTX 5090, judged the model 'severely underfitting' and wrote that a larger image size and restarted training could lead to much better scores. Rank 3 used more than 13 TB of storage and about 5.5 days of 4x A100 80G in total and says more data and epochs could improve further. Rank 4 trained its roughly 100M-parameter model for about three weeks, on TPU, and generated probably more than 10M samples. Rank 5 used 3x8 A100, 2x4 A100 and 8x L20 plus 32 rented 4090s. Rank 2's physics inversion cost about $700 of cloud compute, which the author calls in line with other top solutions.",
+      "field_did": "Rank 27 had one GPU on which a single run over the roughly 600 GB of data took more than a week, so only a few trials were possible. Rank 45 trained on an RTX 3090 and an A100 on the fixed data, for 150 to 258 epochs per ConvNeXt or CAFormer run and 50 for InternImage, where ConvNeXt-Large overfit and scored worse than Base. Rank 24 ran its simulations on CPU instances. The public CAFormer notebook trains in 48 minutes on two T4s on 72x72 preprocessed data.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Once new labelled data is free, the limit moves from overfitting to how many samples and steps a team can afford, and ranks 1, 3 and 6 each write that more data or longer training would have improved their score further. The same budget without simulator data bought little: on the fixed set the larger model was worse.",
       "impact": null,
@@ -645,6 +645,11 @@
         {
           "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/f-a-m-a-s-team-famas-5th-place-solution",
           "note": "Compute list: 3x8 A100 + 2x4 A100 + 8x L20 plus rented 32x 4090"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/jeroen-cottaar-2nd-place-solution-with-code-refine",
+          "quote": "This is in line with other top solutions.",
+          "note": "About $700 of cloud compute to develop and run"
         },
         {
           "url": "https://note.com/ymg_aq/n/n78158f97704a",
@@ -691,7 +696,7 @@
       "title": "Public and private agreed within 0.1, so the leaderboard was safe to read; the validation mistake was a hold-out of 20 public files",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 1 held out 30k of about 470k samples, ran its test-time pseudo-labeling on validation and test alike, and saw CV 7.28 against 6.9/6.9 on the leaderboard. Rank 4 kept a 10K validation set with 1K per family and used it for per-family ensemble weights and post-processing choices worth about 0.1 each. Rank 3 held out 20% and trained on it only in the last stage. Rank 9 split by file into 8 folds.",
+      "winners_did": "Rank 1 held out 30k of about 470k samples, predicted validation and test alike in its pseudo-labeling step, and saw CV 7.28 against 6.9/6.9 on the leaderboard. Rank 4 kept a 10K validation set with 1K per family, set its per-family ensemble weights on it (about 0.1) and measured its post-processing on it (0.1 for snapping values, 0.03 for rounding and clipping). Rank 3 held out 20% and trained on it only in the last stage. Rank 9 split by file into 8 folds and trained about 6 models over 3 of them.",
       "field_did": "Rank 20 validated on 20 files taken from a public notebook, saw CV stop tracking the leaderboard at about 12, fell back on frequent submissions, dropped a family-routed decoder because it improved CV but not the leaderboard, and names the small non-random validation set as a regret. Rank 24 chose models by leaderboard feedback. Rank 45's 12% hold-out from the public code tracked the leaderboard, and the author still calls the public-private agreement lucky.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "Train and test come from the same generators and the test set is large, so the public score was a low-noise estimate and nobody in the top 28 moved on private. The risk was on the local side: decisions per family and gains of about 0.1 need a hold-out large and balanced enough to resolve them, and a hold-out that does not receive the test-derived training data stops measuring what the leaderboard measures. The second point is the surveyor's reading of why rank 20's CV diverged; the author gives no cause.",
@@ -710,7 +715,25 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/greysnow-4th-place-solution-for-the-gwi-competitio",
-          "note": "Validation of 10K samples, 1K per family, used for ensemble weights and post-processing decisions"
+          "note": "Validation of 10K samples, 1K per family, used for ensemble weights and to measure post-processing; the write-up gives the post-processing gain as 0.1 in one place and 0.01 in others"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/tascj-3rd-place-solution",
+          "quote": "After fixing the bug, the score is (Public 7.96, Private 7.99).",
+          "note": "MAE 8.1 on 20% validation data in stage 1; stage 3 is one epoch on the validation data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/dieter-9th-place-custom-cuda-kernel-for-wave-propa",
+          "quote": "I simple split the data by file into 8 folds.",
+          "note": "About 6 models over 3 of the 8 folds, for time reasons"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/hyd-6th-place-solution-summary",
+          "note": "Public/private 9.9/10.0 before and 8.8/8.9 after stage 2"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/sshiyu-24th-place-solution",
+          "note": "Public and private 16.4"
         },
         {
           "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/iwa-iwa-45th-place-solution",

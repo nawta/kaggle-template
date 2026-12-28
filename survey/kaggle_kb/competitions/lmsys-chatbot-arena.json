@@ -26,7 +26,7 @@
   "summary": "Given a Chatbot Arena battle (one or more user prompts and the responses of two anonymous LLMs), predict the probabilities that the user preferred model A, model B, or called a tie. Human preference labels are noisy, conversations run to thousands of tokens, and the notebook had to finish in 9 hours on two T4 GPUs without internet, which capped inference at roughly two or three 8B-9B models. Days before the deadline a label leak was found in a public host notebook, so the host replaced the private test set with unpublished data and reran every submission.",
   "baseline": "The common starting point was emiz6413's public pair of notebooks: gemma-2-9b-it with a sequence-classification head, 4-bit QLoRA, trained on the competition data. Rank 16 reports it at 0.941 on the old public leaderboard with its TTA flag off and 0.926 with it on (log loss, lower is better). Ranks 16 and 26 both state that they built on it; rank 26 took it to 0.893 public and 0.98728 on the final leaderboard. Where the unmodified notebook placed was not established.",
   "what_separated_top": "The gold teams gave an 8B-9B classifier more preference signal than the roughly 55k competition rows plus 21k deduplicated extra rows held: rank 1 distilled the fold logits of Llama3-70B and Qwen2-72B teachers into Gemma2-9B, ranks 2, 3, 4, and 9 soft-labeled 30k to 500k+ extra conversation pairs, and ranks 2, 3, 5, 9, and 13 started from reward models or pretrained on public preference data. The silver teams read at ranks 16 and 26 tuned the public Gemma-2 QLoRA recipe on the labeled data only (LoRA capacity, max length, swap TTA, truncation side); rank 21 is the exception, with pseudo labels on a selection of the 100k UltraFeedback rows.",
-  "leaderboard_note": "Final scores are on the replacement test set and are log loss, lower is better. Rank 1 scored 0.96898, rank 2 0.97425, rank 5 0.98129. Gold reached rank 13 (0.98392); rank 14, the first silver row, shows the same 0.98392. Rank 49 (silver) scored 0.99076; the silver and bronze cutoffs were not read. The same submissions scored about 0.10 lower on the old public leaderboard (rank 9: 0.881 public, 0.9828 final; rank 26: 0.893 public, 0.98728 final), so the new test data was harder for everyone; no source read explains why. Among the teams read, the old public order held: 0.868 to 0.881 public for ranks 1, 2, 3, and 9, 0.885 for rank 16, 0.891 for rank 21, 0.893 for rank 26. Most top rows carry '(no leak)' in the team name; the pages read do not define the tag.",
+  "leaderboard_note": "Final scores are on the replacement test set and are log loss, lower is better. Rank 1 scored 0.96898, rank 2 0.97425, rank 5 0.98129. Gold reached rank 13 (0.98392); rank 14, the first silver row, shows the same 0.98392. Rank 49 (silver) scored 0.99076; the silver and bronze cutoffs were not read. The same submissions scored about 0.10 lower on the old public leaderboard (rank 9: 0.881 public, 0.9828 final; rank 26: 0.893 public, 0.98728 final), so the new test data was harder for the teams read that report both scores; no source read explains why. Among the teams read, the old public order held: 0.868 to 0.881 public for ranks 1, 2, 3, and 9, 0.885 for rank 16, 0.891 for rank 21, 0.893 for rank 26. Most top rows carry '(no leak)' in the team name; the pages read do not define the tag.",
   "sources": [
     {
       "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/leaderboard",
@@ -204,7 +204,7 @@
         "Fine-tuning started from reward models; Mark calls the Gemma2 reward model easily the best backbone",
         "QLoRA on all linear layers with r=64 and alpha=16 at sequence length 1800 (Mark); r=32, alpha=64, and label smoothing 0.03 (Raja's baseline). For conversations over 4 turns Raja kept the first 2 and last 2 turns",
         "A/B-swap TTA gave about 0.007 depending on the backbone; disabling Gemma2 softcapping improved CV and the leaderboard by about 0.002",
-        "Before pseudo labeling the CV/LB correlation was extremely tight, and 0.001 CV gains showed up on the leaderboard; with pseudo labels CV was a lot lower and the offset changed",
+        "The CV/LB correlation was extremely tight except for a break caused by pseudo labels, which made CV a lot lower; with them the correlation was still tight, and 0.001 CV gains showed up on the leaderboard",
         "Raja's baseline removed about 300 high-loss competition examples and added public reward sets (arena-hard, a subset of reward-bench, mt-bench)"
       ],
       "what_didnt_work": [
@@ -238,7 +238,7 @@
         "Stage 2 trained a new model on over 100k rows: the stage 1 data plus 30,000 UltraFeedback samples pseudo-labeled by the stage 1 model",
         "Truncation template: when the conversation exceeds max_length, the last round is cut so that the prompt gets about 20% of the remaining tokens and each response about 40%; a round with fewer than 80 tokens left is dropped with all later rounds",
         "LoRA r=64, alpha=16, dropout 0.05 on q/k/v/o/gate/up/down projections with freeze_layers=0, bf16, max length 2048 in training and 3072 at inference; 10 to 15 hours per run on 4 x A100 40GB",
-        "A 20-split fold scheme of which one fold is held out, to keep more data for training",
+        "A 20-split fold scheme of which only one fold was trained, to keep more data for training; how the split was made is not stated",
         "Post-processing: an empty response_a sets the prediction to [0.04, 0.88, 0.08] for (A, B, tie), an empty response_b to [0.88, 0.04, 0.08], and identical responses to [0.06, 0.06, 0.88]; the values stay away from 0 and 1 because of log loss and label noise",
         "The write-up reports no CV or leaderboard numbers for single steps"
       ],
@@ -803,14 +803,14 @@
     },
     {
       "id": "lmsys-chatbot-arena/i8",
-      "title": "A fixed holdout that tracked the leaderboard to 0.001 let top teams select on CV, and those selections held when the test set was replaced after the leak",
+      "title": "Local validation that tracked the leaderboard closely gave top teams a basis for selecting on CV, and they stayed on top when the test set was replaced after the leak",
       "category": "validation_strategy",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 2 held out 20% with StratifiedGroupKFold grouped by prompt and then trained on all data; rank 1 used 5 folds of the Kaggle data and rank 4 one fold of 20. Ranks 1 and 3 report a very consistent CV/LB relation, with 0.001 CV gains showing on the leaderboard before pseudo labeling, and a rank 2 member says that correlation was the reason the team spent GPU hours on large runs. When the host replaced the private test set and reran all submissions, log loss rose by about 0.10 for everyone and these teams finished 1st to 3rd.",
+      "winners_did": "Rank 2 held out 20% with StratifiedGroupKFold grouped by prompt and later retrained its ArmoRM model on all data; rank 1 used 5 folds of the Kaggle data, rank 4 trained only one fold of a 20-split scheme, and rank 3 does not describe its split. Rank 1 calls CV and leaderboard very consistent. Rank 3 calls the relation extremely tight apart from a break in the offset caused by pseudo labels, after which 0.001 CV gains still showed on the leaderboard. A rank 2 member says the high CV/LB correlation was the reason the team spent GPU hours on training. The host then replaced the private test set and reran the submissions, and these teams finished 1st to 3rd.",
       "field_did": "Not established from a direct source. The self-reported rank 52 repository tuned its blend weights on the public leaderboard, and rank 21 fit one of its two models on all data with no local validation and validated the other on a single fold that turned out to be the hardest. In the leak thread a competitor argues that model selection had become flawed and tascj notes that the leak made the CV/LB correlation unknown. How many teams lost places because their public scores had been tuned to, or contaminated by, the old test set was not found.",
       "contrast_basis": "inferred",
       "why_it_mattered": "The final ranking was computed on unpublished data that no leaderboard feedback had ever touched, and its log loss level differed from the old leaderboard by about 0.10. Only choices made on a local holdout carried over by construction; among the teams read the old public order did carry over, which says the leaderboard had been trustworthy for honest submissions but could not be known to be so at the time.",
-      "impact": "Old public to final score: rank 9 0.881 to 0.9828, rank 26 0.893 to 0.98728. No source gives a count of teams that moved.",
+      "impact": "Old public to final score: rank 1 0.876 (with TTA) to 0.96898, rank 9 0.881 to 0.9828, rank 26 0.893 to 0.98728, so log loss rose by about 0.09 to 0.10 for these teams. No source gives a count of teams that moved.",
       "transfer": "When a leak or a host intervention can change the test set late, pick final submissions on a grouped local holdout and keep one that is safe on run time for a rerun; check early whether small CV gains reproduce on the leaderboard, and scale compute only once they do.",
       "ranks": [1, 2, 3],
       "evidence": [
@@ -825,7 +825,20 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
-          "note": "Mark on the CV/LB relation before and after pseudo labeling."
+          "quote": "PL caused a break in our CV/LB correlation, which was otherwise extremely tight",
+          "note": "Mark on the CV/LB relation; the 0.001 remark is about the period with pseudo labels."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/rist-pref-no-leak-2nd-place-solution",
+          "quote": "We used `StratifiedGroupKFold` based on prompt, reserving 20% as a validation set."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/cast-no-leak-4th-place-solution",
+          "note": "20 splits, only one fold trained, to keep more training data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "note": "0.881 on the leaderboard before the leak, 0.9828 private."
         },
         {
           "url": "https://github.com/jiruidai/LMSYS",

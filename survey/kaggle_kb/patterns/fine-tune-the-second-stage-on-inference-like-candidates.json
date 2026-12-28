@@ -1,0 +1,24 @@
+{
+  "id": "fine-tune-the-second-stage-on-inference-like-candidates",
+  "title": "Fine-tune the reranker or reader on candidates like those the retriever returns at inference",
+  "statement": "When a retrieval pipeline ends in a reranker or a reader, top teams fine-tune that second stage for the task, on hard negatives or on candidate lists or contexts close to what the first stage returns at inference. The field runs an off-the-shelf or zero-shot reranker over a short list, or trains the reader on the contexts shipped with a public dataset.",
+  "applies_when": "Retrieve-then-rerank and retrieve-then-read pipelines (question answering over a corpus, matching a query to a large label set) where a public notebook supplies a zero-shot LLM reranker, a general-purpose cross-encoder, or a training set with fixed contexts. Check: does the second stage see in training the same kind and number of candidates that the retriever gives it at inference? The starting point matters. LLM Science Exam rank 3 started from a model already pretrained for reranking and says other discussions reported failed attempts to train a reranker from a raw model; rank 18's LambdaRank GBDT over embedding, BM25 and TF-IDF scores was worse than the plain embedding score; rank 45's off-the-shelf ms-marco rerankers did not help on the public LB (kaggle-llm-science-exam/i3). Fine-tuning was also not enough alone. In Eedi rank 31 fine-tuned the reranker but kept the 9-candidate format and 25 retrieved candidates, so it could reorder but never add recall, and rank 26, in the silver zone, fine-tuned a yes/no reranker over 160 candidates and still lacked the other ingredients (eedi-mining-misconceptions-in-mathematics/i7).",
+  "how_to_apply": [
+    "Build the second stage's training inputs with your own retrieval pipeline, not with the gold passage. LLM Science Exam rank 1 built reader contexts with its own retrieval plus noise and found training on the true source passage a bit worse; rank 18 trained on contexts from a weaker retriever than the one used at inference, for about +0.005 LB (kaggle-llm-science-exam/i8). Rank 3 asks for reranker candidates 'from the same distribution as they appear during inference' (kaggle-llm-science-exam/i3).",
+    "Start a cross-encoder reranker from a model pretrained for reranking and tune it with hard negatives: rank 3 fine-tuned ibm/re2g-reranker-nq and scored 0.9284 private, against 0.9113 without the reranker.",
+    "Or label retrieved contexts with a stronger model: rank 2 trained a DeBERTa-v3-base reranker on labels from a DeBERTa-v3-large teacher that scored several retrieved contexts per question-answer pair.",
+    "Tune an LLM reranker with LoRA or QLoRA in place of zero-shot prompting. Eedi rank 2 tuned on 22,000 records with randomized top-N prompts, and its retriever ensemble went from 0.513 private to 0.568 with the fine-tuned 14B reranker (eedi-mining-misconceptions-in-mathematics/i7).",
+    "Then widen the list the reranker sees, and keep the cost down with single-token labels or prefix caching. Eedi rank 5 scored 104 candidates in two batches of 52 single-token labels: 0.572 private at 52 candidates, 0.581 at 104.",
+    "Judge the second stage on local validation. LLM Science Exam rank 2's step from k=1 to k=8 contexts with the reranker moved private from 0.9098 to 0.9161 while the public score stayed at 0.9078, and rank 45 saw off-the-shelf rerankers do nothing on the public LB though they seemed good on private (kaggle-llm-science-exam/i3)."
+  ],
+  "anti_pattern": "Keeping the public pipeline's zero-shot LLM reranker or an off-the-shelf cross-encoder over a handful of candidates, training the reader on gold passages or on contexts shipped with a public dataset, and dropping a reranker because it did not move a small public leaderboard.",
+  "domains": ["llm", "text_nlp"],
+  "categories": ["retrieval_candidates", "llm_prompting_finetuning", "training_recipe"],
+  "supporting_insights": [
+    "kaggle-llm-science-exam/i3",
+    "kaggle-llm-science-exam/i8",
+    "eedi-mining-misconceptions-in-mathematics/i7"
+  ],
+  "evidence": [],
+  "tags": ["reranker", "cross-encoder", "llm reranker", "reader", "hard negatives", "zero-shot reranker", "lora", "qlora", "listwise", "single-token labels", "prefix caching", "retrieved context", "rag", "train inference mismatch", "llm science exam", "eedi", "リランカー", "ハードネガティブ"]
+}

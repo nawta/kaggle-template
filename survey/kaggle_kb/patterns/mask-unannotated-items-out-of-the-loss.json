@@ -1,0 +1,20 @@
+{
+  "id": "mask-unannotated-items-out-of-the-loss",
+  "title": "When annotations are incomplete, keep the unannotated items out of the loss instead of training them as negatives",
+  "statement": "When each sample was annotated for only part of the classes or objects (merged datasets with different label sets, sparse point annotations, labels for a known list of entities), top teams separate verified negatives from unknown items and leave the unknown ones out of the loss or out of the negatives. The naive target treats everything without a label as a negative.",
+  "applies_when": "Signals: datasets with different label sets were merged; each sample comes with a list of the classes its annotator had in scope; positives are labelled only for a known list of entities; annotations are sparse points on a densely populated image. Records: in MABe ranks 3 to 7 masked the behaviors that a video does not annotate out of the loss, rank 12 sampled 'real negatives' and 'maybe negatives' from separate pools instead, and ranks 6, 7 and 12 filtered the predictions with the same lists at inference; no gain is reported, and what the silver teams did with unlabeled behaviors is not stated in what was read (MABe-mouse-behavior-detection/i3). In Biohub Cell Tracking ranks 2, 3 and 6 left unknown voxels out of the detection loss and rank 4 kept only a very weak push towards background on them; rank 9's ablation of a detector trained with unannotated background as negatives, together with a retrained linker, gained 0.002 on public and lost 0.019 on private (biohub-cell-tracking-during-development/i5). In Coleridge rank 1 mined unlabeled 'FULL-NAME (ACRONYM)' candidates from the training text, removed the samples that contain them from training as possible false negatives, and trained on 1/8 of the negative samples, and the record reports that rank 4 attributes the failure of its standalone NER models to true labels missing from the annotations (coleridgeinitiative-show-us-the-data/i6). The only measured comparison is the Biohub ablation, which bundles a second change.",
+  "how_to_apply": [
+    "Find out what was in scope for each sample: a per-sample list of annotated classes (behaviors_labeled in MABe), a fixed list of entities, or the regions that an annotator looked at.",
+    "Build a three-state target: positive where annotated, negative only where the sample's scope covers the class or the background can be verified from the input (Biohub: dark voxels at ranks 4 and 6, voxels away from unmatched blob candidates at rank 3), unknown otherwise.",
+    "Compute the loss on the first two states only: a masked BCE, or the logits of out-of-scope classes set to minus infinity before the softmax (MABe rank 6).",
+    "Where the scope is not recorded, mine the likely unlabeled positives with a high-recall rule and take the samples that contain them out of the negatives (Coleridge rank 1).",
+    "Where the test items carry the same scope lists, filter the predictions with them at inference (MABe ranks 6, 7 and 12).",
+    "Test any 'unlabeled as negative' variant on held-out data from another group before keeping it: in Biohub it gained on the public board and lost on private, together with a retrained linker."
+  ],
+  "anti_pattern": "Training every class, voxel or mention without a label as a negative. In Biohub the detector trained that way gained 0.002 on public and lost 0.019 on private, in an ablation that also retrained the linker.",
+  "domains": [],
+  "categories": ["loss_function", "data_cleaning_relabeling", "data_understanding"],
+  "supporting_insights": ["MABe-mouse-behavior-detection/i3", "biohub-cell-tracking-during-development/i5", "coleridgeinitiative-show-us-the-data/i6"],
+  "evidence": [],
+  "tags": ["masked loss", "masked bce", "partial labels", "incomplete annotation", "missing labels", "false negatives", "unlabeled as negative", "ignore index", "label scope", "merged datasets", "sparse annotation", "部分ラベル", "損失マスク"]
+}
