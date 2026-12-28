@@ -1621,8 +1621,10 @@ def tab_separated(row: Iterable[object]) -> str:
 
 STATEMENT_SECONDS = 30
 TEXT_ROWS = 50
-# The sizes count in ASCII characters. Measured as peak memory of `sql --json` on Python 3.9, which takes more than 3.14
-# and more than text output: an ASCII character takes 4 bytes from reading to printing.
+# The unit of these three is one ASCII character, not one byte of memory. A result costs the characters of its cells, for
+# JSON also those of its column names on every row, and a fixed charge per row and per cell. That adds up to about 100,000
+# rows of one short column. Measured as the peak memory (ru_maxrss) of `sql --json` on Python 3.9, which takes more than
+# 3.14 and more than text output: an ASCII character takes about 4 bytes from reading to printing.
 RESULT_SIZE = 20_000_000  # the costliest character, a control character that JSON escapes, takes 20 bytes: 400 MB
 ROW_SIZE = 100  # a row takes 400 bytes besides its cells
 CELL_SIZE = 100  # a cell takes 230 bytes when it is empty and 270 when it is a number of 4 digits
@@ -1661,8 +1663,10 @@ def run_statement(
             held += size_in_memory(row) + repeated
             if held > RESULT_SIZE:
                 raise ResultTooLarge(
-                    f"the result is too large to print. Its rows take over about {RESULT_SIZE / 1e6:.0f} MB of memory. Add "
-                    "a LIMIT or select fewer columns. To export everything, run build-db and read the file with another program"
+                    "the result is too large to print. sql prints at most about "
+                    f"{RESULT_SIZE // (ROW_SIZE + CELL_SIZE):,} rows of one short column, and fewer rows when they have more "
+                    "columns, longer values, or, with --json, longer column names. Add a LIMIT or select fewer columns. To "
+                    "export everything, run build-db and read the file with another program"
                 )
             rows.append(row)
         return names, rows, sum(1 for _ in cursor)

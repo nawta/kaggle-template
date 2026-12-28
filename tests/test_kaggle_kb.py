@@ -2104,8 +2104,18 @@ def test_sql_refuses_a_result_that_is_too_large_to_print(
     for statement in (sixty, ENDLESS.format(columns.replace("i", "n"))):
         code, out, err = run(statement, size - 1)
         assert (code, out) == (2, "")
-        assert len(err.splitlines()) == 1 and "too large to print" in err and "memory" in err
+        assert len(err.splitlines()) == 1 and "too large to print" in err and "one short column" in err
         assert all(way in err for way in ("LIMIT", "fewer columns", "build-db"))
+
+
+@pytest.mark.parametrize("args", [("--limit", "200000"), ("--json",)])
+def test_the_message_about_a_large_result_and_the_readme_give_the_real_bound(root, capsys, full_kb, args):
+    assert full_kb("sql", NUMBERS.format(95_000), *args)[0] == 0
+    assert kaggle_kb.main(["--root", str(root), "sql", NUMBERS.format(105_000), *args]) == 2
+    assert "about 100,000 rows of one short column" in capsys.readouterr().err
+    for path in (REAL_ROOT / "README.md", REPO / "docs" / "kaggle_kb.md"):
+        (sentence,) = [part for part in path.read_text(encoding="utf-8").split("。") if "短い値1列" in part]
+        assert "約 10 万行" in sentence and "MB" not in sentence
 
 
 @pytest.mark.parametrize("args", [("--limit", "10000000000"), ("--json",)])
