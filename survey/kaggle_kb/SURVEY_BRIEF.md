@@ -40,7 +40,7 @@ These steps were measured in this environment. Bash network commands (`curl`, `w
 
 - **Top.** Ranks 1, 2, and 3 where write-ups exist, plus two or three more from the top 10 whose approach differs.
 - **Contrast.** At least two write-ups from clearly lower ranks (silver or bronze zone, or below the medals) where they exist. Posts titled "what I missed" or "lessons learned" count. Also establish the public baseline: what the popular public notebooks did, or what the top teams say the default approach was.
-- **Budget.** About 12 to 16 fetches per competition, link finding included. Stop when new write-ups repeat what you have.
+- **Budget.** About 12 to 16 fetches per competition, link finding included. Stop when new write-ups repeat what you have. Retries of a failed page, a second leaderboard address, and a competition whose index lists more than 15 write-ups can take you past 16. That is expected and needs no entry in `recipe_problems`. In the fifth wave the 24 surveyors made 19 fetches on average, and 13 of them reported that they had gone past 16.
 - If a competition has no accessible write-up at all, write the record from what search summaries and third-party sources give you, label the evidence honestly, and say so in `survey.limitations`. If nothing can be established, report the slug as `BLOCKED` and write no file. The maintainer who started you adds it to `queue/blocked.jsonl`.
 
 ## Fields

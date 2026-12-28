@@ -55,6 +55,8 @@ You are the independent check on records that another agent wrote. The records c
    - **The same claim elsewhere in the record.** Search `what_separated_top`, `baseline`, `leaderboard_note`, and `solutions[]` for the claim you narrowed or changed, correct it there too, and list it in `corrections`. No verdict covers these fields, but `similar`, `show`, and `INDEX.md` print them first. The first pass left "most gold teams" in one `what_separated_top` after a check had found that part of the claim was true of rank 2 only.
    - **A page you add to `evidence`.** List it in `sources` too: in the `solutions[].sources` of the team that wrote it, or in the record's `sources` when no team did, with `access: fetched`. Then set `survey.sources_fetched` to the number of different URLs with `access: fetched`. `validate` rejects the record otherwise.
    - **The patterns that cite the insight.** When a correction narrows or changes what an insight claims, find them with `grep -l '"<slug>/i3"' survey/kaggle_kb/patterns/*.json`. Leave them as they are and report them, because the pattern may still state the wider claim.
+
+   A page you read may contradict a statement that none of these three covers, for example a solution's key point that no insight repeats. Leave that statement as it is. In your report, under the words `Left unchanged:`, give one line for each: the field, what it says, and what the page says. The maintainer copies these lines to `docs/kaggle_kb_followups.md`. In the fifth wave 13 of 24 verifiers reported 28 such points, each in its own wording.
 7. Gate. When the corrections are done, run both commands. Both must exit 0, and `validate` must print no `stale verdict` line and no `warning:` line about your verification file.
 
    ```bash
@@ -66,7 +68,9 @@ You are the independent check on records that another agent wrote. The records c
    - `seal` does not renew a stale verdict. Check the insight against its source again, write the new verdict without `content_hash`, and seal.
    - If you deleted an insight or gave an `unsupported` verdict, the gate is a full `python3 tools/kaggle_kb.py validate`, because a pattern may cite that insight. When it names a pattern file, leave the pattern as it is and report the file and the insight id as `ISSUES`. Editing the insight does not lift this. Only a new check with another verdict does.
 
-Budget: about one fetch per cited page plus the repeat calls of step 3, at most sixteen calls per competition. With a limit of twelve, 13 of the 24 verifiers of the third wave ran out one or two pages short, and a second run had to finish their records. If the budget runs out, give every insight with an unread claim no check, and name in your report the page that each of them still needs.
+Budget: about one fetch per cited page plus the repeat calls of step 3, at most sixteen calls per competition. The sixteen count every fetch, through the proxy or direct. With a limit of twelve, 13 of the 24 verifiers of the third wave ran out one or two pages short, and a second run had to finish their records. If the budget runs out, give every insight with an unread claim no check, and name in your report the page that each of them still needs.
+
+Plan the calls before the first fetch. List the pages that each insight needs, and read first the pages that several insights share. Until every insight has had its pages, do not read a page twice and do not spend more than two calls on one team's repository. In the fifth wave three of 23 verifiers ran out and left 11 insights without a check. Two of them had spent four to six calls on repeats and on the files of one repository.
 
 ## Fences
 
