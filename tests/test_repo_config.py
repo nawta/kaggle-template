@@ -675,3 +675,9 @@ def test_tools_mentioned_in_docs_exist():
     for doc in DOCS:
         for name in re.findall(r"python -m tools\.(\w+)", doc.read_text(encoding="utf-8")):
             assert name in modules, f"{doc.relative_to(ROOT)}: tools.{name} はありません"
+
+
+def test_ci_verifies_the_evaluator_freeze():
+    """凍結中の評価器を書き換えた PR が、テストが通るだけで緑にならないようにする。"""
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "python -m tools.evaluator_lock verify" in workflow
