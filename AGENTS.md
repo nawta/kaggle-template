@@ -72,14 +72,14 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 
 | ルール | 守っている仕組み |
 |---|---|
-| 評価器を書き換えない | `make freeze` のハッシュ、`.claude/hooks/protect_paths.py`（編集を拒否）、`.claude/hooks/guard_bash.py`（シェルからの書き換えに確認）、`make verify` と CI（凍結後に増えたファイルも変更とみなす）、`results.json` の `evaluator` |
+| 評価器を書き換えない | `make freeze` のハッシュ、`.claude/hooks/protect_paths.py`（編集を拒否）、`.claude/hooks/guard_bash.py`（シェルからの書き換えに確認）、`make verify` と CI（凍結後に対象から増えた・外れたファイルも変更とみなす）、`results.json` の `evaluator` |
 | `input/` は読み取り専用 | `.claude/hooks/protect_paths.py`、`.claude/hooks/guard_bash.py` |
 | fold を共有する | `utils/folds.py`（条件が違う作り直し・書き換えられた表・作成条件の記録が無い表・group を無視した分割を拒否）、`utils/runner.py`（凍結中は、凍結の記録に無い fold 表を拒否）、`results.json` の fingerprint、`tools/hill_climb.py`（fold が違う OOF を拒否） |
 | データの構造に合った分割を使う | `utils/runner.py`（`competition/competition.toml` の `[validation]` に書いた項目と合わない実験を拒否） |
 | 行を落とさない・NaN を出さない | `utils/folds.py`（fold 表より少ない学習データを拒否）、`utils/cv.py` の検査、`utils/artifacts.py` |
 | 一部 fold の結果を比較に使わない | `results.json` の `comparable` と理由、`tools/collect_results.py`、`tools/submit.py` |
 | 土台が違う実験を比べない | `tools/collect_results.py` の系列（指標・評価器のコード・fold 表・正解・学習範囲）、`tools/hill_climb.py`（評価器や指標が今と違うメンバーを混ぜたら比較対象外）、セッション開始時の状態表示 |
-| 台帳の CV を成果物から確かめる | `tools/collect_results.py`（`oof.csv` の行・fold・正解を記録と照合して計算し直し、確かめられない run を比較対象外にする。CV が変わった run の `status` を外す）。同じ検査を `tools/submit.py`（不合格にする）と `tools/hill_climb.py` も使う |
+| 台帳の CV を成果物から確かめる | `tools/collect_results.py`（`oof.csv` のハッシュ・行・fold・正解を記録と照合して計算し直し、確かめられない run を比較対象外にする。CV が変わった run の `status` を外す）。同じ検査を `tools/submit.py`（不合格にする）と `tools/hill_climb.py` も使う |
 | 指標は1か所 | `utils/cv.py` の既定、`tests/test_metric.py`（手計算との一致） |
 | 提出・アップロードの前に確認 | ツールの dry-run 既定、`Makefile`（送るのは `-execute` のターゲットだけ。dry-run のターゲットは `KAGGLE_DRY_RUN_ONLY=1` を付け、ツールが `--execute` を断る）、`.claude/hooks/guard_bash.py`（MCP で Codex に渡す文章も調べる）、`.claude/settings.json` の ask |
 | 提出形式の誤りで枠を捨てない | `utils/submission.py`（id は文字列で比較）、`tools/submit.py` の事前検査 |
