@@ -1721,7 +1721,12 @@ VERDICT_COLUMNS = ("", "_note", "_url", "_date", "_model")
         ("competitions", "slug", competition(), {"survey_date", "survey_model", "sources_fetched", "limitations"}),
         ("solutions", "id", competition()["solutions"][0], {"slug", "score"}),
         ("insights", "id", competition()["insights"][0], {"slug"} | {f"verdict{x}" for x in VERDICT_COLUMNS}),
-        ("patterns", "id", pattern(), {"primary_category"}),
+        (
+            "patterns",
+            "id",
+            {**pattern(), "categories": "pseudo_labeling, ensembling_stacking"},
+            {"primary_category"},
+        ),
     ],
     ids=["competitions", "solutions", "insights", "patterns"],
 )
@@ -1784,10 +1789,12 @@ def test_heuristics_lists_each_pattern_and_each_insight_as_a_rule(full_kb):
         "level": "pattern",
         "id": pattern()["id"],
         "primary_category": "pseudo_labeling",
+        "categories": "pseudo_labeling, ensembling_stacking",
         "title": pattern()["title"],
         "rule": pattern()["statement"],
         "applies_when": pattern()["applies_when"],
-        "field_did": pattern()["anti_pattern"],
+        "anti_pattern": pattern()["anti_pattern"],
+        "field_did": None,
         "contrast_basis": None,
         "impact": None,
         "slug": None,
@@ -1802,9 +1809,11 @@ def test_heuristics_lists_each_pattern_and_each_insight_as_a_rule(full_kb):
         "level": "insight",
         "id": "bird-audio-2024/i1",
         "primary_category": "pseudo_labeling",
+        "categories": "pseudo_labeling",
         "title": insight["title"],
         "rule": insight["transfer"],
         "applies_when": None,
+        "anti_pattern": None,
         "field_did": insight["field_did"],
         "contrast_basis": "lower_rank_writeup",
         "impact": "+0.02 private LB",
@@ -1819,6 +1828,21 @@ def test_heuristics_lists_each_pattern_and_each_insight_as_a_rule(full_kb):
         rows[pattern()["id"]]["competitions"]
         == json.loads(full_kb("show", pattern()["id"], "--json")[1])["n_supporting_competitions"]
     )
+
+
+def test_one_row_of_a_rule_names_a_leak_wherever_the_record_lists_it(root, full_kb):
+    leaky = {**pattern(), "categories": ["postprocessing", "leak_exploitation", "problem_framing", "postprocessing"]}
+    write_json(root / "patterns" / f"{leaky['id']}.json", leaky)
+    edit_record(root, _set(["insights", 0, "category"], "leak_exploitation"))
+    listed = "postprocessing, leak_exploitation, problem_framing"
+    columns = "id, primary_category, categories"
+    assert values(
+        full_kb, f"select {columns} from heuristics where categories like '%leak_exploitation%' order by id"
+    ) == [
+        (leaky["id"], "postprocessing", listed),
+        ("bird-audio-2024/i1", "leak_exploitation", "leak_exploitation"),
+    ]
+    assert values(full_kb, f"select {columns} from patterns") == [(leaky["id"], "postprocessing", listed)]
 
 
 def test_a_filter_on_the_verdict_keeps_the_patterns(full_kb):

@@ -123,15 +123,15 @@ python3 tools/kaggle_kb.py build-db
 
 `heuristics` ビューが、定石と insight を同じ列に並べます。水準は2つあります。
 
-| `level` | もとのレコード | `rule` | `field_did` | 根拠の列 |
+| `level` | もとのレコード | `rule` | この水準でだけ値が入る列 | 根拠の列 |
 |---|---|---|---|---|
-| `pattern` | 定石 | `statement` | `anti_pattern` | `competitions`（根拠のコンペの数）、`outside_evidence`（外部の出典の数） |
-| `insight` | 1コンペの insight | `transfer` | `field_did` | `evidence_level`、`confidence`、`verdict`（`competitions` は 1） |
+| `pattern` | 定石 | `statement` | `applies_when`、`anti_pattern` | `competitions`（根拠のコンペの数）、`outside_evidence`（外部の出典の数） |
+| `insight` | 1コンペの insight | `transfer` | `field_did`、`contrast_basis`、`impact`、`slug` | `evidence_level`、`confidence`、`verdict`（`competitions` は 1） |
 
 - `verdict` は、もとの insight の `winners_did`、`impact`、`ranks` への判定です。`rule` は照合していません。`field_did` を照合したときは、`insights` の `verdict_note` に書いてあります。
-- 定石を判定する検証エージェントはいないので、定石の `verdict` はいつも `not checked` です。`contrast_basis`、`evidence_level`、`confidence` は、定石では空（NULL）です。`evidence_level <> 'memory'` のように書くと、定石は1件も残りません。
-- `field_did` は「それ以外の参加者がやったこと」で、避けるべきこととは限りません。
-- `primary_category` は、定石では先頭のカテゴリです。カテゴリで絞るときは `heuristic_categories` をつなぎます。定石のカテゴリがすべて入っていて、`search --category` と同じものが見つかります。
+- 定石を判定する検証エージェントはいないので、定石の `verdict` はいつも `not checked` です。`field_did`、`contrast_basis`、`impact`、`evidence_level`、`confidence` は、定石では空（NULL）です。`evidence_level <> 'memory'` のように書くと、定石は1件も残りません。
+- `anti_pattern` は、定石を使うときに避けることです。`field_did` は「それ以外の参加者がやったこと」で、避けるべきこととは限りません。
+- `categories` は、その規則のカテゴリの全部を、レコードに書かれた順に `, ` で区切って並べた文字列です。`leak_exploitation` が2つ目以降にあっても、1行で分かります。`primary_category` は先頭のカテゴリです。カテゴリで絞るときは `heuristic_categories` をつなぎます。定石のカテゴリがすべて入っていて、`search --category` と同じものが見つかります。
 - ドメインで絞るときは `heuristic_domains` をつなぎます。`domains` が空の定石は全ドメイン向けという意味で、`pattern_domains` には行がありません。`heuristic_domains` には、そういう定石も全ドメイン分の行があります。insight のドメインは、そのコンペのドメインです。
 
 ### 表

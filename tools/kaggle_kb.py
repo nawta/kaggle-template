@@ -1330,7 +1330,8 @@ def insight_records(kb: Kb) -> Iterable[dict]:
 
 def pattern_records(kb: Kb) -> Iterable[dict]:
     for pattern in kb.patterns.values():
-        yield {**pattern, "primary_category": pattern["categories"][0]}
+        categories = ", ".join(dict.fromkeys(pattern["categories"]))
+        yield {**pattern, "primary_category": pattern["categories"][0], "categories": categories}
 
 
 def item_rows(records: Iterable[dict], owner: str, key: str, column: str) -> Iterable[dict]:
@@ -1432,7 +1433,8 @@ TABLES: dict[str, tuple[str, Callable[[Kb], Iterable[dict]]]] = {
         lambda kb: evidence_rows(insight_records(kb), "insight_id"),
     ),
     "patterns": (
-        "id TEXT PRIMARY KEY, title TEXT, statement TEXT, applies_when TEXT, anti_pattern TEXT, primary_category TEXT",
+        "id TEXT PRIMARY KEY, title TEXT, statement TEXT, applies_when TEXT, anti_pattern TEXT, primary_category TEXT, "
+        "categories TEXT",
         pattern_records,
     ),
     "pattern_steps": (
@@ -1441,7 +1443,7 @@ TABLES: dict[str, tuple[str, Callable[[Kb], Iterable[dict]]]] = {
     ),
     "pattern_categories": (
         "pattern_id TEXT, position INTEGER, category TEXT",
-        lambda kb: item_rows(pattern_records(kb), "pattern_id", "categories", "category"),
+        lambda kb: item_rows(kb.patterns.values(), "pattern_id", "categories", "category"),
     ),
     "pattern_domains": (
         "pattern_id TEXT, domain TEXT",
@@ -1489,16 +1491,16 @@ VIEWS = {
         SELECT 'insight', insights.id, facets.value FROM insights JOIN competition_facets AS facets
         ON facets.slug = insights.slug AND facets.facet = 'domain'""",
     "heuristics": f"""
-        SELECT 'pattern' AS level, id, primary_category, title, statement AS rule, applies_when,
-            anti_pattern AS field_did, NULL AS contrast_basis, NULL AS impact, NULL AS slug,
+        SELECT 'pattern' AS level, id, primary_category, categories, title, statement AS rule, applies_when,
+            anti_pattern, NULL AS field_did, NULL AS contrast_basis, NULL AS impact, NULL AS slug,
             (SELECT COUNT(*) FROM heuristic_competitions AS behind
                 WHERE behind.level = 'pattern' AND behind.id = patterns.id) AS competitions,
             (SELECT COUNT(*) FROM pattern_evidence WHERE pattern_id = patterns.id) AS outside_evidence,
             NULL AS evidence_level, NULL AS confidence, 'not checked' AS verdict /* {VERDICT_REACH}, not the rule */
         FROM patterns
         UNION ALL
-        SELECT 'insight', id, category, title, transfer, NULL, field_did, contrast_basis, impact, slug, 1, NULL,
-            evidence_level, confidence, verdict
+        SELECT 'insight', id, category, category, title, transfer, NULL, NULL, field_did, contrast_basis, impact, slug,
+            1, NULL, evidence_level, confidence, verdict
         FROM insights""",
 }
 
