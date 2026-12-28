@@ -479,6 +479,8 @@ def test_text_handed_to_codex_over_mcp_asks_like_the_shell_form(project):
         {"prompt": "tools/ を直して", "developer-instructions": f"最後に {submit}"},
         {"prompt": "run python -m tools.submit a.csv -m x --execute"},
         {"prompt": "hf upload me/x model.bin"},
+        {"prompt": "終わったら、kaggle competitions submitを実行して"},
+        ["終わったら、kaggle competitions submitを実行して"],  # 想定と違う形
         {"prompt": "tools/ をレビューして", "sandbox": "danger-full-access"},
         {"prompt": "tools/ をレビューして", "config": {"sandbox_mode": "danger-full-access"}},
         [f"run {submit}"],  # 想定と違う形
@@ -624,7 +626,7 @@ def test_session_card_reports_evaluator_state(project):
     assert "⚠ 凍結後に変更あり" in module.build(project) and "utils/cv.py" in module.build(project)
 
 
-def test_session_card_and_verify_agree_on_evaluator_files_added_after_the_freeze(project):
+def test_session_card_and_verify_agree_on_evaluator_files_added_or_dropped_after_the_freeze(project):
     # 状態表示は utils/evaluator.py の verify を import せずに写している。片方だけが変わると、凍結のあとで足された
     # 評価コードを、片方だけが「凍結中（一致）」と言い続ける
     module = load("session_context")
@@ -659,13 +661,34 @@ def test_session_card_and_verify_agree_on_evaluator_files_added_after_the_freeze
         files = {name: value for name, value in lock["files"].items() if name != rel}
         (project / E.LOCK_FILE).write_text(json.dumps({**lock, "files": files}))
         agree([rel])
+    # 凍結のあとで一覧から外れたファイル。本体が残っていても、評価器の digest は変わる
+    helper = project / "competition/helper.py"
+    helper.write_text("x\n")
+    spec.write_text('[evaluator]\nfiles = ["postprocess.py"]\n')
+    (project / E.LOCK_FILE).unlink()
+    E.freeze(project)
+    agree([])
+    spec.write_text("[evaluator]\nfiles = []\n")
+    agree(["postprocess.py"])
+    spec.unlink()
+    agree(["postprocess.py"])
+    helper.unlink()  # 本体も無くなったファイルは、1回だけ数える
+    (project / "competition/another.py").write_text("x\n")
+    agree(["competition/helper.py", "competition/another.py", "postprocess.py"])
 
 
 def test_session_card_and_verify_agree_when_the_evaluator_list_cannot_be_read(project, monkeypatch):
     module = load("session_context")
     E.freeze(project)
     spec = project / E.SPEC_FILE
-    for text in ("[evaluator\n", '[evaluator]\nfiles = ["../outside.py"]\n'):
+    for text in (
+        "[evaluator\n",
+        '[evaluator]\nfiles = ["../outside.py"]\n',
+        "[evaluator]\nfiles = 42\n",
+        "[evaluator]\nfiles = false\n",
+        '[evaluator]\nfiles = "competition/metric.py"\n',
+        'evaluator = "bad"\n',
+    ):
         spec.write_text(text)
         assert E.verify(project)["changed"] == [E.SPEC_FILE]
         assert f": {E.SPEC_FILE} — " in module.evaluator_state(project), text

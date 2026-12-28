@@ -776,6 +776,104 @@ def test_commands_after_an_unread_script_are_still_looked_at(project):
     )
 
 
+def test_run_bg_command_starts_where_run_bg_itself_starts_it(project):
+    # 再発防止: 最初の `--` までを読み飛ばしていたので、ジョブ名の直後の `--` を省き、コマンド自身が `--` を
+    # 含むと、実行される本体を見ていなかった。tools/run_bg.sh は、ジョブ名の直後の `--` だけを外す
+    for prefix in ("tools/run_bg.sh start x", "tools/run_bg.sh start x --", "bash tools/run_bg.sh start test"):
+        check(
+            [
+                f"{prefix} python -m tools.submit -m x --execute -- a.csv",
+                f"{prefix} rm -rf -- input",
+                f"{prefix} rm -rf input",
+                f"{prefix} kaggle competitions submit demo -f s.csv -m x",
+            ],
+            True,
+            project,
+        )
+        check(
+            [
+                f"{prefix} python -m tools.submit -m x -- a.csv",
+                f"{prefix} rm -rf -- output/tmp",
+                f"{prefix} grep -rn -- 'kaggle kernels push' docs",
+                f"{prefix} python -m experiments.exp001_x.run exp=001",
+            ],
+            False,
+            project,
+        )
+    check(["tools/run_bg.sh start x", "tools/run_bg.sh start", "tools/run_bg.sh start x --"], False, project)
+
+
+def test_commands_given_to_su_and_script_are_read_in_every_spelling(guarded):
+    # 再発防止: `-c` との完全一致だけを探すように変えて、`script -qc '…'` や `su user -lc '…'` の中身を
+    # 調べなくなっていた。最後の粗い照合は送信のコマンドしか探さないので、削除と書き換えが素通りした
+    (guarded / "output").mkdir(exist_ok=True)
+    (guarded / "output/autoloop.json").write_text("{}")
+    spellings = [
+        "script -c {} /dev/null",
+        "script -q -c {} /dev/null",
+        "script -qc {} /dev/null",
+        "script -qec {} /dev/null",
+        "script -qc{} /dev/null",
+        "script /dev/null -qc {}",
+        "script -O c.log -qc {}",
+        "script -Oc.log -qc {}",
+        "script --command {} /dev/null",
+        "script --command={} /dev/null",
+        "su user -c {}",
+        "su user -lc {}",
+        "su - user -s /bin/bash -c {}",
+        "su -lc {} user",
+        "su --session-command={} user",
+        "runuser -u user -lc {}",
+        "sudo script -qc {} /dev/null",
+        "flock /tmp/lock -c {}",
+    ]
+    for inner, reason in (
+        ("rm -rf input", G.MSG_INPUT),
+        ("rm output/autoloop.json", G.MSG_LOOP),
+        ("rm docs/submissions.csv", G.MSG_LEDGER),
+        ("echo x >> utils/cv.py", G.msg_kept("utils/cv.py")),
+        ("kaggle competitions submit demo -f s.csv", G.MSG_SUBMIT),
+        ("rm -rf output/tmp && ls input", None),
+        ("kaggle competitions list", None),
+    ):
+        for spelling in spellings:
+            command = spelling.format(f"'{inner}'")
+            assert ask(command, guarded, frozen=["utils/cv.py"]) == reason, command
+
+
+def test_options_of_a_watched_command_are_kept(project):
+    # 再発防止: watch のオプションと一緒に、中のコマンドのオプション（--execute や -m）まで捨てていた
+    check(
+        [
+            "watch -n 3600 python -m tools.submit a.csv -m x --execute",
+            "watch -n3600 -d python tools/submit.py a.csv -m x --execute",
+            "watch --interval=60 kaggle datasets metadata me/x --update -p x",
+            "watch -n 60 'kaggle kernels push'",
+            "watch rm -rf input",
+            "watch -n 5 bash -c 'kaggle kernels push'",  # -x なら、引数の区切りがそのまま渡る
+            "watch -x bash -c 'rm -rf input'",
+            "watch -n 5 'kaggle kernels' push",  # 既定では、空白でつないでシェルに渡る
+            'watch -n 5 rm -rf "$(pwd)/input"',
+        ],
+        True,
+        project,
+    )
+    check(
+        [
+            "watch -n 60 python -m tools.submit a.csv -m x",
+            "watch -n 60 'kaggle competitions submissions demo | head -4'",
+            "watch nvidia-smi",
+            "watch -n 5 grep -rn 'kaggle kernels push' docs",
+            "watch -n 5 kaggle datasets create -h",
+            "npm run watch",
+            "watch",
+        ],
+        False,
+        project,
+    )
+
+
 def test_kaggle_as_a_package_name_is_not_a_command(project):
     # 再発防止: パッケージ名の並び（`uv add kaggle datasets …`）を kaggle CLI の未知の動詞とみなして止めていた
     check(
@@ -1179,6 +1277,15 @@ def test_send_commands_in_text_handed_to_codex_ask(project):
             "codex exec 'kaggle datasets version を呼ぶ箇所を確認して'",
             "codex exec 'run python -m tools.submit a.csv -m x --execute'",
             "codex exec 'hf upload me/x model.bin'",
+            # 日本語や句読点が、空白なしで隣り合う文章
+            "codex exec 'kaggle competitions submitを実行して'",
+            "codex exec '終わったら、kaggle competitions submit -c demo -f s.csv'",
+            "codex exec 'make submit-executeを実行して'",
+            "codex exec '次に「kaggle kernels push」を実行'",
+            "codex exec '最後にpython -m tools.submit a.csv -m x --executeで提出'",
+            "codex exec 'kaggle　competitions　submit を実行'",  # 全角の空白
+            "codex exec 'Then run kaggle kernels push.'",
+            "codex exec 'Run **kaggle datasets create** and stop.'",
         ],
         True,
         project,
@@ -1195,6 +1302,9 @@ def test_send_commands_in_text_handed_to_codex_ask(project):
             script,
             "codex exec 'tools/ の変更をレビューして'",
             "codex exec 'kaggle competitions list の結果を要約して'",
+            "codex exec '次に、kaggle competitions listの結果を要約して。'",
+            "codex exec 'tools/submit.pyの検査に漏れが無いか、make testの結果とあわせて確認して'",
+            "codex exec 'kaggleのdatasetsのページを読んで要約して'",
             'codex exec "$(cat prompt.md)"',
             "codex exec - <<'EOF'\n提出の前の検査に漏れが無いか確認して\nEOF",
             f"claude -p '{submit}'",  # 起動した先でも同じフックが働く

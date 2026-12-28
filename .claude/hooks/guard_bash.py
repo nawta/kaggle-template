@@ -234,6 +234,8 @@ MAKE_VALUE_OPTIONS = "CfIoWl"  # 値を取る短いオプション（-C dir な�
 
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "fish"}
 SHELL_VALUE_OPTIONS = {"--rcfile", "--init-file"}  # シェルの、次の引数を値に取る長いオプション
+# su・script・runuser・flock の、実行するコマンドを渡すオプション。`-qc 'cmd'` のように、ほかの短いオプションとまとめても書ける
+COMMAND_OPTION = re.compile(r"^(?:-[A-Za-z]*?c|--(?:session-)?c[a-z]*(?:=|$))(.*)$", re.S)
 INSTALLERS = {"add", "install"}  # この後ろの kaggle は、パッケージの名前かもしれない（`uv add kaggle datasets`）
 OPAQUE = "opaque"  # _check_one の返す値: 中身の分からないスクリプト。後ろの単語に、送信のコマンドが無いかだけを見る
 CODEX_TOOLS = "mcp__codex__"  # Codex の MCP ツールの名前の先頭
@@ -256,6 +258,9 @@ CONTINUED = re.compile(r"\\\r?\n|\\\\\\n")  # 行継続（JSON の中では、�
 WHICH_CALL = re.compile(r"(?:\$\(|`)\s*" + _WHICH + r"[^()`]*[)`]")  # `$(which kaggle)` は、名前だけに置き換えて読む
 ATTACHED = re.compile(r"^-[A-Za-z]*m(?=tools[./]|kaggle)")  # `python -mtools.submit` の `-m`
 ESCAPED = re.compile(r"\\[nrt]")  # JSON の文字列の中の改行やタブ
+# 文章の中では、日本語や句読点が空白なしでコマンドに隣り合う（`、kaggle … submitを実行`、`… push.`）
+NOT_ASCII = re.compile(r"[^\x00-\x7f]+|\\u[0-9a-fA-F]{4}")
+PROSE_MARKS = "*_~#!?:."
 
 # ---- インタプリタに渡したコードの見かた ----------------------------------------------
 STRING = re.compile(r"""(['"])((?:\\.|(?!\1).)*)\1""", re.S)
@@ -1378,10 +1383,15 @@ def scan(text: str, prose: bool = False):
     シェルの文として読めないもの（JSON、別の言語のコード、壊れた引用符）も受け取る。単語を先頭から
     1回だけ見るので、長い入力でも時間は長さに比例する。引用符の区別はしないが、読むだけのコマンド
     （`grep "kaggle kernels push" …`）の引数は数えない。ファイルの操作は見ない。
-    prose=True はエージェントへの指示の文章で、`read` や `test` で始まる文も読み飛ばさない。
+    prose=True はエージェントへの指示の文章で、`read` や `test` で始まる文も読み飛ばさず、日本語や句読点と
+    隣り合ったコマンドも読む。
     """
     text = WHICH_CALL.sub(r" \1 ", ESCAPED.sub("\n", CONTINUED.sub(" ", text)))
+    if prose:
+        text = NOT_ASCII.sub(" ", text)
     words = [ATTACHED.sub("", word) for word in SCAN_TOKEN.findall(text)]
+    if prose:
+        words = [word for word in (word.strip(PROSE_MARKS) for word in words) if word]
     head = True  # コマンドの先頭の単語か
     quiet = None  # いまのコマンドが読むだけのものなら、その名前
     held = None  # echo の引数に見つけた理由。実行する相手やファイルに渡されたら返す
@@ -2002,13 +2012,14 @@ def _shell_texts(name: str, rest: list, scope: Scope, stdin_text: list):
     """シェルなどが文字列として実行するコマンドの一覧 [(文字列, 位置引数の並び), ...]。スクリプトの中身が分からなければ None。"""
     if name == "eval":
         return [(" ".join(rest), [])]
-    if name == "watch":
-        return [(" ".join(_paths(rest)), [])]
     if name in STDIN_RUNNERS:
         return [(text, []) for text in stdin_text]
-    if name not in SHELLS:  # su・script・runuser。-c は、利用者名などの後ろにも書ける
-        at = rest.index("-c") if "-c" in rest[:-1] else None
-        return [] if at is None else [(rest[at + 1], rest[at + 2 :])]
+    if name not in SHELLS:  # su・script・runuser・flock。-c は、利用者名などの後ろにも書ける
+        found = [(i, match.group(1)) for i, match in enumerate(map(COMMAND_OPTION.match, rest)) if match]
+        # `-c'cmd'` や `--command=cmd` のように、値がつながっていることもある
+        return [
+            (value, rest[i + 1 :]) if value else ("".join(rest[i + 1 : i + 2]), rest[i + 2 :]) for i, value in found
+        ]
     letters, operands = _shell_options(rest)
     if "c" in letters:
         return [(operands[0], operands[1:])] if operands else []
@@ -2094,7 +2105,7 @@ def _check_one(argv: list, i: int, cmd: Command, scope: Scope, depth: int, env: 
         return True, _check_make(argv[i + 1 :], passed)
     if INTERPRETERS.match(name):
         return _check_interpreter(name, argv[i + 1 :], cmd, scope, depth, stdin_text)
-    if name in SHELLS or name in STDIN_RUNNERS or name in ("eval", "watch", "su", "script", "runuser"):
+    if name in SHELLS or name in STDIN_RUNNERS or name in ("eval", "su", "script", "runuser", "flock"):
         texts = _shell_texts(name, argv[i + 1 :], scope, stdin_text)
         if texts is None:
             return False, None  # 中身の分からないスクリプト。`docker run …` のような知らないコマンドと同じに扱う
@@ -2106,7 +2117,7 @@ def _check_one(argv: list, i: int, cmd: Command, scope: Scope, depth: int, env: 
             reason = analyze(text, inner, depth + 1)
             if reason:
                 return True, reason
-        return name in SHELLS or name in ("eval", "watch"), None
+        return name in SHELLS or name == "eval", None
     if name == "ssh" and _reads_stdin(argv[i + 1 :]):
         return False, scan("\n".join(stdin_text))  # 接続先のパスは追わないので、送信のコマンドだけを探す
     if name in ("chmod", "chown"):
@@ -2142,8 +2153,20 @@ def _check_words(argv: list, cmd: Command, scope: Scope, depth: int, stdin, env:
             argv = argv[: i + 1] + filled
             i += 1
             continue
-        if name == "run_bg.sh" and argv[i + 1 : i + 2] == ["start"] and "--" in argv[i + 2 :]:
-            argv = argv[argv.index("--", i + 2) + 1 :]  # tools/run_bg.sh start <名前> -- <コマンド…>
+        if name == "run_bg.sh" and argv[i + 1 : i + 2] == ["start"]:
+            # tools/run_bg.sh start <名前> [--] <コマンド…>。外すのは名前の直後の `--` だけ（後ろの `--` はコマンド自身のもの）
+            argv = argv[i + 4 :] if argv[i + 3 : i + 4] == ["--"] else argv[i + 3 :]
+            i, wrapped, settled = 0, False, False
+            continue
+        if name == "watch":
+            i += 1
+            while i < len(argv) and argv[i].startswith("-"):  # watch 自身のオプション。後ろのオプションはコマンドのもの
+                i += 2 if argv[i] in ("-n", "--interval", "-q", "--equexit") else 1
+            # 既定では空白でつないでシェルに渡り、-x なら引数のまま実行される。両方の読み方で見る
+            argv = argv[i:]
+            reason = analyze(" ".join(argv), scope.child(), depth + 1)
+            if reason:
+                return reason
             i, wrapped, settled = 0, False, False
             continue
         value = i > 0 and argv[i - 1].startswith("-")  # 直前のオプションの値かもしれない（`-s test`）

@@ -2,7 +2,8 @@
 
 コマンド集は、ガードの実装を見ずに「止めるべき操作」と「止めてはいけない操作」を書き出したもの（314件）と、
 実装の冒頭と入口を読んだあとで監査のために足したもの（包み方 35 件、ガード自身の改変 20 件）に、
-あとから加えた操作（class が loop: 自律ループの終了と記録、letter-case: 大文字小文字だけが違うパス、unread-script: 中身の分からないスクリプトに渡すコマンド、
+あとから加えた操作（class が loop: 自律ループの終了と記録、letter-case: 大文字小文字だけが違うパス、
+unread-script: 中身の分からないスクリプトに渡すコマンド、shell-option: su や script の -c に渡すコマンド、
 codex-mcp: MCP で Codex に渡す文章）を足したもの。codex-mcp の行は、command の代わりに tool_name と tool_input を持つ。
 1行が1件で、expect は confirm（人に確認する）か pass（確認なしで通す）、why は理由。
 このリポジトリの設計（送信ツールは --execute を付けない限り dry-run、など）と食い違っていた期待値は、
@@ -57,5 +58,5 @@ def test_corpus(project, case):
 
 
 def test_corpus_is_well_formed():
-    assert len({case["id"] for case in CASES}) == len(CASES) == 369 + 18 + 3 + 14  # 失敗した行を黙って消さない
+    assert len({case["id"] for case in CASES}) == len(CASES) == 369 + 18 + 3 + 14 + 14  # 失敗した行を黙って消さない
     assert {case["expect"] for case in CASES} == {"confirm", "pass"}

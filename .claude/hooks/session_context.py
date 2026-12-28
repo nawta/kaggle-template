@@ -88,20 +88,24 @@ def competition_info(root: Path) -> dict:
 
 
 def evaluator_code(root: Path) -> list[str]:
-    """utils/evaluator.py の evaluator_files と同じ一覧（fold 表を除く）。一覧を読めなければ例外を出す。"""
+    """utils/evaluator.py の evaluator_files と同じ一覧（fold 表を除く。順序は問わない）。読めなければ例外を出す。"""
     files = list(DEFAULT_FILES)
     code = (path.relative_to(root) for path in root.glob(CODE_GLOB))
-    files += sorted(path.as_posix() for path in code if not any(part.startswith(".") for part in path.parts))
+    files += [path.as_posix() for path in code if not any(part.startswith(".") for part in path.parts)]
     spec = root / SPEC_FILE
     if spec.exists():
         import tomllib  # Python 3.11 以降。無ければ「確かめられない」と表示する
 
-        for item in tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {}).get("files") or []:
+        section = tomllib.loads(spec.read_text(encoding="utf-8")).get("evaluator", {})
+        listed = section.get("files", []) if isinstance(section, dict) else None
+        if not isinstance(listed, list):
+            raise ValueError(f"{SPEC_FILE} の [evaluator] files が一覧ではない")
+        for item in listed:
             rel = Path(os.path.relpath(os.path.join(root, str(item)), root)).as_posix()
             if rel.split("/")[0] == "..":
                 raise ValueError(f"プロジェクトの外: {item}")
             files.append(rel)
-    return [rel for rel in dict.fromkeys(files) if not rel.startswith(GENERATED_PREFIX)]
+    return [rel for rel in files if not rel.startswith(GENERATED_PREFIX)]
 
 
 def evaluator_state(root: Path) -> str:
@@ -122,12 +126,11 @@ def evaluator_state(root: Path) -> str:
             changed.append(rel)
     generation = lock.get("generation", 1)
     unread = ""
-    try:  # 凍結のあとで増えた評価器のファイル
-        changed += [rel for rel in evaluator_code(root) if rel not in lock.get("files", {})]
+    try:  # 凍結のあとで対象に増えたファイルと、対象から外れたファイル
+        locked = {rel for rel in lock.get("files", {}) if not rel.startswith(GENERATED_PREFIX)}
+        changed += sorted((set(evaluator_code(root)) ^ locked) - set(changed))
     except ImportError:
-        unread = (
-            f"⚠ この Python では {SPEC_FILE} を読めず、増えたファイルを確かめられない（make verify で確かめること）"
-        )
+        unread = f"⚠ この Python では {SPEC_FILE} を読めず、対象の増減を確かめられない（make verify で確かめること）"
     except ValueError:  # 一覧が壊れているので、増えていないとは言えない（verify と同じ扱い）
         changed.append(SPEC_FILE)
     if changed:
