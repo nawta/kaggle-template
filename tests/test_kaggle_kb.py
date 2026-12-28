@@ -2127,20 +2127,20 @@ def test_sql_refuses_endless_rows_of_null(root, capsys, full_kb, small_sizes, ar
     assert captured.out == "" and "too large to print" in captured.err
 
 
-@pytest.mark.skipif(not hasattr(sqlite3.Connection, "setlimit"), reason="needs Connection.setlimit of Python 3.11")
+def test_sql_counts_a_value_that_is_longer_than_the_largest_result(full_kb):
+    # 再発防止: 値の長さを SQLite の側で制限すると、3.51.0 の printf() はエラーにせず NULL を返し、count が 0 になった
+    assert full_kb("sql", "select count(printf('%020000001d', 1)) as n") == (0, "n\n1\n")
+
+
 @pytest.mark.parametrize("args", [(), ("--json",)])
-@pytest.mark.parametrize("columns", ["{}", "length({})"])
-def test_sql_refuses_a_huge_value_before_sqlite_builds_it(root, capsys, full_kb, args, columns):
-    # The length alone is a short result, so only a limit inside SQLite can stop that statement.
-    huge, long = (
-        f"select {columns.format(value)} as c" for value in ("printf('%0900000000d', 1)", "printf('%09000d', 1)")
-    )
-    assert kaggle_kb.main(["--root", str(root), "sql", huge, *args]) == 2
+def test_sql_says_that_sqlite_refused_a_value_that_is_too_long_for_it(root, capsys, full_kb, args):
+    # No build of SQLite takes more than 2**31 - 1 bytes. zeroblob() is refused before it takes any memory.
+    assert kaggle_kb.main(["--root", str(root), "sql", "select length(zeroblob(3000000000)) as n", *args]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
     assert len(captured.err.splitlines()) == 1
-    assert "20,000,000 bytes" in captured.err and "build-db" in captured.err
-    assert full_kb("sql", long, *args)[0] == 0
+    assert "SQLite refused a value or a row" in captured.err and "fewer or shorter columns" in captured.err
+    assert "20,000,000" not in captured.err
 
 
 @pytest.mark.parametrize("args", [(), ("--json",)])

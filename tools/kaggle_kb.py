@@ -1643,8 +1643,10 @@ def run_statement(
     database: sqlite3.Connection, statement: str, limit: int | None, as_json: bool
 ) -> tuple[list[str], list[tuple], int]:
     """Run one statement that only reads. Returns its column names, its first `limit` rows (all when None), and how
-    many rows are left. Raises ResultTooLarge when the size_in_memory of the rows to return passes RESULT_SIZE. JSON
-    repeats the column names on every row, so there they count for every row.
+    many rows are left. Raises ResultTooLarge when the size_in_memory of the rows to return passes RESULT_SIZE, or when
+    SQLite refuses a value or a row as too long. JSON repeats the column names on every row, so there they count for
+    every row. SQLITE_LIMIT_LENGTH stays at its default: under a lower one, printf() of SQLite 3.51.0 returns NULL
+    without an error.
 
     SQLite works in C, where Python does not see a Ctrl-C. The progress handler returns to Python every 10,000
     steps. A Ctrl-C raised there reaches this function as an "interrupted" error, like the end of the time limit.
@@ -1652,8 +1654,6 @@ def run_statement(
     deadline = time.monotonic() + STATEMENT_SECONDS
     database.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in READING else sqlite3.SQLITE_DENY)
     database.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
-    if hasattr(database, "setlimit"):  # Python 3.11 and later. Before, one value can take up to 1 GB inside SQLite.
-        database.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, RESULT_SIZE)
     try:
         cursor = database.execute(statement)
         names = [column[0] for column in cursor.description or ()]
@@ -1672,8 +1672,7 @@ def run_statement(
         return names, rows, sum(1 for _ in cursor)
     except sqlite3.DataError as exc:
         raise ResultTooLarge(
-            f"it builds one value of more than {RESULT_SIZE:,} bytes, which sql does not allow. Build a shorter value, "
-            "or run build-db and query the file with another program"
+            "SQLite refused a value or a row that is too long for it. Select fewer or shorter columns"
         ) from exc
     except sqlite3.OperationalError as exc:
         if str(exc) != "interrupted":
