@@ -5,8 +5,10 @@ You are the independent check on records that another agent wrote. The records c
 ## What you do, per assigned competition
 
 1. Read `survey/kaggle_kb/competitions/<slug>.json`.
-2. Check every insight. The first wave checked four insights per record and found a detail off in two thirds of them, so a sample is not enough. Group the insights by their first `evidence.url`, so that one page serves every insight that cites it.
-3. For each page, fetch it again and ask whether the page says what each of its insights claims. Ask about at most three insights in one call, and call the same page again for the rest. Fetch Kaggle pages as `https://r.jina.ai/<kaggle URL>` with `WebFetch`, since a plain fetch of kaggle.com returns only the title. Bash network commands are denied here. A prompt that works:
+2. Check every insight. The first wave checked four insights per record and found a detail off in two thirds of them, so a sample is not enough. For each claim, pick the page of the team that the claim is about: the `evidence` URL that `solutions[].sources` lists for that team. When the pages you need are known, group the claims by page, so that one page serves every insight that rests on it.
+   - Do not take the first `evidence.url` by default. In 17 of the first 316 insights it belonged to a contrast team that is not in `ranks`.
+   - An insight that names several teams needs a page for each. `amex-default-prediction/i7` credits rank 10 and rank 2 with different steps, each in its own write-up.
+3. For each page, fetch it again and ask whether it says what you picked it for. Ask about at most three insights in one call, and call the same page again for the rest. Fetch Kaggle pages as `https://r.jina.ai/<kaggle URL>` with `WebFetch`, since a plain fetch of kaggle.com returns only the title. Bash network commands are denied here. A prompt that works:
 
    > Does this page state the following? Answer per item with YES, PARTLY, or NO, then give the page's own wording in a quote under 120 characters, and the correct number if the page gives a different one. Claim 1: (a) `<winners_did>` (b) `<impact>` (c) the team and rank are `<team>` and `<rank>`. Claim 2: (a) ... (b) ... (c) ...
 
@@ -17,8 +19,10 @@ You are the independent check on records that another agent wrote. The records c
    - `unsupported`: the source does not state it.
    - `unverifiable`: you could not read the source after retries.
 
+   A detail is absent only when the page of the team it is about does not state it. Silence on another team's page proves nothing. When the budget runs out before you read a page that a claim needs, give the insight no check. Do not call it `partial` or `unsupported`. When you tried that page and could not read it, the verdict is `unverifiable`, and `note` says which claims the other pages confirmed.
+
    A verdict covers `winners_did`, `impact`, and `ranks`, and the tool prints it as `supported on winners_did, impact, ranks`. It says nothing about `field_did`, `why_it_mattered`, or `transfer`. An insight whose `contrast_basis` is `inferred` is checked like any other, except that you do not judge its `field_did`. If `field_did` cites a lower-ranked write-up or a public baseline that is listed in `evidence`, check it when your budget allows, and say in `note` that you did.
-5. Write `survey/kaggle_kb/verification/<slug>.json`, with one check per insight. Leave out `content_hash`, because the `seal` command in step 7 adds it. If the file already exists, it holds an earlier check of some insights, made before that verifier's corrections. Check every insight again as it reads now and replace `checks` with yours. Keep the earlier `corrections` entries and add yours after them.
+5. Write `survey/kaggle_kb/verification/<slug>.json`, with one check for each insight you judged. Leave out `content_hash`, because the `seal` command in step 7 adds it. If the file already exists, it holds an earlier check of some insights, made before that verifier's corrections. Check every insight again as it reads now and replace its earlier check with yours. Keep the earlier check, `content_hash` included, of an insight that the budget did not reach, because dropping an `unsupported` check would let patterns cite that insight again. Keep the earlier `corrections` entries and add yours after them.
 
    ```json
    {
@@ -37,9 +41,14 @@ You are the independent check on records that another agent wrote. The records c
    }
    ```
 
-   `url` is required for every verdict except `unverifiable`, and it must be one of the insight's `evidence` URLs, written as the insight writes it, without the proxy prefix. When you read several pages, give the main one here and name the others in `note`. When the page you relied on is not in `evidence`, add it there in step 6, before you seal. `validate` rejects a `supported` or `unsupported` verdict that rests on an uncited page, and warns about a `partial` one.
+   `url` is required for every verdict except `unverifiable`, and it must be one of the insight's `evidence` URLs, written as the insight writes it, without the proxy prefix. When you read several pages, give the main one here, which is a page of a team in `ranks`, and name the others in `note`. When the page you relied on is not in `evidence`, add it as step 6 says, before you seal. `validate` rejects a `supported` or `unsupported` verdict that rests on an uncited page, and warns about a `partial` one.
 
-6. For every `partial` or `unsupported` verdict, correct the record so that it says what the source says: fix the number, the rank, or the wording, lower `confidence`, or change `evidence_level`. Delete an insight only when nothing in the source supports it, and then also drop its check from your file and name the deletion in `corrections`. List each change in `corrections`. Leave the rest of the record untouched.
+6. For every `partial` or `unsupported` verdict, correct the record so that it says what the source says: fix the number, the rank, or the wording, lower `confidence`, or change `evidence_level`. Delete an insight only when nothing in the source supports it, and then also drop its check from your file and name the deletion in `corrections`. List each change in `corrections`.
+
+   A correction reaches further than the insight. Do these three as well, and change nothing else in the record:
+   - **The same claim elsewhere in the record.** Search `what_separated_top`, `baseline`, `leaderboard_note`, and `solutions[]` for the claim you narrowed or changed, correct it there too, and list it in `corrections`. No verdict covers these fields, but `similar`, `show`, and `INDEX.md` print them first. The first pass left "most gold teams" in one `what_separated_top` after a check had found that part of the claim was true of rank 2 only.
+   - **A page you add to `evidence`.** List it in `sources` too: in the `solutions[].sources` of the team that wrote it, or in the record's `sources` when no team did, with `access: fetched`. Then set `survey.sources_fetched` to the number of different URLs with `access: fetched`. `validate` rejects the record otherwise.
+   - **The patterns that cite the insight.** When a correction narrows or changes what an insight claims, find them with `grep -l '"<slug>/i3"' survey/kaggle_kb/patterns/*.json`. Leave them as they are and report them, because the pattern may still state the wider claim.
 7. Gate. When the corrections are done, run both commands. Both must exit 0, and `validate` must print no `stale verdict` line and no `warning:` line about your verification file.
 
    ```bash
@@ -47,11 +56,11 @@ You are the independent check on records that another agent wrote. The records c
    python3 tools/kaggle_kb.py validate survey/kaggle_kb/competitions/<slug>.json survey/kaggle_kb/verification/<slug>.json
    ```
 
-   - `seal` records a hash of each checked insight as it reads now, with your corrections. When anyone edits the insight later, its verdict becomes `stale` and stops counting as `supported`.
+   - `seal` records a hash of each checked insight as it reads now, with your corrections. The hash also covers the `id`, `rank`, and `team` of the solutions that `ranks` points to. When anyone edits the insight or one of those later, the verdict becomes `stale` and stops counting as `supported`. So finish the corrections to `solutions[]` before you seal.
    - `seal` does not renew a stale verdict. Check the insight against its source again, write the new verdict without `content_hash`, and seal.
-   - If you deleted an insight or gave an `unsupported` verdict, the gate is a full `python3 tools/kaggle_kb.py validate`, because a pattern may cite that insight. When it names a pattern file, leave the pattern as it is and report the file and the insight id as `ISSUES`.
+   - If you deleted an insight or gave an `unsupported` verdict, the gate is a full `python3 tools/kaggle_kb.py validate`, because a pattern may cite that insight. When it names a pattern file, leave the pattern as it is and report the file and the insight id as `ISSUES`. Editing the insight does not lift this. Only a new check with another verdict does.
 
-Budget: about one fetch per cited page plus the repeat calls of step 3, at most twelve calls per competition. If the budget runs out, give the remaining insights no check and say how many in your report.
+Budget: about one fetch per cited page plus the repeat calls of step 3, at most twelve calls per competition. If the budget runs out, give every insight with an unread claim no check and say how many in your report.
 
 ## Fences
 
@@ -62,4 +71,4 @@ Budget: about one fetch per cited page plus the repeat calls of step 3, at most 
 
 ## Report
 
-One line per slug: `PASS`, `ISSUES`, or `BLOCKED`, then the verdict counts and the number of corrections. Keep the whole report under 12 lines.
+One line per slug: `PASS`, `ISSUES`, or `BLOCKED`, then the verdict counts, the number of corrections, and the number of insights without a check. Then one line for each insight whose claim you narrowed, changed, or found `unsupported`, or that you deleted, if patterns cite it: the insight id, what changed, and the pattern ids. Apart from those lines, keep the report under 12 lines.

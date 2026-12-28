@@ -37,12 +37,12 @@ python3 tools/kaggle_kb.py show birdclef-2024/i1
 | `--json` | 機械処理用に JSON で出力する |
 | `--brief` | 1件1行で出力する。insight には、根拠の強さと検証エージェントの判定も付く |
 | `--limit N` | 表示件数。既定は 8 |
-| `--min-evidence primary` | 一次情報（チーム自身の writeup、コード、論文）を今回読んで書いた insight だけに絞る |
+| `--min-evidence primary` | 一次情報（`ranks` に挙げたチーム自身の writeup、コード、論文）を今回読んで書いた insight だけに絞る |
 | `--verified` | 検証エージェントの今の判定が `supported` の insight だけに絞る。判定の範囲は「insight の読み方」にある |
 | `--year-from 2022` | 指定年以降のコンペに絞る |
 | `--slug <slug>` | 1コンペに絞る |
 
-絞り込みに使える値は `taxonomy.json` のキーです。存在しない値を渡すと、使える値の一覧を表示して終了します。レコードの無い `--slug` もエラーになります。
+絞り込みに使える値は `taxonomy.json` のキーです。存在しない値を渡すと、使える値の一覧を表示して終了します。レコードの無い `--slug` もエラーになります。大文字と小文字は区別します。
 
 結果はスコアの高い順です。スコアが同じときと検索語が無いときは、新しいコンペ、slug の順、レコードに書かれた順に並びます。pattern は id の順です。
 
@@ -75,7 +75,8 @@ insight は「差」1件です。次のフィールドを対で読みます。
 
 - 判定の範囲は `winners_did`、`impact`、`ranks` です。表示では `verifier: supported on winners_did, impact, ranks` となります。`field_did` を照合したときは、`show` が表示する検証メモに書いてあります。
 - `partial` と `unsupported` は、照合したときの記述への判定です。食い違いは、検証エージェントが判定と同時に直しています。
-- `stale` は、照合のあとで insight が書き換えられたという印です。照合していない insight と同じ扱いにしてください。
+- `stale` は、照合のあとで insight か、`ranks` が指すチームの順位・名前が書き換えられたという印です。照合していない insight と同じ扱いにしてください。
+- 判定が付くのは insight だけです。`what_separated_top`、`baseline`、`leaderboard_note`、`solutions` は調査エージェントの要約で、どの判定の対象にもなっていません。判定で訂正された主張が残っていることがあるので、仮説の根拠には insight を使ってください。`similar`、`show`、`INDEX.md` は、この範囲外の印（`no verdict covers …`、JSON では `outside_verdicts`）を付けて表示します。
 
 ## ディレクトリ構成
 

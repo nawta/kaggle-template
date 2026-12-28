@@ -4,6 +4,7 @@ Design doc: docs/kaggle_kb.md
 """
 
 import copy
+import hashlib
 import importlib.util
 import json
 import os
@@ -188,12 +189,12 @@ def _add_solution(rec, rank, **source):
 
 def _credit_another_rank(rec):
     _add_solution(rec, 2)
-    rec["insights"][0]["ranks"] = [2]
+    rec["insights"][0].update(ranks=[2], evidence_level="secondary")
 
 
 def _cite_another_team(rec):
     page = _add_solution(rec, 2, access="fetched")["sources"][0]["url"]
-    rec["insights"][0]["evidence"] = [{"url": page}]
+    rec["insights"][0].update(evidence=[{"url": page}], evidence_level="secondary")
 
 
 def _only_search_summaries(rec):
@@ -570,6 +571,7 @@ def verified_ids(kb):
         _cite_another_team,
         _set(["insights", 0, "winners_did"], "Rank 1 trained on pseudo labels from a much larger teacher ensemble."),
         _set(["insights", 0, "evidence", 0, "note"], "Another section"),
+        _set(["solutions", 0, "team"], "Team B"),
     ],
 )
 def test_editing_an_insight_after_verification_makes_its_verdict_stale(root, kb, two_competitions, write_checks, edit):
@@ -812,6 +814,12 @@ def test_show_prints_the_evidence_and_what_the_verifier_checked(root, kb, two_co
     assert "supported on winners_did, impact, ranks" in insight
 
 
+def test_show_names_the_page_the_verifier_used(root, kb, two_competitions, write_checks):
+    kb("seal", str(write_checks({**check("partial"), "url": LEADERBOARD})))
+    shown = kb("show", "bird-audio-2024/i1")[1]
+    assert LEADERBOARD in next(line for line in shown.splitlines() if "The page gives +0.02" in line)
+
+
 def test_search_states_what_a_verdict_covers(kb, two_competitions, write_checks):
     kb("seal", str(write_checks()))
     assert "supported on winners_did, impact, ranks" in kb("search", "--verified")[1]
@@ -828,6 +836,8 @@ def test_search_rejects_a_slug_without_a_valid_record(root, capsys, two_competit
         return capsys.readouterr().err
 
     assert "bird-audio-2042" in error_for("bird-audio-2042")
+    other_case = error_for("Bird-Audio-2024")
+    assert "does not exist" in other_case and "'bird-audio-2024'" in other_case
     edit_record(root, _set(["year"], "2024"))
     assert "validate" in error_for("bird-audio-2024").splitlines()[-1]
 
@@ -1011,9 +1021,29 @@ def test_an_unverifiable_check_needs_no_url(kb, two_competitions, write_checks):
 def test_a_check_may_name_the_old_thread_address_of_a_cited_writeup(
     root, kb, two_competitions, write_checks, url, code
 ):
-    edit_record(root, _set(["solutions", 0, "sources", 0, "note"], "Fetched through /discussion/82036."))
+    note = "Fetched through https://www.kaggle.com/c/bird-audio-2024/discussion/82036."
+    edit_record(root, _set(["solutions", 0, "sources", 0, "note"], note))
     assert kb("seal", str(write_checks({**check(), "url": url})))[0] == code
     assert verified_ids(kb) == ([] if code else ["bird-audio-2024/i1"])
+
+
+@pytest.mark.parametrize(
+    "noted",
+    [
+        "https://www.kaggle.com/c/another-comp/discussion/82036",
+        "https://www.kaggle.com/c/bird-audio-2024-extra/discussion/82036",
+        "https://www.kaggle.com/c/bird-audio-2024/discussion/820361",
+        "https://example.com/c/bird-audio-2024/discussion/82036",
+        "/discussion/82036",
+    ],
+)
+def test_a_note_about_another_thread_does_not_vouch_for_an_old_address(root, kb, two_competitions, write_checks, noted):
+    edit_record(root, _set(["solutions", 0, "sources", 0, "note"], f"See also {noted}."))
+    old_address = "https://www.kaggle.com/c/bird-audio-2024/discussion/82036"
+    code, out = kb("seal", str(write_checks({**check(), "url": old_address})))
+    assert code == 1
+    assert "checks[0].url" in out
+    assert verified_ids(kb) == []
 
 
 @pytest.mark.parametrize("kind", ["leaderboard", "index", "competition_page"])
@@ -1084,6 +1114,34 @@ def test_lower_rank_writeup_without_a_lower_ranked_solution_is_a_warning(root, k
     code, out = kb("validate", record)
     assert code == 0
     assert "warning" not in out
+
+
+@pytest.mark.parametrize(
+    "ranks, others, warns",
+    [
+        ([1, 2], [2], True),
+        ([1, 2], [2, 140], False),
+        ([1], [None], True),
+        ([1], [None, 140], False),
+        ([1, 2], [2, None], True),
+        ([2], [2], True),
+    ],
+)
+def test_the_lower_rank_warning_ignores_the_ranks_of_the_insight_and_unknown_ranks(
+    root, kb, two_competitions, ranks, others, warns
+):
+    def give_ranks(rec):
+        for other in others:
+            solution = _add_solution(rec, other or 999, access="fetched")
+            if other is None:
+                solution.update(id="bird-audio-2024/u1", rank=None)
+        pages = {solution["rank"]: solution["sources"][0]["url"] for solution in rec["solutions"]}
+        rec["insights"][0].update(ranks=ranks, evidence=[{"url": pages[rank]} for rank in ranks])
+
+    edit_record(root, give_ranks)
+    code, out = kb("validate", str(root / "competitions" / "bird-audio-2024.json"))
+    assert code == 0, out
+    assert ("insights[0].contrast_basis" in out) == warns
 
 
 def test_a_pattern_without_outside_evidence_needs_two_competitions(root, kb, two_competitions):
@@ -1182,11 +1240,11 @@ def test_one_line_listings_show_the_evidence_level_and_the_verdict(kb, two_compe
 def test_similar_json_carries_the_evidence_level_and_the_verdict(kb, two_competitions, write_checks):
     kb("seal", str(write_checks()))
     rows = json.loads(kb("similar", "--domain", "audio", "--domain", "tabular", "--json")[1])
-    trust = {i["id"]: (i["evidence_level"], i["verdict"]) for row in rows for i in row["insights"]}
+    trust = {i["id"]: (i["evidence_level"], i["verdict"], i["covers"]) for row in rows for i in row["insights"]}
     assert trust == {
-        "bird-audio-2024/i1": ("primary", "supported"),
-        "credit-tabular-2018/i1": ("primary", None),
-        "credit-tabular-2018/i2": ("memory", None),
+        "bird-audio-2024/i1": ("primary", "supported", ["winners_did", "impact", "ranks"]),
+        "credit-tabular-2018/i1": ("primary", None, None),
+        "credit-tabular-2018/i2": ("memory", None, None),
     }
 
 
@@ -1225,8 +1283,12 @@ def test_index_explains_its_verifier_column_without_assuming_a_number_of_insight
 
 def test_the_readme_tree_names_every_file_and_folder_of_the_knowledge_base():
     tree = (REAL_ROOT / "README.md").read_text(encoding="utf-8").split("```text\n")[1].split("```")[0]
-    entries = {path.name + ("/" if path.is_dir() else "") for path in REAL_ROOT.iterdir() if path.name != "queue"}
-    entries |= {f"queue/{path.name}" for path in (REAL_ROOT / "queue").iterdir()}
+
+    def visible(folder):
+        return [path for path in folder.iterdir() if not path.name.startswith(".")]
+
+    entries = {path.name + ("/" if path.is_dir() else "") for path in visible(REAL_ROOT) if path.name != "queue"}
+    entries |= {f"queue/{path.name}" for path in visible(REAL_ROOT / "queue")}
     assert {entry for entry in entries if f" {entry} " not in tree} == set()
 
 
@@ -1236,14 +1298,225 @@ def test_the_readme_tree_names_every_file_and_folder_of_the_knowledge_base():
         (".claude/skills/kaggle-kb/SKILL.md", "## 仮説に変える", ("docs/anti_patterns.md", "棄却", "未承認")),
         (".claude/rules/kaggle-kb.md", "`taxonomy.json` に足す", ("保守", "調査")),
         ("survey/kaggle_kb/SURVEY_BRIEF.md", "## Fences", ("`taxonomy.json`", "maintainer")),
+        (
+            "survey/kaggle_kb/VERIFY_BRIEF.md",
+            "6. For every `partial`",
+            ("what_separated_top", "baseline", "leaderboard_note", "solutions[]", "survey.sources_fetched", "patterns"),
+        ),
         ("AGENTS.md", "### ルールと仕組みの対応", ("tools/kaggle_kb.py", "validate", "index --check")),
         ("docs/kaggle_kb.md", "## 情報源と取得の制約", ("queue/index.jsonl", "作り直せません")),
         ("tools/kaggle_kb.py", "Related:", ("tests/test_kaggle_kb.py", "kaggle-kb/SKILL.md")),
     ],
-    ids=["skill", "rule", "survey-brief", "agents", "design", "tool"],
+    ids=["skill", "rule", "survey-brief", "verify-brief", "agents", "design", "tool"],
 )
 def test_a_document_names_what_its_reader_has_to_check(path, section, needed):
     text = (REPO / path).read_text(encoding="utf-8")
     assert section in text
     body = text.split(section, 1)[1].split("\n## ", 1)[0]
     assert [name for name in needed if name not in body] == []
+
+
+@pytest.mark.parametrize("top_page_access", [None, "search_summary"])
+def test_primary_needs_a_fetched_page_of_a_team_in_ranks(root, kb, two_competitions, top_page_access):
+    def rest_on_the_rank_140_page(rec):
+        contrast = _add_solution(rec, 140, access="fetched")["sources"][0]["url"]
+        rec["insights"][0]["evidence"] = [{"url": contrast}]
+        if top_page_access:
+            rec["insights"][0]["evidence"].append({"url": WRITEUP})
+            rec["solutions"][0]["sources"][0]["access"] = top_page_access
+            rec["survey"]["sources_fetched"] -= 1
+
+    edit_record(root, rest_on_the_rank_140_page)
+    code, out = kb("validate")
+    assert code == 1
+    assert "insights[0].evidence_level" in out and "ranks" in out
+
+    edit_record(root, _set(["insights", 0, "ranks"], [1, 140]))
+    assert kb("validate")[0] == 0
+    edit_record(root, _set(["insights", 0, "ranks"], []))
+    assert kb("validate")[0] == 0
+
+
+def _three_insights(rec):
+    for number in (2, 3):
+        rec["insights"].append({**copy.deepcopy(rec["insights"][0]), "id": f"bird-audio-2024/i{number}"})
+
+
+@pytest.fixture
+def pattern_on_unsupported(root, kb, two_competitions, write_checks):
+    """A pattern that cites i1, which the verifier found unsupported. i2 is supported. Returns the verification file."""
+    edit_record(root, _three_insights)
+    write_json(root / "patterns" / f"{pattern()['id']}.json", pattern())
+    path = write_checks(check("unsupported"), check(insight_id="bird-audio-2024/i2"))
+    assert kb("seal", str(path))[0] == 0
+    return path
+
+
+def pattern_result(root, kb):
+    """What an agent sees that validates only its pattern, and what a search for patterns returns."""
+    code, out = kb("validate", str(root / "patterns" / f"{pattern()['id']}.json"))
+    return code, out, [hit["id"] for hit in json.loads(kb("search", "--scope", "patterns", "--json")[1])]
+
+
+def test_editing_an_unsupported_insight_does_not_free_the_pattern_that_cites_it(root, kb, pattern_on_unsupported):
+    edit_record(root, lambda rec: rec["insights"][0]["tags"].append("one more tag"))
+    assert "stale" in kb("show", "bird-audio-2024/i1")[1]
+    code, out, found = pattern_result(root, kb)
+    assert (code, found) == (1, [])
+    assert "bird-audio-2024/i1" in out and "unsupported" in out
+
+    verification = json.loads(pattern_on_unsupported.read_text())
+    verification["checks"][0] = check("partial")
+    write_json(pattern_on_unsupported, verification)
+    assert kb("seal", str(pattern_on_unsupported))[0] == 0
+    code, out, found = pattern_result(root, kb)
+    assert (code, found) == (0, [pattern()["id"]]), out
+
+
+THIRD = "bird-audio-2024/i3"
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [check(insight_id=THIRD), {**check(insight_id=THIRD), "verdict": "suported"}, {"insight_id": THIRD}, "i3"],
+    ids=["unsealed", "misspelled-verdict", "missing-fields", "not-an-object"],
+)
+def test_a_broken_check_leaves_the_other_checks_of_its_file_in_force(root, kb, pattern_on_unsupported, broken):
+    verification = json.loads(pattern_on_unsupported.read_text())
+    verification["checks"].append(broken)
+    write_json(pattern_on_unsupported, verification)
+
+    code, out = kb("validate")
+    assert code == 1
+    assert "checks[2]" in out and "checks[0]" not in out and "checks[1]" not in out
+    code, out, found = pattern_result(root, kb)
+    assert (code, found) == (1, [])
+    assert "bird-audio-2024/i1" in out and "unsupported" in out
+    assert verified_ids(kb) == ["bird-audio-2024/i2"]
+
+
+def _unseal_first(verification):
+    del verification["checks"][0]["content_hash"]
+
+
+def _check_first_twice(verification):
+    verification["checks"].append({**verification["checks"][0], "verdict": "supported"})
+
+
+def _drop_date(verification):
+    del verification["date"]
+
+
+@pytest.mark.parametrize("damage", [_unseal_first, _check_first_twice, _drop_date, None])
+def test_a_pattern_waits_while_a_verdict_it_depends_on_cannot_be_read(root, kb, pattern_on_unsupported, damage):
+    if damage:
+        verification = json.loads(pattern_on_unsupported.read_text())
+        damage(verification)
+        write_json(pattern_on_unsupported, verification)
+    else:
+        pattern_on_unsupported.write_text('{"slug": ')
+    code, out, found = pattern_result(root, kb)
+    assert (code, found) == (1, [])
+    assert "bird-audio-2024/i1" in out and "verification" in out
+    assert "bird-audio-2024/i1" not in verified_ids(kb)
+
+
+def test_the_index_uses_no_verdict_of_a_file_it_does_not_list(root, kb, pattern_on_unsupported):
+    kb("index")
+    assert "| 3 | 1/2 |" in (root / "INDEX.md").read_text()
+    verification = json.loads(pattern_on_unsupported.read_text())
+    verification["checks"].append(check(insight_id=THIRD))
+    write_json(pattern_on_unsupported, verification)
+    listed = kb("index", "--list-files")[1]
+    assert str(pattern_on_unsupported) not in listed
+    assert "| 3 | not checked |" in (root / "INDEX.md").read_text()
+
+
+def test_a_verdict_is_bound_to_the_teams_in_ranks_and_to_no_other(root, kb, two_competitions, write_checks):
+    edit_record(root, lambda rec: _add_solution(rec, 140))
+    assert kb("seal", str(write_checks()))[0] == 0
+
+    edit_record(root, _set(["solutions", 1, "team"], "Renamed contrast team"))
+    edit_record(root, lambda rec: rec["solutions"].reverse())
+    assert verified_ids(kb) == ["bird-audio-2024/i1"]
+
+    def swap_places(rec):
+        lower, top = rec["solutions"]
+        lower.update(id=top["id"], rank=top["rank"])
+        top.update(id="bird-audio-2024/r140", rank=140)
+        rec["insights"][0]["evidence_level"] = "primary"
+        lower["sources"], top["sources"] = top["sources"], lower["sources"]
+
+    edit_record(root, swap_places)
+    assert verified_ids(kb) == []
+    assert "stale verdict: bird-audio-2024/i1" in kb("validate")[1]
+
+
+def first_form_hash(insight):
+    """The hash that seal wrote before a verdict was bound to the teams it is about."""
+    return hashlib.sha256(json.dumps(insight, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _with_first_form_hashes(root, path, *positions):
+    insights = json.loads((root / "competitions" / "bird-audio-2024.json").read_text())["insights"]
+    verification = json.loads(path.read_text())
+    for position in positions:
+        verification["checks"][position]["content_hash"] = first_form_hash(insights[position])
+    write_json(path, verification)
+
+
+@pytest.mark.parametrize("positions", [(0, 1), (1,)], ids=["no-check-migrated", "half-migrated"])
+def test_seal_migrates_a_first_form_hash_that_still_matches_its_insight(root, kb, pattern_on_unsupported, positions):
+    sealed = json.loads(pattern_on_unsupported.read_text())
+    _with_first_form_hashes(root, pattern_on_unsupported, *positions)
+    code, out = kb("validate")
+    assert code == 1
+    assert f"checks[{positions[0]}].content_hash" in out and "seal" in out
+    assert verified_ids(kb) == []
+
+    assert kb("seal", str(pattern_on_unsupported))[0] == 0
+    assert json.loads(pattern_on_unsupported.read_text()) == sealed
+    assert verified_ids(kb) == ["bird-audio-2024/i2"]
+
+
+def test_seal_does_not_migrate_a_stale_first_form_hash(root, kb, pattern_on_unsupported):
+    _with_first_form_hashes(root, pattern_on_unsupported, 0, 1)
+    before = pattern_on_unsupported.read_text()
+    edit_record(root, _set(["insights", 1, "impact"], "+0.20 private LB"))
+    code, out = kb("seal", str(pattern_on_unsupported))
+    assert code == 1
+    assert "bird-audio-2024/i2" in out and "bird-audio-2024/i1" not in out
+    assert pattern_on_unsupported.read_text() == before
+
+
+@pytest.mark.parametrize("folder", ["competitions", "verification"])
+def test_validate_with_a_path_reports_the_stale_verdicts_of_that_competition(
+    root, kb, two_competitions, write_checks, folder
+):
+    kb("seal", str(write_checks()))
+    edit_record(root, _set(["insights", 0, "impact"], "+0.20 private LB"))
+    code, out = kb("validate", str(root / folder / "bird-audio-2024.json"))
+    assert code == 0
+    assert "stale verdict: bird-audio-2024/i1" in out
+    assert "stale verdict" not in kb("validate", str(root / "competitions" / "credit-tabular-2018.json"))[1]
+
+
+SUMMARY_FIELDS = ["baseline", "what_separated_top", "leaderboard_note", "solutions"]
+
+
+def test_the_surveyors_summary_is_marked_as_outside_the_verdicts(root, kb, two_competitions, write_checks):
+    kb("seal", str(write_checks()))
+    similar = ("similar", "--domain", "audio")
+    summary = competition()["what_separated_top"]
+    assert "no verdict covers" in next(line for line in kb(*similar)[1].splitlines() if summary in line)
+    assert json.loads(kb(*similar, "--json")[1])[0]["outside_verdicts"] == ["what_separated_top"]
+
+    note = next(line for line in kb("show", "bird-audio-2024")[1].splitlines() if "no verdict covers" in line)
+    assert [name for name in SUMMARY_FIELDS if name not in note] == []
+    assert json.loads(kb("show", "bird-audio-2024", "--json")[1])["outside_verdicts"] == SUMMARY_FIELDS
+    assert "no verdict covers" in kb("show", "bird-audio-2024/r1")[1]
+
+    kb("index")
+    index = (root / "INDEX.md").read_text()
+    note = next(line for line in index.splitlines() if "no verdict covers" in line)
+    assert "what separated the top" in note

@@ -62,7 +62,7 @@ Your kickoff names a set of primary categories.
 2. Group insights that state the same rule in different competitions. A group needs at least two competitions.
 3. For each group, extend the existing pattern if one covers it (add ids to `supporting_insights`, sharpen `applies_when` with the conditions the records show). Otherwise create a pattern.
 4. Where records disagree (the same move helped in one competition and failed in another), say so in `applies_when` and cite both.
-5. Prefer insights with `evidence_level: primary` as support. Do not cite an insight whose verifier verdict is `unsupported`. `validate` rejects such a pattern.
+5. Prefer insights with `evidence_level: primary` as support. Do not cite an insight whose verifier verdict is `unsupported`, or `stale` after `unsupported`. `validate` rejects such a pattern until a new check gives another verdict. It also rejects a pattern while the verdict on one of its insights cannot be read because the verification file is broken. Report that file and leave it alone.
 
 ## Fences
 

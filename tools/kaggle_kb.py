@@ -40,8 +40,12 @@ def url(value, path, vocab, errors):
 
 
 def digest(value, path, vocab, errors):
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+    if not isinstance(value, str) or not re.fullmatch(r"(v2:)?[0-9a-f]{64}", value):
         errors.append(f"{path}: expected a SHA-256 hex digest written by the seal command")
+
+
+def anything(value, path, vocab, errors):
+    """Accept any value. For list items that a later check judges one by one."""
 
 
 def integer(low: int, high: int) -> Check:
@@ -200,19 +204,14 @@ PATTERN = obj(
     }
 )
 
+CHECK = obj(
+    {"insight_id": text(), "verdict": enum("verdicts"), "note": text()},
+    {"url": url, "content_hash": digest},
+)
+
+# check_verification() applies CHECK to each check, so that a broken one does not take the others down with it.
 VERIFICATION = obj(
-    {
-        "slug": text(),
-        "date": text(10),
-        "model": text(),
-        "checks": listof(
-            obj(
-                {"insight_id": text(), "verdict": enum("verdicts"), "note": text()},
-                {"url": url, "content_hash": digest},
-            ),
-            1,
-        ),
-    },
+    {"slug": text(), "date": text(10), "model": text(), "checks": listof(anything, 1)},
     {"corrections": listof(text())},
 )
 
@@ -246,6 +245,17 @@ def team_sources(rec: dict) -> list[dict]:
     return [source for solution in rec["solutions"] for source in solution["sources"]]
 
 
+def pages_read_from(rec: dict, ranks: list[int]) -> set[str]:
+    """The fetched pages that the teams at these ranks wrote, or that any team wrote when `ranks` is empty."""
+    return {
+        source["url"]
+        for solution in rec["solutions"]
+        if not ranks or solution["rank"] in ranks
+        for source in solution["sources"]
+        if source["access"] == "fetched" and source["kind"] not in NOT_WRITTEN_BY_A_TEAM
+    }
+
+
 def check_competition(rec: dict, stem: str, errors: list, warnings: list) -> None:
     slug = rec["slug"]
     if slug != stem:
@@ -258,11 +268,6 @@ def check_competition(rec: dict, stem: str, errors: list, warnings: list) -> Non
             f"survey.sources_fetched: {rec['survey']['sources_fetched']}, but this record lists {len(fetched)} "
             "different URLs with access fetched"
         )
-    read_from_a_team = {
-        source["url"]
-        for source in team_sources(rec)
-        if source["access"] == "fetched" and source["kind"] not in NOT_WRITTEN_BY_A_TEAM
-    }
     for i, insight in enumerate(rec["insights"]):
         cited = [evidence["url"] for evidence in insight["evidence"]]
         errors.extend(
@@ -270,10 +275,11 @@ def check_competition(rec: dict, stem: str, errors: list, warnings: list) -> Non
             for j, cited_url in enumerate(cited)
             if cited_url not in listed
         )
-        if insight["evidence_level"] == "primary" and read_from_a_team.isdisjoint(cited):
+        if insight["evidence_level"] == "primary" and pages_read_from(rec, insight["ranks"]).isdisjoint(cited):
             errors.append(
-                f"insights[{i}].evidence_level: primary needs an evidence URL that a team's solutions[].sources "
-                f"lists with access fetched and a kind other than {', '.join(sorted(NOT_WRITTEN_BY_A_TEAM))}"
+                f"insights[{i}].evidence_level: primary needs an evidence URL that solutions[].sources of a team in "
+                "ranks (of any team when ranks is empty) lists with access fetched and a kind other than "
+                f"{', '.join(sorted(NOT_WRITTEN_BY_A_TEAM))}"
             )
     check_ids(rec, errors)
     check_ranks(rec, errors, warnings)
@@ -314,30 +320,49 @@ def check_ranks(rec: dict, errors: list, warnings: list) -> None:
             if rank not in recorded
         )
         if insight["contrast_basis"] == "lower_rank_writeup" and ranks:
-            if all(rank and rank <= min(ranks) for rank in recorded):
+            if not any(rank and rank > min(ranks) and rank not in ranks for rank in recorded):
                 warnings.append(
-                    f"insights[{i}].contrast_basis: lower_rank_writeup, but no solution in this record ranks below "
-                    f"{min(ranks)}. Add the lower-ranked write-up to solutions or name another basis. It may stay "
-                    "when a higher-ranked team names the idea as its own miss"
+                    f"insights[{i}].contrast_basis: lower_rank_writeup, but no solution outside ranks is known to rank "
+                    f"below {min(ranks)}. Add the lower-ranked write-up to solutions or name another basis. It may "
+                    "stay when a higher-ranked team names the idea as its own miss"
                 )
 
 
-def content_hash(insight: dict) -> str:
-    """Fingerprint what an insight says. Key order and file formatting do not change it."""
-    return hashlib.sha256(json.dumps(insight, sort_keys=True).encode("utf-8")).hexdigest()
+def fingerprint(value: object) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def content_hash(rec: dict, insight: dict) -> str:
+    """Fingerprint what an insight says and which teams its ranks point to.
+
+    Key order, the order of the solutions, and file formatting do not change it.
+    """
+    teams = [
+        {key: solution[key] for key in ("id", "rank", "team")}
+        for solution in rec["solutions"]
+        if solution["rank"] in insight["ranks"]
+    ]
+    return "v2:" + fingerprint({"insight": insight, "teams": sorted(teams, key=lambda team: team["rank"])})
+
+
+def first_form_hash(insight: dict) -> str:
+    """What content_hash was before it covered the teams. seal replaces it when it still matches the insight."""
+    return fingerprint(insight)
 
 
 def cited_pages(rec: dict, insight: dict) -> set[str]:
     """The addresses of the pages an insight cites, including the old thread address of a Kaggle write-up.
 
-    A write-up still answers at /c/<slug>/discussion/<id>. Surveyors who came in that way note the id in the source.
+    A write-up still answers at /c/<slug>/discussion/<id>. Surveyors who came in that way note the full address in the
+    source. A thread of another competition, or a number without its competition, does not count.
     """
     pages = {evidence["url"] for evidence in insight["evidence"]}
+    address = rf"https?://(?:www\.)?kaggle\.com/(?:c|competitions)/{re.escape(rec['slug'])}/(discussion/\d+)"
     threads = {
         thread
         for source in team_sources(rec) + rec["sources"]
         if source["url"] in pages and "/writeups/" in source["url"]
-        for thread in re.findall(r"\bdiscussion/\d+", source.get("note", ""))
+        for thread in re.findall(address, source.get("note", ""))
     }
     return pages | {
         f"https://www.kaggle.com/{prefix}/{rec['slug']}/{thread}"
@@ -346,28 +371,43 @@ def cited_pages(rec: dict, insight: dict) -> set[str]:
     }
 
 
-def check_verification(rec: dict, stem: str, competitions: dict[str, dict], errors: list, warnings: list) -> None:
+def check_verification(rec: dict, stem: str, kb: Kb, errors: list, warnings: list) -> list[dict]:
+    """Report what is wrong with a verification file. Return its valid checks, whatever is wrong with the others."""
     slug = rec["slug"]
     if slug != stem:
         errors.append(f"slug: {slug!r} does not match the file name {stem!r}")
-    record = competitions.get(slug)
-    insights = {insight["id"]: insight for insight in record["insights"]} if record else {}
-    seen = set()
+        return []
+    checks_of = Counter(str(check.get("insight_id")) for check in rec["checks"] if isinstance(check, dict))
+    valid = []
     for i, check in enumerate(rec["checks"]):
-        insight_id = check["insight_id"]
-        insight = insights.get(insight_id)
-        if insight is None:
-            errors.append(f"checks[{i}].insight_id: {insight_id!r} is not an insight of a valid record {slug!r}")
-        elif "content_hash" not in check:
-            errors.append(f"checks[{i}].content_hash: missing. Run: python3 tools/kaggle_kb.py seal <this file>")
-        if check["verdict"] != "unverifiable":
-            if "url" not in check:
-                errors.append(f"checks[{i}].url: missing. {check['verdict']} needs the page it rests on ({insight_id})")
-            elif insight and check.get("content_hash") == content_hash(insight):
-                check_page(record, insight, check, f"checks[{i}].url", errors, warnings)
-        if insight_id in seen:
-            errors.append(f"checks[{i}].insight_id: duplicate check of {insight_id!r}")
-        seen.add(insight_id)
+        problems: list[str] = []
+        CHECK(check, f"checks[{i}]", kb.vocab, problems)
+        if not problems:
+            check_one(kb.competitions.get(slug), check, f"checks[{i}]", problems, warnings)
+            if checks_of[check["insight_id"]] > 1:
+                problems.append(f"checks[{i}].insight_id: duplicate check of {check['insight_id']!r}")
+        if problems:
+            errors.extend(problems)
+        else:
+            valid.append(check)
+    return valid
+
+
+def check_one(record: dict | None, check: dict, where: str, errors: list, warnings: list) -> None:
+    insight_id = check["insight_id"]
+    insight = next((i for i in record["insights"] if i["id"] == insight_id), None) if record else None
+    seal = "Run: python3 tools/kaggle_kb.py seal <this file>"
+    if insight is None:
+        errors.append(f"{where}.insight_id: {insight_id!r} is not an insight of a valid record of this competition")
+    elif "content_hash" not in check:
+        errors.append(f"{where}.content_hash: missing. {seal}")
+    elif not check["content_hash"].startswith("v2:"):
+        errors.append(f"{where}.content_hash: written before the hash covered the teams in ranks. {seal}")
+    if check["verdict"] != "unverifiable":
+        if "url" not in check:
+            errors.append(f"{where}.url: missing. {check['verdict']} needs the page it rests on ({insight_id})")
+        elif insight and check.get("content_hash") == content_hash(record, insight):
+            check_page(record, insight, check, f"{where}.url", errors, warnings)
 
 
 def check_page(record: dict, insight: dict, check: dict, where: str, errors: list, warnings: list) -> None:
@@ -393,12 +433,14 @@ def check_page(record: dict, insight: dict, check: dict, where: str, errors: lis
 
 # The insight fields that VERIFY_BRIEF.md tells a verifier to judge. Printed wherever a verdict is.
 VERDICT_COVERS = ("winners_did", "impact", "ranks")
+# The record fields that state what teams did and that no verifier judges. Marked as such wherever they are printed.
+OUTSIDE_VERDICTS = ("baseline", "what_separated_top", "leaderboard_note", "solutions")
 
 
-def current_verification(verification: dict, check: dict, insight: dict) -> dict:
-    """Join a sealed check to its insight. An insight edited after the check gets the verdict `stale`."""
+def current_verification(verification: dict, check: dict, record: dict, insight: dict) -> dict:
+    """Join a sealed check to its insight. The verdict is `stale` once the insight or a team in its ranks changed."""
     return {
-        "verdict": check["verdict"] if check["content_hash"] == content_hash(insight) else "stale",
+        "verdict": check["verdict"] if check["content_hash"] == content_hash(record, insight) else "stale",
         "verdict_when_checked": check["verdict"],
         "covers": list(VERDICT_COVERS),
         "date": verification["date"],
@@ -416,7 +458,8 @@ class Kb:
     Built by load(). Read by the Doc builders (insight_docs, solution_docs, pattern_docs)
     and by the report commands. `errors` keeps what load() rejected, as (file, message).
     `warnings` keeps what validate prints about valid files.
-    `verifications` maps an insight id to current_verification(), whose `verdict` is the one to trust.
+    `verifications` maps an insight id to current_verification(), whose `verdict` is the one to trust. It also holds
+    the valid checks of a file whose other checks are broken. `verified_slugs` and `files` leave such a file out.
     """
 
     root: Path
@@ -452,14 +495,11 @@ def read_record(path: Path, schema: Check, vocab: dict) -> tuple[dict, list[str]
     return value, errors
 
 
-def read_json_files(kb: Kb, subdir: str, schema: Check) -> Iterable[tuple[Path, dict]]:
+def read_json_files(kb: Kb, subdir: str, schema: Check) -> Iterable[tuple[Path, dict, list[str]]]:
     for path in sorted((kb.root / subdir).glob("*.json")):
         kb.loaded.add(path.resolve())
         value, errors = read_record(path, schema, kb.vocab)
-        if errors:
-            kb.errors.extend((path, message) for message in errors)
-        else:
-            yield path, value
+        yield path, value, errors
 
 
 def read_taxonomy(root: Path) -> tuple[dict, list[str]]:
@@ -472,10 +512,10 @@ def read_taxonomy(root: Path) -> tuple[dict, list[str]]:
 def load(root: Path, vocab: dict) -> Kb:
     kb = Kb(root=root, vocab=vocab)
 
-    for path, rec in read_json_files(kb, "competitions", COMPETITION):
-        errors: list[str] = []
+    for path, rec, errors in read_json_files(kb, "competitions", COMPETITION):
         warnings: list[str] = []
-        check_competition(rec, path.stem, errors, warnings)
+        if not errors:
+            check_competition(rec, path.stem, errors, warnings)
         if errors:
             kb.errors.extend((path, message) for message in errors)
         else:
@@ -485,32 +525,24 @@ def load(root: Path, vocab: dict) -> Kb:
 
     insights = kb.insights()
 
-    for path, verification in read_json_files(kb, "verification", VERIFICATION):
-        errors, warnings = [], []
-        check_verification(verification, path.stem, kb.competitions, errors, warnings)
+    for path, verification, errors in read_json_files(kb, "verification", VERIFICATION):
+        warnings = []
+        checks = [] if errors else check_verification(verification, path.stem, kb, errors, warnings)
+        for check in checks:
+            insight_id = check["insight_id"]
+            kb.verifications[insight_id] = current_verification(
+                verification, check, kb.competitions[path.stem], insights[insight_id]
+            )
         if errors:
             kb.errors.extend((path, message) for message in errors)
         else:
             kb.warnings.extend((path, message) for message in warnings)
             kb.files.append(path)
             kb.verified_slugs.add(verification["slug"])
-            for check in verification["checks"]:
-                insight_id = check["insight_id"]
-                kb.verifications[insight_id] = current_verification(verification, check, insights[insight_id])
 
-    for path, pattern in read_json_files(kb, "patterns", PATTERN):
-        errors = []
-        if pattern["id"] != path.stem:
-            errors.append(f"id: {pattern['id']!r} does not match the file name {path.stem!r}")
-        if not pattern["evidence"] and len(supporting_competitions(pattern)) < 2:
-            errors.append(
-                "supporting_insights: a pattern without an evidence entry needs insights from at least two competitions"
-            )
-        for insight_id in pattern["supporting_insights"]:
-            if insight_id not in insights:
-                errors.append(f"supporting_insights: {insight_id!r} is not an insight in this knowledge base")
-            elif kb.verdict(insight_id) == "unsupported":
-                errors.append(f"supporting_insights: the verifier found {insight_id!r} unsupported by its source")
+    for path, pattern, errors in read_json_files(kb, "patterns", PATTERN):
+        if not errors:
+            check_pattern(pattern, path.stem, kb, errors)
         if errors:
             kb.errors.extend((path, message) for message in errors)
         else:
@@ -522,6 +554,32 @@ def load(root: Path, vocab: dict) -> Kb:
     kb.queue = list(read_jsonl(kb, queue_index(root), QUEUE_ROW))
     kb.blocked = {row["slug"]: row for row in read_jsonl(kb, root / "queue" / "blocked.jsonl", BLOCKED_ROW)}
     return kb
+
+
+def check_pattern(pattern: dict, stem: str, kb: Kb, errors: list) -> None:
+    """Judge a pattern by what the verifier found. Editing an insight afterwards does not make it supported."""
+    if pattern["id"] != stem:
+        errors.append(f"id: {pattern['id']!r} does not match the file name {stem!r}")
+    if not pattern["evidence"] and len(supporting_competitions(pattern)) < 2:
+        errors.append(
+            "supporting_insights: a pattern without an evidence entry needs insights from at least two competitions"
+        )
+    insights = kb.insights()
+    unreadable = {path.stem: path for path in kb.invalid_files("verification")}
+    for insight_id in pattern["supporting_insights"]:
+        verification = kb.verifications.get(insight_id)
+        if insight_id not in insights:
+            errors.append(f"supporting_insights: {insight_id!r} is not an insight in this knowledge base")
+        elif verification and verification["verdict_when_checked"] == "unsupported":
+            errors.append(
+                f"supporting_insights: the verifier found {insight_id!r} unsupported by its source. "
+                "Only a new check of the insight changes that"
+            )
+        elif not verification and insight_id.split("/")[0] in unreadable:
+            errors.append(
+                f"supporting_insights: the verdict on {insight_id!r} cannot be read until "
+                f"{unreadable[insight_id.split('/')[0]]} is valid"
+            )
 
 
 def queue_index(root: Path) -> Path:
@@ -766,7 +824,7 @@ def verdict_label(row: dict) -> str:
     if verification is None:
         return " · verifier: not checked"
     if row["verdict"] == "stale":
-        return f" · verifier: stale, was {verification['verdict_when_checked']} before the insight was edited"
+        return f" · verifier: stale, was {verification['verdict_when_checked']} before the insight or team was edited"
     return f" · verifier: {row['verdict']} on {', '.join(verification['covers'])}"
 
 
@@ -800,14 +858,15 @@ def render_insight_with_evidence(row: dict) -> str:
             lines.append(f"    note:   {evidence['note']}")
     verification = row["verification"]
     if verification:
-        lines.append(f"  verifier: {verification['note']} ({verification['model']}, {verification['date']})")
+        page = f", on {verification['url']}" if verification["url"] else ""
+        lines.append(f"  verifier: {verification['note']} ({verification['model']}, {verification['date']}{page})")
     return "\n".join(lines)
 
 
 def render_solution(row: dict) -> str:
     rank_label = f"rank {row['rank']}" if row["rank"] else "rank unknown"
     lines = [
-        f"{row['id']}  [{rank_label} · {row['medal']}]  {row['team']}, {context_line(row)}",
+        f"{row['id']}  [{rank_label} · {row['medal']} · no verdict covers this]  {row['team']}, {context_line(row)}",
         f"  {row['summary']}",
     ]
     lines.extend(f"  + {point}" for point in row["key_points"])
@@ -880,7 +939,10 @@ def cmd_validate(kb: Kb, args: argparse.Namespace) -> int:
         name = insight_id.split("/")[0] + ".json"
         files = {(kb.root / subdir / name).resolve() for subdir in ("competitions", "verification")}
         if verification["verdict"] == "stale" and (not wanted or files & wanted):
-            print(f"stale verdict: {insight_id} was edited after it was verified. Check it against its source again.")
+            print(
+                f"stale verdict: {insight_id} or a team in its ranks was edited after it was verified. "
+                "Check it against its source again."
+            )
     for path, message in kb.warnings:
         if not wanted or path.resolve() in wanted:
             print(f"warning: {path}: {message}")
@@ -896,14 +958,23 @@ def cmd_seal(kb: Kb, args: argparse.Namespace) -> int:
         else:
             verification, errors = read_record(path, VERIFICATION, kb.vocab)
         if not errors:
+            listof(CHECK)(verification["checks"], "checks", kb.vocab, errors)
+        if not errors:
             for i, check in enumerate(verification["checks"]):
                 insight = insights.get(check["insight_id"])
-                if insight and check.setdefault("content_hash", content_hash(insight)) != content_hash(insight):
+                if insight is None:
+                    continue
+                current = content_hash(kb.competitions[insight["id"].split("/")[0]], insight)
+                if check.get("content_hash") in (None, first_form_hash(insight)):
+                    check["content_hash"] = current
+                elif check["content_hash"] != current:
                     errors.append(
-                        f"checks[{i}].content_hash: {check['insight_id']!r} was edited after it was verified. "
-                        "Check it against its source again, write the new verdict without content_hash, and seal"
+                        f"checks[{i}].content_hash: {insight['id']!r} or a team in its ranks was edited after it was "
+                        "verified. Check it against its source again, write the new verdict without content_hash, "
+                        "and seal"
                     )
-            check_verification(verification, path.stem, kb.competitions, errors, [])
+        if not errors:
+            check_verification(verification, path.stem, kb, errors, [])
         if errors:
             failed = True
             print("\n".join(f"{path}: {message}" for message in errors))
@@ -948,10 +1019,12 @@ def cmd_similar(kb: Kb, args: argparse.Namespace) -> int:
                     "traits": rec["traits"],
                     "metric": rec["metric"],
                     "what_separated_top": rec["what_separated_top"],
+                    "outside_verdicts": ["what_separated_top"],
                     "insights": [
                         {
                             **{key: i[key] for key in ("id", "category", "title", "evidence_level", "confidence")},
                             "verdict": kb.verdict(i["id"]),
+                            "covers": kb.verifications.get(i["id"], {}).get("covers"),
                         }
                         for i in rec["insights"]
                     ],
@@ -964,7 +1037,7 @@ def cmd_similar(kb: Kb, args: argparse.Namespace) -> int:
             f"{row['slug']}  [score {row['score']}]  {row['title']} ({row['year']}; {', '.join(row['domains'])}; "
             f"{', '.join(row['task_types'])}; metric: {row['metric']})",
             f"  traits: {', '.join(row['traits'])}",
-            f"  what separated the top: {row['what_separated_top']}",
+            f"  what separated the top (surveyor's summary, no verdict covers it): {row['what_separated_top']}",
         ]
         for i in row["insights"]:
             label = trust_label({**i, "verification": kb.verifications.get(i["id"])})
@@ -983,6 +1056,8 @@ def render_competition(row: dict) -> str:
         f" | teams: {row['n_teams']}",
         f"traits: {', '.join(row['traits'])}",
         f"summary: {row['summary']}",
+        f"note: verdicts are about insights, so no verdict covers {', '.join(OUTSIDE_VERDICTS)}. They are the "
+        "surveyor's own summary and can repeat a claim that a verdict corrected",
         f"baseline: {row['baseline']}",
         f"what separated the top: {row['what_separated_top']}",
     ]
@@ -1003,7 +1078,8 @@ def find(kb: Kb, target: str) -> tuple[dict, Callable[[dict], str]] | None:
     """Look up any id. Returns what `show --json` prints and the function that renders it as text."""
     rec = kb.competitions.get(target)
     if rec:
-        return {**rec, "insights": [insight_row(kb, rec, insight) for insight in rec["insights"]]}, render_competition
+        rows = [insight_row(kb, rec, insight) for insight in rec["insights"]]
+        return {"outside_verdicts": list(OUTSIDE_VERDICTS), **rec, "insights": rows}, render_competition
     for scope, (build, render) in SCOPES.items():
         for doc in build(kb):
             if doc.id == target:
@@ -1036,14 +1112,17 @@ def priority(row: dict) -> tuple[bool, float]:
     return bool(ranks), score
 
 
+def recorded_slugs(root: Path) -> set[str]:
+    return {path.stem for path in (root / "competitions").glob("*.json")}
+
+
 def cmd_queue(kb: Kb, args: argparse.Namespace) -> int:
     if not queue_index(kb.root).is_file():
         print(f"{queue_index(kb.root)} is missing, so there is no survey queue. Restore it from git", file=sys.stderr)
         return 1
-    recorded = {path.stem for path in (kb.root / "competitions").glob("*.json")}
     for path in kb.invalid_files("competitions"):
         print(f"not offered, because its record exists but is invalid: {path}", file=sys.stderr)
-    skip = recorded | set(kb.blocked) | set(args.exclude)
+    skip = recorded_slugs(kb.root) | set(kb.blocked) | set(args.exclude)
     ranked = sorted(((priority(row), row) for row in kb.queue if row["slug"] not in skip), key=lambda p: p[0])
     taken: Counter = Counter()
     rows = []
@@ -1081,12 +1160,15 @@ def index_markdown(kb: Kb) -> str:
         f"`verifier supported` is a/b: a verifier checked {', '.join(VERDICT_COVERS)} of b insights against their "
         "sources and found a of them supported. When b is below the `insights` column, the rest were not checked.",
         "",
+        "`what separated the top` is the surveyor's own summary and no verdict covers it, so it can repeat a claim that a "
+        "verdict corrected. `python3 tools/kaggle_kb.py show <slug>` prints the insights with their verdicts.",
+        "",
         "| competition | title | year | domains | tasks | teams | solutions | insights | verifier supported "
         "| what separated the top |",
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for rec in by_recency(kb):
-        verdicts = [kb.verdict(insight["id"]) for insight in rec["insights"]]
+        verdicts = [kb.verdict(insight["id"]) for insight in rec["insights"] if rec["slug"] in kb.verified_slugs]
         checked = [verdict for verdict in verdicts if verdict]
         supported = f"{checked.count('supported')}/{len(checked)}" if checked else "not checked"
         if "stale" in checked:
@@ -1272,8 +1354,14 @@ def main(argv: list[str] | None = None) -> int:
             if getattr(args, flag):
                 parser.error(f"--{flag.replace('_', '-')} does not apply to --scope {args.scope}")
         if args.slug and args.slug not in kb.competitions:
-            exists = (args.root / "competitions" / f"{args.slug}.json").exists()
-            problem = "is invalid. Run: python3 tools/kaggle_kb.py validate" if exists else "does not exist"
+            recorded = recorded_slugs(args.root)
+            other_case = [slug for slug in recorded if slug.lower() == args.slug.lower()]
+            if args.slug in recorded:
+                problem = "is invalid. Run: python3 tools/kaggle_kb.py validate"
+            elif other_case:
+                problem = f"does not exist. Did you mean {other_case[0]!r}?"
+            else:
+                problem = "does not exist"
             parser.error(f"--slug: the record {args.slug!r} {problem}")
     for flag in ("query", "metric"):
         value = getattr(args, flag, None)
