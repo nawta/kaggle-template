@@ -83,7 +83,7 @@ cmd_start() {
   local prev
   prev="$(latest "$name")"
   if [[ -n "$prev" && "$(state_of "$prev")" == "running" ]]; then
-    die "同じ名前のジョブが実行中です: $name（別名にするか、stop してから始めてください）"
+    die "同じ名前のジョブが実行中です: ${name}（別名にするか、stop してから始めてください）"
   fi
 
   local base

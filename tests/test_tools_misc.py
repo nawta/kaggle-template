@@ -4,6 +4,7 @@ import enum
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -198,6 +199,14 @@ def test_evaluator_cli_exit_codes(fold_project):
 
 
 # ---- push_kaggle --------------------------------------------------------------
+
+
+def test_code_bundle_ships_every_file_the_evaluator_digest_covers():
+    # Kaggle 側で計算する評価器のハッシュがローカルと一致するには、ハッシュの対象がすべて送られている必要がある。
+    # 欠けると、Kaggle で学習した run が別の「系列」になり、ローカルの run と比べられなくなる
+    shipped = {p.as_posix() for p in push_kaggle.collect_code_files(ROOT, ["exp000_sample"])}
+    covered = {rel for rel in E.evaluator_files(ROOT) if (ROOT / rel).is_file()}
+    assert covered - shipped == set()
 
 
 def test_code_files_cover_shared_code_and_the_chosen_experiment_only():
@@ -855,6 +864,18 @@ def test_run_bg_does_not_report_an_unrelated_process_as_a_running_job(tmp_path):
     (runs / "20270101-000000_stale.pid").write_text(f"{os.getpid()}\n")
     assert "died" in run_bg(tmp_path, "status").stdout
     assert run_bg(tmp_path, "start", "stale", "--", "true").returncode == 0  # 同名のジョブを始められる
+
+
+SHELL_SCRIPTS = sorted([*ROOT.glob("tools/*.sh"), *ROOT.glob(".claude/skills/*/scripts/*.sh"), ROOT / "Makefile"])
+
+
+@pytest.mark.parametrize("script", SHELL_SCRIPTS, ids=lambda p: str(p.relative_to(ROOT)))
+def test_shell_scripts_brace_variables_that_touch_japanese_text(script):
+    # 再発防止: macOS の bash 3.2 は「$name（」の「（」の1バイト目まで変数名として読み、
+    # set -u で「unbound variable」になって落ちる。`${name}（` と書けば区切れる。
+    # Makefile のレシピは `$$name` がシェルの `$name` になるので、同じ並びを探す
+    text = script.read_text(encoding="utf-8")
+    assert re.findall(r"\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]", text) == []
 
 
 def test_run_bg_validates_numbers(tmp_path):

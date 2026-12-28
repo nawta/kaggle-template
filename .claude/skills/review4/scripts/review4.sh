@@ -386,7 +386,7 @@ run_coderabbit() {
   run_with_timeout "$CODERABBIT_TIMEOUT" "$out" "$err" "${cmd[@]}" || code=$?
   if [ "$code" -ne 0 ]; then
     log "$label failed (exit=$code)"
-    write_failure "$out" "$label" "exit=$code。未ログインなら \`cr auth login\`" "$err"
+    write_failure "$out" "$label" "exit=${code}。未ログインなら \`cr auth login\`" "$err"
   else
     log "$label completed"
   fi

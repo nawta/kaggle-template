@@ -47,7 +47,7 @@ cmd_status() {
   for d in "$ROOT"/.claude/skills/*/; do
     [[ -f "$d/SKILL.md" ]] && echo "  $(basename "$d")"
   done
-  echo "== 外部スキル（$SKILLS_DIR）"
+  echo "== 外部スキル（${SKILLS_DIR}）"
   echo "  $(mark "$SKILLS_DIR/kaggle-discussion-sync/SKILL.md")kaggle-discussion-sync"
   echo "  $(mark "$SKILLS_DIR/kaggle-writeup-fetch/SKILL.md")kaggle-writeup-fetch"
   if [[ -e "$SKILLS_DIR/review4" ]]; then
