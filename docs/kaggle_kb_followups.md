@@ -349,3 +349,112 @@
 ## waveform-inversion
 
 - （仕上げ）insights i1 field_did (not editable in this pass) still says rank 45 trained the public code 'for up to 200 epochs'. The corrected i6 and its verifier note give runs of 150 to 258 epochs, and 50 for InternImage. The verifier needs to fix i1 and refresh its verdict hash.
+
+# 第4波で残った記述
+
+2026-12-29 に、第4波の 24 コンペを調査して照合した。照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。下は、そのとき直せずに残された記述（21 コンペ、41 件）。
+上の一覧と同じく、報告をそのまま載せている。Web の取得はしていないので、どれも未確認。
+
+## aptos2019-blindness-detection
+
+- r2 summary: says two rounds on the 2019 test set plus pseudo labels on the 2015 test set together gave the 'huge boost'. The quote in i1 places the boost before the second round, but the record does not show whether 'it' includes the 2015 test pseudo labels.
+- what_separated_top, last sentence: 'each of these steps was worth a few thousandths' is inferred from the rank 1 to rank 49 margin. i1 gives measured gains for pseudo labels only; i4 has no ablation, and i5 has none for long against short pretraining. No verifier note gives a replacement.
+
+## ariel-data-challenge-2024
+
+- solutions r33 key_points: 'no external data'. Insight i6 says rank 33 states this, but the verifier's i6 note says the statement was not found on its page. The insight and the note conflict and the insight is fenced, so both were left as they are.
+- solutions r6 summary: 'One of the authors wrote the public baseline that several silver teams built on'. The insights name only rank 39 as a silver team that built on Sergei Fironov's method, and no check covers 'several' or the authorship.
+
+## bengaliai-cv19
+
+- solutions r2 summary: 'Seven SE-ResNeXt models, most of them predicting the individual grapheme' does not fit the r2 key point, which lists 3 grapheme models, one 3-head model, one R model and two C models (3 of 7). No insight or verifier note states the proportion, so it was left; the source should be checked.
+- solutions r14 summary: 'reached gold through a post-processing step' has the same form as the rank 13 claim that the verifier removed, but no check or note covers it for rank 14, so it was left.
+- what_separated_top and i1 say that rank 1 sent detected unseen images to a second model; the i1 note says rank 1 gives the seen/unseen rule but does not spell out the routing. The verdict on i1 is supported, so the wording was left.
+
+## blood-vessel-segmentation
+
+- solutions r41: the summary says the submitted ensemble used strong augmentation and a key point names stronger augmentation as the main gain, while what_didnt_work and insight i1 say strong augmentation was dropped from the final submissions because it lowered CV and LB. The write-up has two authors, so both may be true of different submissions; the record and the notes do not settle it.
+
+## champs-scalar-coupling
+
+- what_separated_top says ranks 1, 2, 3 and 6 trained 'for days'. The insights give a training time only for rank 3 (1 to 2 days per model) and rank 6 (about 1.5 days per fold), though the i3 title makes the same general claim. Left unchanged.
+
+## deep-past-initiative-machine-translation
+
+- r2 summary: 'All gains came from the corpus' is broader than i1, which only says that rank 2 calls external PDF mining the single biggest score improvement. No check covers the 'all', so it was left.
+- what_separated_top: 'The field kept the model and decoding at the centre' is stated by no insight and no check addresses it, so it was left.
+- what_separated_top: 'The gold teams read here ... extracted sentence-level pairs from the scholarly PDFs' covers all eight gold teams, while i1 credits ranks 1, 2, 3, 4, 5 and 12. The r10 and r14 key points describe extraction too (r14 from publications.csv), so it was left.
+
+## feedback-prize-effectiveness
+
+- insights[] i1 field_did still says that rank 6's deberta-base baseline was 'of this kind' (one row per element), while the verifier note on i1 says rank 6 does not state the input of its 0.608 baseline. Insights are fenced, so I did not edit it; the baseline field now follows the note and is narrower than the insight.
+
+## learning-equality-curriculum-recommendations
+
+- leaderboard_note: 'Every team that reports both scores had private about 0.035 to 0.04 above public' was left unchanged because no check covers it. It holds for the ranks 1, 3, 5, 12 and 28 scores in the record, but rank 2's single LaBSE model (0.65069 public, 0.69607 private) and rank 1's efficiency model (0.688, 0.740) show larger gaps. The record does not say whether the sentence was meant to cover only main submissions.
+
+## lux-ai-2021
+
+- solutions r43 key_points: 'filtered by map size and by win-only or win+lose'. The verifier note on i3 says the extract of rank 43's page was unclear on whether replays were filtered by map size, but the insight still states it, so the correct wording cannot be decided from the record. Left unchanged.
+
+## make-data-count-finding-data-references
+
+- r1 what_didnt_work says a metadata-enriched BioSample prompt scored 0.001 lower on private 'than forcing them to Primary', while the i5 note quotes rank 1 as 'Did not force any types for specific accession ids'. The forced variant may have been only an experiment; the record and notes do not settle it, so it was left unchanged.
+- baseline says 'Teams that stayed with regex candidates finished in the silver zone' and names ranks 20, 24 and 40. This holds only for the write-ups read: the record's own sources note lists an unread 94th place Regex + SciBERT thread. No check or correction covers this sentence, so it was left unchanged.
+
+## neurips-open-polymer-prediction-2025
+
+- what_separated_top: 'other gold teams reached a similar effect through fold-wise calibration, a 0.85 quantile objective, or shifted external labels' reads stronger than i3 and i4. i3 gives only 0.080 to 0.078 for the calibration, and i4 has no ablation and calls the mechanism the surveyor's reading. No check or correction changed this claim, so it was left as is.
+- what_separated_top: 'Most of the field submitted unshifted predictions from comparable or better models' is broader than i1, which names only a few lower-ranked write-ups without an offset (ranks 27, 42, u1) and says some silver teams did move Tg. No check narrowed it, and the notes do not give the correct extent, so it was left as is.
+
+## neurogolf-2026
+
+- insight i1 field_did still says the bronze team 'started every task from the existing uploaded model', but the verifier note on i1 says the bronze page does not state this for every task. Insights are fenced, so it was not changed. The u1 summary only says 'starting from existing uploaded models' and was left as is.
+- solutions r34: 7655.34 plus the stated +16.33 net gives 7671.67, not the 7672.16 in the summary. Neither the insights nor the notes explain the difference, so both numbers were left.
+
+## nfl-big-data-bowl-2020
+
+- summary: 'for many teams retrained, on games played after the deadline'. i5 describes retraining or fine-tuning only for a few of the teams read, and says the rerun trained on the 2019 games played so far; the record does not show whether 'many' holds.
+- solutions r37 key_points: 'making the kernel robust for the rerun'. i5 says that the author says only that most of his time went into making the code robust; the record does not show whether the page mentions the rerun.
+- solutions r22: what_didnt_work says multi-head attention did not work, while the summary lists four transformer encoders in the model; no insight or verifier note settles this.
+
+## nfl-player-contact-detection
+
+- baseline: 'The rank 45 team combined exactly these' follows a list of three public notebooks, but the r45 solution entry names only two (the helmet-track tabular notebook and the 2.5D CNN), and the source notes tie the columbia2131 XGBoost baseline to rank 19. No insight or verifier note covers this, so it was left unchanged.
+
+## rsna-2023-abdominal-trauma-detection
+
+- solutions r10 key_points: 'positives upsampled 10 times and focal loss, which the authors mark as high impact'. The quote in i3 attaches 'high impact' to the upsampling only; the record does not show whether the authors also mark focal loss that way.
+- baseline: 'no public notebook went beyond predicting the label means' (attributed to the rank 10 deck) sits next to rank 97's citation of a public notebook that trains an EfficientNet. No insight or check settles which is right.
+
+## rsna-intracranial-aneurysm-detection
+
+- solutions r4: what_didnt_work says the segmentation-based ROI 'stayed below 0.6 Dice', while its key point says 'stalled near 0.6 Dice' and i1 and the verifier note say about 0.6 Dice. No check changed this number, and the record does not show which wording matches the source, so it was left unchanged.
+
+## severstal-steel-defect-detection
+
+- insights i2 field_did still says rank 149 'chose both final submissions by public score', although the verifier note for i2 says this is implied, not stated. Insights are fenced, so it was not edited.
+- r1 summary says two rounds of pseudo labels 'gave the last 0.002 on private'. The r1 key point lists submissions at 0.916 and 0.91985 public as the starting points of the two rounds, so the measured step from 0.91985 to 0.92124 public (0.90663 to 0.90883 private) may belong to the second round only. The record and notes do not settle this.
+- r31 key point says two pseudo-label rounds gave 'a large improvement' validated on out-of-fold predictions, while i3 calls it a large public gain. The verifier did not read the rank 31 page, so it was left as is.
+
+## tweet-sentiment-extraction
+
+- r48 stack lists 'roberta-base', but the i6 check notes that rank 48's page does not state the base size. Insight i6 itself still says 'one RoBERTa-base architecture', and neither insights nor stack were in scope, so both are unchanged.
+
+## UBC-OCEAN
+
+- No summary field repeats a claim in its pre-correction form: the verifier had already corrected what_separated_top (rank 4, the 65 and 7 heads), the r5 summary and the r6 key point. No file was edited; the validate gate exits 0 with no stale verdict line. The items below are mismatches that no correction covers, so they were left as they are.
+- what_separated_top, last sentence: 'the silver teams read had no Other examples and relied on confidence thresholds' is looser than i3 field_did. i3 says they trained no Other class, that rank 13 also used a Faiss nearest-neighbor distance rule, and that rank 38 tried the bevacizumab slides as Other without benefit. The verifier did not flag or change this point.
+- what_separated_top, first sentence: 'The gold teams worked on ... TMAs at another magnification and the Other class' is broader than the insights. i1 says rank 6 cut patches from both image types in the same way, and i3 says rank 2 saw no significant gain from an Other class. No check narrowed this sentence.
+- solutions r14 summary: 'One ImageNet DenseNet201 backbone'. The i2 verifier note says the rank 14 page names DenseNet201 but not ImageNet weights, and marks this as not judged. The i2 insight text still says 'ImageNet DenseNet201', so changing only the summary would make the two disagree. Settling it needs the source page or an edit to the insight.
+
+## uw-madison-gi-tract-image-segmentation
+
+- leaderboard_note and solutions r43 (summary, key_points): the gain of 77 places is attributed to the team and agrees with i6, so it was left as is; the verifier note on i6 says the leaderboard page shows an arrow of 73 for the team, and the record does not explain the difference
+
+## vinbigdata-chest-xray-abnormalities-detection
+
+- i5 field_did still says rank 21 'reran the same two public notebooks', but the verifier note on i5 says the page does not state this. Insights are fenced, so it was not edited.
+- i4 field_did still says rank 2 trained its detectors on one fused label set, but the verifier note on i4 quotes the rank 2 teammate as not applying WBF to the boxes of the MMDetection models. Insights are fenced, so it was not edited.
+- r5 stack still has the tag 'box-enlargement', although the corrected i1 says the x_min edit moves the left edge inward. The stack field was outside the brief, so it was left.
+- r2 what_didnt_work says local validation 'could not rank late changes'. Neither the insights nor the verifier notes confirm or refute this inference, so it was left.
