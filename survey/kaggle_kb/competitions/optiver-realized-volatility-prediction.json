@@ -1,0 +1,627 @@
+{
+  "schema_version": 1,
+  "slug": "optiver-realized-volatility-prediction",
+  "title": "Optiver Realized Volatility Prediction",
+  "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction",
+  "year": 2022,
+  "kind": "featured",
+  "domains": ["finance", "time_series", "tabular"],
+  "task_types": ["regression", "forecasting"],
+  "traits": [
+    "live_forecasting",
+    "code_competition",
+    "leak_present",
+    "high_shakeup",
+    "temporal_split",
+    "train_test_shift",
+    "group_structure",
+    "unlabeled_data_available",
+    "anonymized_features"
+  ],
+  "metric": "Root Mean Square Percentage Error",
+  "n_teams": 3809,
+  "summary": "Predict the realized volatility of the next 10 minutes for each of 112 stocks from the order book and trade data of the preceding 10 minutes. Prices are normalized, stock ids are anonymized and the 10-minute buckets (time_id) are shuffled, and the rank 18 write-up cites a declaration that time_ids carry no sequence. It is a code competition whose final score comes from real market data collected in the three months after the training phase, and two authors trace their fall to a condition that their submission did not handle (a reverse split of one stock, which its author calls his most plausible hypothesis, and time_ids with missing stocks).",
+  "baseline": "The public notebooks that the write-ups name (alexioslyon 'lgbm-baseline', tommy1028 'lightgbm-starter-with-feature-engineering-idea', denisvodchyts 'lgbm-slightly-different-features', a 1D-CNN by gunesevitan) build features per stock and time_id, and the GNN post calls cross-validation by time_id the public method. The surveyor did not read these notebooks. Two measured points place this level: the winner's own LightGBM with every neighbor feature removed scores 0.22492 private, which his ablation post ranks #1358 (far outside the medals), and rank 24 took silver at 0.21503 with a blend of NN, TabNet and LightGBM on features from three public notebooks plus an 'original price' feature.",
+  "what_separated_top": "Ranks 1, 4, 7 and 18 searched for the nearest time_ids of each shuffled time_id and aggregated the features of those neighbors. In the rank 1 ablation, neighbors among time_ids alone moved one LightGBM from 0.22492 (#1358) to 0.19948 (#5) private, and neighbors among both time_ids and stock_ids moved it to 0.19734 (#1). Rank 1 and rank 7 also recovered real prices from the tick size and with them the time order; in the rank 1 ablation, adding the real-price neighbors to the volatility and trade-size neighbors moved the LightGBM from 0.20367 (#9) to 0.19734 (#1). Two teams that put cross-stock context into attention over recurrent encodings of the sequences finished 154th (silver) and 2786th. Both stood in the public top 40, and both trace their fall to a single unhandled condition in the final data (for rank 154 the author's most plausible hypothesis).",
+  "leaderboard_note": "Final scores after the live period: rank 1 0.19545 (from the winner's ablation post, the row was missing from the extract), rank 2 0.19720, rank 3 0.19883, rank 4 0.19899, rank 10 0.20418, rank 11 0.21018, last gold row shown (rank 17) 0.21299, first silver row shown (rank 19) 0.21339, rank 49 0.21737. The step between rank 10 and rank 11 (0.0060) is close to, but smaller than, the whole spread from rank 11 to rank 49. The bronze cutoff was not established. Reported moves from public to final: 2nd to 1st (rank 1), 6th to 4th, 12th to 18th, 1398th to 24th, 1st to 154th, 37th to 2786th.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Returned 45 of the top 49 rows. The rows of ranks 1, 7, 18 and 25 were missing. Two rows carried a write-up link (ranks 4 and 24). The page ends with '50 - 3809', read as the row count of the final leaderboard."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Returned the description only: 10-minute volatility for hundreds of stocks, a code competition, evaluation on real market data collected in the three-month period after training. Metric, team count, dates and runtime limits did not come back."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 380000: 3,852 teams, metric Root Mean Square Percentage Error, year 2022, write-ups listed for ranks 1, 1, 3, 4, 7, 18 and 25."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "The discussion list. 15 entries came back, four of them without a title and most without a URL. It gave the threads of the public 1st (154th final), public 37th (2786th final) and public 1398th (24th final) teams."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/discussion/278588",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "The index lists this thread as the rank 3 write-up. The topic is deleted ('Deleted Topic') and only its comments came back, also under https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/278588. Comments by Lucas Morin say the author removed features that could not be explained even when they scored well on the leaderboard, and that most people ended up overfitting the leaderboard."
+    },
+    {
+      "url": "https://compsearch.dev/competition/optiver-realized-volatility-prediction/summary",
+      "kind": "blog",
+      "access": "fetched",
+      "note": "Third-party summary of the rank 1, 4 and 7 write-ups. It adds no source beyond those three and says nothing about shake-up or the private data."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "optiver-realized-volatility-prediction/r1",
+      "rank": 1,
+      "team": "author of the 1st place write-up (nyanp)",
+      "medal": "gold",
+      "score": "0.19545 private, 0.18324 public (ensemble, from the author's ablation post)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/nyanp-1st-place-solution-nearest-neighbors",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/274970. Written while the author was 2nd on the public leaderboard, before the final standing."
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/302626",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "The author's post 'Ablation study on the 1st place solution: effect of ensemble, tick-size leak and normalization', made with late submissions after the final leaderboard. The page reports no /writeups/ address."
+        },
+        {
+          "url": "https://www.kaggle.com/nyanpn/1st-place-public-2nd-place-solution?scriptVersionId=85907908",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://github.com/nyanp/optiver-realized-volatility-prediction",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "About 600 features, 360 of them aggregates over nearest neighbors, fed to a blend of LightGBM, an MLP and a 1D-CNN. The author recovered real prices from the tick size, ordered the 3,833 time_ids by compressing the time-id x stock-id price matrix to one dimension with t-SNE, and used the order for a 4-fold time-series CV and the prices as one of three neighbor metrics. Everything trained inside the submission notebook so that test data entered the feature calculation.",
+      "key_points": [
+        "Nearest-neighbor aggregation features moved the public score from 0.21 to 0.19; neighbors were searched among time_ids with N = 2, 3, 5, 10, 20, 40 and among stock_ids with N = 10, 20, 40, by real price (Manhattan distance on min-max scaled prices), volatility and trade size",
+        "Ablation on one LightGBM, private RMSPE: no neighbor features 0.22492 (#1358), volatility and trade-size neighbors 0.20367 (#9), all three neighbor types 0.19734 (#1); stock-id neighbors only 0.22018 (#197), time-id neighbors only 0.19948 (#5)",
+        "One LightGBM alone scored 0.19699 private, enough for first place; 3 CNNs 0.19644, 3 MLPs 0.19772, the full ensemble 0.19545",
+        "Time order recovered with tick-size price recovery and t-SNE (n_components=1, perplexity=400), checked against yfinance prices; training data placed at 2020/1/1 to 2021/3/31",
+        "4-fold time-series CV with 10% of the data per validation fold; against a group k-fold the private score moved from 0.19734 to 0.19699",
+        "trade.order_count and book.total_volume converted to ranks within the time_id after adversarial validation showed drift, np.log1p on skewed features; the ablation gives 0.19699 with and 0.19708 without rank normalization",
+        "The 1D-CNN is a simplified version of the MoA 2nd place architecture; the neural models ran with 10 seeds and the best 5 by validation were kept"
+      ],
+      "what_didnt_work": [
+        "Many domain-specific features, such as beta coefficients",
+        "TabNet: decent results but too long to train",
+        "Training the neural model on the residual (target minus the realized volatility of the book log return)",
+        "Dimensionality reduction features",
+        "Excluding periods of market events such as the crash of early 2020"
+      ],
+      "stack": ["lightgbm", "mlp", "1d-cnn", "nearest-neighbor-features", "knn", "t-sne", "tick-size-price-recovery", "time-series-cv", "rank-transform", "log1p", "adversarial-validation", "seed-selection", "train-in-notebook"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/r4",
+      "rank": 4,
+      "team": "[PKSHA]life is volatile",
+      "medal": "gold",
+      "score": "0.19899",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/pksha-life-is-volatile-tentative-3rd-place-solutio",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/278676. Titled 'Tentative 3rd Place Solution (6th in Public)', written on October 15th during the live period; the final leaderboard shows the team at rank 4."
+        }
+      ],
+      "summary": "A stack of LightGBM and an ANN whose main features are aggregates over the nearest time_ids, found by similarity of market conditions without recovering the time order. The team predicted the ratio of the target to the realized volatility of the current window, added a 300-second model trained on train and test together, and added a model of the average volatility of all stocks in the time_id.",
+      "key_points": [
+        "Features over time_id nearest neighbors are named the largest gamechanger; no dimension reduction, plus the ratio of the distance to the 1st and to the k-th nearest time_id",
+        "Target is the target divided by the realized volatility of seconds 0 to 600, called crucial for robustness because volatility can behave as a non-stationary series",
+        "300-second model: each window of train and test is cut in half, seconds 0 to 300 predict the realized volatility of 300 to 600, then the features of 300 to 600 predict 600 to 900, and the prediction is a feature of the main model",
+        "Macro estimation: a model predicts the mean volatility of all stock_ids in the time_id and feeds the main model",
+        "No time-series CV, because the team did not find the time-id order; public 6th to final 4th"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "ann", "stacking", "nearest-neighbor-features", "target-ratio", "300-second-model", "macro-volatility-model"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/r7",
+      "rank": 7,
+      "team": "author of the 7th place write-up (Michael Poluektov)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/michael-poluektov-7th-place-main-ideas",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/276506."
+        }
+      ],
+      "summary": "A 50/50 blend of LightGBM and a feed-forward network, forked from the public 'lgbm baseline' notebook. The author added aggregations over re-ordered nearest time_ids in the manner of the rank 1 post, which he calls 'The Leak', trend features from linear fits over 100-second periods, and feature selection with BorutaShap.",
+      "key_points": [
+        "Time_id aggregations over the N closest time_ids with price denormalisation, credited for most of the public placement; the leak was first posted in a discussion (256725) by a user who later deleted the account",
+        "Trend features: aggregate by seconds_in_bucket over 100-second periods and fit a linear regression, keeping mean, slope and error; about 0.001 on CV and LB",
+        "stock_id is not a categorical feature, because it would not scale well with future data",
+        "BorutaShap with an XGBRegressor for feature selection; most features it rejected were domain-specific ones from the baseline (quarticity, trade features), not the aggregates"
+      ],
+      "what_didnt_work": [
+        "stock_id as a categorical feature was dropped",
+        "A second BorutaShap run after removing unimportant features gave diminishing returns"
+      ],
+      "stack": ["lightgbm", "ffnn", "nearest-neighbor-features", "tick-size-price-recovery", "trend-features", "linear-regression-features", "borutashap", "xgboost"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/r18",
+      "rank": 18,
+      "team": "authors of the 18th place write-up (kazanova, trushk, khyeh0719); the write-up URL carries the name 'h2o-trader'",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/h2o-trader-public-12-place-short-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/275169. Titled 'Public 12 Place Short Solution'; the page header says 18th place. The comments by the authors give the score steps."
+        }
+      ],
+      "summary": "A blend of several Transformers over the 112 stocks of a time_id (stock embeddings, masked output and loss for absent stocks), an NN and TabNet. Handmade time-series features replaced a planned RNN per stock, and averages of features over the top-N closest time_ids came in with the step that took the LB from about 0.200 to about 0.189, part of which an author's comment credits to the features found best on specific architectures. The team did not recover the time order and validated with a group k-fold on time_id.",
+      "key_points": [
+        "The step that added nearest-neighbor time_id features: CV 0.211 to about 0.198, LB about 0.200 to about 0.189, of which an author's comment credits 0.198x to 0.189x to the features found best on specific architectures",
+        "Handmade features in place of the RNN part: much faster training with almost no change in score (CV 0.211, LB about 0.200)",
+        "Neighbors for train rows come only from train and neighbors for test rows only from test, because the private test lies further in the future",
+        "Group k-fold on time_id; a change is kept only if CV holds or improves and is then tested on the leaderboard, which is treated as an extra validation fold",
+        "Single Transformer about 0.189 public, blend of Transformers, NN and TabNet about 0.187; the idea of relations between time_ids came from a hint by a top team"
+      ],
+      "what_didnt_work": [
+        "An RNN per stock to extract book and trade features was too slow to train",
+        "RNN or CNN alone reached only about 0.22 to 0.23 CV"
+      ],
+      "stack": ["transformer", "stock-embedding", "tabnet", "mlp", "nearest-neighbor-features", "group-kfold", "masked-loss"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/r24",
+      "rank": 24,
+      "team": "Republic of Shigerunia",
+      "medal": "silver",
+      "score": "0.21503",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/republic-of-shigerunia-public-1398th-private-24th-",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/shigeria/optiver-lgbm-tabnet-nn",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A blend of an NN (0.4), TabNet (0.4) and LightGBM (0.2) on features taken from three public notebooks plus an 'original price' feature from a discussion that was later deleted. The team could not reach a good public score and bet on features that seemed affected by the leak and that it expected to help on the private data, and rose from 1398th public to 24th. The write-up describes no neighbor features and calls the result possibly a fluke.",
+      "key_points": [
+        "Features from three public LightGBM notebooks (tommy1028, denisvodchyts, alexioslyon) plus an 'original price' feature",
+        "Final features were ones that seemed largely affected by the leak, chosen for their expected effect on the private leaderboard although they did not work on the public one",
+        "NN: a stock_id embedding concatenated with 222 numeric features, bidirectional LSTM(256) and GRU(128), pooling, dense layers with swish",
+        "GroupKFold; for the NN a GroupKFold based on kNN",
+        "Blend NN x 0.4 + TabNet x 0.4 + LGBM x 0.2; public 1398th to final 24th"
+      ],
+      "what_didnt_work": [
+        "The features chosen for the private leaderboard did not work on the public leaderboard"
+      ],
+      "stack": ["lightgbm", "tabnet", "lstm", "gru", "stock-embedding", "public-notebook-features", "group-kfold"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/r25",
+      "rank": 25,
+      "team": "author of the 25th place write-up (Jacoby Jaeger, handle jacobyjaeger)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/jacoby-jaeger-15th-place-interesting-features-no-p",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/276137. Titled '15th Place, Interesting Features - No Phishing'; the page header and the comments say 25th place."
+        },
+        {
+          "url": "https://www.kaggle.com/jacobyjaeger/15th-place",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Two similar neural networks, each trained on 4 folds, that take all 112 stocks of a time_id as input and predict all of them at once, with hand-built liquidity features. The write-up does not mention the time order or neighbors among time_ids; cross-stock context comes from the multi-output network and from aggregations across stock_ids.",
+      "key_points": [
+        "Liquidity features: trade volume per liquidity (TVPL) correlates strongly with volatility, with log(TVPL_2) against log(vol1) at about 0.88; liquidity volatility; volatility from new book orders",
+        "Multi-input, multi-output network over 112 stocks with about 700K parameters and a stock_id-wise 1D dropout; layers that combine stock ids gave a significant improvement",
+        "Target is target / current realized volatility, rescaled for RMSPE; the ratio is more correlated between stocks than the raw target",
+        "Per-stock normalization within each batch, with the per-stock mean and std concatenated as features",
+        "One network uses all 190 features and the other the top 40 chosen by LightGBM; LightGBM is used for feature selection only"
+      ],
+      "what_didnt_work": [
+        "Alternative weighted average prices over all book levels (wap_k) gave little benefit",
+        "Adding LightGBM predictions to the ensemble gave very minute gains and was dropped",
+        "An oblique decision tree did not match LightGBM"
+      ],
+      "stack": ["mlp", "multi-output-nn", "target-ratio", "liquidity-features", "gaussian-mixture", "pca", "per-stock-normalization", "custom-activation"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/r154",
+      "rank": 154,
+      "team": "author of the write-up (Stas Sl, handle stassl); the write-up URL carries the name 'kaggle-is-hard'",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/kaggle-is-hard-my-journey-1st-public-154-private",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Titled 'My journey: 1st public -> 154 private'. The body also says the author stood at 1259th after a leaderboard update with live data; the rank 154 is taken from the title."
+        },
+        {
+          "url": "https://www.kaggle.com/stassl/recovering-time-id-order",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://www.kaggle.com/stassl/rnn-stock-attention",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "The public leader. An RNN with attention over stocks reads the raw 600-step sequences of all 112 stocks at once (4D), and a 5D version adds 5 to 8 neighbor time_ids found with recovered prices. The author recovered the time order and published the notebook for it. His most plausible explanation for the fall is a 1-for-8 reverse split of stock 31, dated July 30, which he did not handle.",
+      "key_points": [
+        "Public scores: about 0.215 for the single-stock model (3D), about 0.2 for attention over stocks (4D, 0.198 for an ensemble of 10) and about 0.185 with neighbor time_ids (5D)",
+        "Scaling the volume of stock 31 by 1/8 moved the 4D model from 0.198 to 0.22, which the author calls very similar to the private drop; the error by stock was mostly confined to stock 31",
+        "The author expected the hosts to fix the split and did not handle it; he is not fully sure this is the true reason",
+        "Inputs normalized per stock with StandardScaler, about 60K parameters; fewer parameters was the most effective guard against overfitting",
+        "Training took 4 hours for 30 epochs of one 4D fold and 24 hours for 20 epochs of one 5D fold",
+        "Final submissions: the 10-model 4D ensemble as a hedge and a 6-model 5D ensemble"
+      ],
+      "what_didnt_work": [
+        "The reverse split of stock 31 was left unhandled",
+        "CNNs and Transformers did not beat RNNs",
+        "Dropout and weight decay did not help much",
+        "Augmentation by random time shifts of stocks and by multiplying prices by a constant",
+        "GaussRank, Power and Quantile normalization, and global instead of per-stock normalization, were worse than a per-stock StandardScaler"
+      ],
+      "stack": ["rnn", "stock-attention", "raw-sequence-model", "nearest-neighbor-time-ids", "tick-size-price-recovery", "per-stock-standardscaler", "layernorm"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/r2786",
+      "rank": 2786,
+      "team": "author of the write-up (Fritz Cremer)",
+      "medal": "none",
+      "score": "about 0.246 private, about 0.195 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/fritz-cremer-public-37th-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Titled 'Public 37th solution', written before the final standing."
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/300746",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "The author's post 'The big downshake' (listed as 'My drop from 37th public -> 2786th private explained'). The page reports no /writeups/ address."
+        }
+      ],
+      "summary": "A recurrent encoder over 60 ten-second frames produces a 30-dimensional embedding per stock and time_id, and the main model averages the embeddings of the other stocks of the time_id with attention driven by stock_id. It stood 37th on the public leaderboard and fell to 2786th because a change made just before the deadline to the handling of missing stocks contained an indexing bug that the public score did not show.",
+      "key_points": [
+        "Bug: a NumPy comparison meant to list the missing stock ids selected all 112 ids whenever any stock was missing, so every encoding of that time step was averaged",
+        "Private about 0.246 with the bug; the same model without it would have scored 0.21828, which the author places at 76th or 77th",
+        "The public test probably had very few missing stocks, so the public score of about 0.195 showed nothing",
+        "Attention over the other stocks gave about 0.002; the embedding model alone had a CV of about 0.23",
+        "5-fold CV grouped by time_id; inference takes the 40th percentile of the fold predictions"
+      ],
+      "what_didnt_work": [
+        "A quick change to the missing-stock fill right before the deadline, which the author names as the lesson",
+        "Shifting book and trade data in time to align stocks gave minor improvements, if any"
+      ],
+      "stack": ["lstm", "gru", "autoencoder-embedding", "stock-attention", "one-hot-stock-id", "group-kfold"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/u1",
+      "rank": null,
+      "team": "author of the post 'GNN short GOLD solution' (max2020)",
+      "medal": "unknown",
+      "score": "0.20139 private and 0.18345 public as the title gives them",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/275185",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Titled 'GNN short GOLD solution LB=0.18345 PB=0.20139'. The page reports no /writeups/ address and no rank. The score in the title lies between the final scores of ranks 8 and 9, but no row of the leaderboard extract carries it."
+        },
+        {
+          "url": "https://www.kaggle.com/max2020/0928-trans-5-topn-2",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A graph neural network on a graph whose edges join each time_id to its top-N nearest time_ids. The author did not fully recover the time order and used the public cross-validation by time_id. The final rank was not established.",
+      "key_points": [
+        "Graph built from the distance between time_ids, with edges to the 2, 3 or 5 nearest neighbors",
+        "Public scores: GraphSAGE with 5 neighbors about 0.187, TransformerConv with 5 neighbors about 0.186, with 3 neighbors about 0.185",
+        "TransformerConv with 3 neighbors and 5 seeds 0.1843, with 2 neighbors and 5 seeds 0.1840, blend 0.18345",
+        "The graph over the test time_ids is rebuilt when the notebook reruns"
+      ],
+      "what_didnt_work": [],
+      "stack": ["gnn", "transformerconv", "graphsage", "nearest-neighbor-graph", "group-kfold", "seed-averaging"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "optiver-realized-volatility-prediction/i1",
+      "title": "Aggregating features over the nearest time_ids took one LightGBM from 0.22492 (#1358) to 0.19734 (#1)",
+      "category": "feature_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 searched for the nearest time_ids (N from 2 to 40) and the nearest stock_ids (N from 10 to 40) and aggregated realized volatility and other features over them (360 of about 600 features). Rank 4 found time_ids with similar market conditions and calls these features its largest gamechanger. Rank 7 aggregated over the N closest time_ids, and rank 18 averaged features per stock over the top-N closest time_ids.",
+      "field_did": "The public notebooks and the lower teams read described each stock and time_id from its own 10-minute window, with context only from the other stocks of the same time_id: rank 24 used features from three public notebooks plus an 'original price' feature, rank 25 a multi-output network over the 112 stocks, rank 2786 attention over the other stocks of the time_id. None of the three describes neighbors among time_ids. Rank 18 says its early version had not considered relations between time_ids until a top team hinted at them.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Volatility is driven by the state of the whole market and clusters in time. A shuffled time_id still has close relatives in the data (the buckets next to it in time and buckets with a similar market state), and their features are a strong estimate of the volatility level that a single 10-minute window of one stock cannot give. The rank 1 ablation shows the neighbors among time_ids carry almost all of it, not the neighbors among stocks.",
+      "impact": "Rank 1: public 0.21 to 0.19. Rank 1 ablation on one LightGBM, private RMSPE: no neighbor features 0.22492 (#1358), stock-id neighbors only 0.22018 (#197), time-id neighbors only 0.19948 (#5), both 0.19734 (#1 in one table, #2 in another). Rank 18: the step that added the neighbor features took CV from 0.211 to about 0.198 and LB from about 0.200 to about 0.189; an author's comment credits part of the LB gain (0.198x to 0.189x) to adding the features found best on specific architectures.",
+      "transfer": "When rows come in anonymized or shuffled buckets that share a common state (a market, a day, a site), search for the nearest buckets by several metrics and aggregate their features as new features before tuning models or architectures.",
+      "ranks": [1, 4, 7, 18],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/nyanp-1st-place-solution-nearest-neighbors",
+          "quote": "most of my score improvement was based on these NN features"
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/302626",
+          "quote": "reducing the variety of nearest neighbors degraded the RMSPE",
+          "note": "Tables of neighbor feature combinations and of time-id against stock-id neighbors"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/pksha-life-is-volatile-tentative-3rd-place-solutio",
+          "quote": "The largest gamechanger of our solution was features based on time_id nearest neighbors"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/h2o-trader-public-12-place-short-solution",
+          "quote": "Use Nearest Neighbors to find top-N closest time_ids, and average the features for each stock",
+          "note": "Score steps are in the authors' comments"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/republic-of-shigerunia-public-1398th-private-24th-",
+          "note": "Feature sources are three public notebooks; kNN appears only in the fold construction"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/jacoby-jaeger-15th-place-interesting-features-no-p",
+          "note": "No mention of time_id neighbors or of the time order"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["nearest neighbors", "knn features", "time_id", "cross-sectional features", "neighbor aggregation", "market regime", "volatility clustering"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/i2",
+      "title": "Recovering real prices from the tick size, and with them the time order, separated first place from about ninth",
+      "category": "leak_exploitation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 recovered the tick size to undo the price normalization, compressed the time-id x stock-id matrix of real prices to one dimension with t-SNE to order the time_ids, checked the order against yfinance, and used the real price vector as a neighbor metric. Rank 7 used the same leak for re-ordered neighbor time_ids with price denormalisation. Rank 154 recovered the order as well, published the notebook, and used neighbors by recovered prices.",
+      "field_did": "Without the real-price neighbors, the rank 1 LightGBM with volatility and trade-size neighbors scores 0.20367 (#9). Teams read that worked without the order: rank 4 says it was not aware the order could be recovered and searched neighbors by market conditions, rank 18 followed a declaration that time_ids have no sequence relationship (its page does not say who made it), and the GNN post says the order was not fully recovered. Ranks 25 and 2786 do not mention it.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The real price vector of a time_id is a near-exact address in time, so its nearest neighbors are the buckets just before and after it, and volatility persists over such spans. Neighbors by volatility or trade size find similar regimes but not the adjacent buckets. Rank 154 shows the leak alone did not secure a place: it had the order and still fell from 1st to 154th, most plausibly, in its author's view, because of an unhandled reverse split.",
+      "impact": "Rank 1 ablation on one LightGBM, private RMSPE: real-price neighbors only 0.19999 (#7), volatility neighbors only 0.21135 (#12), trade-size neighbors only 0.20798 (#10), volatility and trade size 0.20367 (#9), all three 0.19734 (#1).",
+      "transfer": "When prices or timestamps are normalized or shuffled, test whether the tick size or another invariant recovers the true scale, and whether the cross-section of recovered values orders the rows in time. Check first that the rules allow it, and measure what the recovered order adds over leak-free neighbors.",
+      "ranks": [1, 7, 154],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/nyanp-1st-place-solution-nearest-neighbors",
+          "quote": "by compressing the time-id x stock-id price matrix to one dimension using t-SNE"
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/302626",
+          "quote": "the combination of various nearest neighbors other than real price contributed to my win.",
+          "note": "Table of neighbor feature combinations"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/michael-poluektov-7th-place-main-ideas",
+          "quote": "It goes without saying that such a solution could not actually be implemented in production",
+          "note": "Section on time_id aggregations, which the author calls 'The Leak'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/pksha-life-is-volatile-tentative-3rd-place-solutio",
+          "note": "The team says it was not quite aware that the time-id order could be recovered"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/h2o-trader-public-12-place-short-solution",
+          "quote": "the best way to do validation is to do time_id based group k-fold validation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/kaggle-is-hard-my-journey-1st-public-154-private",
+          "note": "The author links the notebook that recovers the time_id order and describes the 5D model with neighbor time_ids"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["tick size", "price denormalization", "time_id order", "leak", "t-sne", "deanonymization", "reverse engineering", "real price"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/i3",
+      "title": "One LightGBM on the neighbor features was enough to win, while attention networks on raw sequences ended in silver or lower",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 put the cross-time and cross-stock context into features and concludes that feature diversity mattered more than model diversity: one LightGBM scored 0.19699 private, already first, and the blend with an MLP and a 1D-CNN reached 0.19545. Rank 4 describes its final model as a simple stack of LightGBM and an ANN and labels it 'less noteworthy', and rank 7 used a 50/50 blend of LightGBM and a feed-forward network.",
+      "field_did": "Rank 154 fed the raw 600-step sequences of all 112 stocks to an RNN with attention over stocks (about 0.2 public without neighbors, about 0.185 with them, at 24 hours of training for one fold). Rank 2786 built a recurrent encoder with attention over the other stocks, where attention gave about 0.002 and the bug-free model would have scored 0.21828. Rank 25 used a multi-output network over the stocks, and rank 18 reports that an RNN or CNN alone reached only 0.22 to 0.23 CV and that handmade features replaced its RNN with almost no loss.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The predictive signal lay in which other buckets a row was compared with. A gradient boosted model reads that from precomputed aggregates directly, while a network over the stocks of one time_id only sees the cross-section of that time_id. Feature work was also cheap to iterate: rank 1 trained everything inside the submission notebook, and rank 154 needed hours per fold.",
+      "impact": "Rank 1 ablation, private RMSPE: 1 LightGBM 0.19699 (#1), 3 CNNs 0.19644, 3 MLPs 0.19772, 1 MLP 0.19949 (#6), full ensemble 0.19545. Rank 2786 without its bug: 0.21828 (76th or 77th).",
+      "transfer": "When the gain from a new source of context (neighbors, cross-section) is still open, build it as features for a gradient boosted model first and measure it. Spend time on sequence or attention architectures only after the feature version has stopped improving.",
+      "ranks": [1, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/302626",
+          "quote": "feature diversity was more important than model diversity in my solution.",
+          "note": "Table of model comparison"
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/302626",
+          "quote": "a single LightGBM is enough to win (0.19699)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/kaggle-is-hard-my-journey-1st-public-154-private",
+          "note": "Public scores of the 3D, 4D and 5D models and their training times"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/fritz-cremer-public-37th-solution",
+          "note": "Attention over the embeddings of the other stocks gave about 0.002"
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/300746",
+          "quote": "The model without the bug would have scored 0.21828 which would lead to the 76th/77th place."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/h2o-trader-public-12-place-short-solution",
+          "quote": "Replace RNN parts with handmade features - training is much faster - almost no difference in performance"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["lightgbm", "single model", "feature diversity", "model diversity", "rnn", "attention over stocks", "raw data models", "gbdt vs nn"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/i4",
+      "title": "Two public top-40 teams trace their fall to one unhandled condition in the final data: a stock rescaled by a reverse split, and time_ids with missing stocks",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 ran adversarial validation, found that trade.order_count and book.total_volume drift over time, and replaced them with ranks within the time_id, keeping the transform for protection although it gave little on the leaderboard. Rank 4 predicted the ratio of the target to the current realized volatility because volatility can be non-stationary. Rank 18 computed the neighbors of test rows inside the test set because the private data lies further in the future.",
+      "field_did": "Rank 154, first on the public leaderboard, fed volumes normalized per stock to an RNN and did not handle a 1-for-8 reverse split of stock 31, which it dates to July 30, expecting the hosts to fix it. Rank 2786, 37th on public, changed its fill for missing stocks just before the deadline; the new code selected every stock whenever one was missing, and the public test held too few missing stocks to show it. The rank 2786 author names the bug as the cause of the fall; the rank 154 author calls the split the most plausible of his hypotheses and is not 100% sure.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The final score came from three months of market data that nobody could test on, and RMSPE punishes a few large relative errors heavily, so one stock with a broken scale or one code path that never ran on public data is enough to lose hundreds of places. The sources do not show that the winners' transforms are what kept them up: the rank 1 ablation finds almost no effect of rank normalization on the private score. The documented losses are on the side of the teams that left a path untested.",
+      "impact": "Rank 2786: about 0.246 private with the bug against 0.21828 without it (76th or 77th). Rank 154: scaling the volume of stock 31 by 1/8 moved its 4D model from 0.198 to 0.22. Rank 1 ablation: 0.19699 with rank normalization, 0.19708 without.",
+      "transfer": "When the final score comes from future data, simulate the events that the training period lacks (a split that rescales price and volume, absent entities, empty buckets) on a copy of the validation data and check the score per entity. Freeze the code some days before the deadline, and express scale-dependent inputs as ranks or ratios within the bucket.",
+      "ranks": [1, 4, 18],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/kaggle-is-hard-my-journey-1st-public-154-private",
+          "quote": "if smth like this happens a lot of models will perform badly",
+          "note": "Section on the reverse split of stock 31"
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/300746",
+          "quote": "The model without the bug would have scored 0.21828 which would lead to the 76th/77th place."
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/300746",
+          "quote": "to not make quick changes that are not well thought through, right before the submission deadline"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/nyanp-1st-place-solution-nearest-neighbors",
+          "quote": "instead of using their raw features, I converted these features into ranks within the same time-id."
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/302626",
+          "quote": "rank normalization has almost no effect on the private score"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/pksha-life-is-volatile-tentative-3rd-place-solutio",
+          "quote": "Stock volatility could behave as a non-stationary series"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/h2o-trader-public-12-place-short-solution",
+          "quote": "since private test set will be in more far away future than in public test set",
+          "note": "Authors' comment on why neighbors of test rows come only from test"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["shake-up", "stock split", "reverse split", "missing stocks", "edge case", "last-minute change", "bug", "live data", "robustness", "covariate shift"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/i5",
+      "title": "Training inside the submission notebook let the live test period feed the features and a 300-second auxiliary model",
+      "category": "tta_inference",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 ran all training in the submission notebook and used no pretrained models, so that test data entered the feature calculation. Rank 4 concatenated train and test and trained a 300-second model on both: the first half of each window predicts the realized volatility of the second half, the second half then predicts the realized volatility of seconds 600 to 900, and that prediction is a feature for the main model. Rank 18 searched the neighbors of test rows inside the test set.",
+      "field_did": "None of the lower write-ups read describes training on the test period. Rank 154 reports 4 hours for one fold of its 4D model and 24 hours for one fold of its 5D model and does not say where it trained. Rank 25 normalizes per stock within each batch, and a commenter points out that the batch at prediction holds the whole test dataset, so test statistics may have entered its inputs. Ranks 24 and 2786 do not say whether they computed any statistic over the test set.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The test period lies months after the training data, and neighbor features need the test time_ids themselves in the search pool. The first 10 minutes of every test window are visible at inference, so a model that predicts the second half of a window from the first can be trained on test windows without any label, which adapts it to the volatility regime of the live period.",
+      "impact": null,
+      "transfer": "In a code competition where the test features are available at inference and the test period lies in the future, budget the notebook run time for computing features over train and test together, and look for a self-supervised target inside the test inputs (the second half of a window from the first) to train on.",
+      "ranks": [1, 4, 18],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/pksha-life-is-volatile-tentative-3rd-place-solutio",
+          "quote": "The best part of this idea was that we were able to train our model based on test data.",
+          "note": "Section on the 300-second model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/nyanp-1st-place-solution-nearest-neighbors",
+          "note": "All training ran in one notebook without pretrained models so that test data is included in the feature calculation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/h2o-trader-public-12-place-short-solution",
+          "note": "Authors' comments: neighbors for train come only from train and for test only from test"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/kaggle-is-hard-my-journey-1st-public-154-private",
+          "note": "Training times of 4 hours (4D, one fold) and 24 hours (5D, one fold)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/jacoby-jaeger-15th-place-interesting-features-no-p",
+          "quote": "Your batch during prediction contains whole test dataset.",
+          "note": "Comment by Stas Sl, neither confirmed nor disputed by the author"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["train in notebook", "test-time training", "train plus test features", "300-second model", "self-supervised", "half window", "transductive"]
+    },
+    {
+      "id": "optiver-realized-volatility-prediction/i6",
+      "title": "Time-series CV on the recovered order added only 0.0004 over a group k-fold on time_id, and the public rank misled in both directions",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 validated with a 4-fold time-series CV on the recovered time order, 10% of the data per fold, and reports a good though not perfect correlation with the leaderboard. Its ablation then measured the scheme against a group k-fold with the same features.",
+      "field_did": "A group k-fold on time_id was the common scheme, and the ablation shows it cost little: 0.19734 against 0.19699 with all neighbor features. Rank 18 calls it the best way to validate, the GNN post calls it the public method, rank 2786 used 5 folds grouped by time_id, and rank 4 had no time-series CV and still finished fourth. Rank 18 treated the public leaderboard as an extra fold. Rank 24 bet on features that seemed affected by the leak, although they did not work on public, and rose from 1398th to 24th, calling it possibly a fluke, while the public 1st and 37th fell to 154th and 2786th.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A group k-fold on shuffled time_ids lets neighbors from the future into training, but so does the test setting of this competition, where test neighbors are searched inside the test set. So the leaky scheme ranked features in nearly the same order. The validation scheme was not where the field lost; the public leaderboard could not warn of events that only the live period held.",
+      "impact": "Rank 1 ablation, private RMSPE of one LightGBM: group k-fold 0.19734 against time-series CV 0.19699 with all three neighbor types, and 0.20367 against 0.20322 with volatility and trade-size neighbors.",
+      "transfer": "When a time order can be recovered, validate in time order, but do not expect the scheme by itself to move the score if the features were already chosen well. When the final data comes after the deadline, read a public rank as weak evidence in both directions and select the final submissions on CV plus a check of robustness to future events.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/nyanp-1st-place-solution-nearest-neighbors",
+          "quote": "Time series CV was especially important."
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/302626",
+          "note": "Table of neighbor feature combinations, rows 5 to 8 (GKF against time-series CV)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/h2o-trader-public-12-place-short-solution",
+          "quote": "we treat LB as an extra validation fold that should represent the private test set better."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/optiver-realized-volatility-prediction/writeups/republic-of-shigerunia-public-1398th-private-24th-",
+          "quote": "Because We could not get good Public LB score, We finally betted on features"
+        },
+        {
+          "url": "https://www.kaggle.com/c/optiver-realized-volatility-prediction/discussion/275185",
+          "quote": "The public time_id-based cross-validation method is used."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["time series cv", "group k-fold", "time_id", "cv vs lb", "public leaderboard", "shake-up", "validation scheme", "leaky validation"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "No write-up was read for ranks 2, 3, 5 and 6. The thread that the index lists for rank 3 is a deleted topic and returned only its comments, and no write-up was found for rank 2. The leaderboard extract missed the rows of ranks 1, 7, 18 and 25 and stops at rank 49, so the team names of those four ranks are author handles or names from the write-up URL, the medal of rank 18 is derived from the neighboring rows (rank 17 gold, rank 19 silver), and the bronze cutoff is unknown. The ranks 154 and 2786 are the authors' own statements, and the rank 154 write-up also mentions 1259th after one leaderboard update. The medals of ranks 7, 154 and 2786 are derived from the rank and the team count with Kaggle's medal rule. The final rank of the GNN post (max2020) was not established. The overview returned the description only: the metric comes from the index row, and the team count 3809 is the row count that the leaderboard page shows, against 3,852 in the index. The public notebooks named in the baseline were not read; their content is described from the write-ups that cite them. The first rank 1 post and the rank 4, 18 and 2786 solution posts were written before the final standing. The mechanism given for the small effect of time-series CV in i6 is the surveyor's reading, not a statement of the winner."
+  }
+}
