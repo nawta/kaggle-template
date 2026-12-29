@@ -24,6 +24,8 @@ These steps were measured in this environment. Bash network commands (`curl`, `w
    - The row for your competition in `survey/kaggle_kb/queue/index.jsonl` lists `solution_ranks`, the ranks that have a known write-up. To get those URLs, fetch `https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml` with `offset` set to the row's `yml_offset` and ask for the full entry of your competition. `yml_offset` is a hint. The file lists the newest competition first, so every competition that upstream adds pushes yours to a larger offset. If the entry is not in the text you get, add 95000 to the offset and fetch again, at most twice. If it is still missing, use the other two ways.
    - The discussion list: `https://r.jina.ai/https://www.kaggle.com/competitions/<slug>/discussion?sort=published`. Ask for every thread title with its URL.
    - `WebSearch`: `<competition title> kaggle Nth place solution` for the top, and `"<competition title>" kaggle solution "silver medal" OR "bronze medal" OR "top N%"` for the contrast. Search also for third-party recaps (blog posts, slide decks, Zenn or Qiita articles). They are often the best source for public ranks, shake-up, and what the field did.
+
+   Try all three, also when the first one already lists many write-ups. In the sixth wave three of 24 surveyors left out the discussion list because the index entry gave enough links, and one of them also left out the search for the contrast. All three reported `PASS`. If you leave one of the three out, name it in your report, and the report is `ISSUES`.
 4. **Read each write-up through the proxy.** `WebFetch` answers your prompt with a small model and will not return the page verbatim, so ask for extraction. A prompt that works:
 
    > Extract from this Kaggle solution write-up, in detail and keeping every number: (0) the final URL of this page; (1) team name and final rank; (2) the pipeline: data used including external data, validation scheme, models and backbones, losses, training recipe, augmentation, pseudo labeling or distillation, ensembling, post-processing, inference tricks; (3) every statement about what gave the largest improvement, with CV, public, and private scores and any ablation table; (4) everything listed as not working; (5) any statement about what other teams or public notebooks did, about shake-up, or about trusting CV versus the leaderboard; (6) links to code, papers, or other write-ups; (7) five short verbatim quotes, each under 120 characters, that state the key ideas.
@@ -103,7 +105,7 @@ Prefer insights about decisions (validation design, problem framing, data handli
 
 ## Report
 
-One line per slug: `PASS`, `ISSUES`, or `BLOCKED`, then the counts of solutions, insights, and fetched sources, the number of fetch calls you made, and the lowest rank you read. Then list taxonomy values you missed and any step of the recipe that failed. Keep the whole report under 15 lines.
+One line per slug: `PASS`, `ISSUES`, or `BLOCKED`, then the counts of solutions, insights, and fetched sources, the number of fetch calls you made, and the lowest rank you read. `PASS` says that the record validates, that it meets the rule of "Which sources to read", and that you tried all three ways of step 3 to find links. Then list taxonomy values you missed, any step of the recipe that failed, and any step you left out. Keep the whole report under 15 lines.
 
 ## Example record
 
