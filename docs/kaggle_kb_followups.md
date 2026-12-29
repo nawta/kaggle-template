@@ -2589,11 +2589,11 @@
 
 # 記録の点検（Codex、2026-12-30 の最後の回）がレコードと定石について挙げた点
 
-実行の終わりに、別の系統のモデル（Codex）に判断の記録をもう一度読ませた（UTC では 12-29 の 22:43 から 22:48、コミット `258b8dd`）。挙げられた点のうち、レコードと定石の中身についてのものを下に載せる。保守者は、1 件目を除いて確かめていないし、直していない。
+実行の終わりに、別の系統のモデル（Codex）に判断の記録をもう一度読ませた（UTC では 12-29 の 22:43 から 22:48、コミット `258b8dd`）。挙げられた点のうち、レコードと定石の中身についてのものを下に載せる。保守者が確かめたのは 1 件目の数と最後の 1 件で、レコードは直していない。
 
 ## 第10波と第11波の `supported` の insight
 
-- 点検は、`supported` の insight 4 件で、本文に名前の出るチーム 6 つの出典の URL が `evidence` に入っていないと挙げた。照合の指示書は、主張ごとにそのチームのページを選ぶよう求めている。例として挙げられたのは `santas-stolen-sleigh` の insight（レコードの 409 行から 439 行）と `ubiquant-market-prediction` の insight（431 行から 460 行）。残りの 2 件がどれかは、点検の出力に無い。
+- 点検は、`supported` の insight 4 件で、本文に名前の出るチーム 6 つの出典の URL が `evidence` に入っていないと挙げた。照合の指示書は、主張ごとにそのチームのページを選ぶよう求めている。保守者がスクリプトで数え直して、同じ 4 件と 6 チームを得た（insight の `ranks` にある順位ごとに、その順位の解法の `sources` の URL が insight の `evidence` に 1 つも無いものを数えた）。`santas-stolen-sleigh/i6`（1、2、7 位）、`ubiquant-market-prediction/i4`（7 位）、`imaterialist-fashion-2019-FGVC6/i2`（3 位）、`imet-2019-fgvc6/i5`（3 位）である。照合者がそのチームのページを読んだかどうかは、`evidence` の一覧からは分からない（注に書いてあることがある）。確かめたのは一覧の欠けだけで、判定は直していない。
 
 ## rerank-retrieval-by-labels-assigned-from-train-neighbours（定石）
 
@@ -2607,3 +2607,7 @@
 ## memorize-known-test-cases-only-where-the-table-is-cheaper-than-the-rule（定石）
 
 - 別の系統の読み手の置き換え（指摘 34）は、「誤ったプログラムは 0.001 点」という数に立っていた。照合者の注は、この数を読んでいないと書いている。保守者が点検のあとで、insight の `transfer` の言い方（スコアにはすべてのテストの合格が要る）に直した。`google-code-golf-2025/i7` の `impact` と `why_it_mattered` には 0.001 が残っている。
+
+## keep-each-imitated-agent-apart-when-cloning-from-replays（定石）
+
+- 第9波の分の更新で保守者が書いた置き換えの文が、18 位のネットワークの種類（dense network）を名指ししていた。`google-football/i5` の照合者の注は、18 位の解説を読んでいないと書いている。点検のあとで、3 回の更新の置き換え 163 か所を「照合者が読んでいないと書いたページ」と突き合わせるスクリプトを走らせて見つけた。文に「レコードによれば」と「照合者は読んでいない」を足した。insight の `field_did` は直していない。
