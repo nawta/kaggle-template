@@ -1,0 +1,568 @@
+{
+  "schema_version": 1,
+  "slug": "birdsong-recognition",
+  "title": "Cornell Birdcall Identification",
+  "url": "https://www.kaggle.com/competitions/birdsong-recognition",
+  "year": 2020,
+  "kind": "research",
+  "domains": ["audio"],
+  "task_types": ["multilabel_classification", "event_detection"],
+  "traits": [
+    "train_test_shift",
+    "weak_labels",
+    "noisy_labels",
+    "cv_lb_mismatch",
+    "high_shakeup",
+    "threshold_sensitive_metric",
+    "code_competition",
+    "inference_time_limit",
+    "external_data_allowed"
+  ],
+  "metric": "Mean F-Score Beta (index name). The write-ups read compute it locally as row-wise F1 (`average=\"samples\"`) over the predicted windows, with nocall as a label; the overview page returned no evaluation text.",
+  "n_teams": 1390,
+  "summary": "Name the bird species calling in each 5-second window of hidden soundscape recordings from three sites (per file for site 3), or answer nocall. The training audio is crowdsourced focal recordings of 264 species with one clip-level primary label and optional secondary labels, so the label does not say where in the clip the bird calls, while the test audio is noisy, band-limited, holds several birds at once and is mostly nocall. Only two example test audios were given, so a validation set that looked like the test had to be built, as ranks 5 and 18 did.",
+  "baseline": "Two public pipelines recur in the entries read. ttahara's notebook 'training-birdsong-baseline-resnest50-fast' trained ResNeSt50-fast with BCEWithLogitsLoss on mel spectrograms; the rank 127 entry is that notebook plus augmentation, and a search summary of another bronze retrospective puts the public kernel at 0.568 public and the author's loose clone at 0.566 (public 595th, bronze after the shake-up). hidehisaarai1213's 'Introduction to Sound Event Detection' notebook (PANNs-style SED with an attention head) was the starting point of rank 1, and ranks 2, 5 and 8 credit the same author's baseline work without saying which notebook. The rank 127 blog reports that a submission of nocall for every row scored 0.544. The rank 122 author never beat the public notebook score on the public leaderboard and still finished in the bronze zone, which suggests that the public notebooks sat near the bronze border; the bronze cutoff itself was not read.",
+  "what_separated_top": "The gold teams read worked on the gap between clean focal recordings and noisy soundscapes mostly on the data side, each with its own subset of these steps: background noise cut from the example test audio (ranks 3 and 4), pink noise (ranks 1, 2 and 5) and frequency cut-offs (ranks 2, 4 and 5); training data restricted to or relabeled by where the bird calls (rank 2 trimmed about 20 thousand files by hand, rank 4 used energy trimming, rank 6 relabeled from out-of-fold predictions in stages); clips mixed with union labels (ranks 3, 4 and 8); and precision-first decision rules such as rank 1's vote over 13 models. Test-like noise was also common to silver teams (ranks 18, 39 and 43) and did not by itself give gold. The two bronze entries read built on public notebooks (rank 127 on ResNeSt50-fast, rank 122 with an EfficientNet-B4) with generic augmentation and both name call-aware cropping as what mattered. Many of the teams read had no usable CV (rank 18 is an exception) and steered by the public leaderboard: the public leader finished 39th, and its ensemble gained 0.040 on public and nothing on private over its best single model.",
+  "leaderboard_note": "Private scores from the leaderboard extract: rank 1 0.681, rank 3 0.675, rank 4 0.670, rank 10 0.649, rank 12 0.646 (last row shown with a gold medal), rank 14 0.639 (first row shown with silver), rank 49 0.618. Rows for ranks 2, 8, 13, 17 and 21 were missing and the bronze cutoff was not read. Shake-up was large: the public leader Colibri (0.628 public) finished 39th at 0.622, rank 1 went from 0.616 public to 0.681 private, rank 4 from 0.624 to 0.670, the rank 127 author fell from public 53rd, and a search summary reports a bronze finish from public 595th. Rank 6 states the public leaderboard used about 27% of the test data.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/birdsong-recognition/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 to 49 came back without ranks 2, 8, 13, 17 and 21. Medal column: gold to rank 12, silver from rank 14 to rank 49. No team total."},
+    {"url": "https://www.kaggle.com/competitions/birdsong-recognition/overview", "kind": "competition_page", "access": "fetched", "note": "Returned the description only (focal recordings with weak labels, soundscape test). No evaluation section, team count, timeline or code limits."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry 399 at offset 475000: 1,390 teams, metric 'Mean F-Score Beta', kind Research, 16 ranked write-up links and one 'all solutions' link."},
+    {"url": "https://www.kaggle.com/c/birdsong-recognition/discussion/183265", "kind": "kaggle_discussion", "access": "not_accessed", "note": "The 'all solutions' thread from the index. The proxy returned only the page header and navigation."},
+    {"url": "https://www.kaggle.com/competitions/birdsong-recognition/discussion?sort=published", "kind": "competition_page", "access": "not_accessed", "note": "Discussion list. The proxy returned the competition header and tabs with no thread list."},
+    {"url": "https://zenn.dev/enu_kuro/articles/d8ff124a232c576756c4", "kind": "blog", "access": "search_summary", "note": "Bronze retrospective. The direct fetch returned HTTP 403, so the page was not sent through the proxy. Search summary: public 595th, best own score 0.566 public from a loose clone of the ResNeSt50-fast public kernel (0.568), medal credited mostly to luck and to the choice of final submissions."},
+    {"url": "https://speakerdeck.com/fkubota/niao-konpedecan-bai-sitahua-tokonpefalsequ-rizu-mifang", "kind": "slides", "access": "search_summary", "note": "Not fetched. Search summary: team bronze at 114 of 1390, the failure pinned on tackling nocall too late, bronze reached through a 466-place jump of a hedging ensemble built in the last three days, public gaps in the 0.560 to 0.570 band called noise."},
+    {"url": "https://sqrt4kaido.hatenablog.com/entry/2025/01/02/165851", "kind": "blog", "access": "search_summary", "note": "Not fetched. Search summary: a member of the 114th place team recalls no accuracy gain from PANNs despite its prominence in public notebooks."}
+  ],
+  "solutions": [
+    {
+      "id": "birdsong-recognition/r1",
+      "rank": 1,
+      "team": "Ryan Wong",
+      "medal": "gold",
+      "score": "0.681",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/ryan-wong-1st-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183208."},
+        {"url": "https://github.com/ryanwongsa/kaggle-birdsong-recognition", "kind": "github", "access": "not_accessed", "note": "Training code linked from the write-up."}
+      ],
+      "summary": "A solo entry built on hidehisaarai1213's public SED notebook with the 80-million-parameter model replaced by a pretrained DenseNet121 extractor and a smaller attention block, trained on 30-second clips with no external data. Thirteen fold models vote, and a species is predicted only when the framewise and the clipwise output both pass 0.3 in at least 4 models.",
+      "key_points": [
+        "Ensemble by voting over 13 models (4 folds without mixup, 4 folds with mixup, 5 folds without mixup); the author credits the ensemble for the score: single models 0.585 to 0.605 public, 3 votes 0.617 public, 4 votes 0.616 public",
+        "Chose 4 votes over 3 as the less risky rule although it scored lower on public; it scored 0.002 higher on private. The other pick, 9 no-mixup models with 3 votes, scored 0.613 public and 0.676 private",
+        "A prediction counts only when the framewise output and the clipwise output both exceed 0.3",
+        "Shrank the public SED baseline: DenseNet121 feature extractor instead of the default CNN with over 80 million parameters, attention block size 1024, attention clamp replaced by tanh",
+        "30-second training clips, SpecAugment, cosine annealing with warmup, AdamW with weight decay 0.01, batch size 28; 50 epochs without mixup, 100 with mixup",
+        "Augmentation: pink noise, Gaussian noise, Gaussian SNR and gain; no external data",
+        "Test-time augmentation: 10 copies of each sample in a batch with SpecAugment on; each audio evaluated as 2 x 30-second clips"
+      ],
+      "what_didnt_work": [
+        "CV did not match the public leaderboard at all, so the leaderboard was the feedback signal",
+        "A loss variant that randomly drops primary-label predictions was used for two models only and abandoned for lack of time and resources",
+        "A rising F_loss_1 went with worse leaderboard results even when F1 rose"
+      ],
+      "stack": ["sed", "panns", "densenet121", "attention-head", "mel-spectrogram", "bce", "specaugment", "mixup", "pink-noise", "gaussian-noise", "adamw", "cosine-annealing", "voting-ensemble", "tta"]
+    },
+    {
+      "id": "birdsong-recognition/r2",
+      "rank": 2,
+      "team": "author of the 2nd place write-up (Kramarenko Vladislav, vlomme; the write-up address starts with 'niw')",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/niw-2nd-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183269. The leaderboard row for rank 2 was missing from the extract."},
+        {"url": "https://github.com/vlomme/Birdcall-Identification-competition", "kind": "github", "access": "not_accessed", "note": "Code linked from the write-up."}
+      ],
+      "summary": "A solo entry with small pretrained CNNs (efficientnet-b0, resnet50, densenet121) on precomputed mel spectrograms of 5-second segments. The author trimmed about 20 thousand training files by hand to remove long stretches without the target bird, and built augmentation around how the test differs: mixed files, non-bird background sounds, noise, contrast changes and faded upper frequencies. Six models are combined by a squared mean.",
+      "key_points": [
+        "About 20 thousand training files trimmed by hand to cut large segments without the target bird",
+        "Augmentation: mix of 1 to 3 files, image raised to a power of 0.5 to 3 for contrast, slight speed change, white, pink and band noise, upper frequencies lowered with probability 0.5, background sounds without birds (rain, noise, conversations)",
+        "BCEWithLogitsLoss with label 1 for the main bird and 0.3 for background birds; files where a bird was found in a segment are sampled more often",
+        "Validation only on files similar to the test sample; metrics on the training records were not looked at",
+        "Ensemble of 6 models (one on 2.5-second clips, one on 150 classes): predictions squared, averaged, square root taken, slightly better than a plain mean. Three of the models were nearly as good as six",
+        "More noise raised recall and lowered precision",
+        "The author says a submission sent three weeks earlier would have taken first place"
+      ],
+      "what_didnt_work": [
+        "A nocall class as class 265 did not help much",
+        "Pseudo labels lowered quality slightly",
+        "A small learning rate",
+        "Large networks were slightly worse than small ones",
+        "Plain spectrograms were slightly worse than mel spectrograms",
+        "Setting secondary labels to 1 instead of 0.3 (the author's reply in the comments)"
+      ],
+      "stack": ["efficientnet-b0", "resnet50", "densenet121", "mel-spectrogram", "bcewithlogitsloss", "manual-trimming", "background-noise", "pink-noise", "low-pass-augmentation", "soft-secondary-labels", "power-mean-ensemble"]
+    },
+    {
+      "id": "birdsong-recognition/r3",
+      "rank": 3,
+      "team": "Is this a Pigeon?",
+      "medal": "gold",
+      "score": "0.675",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/is-this-a-pigeon-3rd-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183199. Comments by Iafoss and Hidehisa Arai were part of the extract; Iafoss describes an approach without 5-second chunks and a late public score of 0.628, which matches the Colibri write-up."},
+        {"url": "https://github.com/TheoViel/kaggle_birdcall_identification", "kind": "github", "access": "not_accessed", "note": "Code linked from the write-up."}
+      ],
+      "summary": "A blend of four 5-second-crop CNNs: ResNeXt50 and ResNeXt101 trained with additional external recordings, and two ResNeSt50, one of them with crops sampled by out-of-fold confidence. Training leaned on a background-noise set built from the example test audio and on a mixup that keeps the union of both labels. The team had no reliable validation and calls the private result a coinflip; the two models with external data carried it.",
+      "key_points": [
+        "Per-model scores: ResNeXt50 with external data 0.606 public / 0.675 private, ResNeXt101 with external data 0.606 / 0.661, ResNeSt50 0.612 / 0.641, ResNeSt50 with improved crops 0.617 / 0.620. The 5-fold ResNeXt50 alone equals the team's final score",
+        "Background-noise dataset: clips without birdcalls from the example test audios plus hand-picked Freesound bird-detection samples, published as a Kaggle dataset that other teams also used",
+        "Modified mixup in spectrogram space: probability 0.5, coefficient from Beta(5, 5) so it stays near 0.5, target is the union of both labels",
+        "Improved cropping: crop start sampled by out-of-fold confidence for the ground-truth class on the 5-second crop",
+        "Post-processing: threshold 0.5, each window summed with its two neighbours for sites 1 and 2, max aggregation for site 3, at most 3 birds per window for sites 1 and 2",
+        "Stratified 5-fold with predictions on the first 5 seconds of each validation audio, which the team did not trust; decisions were made on the public leaderboard"
+      ],
+      "what_didnt_work": [
+        "Both ResNeSt models overfit the public leaderboard: the best public model (0.617) was the worst on private (0.620)",
+        "No validation scheme the team trusted was found"
+      ],
+      "stack": ["resnext50", "resnext101", "resnest50", "mel-spectrogram", "mixup-union-labels", "background-noise", "gaussian-noise", "oof-confidence-cropping", "external-data", "neighbor-window-aggregation"]
+    },
+    {
+      "id": "birdsong-recognition/r4",
+      "rank": 4,
+      "team": "[DimaBert]UsuSani",
+      "medal": "gold",
+      "score": "0.670",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/dimabert-ususani-4-th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183339."},
+        {"url": "https://www.kaggle.com/code/vladimirsydor/4-th-place-solution-inference-and-training-tips", "kind": "kaggle_notebook", "access": "search_summary", "note": "Inference and training notebook linked from the write-up; seen only as a search result."}
+      ],
+      "summary": "EfficientNet B3, B4 and B5 (Noisy Student weights) on a 3-channel input of log-mel with its first and second deltas, trained on the competition data, in most models plus the extended xeno-canto datasets, with RMS trimming to keep the parts that hold calls. Augmentations were picked to move the training clips toward the example test audio. The final blend takes the 4 best experiments with external data and the 3 best without.",
+      "key_points": [
+        "Augmentations chosen to shift the train set toward the example audio: gain reduction, background noise at two loudness levels (ESC-50 and 5-second clips from the example audio), low-frequency cut-off; the author puts them at about 2%",
+        "External data: the two extended xeno-canto datasets (A-M and N-Z) in most models; RMS trimming keeps clips that contain calls",
+        "MixUp that adds two audios and takes the element-wise max of the targets; secondary labels used in training",
+        "The example audio served as an extra validation set and tracked the leaderboard up to about 0.607 public, then stopped being informative",
+        "Blend of all 14 experiments (70 models) 0.623 public / 0.669 private; the selected 7 experiments 0.624 / 0.670",
+        "Weights of the 3 best checkpoints per fold averaged; multi-sample dropout head gave a slight boost"
+      ],
+      "what_didnt_work": [
+        "Time and frequency encoding from the Freesound 2019 solution",
+        "Extra features such as loudness and spectral centroid",
+        "SE-ResNeXt models did not work at all",
+        "The Freesound 2019 model architecture"
+      ],
+      "stack": ["efficientnet-b3", "efficientnet-b4", "efficientnet-b5", "noisy-student", "log-mel", "delta-features", "bcewithlogitsloss", "mixup-max-labels", "background-noise", "esc-50", "xeno-canto", "rms-trimming", "multi-sample-dropout", "checkpoint-averaging", "catalyst"]
+    },
+    {
+      "id": "birdsong-recognition/r5",
+      "rank": 5,
+      "team": "The Birds by Alfred Hitchcock",
+      "medal": "gold",
+      "score": "0.669",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/the-birds-by-alfred-hitchcock-5th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183300."}
+      ],
+      "summary": "An ensemble of PANNs Cnn14 and ResNet38 with a framewise attention head and several EfficientNets, the PANNs models trained on 12 and 15 second clips. The author names the move from clipwise to framewise classification as the most important part and built a small validation set from 6 records and the 2 example audios at three nocall ratios. No post-processing beyond a threshold of 0.3.",
+      "key_points": [
+        "Clipwise to framewise: SED models trained on 10 to 30 second clips had much better training loss and mAP, and inference on 5-second clips still worked",
+        "An attention head on EfficientNet-B4 failed at first because the receptive field was about 630 against roughly 200 for the models that worked; 3x3 kernels in place of 5x5 or fewer blocks fixed it at the cost of pretrained weights",
+        "Validation: 500 to 800 clips from 6 records plus the 2 example audios, in three versions with 50%, 60% and 80% nocall, scored with F1 average='samples'; the author reports 'some correlation with LB' and trusted the leaderboard too",
+        "Label smoothing 0.2 for the noisy labels and the secondary classes; framewise outputs reused as soft or binarized primary labels",
+        "Augmentation: background noise from the external data thread, pink and brown noise, pitch shift, low-pass filtering, SpecAugment",
+        "Threshold 0.3 chosen on the validation set, 0.4 considered as the cautious option"
+      ],
+      "what_didnt_work": [
+        "A separate nocall class",
+        "Batch-norm statistics from the test examples as domain adaptation",
+        "Long tuning of augmentations, which the author calls unproductive",
+        "Primary-label F1 or mAP alone as the model selection metric",
+        "An attention head on EfficientNet-B4 with 5-second inputs"
+      ],
+      "stack": ["sed", "panns", "cnn14", "resnet38", "efficientnet-b4", "attention-head", "mel-spectrogram", "label-smoothing", "mixup", "background-noise", "pink-noise", "specaugment", "energy-based-cropping"]
+    },
+    {
+      "id": "birdsong-recognition/r6",
+      "rank": 6,
+      "team": "Deepでポン🎶",
+      "medal": "gold",
+      "score": "0.668",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/deep-6th-place-solution-and-some-thoughts", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183204."},
+        {"url": "https://github.com/koukyo1994/kaggle-birdcall-6th-place", "kind": "github", "access": "not_accessed", "note": "Re-implementation linked from the write-up; the author calls it unverified."}
+      ],
+      "summary": "Three training stages that remove label noise step by step: a PANNs model whose out-of-fold predictions add missing secondary labels, a ResNeSt50 SED model whose out-of-fold framewise outputs locate the calls, and final models trained on labels that are the AND of the thresholded framewise output and the given labels. The final ensemble is 11 EMA models trained on the full data and the extended dataset. The team found no usable CV and chose by methodology and the public leaderboard.",
+      "key_points": [
+        "Stage scores on public: stage 1 PANNs on 30-second crops 0.575 to 0.578, stage 2 ResNeSt50 SED with the added secondary labels about 0.60, stage 3 with corrected labels about 0.61x",
+        "Stage 1: a species is added as a label when a sample without secondary labels has an out-of-fold probability above 0.9 for a species other than its primary label",
+        "Stage 3: out-of-fold framewise outputs thresholded at 0.3 to 0.7, max-pooled over time and combined with the given labels by logical AND",
+        "3-channel input of log-mel, PCEN and log-mel of power^1.5; loss on attention-pooled and max-pooled outputs with weights 1.0 and 0.5",
+        "The extended dataset gave no better public result until it was used in the ensemble, where it raised the score",
+        "Policy: 'Ignore CV, care about public LB, and trust methodology'; the author adds that trusting the leaderboard alone was not a good policy because public used about 27% of the test",
+        "A longer inference period helped a lot; no post-processing"
+      ],
+      "what_didnt_work": [
+        "Mixup",
+        "Call-type classification with 781 classes",
+        "Noisy student training",
+        "Larger EfficientNets (B1, B2, B3)",
+        "ResNeSt50 with FocalLoss"
+      ],
+      "stack": ["sed", "panns", "resnest50", "efficientnet-b0", "attention-head", "log-mel", "pcen", "bce", "focal-loss", "oof-relabeling", "label-noise-cleaning", "ema", "xeno-canto"]
+    },
+    {
+      "id": "birdsong-recognition/r8",
+      "rank": 8,
+      "team": "author of the 8th place write-up (solo; the page shows no name and the leaderboard row was missing)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/8th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183223."}
+      ],
+      "summary": "ResNeSt50 and RegNetY-040 on random 5-second log-mel crops. Clips from recordings without secondary labels are mixed three at a time with an OR label rule, and an SED model trained on 10-second clips gives pseudo strong labels that repair the labels of recordings with secondary labels. Validation imitates the site 3 test audio with a record-wise F1.",
+      "key_points": [
+        "Mix of three clips with random gains in 0.8 to 1.2 and labels combined by OR, drawn only from recordings without secondary labels",
+        "Pseudo strong labels from an SED model on 10-second clips, noisy with many false positives, used to fix the labels of recordings that have secondary labels",
+        "With secondary labels the record-wise F1 rose and the clip-wise F1 fell; the author calls the use of secondary labels vital",
+        "80 epochs gave higher CV and stable leaderboard scores; 40 epochs gave scores that varied a lot",
+        "Best ensemble: 5-fold resnest50d at 256x512, 5-fold resnest50d at 320x768, 4-fold regnety_040 at 224x512",
+        "Validation was hard: CV and the leaderboard disagreed on mel bins and on the compression fine-tune"
+      ],
+      "what_didnt_work": [
+        "Simulated nocall sounds with a binary classifier: it predicted nearly all positives on the competition data",
+        "Fine-tuning on mp3-compressed audio raised public and not private",
+        "Standard mixup",
+        "More mel bins raised local CV and hurt the leaderboard",
+        "TTA with two shifted clips"
+      ],
+      "stack": ["resnest50d", "regnety_040", "log-mel", "clip-mixing-or-labels", "pseudo-strong-labels", "sed", "background-noise", "gaussian-noise"]
+    },
+    {
+      "id": "birdsong-recognition/r18",
+      "rank": 18,
+      "team": "Birdcall of Duty",
+      "medal": "silver",
+      "score": "0.635",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/birdcall-of-duty-18th-place-solution-efficientnet-", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183219. Score charts are images and gave no numbers."}
+      ],
+      "summary": "EfficientNet B1 to B3 on log-mel images twice the usual input size, trained on the first or last 5 seconds of each clip with noise built from the two example test sequences. A nocall class fed with freefield1010 clips was the team's largest single gain, and a custom validation set of 46% multi-bird clips and 54% nocall clips was tuned to follow the public leaderboard. The author says he is reading the gold write-ups to find what the team missed.",
+      "key_points": [
+        "A 265th class for nocall trained on freefield1010 nocall clips: 'probably the most important single improvement' on CV and leaderboard, and what moved the team past the public notebook baseline",
+        "Custom CV set of 46% multi-bird clips and 54% nocall clips, with the mix tuned to match the leaderboard; the two best CV submissions were also the best on public and on private",
+        "Threshold 0.7 chosen on that CV and confirmed by late submissions",
+        "Training crops are the first or last 5 seconds of a clip, on the assumption that these hold the target bird",
+        "Mix of up to 3 clips with the max of the targets; the loss is masked for secondary labels so the model is not forced to call them present or absent",
+        "Background noise: segments without calls from the two test sequences, joined with smooth transitions",
+        "BCE with class weights inverse to class frequency; Adam, cosine schedule, 60 epochs, last epoch used"
+      ],
+      "what_didnt_work": [
+        "Dice loss to optimize F1 directly led to very strong overfitting",
+        "The PANNs attention head led to severe overfitting",
+        "A first CV on training clips did not represent the leaderboard",
+        "nfft 2048 gave poor time resolution"
+      ],
+      "stack": ["efficientnet-b1", "efficientnet-b2", "efficientnet-b3", "log-mel", "bce", "nocall-class", "freefield1010", "clip-mixing-max-labels", "secondary-label-mask", "background-noise", "class-weights"]
+    },
+    {
+      "id": "birdsong-recognition/r36",
+      "rank": 36,
+      "team": "Oriental Honey-buzzard 🐦",
+      "medal": "silver",
+      "score": "0.623",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/oriental-honey-buzzard-36th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183222. A short post without validation, loss or threshold details."}
+      ],
+      "summary": "A multi-task model with one head for the primary label and one for background calls, trained in three steps that end with pseudo soft labels from the background head, plus a ResNet18 binary model for call or nocall chunks. Training clips come from a naive event-aware extraction and mixup is done in the power domain with union labels.",
+      "key_points": [
+        "Pseudo soft labels from the background head (step 3): +0.004 public and +0.006 private",
+        "Binary call/nocall ResNet18: a slight gain on public and a big one on private, no number given",
+        "Event-aware extraction: a naive algorithm keeps only the signal parts, because a random 5-second clip may hold no birdsong",
+        "LogMel mixup in the power domain (back to power, sum, log again) with labels joined as a union and not scaled by the coefficients",
+        "The author expected a shake-up early on and later judged the competition relatively stable"
+      ],
+      "what_didnt_work": [],
+      "stack": ["resnet18", "log-mel", "multi-task-heads", "pseudo-soft-labels", "nocall-binary-classifier", "event-aware-cropping", "mixup-union-labels"]
+    },
+    {
+      "id": "birdsong-recognition/r39",
+      "rank": 39,
+      "team": "Colibri",
+      "medal": "silver",
+      "score": "0.622",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/colibri-39th-place-solution-top1-at-public", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183258. The address says 'top1 at public'; the body gives the scores and no ranks."}
+      ],
+      "summary": "The public leaderboard leader. One member's model reads sequences and not 5-second chunks: a ResNeXt50 with the frequency axis collapsed, multi-head self-attention over time, 20 and 40 second training segments, whole-audio inference and logsumexp pooling. It was trained with noise from the test-like background set and mel features limited to 1 to 8 kHz, then ensembled with teammates' 5-second models and a three-part post-processing. The ensemble scored 0.628 public and 0.622 private, the same private score as the best single model.",
+      "key_points": [
+        "Best single model 0.588 public / 0.622 private; the ensemble 0.628 public / 0.622 private, so the ensemble added 0.040 on public and nothing on private",
+        "Noise is named the key: models trained without it had CV about 0.80 (20-second chunks) and 0.83 (40-second) and predicted almost nothing on the test",
+        "Mel features limited to 1 to 8 kHz on the assumption that the test audio was recorded at 16 kHz and upsampled; noise and the band limit lowered CV and raised the leaderboard",
+        "Noise simulation: white noise, and the training signal scaled by an exponential random factor clipped to 0.1 to 1 and added to a random chunk of test noise",
+        "Post-processing: a global list of at most 3 or 4 birds per audio, chunk predictions dropped when not in the global list, and a bird added when both neighbouring chunks predict it (0.001+)",
+        "Focal loss adapted to soft labels, secondary labels at weight 0.1"
+      ],
+      "what_didnt_work": [
+        "Frequencies above 8 kHz: absent from the test, so they raised CV with features the test does not have",
+        "CV on clean clips was misleading; the author writes that a noisy validation set limited to 1 to 8 kHz would have been better and that this came too late",
+        "A comment by Iafoss under the 3rd place write-up, read as coming from this team because the approach and the 0.628 public score match: the approach without 5-second chunk predictions did not do as well on private"
+      ],
+      "stack": ["resnext50", "multi-head-self-attention", "sequence-model", "logsumexp-pooling", "mel-spectrogram", "focal-loss", "mixup", "background-noise", "white-noise", "band-limit", "neighbor-chunk-rule"]
+    },
+    {
+      "id": "birdsong-recognition/r43",
+      "rank": 43,
+      "team": "https://youtu.be/C8VeYWRBBZY",
+      "medal": "silver",
+      "score": "0.621",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/https-youtu-be-c8veywrbbzy-43rd-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/c/birdsong-recognition/discussion/183240. The team name on the leaderboard is a video address."}
+      ],
+      "summary": "Eight ImageNet-pretrained CNNs (EfficientNet B1 to B3, ResNeSt50, Inception-v4, SE-ResNeXt) on random 5-second crops with long silent stretches removed, trained on all the data without a holdout and combined by a squared mean. No secondary labels, no xeno-canto data and no SED model. Training length was set by intuition and leaderboard feedback.",
+      "key_points": [
+        "Training far past the validation-loss optimum raised the leaderboard score, so the final models were trained on 100% of the data without validation",
+        "Stretches of 4 seconds or more of silence removed before cropping",
+        "Augmentation: pink noise, up to 3 random soundscape recordings overlaid, random Butterworth filters (lowpass, highpass, bandpass, bandstop), Cutout, ColorJitter; chipmunk and insect sounds as background",
+        "Ensemble by squaring the predictions, averaging and taking the square root, after Lasseck's BirdCLEF work",
+        "Models converted to ONNX for speed; EfficientNet-B5 and ResNeSt50/101 variants did not fit the runtime",
+        "Secondary labels not used"
+      ],
+      "what_didnt_work": [
+        "ArcFace loss, a custom row-wise micro F1 loss, MultiLabelSoftMarginLoss",
+        "The Freesound 2019 winning CNN architecture",
+        "Removing the top-k losses per batch",
+        "Freesound non-bird data and the NIPS 2013 bird data as external data",
+        "A 1D convolutional net",
+        "Not tried: external xeno-canto data and PANNs pretrained models"
+      ],
+      "stack": ["efficientnet-b1", "efficientnet-b2", "efficientnet-b3", "resnest50", "inception-v4", "se-resnext", "mel-spectrogram", "pcen", "bcewithlogitsloss", "silence-removal", "pink-noise", "butterworth-filter", "cutout", "onnx", "power-mean-ensemble"]
+    },
+    {
+      "id": "birdsong-recognition/r122",
+      "rank": 122,
+      "team": "author of the blog rikeiin.hatenablog.com (team name not established)",
+      "medal": "bronze",
+      "sources": [
+        {"url": "https://rikeiin.hatenablog.com/entry/2020/09/21/233706", "kind": "blog", "access": "fetched", "note": "In Japanese. The rank (122nd of 1,390, top 9%) is the author's own statement; the leaderboard row was not read. The post also digests the write-ups of ranks 1 to 5."}
+      ],
+      "summary": "EfficientNet-B4 on single-channel log-mel images of size 512, built from the public notebooks by tawara and Arai, with generic waveform augmentation and a 5-fold average of two variants. The author never beat the public notebook score on the public leaderboard and reached the bronze zone through the shake-up. The post names aggressive noise augmentation and cropping where the bird calls as what the top teams had.",
+      "key_points": [
+        "Input size 512 against the 224 of most public notebooks raised the score; B4 was the best of B2 to B5",
+        "Waveform augmentation: TimeShifting, SpeedTuning, AddGaussianNoise, PitchShift, Gain, PolarityInversion, StretchAudio; no test-like background noise",
+        "Stratified 5-fold, BCEWithLogitsLoss, Adam at 0.001, CosineAnnealingLR, 50 epochs; secondary labels at weight 0.5 in one of the two models",
+        "No local CV that followed the leaderboard; the author describes moving in the dark",
+        "The author's lessons from the top write-ups: aggressive augmentation, cropping where the calls are, listening to the data; the host's hint that pink noise helps was missed"
+      ],
+      "what_didnt_work": [
+        "External data: the local validation loss fell and the leaderboard score dropped; the author suspects a preprocessing bug such as resampling",
+        "Mixup on log-mel spectrograms gave no gain",
+        "Denoising barely helped and made inference much slower",
+        "The public notebook score was not beaten on public until the end"
+      ],
+      "stack": ["efficientnet-b4", "log-mel", "bcewithlogitsloss", "waveform-augmentation", "public-notebook-base"]
+    },
+    {
+      "id": "birdsong-recognition/r127",
+      "rank": 127,
+      "team": "author of the blog teyoblog.hatenablog.com (team name not established)",
+      "medal": "bronze",
+      "sources": [
+        {"url": "https://teyoblog.hatenablog.com/entry/2020/09/17/234520", "kind": "blog", "access": "fetched", "note": "In Japanese. The author gives private 127th of 1395 and public 53rd; the leaderboard row was not read and the index gives 1,390 teams."}
+      ],
+      "summary": "The public notebook 'training-birdsong-baseline-resnest50-fast' by ttahara with waveform augmentation, mixup and SpecAugment added. Of five fold models the three with the best public scores were submitted, and the entry fell from public 53rd to private 127th. The author calls the approach simple and suspects that training on the parts where birds call mattered more than augmentation details.",
+      "key_points": [
+        "Base: ttahara's public ResNeSt50-fast notebook (resnest50_fast_1s1x64d, BCEWithLogitsLoss, AdamP at 0.001, CosineAnnealingLR), mel 128 bins from 20 Hz to 16 kHz, image 224x547",
+        "White noise, shift and stretch each with probability 0.5, noise level set by comparing train and test waveforms and spectrograms; mixup with a random second source; SpecAugment",
+        "Final models: the 3 of 5 folds that scored best on public; public 53rd, private 127th",
+        "No nocall handling beyond the threshold; a submission of nocall everywhere scores 0.544",
+        "Extended xeno-canto data capped at 100 samples per class gave little gain",
+        "Not implemented: SED, PANNs, a local CV, a nocall classifier, a mel scale fitted to the call frequency range"
+      ],
+      "what_didnt_work": [
+        "Denoising the test audio to resemble the training audio",
+        "TTA with four waveform-transformed inferences",
+        "An EfficientNet model for the ensemble did not train well",
+        "Extra xeno-canto data capped at 100 per class"
+      ],
+      "stack": ["resnest50-fast", "mel-spectrogram", "bcewithlogitsloss", "adamp", "mixup", "specaugment", "white-noise", "public-notebook-base"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "birdsong-recognition/i1",
+      "title": "Training audio was pushed toward the soundscapes with noise cut from the example test audio, pink noise and frequency cut-offs",
+      "category": "augmentation",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 3 built a background set from the bird-free parts of the example test audios plus Freesound clips and added Gaussian noise up to SNR 0.5. Rank 4 chose each augmentation to shift the train set toward the example audio (background noise at two loudness levels, low-frequency cut-off, gain reduction). Rank 2 added non-bird background sounds, white, pink and band noise, and lowered the upper frequencies with probability 0.5 because they fade with distance. Ranks 1 and 5 used pink and Gaussian or brown noise. The silver teams at ranks 18, 39 and 43 did the same with test-derived or soundscape noise, so this was common to the gold and silver teams read and did not by itself give gold.",
+      "field_did": "The two bronze entries read used generic waveform augmentation on a public notebook: rank 122 applied time shift, speed, Gaussian noise, pitch and gain with no test-like background and writes that it missed the host's hint about pink noise; rank 127 added white noise, shift and stretch with the level set by eye and then tried to denoise the test audio toward the training audio, which failed.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Training clips are close-range focal recordings and the test is distant, noisy soundscape audio with missing frequency bands. Rank 39 reports that models trained without noise reached CV 0.80 to 0.83 and predicted almost nothing on the test, so without the noise the model's confidence on test audio stays under any usable threshold.",
+      "impact": "Rank 4: augmentations about 2%. Rank 39: no number, models without noise predicted almost nothing on the test.",
+      "transfer": "When the test recordings come from another device or distance than the training recordings and a few test-domain samples exist, cut the event-free parts of those samples into a background set and mix it into every training clip, and imitate the test's frequency response (low-pass, band limit) before tuning anything else.",
+      "ranks": [1, 2, 3, 4, 5, 18, 39, 43],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/is-this-a-pigeon-3rd-place-solution", "quote": "Data augmentation is the key to reduce the discrepancy between train and test.", "note": "Augmentation section; the background dataset is described there"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/dimabert-ususani-4-th-place-solution", "quote": "Augmentations really boosted performance (~2%).", "note": "Augmentation section"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/niw-2nd-place-solution", "quote": "In the real world, the upper frequencies fade faster with distance", "note": "Augmentation list"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/colibri-39th-place-solution-top1-at-public", "quote": "Even training for several epochs with noise substantially improves the quality of the model", "note": "Section on noise"},
+        {"url": "https://rikeiin.hatenablog.com/entry/2020/09/21/233706", "note": "Own augmentation list and the closing remarks on noise augmentation and the missed pink-noise hint"},
+        {"url": "https://teyoblog.hatenablog.com/entry/2020/09/17/234520", "note": "Augmentation section and the failed denoising of test audio"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["domain gap", "background noise", "pink noise", "low-pass", "soundscape", "focal recording", "snr mismatch", "test-like augmentation"]
+    },
+    {
+      "id": "birdsong-recognition/i2",
+      "title": "Gold teams located the call inside each weakly labeled clip by hand trimming, energy trimming or out-of-fold predictions before cropping",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 2 trimmed about 20 thousand training files by hand to remove long parts without the target bird. Rank 4 kept the parts with calls by RMS trimming. Rank 6 ran three stages: out-of-fold predictions add missing secondary labels, then out-of-fold framewise outputs are thresholded and ANDed with the given labels. Rank 8 repaired labels with pseudo strong labels from an SED model. Rank 3 sampled crop starts by out-of-fold confidence, and rank 5 tried energy-based cropping. Among the silver teams, rank 36 used a naive event-aware extraction and rank 43 removed silent stretches.",
+      "field_did": "Neither bronze write-up (ranks 122 and 127) reports any step that finds the call before cropping; rank 122 describes a random 5-second crop per file as the ordinary way. Both bronze authors name call-aware cropping as what mattered: rank 127 writes that training on the parts where birds call was probably more important than its augmentation work. Rank 18 (silver) took the first or last 5 seconds on the assumption that they hold the bird.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A clip-level label on a random 5-second crop is wrong whenever the bird is silent in that crop, and the test is scored per 5-second window with many nocall windows. Crops without the call teach the model to answer a species on background noise, which costs precision on the nocall windows.",
+      "impact": "Rank 6 by stage on public: 0.575 to 0.578, then about 0.60, then about 0.61x (the model also changes between stages 1 and 2). Rank 3's model with out-of-fold-confidence crops was its best on public (0.617) and its worst on private (0.620), so this form of the idea did not carry.",
+      "transfer": "When labels are per recording and the prediction unit is a short window, first find where the event is (energy, a first model's out-of-fold framewise output, or manual trimming where the data is small enough) and crop or relabel from that; take the labels from out-of-fold predictions only, never from in-fold ones.",
+      "ranks": [2, 3, 4, 5, 6, 8],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/deep-6th-place-solution-and-some-thoughts", "quote": "3 stages of training to gradually remove noise in labels", "note": "Stage descriptions with the public score per stage"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/niw-2nd-place-solution", "note": "Data preparation: about 20 thousand files trimmed manually"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/8th-place-solution", "quote": "The labels provided by competition host is super noisy.", "note": "Pseudo strong labels section"},
+        {"url": "https://teyoblog.hatenablog.com/entry/2020/09/17/234520", "quote": "いかに鳥が鳴いている部分を使って学習するかということのほうが重要だったかもしれません。", "note": "Closing reflection of the rank 127 author"},
+        {"url": "https://rikeiin.hatenablog.com/entry/2020/09/21/233706", "quote": "学習データから如何に鳥の鳴き声をクロップするかが重要だったようです。", "note": "Rank 122 author's reading of the top solutions"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["weak labels", "label noise", "oof relabeling", "manual trimming", "energy trimming", "call detection", "crop selection", "secondary labels"]
+    },
+    {
+      "id": "birdsong-recognition/i3",
+      "title": "Rank 1 predicted a species only when framewise and clipwise outputs agreed in at least 4 of 13 models, trading recall for precision on a nocall-heavy test",
+      "category": "postprocessing",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 required both the framewise and the clipwise SED output above 0.3 and at least 4 votes among 13 models, and picked 4 votes over the 3 votes that scored higher on public. Rank 3 zeroed everything under 0.5 and kept at most 3 birds per window for sites 1 and 2. Rank 5 validated on sets with 50%, 60% and 80% nocall clips before fixing its threshold. Rank 18 (silver) reached the same goal with a nocall class and a threshold of 0.7 chosen on a validation set that was 54% nocall.",
+      "field_did": "Rank 127 had no nocall handling beyond one threshold on a public-notebook model and lists a nocall classifier among the ideas it did not test; rank 122 describes no nocall handling or threshold scheme. A search summary of the 114th place team's slides pins its result on tackling nocall too late. A dedicated nocall class is not the transferable part: ranks 2 and 5 report that it did not help, rank 8's nocall classifier failed, and it worked for ranks 18 and 36.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A submission of nocall for every row scored 0.544 and the winner scored 0.681, so most rows are nocall and every false positive on such a row turns a perfect row score into zero. Rules that demand agreement between outputs or models remove the false positives that noise produces in single models.",
+      "impact": "Rank 1: single models 0.585 to 0.605 public, 4-vote ensemble 0.616 public and 0.681 private; 4 votes beat 3 votes by 0.002 on private while losing 0.001 on public. All-nocall baseline 0.544.",
+      "transfer": "When the metric is a row-wise F score and most rows are empty, measure the score of the all-empty submission first, validate at several empty-row ratios, and prefer an agreement rule (votes across models, two output heads that must both fire) over a lower threshold on an averaged probability.",
+      "ranks": [1, 3, 5, 18],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/ryan-wong-1st-place-solution", "quote": "I used voting to ensemble the models.", "note": "Ensemble section with the 3-vote and 4-vote scores"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/is-this-a-pigeon-3rd-place-solution", "note": "Post-processing: threshold 0.5 and at most 3 birds per window"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/birdcall-of-duty-18th-place-solution-efficientnet-", "quote": "Our CV said 0.7 was best, and late submissions proved it was right.", "note": "Thresholding section"},
+        {"url": "https://teyoblog.hatenablog.com/entry/2020/09/17/234520", "quote": "すべてnocallで提出すると0.544になる", "note": "Rank 127: nocall left to the threshold; nocall classifier listed as untested"},
+        {"url": "https://speakerdeck.com/fkubota/niao-konpedecan-bai-sitahua-tokonpefalsequ-rizu-mifang", "note": "Search summary only: the 114th place team on tackling nocall too late"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["nocall", "false positives", "voting", "precision", "threshold", "row-wise f1", "empty rows", "framewise clipwise agreement"]
+    },
+    {
+      "id": "birdsong-recognition/i4",
+      "title": "The validation sets that tracked the leaderboard were built to look like the test: example test audio, noise, and a fixed share of nocall clips",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 5 validated on 500 to 800 clips from 6 records and the 2 example audios in versions with 50%, 60% and 80% nocall, scored with the row-wise F1, and reports 'some correlation with LB' while also trusting the leaderboard. Rank 2 validated only on files similar to the test sample and ignored metrics on training records. Rank 4 used the example audio as a second validation set, which tracked the leaderboard up to about 0.607. Rank 18 (silver) tuned a set of 46% multi-bird and 54% nocall clips until it followed the leaderboard, and its two best CV submissions were its best on public and private.",
+      "field_did": "Rank 39, the public leader, validated on held-out clean training clips: CV was 0.80 to 0.83 for models that predicted almost nothing on the test, and the author writes that a noisy, band-limited validation set would have been better and that this came too late. Rank 122 had no local CV that followed the leaderboard, rank 127 implemented none and picked folds by public score, and rank 43 trained on all data without a holdout. Not every gold team solved this: ranks 1, 3 and 6 say outright that their CV was useless and steered by the public leaderboard.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A fold of clean focal clips rewards features that the test audio does not contain (rank 39 names frequencies above 8 kHz) and never contains a nocall window, so it cannot rank models or set thresholds for the soundscape test. A small set with the test's noise and nocall share can.",
+      "impact": null,
+      "transfer": "When train and test come from different recording conditions, build the validation set from whatever test-domain audio exists plus simulated mixtures and empty clips at several assumed ratios, even if it has only a few hundred clips, and check once that it orders known submissions the same way as the leaderboard.",
+      "ranks": [2, 4, 5, 18],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/the-birds-by-alfred-hitchcock-5th-place-solution", "quote": "Primary F1 or mAP was not enough.", "note": "Validation section: 6 records plus 2 example audios at three nocall ratios"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/dimabert-ususani-4-th-place-solution", "quote": "After this point test_set was nearly useless :)", "note": "Validation on the example audio, useful up to about 0.607"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/birdcall-of-duty-18th-place-solution-efficientnet-", "note": "CV section: 46% multi-bird and 54% nocall clips tuned to the leaderboard"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/colibri-39th-place-solution-top1-at-public", "quote": "high CV may be misleading", "note": "Rank 39 on CV 0.80 to 0.83 without test predictions and the validation set it wishes it had built"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["validation", "cv lb mismatch", "test-like validation", "nocall ratio", "example audio", "domain shift", "holdout design"]
+    },
+    {
+      "id": "birdsong-recognition/i5",
+      "title": "Public gains from ensembling and tuning of up to 0.04 vanished on private; rank 1 picked the rule that scored lower on public as the safer one",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 selected the 4-vote ensemble although 3 votes scored higher on public, calling 3 votes too risky, and it was 0.002 better on private. Rank 6 chose by methodology together with the public score and writes that trusting the leaderboard alone was not sound with about 27% of the test in public. Rank 3 kept its two external-data ResNeXt models (0.606 public) in the blend next to the ResNeSt models that scored higher on public (0.612 and 0.617); the ResNeXt50 alone scored 0.675 private, the team's final score, and the team calls its result a coinflip.",
+      "field_did": "Rank 39 led the public leaderboard at 0.628 with an ensemble of its sequence model and teammates' 5-second models plus a three-part post-processing; the best single model scored 0.588 public and 0.622 private and the ensemble also 0.622 private. Rank 127 submitted the 3 of its 5 fold models with the best public scores and fell from public 53rd to 127th. Rank 43 set the training length by intuition and leaderboard feedback.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Many of the teams read had no usable CV and steered by the public leaderboard (rank 18 is an exception), and public and private differed enough (rank 1 moved from 0.616 to 0.681, rank 39 from 0.628 to 0.622) that a public difference of a few hundredths between two variants carried no information. Choices justified by a mechanism (more data, agreement rules) survived; choices justified only by the public score did not.",
+      "impact": "Rank 39: ensemble +0.040 public and +0.000 private over its best single model. Rank 3: ResNeSt50 with improved crops 0.617 public / 0.620 private against ResNeXt50 with external data 0.606 / 0.675. Rank 1: 3 votes 0.617 public, 4 votes 0.616 public and 0.002 higher on private.",
+      "transfer": "When no validation set can be trusted and the leaderboard is the only signal, do not rank variants on public differences of the size of the noise; keep one final submission that is the more conservative variant of the method you can argue for, and keep components that add data or diversity even when they do not raise the public score.",
+      "ranks": [1, 3, 6],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/ryan-wong-1st-place-solution", "quote": "the 4 votes approach achieved 0.002 better than the 3 votes model on the private LB", "note": "Ensemble section"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/is-this-a-pigeon-3rd-place-solution", "quote": "As we had no proper validation scheme, private LB was really a coinflip for us.", "note": "Model table with public and private scores"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/deep-6th-place-solution-and-some-thoughts", "quote": "Ignore CV, care about public LB, and trust methodology", "note": "Section on thoughts about validation"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/colibri-39th-place-solution-top1-at-public", "note": "Scores of the best single model (0.588 / 0.622) and the ensemble (0.628 / 0.622)"},
+        {"url": "https://teyoblog.hatenablog.com/entry/2020/09/17/234520", "note": "Rank 127: 3 of 5 folds picked by public score; public 53rd to private 127th"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["shake-up", "public lb overfitting", "submission selection", "conservative choice", "trust methodology", "public private gap"]
+    },
+    {
+      "id": "birdsong-recognition/i6",
+      "title": "Extra recordings did not at first raise public scores for ranks 3 and 6, and rank 3's models trained on them were its best on private",
+      "category": "external_data",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 3 trained its two ResNeXt models with additional external recordings and concluded afterwards that more data was the key: they scored 0.606 on public, below the team's ResNeSt models, and 0.675 and 0.661 on private. Rank 4 used the two extended xeno-canto datasets in most models and blended the 4 best experiments with external data and the 3 best without. Rank 6 saw no better public result from the extended dataset until it used it in the ensemble, where it raised the score. Rank 1 won with no external data, so this was one route and not a requirement.",
+      "field_did": "Rank 122 tried external data, saw the local validation loss fall and the leaderboard score drop, suspected a preprocessing bug and left it out. Rank 127 capped the extended xeno-canto data at 100 samples per class and saw little gain. Rank 43 did not try xeno-canto data.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Rank 3's own account is that its models without the extra data overfit the public leaderboard. The public split was about 27% of the test and did not reward the extra data outside rank 6's ensemble, so a team that judged the data by its public score had a reason to drop it.",
+      "impact": "Rank 3: ResNeXt50 with external data 0.606 public / 0.675 private against ResNeSt50 without it 0.612 / 0.641 (different backbones, so the comparison is confounded). Rank 4: the blend with and without external data 0.624 public / 0.670 private.",
+      "transfer": "When more labeled data of the same kind is allowed and the leaderboard is small or shifted, judge it by whether training and preprocessing are sound and keep at least some models trained with it in the final blend, even if the public score does not move.",
+      "ranks": [3, 4, 6],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/is-this-a-pigeon-3rd-place-solution", "quote": "Turns out that training with more data was the key, and that both our resnest were overfitting to public LB.", "note": "Model table and the remark under it"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/deep-6th-place-solution-and-some-thoughts", "quote": "Also important was the use of extended dataset.", "note": "Ensemble section"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/dimabert-ususani-4-th-place-solution", "note": "Data section: extended xeno-canto A-M and N-Z; final blend composition"},
+        {"url": "https://rikeiin.hatenablog.com/entry/2020/09/21/233706", "quote": "ローカルのval Lossは明らかに下るがLBのスコアはむしろ下がっていた。", "note": "Rank 122 on external data"},
+        {"url": "https://teyoblog.hatenablog.com/entry/2020/09/17/234520", "note": "Rank 127: xeno-canto capped at 100 per class, little gain"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["xeno-canto", "external data", "extended dataset", "more data", "public lb did not reward"]
+    },
+    {
+      "id": "birdsong-recognition/i7",
+      "title": "SED models worked for three gold teams that trained on 12 to 30 second clips; rank 1 cut the public baseline's capacity and rank 5 traced a failing attention head to its receptive field",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 replaced the default extractor of the public SED notebook (over 80 million parameters) with a pretrained DenseNet121, reduced the attention block to 1024, swapped the attention clamp for tanh and trained on 30-second clips. Rank 5 found that an attention head on EfficientNet-B4 could not form framewise maps at a receptive field of about 630 against roughly 200 for working models, fixed it with 3x3 kernels or fewer blocks at the cost of the pretrained weights, and trained its final PANNs models on 12 and 15 second clips; it names the clipwise-to-framewise move as its most important step. Rank 6 put a PANNs-style attention head on ResNeSt50 with tanh and trained it on 20-second crops, after a first PANNs stage on 30-second crops.",
+      "field_did": "Rank 18 (silver) tried the PANNs attention head, got severe overfitting and could not say why; it lists the head among the things that did not work. Rank 127 did not implement SED or PANNs, and rank 43 did not try PANNs models. A search summary of a 114th place member's retrospective reports no gain from PANNs. The gold teams at ranks 2, 3, 4 and 8 used plain 5-second classifiers, so SED was not required for gold.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With clip-level labels the attention head has to find the call by itself. On a 5-second crop or with a very large model it can fit the label from context without localizing, which shows up as overfitting; longer clips and a smaller model or receptive field force framewise outputs that mean something and can then be thresholded per window.",
+      "impact": null,
+      "transfer": "When a weakly supervised detection head overfits or gives flat framewise maps, check the backbone's receptive field and parameter count against the clip length before dropping the approach: shorten the receptive field, shrink the model, and train on clips several times longer than the prediction window.",
+      "ranks": [1, 5, 6],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/ryan-wong-1st-place-solution", "quote": "I switched all my models to use a pretrained densenet121 model as the cnn feature extractor", "note": "Model section"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/the-birds-by-alfred-hitchcock-5th-place-solution", "quote": "With wide receptive field attention head was not able to build a meaningful framewise feature maps.", "note": "Section on the receptive field"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/birdcall-of-duty-18th-place-solution-efficientnet-", "note": "List of what did not work: the PANNs attention head led to severe overfitting"},
+        {"url": "https://sqrt4kaido.hatenablog.com/entry/2025/01/02/165851", "note": "Search summary only: no gain from PANNs for a 114th place member"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["sed", "sound event detection", "panns", "attention head", "receptive field", "framewise", "long clips", "weak supervision", "overfitting"]
+    },
+    {
+      "id": "birdsong-recognition/i8",
+      "title": "Clips were mixed two or three at a time with the union of their labels, not with mixup's weighted labels, to imitate several birds calling at once",
+      "category": "augmentation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 applied mixup in spectrogram space with a coefficient near 0.5 and the union of both labels as target. Rank 4 added two audios and took the element-wise max of the targets. Rank 8 summed three clips with random gains and an OR label rule, using only recordings without secondary labels. Rank 2 mixed 1 to 3 files (its label rule is not stated). The silver teams at ranks 18 and 36 used the same max or union rule.",
+      "field_did": "None of the other lower-ranked write-ups read states a union rule. Rank 122 reports that mixup on log-mel spectrograms gave no gain, rank 127 mixed in a random second source without saying how labels were set, and rank 43 used mixup in some models and no secondary labels. Standard mixup also failed for the gold teams at ranks 6 and 8, which points at the label rule and not at mixing as such.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The training clips carry one primary bird and the test windows often hold several. A weighted label tells the model that a bird heard at half volume is half present, while the metric wants every audible bird; the union target trains the model to report all of them.",
+      "impact": null,
+      "transfer": "When training items are single-label and test items are multi-label mixtures of the same sources, mix training items additively and give the mixture every label at full strength; if standard mixup shows no gain, change the label rule before discarding the augmentation.",
+      "ranks": [3, 4, 8, 18, 36],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/is-this-a-pigeon-3rd-place-solution", "quote": "This forces the model to correctly predict both labels.", "note": "Modified mixup"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/8th-place-solution", "note": "Mixing formula with gains in 0.8 to 1.2 and the OR label rule; standard mixup listed as hurting"},
+        {"url": "https://www.kaggle.com/competitions/birdsong-recognition/writeups/oriental-honey-buzzard-36th-place-solution", "quote": "labels were not scaled with the mixup coefficients used in features", "note": "LogMel mixup"},
+        {"url": "https://rikeiin.hatenablog.com/entry/2020/09/21/233706", "note": "Rank 122: mixup on log-mel spectrograms gave no gain; the label rule is not stated"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["mixup", "union labels", "or labels", "max labels", "multi-label", "overlapping calls", "clip mixing"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "The write-ups of ranks 7, 9, 10, 13, 17, 21 and 33 exist and were not read. The leaderboard extract lacked the rows for ranks 2, 8, 13, 17 and 21, so the team names and scores of ranks 2 and 8 are unknown, and it showed no team total and no row below rank 49, so the bronze cutoff was not read. The overview returned the description only: the metric name and the team count (1,390) come from the index row, and the description of the metric as row-wise F1 with a nocall label comes from the write-ups. The discussion list and the 'all solutions' thread came back as page shells. The two bronze solutions are personal blogs in Japanese; their ranks (122 and 127) are the authors' statements, their team names are not established, and the rank 127 post gives 1395 teams against 1,390 in the index. A third bronze retrospective (zenn.dev) answered the direct fetch with HTTP 403 and is used only as a search summary, as are the slides and the blog of the 114th place team. No write-up below the bronze zone was found. Most write-ups give public scores only or no scores, so few impacts are private-score ablations."
+  }
+}
