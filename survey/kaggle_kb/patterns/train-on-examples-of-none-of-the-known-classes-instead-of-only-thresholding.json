@@ -1,0 +1,42 @@
+{
+  "id": "train-on-examples-of-none-of-the-known-classes-instead-of-only-thresholding",
+  "title": "When the test holds items of none of the known classes, give the model training examples of that case, and keep the threshold route as the control",
+  "statement": "When the test set holds items that belong to none of the known classes (a whale without an identity in the training set, tissue of a class that the training set has no example of), some top teams give the model training examples of that case. In Humpback Whale Identification ranks 1 and 9 kept the new_whale images of the training set, with an all-zero target or a uniform one, and in UBC-OCEAN ranks 3, 5, 8 and 10 built examples of the Other class from healthy, stroma or dead tissue, from non-ovarian tissue or from non-target tumor types. The alternative in both records is a model trained on the known classes that calls the unknown case by a threshold or a rule, and gold teams took that route too (Humpback rank 3, UBC-OCEAN ranks 1 and 6).",
+  "applies_when": "Signals: the test set or the submission format has an outcome 'none of the known classes' (new_whale, Other); the training set either holds such items already, for which a softmax over the known classes has no correct target, or holds none, so that they have to be collected. What the records show, with the limit each one states. In Humpback Whale Identification the training set holds 9,664 new_whale images, which the insight puts at 38% of the training set and just under 30% of the test set. Rank 1 used one binary output per identity, so that a new_whale image is a training sample with all targets zero, and balanced positives and negatives with a separate loss term. It reports a score below 0.9 for softmax with a fixed threshold and 0.96 for a single model with the 2-class classification per identity, a pair of figures that contains the change of head together with the use of the new_whale images. Rank 9 trained new_whale images with a probability of 1/5004 on every class and then replaced that target by the softmax output of its ensemble as distillation, without a number. On the other side rank 25 (silver) excluded new_whale from CosFace training, and its two attempts to include it, as a separate class and with a KL loss toward uniform probabilities, looked fine on validation and failed on the leaderboard. The '15th place' team dropped the new whales for SphereFace and trained on about 19K of the 25K images, and a 50th-percentile entry removed them too. Rank 3 (gold) also trained without them and decided new_whale by a threshold alone, so the step was not required for gold, and the uniform target that rank 9 used has a close relative, the KL loss toward uniform probabilities, that failed on the leaderboard at rank 25 (humpback-whale-identification/i3). In UBC-OCEAN the training set has no Other example. Rank 5 trained a sixth class on HuBMAP tiles, tumor-mask tiles of Camelyon16/17 and the Other-labelled slides of ovarian-bevacizumab-response, and relabelled its own tiles with round-1 confidence below 0.3 as Other. Rank 8 used healthy and dead patches from the official masks as Other and assembled synthetic Other slides each epoch from a pool of patches with high Other probability. Rank 3 cut Other crops from mask tiles marked healthy or stroma, and rank 10 collected 738 Other training images by mapping non-target tumor types in external TMA sets (fibroma, lymphoma, seminoma) to Other. The three silver write-ups read trained no Other class and called Other by a rule on a five-class model: rank 13 by a Faiss nearest-neighbor distance tuned on the public leaderboard plus a low-probability rule, rank 14 by softmax confidence below 0.4, rank 38 by per-class sigmoid thresholds. The idea was not universal among the gold teams and did not always pay: ranks 1 and 6 thresholded the entropy of an ensemble, rank 4 trained a non-cancerous label from the mask data but called Other when all scores were low (below 0.05, or the bottom 5 or 10 percent), rank 2 reports no significant gain from an Other class, and silver rank 38 tried the bevacizumab slides as Other and reports that they did not help at all. No source isolates the step: rank 10 went from 0.47 public / 0.52 private to 0.54 / 0.58 after adding external TMA data that included the Other images but also labelled TMAs of the five subtypes (UBC-OCEAN/i3). For the threshold itself, see set-the-threshold-as-a-share-of-the-test-predictions.",
+  "how_to_apply": [
+    "Count the training items of the 'none' case before you choose the head. A softmax over the known classes has no correct target for them, and dropping them costs data: the '15th place' team in Humpback dropped them for SphereFace and trained on about 19K of the 25K images.",
+    "Where the training set holds such items, test a head that can take them: one sigmoid output per class with all targets zero and a loss term that balances positives and negatives (Humpback rank 1), or a uniform target over the classes that is later replaced by the ensemble's soft predictions (rank 9).",
+    "Where the training set holds none, build the class from real material: regions that the host's masks mark as healthy, stroma or dead (UBC-OCEAN ranks 3 and 8), tiles and non-target tumor types from external sets (ranks 5 and 10), and the model's own low-confidence tiles (rank 5).",
+    "Do not accept the change on local validation alone: at Humpback rank 25 a separate class and a KL loss toward uniform probabilities both looked fine on validation and failed on the leaderboard.",
+    "Keep a threshold or rule on the model of the known classes as the control. UBC-OCEAN ranks 1 and 6 thresholded the entropy of an ensemble, rank 2 saw no significant gain from an Other class, and Humpback rank 3 decided new_whale by a threshold alone."
+  ],
+  "anti_pattern": "Dropping the training images of the 'none' case when training with a margin loss (CosFace at Humpback rank 25, SphereFace at the '15th place' team), or training the known classes only and calling the unknown one by a rule tuned on the public leaderboard (the Faiss distance at UBC-OCEAN silver rank 13).",
+  "domains": [],
+  "categories": [
+    "target_engineering",
+    "problem_framing",
+    "external_data"
+  ],
+  "supporting_insights": [
+    "humpback-whale-identification/i3",
+    "UBC-OCEAN/i3"
+  ],
+  "evidence": [],
+  "tags": [
+    "open set",
+    "unknown class",
+    "none of the known classes",
+    "new_whale",
+    "other class",
+    "outlier class",
+    "out-of-distribution",
+    "all-zero target",
+    "uniform target",
+    "per-class sigmoid",
+    "negative examples",
+    "background class",
+    "threshold on a closed-set model",
+    "未知クラス",
+    "オープンセット"
+  ]
+}
