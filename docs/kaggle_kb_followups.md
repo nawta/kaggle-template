@@ -800,10 +800,10 @@
 
 # 第6波の照合者が、直さずに報告した点
 
-第6波の照合者（Opus）は、直さなかった点を作業の報告に書いた（24 コンペ、117 件）。上の「第6波で残った記述」と違い、照合者がページを読んだうえでの指摘と、「このページは読んでいない」という断りである。指摘の先の記述は直しておらず、別の読み手も確かめていない。報告の該当する部分をそのまま載せている。
+第6波の照合者（Opus）は、直さなかった点を作業の報告に書いた（24 コンペ、117 件）。上の「第6波で残った記述」と違い、照合者がページを読んだうえでの指摘と、「このページは読んでいない」という断りである。照合者は指摘の先の記述を直していないが、そのあとの突き合わせか保守者が直したものが混じっている（例: `birdsong-recognition` の what_separated_top、`siim-acr-pneumothorax-segmentation` の what_separated_top の 3 件、`llm-prompt-recovery`・`mitsui-commodity-prediction-challenge`・`santa-2025`・`tensorflow2-question-answering` の `survey.limitations` と `sources` の注）。どれが直ったかは数えていない。拾う前に、レコードの今の記述を見る。別の読み手は確かめていない。報告の該当する部分をそのまま載せている。
 保守者が確かめたのは 1 件。`nfl-health-and-safety-helmet-assignment` の 5 件目は「順位表を読んでいない」という断りで、2026-12-29 に保守者が順位表を読み、22 位 0.793、25 位 0.762、金の下限（11 位）0.858 がレコードと合うことを見た。同じ文の「銀のチームはフレームごとに 1 つの変換を当てて 1 回だけ投票した」は確かめていない。
 
-第6波の 162 件に、未照合の insight は無い。判定が付かなかったのは 1 件。
+第6波の 162 件に、未照合の insight は無い。1 件は `unverifiable`（出典が読めなかった、という判定）になった。
 
 - `mitsui-commodity-prediction-challenge` の i6 は `unverifiable`。3 位についての記述を載せたページが読めなかった（解説記事は直接の取得を HTTP 403 で断り、3 位の投稿は中継から 404 と CAPTCHA の通知が返った）。断られたページを中継に通すことはしていない。7 位についての部分は、7 位のページで確かめてある。
 - `nfl-health-and-safety-helmet-assignment` の i5 は、照合者が取得の上限（16 回）で残し、同じ実行の中の仕上げの照合者が判定を付けた（`partial`）。
@@ -997,3 +997,33 @@
 - solutions r3 key_points: says the 0.6792 ensemble was a majority vote; the page confirms the four models and the score, but my fetch did not confirm the voting method. Not checked further.
 - i1 why_it_mattered and solutions r48 key_points: cite a comment by Chris Deotte on the 1st place thread that segmentation models predicted empty masks more accurately than a label-only classifier. Not checked.
 - i6 field_did: says none of the write-ups of ranks 2 to 7, 22, 48 and 240 describes an at-least-one-class rule. Not checked page by page; rank 7 restores masks for empty classes when the classifier probability exceeds 0.55, which is a related step.
+
+# 第6波のレコードを、別の系統のモデル（Codex）が読んで挙げた点
+
+2026-12-29 の記録の点検で、点検者（Codex、gpt-6.3-astra）が `mitsui-commodity-prediction-challenge` と `llm-prompt-recovery` のレコードと照合ファイルを全文読み、`open-problems-multimodal` の照合ファイルも見た（Web の取得なし）。下は、出典を読まないと決まらないので残した点。点検の出力は `docs/guardrail_audit/trail_review_codex_kb_wave6.md`。
+同じ点検が定石 5 件について挙げた点は、定石の本文を直して済ませた（`docs/guardrail_audit/third_reader_codex_patterns_waves5_6.json` の末尾）。`tensorflow2-question-answering` の `survey.limitations` の 1 件も直した。
+
+## llm-prompt-recovery
+
+- （点検者）The Gemma baseline range lacks a matching source. （上の「第6波で残った記述」の 2 件目と同じ）
+- （点検者）Rank 6 estimated a target embedding, which does not establish that it fitted a local validation set.
+- （点検者）i3 and i5 turn missing descriptions into claims about what silver teams could not or did not do.
+
+## mitsui-commodity-prediction-challenge
+
+- （点検者）The Prophet baseline has no listed source.
+- （点検者）The diary's tentative overlap becomes categorical in its source note.
+- （点検者）The explanations generalize luck, random model selection and variance reduction beyond the evidence.
+- （点検者）i3 is marked `inferred` despite direct comparisons, and i4 relies on rank 15's account of other teams' failures.
+
+## open-problems-multimodal
+
+- （点検者）The newly supported i1 relies on an earlier verifier for ranks 2, 6 and 7. The retained earlier checks do not document affirmative confirmation of all those i1 claims. （保守者の補足: 前の照合者は 2 位、6 位、7 位の writeup を読んだと報告したが、判定を残していない。照合ファイルには、その 3 チームについての引用が無い。照合者に読み直させる必要がある。指示書は、照合ファイルに引用が無い読みを数えないように直した）
+
+## 調査の手順を飛ばしたレコード
+
+第6波の調査者 3 体は、一覧の外の writeup を探す手順（discussion の一覧の取得。1 体は銀・銅の検索も）を飛ばし、そのうえで `PASS` と報告した（`logs/kaggle_kb_recipe_problems_2026-12-29.tsv` の該当行。点検者の指摘）。下位の writeup の探し漏れがありうる。
+
+- `google-universal-image-embedding`: discussion の一覧と、銀・銅の検索を実行していない。
+- `halite`: 一覧が 12 件の writeup を挙げていたので、discussion の一覧を取得していない。
+- `tensorflow2-question-answering`: 一覧と「Medal Solutions」のスレッドがリンクを挙げていたので、discussion の一覧を取得していない。

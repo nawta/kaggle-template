@@ -34,7 +34,7 @@ Field rules:
 - `statement` is one or two sentences in the form "when X, top teams do Y". It must be specific enough to be wrong. "Do careful feature engineering" is not a pattern.
 - `applies_when` gives the signals a competitor can check in a new competition.
 - `how_to_apply` has three to six concrete steps.
-- `anti_pattern` says what the field does instead, which is what costs them the medal.
+- `anti_pattern` says what the field does instead, as the records show it. Do not write that it cost a team its medal unless a cited insight shows that.
 - `domains` lists the `taxonomy.json` domains the pattern is limited to. Leave it empty when the pattern is general.
 - `categories` uses `taxonomy.json` categories. The first one is the primary category. To see the valid values of `domains` and `categories`, open `survey/kaggle_kb/taxonomy.json` with your file-reading tool. In the pass of 2026-12-29 three agents ran an inline Python script for this, which the kickoff did not allow.
 - `supporting_insights` lists insight ids from the competition records. Each id must exist.
@@ -78,14 +78,14 @@ Your kickoff names a set of primary categories and a list of insight ids that no
    - Cite only insights whose verdict is `supported` or `partial`. `validate` does not check this.
    - Cite an insight as support only when it shows the rule as the pattern states it. If the statement would have to be stretched to fit, leave the insight uncited. That is a normal result.
    - Keep `statement`, `applies_when`, `how_to_apply` and `anti_pattern` within what the cited insights and the `evidence` entries state. A number or a count of teams must come from a cited insight. In the pass of 2026-12-28 the second reader narrowed 87 of 97 patterns, all 44 new ones among them.
-   - Write what each named rank did, in the scope that the insight and the verifier's note give it. After the second reader of the next pass had finished, a reader from another model family still found 34 overstated passages. They were of six kinds (the counts are the maintainer's reading of those 34, and one passage counts under two kinds):
+   - Write what each named rank did, in the scope that the insight and the verifier's note give it. After the second reader of the next pass had finished, a reader from another model family still found 34 overstated passages. They were of six kinds (the counts are the maintainer's reading of those 34, kept in `docs/guardrail_audit/third_reader_codex_patterns_wave4_kinds.tsv`, and one passage counts under two kinds):
      - a cause, a sequence or a detail that the insight does not state, such as "dropped the crop together with its segmentation model" for a team that the insight only shows using uncropped frames (11);
      - a word that excludes every other case (`only`, `every`, `no source`, `not shared`), where the insight says what a team did and is silent on the rest (8);
      - one team's practice written for a group, or two teams joined in one sentence ("ranks 2 and 3 compared each class"), where the insight gives the full action for one of them (6);
      - a medal that the insight does not give ("silver rank 31") (4);
      - a condition of the insight left out, such as "kept every tile" without the threshold that chose the tiles (4);
      - silence read as absence: "did not train X" where the record says that the write-up reports no X (2).
-     The list did not lower the count in the pass that first read it (89 flags in 57 of 106 patterns, from a reader whose prompt named more kinds than before). The largest group there was the left-out condition: a score without the setting it was measured under (the model, the subset, the number of updates or repetitions), or a step without the condition that the insight attaches to it. Carry each number with its setting.
+     Whether the list helps is not known. The pass that first read it drew 89 flags in 57 of 106 patterns, from a reader whose prompt named more kinds than before, so that count does not compare with the 34. The largest group there was the left-out condition: a score without the setting it was measured under (the model, the subset, the number of updates or repetitions), or a step without the condition that the insight attaches to it. Carry each number with its setting.
    - Where competitions disagree, say so in `applies_when` and cite both. An insight that shows the rule failing or reaching its limit is a counterexample, and `applies_when` must name it as one, with its competition. The file has one list for support and counterexamples, so only the text tells them apart.
    - Keep the `id`, the `evidence` entries, and the insights that a pattern cites now. If the verdict of an insight that it cites now is no longer `supported` or `partial`, name the pattern and the insight in your report.
    - List `leak_exploitation` among the `categories` of a pattern whose rule uses information that is not available at inference time, or that exists only through a flaw of the data. Readers filter on it.
