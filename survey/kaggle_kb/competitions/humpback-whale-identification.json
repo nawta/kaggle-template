@@ -19,8 +19,8 @@
   "metric": "MAP@5 (Mean Average Precision @ 5)",
   "n_teams": 2120,
   "summary": "Identify individual humpback whales from photos of their tail flukes: for each of 7,960 test images submit up to five IDs out of 5,004 known whales or `new_whale`. The training set has 25,361 images, of which 9,664 are labeled new_whale, most identities have only a handful of images (the largest has 73), and just under 30% of the test images are new whales, so the task is few-shot open-set re-identification with a threshold decision. Some whales appear under several IDs and some new_whale images belong to known whales.",
-  "baseline": "The common start was Martin Piotte's Siamese network from the earlier playground competition, republished as a public kernel with pretrained weights at 0.822 public; a later public variant shows 0.855 public and 0.86838 private (search summary). Teams that kept this architecture and improved it reached single models of 0.907 to 0.938 public and finished in the silver zone at ranks 23, 31 and 68 after ensembling. Plain softmax classification did worse: about 0.65 for a ResNet50 at roughly the 50th percentile, about 0.86 for an SE-ResNeXt50 in the '15th place' write-up, and below 0.9 for rank 1 before it changed the head.",
-  "what_separated_top": "Ranks 1 to 3 dropped the pairwise Siamese kernel and trained one classifier over all 5,004 identities with a per-class sigmoid or ArcFace head and counted every horizontally flipped fluke as a new identity, and ranks 1 and 2 fed fluke-shaped 2:1 crops; the single models of ranks 1 to 3 scored 0.96 to 0.97, where the Siamese descendant at rank 23 needed a vote over about 40 prediction sets to reach 0.941 public. Rank 1 (all-zero targets) and rank 3 (a threshold set to the known 27.6% share of the test set) also treated new_whale as a decision of its own, and ranks 1 and 2 added confident test images as pseudo labels. Other gold teams got there by different routes: full-resolution SIFT keypoint matching (rank 4) and a heavily engineered Siamese ensemble (rank 5).",
+  "baseline": "The common start was Martin Piotte's Siamese network from the earlier playground competition, republished as a public kernel with pretrained weights at 0.822 public; a later public variant shows 0.855 public and 0.86838 private (search summary). Teams that kept this architecture and improved it reached single models of about 0.905 to 0.938 and finished in the silver zone at ranks 23, 31 and 68 after ensembling. Plain softmax classification did worse: about 0.65 for a ResNet50 at roughly the 50th percentile, about 0.86 for an SE-ResNeXt50 in the '15th place' write-up, and below 0.9 for rank 1 before it changed the head.",
+  "what_separated_top": "Ranks 1 to 3 dropped the pairwise Siamese kernel and trained one classifier over all 5,004 identities with a per-class sigmoid or ArcFace head and counted every horizontally flipped fluke as a new identity, and ranks 1 and 2 fed fluke-shaped 2:1 crops; the single models of ranks 1 to 3 scored 0.96 to 0.97, where the Siamese descendant at rank 23 needed a vote over about 40 prediction sets to reach 0.941 public. Rank 1 (all-zero targets) and rank 3 (a threshold set so that about 27.6% of the predictions are new whales) also treated new_whale as a decision of its own, and ranks 1 and 2 added confident test images as pseudo labels. Other gold teams got there by different routes: full-resolution SIFT keypoint matching (rank 4) and a heavily engineered Siamese ensemble (rank 5).",
   "leaderboard_note": "Private scores: rank 1 0.97309, rank 2 0.97208, rank 3 0.97113, rank 5 0.96781, rank 10 0.95946, gold cutoff (rank 14) 0.95597, rank 15 0.95511, rank 49 0.93407 (still silver). The bronze cutoff score was not read. About 22% of the test set was public (a comment in the rank 25 thread computes 78% private, about 6,209 images, so one image is about 0.00016). The teams that report both scores moved little: rank 3 0.968-0.971 public against 0.965-0.968 private, rank 13 0.95722 against 0.95652, rank 25 0.94810 against 0.94909, rank 17 0.94632 against 0.95448.",
   "sources": [
     {
@@ -128,7 +128,7 @@
         "The author calls the margin-based softmax loss the key and says removing the triplet loss does not hurt the final score",
         "Horizontal flip creates new identities, 5,004 x 2",
         "Single models at 256x512, fold 0, private: resnet101 0.9696, seresnet101 0.9691, seresnext101 0.9692",
-        "The same backbones at 512x512 score lower: resnet101 0.9682, seresnet101 0.9664",
+        "The two of these backbones that also have a score at 512x512 score lower there: resnet101 0.9682, seresnet101 0.9664",
         "Pseudo labels (about 1.5k test images matched by cosine distance when the model was at 0.940 public, threshold 0.65 for few-shot classes): resnet101 0.9696 to 0.9705, seresnet101 0.9691 to 0.9704",
         "Three-model ensemble 0.97113, final weighted average of 10 checkpoints 0.97209",
         "Three-channel input and a one-stage learning-rate schedule; Adam with warm-up; blur, grayscale, noise, shear, rotate and perspective augmentation"
@@ -158,13 +158,13 @@
           "access": "not_accessed"
         }
       ],
-      "summary": "A solo ArcFace pipeline on DenseNet121. Five localization models trained on community bounding-box and landmark annotations give five crops per image, each identity is represented by the center of its feature vectors, and the new_whale threshold is set so that about 27.6% of the test images are new whales. The write-up lists the public and private score after every step.",
+      "summary": "A solo ArcFace pipeline on DenseNet121. Five localization models trained on community bounding-box and landmark annotations give five crops per image, each identity is represented by the center of its feature vectors, and the new_whale threshold is set so that about 27.6% of the predictions are new whales. The write-up lists the public and private score after every step.",
       "key_points": [
         "Baseline (no landmarks, single-image identities and new whales excluded, identity of the nearest image): 0.90 public, 0.90 private",
         "Using the center of each identity's feature vectors as its embedding: 0.942 public, 0.939 private",
         "Adding the identities that have a single image to training: 0.946/0.946 to 0.963/0.961",
         "Flipped images as new identities, with the logit of the flipped counterpart set to zero: 0.965/0.961 to 0.968-0.971 public, 0.965-0.968 private",
-        "Validation set of 400 identities with 2 images each plus 110 new whales, so that the new_whale share is 0.276",
+        "Validation set of 400 identities with 2 images each plus 110 new whales, a number the author gets as 400 x 0.276",
         "Models trained and run on both landmark-aligned and non-aligned crops: 0.965 public, 0.961 private, against 0.962/0.959 with aligned crops only",
         "ArcFace with m=0.5, s=65, 512-d features, weight decay 0.0005, dropout 0.5, Adam with the learning rate halved twice from 0.00025"
       ],
@@ -306,7 +306,7 @@
         "Experiments for 64 epochs at 256x256, then 64 more epochs at high resolution: 1024 for ResNet34, 512 for BNInception, 640 for DenseNet121",
         "new_whale images are trained with a probability of 1/5004 for every class, then with the ensemble's softmax outputs as distillation targets",
         "Weighted sampling gave some boost; pseudo-labeled test images were added to training, with no separate gain stated",
-        "The new_whale threshold from local validation was biased, so it was set to make about 30% of the top-1 predictions new_whale",
+        "The new_whale threshold from local validation was slightly biased; the post names adjusting it until about 30% of the top-1 predictions are new_whale as another way to set it",
         "Best single model 0.958 with snapshot ensembling",
         "CoordConv and GapNet improved ResNet34"
       ],
@@ -604,11 +604,11 @@
       "title": "One classifier over all 5,004 identities with an ArcFace or per-class sigmoid head beat the pairwise Siamese kernel as a single model",
       "category": "problem_framing",
       "gap_type": "novel_idea",
-      "winners_did": "Rank 1 trained a 2-class decision per whale identity with BCE on one SENet-154 (0.96 single model). Rank 2 trained ArcFace with triplet and focal losses and says the margin-based softmax is the key part (single models 0.969 to 0.970 private). Rank 3 trained ArcFace on DenseNet121 (0.965 to 0.968 private from one pipeline). Rank 9 combined CosFace and ArcFace (best single model 0.958).",
-      "field_did": "Ranks 23, 31 and 68 kept the Siamese network of Martin Piotte's public kernel, which scores pairs of images. Their best single models reached 0.907 (rank 23), 0.938 public (rank 31) and 0.912 (rank 68), and rank 23 needed a vote over about 40 prediction sets to reach 0.941 public. The other common choice, plain softmax, gave about 0.65 for the 50th-percentile ResNet50 entry and about 0.86 for the '15th place' team before it moved to SphereFace; rank 68 writes that pure classification did not work for them. The gap is not absolute: ranks 4, 5 and 10 won gold with Siamese networks inside larger systems, and rank 25 used CosFace and finished silver.",
+      "winners_did": "Rank 1 trained a 2-class decision per whale identity with BCE on one SENet-154 (0.96 single model). Rank 2 trained ArcFace with triplet and focal losses and says the margin-based softmax is the key part (single models 0.969 to 0.970 private). Rank 3 trained ArcFace on DenseNet121 (0.965 to 0.968 private from one pipeline). Rank 9 used CosFace and ArcFace (best single model 0.958 with snapshot ensembling).",
+      "field_did": "Ranks 23, 31 and 68 kept the Siamese network of Martin Piotte's public kernel, which scores pairs of images. Their best single models reached 0.907 (rank 23), 0.938 public (rank 31) and 0.905 (rank 68, 0.912 with four augmented passes added), and rank 23 needed a vote over about 40 prediction sets to reach 0.941 public. The other common choice, plain softmax, gave about 0.65 for the 50th-percentile ResNet50 entry and about 0.86 for the '15th place' team before it moved to SphereFace; rank 68 writes that pure classification did not work for them. The gap is not absolute: ranks 4, 5 and 10 won gold with Siamese networks inside larger systems, and rank 25 used CosFace and finished silver.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "A margin or per-class head learns one prototype per identity from all images at once and needs no pair mining, while the Siamese kernel depends on an expensive linear-assignment search for hard pairs and hundreds of epochs. A commenter in the rank 25 thread adds that flukes are planar, so the discriminative pattern is stable and face-recognition losses fit well. With over 5,000 classes and a few images each, plain softmax does not separate the classes enough for a new_whale threshold to work.",
-      "impact": "Rank 1: softmax with a fixed threshold below 0.9, per-identity binary classification 0.96 as a single model. Single classifiers at ranks 1 to 3 scored 0.96 to 0.97 private, against best single Siamese models of 0.907 (rank 23), 0.938 public (rank 31) and 0.912 (rank 68).",
+      "impact": "Rank 1: softmax with a fixed threshold below 0.9, per-identity binary classification 0.96 as a single model. Single classifiers at ranks 1 to 3 scored 0.96 to 0.97 private, against best single Siamese models of 0.907 (rank 23), 0.938 public (rank 31) and 0.905 (rank 68, 0.912 with four augmented passes added).",
       "transfer": "When the task is re-identification with thousands of identities and few images each, and the public baseline is a pairwise Siamese network with pair mining, try a classification head with an angular margin (ArcFace, CosFace) or per-class sigmoid first and measure it as a single model before building an ensemble of the baseline.",
       "ranks": [1, 2, 3, 9],
       "evidence": [
@@ -625,6 +625,21 @@
         {
           "url": "https://github.com/SeuTao/Humpback-Whale-Identification-Challenge-2019_2nd_palce_solution",
           "note": "Table of single-model private scores: 0.9696, 0.9691, 0.9692 at 256x512."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/humpback-whale-identification/writeups/pudae-3rd-place-solution-with-code-arcface",
+          "quote": "Public LB: 0.968 ~ 0.971 / Private LB: 0.965 ~ 0.968",
+          "note": "Rank 3: ArcFace on DenseNet121, last step of the score progression."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/humpback-whale-identification/writeups/ods-ai-bratannet-9th-place-solution-or-how-we-spen",
+          "quote": "Eventually our single model can hit 0.958 with snapshot ensembling.",
+          "note": "Rank 9. The post does not say whether 0.958 is public or private."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/humpback-whale-identification/writeups/4-people-31st-place-solution-source-code",
+          "quote": "Training for longer boosted the score of DenseNet121 model to 0.938 on public LB.",
+          "note": "Rank 31, a teammate's comment on the Siamese model."
         },
         {
           "url": "https://www.kaggle.com/competitions/humpback-whale-identification/writeups/call-me-ishmael-24th-place-solution",
@@ -717,10 +732,10 @@
     },
     {
       "id": "humpback-whale-identification/i4",
-      "title": "The new_whale threshold was set to reproduce the known 27.6% share of new whales in the test set, not tuned on local validation",
+      "title": "The new_whale threshold was set so that new whales make up a fixed share of the test predictions, about 27.6% at ranks 3 and 5",
       "category": "postprocessing",
       "gap_type": "robust_validation",
-      "winners_did": "Rank 3 chose the threshold so that the proportion of new_whale predictions is about 0.276 and built its validation set with the same share (400 identities with 2 images each plus 110 new whales). Rank 5 chose the threshold that gives about 2,200 new whales on the 7,960 test images, which meant 0.99 for a single model and about 0.5 for the ensemble. Rank 9 found the threshold from its local validation biased and set it so that about 30% of the top-1 predictions are new_whale.",
+      "winners_did": "Rank 3 chose the threshold so that the proportion of new_whale predictions is about 0.276 and used the same ratio for its validation set (400 identities with 2 images each plus 400 x 0.276 = 110 new whales). Rank 5 chose the threshold that gives about 2,200 new whales on the 7,960 test images, which meant 0.99 for a single model and about 0.5 for the ensemble. Rank 9 found the threshold from its local validation slightly biased and names adjusting it until about 30% of the top-1 predictions are new_whale as another way to set it.",
       "field_did": "Rank 23 averaged its score matrices with a fixed threshold of 0.65 and says it did not explore the threshold much. Rank 68 used fixed thresholds of 0.99 and 0.94. Rank 17 had no validation set and left threshold and blend weight untuned. Rank 25 (silver) did use a 30% rule, so the practice was not limited to gold teams.",
       "contrast_basis": "lower_rank_writeup",
       "why_it_mattered": "The right similarity threshold depends on the model and shifts with every ensemble (0.99 for one model and 0.5 for the blend at rank 5), and a validation split made from identities with several images does not have the test set's mix of new and known whales. The share of new whales in the test set is a property of the data that stays fixed across models, so matching it gives a threshold that transfers. None of the write-ups read says how the 0.276 was obtained.",
@@ -739,7 +754,8 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/humpback-whale-identification/writeups/ods-ai-bratannet-9th-place-solution-or-how-we-spen",
-          "note": "The post calls its validation procedure poor and the local new_whale threshold biased."
+          "quote": "Another way for threshold determination was to adjust it so top-1 new_whale percentage should be around 30%.",
+          "note": "The post calls its validation procedure poor and the local new_whale threshold slightly biased. It does not say which threshold the final submission used."
         },
         {
           "url": "https://www.kaggle.com/competitions/humpback-whale-identification/writeups/call-me-ishmael-24th-place-solution",
@@ -753,11 +769,11 @@
     },
     {
       "id": "humpback-whale-identification/i5",
-      "title": "Fluke-shaped inputs (2:1 crops, or each half of the fluke on its own) scored above square crops of the same model",
+      "title": "Fluke-shaped 2:1 inputs scored above square ones at rank 2, and training on each half of the fluke scored above the full fluke at rank 13",
       "category": "input_representation",
       "gap_type": "better_execution",
-      "winners_did": "Rank 1 fed 512x256 bounding-box crops with a mask channel. Rank 2 trained every backbone at 256x512 and at 512x512 and found the wide input better. Rank 13 split each crop down the middle, flipped the right half and trained on the halves, then combined the comparisons of corresponding halves at test time.",
-      "field_did": "The configuration without the idea is a square crop of the whole fluke: 512x512 at rank 2 and the full-fluke model at rank 13. Among the lower-ranked teams read, ranks 23, 31 and 68 trained their Siamese networks on square inputs up to 512x512, and rank 25 squashed the fluke into 448x448 for half of its models (it found its 256x748 models comparable). Rank 17 moved from 448x448 to 768x256 and went from 0.786 to 0.879 in two days, with other changes mixed in.",
+      "winners_did": "Rank 1 fed 512x256 bounding-box crops with a mask channel. Rank 2 lists scores at both 256x512 and 512x512 for two of its three backbones, and the wide input is higher for both. Rank 13 split each crop down the middle, flipped the right half and trained on the halves, then combined the comparisons of corresponding halves at test time.",
+      "field_did": "The configuration without the idea is the 512x512 input at rank 2 and the team's own full-fluke model at rank 13, whose input shape the post does not give. Among the lower-ranked teams read, ranks 31 and 68 trained their Siamese networks on square inputs up to 512x512, the best single model of rank 23 used 512x512 (its sizes ran from 224 to 600), and rank 25 squashed the fluke into 448x448 for half of its models (it found its 256x748 models comparable). Rank 17 moved from 448x448 to 768x256 and went from 0.786 to 0.879 in two days, with other changes mixed in.",
       "contrast_basis": "ablation",
       "why_it_mattered": "A fluke in its bounding box is about twice as wide as it is tall. A square input either squashes the pattern horizontally or spends half of the pixels on water, and a wide or half-fluke input gives the identifying markings more resolution for the same memory. Splitting into halves also doubles the number of training samples per identity.",
       "impact": "Rank 2, private, 256x512 against 512x512: resnet101 0.9696 against 0.9682, seresnet101 0.9691 against 0.9664. Rank 13: full-fluke 0.93686 private, half-fluke 0.95398 private, ensemble of both 0.95652.",
@@ -775,7 +791,13 @@
         },
         {
           "url": "https://www.kaggle.com/competitions/humpback-whale-identification/writeups/earhian-venn-tom-a-l-kail-1st-solution-classificat",
-          "quote": "We use 4 channels, RGB + masks (trained by 450 open source labels) as our input."
+          "quote": "We use 4 channels, RGB + masks (trained by 450 open source labels) as our input.",
+          "note": "The post also gives the input size (512, 256). It does not mention the crop and compares no other shape."
+        },
+        {
+          "url": "https://github.com/earhian/Humpback-Whale-Identification-1st-",
+          "quote": "image = image[int(y0):int(y1), int(x0):int(x1)]",
+          "note": "Rank 1's dataSet/reader.py: training and test images are cropped to the boxes in bboxs.csv."
         }
       ],
       "evidence_level": "primary",
