@@ -1,0 +1,709 @@
+{
+  "schema_version": 1,
+  "slug": "lyft-motion-prediction-autonomous-vehicles",
+  "title": "Lyft Motion Prediction for Autonomous Vehicles",
+  "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles",
+  "year": 2020,
+  "kind": "featured",
+  "domains": ["time_series", "image", "geospatial"],
+  "task_types": ["forecasting", "regression"],
+  "traits": [
+    "large_data",
+    "compute_heavy",
+    "custom_metric",
+    "group_structure",
+    "train_test_shift",
+    "external_data_allowed"
+  ],
+  "metric": "Negative log-likelihood of the ground-truth trajectory under a mixture of up to 3 predicted trajectories (50 future x, y positions each) with confidences that sum to 1 and unit variance, lower is better (the index row names the metric PostProcessorKernel)",
+  "n_teams": 935,
+  "summary": "Predict the next 50 positions of traffic agents (cars, cyclists, pedestrians) around an autonomous vehicle, as up to three trajectories with confidences. The host library l5kit renders each agent's surroundings as a bird's-eye-view raster with history frames, and the full training set holds about 191 million agent samples, so one epoch took about 5 days on 8 GPUs for rank 4. The test scenes are 'chopped' at one frame, so test agents have at least 10 future frames and some have little history (about 5% have fewer than 10 history frames, by rank 25's account), which the default training configuration of l5kit did not match.",
+  "baseline": "The host baseline in l5kit was a ResNet-50 on the rasters that predicts one trajectory. Rank 20's README gives it 104.195 on the test set (11,314 scenes, 100k iterations at batch 64, single mode, 10 history frames, MIN_FRAME_HISTORY 10 and MIN_FRAME_FUTURE 1). The public notebook 'Lyft: Training with multi-mode confidence' by corochann (later rank 4) added three trajectories with confidences trained on the metric itself, and ranks 1, 4, 9 and 11 name it as their starting point. Rank 4 reports about 25.742 public for that baseline with train_full.zarr before its other changes, which is far worse than the last silver row seen (16.148 at rank 49). A club team's blog reports 'top 10%' with a ResNet34.",
+  "what_separated_top": "Nine of the ten teams read, from rank 1 to rank 42, used the same kind of model: a CNN that regresses several trajectories and confidences from the l5kit raster, trained on the metric or a weighted form of it, except that rank 23 used the MoN loss. Rank 10 used a VectorNet without images. Ranks 1 and 3 state that their CNNs were ImageNet-pretrained. Ranks 1, 3, 4 and 11 trained that baseline in long runs on the full training set (a 4 times faster rasterizer and 8 V100 at rank 1, cached rasters and 5 to 7 days per model at rank 3, one full epoch on 8 GPUs with the learning rate annealed to zero at rank 4, more than 15 days on one GPU at rank 11). Ranks 1, 4, 9 and 11 selected training samples to match the way the test set was chopped, as the silver ranks 20 and 25 also did at least in part. Ranks 1, 3, 4 and 9 merged models with a method built for multi-modal output (a stacking head on embeddings at rank 1, a Set Transformer at rank 3, a GMM at rank 4, an NLL fixed-point iteration at rank 9). Three of the four silver teams read ran short of data or time (rank 25 could not preprocess the full set, rank 20 cut history frames from 10 to 2, rank 42 had no time for longer training), and the fourth, rank 23, trained on four frames per scene. Ranks 23 and 42 averaged checkpoints of one model, rank 20 reported a single model, and rank 25 does not say how many models it submitted.",
+  "leaderboard_note": "Lower is better. Rank 1 8.579 private (from the write-up, the row was missing from the extract), rank 2 9.317, rank 3 9.413, rank 4 9.475 (from the write-up), rank 5 10.286, rank 8 10.976, rank 9 11.136, rank 10 11.283, rank 11 11.325 (last gold row in the extract), rank 12 11.391 (first silver), rank 20 12.734, rank 25 13.286, rank 42 15.535, rank 49 16.148. The bronze cutoff was not seen. Public against private where teams report both: rank 1 ensemble 9.319 and 8.579, rank 4 10.272 and 9.475, rank 23 13.722 and 13.154. Rank 4 calls the leaderboard 'really stable' and rank 1 says the two halves showed no major difference.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The first call, on https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/leaderboard, returned only a cookie notice and a CAPTCHA warning. This address returned 44 rows between ranks 2 and 49 with scores, medals and write-up links. Ranks 1, 4, 6, 7 and 21 were missing and no team total was shown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Task and metric definition. No team count, timeline, prize, code-competition rule or external data rule came back."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 475000: 935 teams, metric PostProcessorKernel, write-up links for ranks 1, 3, 4, 6, 7, 9, 10, 11, 14, 20, 21, 22, 23, 25 and an 'all solutions' thread."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list. 13 titled threads came back, several entries without title or address. It showed the write-ups of ranks 3, 4, 14 and 23 and the 'Lyft Top solutions and approaches' thread, and added no write-up beyond the index entry and the leaderboard rows."
+    },
+    {
+      "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/201470",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "'Lyft Top solutions and approaches', a list of write-up links by rank with no summaries. It names the rank 1 entry 'NIPD' and adds the rank 42 write-up to the ranks of the index."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/21st-solution-freeze-and-stage-wise-training",
+      "kind": "kaggle_writeup",
+      "access": "fetched",
+      "note": "Rank 21 (hengck23, Rob Mulla, Youhan Lee, Chanran Kim), reached through https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/199755. The body is images. The only method text is 'since ensemble is difficult, I adopt stacking', so no solution entry was written."
+    },
+    {
+      "url": "https://www.teamepoch.ai/2019/05/28/lyft-motion-prediction-competition/",
+      "kind": "blog",
+      "access": "fetched",
+      "note": "Short post of a student team: a ResNet34 in PyTorch brought them 'to the top 10% of the leaderboard'. No rank, score or method detail. The page carries the date 28 May 2019, which predates the competition."
+    },
+    {
+      "url": "https://j-ishihara1997.medium.com/kaggle-lyft-motion-prediction-for-autonomous-vehicles-3eeb5519d622",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "The direct fetch returned HTTP 403 and was not retried. A search summary says: a first-time participant's write-up of a bronze finish after three months, and a resume that appears to be by the same author gives rank 93 of 935 with an ensemble of ResNet backbones trained on one Tesla V100."
+    },
+    {
+      "url": "https://www.slideshare.net/pfi/kaggle-lyft-motion-prediction-for-autonomous-vehicles-4th-place-solution",
+      "kind": "slides",
+      "access": "search_summary",
+      "note": "Slides of the rank 4 team. A search summary says they credit the rank 1 write-up with a schedule of four epochs on small images and one on large images, and state that the winning model descends from their public baseline notebook."
+    },
+    {
+      "url": "https://gdude.de/blog/2021-02-05/Kaggle-Lyft-solution",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Blog post by a member of the rank 3 team. Known only from a search summary that repeats the Kaggle write-up (Set Transformer as second level, Xception41 at about 10.37 on validation)."
+    },
+    {
+      "url": "https://github.com/AxotZero/Kaggle-Lyft-Motion-Prediction",
+      "kind": "github",
+      "access": "not_accessed",
+      "note": "Code of rank 40 (AxotZero, 15.480, silver). The search summary gave no method detail."
+    },
+    {
+      "url": "https://www.kaggle.com/corochann/lyft-training-with-multi-mode-confidence",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "The public notebook that ranks 1, 4, 9 and 11 name as their baseline. Described here only through those write-ups."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r1",
+      "rank": 1,
+      "team": "NIPD",
+      "medal": "gold",
+      "score": "8.579 private, 9.319 public (from the write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/201493",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "'1st Place Solution & L5Kit Speedup'. The page reported this address and no /writeups/ address. The team name comes from the 'Lyft Top solutions and approaches' thread, the leaderboard row was missing from the extract."
+        }
+      ],
+      "summary": "The public multi-mode baseline with EfficientNet backbones, trained on all of train_full.zarr (more than 191 million samples) on nodes of 8 V100 with DDP, after the team rewrote parts of the l5kit rasterizer to be more than 4 times faster. Four models (B3, B5, B6, B6) over two raster sizes are merged by an ensemble head, dropout plus one linear layer on the concatenated embeddings, trained on the chopped validation set. Model choice rested on local validation with bootstrapped variance estimates.",
+      "key_points": [
+        "Best single model EfficientNet-B3, linear head with dropout 0.3, history_num_frames 30, raster 448x224 at 0.1875 m per pixel, semantic plus satellite rasterizer: CV 9.697, public 9.776, private 9.070, which alone would have ranked 1st",
+        "Rasterizer speedups in pure Python (batched box transforms, concatenation on the GPU): 0.124 s to 0.032 s per sample on one thread, which removed the CPU bottleneck",
+        "Sample selection min_frame_history=1 and min_frame_future=10, later extended to min_frame_future=5 with wider agent thresholds; the best single model was pretrained for 4 epochs at lower resolutions, then trained 1 epoch at 448x224",
+        "Ensemble head on the embeddings of each model worked much better than stacking raw predictions; two similar models gave about 0.2, the final ensemble public 9.319 and private 8.579",
+        "Bootstrapped the validation score: final submission std 0.22754, best single models about 0.27, B7 and B8 about 0.36 to 0.39 and therefore excluded",
+        "ImageNet pretraining: loading EfficientNet weights without it by accident was worse by about 1.00",
+        "Leaderboard scores below 13 ran about 0.2 above local validation with a std of about 0.3, and the team trusted validation gains without having to confirm them by a submission, although it did submit its better models"
+      ],
+      "what_didnt_work": [
+        "Agent ID, label probability and velocity as drawing values in the raster",
+        "Kalman filtering of outputs, non-NN prediction, predicting the difference to a constant-velocity model",
+        "Extra inputs to the head (velocity, history positions, label probabilities) and heavier heads",
+        "3D CNNs and RNNs on history frames, features from shallower backbone layers",
+        "K-means or other analytic clustering for ensembling (helped down to scores of about 14, no gain below)",
+        "Subsampling the training set: large speedup, accuracy always slightly lower",
+        "TTA with modified yaw angles",
+        "Unfreezing the backbones after ensembling for a second epoch",
+        "EfficientNet-B7 and B8: unstable leaderboard performance"
+      ],
+      "stack": ["efficientnet-b3", "efficientnet-b5", "efficientnet-b6", "l5kit", "bev-raster", "multi-mode-nll", "pytorch-ddp", "embedding-stacking", "bootstrap-validation", "progressive-resolution", "imagenet-pretraining"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r3",
+      "rank": 3,
+      "team": "Stochastic Uplyft",
+      "medal": "gold",
+      "score": "9.413",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/stochastic-uplyft-3rd-place-solution-baseline-set",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solutions index lists this write-up as https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/205376. The page links the code at https://github.com/asanakoy/kaggle-lyft-motion-prediction-av, which was not opened."
+        }
+      ],
+      "summary": "First-level models are the baseline CNN regression (pretrained backbone, pooling, FC head for trajectories and confidences) on 224x224 rasters, six 3-mode models (Xception41 three times, Xception65, Xception71, EfficientNet-B5) and one 16-mode Xception41, each trained for 5 to 7 days on one GPU. A second-level Set Transformer takes all first-level trajectories as a set and outputs three, trained without labels on the validation set with the ensemble loss.",
+      "key_points": [
+        "The team states that training parameters mattered more than architecture: SGD at 0.01, gradient clipping 2, batch 64 to 128, cosine annealing with warm restarts whose period starts at 16 epochs of 200,000 samples and grows by 1.41421 per cycle",
+        "Xception41 validation loss over the last three cycles 11.31, 10.86, 10.37, so longer training would still have helped",
+        "Rasters cached to npz for every N-th training frame (about 1.3 TB); raster preprocessing about 1.6 times faster from numba functions; CPU load in training about 6 times lower from all optimizations combined",
+        "Set Transformer (2-layer encoder without positional encoding, three trainable seed vectors in the decoder) against a per-sample optimizer, validation NLL: optimizer 12.06 in about 30 min, transformer supervised on train 12.06, unsupervised on train 12.00, unsupervised on val 11.82",
+        "The 16-mode model's predictions entered the ensemble loss but not the transformer input",
+        "History frames at offsets 0, 1, 2, 4, 8, pixel size 0.5, ego centre at [0.25, 0.5]"
+      ],
+      "what_didnt_work": [
+        "Kalman filter for initial state estimates: same final result",
+        "Transformers for agent-map interaction, positional embeddings for map points, other trajectory heads (RNN, acceleration and turn prediction)",
+        "Occupancy map prediction, and other agents' predicted occupancy maps as input",
+        "Recurrent agent prediction",
+        "0 to 3 FC layers before the output: no clear gain",
+        "Traffic-light raster planes: faster early loss drop, same final level",
+        "Supervised stacking on the train set only matched the optimizer (12.06)"
+      ],
+      "stack": ["xception41", "xception65", "xception71", "efficientnet-b5", "l5kit", "bev-raster", "multi-mode-nll", "sgd", "cosine-warm-restarts", "set-transformer", "stacking", "raster-cache"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r4",
+      "rank": 4,
+      "team": "bumping AI (name from the address of the write-up, the leaderboard row was missing; author corochann with zaburo, qhapaq49 and charmq)",
+      "medal": "gold",
+      "score": "9.475 private, 10.272 public (from the write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/bumping-ai-4th-place-solution-ensemble-with-gmm",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solutions index lists this write-up as https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/199657. The page links the code at https://github.com/pfnet-research/kaggle-lyft-motion-prediction-4th-place-solution, which was not opened."
+        }
+      ],
+      "summary": "The team's own public multi-mode baseline with ResNet18, ResNet50, SEResNeXt50 and ecaresnet18, trained for one epoch on all of train_full.zarr (about 191M samples, about 5 days per epoch on 8 GPUs, with no figures per model) with Adam and cosine annealing to 0. Training samples are selected with min_frame_history=0 and min_frame_future=10 to match the chopped test data. The models' trajectories are merged by fitting a 3-component Gaussian mixture.",
+      "key_points": [
+        "Public leaderboard steps: baseline with train_full.zarr about 25.742, l5kit 1.1.0 (1.0.6 rotated the image but not the target) 15.874, min_history=0 and min_future=10 13.059, single Resnet18 with cosine annealing 11.341, Cutout 10.846, GMM ensemble 10.272 (private 9.475)",
+        "The author calls the min_history=0, min_future=10 change the most important thing to notice in the competition",
+        "No downsampling of the 191M samples; batch 12 x 8 = 96, one epoch, and the author says a single Resnet18 was strong enough for a prize",
+        "Ensemble by GMM over the models' trajectories, with sklearn GaussianMixture (spherical) and a custom GMM with covariance fixed to 1 to match the metric",
+        "Validation on the chopped set: a 10,000-sample subset during training 'differs a lot' from the full 190,327 samples used at the end",
+        "The leaderboard was stable because of the amount of data, so the team did not worry about shake-up"
+      ],
+      "what_didnt_work": [
+        "Flip augmentation (changes the left and right meaning of the target)",
+        "Rasterizer-level augmentation: dropping random agents, scaling extents by 0.9 to 1.1",
+        "Exponential learning rate decay, worse than cosine annealing",
+        "Blur and Downscale augmentation, tried and not in the final models",
+        "Input size 128 was slightly worse than 224"
+      ],
+      "stack": ["resnet18", "resnet50", "seresnext50", "ecaresnet18", "l5kit", "bev-raster", "multi-mode-nll", "adam", "cosine-annealing", "cutout", "gmm-ensemble", "torch-distributed"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r9",
+      "rank": 9,
+      "team": "nosound",
+      "medal": "gold",
+      "score": "11.136",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/nosound-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solutions index lists this write-up as https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/199636."
+        }
+      ],
+      "summary": "Three timm MixNet models (mixnet_m and mixnet_l with 3 trajectories, mixnet_l with 6) on 256x192 rasters with 12 history frames and traffic-light channels, trained on the full train zarr plus frames of the chopped validation and test zarrs. The 12 weighted trajectories are reduced to three by a fixed-point iteration that minimizes the negative log-likelihood on the GPU, followed by B-spline smoothing.",
+      "key_points": [
+        "Sample filter min_history_steps=0 and min_future_steps=10 plus a state-index filter (min_state_history=30, min_state_future=50), which the author believes improved the score",
+        "Training data: 140M samples of full train, 1.9M of validation and 1.4M of test (frames 30 to 50), added two weeks before the end",
+        "Best model mixnet_l: 215 epochs x 2500 iterations x batch 64 (34.4M samples), Adam, learning rate 4e-4 down to 1e-7",
+        "Scores train, validation, public: mixnet_m 12.10, 12.62, 12.976; mixnet_l 11.48, 12.02, 12.285; ensemble validation 11.61, public 11.788",
+        "Ensembling by minimizing NLL with a fixed-point iteration over confidences scaled by [0.8, 0.3, 0.5], converging in 2 to 20 iterations: about 0.5",
+        "Auxiliary losses on 50 future velocities and yaws, which the author thinks helped convergence",
+        "History frames at [0,1,2,3,4,5,8,10,13,16,20,30] and three traffic-light channels"
+      ],
+      "what_didnt_work": [
+        "Weight decay, AdamP, AdamW, one-cycle policy, freezing batch norm in the last epochs",
+        "GAN with a gradient reversal layer, PCA of the 100-dimensional future vector, probability maps clustered into 3 trajectories",
+        "Velocity, acceleration or yaw added to the last layer; offsets from a constant-speed trajectory; heading and velocity as targets",
+        "A second-level CNN on rasterized outputs, one or two FC layers on top, a specialized model for fast modes and turns",
+        "Bigger raster sizes",
+        "Augmentation: random semantic map cutout, removing random agents",
+        "Backbones resnet18, resnet50, mobilenetv3_large_100, densenet121",
+        "Constant-speed and constant-acceleration models in the ensemble"
+      ],
+      "stack": ["mixnet-m", "mixnet-l", "timm", "l5kit", "bev-raster", "multi-mode-nll", "adam", "auxiliary-loss", "nll-fixed-point-ensemble", "b-spline-smoothing"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r10",
+      "rank": 10,
+      "team": "rule-base",
+      "medal": "gold",
+      "score": "11.283",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/rule-base-10th-place-solution-vectornet",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solutions index lists this write-up as https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/199711. Scores and the model diagram are in images that the extract could not read."
+        }
+      ],
+      "summary": "A VectorNet that takes up to 800 vectors and uses no raster image, trained for 2 days on one GTX 1080 with batch size 1024. The author also tested TNT and found it hard to train. The team name is not a description of the method.",
+      "key_points": [
+        "No image input at all: VectorNet on up to 800 vectors per sample",
+        "One 1080 GPU and an 8-core CPU, 2 days, batch 1024, about 3 minutes per 1000 batches",
+        "TNT at batch 128 for half a day was hard to train and was not the final model",
+        "A rank 4 member comments that the advantage is speed, with no rasterization and no heavy CNN"
+      ],
+      "what_didnt_work": ["TNT (target-driven trajectory prediction): hard to train"],
+      "stack": ["vectornet", "tnt", "vectorized-map", "graph-neural-network"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r11",
+      "rank": 11,
+      "team": "Terrible Driver",
+      "medal": "gold",
+      "score": "11.325",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/terrible-driver-things-i-have-tried-and-my-final-s",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solutions index lists this write-up as https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/199541. The page states no rank; the leaderboard row of rank 11 carries this address."
+        }
+      ],
+      "summary": "A single ResNet18 from the public multi-mode notebook on 150x150 rasters with 5 history frames, trained on the full training set with batch size 512 for 400k steps over more than 15 days on a GPU with 8 GB of memory. Minimum history and future frames were set to match the validation set.",
+      "key_points": [
+        "Very large batch size (512) named as the most useful change, on the argument that each step then sees many possible futures; the author is not sure this was the only cause",
+        "Full training set, used to reduce the effect of overlapping samples",
+        "Adam at 0.0001, halved every 50,000 steps, 400k steps in total",
+        "Minimum future and history frames set to match the validation data",
+        "Training loss fell below 10 while validation loss never went below 12.10, a gap the author did not resolve",
+        "One ResNet18; the author writes that the predictions need diversity and that a simple ensemble might not work"
+      ],
+      "what_didnt_work": [
+        "A diversity term in the loss (mean distance between the three predictions): ignored by the model or used as the only way to reduce the loss",
+        "Discretizing the coordinate space with k-means: not finished for lack of compute",
+        "Gradient accumulation: too slow and poor early results, possibly because of batch normalization"
+      ],
+      "stack": ["resnet18", "l5kit", "bev-raster", "multi-mode-nll", "adam", "large-batch"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r20",
+      "rank": 20,
+      "team": "Fumihiro Kaneko",
+      "medal": "silver",
+      "score": "12.734",
+      "sources": [
+        {
+          "url": "https://github.com/Fkaneko/kaggle-lyft-motion-pred",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README of the training code. It states no rank; the solutions index lists the repository at rank 20, where the leaderboard shows Fumihiro Kaneko. The README gives 11.377 as the test score of the described model, which differs from the leaderboard score of 12.734."
+        }
+      ],
+      "summary": "A single seresnext26 in the baseline approach, which the README describes as an ImageNet-pretrained CNN with only the first and last layers replaced, trained on the multi-modal negative log-likelihood for 451k iterations at batch size 440 on train_full.zarr with the test-like filter MIN_FRAME_HISTORY=0 and MIN_FRAME_FUTURE=10. History frames were cut from 10 to 2 to save time, which the author names as the main shortfall.",
+      "key_points": [
+        "README table: host baseline (resnet50, 11,314 scenes, 100k x 64, single mode, 10 history frames, filter 10/1) 104.195; this model (seresnext26, 134,622 scenes, 451k x 440, multi-modal, 2 history frames, filter 0/10) 11.377",
+        "History frames reduced from 10 to 2 for time; the author expects that 10 frames could have beaten a top-10 score",
+        "Lessons listed: optimize the metric directly, use the same filter as the test data generation, use all training data (198,474,478 agents) because the loss kept decreasing",
+        "Smaller backbones tended to be better; the author points to a top-10 solution whose single resnet18 scored under 10.0"
+      ],
+      "what_didnt_work": ["Segmentation approaches", "RNN approaches", "Larger backbones"],
+      "stack": ["seresnext26", "l5kit", "bev-raster", "multi-mode-nll", "imagenet-pretraining", "single-model"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r23",
+      "rank": 23,
+      "team": "A_Elsheikh",
+      "medal": "silver",
+      "score": "13.154 private, 13.722 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/a-elsheikh-23rd-solution-single-model-based-on-res",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solutions index lists this write-up as https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/200035."
+        }
+      ],
+      "summary": "An implementation of two Uber papers on multiple-trajectory prediction: a ResNet18 on 336x336 rasters at 0.25 resolution with a second head for 47 metadata inputs, trained on the MoN loss (classification of the best mode plus its L2 error) and validated on the competition NLL. Training used four frames per scene with crowded frames capped at 20 agents, and the submission averages 7 checkpoints.",
+      "key_points": [
+        "Best single model private 13.580 and public 14.265; average of 7 checkpoints private 13.154 and public 13.722",
+        "Training frames only at indices 11, 72, 133 and 194 of each scene (gaps of 10 history + 50 future + 1), crowded frames capped at 20 random agents",
+        "Trained on the MoN loss with alpha 1.0, not on the competition metric",
+        "Second head with 47 metadata inputs (label probabilities, yaw, extent, acceleration, ego translation, hour, weekday), which the author calls probably too much",
+        "Output passes through a cumulative sum and the image-to-world transform before the loss",
+        "Lookahead around Adam at 1e-4, batch 32, best result after 110 blocks of 320k samples on one RTX Titan X"
+      ],
+      "what_didnt_work": [
+        "Not tested and named as possible improvements: a larger batch of 64 for sample diversity, a ResNet50 or MobileNet-V2 backbone"
+      ],
+      "stack": ["resnet18", "l5kit", "bev-raster", "mtp-loss", "mon-loss", "lookahead", "adam", "checkpoint-averaging", "metadata-head"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r25",
+      "rank": 25,
+      "team": "Chung-Hsien Tsai",
+      "medal": "silver",
+      "score": "13.286",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/chung-hsien-tsai-25nd-place-summary",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solutions index lists this write-up as https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/199540."
+        }
+      ],
+      "summary": "An Xception in TensorFlow/Keras (the page does not say how many models were submitted) on free Colab with TPU, on rasters rendered offline into about 2 TB of TFRecord files from the training data (not the full set) and the validation data. The loss is the official multi-mode metric weighted per agent by the angle of its final position, and the model predicts 4 modes and keeps the 3 with the highest confidence.",
+      "key_points": [
+        "Could not preprocess the full training data because of the memory limit of Colab; rendering to TFRecord took 2 to 3 days on many machines",
+        "Default raster settings except min_future_frame=10; history frames of the target dropped at random because about 5% of test agents have fewer than 10 history frames",
+        "Split into five parts by the agent's centre y-position so that similar maps do not appear in both training and validation",
+        "Loss weighted by acos(x/sqrt(x^2+y^2)) of the final position to penalize turns more: about 1 better in small cross-validation runs, not confirmed on the full data",
+        "Xception chosen over ResNet 18, 34, 50 and 101 by validation, batch size 256",
+        "Label smoothing by multiplying the ground truth with Gaussian noise (mean 1, std 0.00333)"
+      ],
+      "what_didnt_work": [
+        "More than 4 modes: the extra modes almost never had the largest confidence",
+        "A cross-entropy loss on confidences against the mode with the lowest MSE"
+      ],
+      "stack": ["xception", "tensorflow", "keras", "tpu", "tfrecord", "l5kit", "bev-raster", "multi-mode-nll", "weighted-loss"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/r42",
+      "rank": 42,
+      "team": "Heroseo",
+      "medal": "silver",
+      "score": "15.535",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/heroseo-summary-42nd-place-what-i-did-briefly-sing",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The 'Lyft Top solutions and approaches' thread lists this write-up as https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/199617."
+        }
+      ],
+      "summary": "A late entry that moved from ResNet18 to ResNet34 and ResNet50 on 224 rasters of train_full.zarr, trained ResNet50 for 100,000 steps and ResNet34 for an unstated number beyond 25,000, and averaged checkpoints of the same model. The author says there was no time for training and that the solution may be too simple.",
+      "key_points": [
+        "ResNet18 at about 80,000 steps 20.56; ResNet34 at 25,000 steps 19.23, then 15.080 with more training and public 14.91 with checkpoint averaging",
+        "ResNet50 at 50,000 steps public 19.132, at 100,000 steps public 16.076",
+        "Simple averaging of checkpoints of one model, with a Polyak weight-averaged copy, helped public and private scores",
+        "ResNet50 scored better on private than ResNet34 although its public score was worse",
+        "Joined late; could not apply a public suggestion for faster training because of hardware and time limits"
+      ],
+      "what_didnt_work": [
+        "Ensembling in the way of the public kernel",
+        "Raster size 300, and fine-tuning at a higher raster size"
+      ],
+      "stack": ["resnet18", "resnet34", "resnet50", "l5kit", "bev-raster", "multi-mode-nll", "checkpoint-averaging", "polyak-averaging"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/i1",
+      "title": "Selecting training samples with min_frame_history=0 and min_frame_future=10, the way the test set was chopped, was worth 2.8 on the public leaderboard",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 4 set min_frame_history=0 and min_frame_future=10 in l5kit's AgentDataset so that training samples match the chopped validation and test data, and calls it the most important thing to notice. Rank 1 used min_frame_history=1 and min_frame_future=10, rank 9 used 0 and 10 plus a filter on the state index, and rank 11 set both to match the validation data.",
+      "field_did": "The configuration without the idea is the default of the host baseline, which rank 20's README lists as MIN_FRAME_HISTORY 10 and MIN_FRAME_FUTURE 1: agents with short history are never trained on, and agents about to leave the scene are. The silver teams read had also changed it (rank 20 used 0 and 10, rank 25 set min_future_frame=10 and dropped history frames at random), so this separates the medal zone from the baseline and not gold from silver. No source read shows a team that kept the default.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Every test agent sits at one chopped frame with at least 10 future frames and often little history. With the default filter the model is fit to a different population of agents, and the NLL metric punishes the resulting errors quadratically.",
+      "impact": "Rank 4: public 15.874 to 13.059 (one step in a cumulative list)",
+      "transfer": "When the test set is cut from sequences by a fixed rule (one frame per scene, minimum history, minimum future), read the code that built it and apply the same rule to the training sampler before tuning anything else.",
+      "ranks": [1, 4, 9, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/bumping-ai-4th-place-solution-ensemble-with-gmm",
+          "quote": "this modification is the most important part to notice in this competition",
+          "note": "List of public leaderboard steps: l5kit 1.1.0 15.874, then min_history=0 and min_future=10 13.059"
+        },
+        {
+          "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/201493",
+          "note": "AgentDataset with min_frame_history=1 and min_frame_future=10"
+        },
+        {
+          "url": "https://github.com/Fkaneko/kaggle-lyft-motion-pred",
+          "quote": "Use the same filtering configuration as test data is generated",
+          "note": "Rank 20's table gives the baseline filter as 10/1 and its own as 0/10"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/nosound-9th-place-solution",
+          "note": "min_history_steps = 0 and min_future_steps = 10, plus min_state_history = 30 and min_state_future = 50"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/terrible-driver-things-i-have-tried-and-my-final-s",
+          "quote": "setting the min future and history frames in alignment with the validation dataset",
+          "note": "The page gives no values"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["chopped dataset", "min_frame_history", "min_frame_future", "AgentDataset", "train test sampling mismatch", "l5kit", "sample selection"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/i2",
+      "title": "Ranks 1, 3, 4 and 11 trained the plain CNN regression baseline on the full training set in long runs with a decaying learning rate, while silver teams stopped short on data, history frames or steps",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 trained on all of train_full.zarr (its best single model for 4 epochs at lower resolutions, then 1 at 448x224) and found that subsampling was always slightly less accurate. Rank 4 trained for only one full epoch of about 191M samples, which took about 5 days on 8 GPUs, with cosine annealing to 0; the page gives no epoch count or time per model. Rank 3 trained each model 5 to 7 days with cosine warm restarts and states that longer training with the right parameters on the full dataset was the key. Rank 11 reached gold with one ResNet18 by running 400k steps at batch 512 over 15 days.",
+      "field_did": "Rank 42 (15.535) trained ResNet50 for 100,000 steps and ResNet34 for 25,000 steps and then for a number of further steps that it does not give, and says there was no time for training. Rank 25 (13.286) could not preprocess the full training data within Colab's memory. Rank 20 (12.734) used all data but cut the history frames from 10 to 2 for time and names that as its shortfall. Rank 23 (13.154) trained on four frames per scene, with crowded frames capped at 20 agents, and reached its best result after about 35M samples.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The model was the same public baseline at almost every rank read, and its loss was still falling after days of training: rank 3's Xception41 improved from 11.31 to 10.37 over its last three cycles and rank 20 notes that the loss kept decreasing with all data. Samples within a scene overlap heavily, so only the full set gives enough distinct situations. The amount of compute was not the gate in itself: rank 9 reached gold with 34.4M samples for its best model and rank 11 on one GPU with 8 GB.",
+      "impact": "Rank 3: Xception41 validation 11.31, 10.86, 10.37 over the last three cosine cycles. Rank 4: public 13.059 to 11.341 at the step 'single Resnet18 with cosine annealing'. Rank 42: ResNet50 public 19.132 at 50,000 steps and 16.076 at 100,000 steps.",
+      "transfer": "When the dataset is far larger than one training run can cover and the loss is still falling, spend the time budget on one long run over all data with a schedule that decays to zero before trying new architectures, and check a subsampled run against it once.",
+      "ranks": [1, 3, 4, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/stochastic-uplyft-3rd-place-solution-baseline-set",
+          "quote": "Training for longer with right parameters on the full dataset was the key"
+        },
+        {
+          "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/201493",
+          "quote": "Subsampling the training set. Huge speedups, but accuracy was always slightly lower",
+          "note": "List of things that did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/bumping-ai-4th-place-solution-ensemble-with-gmm",
+          "quote": "I think decreasing the learning rate until very close to 0 is important for final tuning."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/heroseo-summary-42nd-place-what-i-did-briefly-sing",
+          "quote": "I joined this competition late. It was difficult to try many things.",
+          "note": "Step counts and scores of ResNet34 and ResNet50"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/chung-hsien-tsai-25nd-place-summary",
+          "quote": "Due to the limitation of memory in colab, I could not use preprocess full training data."
+        },
+        {
+          "url": "https://github.com/Fkaneko/kaggle-lyft-motion-pred",
+          "quote": "if you can use 10 instead of 2 you may get better result than top-10 score"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/terrible-driver-things-i-have-tried-and-my-final-s",
+          "quote": "I trained on the full dataset",
+          "note": "ResNet18, batch 512, 400k steps, more than 15 days with interruptions, learning rate halved every 50,000 steps"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["train longer", "full dataset", "train_full.zarr", "cosine annealing", "underfitting", "convergence", "big data", "subsampling"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/i3",
+      "title": "Ranks 1, 3 and 10 removed the rasterization bottleneck (a 4 times faster rasterizer, cached rasters, or no raster at all), where silver teams were limited by it",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 rewrote parts of the l5kit rasterizer in pure Python (batched box transforms, concatenation on the GPU) and cut the time per sample from 0.124 s to 0.032 s on one thread, then trained with DDP on 8 V100. Rank 3 merged raster steps into numba functions, changed how the zarr data is decompressed and cached the rasters of every N-th frame as npz (about 1.3 TB), which together lowered CPU load in training about 6 times. Rank 10 used VectorNet on vectors with no image input and trained in 2 days on one GTX 1080.",
+      "field_did": "Rank 42 tried a public suggestion for faster training and was stopped by hardware, disk space and time. Rank 25 rendered rasters offline to about 2 TB of TFRecord files over 2 to 3 days on many machines and still could not cover the full training set. Rank 20 cut the history frames from 10 to 2 because of time.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Rendering a bird's-eye-view raster per sample on the CPU was slower than the GPU could train, and with 191M samples the number of samples a team could feed in the competition's time decided how far the baseline converged.",
+      "impact": "Rank 1: 0.124 s to 0.032 s per sample on one thread. Rank 3: raster preprocessing about 1.6 times faster from the numba functions, and CPU load in training about 6 times lower from all optimizations combined. No source gives the score effect in isolation.",
+      "transfer": "When the host's data loader renders inputs on the fly and the dataset has hundreds of millions of samples, profile the loader in the first week and either speed it up, cache its output, or switch to an input form that needs no rendering.",
+      "ranks": [1, 3, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/201493",
+          "note": "Section on the l5kit speedup: 0.124 s to 0.032 s per sample, pull requests 167 and 140 to l5kit"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/stochastic-uplyft-3rd-place-solution-baseline-set",
+          "note": "Every N-th training frame cached as npz, about 1.3 TB"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/rule-base-10th-place-solution-vectornet",
+          "quote": "not use any image at all"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/chung-hsien-tsai-25nd-place-summary",
+          "note": "TFRecord conversion took 2 to 3 days and many machines, full training data not preprocessed"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/heroseo-summary-42nd-place-what-i-did-briefly-sing",
+          "note": "Training speed suggestions of pestipeti not applied because of hardware and time limits"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["rasterizer speedup", "data loader bottleneck", "l5kit", "caching", "npz cache", "tfrecord", "throughput", "DDP", "multi-gpu"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/i4",
+      "title": "Merging multi-modal trajectory sets needed a fitted merger (embedding stacking head, Set Transformer, GMM, NLL fixed-point iteration), not averaging",
+      "category": "ensembling_stacking",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 fed the embeddings of four models into an ensemble head (dropout plus one linear layer) trained on the chopped validation set. Rank 3 trained a Set Transformer that maps all first-level trajectories to three, without labels, on the validation set. Rank 4 fit a 3-component Gaussian mixture, starting from sklearn with spherical covariance and also trying its own version with covariance fixed to 1 as in the metric; the page does not say which one was submitted. Rank 9 reduced 12 weighted trajectories to three by a fixed-point iteration that minimizes the NLL.",
+      "field_did": "Rank 42 reports that ensembling in the way of the public kernel did not work and only averaged checkpoints of one model. Rank 23 averaged 7 checkpoints of one model (private 13.580 to 13.154). Rank 20 reports a single model, and rank 25 does not say how many models it submitted. Rank 11, a gold team, also used one ResNet18 and writes that a simple ensemble might not work because the predictions need diversity.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Each model outputs three trajectories in arbitrary order with confidences, so averaging across models mixes unrelated modes. The metric rewards three hypotheses that cover the distribution, and a merger that is fit to the NLL on held-out data picks those three from the pooled candidates. Rank 1 found analytic clustering such as k-means useful only down to scores of about 14.",
+      "impact": "Rank 1: best single model private 9.070, ensemble 8.579. Rank 3: validation NLL 12.06 with a per-sample optimizer and 11.82 with the Set Transformer trained on the validation set. Rank 4: public 10.846 to 10.272. Rank 9: about 0.5 by its own account (mixnet_l against the ensemble: public 12.285 to 11.788, validation 12.02 to 11.61).",
+      "transfer": "When each model outputs a set of hypotheses with confidences and the metric is a mixture likelihood, do not average: pool the hypotheses and fit a small model or a mixture to the metric on held-out data, or stack on penultimate embeddings.",
+      "ranks": [1, 3, 4, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/201493",
+          "quote": "we had the idea of using the features/embeddings from each model as an input to a ensemble head"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/stochastic-uplyft-3rd-place-solution-baseline-set",
+          "quote": "unsupervised training from scratch on the validation data has the best performance",
+          "note": "Table of validation NLL for the optimizer and the Set Transformer variants"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/bumping-ai-4th-place-solution-ensemble-with-gmm",
+          "quote": "Ensemble by GMM was really effective, we finally achieved public LB score 10.272/private LB score 9.475"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/nosound-9th-place-solution",
+          "note": "Ensembling section: fixed-point iteration on the NLL, 2 to 20 iterations, about 0.5"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/heroseo-summary-42nd-place-what-i-did-briefly-sing",
+          "quote": "Ensemble using public kernel's way didn't work for me."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/a-elsheikh-23rd-solution-single-model-based-on-res",
+          "note": "Average of 7 checkpoints: private 13.580 to 13.154"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["multi-modal ensemble", "set transformer", "gaussian mixture", "GMM", "stacking on embeddings", "trajectory clustering", "k-means", "mixture likelihood", "mode permutation"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/i5",
+      "title": "Rank 1 chose models by full chopped validation with bootstrapped variance and dropped the backbones whose variance was high",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 validated on the chopped validation set, bootstrapped the score to estimate its variance (final submission std 0.22754, best single models about 0.27, B7 and B8 about 0.36 to 0.39) and left B7 and B8 out of the ensemble. It measured that leaderboard scores ran about 0.2 above local validation with a std of about 0.3, and says that it did not have to submit to confirm a validation gain, although it did submit its better models. Rank 4 validated on the chopped set as well and notes that a 10,000-sample subset differs a lot from the full 190,327 samples.",
+      "field_did": "No silver write-up read reports a variance estimate or a comparison of validation with the leaderboard. Rank 42 refers to a 'valid score' without defining it and found that its ResNet50 was better on private although worse on public than its ResNet34. Rank 23 does not describe its validation set. Rank 25 built its own five-part split by y-position on a subset of the data.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Differences between good models were a few tenths of NLL, the same size as the spread of one model between validation and leaderboard (about 0.3), so a choice by one leaderboard score or by a small validation subset was within the noise. The leaderboard itself was stable, so the risk was in model choice and not in shake-up.",
+      "impact": "Rank 1: bootstrap std 0.22754 for the final ensemble, about 0.27 for the best single models and about 0.36 to 0.39 for B7 and B8; single models spread ±0.3 on the leaderboard and ensembles ±0.1",
+      "transfer": "When candidate models differ by less than the gap between validation and leaderboard, bootstrap the validation score, prefer the candidates with low variance, and validate on the full hold-out set at the end even if a subset is used during training.",
+      "ranks": [1, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/201493",
+          "quote": "we were very confident that improvements in validation also lead to improvements on the leaderboard",
+          "note": "Bootstrap standard deviations and the exclusion of B7 and B8"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/bumping-ai-4th-place-solution-ensemble-with-gmm",
+          "quote": "The LB was really stable in this competition due to the big amount of data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/heroseo-summary-42nd-place-what-i-did-briefly-sing",
+          "quote": "resnet50 got better private lb despite public lb score."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["bootstrap", "validation variance", "chopped validation", "cv lb correlation", "model selection", "stable leaderboard"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/i6",
+      "title": "Ranks 1, 3 and 9 tested additions such as extra head inputs, recurrent models and occupancy or probability maps, found no gain, and kept a plain CNN regression, while ranks 23 and 25 kept additions of their own",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 tried velocity, history positions and label probabilities as head inputs, heavier heads, 3D CNNs, RNNs and a constant-velocity residual target and dropped all of them. Rank 3 tried transformers for agent-map interaction, RNN and acceleration heads, occupancy maps and traffic-light planes and concluded that the CNN regression baseline is very hard to beat. Rank 9 tried a GAN, PCA of the target, probability maps and kinematic inputs to the last layer and reports that no fancy idea worked well; it did keep auxiliary losses on future velocities and yaws.",
+      "field_did": "Rank 23 added a second head with 47 metadata inputs, which the author calls probably too much, and trained on the MoN loss of the Uber papers instead of the competition NLL. Rank 25 weighted the loss by the angle of the final position, predicted 4 modes and added noise to the targets, with a gain measured only in small cross-validation runs. Rank 23 trained on four frames per scene and rank 25 on a part of the training data. Rank 20, also silver, found like the top teams that segmentation and RNN approaches were not good.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The sources give the negative results without a mechanism. The surveyor's reading is that the raster with history frames already carries speed, heading and neighbours, so with 191M samples the limit was optimization and not missing inputs, and each added component took training time away from convergence.",
+      "impact": null,
+      "transfer": "When a simple pretrained baseline is still improving with more training on a very large dataset, test an architectural addition against the baseline at equal training budget and drop it unless it wins, and train on the competition metric when it is differentiable.",
+      "ranks": [1, 3, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/stochastic-uplyft-3rd-place-solution-baseline-set",
+          "quote": "CNN regression baseline is very hard to beat"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/nosound-9th-place-solution",
+          "quote": "no fancy ideas have worked well"
+        },
+        {
+          "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/201493",
+          "note": "List of things that did not work: extra head inputs, heavier heads, 3D CNNs, RNNs, constant-velocity residual"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/a-elsheikh-23rd-solution-single-model-based-on-res",
+          "quote": "I trained on the MoN loss and validated on the nll loss",
+          "note": "Second head with 47 metadata inputs"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/chung-hsien-tsai-25nd-place-summary",
+          "note": "Angle-weighted loss, 4 modes, label smoothing with Gaussian noise"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["negative results", "simple baseline", "kinematic features", "rnn decoder", "occupancy map", "mtp loss", "metadata head", "stick to basics"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/i7",
+      "title": "A VectorNet on vectors instead of images reached gold in 2 days on one GTX 1080, while every other write-up read trained CNNs on rasters",
+      "category": "input_representation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 10 fed up to 800 vectors to a VectorNet (the text does not say what the vectors hold), used no image, and trained for 2 days on one GTX 1080 at batch size 1024 (about 3 minutes per 1000 batches) to 11.283 private.",
+      "field_did": "All nine other teams read, from rank 1 to rank 42, rendered bird's-eye-view rasters with l5kit and trained an image CNN on them, which took 5 to 7 days per model on one GPU at rank 3, about 5 days per epoch on 8 GPUs at rank 4 and more than 15 days at rank 11. This is a difference between one gold team and all others read, gold teams included, and the raster teams at ranks 1 to 9 scored better.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Without rasterization and a heavy CNN the cost per sample falls by a large factor, as a rank 4 member comments on the thread, so one consumer GPU could cover the data in the time that raster models needed a multi-GPU node. The write-up gives no ablation and its scores are in images that were not read.",
+      "impact": null,
+      "transfer": "When the input is geometry (lanes, boxes, tracks) that the baseline renders to images, try a model on the vectors themselves if compute is the limiting resource.",
+      "ranks": [10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/rule-base-10th-place-solution-vectornet",
+          "quote": "not use any image at all",
+          "note": "Training setup: batch 1024, one 1080 GPU, 2 days, up to 800 vectors. Comment by corochann on speed."
+        },
+        {
+          "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/leaderboard",
+          "note": "Row of rank 10: rule-base, 11.283, gold. The write-up text gives no score."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["vectornet", "vectorized representation", "polyline", "no rasterization", "graph neural network", "TNT", "low compute"]
+    },
+    {
+      "id": "lyft-motion-prediction-autonomous-vehicles/i8",
+      "title": "ImageNet pretraining was worth about 1.0 NLL even though the input is a many-channel bird's-eye-view raster",
+      "category": "pretraining_transfer",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 once loaded EfficientNet without the pretrained weights by accident and the model was worse by about 1.00. Its best single model was also pretrained on the competition data for 4 epochs at lower resolutions before 1 epoch at 448x224. Rank 3 also describes its first-level models as an ImageNet-pretrained CNN with a pooling layer and an FC head.",
+      "field_did": "The configuration without the idea is the same backbone from random initialization. No source read shows a team that trained from scratch: rank 20, a silver team, calls the baseline approach of an ImageNet-pretrained CNN with only the first and last layers replaced strong and recommends it, without saying outright that its own seresnext26 was pretrained. This is therefore a measured property of the baseline and not a gap between gold and silver.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The write-up gives the number without a mechanism. The raster is far from a natural image and has many more than three channels, so the result shows that pretrained filters still speed up or improve convergence within a budget of a few epochs.",
+      "impact": "Rank 1: about 1.00 worse without pretrained weights",
+      "transfer": "When the input is a synthetic or rendered image with a non-standard channel count, still start from ImageNet weights with a replaced first layer and compare once against random initialization.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/lyft-motion-prediction-autonomous-vehicles/discussion/201493",
+          "quote": "Pretraining is VERY important!"
+        },
+        {
+          "url": "https://github.com/Fkaneko/kaggle-lyft-motion-pred",
+          "quote": "just replacing the 1st and final layers of Imagenet pretrained model, was strong",
+          "note": "Said of the baseline CNN regression approach"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lyft-motion-prediction-autonomous-vehicles/writeups/stochastic-uplyft-3rd-place-solution-baseline-set",
+          "quote": "using the imagenet pretrained CNN, avg pooling or trainable weighted pooling"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["imagenet pretraining", "transfer learning", "rendered input", "bev raster", "random init", "progressive resizing"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "The first leaderboard address returned a CAPTCHA notice; the /c/ form returned 44 rows without ranks 1, 4, 6, 7 and 21 and without a team total. The team count and the metric name come from the index row, and the overview gave the metric definition only, so whether this was a code competition and what the external data rule was were not established. The rank 1 team name 'NIPD' comes from the 'Lyft Top solutions and approaches' thread and the rank 4 team name from the address of its write-up; neither was confirmed on the leaderboard. No write-up exists in the index for rank 2 (CartNet, 9.317) or rank 5, and the write-ups of ranks 6, 7, 14, 16 and 22 were not read. The rank 21 write-up came back as images with one sentence of text and has no solution entry. All contrast teams read are in the silver zone (ranks 20, 23, 25 and 42): the one bronze write-up found (a Medium post, rank 93 by a search summary) answered the direct fetch with HTTP 403 and is known only from a search summary, and a club blog reports 'top 10%' with a ResNet34 and no detail. The bronze cutoff was not seen, and the extract labelled rows down to rank 49 as silver although a search summary ends the silver rows at rank 46. Rank 9's raster includes what the extract calls a 'future frame when available (about 87% of the time)' with a reference to discussion 199498, which was not read, so what that frame is was not established. Rank 10's scores and model diagram are in images. The rank 20 README states no rank and reports a test score of 11.377 against 12.734 on the leaderboard row. Rank 4's leaderboard steps are cumulative and not isolated ablations. The linked GitHub repositories of ranks 3 and 4, the public baseline notebook and the slide decks were not opened. Quotes were returned by a small extraction model and may differ from the pages in punctuation."
+  }
+}
