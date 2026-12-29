@@ -71,7 +71,7 @@ Each entry of `solutions` is one team's solution that you read, top and contrast
 | `summary` | The solution in two to four sentences. |
 | `key_points` | Three to seven points, most important first, with numbers where the source gives them. |
 | `what_didnt_work` | Negative results the team reports. These are as valuable as the positives. |
-| `stack` | Lowercase tokens for models, libraries, and techniques, for example `deberta-v3-large`, `lightgbm`, `awp`. |
+| `stack` | Lowercase tokens for the models, libraries, and techniques of the submitted solution, for example `deberta-v3-large`, `lightgbm`, `awp`. Agents search these tokens to find who used a method, so what the team tried and dropped goes in `what_didnt_work` and not here. |
 
 Each entry of `insights` is one difference between the top and the field. Write four to eight per competition, at least three where the sources allow:
 
