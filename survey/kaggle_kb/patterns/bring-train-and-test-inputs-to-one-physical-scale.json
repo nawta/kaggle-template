@@ -1,8 +1,8 @@
 {
   "id": "bring-train-and-test-inputs-to-one-physical-scale",
   "title": "When the test set was acquired at another physical scale than the training set, bring both to one scale",
-  "statement": "When the test images or volumes were acquired at a different physical scale than most of the training data (another magnification, another voxel size), several top teams work out the physical scale of each acquisition type and remove the difference: they resample the test input to the training scale, cut and resize patches so that every input is at one scale, or centre the scale augmentation on the ratio between the two. The step was neither exclusive to gold nor required for it: in UBC-OCEAN silver rank 14 also matched scales (WSI downscaled by 0.5, TMA by 0.25), and rank 6 won gold while cutting 256 px patches from both image types in the same way.",
-  "applies_when": "The host states the magnification or voxel size of the test data and it differs from training, or the test set mixes acquisition types that the training set holds in very different shares. What the records show: in UBC-OCEAN the training set had 513 whole-slide images (WSIs) at 20x and 25 tissue microarrays (TMAs) at 40x, while rank 1 planned for at least 60% TMAs in the test set and rank 13 estimated that 65 to 70% of test images were TMA-sized. Rank 1 detected TMAs at test time with a logistic regression on ResNet18 thumbnail features and cut 448 px TMA patches resized to 224, so that every patch was at 20x; rank 8 downsampled the 40x TMAs by 2 and ran a separate TMA pipeline; rank 10 added a magnification-normalization augmentation. The record gives no score for the scale step alone. In Blood Vessel Segmentation the host announced a voxel size of 63 um for the private kidney against 50 um in the training data. Rank 5 resampled the private volume in 3D to 50 um, predicted, and resampled the prediction back (private 0.634 to 0.670 for its ensemble), and rank 3 centred its scale augmentation on 0.8 with a range of 0.55 to 1.05 (private 0.633 to 0.652 and public 0.857 to 0.849 for one model). The public kidney was at the training resolution, so the public score could not reward the fix and could fall with it. Limits: gold rank 6 there measured a resize to 50 um at 0.753 private and 0.799 public against 0.681 and 0.886 for the submission it selected, and did not select it. Rank 24 gained 0.1 private from upscaling the input by 1.2 at inference and explains the gain as a form of dilation, not by the voxel size, and rank 13 reports that scale augmentations did not work and used none. Both records are from medical imaging.",
+  "statement": "When the test images or volumes were acquired at a different physical scale than most of the training data (another magnification, another voxel size), several top teams work out the physical scale of each acquisition type and remove the difference: they resample the test input to the training scale or the training images to the test scale, cut and resize patches so that every input is at one scale, or centre the scale augmentation on the ratio between the two. The step was neither exclusive to gold nor required for it: in UBC-OCEAN silver rank 14 also matched scales (WSI downscaled by 0.5, TMA by 0.25), and rank 6 won gold while cutting 256 px patches from both image types in the same way.",
+  "applies_when": "The host states the magnification or voxel size of the test data and it differs from training, or the test set mixes acquisition types that the training set holds in very different shares, or objects of a known physical size look larger or smaller in the test images than in the training images. What the records show: in UBC-OCEAN the training set had 513 whole-slide images (WSIs) at 20x and 25 tissue microarrays (TMAs) at 40x, while rank 1 planned for at least 60% TMAs in the test set and rank 13 estimated that 65 to 70% of test images were TMA-sized. Rank 1 detected TMAs at test time with a logistic regression on ResNet18 thumbnail features and cut 448 px TMA patches resized to 224, so that every patch was at 20x; rank 8 downsampled the 40x TMAs by 2 and ran a separate TMA pipeline; rank 10 added a magnification-normalization augmentation. The record gives no score for the scale step alone. In Blood Vessel Segmentation the host announced a voxel size of 63 um for the private kidney against 50 um in the training data. Rank 5 resampled the private volume in 3D to 50 um, predicted, and resampled the prediction back (private 0.634 to 0.670 for its ensemble), and rank 3 centred its scale augmentation on 0.8 with a range of 0.55 to 1.05 (private 0.633 to 0.652 and public 0.857 to 0.849 for one model). The public kidney was at the training resolution, so the public score could not reward the fix and could fall with it. Limits: gold rank 6 there measured a resize to 50 um at 0.753 private and 0.799 public against 0.681 and 0.886 for the submission it selected, and did not select it. Rank 24 gained 0.1 private from upscaling the input by 1.2 at inference and explains the gain as a form of dilation, not by the voxel size, and rank 13 reports that scale augmentations did not work and used none. In NOAA Fisheries Steller Sea Lion Population Count the record describes teams finding the difference in the images themselves. Rank 5 measured the test scale at about 2x the training scale, with some animals more than 3x larger, and rescaled each test image to an estimated scale (about 23 to 15.9; the write-up does not say whether public or private). Rank 2 downscaled the test images 2x, a value it set by looking at the images, rank 4 downscaled them to 0.4 to 0.5x and trained two of its three models with scale augmentation, up to 0.66 to 1.5, rank 6 rescaled each test image from the longest detected box, and rank 3 found no scale factor per image and submitted a simple ensemble of its predictions at different scale factors. The step was not limited to gold there either: silver rank 19 rescaled all test images to 0.6x, while the write-ups of ranks 25 (silver), 67 (bronze) and 163 (no medal) mention neither the scale difference nor a rescaling of the test images. In HuBMAP + HPA - Hacking the Human Body rank 3 rescaled the training images instead: it brought them to the HuBMAP resolution of the target with a factor per organ (prostate 0.15, lung 0.5, the others 1, each with a further factor of 2) and ran validation and inference at that scale. The record gives no score for the step. Three of the four records are from medical imaging, and the fourth counts animals in photographs.",
   "how_to_apply": [
     "Find the physical size of a pixel or voxel for every acquisition type in the training set, and for the hidden test set from what the host announces about it.",
     "Choose one target scale and bring every input to it: downsample the finer type, or resample the test volume to the training spacing, predict, and resample the prediction back.",
@@ -13,7 +13,9 @@
   ],
   "anti_pattern": "Feeding test pixels to the model as they come although one pixel or voxel covers a different physical size than in training. The records say little about the field here: in UBC-OCEAN the silver write-up at rank 38 describes no scale matching, and in Blood Vessel Segmentation gold rank 6 left its 50 um submission unselected, 0.072 better on private and 0.087 worse on public than the one it chose, without giving a reason.",
   "domains": [
-    "medical_imaging"
+    "medical_imaging",
+    "image",
+    "geospatial"
   ],
   "categories": [
     "data_understanding",
@@ -22,7 +24,9 @@
   ],
   "supporting_insights": [
     "UBC-OCEAN/i1",
-    "blood-vessel-segmentation/i3"
+    "blood-vessel-segmentation/i3",
+    "noaa-fisheries-steller-sea-lion-population-count/i1",
+    "hubmap-organ-segmentation/i1"
   ],
   "evidence": [],
   "tags": [
@@ -40,6 +44,9 @@
     "wsi",
     "train test shift",
     "public score cannot show it",
+    "object size in pixels",
+    "rescale test images",
+    "per-image scale estimate",
     "倍率",
     "解像度",
     "リサンプリング"
