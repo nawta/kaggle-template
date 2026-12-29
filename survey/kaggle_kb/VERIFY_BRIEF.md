@@ -111,6 +111,6 @@ Fences of this pass: no web access. Add no claim, number or team that the record
 
 In the sixth wave this pass changed 167 statements in 25 records, 102 of them under step 4, and left 34 open. Nobody has checked its changes a second time. Step 2 did not list `survey.limitations` and the `sources` notes then, and the maintainer corrected five such statements by hand afterwards. Step 4 does not cover the solution entries, so a solution summary can still say more than the record supports.
 
-In the seventh wave it changed 206 statements in 24 records, 122 of them under step 4, and left 43 open. Four of the open ones were `stack` tokens in three records that a corrected insight contradicted. Step 2 did not list `stack` then, and the maintainer removed the four by hand.
+In the seventh wave it changed 206 statements in 24 records, 122 of them under step 4, and left 43 open. Four of the open ones were about `stack` tokens in three records that a corrected insight contradicted, five tokens in four solution entries. Step 2 did not list `stack` then, and the maintainer removed the five by hand.
 
 In the eighth wave it changed 219 statements in 24 records, 134 of them under step 4, and left 45 open. Its reports show `stack` tokens removed in two records and left open in five. One of the five named a method that the team had compared and not submitted. Step 2 did not name that case then, and the maintainer removed the token by hand.
