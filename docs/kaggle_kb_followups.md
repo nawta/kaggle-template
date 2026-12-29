@@ -2175,6 +2175,8 @@
 - `covid19-global-forecasting-week-5`: 9 位より下の解説を読めなかった。3 位の解説は削除されていた。2 位の第5週のモデルは分からない。
 - `g-research-crypto-forecasting`: 金メダル圏より下で読めた解説は 1 件（14 位の短い投稿）。1 位の解説は無く、1 位についての出典は主催者のまとめだけである。
 
+`PASS` と報告した調査者のうち 2 体も、同じ基準に届いていない（記録の点検をした Codex が、調査の手順の問題の一覧から見つけた）。`fide-google-efficiency-chess-ai-challenge` は金メダル圏より下の解説が 1 件（49 位）だけ、`konwinski-prize` も 1 件（15 位）だけである。どちらも、自分の報告の「手順の問題」にそう書いたうえで `PASS` としている。指示書は、3 通りのリンク探しを 1 つでも省いたら `ISSUES` と決めているが、対比の解説が 2 件に届かないときにどちらを報告するかは決めていない。第7波から第9波の `PASS` の報告に同じものがあるかは、語で拾っただけで（`vesuvius-challenge-ink-detection` が当たり、これは `ISSUES` と報告している）、1 件ずつは読んでいない。
+
 ## ai-mathematical-olympiad-prize
 
 - solutions r3 key_points: says the gain over the public notebook came from throughput and from the vote rule, and contrasts it with repeated single generations in the public notebook. The rank 3 write-up only calls its solution an adaptation of that notebook and lists no differences from it.
@@ -2343,3 +2345,15 @@
 
 - solutions r32 summary: 回転のヘッドを 'the rotation head of the hocop1 kernel' と書く。README は 'The implementation of Rotation head came from a great public kernel in this competition.' と書くだけで、hocop1 の名前は参考文献のリンクのアドレスにしか出てこない。参考文献に並ぶカーネルのうちどれのことかを、README は言っていない。
 - solutions r32 key_points: 'Model selection on validation mAP computed after every epoch, not on validation loss' と書く。README は mAP を 'the monitering metric of training' にして検証の損失は見なかったと書いていて、モデルの選定とは言っていない。言い方の違いである。
+
+# 記録の点検（Codex、2026-12-30 の途中の回）がレコードについて挙げた点
+
+実行の途中で、別の系統のモデル（Codex）に判断の記録を読ませた（UTC では 12-29 の 21:27 から 21:32、コミット `3c43bd4`）。挙げられた点のうち、レコードの中身についての 2 件を下に載せる。どちらも保守者は直していない。
+
+## noaa-fisheries-steller-sea-lion-population-count
+
+- i4 の判定は `supported` だが、照合者の注は「insight 自身が言うとおり、また聞きの報告として支持した」と書いている。1 位の後処理（幼獣を 50% 足す、など）を、5 位、2 位、4 位のチームの記述と数値で確かめたもので、1 位自身のページでは確かめられていない（1 位のノートブックは本文が読めなかった）。照合の指示書は、主張ごとにそのチームのページを選ぶよう求めている。判定を変えるかどうかは、照合者の読み直しで決める。
+
+## pokemon-tcg-ai-battle-challenge-strategy
+
+- i3 の `winners_did` は「1〜8 位はすべて小さい Transformer の方策を学習した」と書く。照合者は、2 位の解説が「four-layer attention network」と書くだけで Transformer という語を使っていないと報告し、直さずに残した（上の第9波の節にある）。定石 `pick-planning-imitation-or-rl-by-game-dynamics` はこの文をそのまま引いていた。定石の側は、第10波の分の更新のあとで「小さい方策ネットワーク」に狭める。insight の側は、照合者の読み直しが要る。
