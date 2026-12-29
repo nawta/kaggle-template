@@ -84,3 +84,29 @@ Plan the calls before the first fetch. List the pages that each insight needs an
 ## Report
 
 One line per slug: `PASS`, `ISSUES`, or `BLOCKED`, then the verdict counts, the number of corrections, and the number of insights without a check. Then one line for each insight whose claim you narrowed, changed, or found `unsupported`, or that you deleted, if patterns cite it: the insight id, what changed, and the pattern ids. Then the `Left unchanged:` lines of step 6. Apart from those two groups of lines, keep the report under 12 lines.
+
+## Finishing a record whose verifier ran out of calls
+
+This section is not for the verifier of the steps above. It is for a second verifier, started when the first one left insights without a check because its sixteen calls ran out. The kickoff names the record, the insights that have no check, and the pages that the first verifier said they still need.
+
+1. Follow the steps above for the named insights only. The limit is twelve calls.
+2. Read first the `note` of the existing checks and the `corrections` list in `verification/<slug>.json`, so that you do not fetch again what they already quote.
+3. Keep every check of the other insights exactly as it is, with its `content_hash`. Do not edit an insight that has a check, and do not change the `id`, `rank` or `team` of a solution. Either makes a sealed verdict stale.
+4. An insight gets a check only when the pages of the teams it is about were read, as step 4 above says. If the calls run out again, leave it without a check and name the pages it still needs.
+
+No second verifier is started when the first one returned nothing at all, for example because a safety classifier stopped it. The maintainer puts such a record on `queue/blocked.jsonl` and tells the user. In the fifth wave three records needed a run of their own for 11 insights. In the sixth wave this step ran inside the survey run and was needed once, for 1 of 162 insights.
+
+## The summary pass after a check
+
+This section is for a third agent, which runs after the verifier and reads no web page. Agents read the summaries of a record first. A summary must not repeat what the verifier corrected in an insight, and it must not say more than the record supports.
+
+1. Read `competitions/<slug>.json` and `verification/<slug>.json`. Every `partial` check and every entry of `corrections` says what an insight used to claim and what the source says. The insights already carry the corrected text.
+2. Read the fields that no verdict covers: `summary`, `baseline`, `what_separated_top`, `leaderboard_note`, and for each solution `summary`, `key_points` and `what_didnt_work`. Look for a statement that repeats a claim in its old form: a number that a check changed, a rank or a team that a check removed, a method credited to more teams than the source supports, or "all", "most" or "every" where a check narrowed it.
+3. Rewrite each such statement so that it agrees with the corrected insight and the verifier's note. Keep the rest of the sentence. If the record and the notes do not show what the correct statement is, leave it and report it as left open.
+4. Read `summary`, `baseline`, `what_separated_top` and `leaderboard_note` once more for statements that say more than the record supports, also where no check corrected anything: a practice credited to "the top teams", "all" or "most" teams when the insights and the solution entries name fewer, or a sentence that reads as if every named team did every listed thing. Narrow it to the ranks that the record names.
+5. For every statement you change, append one line to `corrections` in the verification file, starting with `summary fields (consistency pass): `. Keep the lines of an earlier pass.
+6. Gate: `python3 tools/kaggle_kb.py validate survey/kaggle_kb/competitions/<slug>.json survey/kaggle_kb/verification/<slug>.json` exits 0 and prints no `stale verdict` line.
+
+Fences of this pass: no web access. Add no claim, number or team that the record does not state. Never edit an entry of `insights[]`, the `id`, `rank` or `team` of a solution, or `checks` in a verification file. Report `CONSISTENT`, `CORRECTED` or `BLOCKED`, the number of statements changed, and the statements left open. The maintainer copies the open ones to `docs/kaggle_kb_followups.md`.
+
+In the sixth wave this pass changed 167 statements in 25 records, 102 of them under step 4, and left 34 open. Nobody has checked its changes a second time.
