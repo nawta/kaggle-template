@@ -1027,3 +1027,9 @@
 - `google-universal-image-embedding`: discussion の一覧と、銀・銅の検索を実行していない。
 - `halite`: 一覧が 12 件の writeup を挙げていたので、discussion の一覧を取得していない。
 - `tensorflow2-question-answering`: 一覧と「Medal Solutions」のスレッドがリンクを挙げていたので、discussion の一覧を取得していない。
+
+2026-12-29 の追記。調査者の記録にある取得先の URL から数え直すと、第6波で discussion の一覧を一度も取得していない調査者は 8 体だった。上の 3 件のほかに `godaddy-microbusiness-density-forecasting`、`bms-molecular-translation`、`nfl-health-and-safety-helmet-assignment`、`hpa-single-cell-image-classification`、`siim-acr-pneumothorax-segmentation`。8 体とも `PASS` と報告した。
+
+第5波では 24 体のうち 14 体が取得していない: `czii-cryo-et-object-identification`、`llm-20-questions`、`image-matching-challenge-2024`、`g2net-detecting-continuous-gravitational-waves`、`bengaliai-speech`、`stanford-ribonanza-rna-folding`、`AI4Code`、`indoor-location-navigation`、`open-problems-multimodal`、`chaii-hindi-and-tamil-question-answering`、`jigsaw-multilingual-toxic-comment-classification`、`rfcx-species-audio-detection`、`human-protein-atlas-image-classification`、`humpback-whale-identification`。
+
+この会話で走らせた 6 回の調査の実行を合わせると、調査者 136 体のうち 66 体（表は `logs/Log_2026-12-29.md` の「調査者は discussion の一覧を取得していたか」）。取得した調査者のレコードは、一覧（kaggle-solutions）に無い順位の解法を 1 件あたり 1.79 件持ち、取得していない調査者のレコードは 1.42 件だった。調査者が自分で省くかどうかを決めているので、省いたことの効果とは言い切れない。調べ直しはしていない。第7波から、省いたら `ISSUES` と報告するよう指示書を変えた。
