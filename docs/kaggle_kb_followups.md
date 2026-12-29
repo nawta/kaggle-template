@@ -2446,11 +2446,11 @@
 
 調査者 16 体のうち 15 体が `PASS`、1 体が `ISSUES` と報告した。16 体とも 3 通りのリンク探しを試していて、レコードは `validate` を通る。
 
-- `avito-duplicate-ads-detection`: 1 位と 3 位の解説は Medium にあり、直接の取得を拒まれた（HTTP 403。プロキシには送っていない）。1 位は検索の要約 2 件、3 位は検索の要約 1 件とフォーラムのコメント 2 件に基づく。どの insight も 1 位と 3 位を `ranks` に入れていない。`what_separated_top` は、1 位の 0.005 の差の原因は分からないと書いている。
+- `avito-duplicate-ads-detection`: 1 位と 3 位の解説は Medium にある。1 位の解説は直接の取得を拒まれた（HTTP 403。プロキシには送っていない）。3 位の解説は、調査者が試していない。1 位は検索の要約 2 件、3 位は検索の要約 1 件とフォーラムのコメント 2 件に基づく。どの insight も 1 位と 3 位を `ranks` に入れていない。`what_separated_top` は、1 位の 0.005 の差の原因は分からないと書いている。
 
 `herbarium-2020-fgvc7` はメダルの無いコンペ（Knowledge）で、10 位より下の解説は 1 件も見つからなかった。調査者は、指示書の「あれば」という条件を理由に `PASS` と報告している。第10波の節に書いた、下位の解説が基準に届かないときに `PASS` と `ISSUES` のどちらを報告するかが決まっていない、という点の 3 件目である。
 
-`santas-stolen-sleigh` の 3 位のチーム名は、メールアドレスの形をしている（リーダーボードに出ているチーム名）。コミットの前の検査がこれを拾ったが、検査は表示するだけで止めないので、コミット `c1cb811` に入った。push はしていない。チーム名は判定のハッシュに入っているので、書き換えると 3 位を `ranks` に持つ insight の判定が「古い」になり、`seal` のやり直しが要る。伏せるかどうかは、push の前に利用者が決める。
+`santas-stolen-sleigh` の 3 位のチーム名は、メールアドレスの形をしている（リーダーボードに出ているチーム名）。コミットの前の検査がこれを拾ったが、検査は表示するだけで止めないので、コミット `c1cb811` に入った。push はしていない。チーム名は判定のハッシュに入っているので、書き換えると 3 位を `ranks` に持つ insight（6 件）の判定が「古い」になり、`seal` のやり直しが要る。あとのコミットで伏せても、`c1cb811` の履歴には残る。伏せるかどうか、履歴からも外すかどうかは、push の前に利用者が決める。
 
 ## 3d-object-detection-for-autonomous-vehicles
 
@@ -2586,3 +2586,24 @@
 - baseline: says ranks 2 and 5 and the rank 346 author started from one of the three named notebooks. The rank 2 page names 'Stacked Attention Capsule BiLSTM' as an ensemble member, which is not one of the three; the answer for the rank 346 blog showed only 'Public Kernel'. The rank 5 part was not checked.
 - solutions r2 key_points: lists peak_prominences among the functions used for the peak features. The page's code imports it and never uses it.
 - leaderboard_note: gives rank 42's move as public 107th to private 42nd. The write-up says 107th to 44th, and the leaderboard row shows rank 42 with a rise of 58 places.
+
+# 記録の点検（Codex、2026-12-30 の最後の回）がレコードと定石について挙げた点
+
+実行の終わりに、別の系統のモデル（Codex）に判断の記録をもう一度読ませた（UTC では 12-29 の 22:43 から 22:48、コミット `258b8dd`）。挙げられた点のうち、レコードと定石の中身についてのものを下に載せる。保守者は、1 件目を除いて確かめていないし、直していない。
+
+## 第10波と第11波の `supported` の insight
+
+- 点検は、`supported` の insight 4 件で、本文に名前の出るチーム 6 つの出典の URL が `evidence` に入っていないと挙げた。照合の指示書は、主張ごとにそのチームのページを選ぶよう求めている。例として挙げられたのは `santas-stolen-sleigh` の insight（レコードの 409 行から 439 行）と `ubiquant-market-prediction` の insight（431 行から 460 行）。残りの 2 件がどれかは、点検の出力に無い。
+
+## rerank-retrieval-by-labels-assigned-from-train-neighbours（定石）
+
+- 「2019 年の 9 位（金）も記述子の空間にとどまった」という記述が 3 か所にある（`statement`、`applies_when`、`anti_pattern`）。引用先の `landmark-retrieval-2019/i2` の `field_did` にある文だが、照合者の注が読んだと書くページ（11、15、26、41 位）に 9 位は入っていない。判定は `field_did` を扱わないので、この 3 か所は照合されていない記述に立っている。保守者が手順 7 の通読で気づいた点である。
+
+## vsb-power-line-fault-detection
+
+- solutions r13 key_points: 位相をそろえた信号が 'start at 0 and rise' と書く。保守者の抜き取りの取得では、README の「信号が 0 を横切る 2 点を探す」という文しか返らず、「上がる」は確かめられなかった（`docs/guardrail_audit/spot_check_wave11_vsb_r13.md`）。
+- solutions r13 sources の注: 'README of the repository titled 13th place solution' と書く。この言葉はリポジトリの説明で、README の題ではない。言い方の違いである。
+
+## memorize-known-test-cases-only-where-the-table-is-cheaper-than-the-rule（定石）
+
+- 別の系統の読み手の置き換え（指摘 34）は、「誤ったプログラムは 0.001 点」という数に立っていた。照合者の注は、この数を読んでいないと書いている。保守者が点検のあとで、insight の `transfer` の言い方（スコアにはすべてのテストの合格が要る）に直した。`google-code-golf-2025/i7` の `impact` と `why_it_mattered` には 0.001 が残っている。
