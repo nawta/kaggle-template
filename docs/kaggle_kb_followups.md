@@ -706,7 +706,7 @@
 
 2026-12-29 に、第6波の 24 コンペを調査して照合した。照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。この波から、突き合わせは、レコードが示す以上のことを言っている文（「上位のチームは」「すべて」「ほとんど」）も狭める。下は、そのとき直せずに残された記述（19 コンペ、33 件）。
 上の一覧と同じく、報告をそのまま載せている。Web の取得はしていないので、どれも未確認。
-4 件は、突き合わせの担当が触れない欄（`survey.limitations` と `sources` の注）にあり、レコードの中の記述だけで決まる（`llm-prompt-recovery` の 1 件目、`mitsui-commodity-prediction-challenge` の 1 件目と 2 件目、`santa-2025` の 1 件目）。まだ直していない。
+4 件は、突き合わせの担当が触れない欄（`survey.limitations` と `sources` の注）にあり、レコードの中の記述だけで決まる（`llm-prompt-recovery` の 1 件目、`mitsui-commodity-prediction-challenge` の 1 件目と 2 件目、`santa-2025` の 1 件目）。この 4 件は、2026-12-29 に保守者がレコードの記述に合わせて直した（各レコードの照合ファイルの `corrections` に `summary fields (maintainer, …)` で始まる行がある）。下の一覧には、報告のまま残してある。
 
 ## arc-prize-2026-arc-agi-3
 

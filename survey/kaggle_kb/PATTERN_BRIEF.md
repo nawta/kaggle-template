@@ -36,7 +36,7 @@ Field rules:
 - `how_to_apply` has three to six concrete steps.
 - `anti_pattern` says what the field does instead, which is what costs them the medal.
 - `domains` lists the `taxonomy.json` domains the pattern is limited to. Leave it empty when the pattern is general.
-- `categories` uses `taxonomy.json` categories. The first one is the primary category.
+- `categories` uses `taxonomy.json` categories. The first one is the primary category. To see the valid values of `domains` and `categories`, open `survey/kaggle_kb/taxonomy.json` with your file-reading tool. In the pass of 2026-12-29 three agents ran an inline Python script for this, which the kickoff did not allow.
 - `supporting_insights` lists insight ids from the competition records. Each id must exist.
 - `evidence` lists sources outside the competition records, each with a `note` that says what the source states. Prefer a short quote in the note.
 - A pattern without an `evidence` entry must cite insights from at least two different competitions. `validate` rejects it otherwise. With an `evidence` entry, one insight or none is enough.
@@ -85,6 +85,7 @@ Your kickoff names a set of primary categories and a list of insight ids that no
      - a medal that the insight does not give ("silver rank 31") (4);
      - a condition of the insight left out, such as "kept every tile" without the threshold that chose the tiles (4);
      - silence read as absence: "did not train X" where the record says that the write-up reports no X (2).
+     The list did not lower the count in the pass that first read it (89 flags in 57 of 106 patterns, from a reader whose prompt named more kinds than before). The largest group there was the left-out condition: a score without the setting it was measured under (the model, the subset, the number of updates or repetitions), or a step without the condition that the insight attaches to it. Carry each number with its setting.
    - Where competitions disagree, say so in `applies_when` and cite both. An insight that shows the rule failing or reaching its limit is a counterexample, and `applies_when` must name it as one, with its competition. The file has one list for support and counterexamples, so only the text tells them apart.
    - Keep the `id`, the `evidence` entries, and the insights that a pattern cites now. If the verdict of an insight that it cites now is no longer `supported` or `partial`, name the pattern and the insight in your report.
    - List `leak_exploitation` among the `categories` of a pattern whose rule uses information that is not available at inference time, or that exists only through a flaw of the data. Readers filter on it.
@@ -113,7 +114,7 @@ The agents' reports are not the state of the files. Before the patterns of a pas
    `python3 tools/kaggle_kb.py sql "select p.id pattern, i.id insight from patterns p join insights i on instr(p.statement || ' ' || p.applies_when || ' ' || p.anti_pattern || ' ' || (select coalesce(group_concat(s.text, ' '), '') from pattern_steps s where s.pattern_id = p.id), i.id) > 0 where not exists (select 1 from pattern_insights c where c.pattern_id = p.id and c.insight_id = i.id)"`
 4. `git diff HEAD -- survey/kaggle_kb/patterns` removes no id from a `supporting_insights` list unless the second reader named it, changes no `id`, and removes no `evidence` entry.
 5. No pattern is reported as blocked. Resolve each one first.
-6. Have a reader from another model family check the new and changed sentences against the insights and verifier notes they rest on. On 2026-12-29 such a reader found 34 overstated passages in 27 of the 77 patterns of one pass, and 139 in 73 of the 103 older patterns, all after the second reader.
+6. Have a reader from another model family check the new and changed sentences against the insights and verifier notes they rest on. On 2026-12-29 such a reader found 34 overstated passages in 27 of the 77 patterns of one pass, and 139 in 73 of the 103 older patterns, all after the second reader. In the pass for waves 5 and 6 it flagged 89 passages in 57 of 106 patterns, and 87 were applied. Read every flag and its replacement against the insight before you apply it: in that pass 9 replacements had to be rewritten and 2 flags were wrong. Keep the flags and what was done with each under `docs/guardrail_audit/`.
 7. Read every changed `statement` and at least one new pattern in full with the insights it cites.
 
 ## Fences
