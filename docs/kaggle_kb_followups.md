@@ -3568,3 +3568,11 @@ PDF の出典は、第14波と同じ読み方がされた。23 のエージェ�
 - solutions r188 summary: 3 つのネットワークを「fine-tuned」と書く。README は、VGG-16 と ResNet について ImageNet で事前学習した重みを挙げ、一から学習したものは収束しなかったと書く。「fine-tuned」の語は無く、VGG-19 の事前学習の重みは挙げていない。
 - solutions r188 summary と i4 の field_did: 「whole images」と書く。README はサイズの変更（640x480 から 224x224）だけを書き、切り抜きには触れていない。「whole」の語は無い。
 - solutions r188 key_points: CAM を「for visualisation only」と書く。README は可視化の見出しの下に載せているだけで、「only」はレコードの語である。
+
+# PR 19 の検証者（Opus）がレコードについて挙げた点
+
+main へ入れる前に、この変更を書いていないエージェント（Opus）が、第14波と第15波のレコード 2 件と新設の定石 3 件を、引用する insight と照合者の注に突き合わせて読んだ（2026-12-30、Web の取得なし。全文は PR 19 のコメント）。定石 3 件に言い過ぎは見つからなかった。レコードについて 1 件を挙げた。直していない。insight を直すと照合の判定が「古い」になり、`seal` のやり直しが要る。
+
+## santa-gift-matching
+
+- i5 の題: 「With a reachable optimum the order at the top was the order of arrival」と、上位の順が到着の順だったことを事実として書く。同じ insight の `field_did` は、同点が提出の時刻で並べられたことは 2 位の説明からの推定で、規則のページは読んでいないと書いている。照合者の注が確かめたのは 2 つの時刻で、同点の決め方ではない。この insight を引用する定石（`race-to-the-best-value-when-many-teams-will-tie-on-it`）の本文は、到着の順を「推定」と書いている。
