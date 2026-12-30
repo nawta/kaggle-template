@@ -3,14 +3,15 @@
 
 Design doc: docs/kaggle_kb_saturation.md (what each indicator means, its biases, and the measured series)
 Related: tools/kaggle_kb.py (loads and validates the records; this module reads the knowledge base through it),
-    survey/kaggle_kb/waves.json (which competitions entered in which wave, whether the pattern update for the wave
-    was accepted, and which patterns that update created; kept by hand, see the design doc),
-    tests/test_kb_saturation.py (behavior tests), docs/kaggle_kb.md (the knowledge base itself)
+    survey/kaggle_kb/waves.json (the waves, the accepted pattern updates and the patterns each one created;
+    kept by hand, see the design doc), tests/test_kb_saturation.py (behavior tests),
+    docs/kaggle_kb.md (the knowledge base itself)
 Standard library only, like tools/kaggle_kb.py.
 
-Two counts of new rules per wave. `new_rules` is retrospective: it takes the patterns as they are now and asks in which
-wave each one first had two competitions behind it. `created_rules` is what happened: the patterns that the update for
-that wave created and that still exist. Usage: python3 tools/kb_saturation.py [--root DIR]
+Two counts of new rules. `new_rules` is retrospective: it takes the patterns as they are now and asks in which wave
+each one first had two competitions behind it. `created_rules` is what happened: the patterns that one accepted
+pattern update created and that still exist. The table describes one commit, so the command prints none when the
+files it reads differ from the commit. Usage: python3 tools/kb_saturation.py [--root DIR]
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import math
 import statistics
 import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,20 +30,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaggle_kb  # noqa: E402
 
 CHECKED = ("supported", "partial")  # the verdicts that allow a pattern to cite an insight
-MEASURED = ("competitions", "patterns", "verification", "waves.json")  # what the table is computed from
+MEASURED = (
+    "competitions",
+    "patterns",
+    "verification",
+    "taxonomy.json",
+    "waves.json",
+)  # what the table is computed from
 
 
 @dataclass(frozen=True)
-class Wave:
-    """One batch of competitions, as waves.json records it.
+class Update:
+    """One accepted pattern update: the waves whose insights it was offered, and the ids of the patterns it created."""
 
-    `patterns_updated` says that a pattern update which was offered this wave's insights has been accepted.
-    Until then the wave has no rule count. `created_patterns` holds the ids of the patterns that update created.
+    waves: list[int]
+    created_patterns: list[str]
+
+
+@dataclass(frozen=True)
+class Waves:
+    """waves.json. A wave is a list of slugs; its number is its place in `competitions`.
+
+    A wave counts as updated once an update lists it. `seed_patterns` are patterns written outside any update.
     """
 
-    competitions: list[str]
-    patterns_updated: bool
-    created_patterns: list[str]
+    competitions: list[list[str]]
+    updates: list[Update]
+    seed_patterns: list[str]
 
 
 @dataclass(frozen=True)
@@ -58,7 +72,7 @@ class View:
     `patterns` maps a pattern id to the insight ids it cites. `stacks` maps a slug to the stack tokens of its solutions.
     """
 
-    waves: list[Wave]
+    waves: Waves
     insights: dict[str, Insight]
     patterns: dict[str, list[str]]
     stacks: dict[str, set[str]]
@@ -66,15 +80,20 @@ class View:
 
 @dataclass(frozen=True)
 class Row:
-    """The indicators of one wave. Counts only; render() derives the shares and the running totals."""
+    """The indicators of one wave. Counts only; render() derives the shares and the running totals.
+
+    `update` is the number of the update that covers the wave, or None while no accepted update does.
+    `created_rules` is set on the last wave of an update and belongs to all `update_competitions` of that update.
+    """
 
     wave: int
     competitions: int
     insights: int
     checked: int
-    patterns_updated: bool
+    update: int | None
     new_rules: int  # patterns whose second competition entered in this wave
-    created_rules: int  # patterns that the update for this wave created and that still exist
+    created_rules: int | None  # patterns that the update created and that still exist
+    update_competitions: int  # competitions of all waves of that update
     under_earlier_rule: int  # checked insights under a pattern that had two competitions before this wave
     under_new_rule: int  # checked insights under patterns that got their second competition in this wave or later
     unplaced: int  # checked insights under no pattern that has two competitions
@@ -84,7 +103,7 @@ class Row:
 
 def rule_waves(view: View) -> dict[str, int | None]:
     """The wave in which each pattern first had two competitions among its checked citations, or None if it never had."""
-    wave_of = {slug: number for number, wave in enumerate(view.waves) for slug in wave.competitions}
+    wave_of = {slug: number for number, slugs in enumerate(view.waves.competitions) for slug in slugs}
     result = {}
     for pattern_id, cited in view.patterns.items():
         slugs = {
@@ -104,24 +123,32 @@ def indicators(view: View) -> list[Row]:
         if rule_wave[pattern_id] is not None:
             for insight_id in cited:
                 cited_by[insight_id].append(pattern_id)
+    update_of = {wave: number for number, update in enumerate(view.waves.updates) for wave in update.waves}
     seen_tokens: set[str] = set()
     rows = []
-    for number, wave in enumerate(view.waves):
-        in_wave = set(wave.competitions)
+    for number, slugs in enumerate(view.waves.competitions):
+        in_wave = set(slugs)
         ids = [insight_id for insight_id, insight in view.insights.items() if insight.slug in in_wave]
         checked = [insight_id for insight_id in ids if view.insights[insight_id].checked]
         ruled = sum(1 for insight_id in checked if cited_by[insight_id])
         earlier = sum(1 for insight_id in checked if any(rule_wave[p] < number for p in cited_by[insight_id]))
-        tokens = set().union(*(view.stacks.get(slug, set()) for slug in wave.competitions))
+        tokens = set().union(*(view.stacks.get(slug, set()) for slug in slugs))
+        update = view.waves.updates[update_of[number]] if number in update_of else None
+        closes_update = update is not None and number == max(update.waves)
         rows.append(
             Row(
                 wave=number,
-                competitions=len(wave.competitions),
+                competitions=len(slugs),
                 insights=len(ids),
                 checked=len(checked),
-                patterns_updated=wave.patterns_updated,
+                update=update_of.get(number),
                 new_rules=sum(1 for entered in rule_wave.values() if entered == number),
-                created_rules=sum(1 for pattern_id in set(wave.created_patterns) if pattern_id in view.patterns),
+                created_rules=(
+                    sum(1 for pattern_id in set(update.created_patterns) if pattern_id in view.patterns)
+                    if closes_update
+                    else None
+                ),
+                update_competitions=sum(len(view.waves.competitions[wave]) for wave in update.waves) if update else 0,
                 under_earlier_rule=earlier,
                 under_new_rule=ruled - earlier,
                 unplaced=len(checked) - ruled,
@@ -150,54 +177,77 @@ def forecast(points: list[tuple[float, float]], more: int) -> float:
     return scale * (last + more) ** exponent - scale * last**exponent
 
 
-def read_waves(root: Path) -> tuple[list[Wave], list[str]]:
-    """The waves of waves.json and what is wrong with the file. A competition belongs to one wave."""
+def strings(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def read_waves(root: Path) -> tuple[Waves, list[str]]:
+    """waves.json and what is wrong with it. A competition is in one wave, a wave in one update, a pattern listed once."""
     path = root / "waves.json"
+    empty = Waves(competitions=[], updates=[], seed_patterns=[])
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
-        return [], [f"{path}: {error}"]
-    entries = data.get("waves") if isinstance(data, dict) else None
-    if not isinstance(entries, list):
-        return [], [f'{path}: expected an object with a "waves" list']
-    waves, errors, seen = [], [], set()
-    for number, entry in enumerate(entries):
-        where = f"{path}: waves[{number}]"
-        names = entry.get("competitions") if isinstance(entry, dict) else None
-        created = entry.get("created_patterns") if isinstance(entry, dict) else None
-        if not (isinstance(names, list) and names and all(isinstance(name, str) for name in names)):
-            errors.append(f"{where}.competitions: expected a list of slugs that is not empty")
-            continue
-        if not isinstance(entry.get("patterns_updated"), bool):
-            errors.append(f"{where}.patterns_updated: expected true or false")
-            continue
-        if not (isinstance(created, list) and all(isinstance(name, str) for name in created)):
-            errors.append(f"{where}.created_patterns: expected a list of pattern ids")
-            continue
-        repeated = sorted(seen.intersection(names) | {name for name in names if names.count(name) > 1})
+        return empty, [f"{path}: {error}"]
+    if not (isinstance(data, dict) and isinstance(data.get("waves"), list) and data["waves"]):
+        return empty, [f'{path}: expected an object with a "waves" list that is not empty']
+    errors = []
+    competitions = [entry.get("competitions") if isinstance(entry, dict) else None for entry in data["waves"]]
+    for number, slugs in enumerate(competitions):
+        if not (strings(slugs) and slugs):
+            errors.append(f"{path}: waves[{number}].competitions: expected a list of slugs that is not empty")
+    if not strings(data.get("seed_patterns")):
+        errors.append(f"{path}: seed_patterns: expected a list of pattern ids")
+    updates = []
+    for number, entry in enumerate(data.get("updates") if isinstance(data.get("updates"), list) else [None]):
+        waves = entry.get("waves") if isinstance(entry, dict) else None
+        if not (
+            isinstance(waves, list)
+            and waves
+            and all(type(wave) is int and 0 <= wave < len(competitions) for wave in waves)
+        ):
+            errors.append(f"{path}: updates[{number}].waves: expected a list of wave numbers below {len(competitions)}")
+        elif not strings(entry.get("created_patterns")):
+            errors.append(f"{path}: updates[{number}].created_patterns: expected a list of pattern ids")
+        else:
+            updates.append(Update(waves=waves, created_patterns=entry["created_patterns"]))
+    if errors:
+        return empty, errors
+    waves = Waves(competitions=competitions, updates=updates, seed_patterns=data["seed_patterns"])
+    for what, names in (
+        ("competition", [slug for slugs in competitions for slug in slugs]),
+        ("wave in updates", [str(wave) for update in updates for wave in update.waves]),
+        ("pattern", waves.seed_patterns + [name for update in updates for name in update.created_patterns]),
+    ):
+        repeated = sorted(name for name, times in Counter(names).items() if times > 1)
         if repeated:
-            errors.append(f"{where}.competitions: listed more than once: {', '.join(repeated)}")
-        seen.update(names)
-        waves.append(Wave(competitions=names, patterns_updated=entry["patterns_updated"], created_patterns=created))
+            errors.append(f"{path}: {what} listed more than once: {', '.join(repeated)}")
     return waves, errors
 
 
-def uncommitted(root: Path) -> list[str] | None:
-    """The files behind the table that differ from the last commit, or None when git cannot tell."""
+def git(root: Path, *args: str) -> str | None:
     try:
-        out = subprocess.run(
-            ["git", "status", "--porcelain", "--untracked-files=all", "--", *MEASURED],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         return None
-    return [line[3:] for line in out.splitlines() if line.strip()]
 
 
-def view_of(kb: kaggle_kb.Kb, waves: list[Wave]) -> View:
+def committed_state(root: Path) -> tuple[str, list[str]]:
+    """The commit of the working tree, and why the files behind the table are not exactly that commit."""
+    commit = git(root, "rev-parse", "HEAD")
+    status = git(root, "status", "--porcelain", "--untracked-files=all", "--", *MEASURED)
+    tracked = git(root, "ls-files", "-z", "--", *MEASURED)  # paths relative to root, not quoted
+    if commit is None or status is None or tracked is None:
+        return "", [f"git could not name the commit of {root}, so the table would belong to no commit"]
+    found = [f"not committed: {line[3:]}" for line in status.splitlines() if line.strip()]
+    known = {(root / name).resolve() for name in tracked.split("\0") if name}
+    on_disk = [root / name for name in MEASURED if (root / name).is_file()]
+    on_disk += [path for name in MEASURED if (root / name).is_dir() for path in (root / name).glob("*.json")]
+    found += [f"not tracked by git: {path}" for path in sorted(on_disk) if path.resolve() not in known]
+    return commit.strip(), found
+
+
+def view_of(kb: kaggle_kb.Kb, waves: Waves) -> View:
     return View(
         waves=waves,
         insights={
@@ -219,6 +269,7 @@ COLUMNS = (
     "cum_competitions",
     "insights",
     "checked",
+    "update",
     "new_rules",
     "cum_rules",
     "rules_per_competition",
@@ -231,50 +282,99 @@ COLUMNS = (
     "stack_tokens",
     "new_stack_tokens",
 )
-NEEDS_AN_UPDATE = COLUMNS[5:14]  # blank for a wave whose insights no accepted pattern update has seen
+# Blank until an accepted pattern update covers the wave. The totals stay blank from the first such wave on.
+NEEDS_AN_UPDATE = (
+    "update",
+    "new_rules",
+    "cum_rules",
+    "rules_per_competition",
+    "created_rules",
+    "created_per_competition",
+    "under_earlier_rule",
+    "under_new_rule",
+    "unplaced",
+    "share_under_earlier_rule",
+)
+
+
+def updated_prefix(rows: list[Row]) -> int:
+    """How many waves from the start are covered by accepted updates, without a gap."""
+    return next((row.wave for row in rows if row.update is None), len(rows))
 
 
 def render(rows: list[Row]) -> str:
     lines = ["\t".join(COLUMNS)]
     competitions = rules = 0
+    prefix = updated_prefix(rows)
     for row in rows:
         competitions += row.competitions
         rules += row.new_rules
+        created = row.created_rules is not None
         cells = {
             **{name: getattr(row, name) for name in COLUMNS if hasattr(row, name)},
             "cum_competitions": competitions,
-            "cum_rules": rules,
+            "cum_rules": rules if row.wave < prefix else "",
             "rules_per_competition": f"{row.new_rules / row.competitions:.2f}",
-            "created_per_competition": f"{row.created_rules / row.competitions:.2f}",
+            "created_rules": row.created_rules if created else "",
+            "created_per_competition": f"{row.created_rules / row.update_competitions:.2f}" if created else "",
             "share_under_earlier_rule": f"{row.under_earlier_rule / row.checked:.3f}" if row.checked else "",
         }
-        if not row.patterns_updated:
+        if row.update is None:
             cells.update(dict.fromkeys(NEEDS_AN_UPDATE, ""))
         lines.append("\t".join(str(cells[name]) for name in COLUMNS))
     return "\n".join(lines)
 
 
 def running_totals(rows: list[Row]) -> list[tuple[int, int]]:
-    """(competitions, rules) after each wave, up to the last wave before one without an accepted pattern update."""
+    """(competitions, rules) after each wave of the updated prefix."""
     points, competitions, rules = [], 0, 0
-    for row in rows:
-        if not row.patterns_updated:
-            break
+    for row in rows[: updated_prefix(rows)]:
         competitions, rules = competitions + row.competitions, rules + row.new_rules
         points.append((competitions, rules))
     return points
 
 
-def problems(root: Path, kb: kaggle_kb.Kb, waves: list[Wave], wave_errors: list[str]) -> list[str]:
-    """Why the table would not describe the committed knowledge base. Empty when it would."""
+def problems(kb: kaggle_kb.Kb, waves: Waves, wave_errors: list[str]) -> list[str]:
+    """Why the files do not add up to a table. Empty when they do."""
     found = list(wave_errors)
     found += [f"{path}: {message}" for path, message in kb.errors]
-    assigned = {slug for wave in waves for slug in wave.competitions}
     if not wave_errors:
+        assigned = {slug for slugs in waves.competitions for slug in slugs}
+        listed = set(waves.seed_patterns).union(*(update.created_patterns for update in waves.updates))
         found += [f"waves.json: no wave lists the record {slug}" for slug in sorted(set(kb.recorded) - assigned)]
         found += [f"waves.json: {slug} has no valid record" for slug in sorted(assigned - set(kb.competitions))]
-    found += [f"not committed: {name}" for name in uncommitted(root) or []]
+        found += [
+            f"waves.json: neither seed_patterns nor an update lists the pattern {name}"
+            for name in sorted(set(kb.patterns) - listed)
+        ]
     return found
+
+
+def notes(view: View, rows: list[Row]) -> list[str]:
+    """Comment lines for the table: what a reader of the counts has to know and cannot see in them."""
+    lines = []
+    listed = view.waves.seed_patterns + [name for update in view.waves.updates for name in update.created_patterns]
+    gone = sorted(set(listed) - set(view.patterns))
+    if gone:
+        lines.append(f"# listed in waves.json and no longer a pattern, so not counted: {', '.join(gone)}")
+    unchecked = Counter(insight.slug for insight in view.insights.values() if not insight.checked)
+    for row in rows:
+        slugs = [slug for slug in view.waves.competitions[row.wave] if unchecked[slug]]
+        if row.update is not None and slugs:
+            parts = ", ".join(f"{slug} {unchecked[slug]}" for slug in sorted(slugs))
+            lines.append(f"# wave {row.wave}: insights without a supported or partial verdict, not counted: {parts}")
+    points = [(x, y) for x, y in running_totals(rows) if x > 0 and y > 0]
+    try:
+        scale, exponent = fit_power_law(points)
+    except ValueError:
+        lines.append("# no power law: fewer than two updated waves have a rule")
+    else:
+        lines.append(
+            f"# power law through the running totals of {len(points)} waves: "
+            f"rules = {scale:.2f} * competitions ** {exponent:.3f}; if it holds, the 24 competitions "
+            f"after the first {points[-1][0]} bring {forecast(points, 24):.1f} new rules"
+        )
+    return lines
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -288,31 +388,26 @@ def main(argv: list[str] | None = None) -> int:
     if taxonomy_errors:
         print("\n".join(f"{args.root}/taxonomy.json: {message}" for message in taxonomy_errors), file=sys.stderr)
         return 2
+    commit, found = committed_state(args.root)
     waves, wave_errors = read_waves(args.root)
     kb = kaggle_kb.load(args.root, vocab)
-    found = problems(args.root, kb, waves, wave_errors)
+    found += problems(kb, waves, wave_errors)
+    commit_after, found_after = committed_state(args.root)
+    if not found and (commit_after, found_after) != (commit, []):
+        found.append("the files changed while they were read")
     if found:
         print("\n".join(found), file=sys.stderr)
         print(
-            "No table: it would not describe a committed knowledge base. Fix the lines above, "
+            "No table: it would not describe one commit of the knowledge base. Fix the lines above, "
             "or run this on a clean checkout of the commit to measure.",
             file=sys.stderr,
         )
         return 1
-    if uncommitted(args.root) is None:
-        print("note: git could not say whether the files are committed, so that was not checked", file=sys.stderr)
-    rows = indicators(view_of(kb, waves))
+    view = view_of(kb, waves)
+    rows = indicators(view)
+    print(f"# commit {commit}")
     print(render(rows))
-    points = running_totals(rows)
-    try:
-        scale, exponent = fit_power_law(points)
-    except ValueError:
-        return 0
-    print(
-        f"# power law through the running totals of {len(points)} waves: "
-        f"rules = {scale:.2f} * competitions ** {exponent:.3f}; "
-        f"if it holds, the next 24 competitions bring {forecast(points, 24):.1f} new rules"
-    )
+    print("\n".join(notes(view, rows)))
     return 0
 
 
