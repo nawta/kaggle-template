@@ -168,6 +168,7 @@ survey/kaggle_kb/
 ├── patterns/            複数コンペに共通する定石。根拠の insight id を持つ
 ├── verification/        検証エージェントの判定。1コンペ1ファイル
 ├── queue/index.jsonl    コンペの一覧（調査キュー）
+├── waves.json           どのコンペがどの波で入ったか、その波の定石の更新が済んだか、更新が新設した定石。保守する人が書く。`tools/kb_saturation.py` が読む（[docs/kaggle_kb_saturation.md](../../docs/kaggle_kb_saturation.md)）
 ├── queue/blocked.jsonl  調査できなかったコンペと、レコードはあるが照合を止めたコンペ。理由つき。保守する人が書く。`queue` はここにあるコンペを出さない
 ├── SURVEY_BRIEF.md      調査エージェントへの指示書
 ├── VERIFY_BRIEF.md      検証エージェントへの指示書
