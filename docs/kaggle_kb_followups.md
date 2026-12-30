@@ -2614,10 +2614,11 @@
 
 # 第12波で残った記述
 
-2026-12-30（UTC の 00:00 から 02:19）に、第12波の 24 コンペを調査して照合した（実行 `wf_235b6435-d0e`）。照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。下は、そのとき直せずに残された記述（21 コンペ、43 件）。`iwildcam-2020-fgvc7` と `second-annual-data-science-bowl` には残された記述が無い。
-`novozymes-enzyme-stability-prediction` のレコードはリポジトリに入れていないので、その 10 件はここに載せていない（理由は次の節）。
+2026-12-30（UTC の 00:00 から 02:19）に、第12波の 24 コンペを調査して照合した（実行 `wf_235b6435-d0e`）。照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。下は、そのとき直せずに残された記述（22 コンペ、53 件）。`iwildcam-2020-fgvc7` と `second-annual-data-science-bowl` には残された記述が無い。
+`novozymes-enzyme-stability-prediction` の 10 件は、初めは載せていなかった。レコードをリポジトリの外に置いていたためである。利用者が 2026-12-30 に入れると決めたので、レコードと一緒に足した（経緯は次の節）。
 上の一覧と同じく、報告をそのまま載せている。Web の取得はしていないので、どれも未確認。
-43 件のうち 13 件は、解法の `stack` の語についての報告である（第11波は 32 件のうち 11 件）。内訳は、提出したかどうかがレコードから分からない語が 6 件、レコードの中で出典どうしが食い違うか、調査者の読みにとどまるものが 4 件、レコードのほかの場所に支えが無い語が 1 件、検索の要約だけに基づくものが 2 件である。この分類は保守者が報告の文から付けた。チームが提出しなかったとレコードが書いている語は無かった。保守者は 1 件も外していない。
+初めに載せた 43 件のうち 13 件は、解法の `stack` の語についての報告である（第11波は 32 件のうち 11 件）。内訳は、提出したかどうかがレコードから分からない語が 6 件、レコードの中で出典どうしが食い違うか、調査者の読みにとどまるものが 4 件、レコードのほかの場所に支えが無い語が 1 件、検索の要約だけに基づくものが 2 件である。この分類は保守者が報告の文から付けた。チームが提出しなかったとレコードが書いている語は無かった。保守者は 1 件も外していない。
+あとから足した `novozymes-enzyme-stability-prediction` の 10 件のうち 2 件も、`stack` の語の報告である。どちらも、最後に選んだ提出には入っていないとレコードが書いている語である（最終の提出に選ばなかったランダムフォレストと、枝刈りする前の 3D ResNet）。突き合わせ役は理由を書いて残した。保守者も外していない。
 
 ## arc-prize-2025
 
@@ -2686,6 +2687,19 @@
 - solutions r38 stack: lists logistic-regression, xgboost, svm and random-forest from a grid search over six classifier families; the record does not say which model was submitted, so the tokens stay
 - solutions r5 what_didnt_work: says raw statistics without opponent adjustment 'were of little use', while the corrected i4 says rank 5 blended in a model on all box-score statistics; neither the record nor the notes settle the wording
 
+## novozymes-enzyme-stability-prediction
+
+- baseline: private 0.357 (RaSP) and 0.429 (DeepDDG) appear nowhere else in the record, and no check or correction mentions them. Only the wording around them was narrowed.
+- solutions r8: the score field says 0.612 public, while key_points give the submitted blend as public 0.616. The record does not show which is right.
+- solutions r21: the score field says private 0.52568, while key_points give the final ensemble at private 0.52441, both with public 0.59749. The record does not explain the difference.
+- solutions r1 what_didnt_work: 'The GNN did not beat the public physics notebooks on its own'. The record gives no scores for those notebooks as rank 1 used them, and its best GNN variant (private 0.49) is above the 0.357 and 0.429 in baseline.
+- solutions r3 key_points: 'Three targets across models' names only two targets, Tm rank and ddG.
+- solutions r3 what_didnt_work: XGB_v1 is called 'among the weaker ones on private' at 0.466, but the record also gives 0.433 for the ddG model and 0.432 for spatial features alone.
+- solutions r11 summary: 'The most data-curation-heavy of the gold solutions' is a ranking that no insight states. Step 4 does not cover solution entries, so it was left.
+- solutions r967 what_didnt_work: 'The label probing produced noise for the private rows' may rest on the private 0.266 that the verifier removed because the author withdrew it. The notes do not say.
+- solutions r967 stack: 'random-forest' names a model that was scored but not chosen as a final submission. It was kept because the record calls it unselected, not unsubmitted.
+- solutions r8 stack: '3d-resnet' names the network that was pruned to AVGP3; the submitted blend holds only the pruned form. It was kept because AVGP3 derives from it.
+
 ## passenger-screening-algorithm-challenge
 
 - solutions r22 stack: 'densenet121' and 'lightgbm' belong to the first attempt (about 0.19 on the public leaderboard), not to the 38 multi-view networks that the summary describes. That attempt did get a public score, and the record does not say whether the final networks reuse either one, so the tokens were left.
@@ -2727,13 +2741,13 @@
 
 # 第12波の照合者が、直さずに報告した点
 
-第12波の照合者（Opus）は、直さなかった点を作業の報告に書いた（リポジトリに入れた 23 コンペ、112 件）。照合者がページを読んだうえでの指摘と、「このページは読んでいない」という断りである。照合者は指摘の先の記述を直していないが、そのあとの突き合わせが直したものが混じっている。どれが直ったかは数えていない。拾う前に、レコードの今の記述を見る。別の読み手は確かめていない。報告の該当する部分をそのまま載せている。
+第12波の照合者（Opus）は、直さなかった点を作業の報告に書いた（24 コンペ、116 件。うち `novozymes-enzyme-stability-prediction` の 4 件は、レコードと一緒にあとから足した）。照合者がページを読んだうえでの指摘と、「このページは読んでいない」という断りである。照合者は指摘の先の記述を直していないが、そのあとの突き合わせが直したものが混じっている。どれが直ったかは数えていない。拾う前に、レコードの今の記述を見る。別の読み手は確かめていない。報告の該当する部分をそのまま載せている。
 
-リポジトリに入れた 23 コンペの insight 145 件には、すべて判定が付いた（`supported` 56 件、`partial` 88 件、`unverifiable` 1 件。`unsupported` と未照合は 0 件）。`unverifiable` は `rossmann-store-sales` の i3 で、2 位のインタビュー（Medium）が直接の取得を拒んだ（HTTP 403）。取得の上限（16 回）を超えた照合者はいない。仕上げの照合は走っていない。
+24 コンペの insight 152 件には、すべて判定が付いた（`supported` 56 件、`partial` 95 件、`unverifiable` 1 件。`unsupported` と未照合は 0 件。初めに入れた 23 コンペでは 145 件で、`partial` は 88 件）。`unverifiable` は `rossmann-store-sales` の i3 で、2 位のインタビュー（Medium）が直接の取得を拒んだ（HTTP 403）。取得の上限（16 回）を超えた照合者はいない。仕上げの照合は走っていない。
 
-**`novozymes-enzyme-stability-prediction` のレコードは、リポジトリに入れていない。** 調査者（Fable）が出典を読み終えたあとの応答 1 つを、モデルの安全フィルターが止めた（分類は bio。00:29:35Z。止められた応答に見える出力は無い）。実行の仕組みが同じ調査者に続きをさせ、調査者はレコードを書いた（解法 9、insight 7）。その応答は止められていない。照合者と突き合わせは、ふつうに終わった（7 件とも `partial`）。止められた中身は保守者に見えないので、書かれたレコードがそれを含むかどうかは分からない。レコードと照合のファイルは、ローカルだけのブランチ `hold/novozymes-wave12` に置いた（push していない）。コンペは `queue/blocked.jsonl` に載せた。入れるかどうかは利用者が決める。同じコンペの照合者には、自動の検査が答えを返さなかった取得が 2 回あった（一時的な失敗で、やり直してよいと書かれている。照合者は同じアドレスを取得し直した）。
+**`novozymes-enzyme-stability-prediction` のレコードは、初めはリポジトリに入れず、利用者の判断のあとで入れた。** 調査者（Fable）が出典を読み終えたあとの応答 1 つを、モデルの安全フィルターが止めた（分類は bio。00:29:35Z。止められた応答に見える出力は無い）。実行の仕組みが同じ調査者に続きをさせ、調査者はレコードを書いた（解法 9、insight 7）。その応答は止められていない。照合者と突き合わせは、ふつうに終わった（7 件とも `partial`）。止められた中身は保守者に見えないので、書かれたレコードがそれを含むかどうかは分からない。レコードと照合のファイルは、ローカルだけのブランチ `hold/novozymes-wave12` に置いた。コンペは `queue/blocked.jsonl` に載せた。利用者が 2026-12-30（04:50Z ごろ）に入れると決めたので、2 つのファイルをそのまま入れた（コミット `776e26b`）。入れる前に、保守者がレコードの全文を読んだ。書いてあるのは、公開の解説にある予測の手法、検証、ブレンドのことである。調査や照合に回さないよう、`queue/blocked.jsonl` には載せたままにしてある。insight 7 件は、定石の更新に渡していない。同じコンペの照合者には、自動の検査が答えを返さなかった取得が 2 回あった（一時的な失敗で、やり直してよいと書かれている。照合者は同じアドレスを取得し直した）。
 
-調査者 23 体のうち 21 体が `PASS`、2 体が `ISSUES` と報告した。23 体とも 3 通りのリンク探しを試していて、レコードは `validate` を通る。
+調査者 24 体のうち 22 体が `PASS`、2 体が `ISSUES` と報告した。24 体とも 3 通りのリンク探しを試していて、レコードは `validate` を通る。
 
 - `chess`: 2 位の解説は CAPTCHA の断りが 2 回返り、2 位は検索の要約に基づく。金の圏より下の解説は 1 件（17 位）だけで、手法の説明が無い。4 位、5 位、9 位の解説（blog.kaggle.com）は無くなっている。`lower_rank_writeup` を対比の根拠にした insight は無い。
 - `statoil-iceberg-classifier-challenge`: 銅と、メダルの無い順位の解説は見つからなかった。61 位（銀）の解説は、コメントだけが返って本文が返らなかった。ほかの対比の出典 2 件は、最終順位が分からない GitHub のリポジトリである。
@@ -2859,6 +2873,13 @@
 - solutions r3 key_points: says the team put the chance of the split paying off at about 30% 'before the tournament'. The write-up gives the 30% on the condition that the games are truly unpredictable; the passages read do not say when it was estimated.
 - solutions r2 score and leaderboard_note: rank 2 score 0.42012 and rank 1 score 0.41477 come from a search summary of arXiv 2008.04216. Not checked: the leaderboard extract lacks ranks 1, 2 and 4, and the rank 2 write-up gives no score.
 - solutions r79 (all fields): rests on a search summary of a Medium article that returned HTTP 403 to the surveyor. Not checked.
+
+## novozymes-enzyme-stability-prediction
+
+- solutions r8 key_points: says the submitted blend scored public 0.616, while the entry's own score field says 0.612; the write-up itself gives 0.612 in its summary line and 0.616 in the step-by-step text.
+- solutions r3 key_points: gives XGB_v1 public 0.52132 and the ddG-target model private 0.43294; the write-up's text gives these, but its table gives 0.524 and 0.304.
+- solutions r967 rank and leaderboard_note: say 967th; the write-up title says 967th, but the page header and the author's replies say 968th. The leaderboard page shows only ranks 1-49, so neither was confirmed.
+- baseline: standalone public notebook scores, private 0.357 (RaSP) to 0.429 (DeepDDG); not checked.
 
 ## passenger-screening-algorithm-challenge
 
