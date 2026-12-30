@@ -1,0 +1,47 @@
+{
+  "id": "build-per-user-history-features-from-the-log-down-to-the-same-candidate",
+  "title": "In click or purchase prediction, describe each user by what the log shows before the row, down to this user's earlier contact with the same candidate",
+  "statement": "When each scored row pairs a user with a candidate (an ad shown in a search or on a page, a coupon) and a log holds the user's earlier impressions, clicks or page views, several top teams describe the user by that history: counts and click rates of the user so far, and whether or how often this user already saw or clicked the same candidate or its publisher, category or topic. Some lower-ranked configurations read in the same records describe no such history: no personalization and one model for all users (Avito Context Ad Clicks rank 56), a feature list that does not mention the page-view log (the rank 68 repository in Outbrain Click Prediction), raw coupon attributes and purchase counts only (Coupon Purchase Prediction silver rank 27). No record isolates the gain of the history features as a group, and they did not carry a team alone: Outbrain rank 19 had page-view features, among them a flag for whether the user had viewed the ad document before, and its best FFM stayed at 0.67932.",
+  "applies_when": "Signals: one row per impression or per pair of user and candidate, with a click or purchase label; the labeled table says little about the user; a stream of the user's earlier searches, impressions, clicks or page views exists, in the labeled table itself or in a separate log. What the records show, with the limit each one states. In Avito Context Ad Clicks the history came first from the search stream that holds the labeled rows. Rank 1 built sequence features (ads seen up to an impression), average prior response (ads clicked up to an impression), entropy of the user's history and click-rate encodings adjusted for credibility. Rank 2 counted the user's records and clicks before the search session, the click-through rate before it, and impressions and clicks of the user on the same ad. Rank 3 computed likelihood features only from earlier parts of the split and added the order number of the search for the user and the time since the previous three searches. Ranks 5 and 6 used click history by user and by ad and the user's prior impressions of the ad. The rank 56 author had no personalization, one model for all users, and guessed during the competition that the leaders were using the PhoneRequest or VisitStream tables. Those two auxiliary tables were neither necessary nor useless: ranks 2 and 11 did not use either, and rank 11 says it should have but ran out of time; rank 1 lists VisitStream among the tables that gave many useful features and got one marginal feature from the phone requests; rank 3 built counts and price statistics of the ads a user visited or requested a phone number for; the rank 12 author spent at least half of the time on those two streams in an FFM and got marginal gains each time. The insight gives no score for the history features (avito-context-ad-clicks/i5). In Outbrain Click Prediction the history came from the page_views log of about 2 billion rows and from earlier displays. Rank 2 added flags for whether the user had viewed or clicked the ad before, and the same for its publisher, source, category and topic, plus the hashed sources of all documents in the user's page views, which it calls a slight improvement, and hashed pairs of document and traffic source. Rank 4 listed documents and campaigns seen, clicks and skips per document, campaign and advertiser, entity and category click history, frequency and recency. Rank 3 used page-view counts per user, a user vector averaged over the confidence vectors of viewed documents, and its dot product with the landing page. Rank 7 learned document embeddings from each user's sequence of page views and estimates their gain at 0.0005 to 0.001 or less. The README of the rank 68 repository lists features from the timestamp, document meta tags and topics, categories and entities and does not mention page_views, and the part of rank 13 that has a README lists no per-user history, while the slides list the later models of its other member as 'FTRL+FFM with doc views'. The same record holds the limit: rank 19 did use page_views, for user profiles (aggregated preferences and cosine similarities), a page-view count per user and a flag for whether the user had viewed the ad document before, and its best FFM stayed at 0.67932, so having such features does not by itself explain the gap. There is no ablation for the history features as a group (outbrain-click-prediction/i5). In Coupon Purchase Prediction the browsing log entered the top models in three forms. Rank 1 gave visits their own factor, P(visit | online), between being online and purchasing. Rank 2 used a feature built on 180 days of the user's browsing and purchase history. Rank 3 computed a per-user probability of visiting by genre, spot prefecture, small_area and genre-price band beside the same statistics for purchases, and placed every test coupon found in the user's visit log at the head of that user's list, before any model-ranked coupon, which is a rule and not a feature. Silver rank 27 used raw coupon attributes and purchase counts only. The log was not unused lower down: silver rank 37 used it as the training target, and its comment does not say whether views were also features. The insight gives no score (coupon-purchase-prediction/i4). For rates that are computed from the label, see compute-target-encoding-out-of-fold-with-regularization, and for windows and recency over a history table, aggregate-entity-history-over-recent-windows-and-add-recency.",
+  "how_to_apply": [
+    "Order each user's rows by time and compute, from the rows before the current one, how many records and clicks the user had and the click rate: Avito rank 2 counted the user's records and clicks before the search session and the click-through rate before it.",
+    "Add the history of the pair: the user's earlier impressions and clicks of the same ad (Avito rank 2), and flags for whether the user viewed or clicked the ad, its publisher, source, category or topic before (Outbrain rank 2).",
+    "Add where the row stands in the user's timeline: the order number of the search for the user and the time since the previous three searches (Avito rank 3), frequency and recency (Outbrain rank 4).",
+    "Compute the features that use the label from earlier data only, as Avito rank 3 did with its likelihood features for each part of its split.",
+    "Start with the log that holds the labeled rows and treat further behavior tables as a second step to measure: Avito rank 2 used neither VisitStream nor PhoneRequest, rank 1 names VisitStream among the tables that gave many useful features, and the rank 12 author got marginal gains from the two streams in an FFM.",
+    "Test compressed forms of a long log beside the flags and measure each: the hashed sources of all documents in the user's page views were a slight improvement at Outbrain rank 2, and rank 7 estimates 0.0005 to 0.001 or less for embeddings learned from page-view sequences."
+  ],
+  "anti_pattern": "A model that treats all users alike (Avito rank 56: no personalization, one model for all users), or a feature list that does not mention the log of the user's page views or visits (the README of the rank 68 repository in Outbrain; raw coupon attributes and purchase counts at Coupon Purchase Prediction silver rank 27). In Avito the rank 56 author guessed that the leaders were using the two auxiliary tables, which rank 2 did not use.",
+  "domains": [
+    "tabular",
+    "recsys"
+  ],
+  "categories": [
+    "feature_engineering"
+  ],
+  "supporting_insights": [
+    "avito-context-ad-clicks/i5",
+    "outbrain-click-prediction/i5",
+    "coupon-purchase-prediction/i4"
+  ],
+  "evidence": [],
+  "tags": [
+    "user history",
+    "personalization",
+    "click log",
+    "page views",
+    "browsing log",
+    "seen before flag",
+    "clicked before flag",
+    "prior impressions of the same ad",
+    "prior click rate",
+    "user-ad pair history",
+    "order of the search for the user",
+    "time since previous searches",
+    "ctr",
+    "click prediction",
+    "already-viewed candidates first",
+    "ユーザー履歴",
+    "クリック率予測"
+  ]
+}
