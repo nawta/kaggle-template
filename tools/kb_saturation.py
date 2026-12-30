@@ -402,7 +402,7 @@ def problems(kb: kaggle_kb.Kb, waves: Waves, wave_errors: list[str]) -> list[str
 
 def notes(view: View, rows: list[Row]) -> list[str]:
     """Comment lines for the table: what a reader of the counts has to know and cannot see in them."""
-    lines = []
+    lines = [size_note(rows)]
     listed = view.waves.seed_patterns + [name for update in view.waves.updates for name in update.created_patterns]
     gone = sorted(set(listed) - set(view.patterns))
     if gone:
@@ -415,6 +415,11 @@ def notes(view: View, rows: list[Row]) -> list[str]:
             lines.append(f"# wave {row.wave}: insights without a supported or partial verdict, not counted: {parts}")
     lines.append(fit_note(rows))
     return lines
+
+
+def size_note(rows: list[Row]) -> str:
+    """How much the table holds, so that a saved copy with a line missing at the end can be told from a whole one."""
+    return f"# {len(rows)} waves and {sum(row.competitions for row in rows)} competitions in the table above"
 
 
 def fit_points(rows: list[Row]) -> list[tuple[int, int]]:

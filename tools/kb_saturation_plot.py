@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Draw the two figures of the saturation record from a table that kb_saturation.py printed.
+"""Draw the figure of the saturation record from a table that kb_saturation.py printed.
 
-Design: docs/kaggle_kb_saturation.md (the figures of experiments 1 and 2).
+Design: docs/kaggle_kb_saturation.md (the figure of experiments 1 and 2).
 Related: tools/kb_saturation.py prints the table and owns its format. This script reads a saved
 copy, prints the same counts again with the code of kb_saturation.py and refuses the copy when a
-line differs, so a figure shows the numbers of the commit that the table names in its first line.
+line differs, so the figure shows the numbers of the table that names its commit in the first line.
+It cannot tell whether that first line was swapped for another commit: it checks the table against
+itself, not against the repository.
 
 Usage:
     python3 tools/kb_saturation_plot.py docs/kaggle_kb_saturation/series_<commit>.tsv docs/figs/kaggle_kb_saturation
 
-Writes rules_growth.png and rules_per_competition.png into the folder. Nothing is written unless
-the table passes the checks and both figures were drawn. The two files are then put in place one
-after the other; if that fails halfway, the command says so and has to be run again. Needs matplotlib.
+Writes kb_saturation.png into the folder: the running total of rules above, the new rules per
+competition by wave below. Both panels are in one file, so a run that fails or two runs at once
+cannot leave panels of two tables side by side. Needs matplotlib.
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ from kb_saturation import COLUMNS, Row  # noqa: E402
 
 STOP_LINE = 1 / 3
 FIRST_WAVE_OF_THE_RATE_FIGURE = 3
-FIGURES = ("rules_growth.png", "rules_per_competition.png")
+FIGURE = "kb_saturation.png"
 
 SURFACE = "#ffffff"
 INK = "#191919"
@@ -42,6 +44,8 @@ BLUE = "#257de0"
 ORANGE = "#f47230"
 
 COMMIT = re.compile(r"# commit ([0-9a-f]{40})$")
+CODE = re.compile(r"# code kb_saturation\.py [0-9a-f]{12} kaggle_kb\.py [0-9a-f]{12}$")
+FIT_LINES = ("# power law", "# no power law")
 ALWAYS_PRINTED = (
     "wave",
     "competitions",
@@ -96,6 +100,25 @@ def count(cells: dict[str, str], column: str, position: int) -> int | None:
     return int(cell)
 
 
+def contradiction_in(counts: dict[str, int | None]) -> str:
+    """What the counts of one wave cannot say together, or an empty string. A competition has at least one insight."""
+    unchecked_competitions = counts["competitions"] - counts["checked_competitions"]
+    if unchecked_competitions < 0:
+        return "more competitions with a checked insight than competitions"
+    if not counts["checked_competitions"] <= counts["checked"] <= counts["insights"]:
+        return "the checked insights are fewer than the competitions that have one, or more than the insights"
+    if unchecked_competitions > counts["insights"] - counts["checked"]:
+        return "more competitions without a checked insight than insights without a check"
+    if counts["new_stack_tokens"] > counts["stack_tokens"]:
+        return "more new stack tokens than stack tokens"
+    placed = [counts[name] for name in ("under_earlier_rule", "under_new_rule", "unplaced")]
+    if None not in placed and sum(placed) != counts["checked"]:
+        return (
+            "the insights under an earlier rule, under a new rule and under none do not add up to the checked insights"
+        )
+    return ""
+
+
 def rows_of(table: list[str]) -> list[Row]:
     """The counts of the table as kb_saturation.py holds them. The derived columns are checked by the caller."""
     parsed = []
@@ -109,8 +132,9 @@ def rows_of(table: list[str]) -> list[Row]:
         }
         if any(counts[name] is None for name in ALWAYS_PRINTED) or counts["wave"] != position:
             raise ValueError(f"line {position + 1} of the table is not wave {position} with all its counts")
-        if counts["checked_competitions"] > counts["competitions"]:
-            raise ValueError(f"wave {position}: more competitions with a checked insight than competitions")
+        contradiction = contradiction_in(counts)
+        if contradiction:
+            raise ValueError(f"wave {position}: {contradiction}")
         blank = [name for name in PRINTED_AFTER_AN_UPDATE if counts[name] is None]
         if blank and len(blank) != len(PRINTED_AFTER_AN_UPDATE):
             raise ValueError(f"wave {position}: {', '.join(blank)} blank, the other counts of a pattern update are not")
@@ -145,7 +169,7 @@ def read_series(path: Path) -> Series:
     commits = [match[1] for match in map(COMMIT.match, notes) if match]
     if len(commits) != 1 or not COMMIT.match(lines[0]):
         raise ValueError(f"{path}: the first line is not the only '# commit <40 hex digits>' line of the file")
-    if len(lines) < 2 or not lines[1].startswith("# code "):
+    if len(lines) < 2 or not CODE.match(lines[1]):
         raise ValueError(f"{path}: the second line does not name the code that printed the table")
     if not table or table[0] != "\t".join(COLUMNS):
         raise ValueError(f"{path}: not a table of kb_saturation.py (the header line differs)")
@@ -159,8 +183,10 @@ def read_series(path: Path) -> Series:
             cells = zip(COLUMNS, expected.split("\t"), found.split("\t"), strict=True)
             wrong = [f"{name} is {there!r}, the counts give {here!r}" for name, here, there in cells if here != there]
             raise ValueError(f"{path}: wave {position} is not what kb_saturation.py prints: {'; '.join(wrong)}")
-    fit = kb_saturation.fit_note(rows)
-    if fit not in notes:
+    size, fit = kb_saturation.size_note(rows), kb_saturation.fit_note(rows)
+    if size not in notes:
+        raise ValueError(f"{path}: the line about the size of the table is missing or differs; the table gives: {size}")
+    if [note for note in notes if note.startswith(FIT_LINES)] != [fit]:
         raise ValueError(f"{path}: the line about the power law is missing or differs; the table gives: {fit}")
     return Series(commits[0], rows)
 
@@ -241,11 +267,12 @@ def rate_plan(series: Series) -> RatePlan:
         ]
         if any(words):
             update_labels.append((pieces[-1][-1], update.rate, ", ".join(word for word in words if word)))
-    earlier = [f"{rate[wave]:.2f}" for wave in sorted(rate) if wave < first]
-    first_line = [
-        f"waves 0 to {first - 1} are not drawn ({', '.join(earlier)})" if earlier else "",
-        waiting(series.rows),
+    earlier = [
+        f"wave {row.wave} {'no rate' if wave_rate(row) is None else format(wave_rate(row), '.2f')}"
+        for row in series.rows[:first]
+        if row.update is not None
     ]
+    first_line = [f"not drawn: {', '.join(earlier)}" if earlier else "", waiting(series.rows)]
     return RatePlan(
         wave_runs=[[(wave, rate[wave]) for wave in piece] for piece in runs(shown)],
         wave_labels=[(wave, rate[wave]) for wave in shown[-2:]],
@@ -260,9 +287,7 @@ def rate_plan(series: Series) -> RatePlan:
     )
 
 
-def styled_axes(plt, width: float, height: float):
-    figure, axes = plt.subplots(figsize=(width, height), dpi=160)
-    figure.patch.set_facecolor(SURFACE)
+def style(axes) -> None:
     axes.set_facecolor(SURFACE)
     for side in ("top", "right", "left"):
         axes.spines[side].set_visible(False)
@@ -271,21 +296,12 @@ def styled_axes(plt, width: float, height: float):
     axes.grid(axis="y", color=GRID, linewidth=0.6)
     axes.set_axisbelow(True)
     axes.tick_params(colors=SECONDARY_INK, length=0, labelsize=9)
-    return figure, axes
 
 
-def png(figure, plt) -> bytes:
-    buffer = io.BytesIO()
-    figure.savefig(buffer, format="png", facecolor=SURFACE, bbox_inches="tight", pad_inches=0.15)
-    plt.close(figure)
-    return buffer.getvalue()
-
-
-def draw_growth(plan: GrowthPlan, plt) -> bytes:
+def draw_growth(axes, plan: GrowthPlan) -> None:
     """Experiment 1: running total of rules against the running total of competitions."""
     xs = [x for x, _ in plan.points]
     ys = [y for _, y in plan.points]
-    figure, axes = styled_axes(plt, 6.4, 4.0)
     if plan.fit:
         a, b = plan.fit
         curve = [xs[0] + (xs[-1] - xs[0]) * i / 200 for i in range(201)]
@@ -312,18 +328,18 @@ def draw_growth(plan: GrowthPlan, plt) -> bytes:
     axes.set_xlim(0, xs[-1] * 1.04)
     axes.set_ylim(0, plan.top)
     axes.set_xlabel("competitions surveyed (running total)", color=SECONDARY_INK, fontsize=9)
-    axes.set_ylabel("rules with two or more competitions (running total)", color=SECONDARY_INK, fontsize=9)
-    axes.set_title("Rules against competitions surveyed", loc="left", color=INK, fontsize=11, fontweight="bold", pad=22)
+    axes.set_ylabel("rules with two or more competitions\n(running total)", color=SECONDARY_INK, fontsize=9)
+    axes.set_title(
+        "(a) Rules against competitions surveyed", loc="left", color=INK, fontsize=11, fontweight="bold", pad=22
+    )
     axes.text(0, 1.03, plan.subtitle, transform=axes.transAxes, color=SECONDARY_INK, fontsize=8.5)
-    return png(figure, plt)
 
 
-def draw_rates(plan: RatePlan, plt) -> bytes:
+def draw_rates(axes, plan: RatePlan) -> None:
     """Experiment 2: new rules per competition by wave, against the line of the stop rule."""
     first = FIRST_WAVE_OF_THE_RATE_FIGURE
     mark = {"markersize": 7, "markeredgecolor": SURFACE, "markeredgewidth": 1.5}
     text = {"textcoords": "offset points", "fontsize": 9}
-    figure, axes = styled_axes(plt, 7.2, 4.2)
     axes.axhline(STOP_LINE, color=SECONDARY_INK, linewidth=1.5, dashes=(6, 4))
     axes.text(first - 0.4, STOP_LINE + 0.012, "stop line 0.33", color=SECONDARY_INK, fontsize=8.5, va="bottom")
     for waves, rate in plan.update_runs:
@@ -356,47 +372,51 @@ def draw_rates(plan: RatePlan, plt) -> bytes:
     axes.set_xlim(first - 0.5, plan.last_wave + 0.9)
     axes.set_xticks(range(first, plan.last_wave + 1))
     axes.set_xlabel("survey wave", color=SECONDARY_INK, fontsize=9)
-    axes.set_ylabel("new rules per competition with a checked insight", color=SECONDARY_INK, fontsize=9)
-    legend = axes.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, frameon=False, fontsize=8.5)
+    axes.set_ylabel("new rules per competition\nwith a checked insight", color=SECONDARY_INK, fontsize=9)
+    legend = axes.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=2, frameon=False, fontsize=8.5)
     for entry in legend.get_texts():
         entry.set_color(SECONDARY_INK)
     axes.set_title(
-        "New rules per competition, by survey wave", loc="left", color=INK, fontsize=11, fontweight="bold", pad=36
+        "(b) New rules per competition, by survey wave", loc="left", color=INK, fontsize=11, fontweight="bold", pad=36
     )
     axes.text(0, 1.085, plan.subtitles[0], transform=axes.transAxes, color=SECONDARY_INK, fontsize=8.5)
     axes.text(0, 1.03, plan.subtitles[1], transform=axes.transAxes, color=SECONDARY_INK, fontsize=8.5)
-    return png(figure, plt)
 
 
-def render(growth: GrowthPlan, rates: RatePlan) -> dict[str, bytes]:
+def render(growth: GrowthPlan, rates: RatePlan) -> bytes:
+    """Both panels as one PNG."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    return dict(zip(FIGURES, (draw_growth(growth, plt), draw_rates(rates, plt)), strict=True))
-
-
-def put_in_place(folder: Path, images: dict[str, bytes]) -> None:
-    """Write every image under a name of its own first, then rename them. Raises OSError naming what was replaced."""
-    folder.mkdir(parents=True, exist_ok=True)
-    written: dict[str, str] = {}
-    replaced: list[str] = []
+    figure, (above, below) = plt.subplots(2, 1, figsize=(7.2, 8.8), dpi=160, gridspec_kw={"hspace": 0.5})
+    figure.patch.set_facecolor(SURFACE)
     try:
-        for name, image in images.items():
-            handle, written[name] = tempfile.mkstemp(dir=folder, prefix=f"{name}.", suffix=".new")
-            with os.fdopen(handle, "wb") as out:
-                out.write(image)
-            os.chmod(written[name], 0o644)
-        for name, path in written.items():
-            os.replace(path, folder / name)
-            replaced.append(name)
-    except OSError as error:
-        raise OSError(f"{error}; replaced before the failure: {', '.join(replaced) or 'nothing'}") from error
+        for axes in (above, below):
+            style(axes)
+        draw_growth(above, growth)
+        draw_rates(below, rates)
+        buffer = io.BytesIO()
+        figure.savefig(buffer, format="png", facecolor=SURFACE, bbox_inches="tight", pad_inches=0.15)
     finally:
-        for path in written.values():
-            with contextlib.suppress(FileNotFoundError):
-                os.unlink(path)
+        plt.close(figure)
+    return buffer.getvalue()
+
+
+def put_in_place(folder: Path, image: bytes) -> Path:
+    """Write the image under a working name of its own, then rename it, so that a reader never sees half a file."""
+    folder.mkdir(parents=True, exist_ok=True)
+    handle, working = tempfile.mkstemp(dir=folder, prefix=f"{FIGURE}.", suffix=".new")
+    try:
+        with os.fdopen(handle, "wb") as out:
+            out.write(image)
+        os.chmod(working, 0o644)
+        os.replace(working, folder / FIGURE)
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(working)
+    return folder / FIGURE
 
 
 def main(argv: list[str]) -> int:
@@ -410,13 +430,13 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    images = render(growth, rates)
+    image = render(growth, rates)
     try:
-        put_in_place(folder, images)
+        written = put_in_place(folder, image)
     except OSError as error:
-        print(f"error: {error}. Run the command again so that both figures come from one table", file=sys.stderr)
+        print(f"error: {error}; the figure in {folder} is unchanged", file=sys.stderr)
         return 1
-    print(f"wrote {' and '.join(str(folder / name) for name in images)} from commit {series.commit[:7]}")
+    print(f"wrote {written} from commit {series.commit[:7]}")
     return 0
 
 

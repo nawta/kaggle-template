@@ -322,6 +322,7 @@ def test_command_prints_the_commit_one_row_per_wave_and_the_notes(repo, capsys):
     assert [row["new_rules"] for row in rows] == ["0", "1"]
     assert [row["created_rules"] for row in rows] == ["0", "1"]
     assert [row["under_new_rule"] for row in rows] == ["1", "1"]
+    assert lines[4] == "# 2 waves and 2 competitions in the table above"
     assert any(line.startswith("# wave 1:") and "credit-tabular-2018 1" in line for line in lines[4:])
     assert lines[-1].startswith("# no power law")
 
