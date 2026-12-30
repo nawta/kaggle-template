@@ -1,0 +1,429 @@
+{
+  "schema_version": 1,
+  "slug": "mdm",
+  "title": "Mapping Dark Matter",
+  "url": "https://www.kaggle.com/competitions/mdm",
+  "year": 2011,
+  "kind": "featured",
+  "domains": ["image"],
+  "task_types": ["regression"],
+  "traits": ["synthetic_data", "multi_stage_pipeline"],
+  "metric": "Root Mean Squared Error",
+  "n_teams": 70,
+  "summary": "Estimate the two ellipticity components (e1, e2) of simulated galaxies from noisy 48x48-pixel postage stamps. Each galaxy comes with a star image that shows the blurring kernel (PSF) applied to that galaxy, and the kernel differs for every object. 40,000 labeled pairs were given for training and 60,000 pairs for the test, and the seven gold teams ended within 0.00013 RMSE of each other.",
+  "baseline": "The competition pages described unweighted quadrupole moments (UWQM) as the way to measure ellipticity. In the forum the rank 47 participant put UWQM with a median filter at about 0.025 to 0.03 RMSE and said that a linear calibration improved it only slightly. Ranks 45 to 47 of 70 finished at 0.0237 to 0.0240. The organisers' paper gives the astronomy benchmark SExtractor as RMSE about 0.086. The host wrote in the forum that all astronomy software until then used forward image analysis and no learning.",
+  "what_separated_top": "Ranks 1, 4, 5 and 6 fitted a physical model of the galaxy to the images, and ranks 4, 5 and 6 describe a fit in which the galaxy model is convolved with the per-object star kernel. Ranks 2, 4 and 8 learned a PCA basis from the image stacks, and rank 3 built thousands of image predictors. All of these except rank 6 then trained a model on the 40,000 labeled pairs to correct, map or blend those estimates. Three teams lower down describe narrower methods: a model fit with only a learned parameter prior (rank 17), a network on raw pixels without the physics (rank 18), and moments with a linear calibration on the training labels (rank 47). Rank 6 submitted its plain fit and still reached gold.",
+  "leaderboard_note": "Private scores: rank 1 0.01509, rank 2 0.01512, rank 3 0.01514, gold cutoff (rank 7) 0.01522, silver cutoff (rank 14) 0.01556, bronze cutoff (rank 28) 0.01628. The first final re-score was wrong and all submissions were rescored after the deadline. The rank 6 team says this moved it from rank 4 to rank 6. After the correction the winner reports private scores very well correlated with public ones, with the same order for its five chosen submissions.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/mdm/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Private leaderboard, ranks 1 to 49 with medals. No team total on the page."},
+    {"url": "https://www.kaggle.com/competitions/mdm/overview", "kind": "competition_page", "access": "fetched", "note": "Tagline, metric tag, 70 teams, 729 submissions, dates. No description of the data."},
+    {"url": "https://www.kaggle.com/competitions/mdm/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Discussion list. Only 4 of 20 thread titles came back."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Lists the three blog.kaggle.com write-ups for ranks 1, 2 and 3."},
+    {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "kind": "paper", "access": "fetched", "note": "Kitching et al. 2012, arXiv:1204.4096, the organisers' results paper for this competition, read in the ar5iv rendering. Challenge design, the SExtractor benchmark, and Appendix A with one method description per team."},
+    {"url": "https://arxiv.org/pdf/1204.4096", "kind": "paper", "access": "not_accessed", "note": "The PDF came back as binary data without text. The same paper was read at the ar5iv address."},
+    {"url": "https://www.popsci.com/science/article/2011-10/crowdsourced-data-modeling-will-help-cosmologists-refine-dark-matter-measurements/", "kind": "blog", "access": "fetched", "note": "Popular Science article of October 2011 on the participants and their backgrounds."}
+  ],
+  "solutions": [
+    {
+      "id": "mdm/r1",
+      "rank": 1,
+      "team": "DeepZot",
+      "medal": "gold",
+      "score": "0.01509",
+      "sources": [
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "kind": "paper", "access": "fetched", "note": "Appendix A.3, DeepZot: D. Kirkby and D. Margala."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by davidk (tagged 1st) on the method, on the rescoring, and on fitting a signal model to noisy data."},
+        {"url": "https://ar5iv.labs.arxiv.org/html/1202.5254", "kind": "paper", "access": "fetched", "note": "Kitching et al. 2012, GREAT10 Galaxy Challenge results paper, arXiv:1202.5254. Appendix E4 describes the same DeepZot software and its use in this competition."},
+        {"url": "http://blog.kaggle.com/2011/09/13/deepzot-on-dark-matter/", "kind": "blog", "access": "not_accessed", "note": "The address redirects (302) to the front page of the Kaggle blog on Medium. The post was not read."}
+      ],
+      "summary": "A two-step pipeline by a physics professor and a graduate student. Step one is a pixel-level maximum-likelihood fit of a model to each star and each galaxy image with Minuit, which returns shape parameters and their covariance matrix. Step two feeds a subset of the fit outputs into a regression neural network (TMVA) that predicts corrections to the fitted ellipticities.",
+      "key_points": [
+        "The fit alone scored 0.0151432 public and 0.0152543 private. The neural network correction brought the private score to 0.01509",
+        "The best result used a 13-input network whose inputs were fitted parameters, covariance matrix elements, and KSB results",
+        "The galaxy model has 19 parameters of which seven float, and the fit returns a full covariance matrix",
+        "A fit takes about 500 ms per galaxy on one Xeon core and was the bottleneck. Only the network step was varied between submissions",
+        "The author argues that fitting a reasonable signal model to the noisy data is a '(nearly?) optimal' way to isolate the signal and carries the noise into the parameter errors. He does not say outright that the pixels were left unprocessed",
+        "The code is four layers of C++ libraries: data interface, model fitting with a KSB approximation as a fast bootstrap, supervised learning, power spectrum estimation"
+      ],
+      "what_didnt_work": [],
+      "stack": ["maximum-likelihood-fit", "galaxy-model-fitting", "psf-model-fitting", "minuit", "root", "tmva", "neural-network", "ksb", "c++"]
+    },
+    {
+      "id": "mdm/r2",
+      "rank": 2,
+      "team": "Zooma",
+      "medal": "gold",
+      "score": "0.01512",
+      "sources": [
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "kind": "paper", "access": "fetched", "note": "Appendix A.4, Zooma: S. Yurgenson."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by ccccat that describes the same Matlab pipeline as Appendix A.4."},
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by Sergey Yurgenson (tagged 2nd) during the competition."},
+        {"url": "http://blog.kaggle.com/2011/09/02/mapping-matter-with-matlab/", "kind": "blog", "access": "not_accessed", "note": "The blog address redirects to the front page of the Kaggle blog on Medium. The post was not read."}
+      ],
+      "summary": "A non-parametric pipeline in Matlab with no galaxy model. Bad pixels are fixed, galaxy and star centers are found with a thresholded weighted mean and the images recentered by spline interpolation, PCA is computed on the image stacks, and the amplitudes of the components that correlate most with ellipticity go into neural networks with e1 and e2 as targets. The submission is the mean over many networks.",
+      "key_points": [
+        "The best submission was the mean of 35 networks, each with RMSE below 0.015 on the training set",
+        "Only the PCA eigenfunctions that correlate most with the ellipticities were kept as inputs",
+        "The 35 networks differ in centering method and network parameters, and configurations were chosen on the training data",
+        "Recentering with spline interpolation and fixing bad pixels came before the PCA. The author is not sure that the bad-pixel step was necessary",
+        "During the competition the author reported 0.02422 with a modified quadrupole method and advised others to regress moment estimates against the training labels"
+      ],
+      "what_didnt_work": [],
+      "stack": ["pca", "neural-network", "network-averaging", "spline-interpolation", "recentering", "matlab"]
+    },
+    {
+      "id": "mdm/r3",
+      "rank": 3,
+      "team": "Ali & Eu Jin",
+      "medal": "gold",
+      "score": "0.01514",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/mdm/writeups/ali-eu-jin-piles-of-data-for-data-lovers", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "kind": "paper", "access": "fetched", "note": "Appendix A.1, Ali & Eu Jin: A. Hassaine and E. J. Lok."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/687", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by ahassaine on scores with and without the star images."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by ahassaine listing the predictor families."},
+        {"url": "http://blog.kaggle.com/2011/10/04/from-soundtracks-and-signatures/", "kind": "blog", "access": "not_accessed", "note": "The blog address redirects to the front page of the Kaggle blog on Medium. The post was not read."}
+      ],
+      "summary": "Thousands of hand-built image predictors combined by a linear fit, with no model fitting. The predictor families come from the first author's work on signature verification, writer identification and soundtrack restoration: ellipticities of smoothed and thresholded galaxy and star images, morphological operations with a structuring element built from the star image, directions and curvatures, chain codes and edge features.",
+      "key_points": [
+        "Six predictor families, each giving hundreds of predictors because every parameter setting of a method is a separate predictor",
+        "Several predictors were also computed on a galaxy image rotated by 45 degrees",
+        "All predictors were combined by a linear fit only",
+        "The star images entered as predictors and corrections, not through deconvolution. Without the stars the author reached about 0.02",
+        "The two members teamed up five days before the deadline, and the predictor files were released after the competition"
+      ],
+      "what_didnt_work": [
+        "The authors say the predictive power of the predictors is far above what their linear fit obtained, and that time ran out for a better combiner"
+      ],
+      "stack": ["hand-crafted-features", "linear-regression", "morphological-operations", "chain-codes", "edge-features", "thresholding", "rotation-features"]
+    },
+    {
+      "id": "mdm/r4",
+      "rank": 4,
+      "team": "Martin",
+      "medal": "gold",
+      "score": "0.01515",
+      "sources": [
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "kind": "paper", "access": "fetched", "note": "Appendix A.8, Martin: M. O'Leary."},
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by Martin O'Leary (tagged 4th)."}
+      ],
+      "summary": "A blend of several maximum-likelihood fits and PCA components by a glaciology PhD student. Galaxies were fitted with Gaussian, Sersic and de Vaucouleurs profiles and kernels with Gaussian and Moffat profiles, and the first six principal components of the galaxy and of the kernel images were added. A linear regression with forward stepwise selection by BIC blends everything, separately for e1 and e2.",
+      "key_points": [
+        "One Gaussian fit with a linear correction scored 0.0169 public (0.0168 private). Adding principal components gave 0.0156 (0.0158). The final blend gave 0.0150 (0.0152)",
+        "Fitting galaxy and kernel parameters together through their convolution cost far more compute and was slightly better than deconvolving first with Richardson-Lucy",
+        "Forward stepwise variable selection with the Bayesian Information Criterion kept the blend from overfitting",
+        "The regression for e1 includes the result for e2 and the reverse",
+        "His forum advice: either image analysis or learning alone should reach below 0.02, and keeping to one of them much beyond that is probably limiting"
+      ],
+      "what_didnt_work": [
+        "Deconvolving the galaxy numerically with Richardson-Lucy and then fitting was slightly worse than the simultaneous fit"
+      ],
+      "stack": ["maximum-likelihood-fit", "sersic-profile", "de-vaucouleurs-profile", "moffat-profile", "richardson-lucy-deconvolution", "pca", "stepwise-regression", "bic", "blending"]
+    },
+    {
+      "id": "mdm/r5",
+      "rank": 5,
+      "team": "Marius",
+      "medal": "gold",
+      "score": "0.01518",
+      "sources": [
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "kind": "paper", "access": "fetched", "note": "Appendix A.7, Marius: M. Cobzarenco."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/687", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by Marius (tagged 5th) on scores with and without the star images."}
+      ],
+      "summary": "A generative probabilistic model of stars and galaxies built on a sum of Sersic profiles with Gaussian noise. Conjugate gradient finds the maximum a posteriori estimate of seven parameters per image, either for star and galaxy separately or jointly so that the galaxy model convolved with the star reproduces the galaxy image. A sparse Gaussian process then maps the fitted parameters to the ellipticities.",
+      "key_points": [
+        "Seven parameters per image: I0, k, R, n of the Sersic profile, the noise variance, and the object centre",
+        "The joint variant fits star and galaxy shape together with a numerical convolution",
+        "A sparse Gaussian process (Snelson and Ghahramani 2006) on the fitted parameters gives the final ellipticities",
+        "In the forum he reported about 0.016 from robust deconvolution of the galaxies with the stars after denoising, followed by weighted quadrupole moments",
+        "He could not get below about 0.020 without the star images"
+      ],
+      "what_didnt_work": [
+        "Without the star images the score stayed at about 0.020"
+      ],
+      "stack": ["generative-model", "map-estimation", "sersic-profile", "conjugate-gradient", "sparse-gaussian-process", "joint-psf-galaxy-fit"]
+    },
+    {
+      "id": "mdm/r6",
+      "rank": 6,
+      "team": "woshialex",
+      "medal": "gold",
+      "score": "0.01519",
+      "sources": [
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "kind": "paper", "access": "fetched", "note": "Appendix A.2, woshialex: Q. Liu."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/687", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread opened by woshialex (tagged 6th) on whether the star file helps."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by woshialex on the method and on the rescoring."}
+      ],
+      "summary": "A single forward model fit with no learning in the final result. The star image is fitted with the function 1/(1+r^2)^3 on elliptical radii, the fitted star is convolved with an elliptical exponential galaxy model, and nlopt minimises the chi-square between the model image and the observed galaxy. e1 and e2 are computed from the fitted axes.",
+      "key_points": [
+        "Starting parameters for the galaxy come from unweighted quadrupole moments",
+        "The star is modelled as elliptical. He reports that assuming a circularly symmetric star was a mistake",
+        "The final submission is the fitted value itself, with no correction model",
+        "The rescoring of the final leaderboard moved the team from rank 4 to rank 6"
+      ],
+      "what_didnt_work": [
+        "A neural network applied to refine the fitted e1 and e2 gave no improvement",
+        "During the competition he reported about 0.021 without the stars and, at that time, no gain from the star file"
+      ],
+      "stack": ["chi-square-fit", "forward-model-fitting", "nlopt", "exponential-profile", "psf-convolution", "unweighted-quadrupole-moments"]
+    },
+    {
+      "id": "mdm/r8",
+      "rank": 8,
+      "team": "AMPires",
+      "medal": "silver",
+      "score": "0.01524",
+      "sources": [
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "kind": "paper", "access": "fetched", "note": "Appendix A.6, AMPires: A. M. Pires."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by AMPires (tagged 8th) describing the pipeline."}
+      ],
+      "summary": "PCA followed by multiple linear regression, written in R, with no galaxy model. A central window of each image is shifted by one pixel in every direction to give nine images, PCA on these keeps three components per object that act like a low-pass filter and two Sobel filters, and a second PCA runs over each of the six resulting sets of 40,000 images. The regression uses the first two components of each set with interactions and powers.",
+      "key_points": [
+        "Nine one-pixel-shifted windows per image, with different window sizes for stars and galaxies",
+        "The first of the three per-object components resembles a low-pass filtered image and the other two resemble Sobel filters",
+        "Regression on the first two components of each of the six sets, with second-order interactions and powers up to 3",
+        "Stars go through the same steps as galaxies and enter the regression as explanatory variables"
+      ],
+      "what_didnt_work": [
+        "The author says the final regression steps still had scope for improvement"
+      ],
+      "stack": ["pca", "multiple-linear-regression", "polynomial-features", "shifted-windows", "r"]
+    },
+    {
+      "id": "mdm/r15",
+      "rank": 15,
+      "team": "Granny's Possum Gizzards",
+      "medal": "bronze",
+      "score": "0.01557",
+      "sources": [
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "kind": "paper", "access": "fetched", "note": "Appendix A.5, Grannys Possum: B. L. Cragin."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by bcragin with the method and the lessons. The page shows no rank tag for this author. The method matches Appendix A.5."}
+      ],
+      "summary": "Images are first denoised by keeping the first 16 terms of a PCA expansion. The star is fitted with an elliptical Moffat profile by chi-square minimisation, and a second elliptical Moffat for the galaxy before convolution is iterated until its convolution with the star fits the observed galaxy. Linear regression or an SVM then predicts the true ellipticities from three pairs of fitted ellipticities, the 'three-epsilon model'.",
+      "key_points": [
+        "The three-epsilon model adds a Moffat fit of the observed galaxy to the star fit and the pre-convolution fit, and gave considerable improvement",
+        "The star fit uses a top-hat weight on the middle half of the image",
+        "SVM kernel and parameters were tuned for least cross-validation error",
+        "The author's lessons: the denoising was probably unnecessary and could have been handled better by maximum-likelihood fits, the elliptical Moffat probably was not a good choice for the galaxy, and the SVM was not worth the effort"
+      ],
+      "what_didnt_work": [
+        "The SVM performed as well as linear regression and did not beat it",
+        "PCA denoising before the fit, which the author calls probably unnecessary",
+        "An elliptical Moffat profile as the galaxy model, which the author calls probably not a good choice"
+      ],
+      "stack": ["pca-denoising", "moffat-profile", "chi-square-fit", "psf-convolution", "linear-regression", "svm", "r", "scilab"]
+    },
+    {
+      "id": "mdm/r17",
+      "rank": 17,
+      "team": "cepstr",
+      "medal": "bronze",
+      "score": "0.01563",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by cepstr (tagged 17th)."}
+      ],
+      "summary": "A model fit with almost no learning: a Moffat profile with a variable beta for the star and a Sersic profile with index fixed at 1 for the galaxy. The only learned part is a prior distribution of the parameters taken from the training set. The author made two submissions.",
+      "key_points": [
+        "0.0153830 without any learning, as quoted in the forum post (the post does not say which board)",
+        "Learning an a-priori distribution of the parameters improved this to 0.0152715",
+        "The author expected learned profiles to improve the result further and asked for collaborators who know learning methods"
+      ],
+      "what_didnt_work": [],
+      "stack": ["moffat-profile", "sersic-profile", "model-fitting", "parameter-prior"]
+    },
+    {
+      "id": "mdm/r18",
+      "rank": 18,
+      "team": "Brian",
+      "medal": "bronze",
+      "score": "0.01578",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by Brian Cheung (tagged 18th)."}
+      ],
+      "summary": "A purely learned approach: a convolutional neural network that takes two raw images as input (the post does not name them, presumably galaxy and star) and is trained with supervised backpropagation on the training solutions. No model of the galaxy or of the blur is used.",
+      "key_points": [
+        "Scored 0.0157840 with a two-image-input CNN on raw pixels",
+        "The only prior knowledge used was that the inputs are images"
+      ],
+      "what_didnt_work": [
+        "The author regrets that he did not correct the overflow error in the galaxy images"
+      ],
+      "stack": ["convolutional-neural-network", "raw-pixels", "backpropagation", "two-input-network"]
+    },
+    {
+      "id": "mdm/r47",
+      "rank": 47,
+      "team": "j_lyf",
+      "medal": "none",
+      "score": "0.02399",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by Vanush Vaswani (tagged 47th) and a post of j_lyf quoted by image_doctor. Rank 47 on the leaderboard is j_lyf, so the two names are taken as one participant."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/687", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by vanushvaswani."}
+      ],
+      "summary": "The method of the competition pages with a calibration: unweighted quadrupole moments (UWQM) on the galaxy image after median-filter noise removal, then a line fitted between the UWQM ellipticities and the training solutions and applied to the test set. The posts do not say whether the final approach used the star image.",
+      "key_points": [
+        "About 0.025 to 0.03 with UWQM and a median filter, without deconvolution",
+        "A linear fit of UWQM e1 and e2 against the training solutions improved the score only slightly",
+        "The author wrote during the competition that he would not get below 0.015"
+      ],
+      "what_didnt_work": [
+        "Deconvolving the galaxy with the star image made the error worse",
+        "The linear calibration of UWQM gave only a slight gain"
+      ],
+      "stack": ["unweighted-quadrupole-moments", "median-filter", "linear-regression"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "mdm/i1",
+      "title": "A regression model trained on the 40,000 labeled pairs corrected the ellipticities from a physical model fit",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 fed fitted parameters, covariance matrix elements and KSB results into a 13-input regression neural network that predicts corrections to the fitted ellipticities. Rank 5 put a sparse Gaussian process on its fitted Sersic parameters, and rank 4 put a stepwise linear regression on several fits plus principal components. Rank 15 did the same in a simpler form, a linear regression on three pairs of fitted ellipticities, on top of a weaker fit.",
+      "field_did": "The rank 17 team fitted Moffat and Sersic profiles and used no learning except a parameter prior (0.0153830, then 0.0152715). The rank 18 team trained a CNN on raw pixels with no model of the galaxy or the blur (0.0157840). The rank 47 team calibrated moment estimates with one fitted line. The host wrote that all astronomy software until then used forward image analysis and no learning. One gold team, rank 6, also submitted plain fitted values after a neural network gave it no gain, so a very good fit alone still reached gold.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The fit does most of the work, but it leaves systematic errors that depend on the fitted size, noise and kernel shape. The training labels make those errors learnable, and with seven teams inside 0.00013 RMSE a small correction decides the order.",
+      "impact": "Rank 1: fit only 0.0151432 public and 0.0152543 private, final private 0.01509. By the final leaderboard the fit-only score sits at about rank 9 or 10 (the surveyor's comparison). Rank 4: 0.0169 to 0.0150 public from the regression on fits and principal components.",
+      "transfer": "When a physical or analytic model of the measurement exists and labeled data is also given, fit the model first and then train a small regressor on the fit outputs and their uncertainties to predict the residual. Do not choose between the model and the learner.",
+      "ranks": [1, 4, 5, 15],
+      "evidence": [
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "quote": "the fit is doing most of the work in estimating ellipticity", "note": "Appendix A.3, with the fit-only scores. Appendices A.7 and A.8 for ranks 5 and 4."},
+        {"url": "https://ar5iv.labs.arxiv.org/html/1202.5254", "quote": "The best results in the MDM Challenge were obtained with a 13-input neural network", "note": "Appendix E4"},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "quote": "the fit is doing most of the work but the NN provided a small but welcome improvement", "note": "Post by davidk, rank 1"},
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "quote": "I achieved score of 0.0153830 without using any learning.", "note": "Post by cepstr, rank 17. The post by Brian Cheung, rank 18, and the host's post by AstroTom are in the same thread."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["residual learning", "fit then learn", "hybrid physics ML", "calibration", "neural network correction", "gaussian process", "shape measurement", "stacking on fit outputs"]
+    },
+    {
+      "id": "mdm/i2",
+      "title": "The star image entered a forward model as the per-object blur kernel instead of being ignored or used to deconvolve the noisy galaxy",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 6 fitted a model to the star and then fitted a galaxy model whose convolution with that star reproduces the observed galaxy. Rank 5 describes two variants: a joint one, which fits star and galaxy together through the same convolution, and an individual one, which fits each image separately. The paper does not say which of the two it submitted. Rank 1 also fitted models to both images at pixel level, but the sources read do not spell out a convolution step, so it is not counted in the ranks here. Rank 4 fitted galaxy and kernel parameters together through their convolution and found it slightly better than deconvolving first. Rank 6 notes that the star must be modelled as elliptical, not circular. Rank 15 used the same forward convolution with Moffat profiles.",
+      "field_did": "The rank 47 team reported about 0.025 to 0.03 from moments without deconvolution and a greater error with it. Its posts do not say whether its final approach used the star image. A rank 24 participant wrote that deconvolution is not required and a member of the rank 10 team had no improvement from it. Scores without the stars were about 0.020 to 0.021 for the teams at ranks 3, 5 and 6 before they found a use for them.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Every galaxy is blurred by a different elliptical kernel, so the observed shape mixes the galaxy's shape with the kernel's. Dividing the kernel out of a noisy 48x48 image amplifies the noise. Convolving a smooth model with the kernel and comparing with the data does the same correction without that cost.",
+      "impact": "About 0.020 to 0.021 without the star images against about 0.015 at the top. Rank 5 reports about 0.016 from robust deconvolution plus weighted quadrupole moments, before its model fit.",
+      "transfer": "When each sample comes with a measurement of the distortion applied to it (a PSF, an impulse response, a calibration frame), put the distortion into a forward model and fit the clean signal through it. Try this before any inverse filtering of the noisy input.",
+      "ranks": [4, 5, 6, 15],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/687", "quote": "I will be impressed if anyone could get lower than 0.017 without using the stars", "note": "Post by ahassaine, rank 3. The posts by Marius, woshialex, sam and vanushvaswani are in the same thread."},
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "quote": "This approach was considerably more computationally intensive, but provided slightly better results.", "note": "Appendix A.8 on the simultaneous fit of galaxy and kernel. Appendices A.2, A.3, A.5 and A.7 for the other teams."},
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "quote": "Additionally, deconvolution is not required.", "note": "Post by image_doctor, tagged 24th, with the quoted post of j_lyf on worse error after deconvolution"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["psf", "point spread function", "deconvolution", "forward modeling", "convolution", "star image", "moffat", "sersic", "inverse problem"]
+    },
+    {
+      "id": "mdm/i3",
+      "title": "PCA on the stacks of galaxy and star images gave a learned feature basis that fed regression or neural networks",
+      "category": "feature_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 used no galaxy model at all: PCA on recentered images, the components that correlate most with ellipticity as inputs to neural networks. Rank 4 added the first six principal components of the galaxy and of the kernel images to its regression. Rank 8 ran PCA twice and regressed on the first two components of six image sets with interactions and powers up to 3.",
+      "field_did": "The rank 47 team used the moment formula of the competition pages on filtered images with a linear calibration, which improved its score only slightly. The rank 18 team gave raw pixels to a CNN. The rank 15 team used PCA only to denoise the images before a fit, and later called that step probably unnecessary.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "All galaxies come from one simulator with a few degrees of freedom, so a few data-derived components capture the shape information that a simple profile misses, and with 40,000 labels a regression on them is well determined. The organisers list direct PCA on the data among the innovations over earlier shape measurement methods.",
+      "impact": "Rank 4: 0.0169 to 0.0156 public (0.0168 to 0.0158 private) from adding the principal components to one fit with a linear correction.",
+      "transfer": "When the images come from one narrow generating process and are centered or can be recentered, compute PCA on the image stack and add the leading component amplitudes as features next to model-based estimates.",
+      "ranks": [2, 4, 8],
+      "evidence": [
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "quote": "The component amplitudes were then entered into a neural net with", "note": "Appendix A.4 for rank 2. Appendix A.8 has the scores of rank 4 and Appendix A.6 the pipeline of rank 8."},
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "note": "Posts by ccccat and AMPires on their PCA pipelines, and by bcragin on PCA denoising"},
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "quote": "Is that because the technique is too basic, or because I'm doing it incorrectly?", "note": "Post by Vanush Vaswani, tagged 47th, on the linear calibration of UWQM"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pca", "principal component analysis", "eigenimages", "eigenfunctions", "non-parametric", "image stack", "dimensionality reduction"]
+    },
+    {
+      "id": "mdm/i4",
+      "title": "Ranks 2, 3 and 4 combined many estimators by a mean or a linear fit, while ranks 17 and 18 each relied on one method",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 4 blended Gaussian, Sersic and de Vaucouleurs fits, two deconvolution routes and principal components by linear regression with forward stepwise selection on BIC. Rank 2 averaged 35 neural networks that differ in centering method and network parameters. Rank 3 combined thousands of hand-built predictors by a linear fit.",
+      "field_did": "The rank 17 team submitted one model fit and the rank 18 team one CNN. Rank 4 wrote in the forum that either approach alone should reach below 0.02 and that keeping to one of them much beyond that is probably limiting. Rank 6 is the exception among the gold teams with one fit and no blend.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Different profiles and different ways to handle the kernel make different systematic errors on the same galaxy. A linear blend fitted on 40,000 labels cancels part of them, and the gap from rank 1 to rank 17 is only 0.0005.",
+      "impact": "Rank 4: 0.0156 to 0.0150 public (0.0158 to 0.0152 private) from the final blend.",
+      "transfer": "When several estimators of the same physical quantity are available, such as different profiles or different preprocessing, keep them all and blend them with a regularised linear model on the training labels. Use variable selection such as BIC when the estimators are many and correlated.",
+      "ranks": [2, 3, 4],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "quote": "You'll always get better results from a broad combination of techniques than from a single approach.", "note": "Post by Martin O'Leary, rank 4. The posts of cepstr and Brian Cheung are in the same thread."},
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "quote": "The mean prediction over multiple networks was calculated.", "note": "Appendix A.4 for rank 2. Appendix A.8 has the blend scores of rank 4 and Appendix A.1 the linear fit of rank 3."},
+        {"url": "https://www.kaggle.com/competitions/mdm/writeups/ali-eu-jin-piles-of-data-for-data-lovers", "quote": "I only combined them using linear fit", "note": "Rank 3 write-up"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["blending", "stacking", "linear blend", "stepwise regression", "BIC", "model averaging", "bagging", "diversity"]
+    },
+    {
+      "id": "mdm/i5",
+      "title": "Ranks 1, 4 and 5 fitted galaxy models by likelihood or MAP, and a bronze author calls denoising first and a Moffat galaxy profile probable mistakes",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 made a pixel-level maximum-likelihood fit to each image and took the covariance matrix from the fit. Its author argues that fitting a reasonable signal model to noisy data is a '(nearly?) optimal' way to isolate the signal and that it carries the noise into the parameter errors. He does not say outright that the pixels were left unprocessed. Rank 5 fitted a sum of Sersic profiles with Gaussian noise as part of the model. Rank 4 fitted Sersic and de Vaucouleurs profiles by maximum likelihood, and describes a white-noise term only for its first, Gaussian fit.",
+      "field_did": "The rank 15 team denoised each image with a 16-term PCA expansion, then fitted an elliptical Moffat profile to the star by chi-square with a top-hat weight, and a second Moffat to the galaxy through the convolution with that star. Its author names as lessons that the denoising probably was not necessary and could have been handled better by maximum-likelihood fits, and that the Moffat profile probably was not a good choice for the galaxy. The rank 47 team removed noise with a median filter before computing moments.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A denoising step changes the shape of a small galaxy before the measurement and discards the noise statistics that a likelihood fit uses to weight pixels. A profile made for stars cannot follow the bulge and disk of the simulated galaxies, so the fitted ellipticity is biased.",
+      "impact": null,
+      "transfer": "When the noise model of the data is known, fit the signal model to the raw data with that noise in the likelihood. Do not filter first. Choose the signal model from how the data was generated and keep the fit covariance as a feature.",
+      "ranks": [1, 4, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "note": "Post by davidk, rank 1, on fitting a signal model to noisy data, and post by bcragin, rank 15, with the three lessons"},
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "quote": "the SVM performed as well as linear regression, but did not outperform it", "note": "Appendix A.5 for rank 15. Appendices A.3, A.7 and A.8 for the fits of ranks 1, 5 and 4."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["maximum likelihood", "denoising", "noise model", "sersic", "moffat", "model fitting", "chi-square", "covariance matrix", "profile choice"]
+    },
+    {
+      "id": "mdm/i6",
+      "title": "A top network pipeline began by fixing bad pixels in the images, and a bronze team names the uncorrected overflow error as its regret",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 lists bad-pixel fixing as the first step of its Matlab pipeline, before centering, PCA and the neural networks. The same step subtracts the baseline and renormalizes the images, and the author adds that he is not sure the step is necessary.",
+      "field_did": "The rank 18 team trained its CNN on the raw images and says that in retrospect it should at least have corrected the overflow error in the galaxy images. That the bad pixels of rank 2 and the overflow error of rank 18 are the same artifact is the surveyor's reading, not a statement of either source.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A learner on pixels or on PCA amplitudes has no model that could reject a corrupted pixel, so an artifact in the brightest pixels at the galaxy centre goes straight into the features.",
+      "impact": null,
+      "transfer": "When a model learns from raw pixel values, look at the pixel value histogram for wrap-around or saturation first and repair those pixels before any feature or network sees them.",
+      "ranks": [2],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "note": "Post by ccccat, rank 2: bad-pixel fixing is the first step of the pipeline"},
+        {"url": "https://www.kaggle.com/c/mdm/discussion/628", "quote": "In the end, the only prior knowledge I used was the fact that the inputs were images.", "note": "Post by Brian Cheung, rank 18, which also states the regret about the overflow error"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["bad pixels", "overflow", "saturation", "wrap-around", "data cleaning", "image artifacts", "preprocessing"]
+    },
+    {
+      "id": "mdm/i7",
+      "title": "Public and private scores agreed closely, and rank 4 guarded its blend against overfitting with BIC selection on the training labels",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 4 selected blend variables by forward stepwise BIC to avoid overfitting, and its public and private scores differ by 0.0001 at the first stage and by 0.0002 at the two later ones. Rank 2 chose network configurations on the training data and averaged 35 networks that each scored below 0.015 there. It does not mention overfitting. Rank 1 reports that after the rescoring its five chosen submissions have the same order on public and private.",
+      "field_did": "Not established. No source read shows a lower-ranked team that lost places by tuning to the public leaderboard. The rank 15 team tuned an SVM by cross-validation and gained nothing over linear regression. The only rank changes the sources report came from the organisers' corrected re-score, which moved rank 6 down from rank 4.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "Train and test come from one simulator and the test set has 60,000 galaxies, so the public score is a low-noise estimate and the risk sits in an over-flexible blend, not in the split. With neighbouring gold teams 0.00001 to 0.00003 apart, the corrected re-score alone reordered the top.",
+      "impact": "Rank 4 public and private: 0.0169 and 0.0168, 0.0156 and 0.0158, 0.0150 and 0.0152.",
+      "transfer": "When train and test are simulated by the same process and the test set is large, trust the agreement of local and public scores and spend the care on the complexity of the blend. Expect ties at the top to be decided by noise or by scoring details.",
+      "ranks": [1, 2, 4],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/mdm/discussion/799", "quote": "The new private scores are now very well correlated with the public scores", "note": "Post by davidk, rank 1. The post by woshialex on the move from rank 4 to rank 6 is in the same thread."},
+        {"url": "https://ar5iv.labs.arxiv.org/html/1204.4096", "quote": "To avoid overfitting, forward stepwise variable selection was employed, using the Bayesian Information Criterion.", "note": "Appendix A.8, with the public and private scores of rank 4"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["public private correlation", "rescoring", "overfitting", "BIC", "leaderboard trust", "simulated data", "shake-up"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 11,
+    "limitations": "The three write-ups that the index lists for ranks 1, 2 and 3 are posts on blog.kaggle.com. That address now redirects to the front page of the Kaggle blog on Medium, and the tool could not fetch web.archive.org, so none of the three posts was read. The methods of ranks 1 to 6, 8 and 15 come from Appendix A of the organisers' paper (arXiv:1204.4096, read in the ar5iv rendering), where each team describes its own method, and from the teams' forum posts. The appendix gives scores only for ranks 1 and 4. The discussion list returned 4 of 20 thread titles, so other threads with methods may exist. Forum names were matched to teams by the rank tag next to the author: bcragin is taken as rank 15 and ccccat as rank 2 because their posts match the appendix sections of those teams, and Vanush Vaswani (tagged 47th) is taken as the leaderboard team j_lyf. The scores that ranks 17 and 18 quote in the forum are not labeled public or private. Team count: the overview says 70 teams and 729 submissions, the paper says 73 teams and 760 submissions. The leaderboard page says the private score uses about 70% of the test data, while the paper says the live leaderboard used 20,000 test galaxies without shear and that 40,000 private galaxies carried a shear of 0.01. This was not reconciled. Medals are as the leaderboard extract showed them. The GREAT10 paper was read in two calls and its text gives the 19-parameter galaxy model without the profile form. Quotes passed through the fetch tool's small model, which may have changed punctuation."
+  }
+}

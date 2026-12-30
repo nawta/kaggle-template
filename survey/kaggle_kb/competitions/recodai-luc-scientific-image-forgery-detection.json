@@ -1,0 +1,661 @@
+{
+  "schema_version": 1,
+  "slug": "recodai-luc-scientific-image-forgery-detection",
+  "title": "Recod.ai/LUC - Scientific Image Forgery Detection",
+  "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection",
+  "year": 2026,
+  "kind": "research",
+  "domains": ["image", "medical_imaging"],
+  "task_types": ["segmentation", "matching_dedup", "binary_classification"],
+  "traits": [
+    "train_test_shift",
+    "synthetic_data",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "code_competition",
+    "no_internet",
+    "inference_time_limit",
+    "external_data_allowed",
+    "two_stage",
+    "live_forecasting",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "multi_stage_pipeline"
+  ],
+  "metric": "RecodAI F1 (a variant of F1 on instance masks: predicted masks are matched to ground-truth masks with Hungarian matching, and an image without forgery must be answered with the word 'authentic')",
+  "n_teams": 1564,
+  "summary": "Detect and segment copy-move forgeries (duplicated regions) in biomedical research figures, or answer 'authentic'. The provided training images were single synthetic forgeries, while the 48 supplemental images and the final test set, collected from real-world cases in a forecasting phase after the submission deadline, were multi-panel figures where a region can be reused between panels. Any mask on an authentic image scores zero, and notebooks ran offline within 4 hours.",
+  "baseline": "The popular public notebooks used a frozen DINOv2 with a small CNN decoder as a forgery segmenter. The DINOv2 kernel that rank 1 cites scored 0.319 on the public leaderboard. The one fork of this line that was read finished in the silver zone (rank 72 with 0.321 public and 0.189 private), below the sample-submission benchmark row of 0.30393 on the final leaderboard. Rank 1 cites about 0.35 for the organizers' own solution.",
+  "what_separated_top": "Five of the six best teams built a duplicate finder instead of relying on forgery-trace segmentation (rank 1 kept a public segmenter as a fallback): detect the panels of a figure, match keypoints between panels (ranks 1, 3, 4 and 6) or across all detected image regions (rank 2), and verify the geometry with RANSAC or MAGSAC. Rank 1 also kept western blot candidates that had no keypoint match. Rank 3 chose this after seeing that networks trained on the synthetic single images did not work on the supplemental multi-panel figures, and rank 6 because it expected point matching to be more robust to a distribution shift. The two lower-ranked DINOv2 segmenters that were read (ranks 29 and 72) each chose a threshold on validation splits and ended below the sample-submission benchmark.",
+  "leaderboard_note": "Rank 1 scored 0.550 private and 0.450 public according to the title of the winner's notebook (the leaderboard extract dropped the rank 1 row). Rank 2 0.45250, rank 3 0.40023, rank 10 0.32268, gold cutoff (rank 13) 0.27529, rank 48 (silver) 0.19041. The bronze cutoff was not established. The sample_submission.csv benchmark row scored 0.30393 and sits between rank 10 and rank 11. Shake-up was large: rank 6 was 398th on public (0.322 public, 0.336 private), rank 3 was 8th on public, and rank 72 fell from 0.321 public to 0.189 private.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The extract shows ranks 2 to 48 and the sample_submission.csv benchmark row. Rank 1 and the team total are missing."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Task, timeline (final submission deadline 2026-01-15, forecasting phase until 2026-04-22), 4-hour notebook limit, 1,564 teams."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry number 699 lists write-ups for ranks 1 and 29."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list. It showed the titles of the write-ups of ranks 2, 3, 4, 5, 6 and 29, and few thread addresses."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/discussion/693888",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Closing thread. The host says the forecasting data was collected from real-world forgery cases and that most failures came from differences between the first-phase data and the forecasting data."
+    },
+    {
+      "url": "https://zenn.dev/yuki16/articles/27a60b48fa1e11",
+      "kind": "blog",
+      "access": "fetched",
+      "note": "Memo in Japanese by a participant who reports rank 141 (bronze). It describes the metric and compares the solutions of ranks 1 to 3, and gives no pipeline of the author's own."
+    },
+    {
+      "url": "https://www.scalai.es/en/kaggle-an-intellectual-training-ground-for-data-scientists/",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Profile of the solo rank 37 finisher. The search summary says he prioritised robustness against overfitting."
+    },
+    {
+      "url": "https://alexlcj.github.io/",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Portfolio of a rank 64 finisher. The search summary describes a DINOv2-CNN entry that leaned on TTA, morphological refinement and threshold tuning."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/r1",
+      "rank": 1,
+      "team": "author of the 1st place write-up (orshanec)",
+      "medal": "gold",
+      "score": "0.550 private, 0.450 public (from the title of the author's notebook)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/vlad3996/forgeryscope",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Code release linked from the write-up."
+        },
+        {
+          "url": "https://www.kaggle.com/code/orshanec/1st-place-solution-0-550-private-0-450-public",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Best competition submission, linked from the write-up."
+        }
+      ],
+      "summary": "A retrieval-and-matching pipeline: YOLO12x detects blot and microscopy panels, SupCon embedding models trained per image type on millions of panels mined from PubMed Central retrieve suspicious pairs, and LightGlue with SIFT (microscopy) or ALIKED (western blots) plus RANSAC or MAGSAC localises the duplicated region. Western blots are also matched lane by lane, and every retrieved blot candidate is kept for the mask, also without a keypoint match. A public DINOv2 segmentation kernel is only a fallback, and a figure without evidence is answered 'authentic'.",
+      "key_points": [
+        "Lane-level western blot matching took the public score from 0.375 to 0.431: a lane detector trained on 3,732 hand-labeled blots, applied to about 6M blots (about 27M boxes), and a heuristic that masks the whole panel when more than 50% of its lanes match",
+        "Started a validation set from BioFors, found it insufficient, and relabeled all positive pairs and as many negative pairs as possible, because many negatives were in fact positives and some positives were mislabeled",
+        "Mined about 2M PMC archives (about 14 TB) into about 6.6M western blot and 16.3M microscopy panels to train nextvit_small embedders with SupCon (temperature 0.07 to 0.09)",
+        "Moving from a classifier to western blot embeddings gave 0.353 to 0.370, and a stronger microscopy embedder trained on a cloud GPU gave 0.431 to 0.446",
+        "Separate matchers per image type: SIFT + LightGlue + RANSAC for microscopy, ALIKED + LightGlue (retrained with Glue Factory) + MAGSAC for blots, replacing SuperPoint (0.370 to 0.375)",
+        "The public segmentation kernel as fallback, limited to blot and microscopy regions, added about 0.005 to 0.01",
+        "Adding the Body Imaging panel class raised public from 0.456 to 0.458 but scored worse on private than the 0.450 submission without it"
+      ],
+      "what_didnt_work": [
+        "An XRD pattern detector had no measurable leaderboard effect and was dropped",
+        "Metric learning losses other than SupCon consistently underperformed",
+        "Modern keypoint extractors did not replace SIFT for microscopy despite several attempts",
+        "SIFT on western blots took about 2.5 hours and often found no reliable keypoints",
+        "BusterNet and many academic copy-move methods did not transfer",
+        "Version 10 of the panel-detector dataset (12.3k figures) scored slightly worse than version 9 (11.3k)",
+        "Body Imaging panels helped public and hurt private"
+      ],
+      "stack": ["yolo12x", "nextvit-small", "supcon", "embedding-retrieval", "lightglue", "aliked", "sift", "magsac", "ransac", "glue-factory", "lane-detection", "albumentations", "dinov2", "tta"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/r2",
+      "rank": 2,
+      "team": "shiba-inu",
+      "medal": "gold",
+      "score": "0.45250",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/2nd-place-solutionsift-maching",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/oshima-yoppi/luc_pub",
+          "kind": "github",
+          "access": "search_summary",
+          "note": "A search summary names this repository as the code of the 2nd place solution."
+        }
+      ],
+      "summary": "A classical feature-matching solution without a forgery network: YOLOv8-m detectors find panels and text, tuned SIFT with G2NN matching and affine RANSAC finds duplicated regions, and a two-stage cluster merge turns matches into instance masks. Public 3rd, private 2nd.",
+      "key_points": [
+        "SIFT with contrast_threshold=0.001 and 4x upscaling of images under 1024 px, because default settings give too few keypoints on low-texture biological images",
+        "G2NN matching with alpha 0.7 on FLANN KDTree instead of a fixed distance threshold, because absolute L2 distances vary strongly between images",
+        "Careful clustering of matches: Union-Find merge of clusters whose transforms differ by less than 0.02, then merge across pairs at IoMin of at least 0.3. The author says F1 drops significantly without it",
+        "Five YOLOv8-m panel detectors with different seeds merged with WBF, trained on synthetic figure layouts built from generated graphs, a 2,000-image BioFors subset and competition images",
+        "A YOLOv8-m text detector trained on about 800 corrected EasyOCR detections and about 2,000 synthetic images removes text before matching",
+        "RANSAC inlier thresholds depend on the panel class: high for corn images, low for western blots"
+      ],
+      "what_didnt_work": [
+        "SURF, ORB, AKAZE and SuperPoint extracted too few keypoints on biological images",
+        "Deep copy-move networks with DINOv2 or SegFormer backbones and self-correlation modules were not accurate enough",
+        "Default SIFT settings",
+        "Off-the-shelf EasyOCR, which for example read round cells as the letter O"
+      ],
+      "stack": ["yolov8m", "wbf", "sift", "g2nn", "flann", "ransac", "hdbscan", "union-find", "synthetic-data", "tta"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/r3",
+      "rank": 3,
+      "team": "CoreyJamesLevinson",
+      "medal": "gold",
+      "score": "0.40023",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/solution-public-lb-8th-place-private-lb-3rd-pla",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The discussion list shows the same post as https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/discussion/674890"
+        }
+      ],
+      "summary": "A pipeline with no model training: SAM3 with text prompts segments the panels, CLAHE and blurring of text and arrows prepare them, and SIFT with FLANN, Lowe's ratio test and RANSAC homography finds duplicated panels. The author chose it after seeing that networks trained on the synthetic single images did not work on the supplemental multi-panel figures. Public 8th, private 3rd.",
+      "key_points": [
+        "Judged every idea on the supplemental figure-based data and not on the synthetic single-image training set",
+        "SAM3 prompted with phrases such as 'outlined scientific images' and 'microscopic images', taking the first prompt that returns masks",
+        "Regions are cropped to the bounding box of the RANSAC inliers to handle partial duplication, and candidates with high overlap or a large area mismatch are removed",
+        "A second pass reruns SAM3 with context prompts or fixed crops (halves, thirds, quadrants) and relaxed parameters",
+        "Hand-labeled a few hundred duplicate pairs from PubPeer and RetractionWatch to test SAM3 prompts"
+      ],
+      "what_didnt_work": [
+        "Training ViT-UNet, SegFormer, DINOv3 or Mask2Former to predict duplicates, also with other copy-move datasets (CASIA, DefactoCopyMove and others)",
+        "Academic methods: BCMNet, BEiT Base, BusterNet, LBRT",
+        "A custom DETR panel detector, comic panel detection and DocLayout-YOLO (SAM3 was slightly better)",
+        "Cellpose segmentation followed by matching, and RoMa v2 matching: too slow",
+        "Forensic tools Sherloq, photoholmes and a reimplementation of Forensically"
+      ],
+      "stack": ["sam3", "clahe", "sift", "flann", "ransac", "training-free"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/r4",
+      "rank": 4,
+      "team": "maruti boyane",
+      "medal": "gold",
+      "score": "0.38321",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Posted by Nivratti."
+        },
+        {
+          "url": "https://github.com/Nivratti/recodai-luc-sifd-4th-place-solution",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Code release linked from the write-up."
+        }
+      ],
+      "summary": "A panel-first reuse detector: a YOLOv5 panel detector classifies each figure, only figures with two or more blot or microscopy panels go to matching, a ResNet-50 retrieval step keeps the top 3 candidate panels, and RootSIFT with MAGSAC++ verifies the pair. Every other figure is answered 'authentic'.",
+      "key_points": [
+        "Processing figures at panel level kept matching on scientific content and away from labels, borders and layout",
+        "Only COMPOUND_MULTI figures (two or more blot or microscopy panels) are matched. All others are predicted authentic, which the author says significantly reduced false positives",
+        "Three levels of candidate pruning: same panel class, compatible aspect ratio and area, then ResNet-50 top-3 neighbours",
+        "RootSIFT on the panel and its horizontal flip, panels under 300 px upscaled, a match needs at least 20 MAGSAC++ inliers, and the mask is the convex hull of the matched keypoints",
+        "Downloaded millions of PMC Open Access figures and sorted them with the panel detector"
+      ],
+      "what_didnt_work": [
+        "General image forgery detection models run on the full image",
+        "Shrinking panels too much before matching, which removed the small structures keypoints need",
+        "One pipeline for every image instead of the decision by figure type",
+        "Aggressive mask filtering or merging",
+        "An intra-panel copy-move segmentation model was not finished, so those figures were predicted authentic"
+      ],
+      "stack": ["yolov5", "resnet50", "cbir", "rootsift", "magsac++", "panel-detection"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/r5",
+      "rank": 5,
+      "team": "Guanshuo Xu",
+      "medal": "gold",
+      "score": "0.37684 (write-up: public 0.422, private 0.376)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/5th-place-solution-dinov3-semantic-segmentation",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/wowfattie/recodfinal",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Inference code linked from the write-up."
+        }
+      ],
+      "summary": "The only segmentation solution among the six best: a fully fine-tuned DINOv3 7B with a single 1x1 convolution head at 1024x1024, trained on the competition data plus CASIA, GRIP and FAU with BCE, validated on the 48 supplemental multi-panel images. Inference runs in 8-bit on a 16 GB T4 with four-way rotation TTA and an area gate that answers 'authentic'.",
+      "key_points": [
+        "Validated mainly on the 48 supplemental images, where a model trained on the competition set alone scored 0.092 despite much higher scores on a split of the training set",
+        "External copy-move data lifted the supplemental score from 0.092 to 0.240 (CASIA alone 0.185, FAU alone 0.129, GRIP alone 0.095)",
+        "Backbone strength: DINOv3 Huge+ around 0.35, DINOv3 7B 0.51, above 0.56 after tuning, all on the supplemental images",
+        "Head is one 1x1 Conv2d on the final patch tokens, with masks downsampled to the patch grid and the union of all instances as target",
+        "Aggressive colour augmentation (ToGray, HueSaturationValue, RandomBrightnessContrast p=0.9) so that the model learns structure and not colour",
+        "Post-processing: answer 'authentic' when the high-confidence area is below min_area"
+      ],
+      "what_didnt_work": [
+        "GRIP alone barely helped (0.095 against 0.092)",
+        "A DINOv2 model trained on the competition set only did not generalise to the supplemental images"
+      ],
+      "stack": ["dinov3-7b", "semantic-segmentation", "bce", "casia", "grip", "fau", "8-bit-quantization", "flash-attention-2", "tta"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/r6",
+      "rank": 6,
+      "team": "Pavel Kazlou",
+      "medal": "gold",
+      "score": "0.33691 (public 0.322, public rank 398)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/6th-place-solution-superpoint-lightglue",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/paulik/recod-ai-sifd-no-dino-superpoint-lightglue",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Submission notebook linked from the write-up."
+        }
+      ],
+      "summary": "A point-matching pipeline whose write-up describes no training step: tiles are found with grayscale thresholding and contours, SuperPoint features (2048 per tile) are matched between all tile pairs with LightGlue, and a RANSAC affine fit with at least 20 inliers and a 20% inlier ratio decides. The author chose point matching because it should survive a distribution shift, and rose from 398th on public to 6th on private.",
+      "key_points": [
+        "Chose point matching over the DINO training of most public solutions, expecting it to be more robust to new data",
+        "Tile detection without a model: threshold at 245, 3x3 open and close, contour boxes of at least 0.5% of the image and 50 px per side, and a histogram heuristic that removes plots and diagrams",
+        "Keypoints inside text regions found by the DB50 text detector are removed",
+        "Disabling LightGlue early stopping fixed under-detection on some tile pairs",
+        "Masks are the boxes around the inliers, merged when IoU is at least 0.1"
+      ],
+      "what_didnt_work": [
+        "Grid-line detection with Canny edges to split tables into sub-tiles improved local validation but lowered the public score and was turned off",
+        "LightGlue with early stopping left on"
+      ],
+      "stack": ["superpoint", "lightglue", "ransac", "db50", "opencv"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/r29",
+      "rank": 29,
+      "team": "Gunes Evitan",
+      "medal": "silver",
+      "score": "0.21745",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/recod-ai-luc-scientific-image-forgery-detection",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A DINOv2-base segmenter with a convolutional decoder, trained at 512x512 on the competition data, the 48 supplemental images and the copy-move subsets of the synthetic RSIID dataset (51,489 images in total) with 5-fold StratifiedGroupKFold. A conservative rule decides between 'authentic' and a single merged mask.",
+      "key_points": [
+        "Framed the task as segmentation of the forged region with facebook/dinov2-base, the last 5 blocks unfrozen, BCEWithLogitsLoss, 50 epochs",
+        "Added RSIID copy-move data: 2,923 authentic and 5,390 forged simple images, 19,000 authentic and 19,000 forged compound images",
+        "An image is forged only when the 99.9th percentile of the probability map is at least 0.95, then the map is thresholded at 0.3 and submitted as one mask",
+        "Chose the most conservative threshold with positive lift over the all-authentic baseline in every data split, not only on aggregate",
+        "8-view TTA (4 rotations x 2 flips)"
+      ],
+      "what_didnt_work": [
+        "The write-up lists no negative results and says the CV and public scores were not recorded"
+      ],
+      "stack": ["dinov2-base", "semantic-segmentation", "bcewithlogitsloss", "stratifiedgroupkfold", "rsiid", "adamw", "tta"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/r72",
+      "rank": 72,
+      "team": "author of the rank 72 retrospective (web3cainiao)",
+      "medal": "silver",
+      "score": "0.18958 private, 0.321 public",
+      "sources": [
+        {
+          "url": "https://github.com/cainiao33/Recod.AI-LUC-Scientific-Image-Forgery-Detection-Silver-Medal-Solution",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README with the solution and a retrospective. Rank, medal and scores are the author's statement."
+        }
+      ],
+      "summary": "A fork of the public DINOv2 kernel line: frozen DINOv2-base at 518x518 with a small CNN decoder, Sobel gradient fusion, a per-image adaptive threshold, morphology, a fixed area gate, and a mean-probability gate tuned by grid search on a 20% validation split. It fell from 0.321 public to 0.189 private, and the author's retrospective names the framing as the core misjudgment.",
+      "key_points": [
+        "Frozen DINOv2-base (about 86M parameters) with DinoTinyDecoder (about 3.48M parameters), 3-way flip TTA",
+        "Post-processing: 0.55 x probability + 0.45 x Sobel gradient, threshold at mean + 0.3 std per image, close 5x5 and open 3x3, gates of area at least 200 px and mean probability at least 0.22",
+        "The mean-probability threshold was grid-searched from 0.20 to 0.29 on the same 20% split used for scoring",
+        "Retrospective: copy-move is two identical regions, so the task is repetition detection and not a search for manipulation traces",
+        "Retrospective: the test figures are multi-panel compounds unlike the single-panel training figures, and the adaptive threshold behaved unpredictably under that shift"
+      ],
+      "what_didnt_work": [
+        "Tuning the mean-probability threshold on the evaluation split, which the author calls classic adaptive overfitting (0.321 public to 0.189 private)",
+        "A per-image adaptive threshold under distribution shift",
+        "An area gate in absolute pixels instead of a share of the image area",
+        "Resizing the whole image to 518x518, which destroys local detail",
+        "No panel detection front end that abstains on figures that are not compound. The README lists it as a roadmap item expected to remove the largest class of false positives"
+      ],
+      "stack": ["dinov2-base", "frozen-encoder", "dinotinydecoder", "sobel-gradient-fusion", "adaptive-threshold", "morphology", "tta", "public-notebook-fork"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/i1",
+      "title": "Recasting copy-move forgery as finding the same content twice: panel detection, keypoint matching and geometric verification instead of forgery-trace segmentation",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1, 2, 3, 4 and 6 first detected the panels of a figure (YOLO, SAM3, or thresholding and contours) and then matched keypoints (SIFT, RootSIFT, SuperPoint, ALIKED with FLANN or LightGlue) and verified the match with RANSAC or MAGSAC. Ranks 1, 3, 4 and 6 matched one panel against another. Rank 2 used the detected regions to exclude graphs, ran RANSAC on local samples of all remaining keypoints and merged the resulting clusters. Ranks 2, 3, 4 and 6 derived the mask from the matched keypoints. Rank 1 kept every retrieved western blot candidate for the mask, also without a keypoint match. Rank 3 states that it trained no model, and the write-up of rank 6 describes no training step.",
+      "field_did": "Rank 29 and rank 72 trained a DINOv2-base segmenter that looks at one image and predicts the forged pixels, as the popular public DINOv2 notebooks did. The rank 72 author names this as the core misjudgment: the model looked for manipulation traces, while a copy-move is defined by two regions being identical. Ranks 2 and 3 report that the deep copy-move networks they tried (SegFormer, DINOv2 or DINOv3 with correlation modules, BusterNet) were not accurate enough.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The real test figures reuse a region in another panel, often of an untouched image, so there is no local trace for a segmenter to see. A segmenter trained on synthetic single images learns their artifacts. Matching compares content and needs no training distribution, and its geometric check gives a clear reason to answer 'authentic'.",
+      "impact": "Private scores of the matching pipelines: 0.550, 0.4525, 0.400, 0.383, 0.337 (ranks 1, 2, 3, 4, 6). DINOv2 segmenters: 0.217 (rank 29) and 0.189 (rank 72). Sample-submission benchmark: 0.304.",
+      "transfer": "When the target is defined by a relation between two regions (duplication, reuse, near-duplicate), build a detector that compares candidates and verifies geometry before training a per-pixel classifier, and check on real examples whether a local trace exists at all.",
+      "ranks": [1, 2, 3, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/solution-public-lb-8th-place-private-lb-3rd-pla",
+          "quote": "training a NN simply on (synthetic) individual images does not translate well to the supplemental data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/2nd-place-solutionsift-maching",
+          "quote": "Rather than a deep learning-based approach, my solution is built around classical feature matching (SIFT + RANSAC)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/4th-place-solution",
+          "quote": "Processing figures at the panel level was the most important decision."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/1st-place-solution",
+          "quote": "For western blots, all candidates were retained for mask generation, even when no keypoints were matched."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/6th-place-solution-superpoint-lightglue",
+          "quote": "requirements to have at least 20 inliers and at least 20% inlier ratio among points"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/recod-ai-luc-scientific-image-forgery-detection",
+          "note": "Rank 29: a DINOv2-base segmenter whose thresholded map is submitted as a single mask"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/leaderboard",
+          "note": "Scores of ranks 2, 3, 4, 6 and 29, and the sample_submission.csv row"
+        },
+        {
+          "url": "https://github.com/cainiao33/Recod.AI-LUC-Scientific-Image-Forgery-Detection-Silver-Medal-Solution",
+          "quote": "Observation vs. comparison is a paradigm gap that tuning cannot close.",
+          "note": "Retrospective section of the README of rank 72"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["copy-move", "CMFD", "image reuse", "duplicate detection", "keypoint matching", "panel extraction", "SIFT", "LightGlue", "RANSAC", "reframing"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/i2",
+      "title": "Validating on the 48 supplemental multi-panel figures or on relabeled real figures instead of a split of the synthetic training set",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 3 calls looking at performance on the supplemental data the key insight and abandoned trained networks because of it. Rank 5 validated mainly on the 48 supplemental images, where its competition-only model scored 0.092 despite much higher scores on a split of the training set. Rank 1 started its validation set from BioFors, found it insufficient, and relabeled all positive pairs and as many negative pairs as possible.",
+      "field_did": "Rank 72 grid-searched its mean-probability threshold on the same 20% validation split that it used for scoring and fell from 0.321 public to 0.189 private. Its author names this as adaptive overfitting. The README does not say what the split was taken from. Rank 29 ran 5-fold StratifiedGroupKFold over a pool of 51,489 images, of which only 48 were the supplemental ones, so the test-like images were a small part of every fold, although it checked the lift per data source.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The training images were single synthetic forgeries and the final test was collected from real cases in multi-panel figures. A split of the training set measures how well a model learns the synthetic artifacts, and the public leaderboard rewarded the same segmenters. Only the supplemental figures and outside real data showed which approach would survive.",
+      "impact": "Rank 5: 0.092 on the supplemental images for a model with a much higher score on the training split. Rank 72: 0.321 public to 0.189 private.",
+      "transfer": "When the host provides a small set that looks like the hidden test and a large set that does not, validate and select on the small set and use the large one only for training. If the small set is too noisy, relabel it by hand before trusting any number.",
+      "ranks": [1, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/solution-public-lb-8th-place-private-lb-3rd-pla",
+          "quote": "The key insight to this competition was to look at your model performance on the supplemental test data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/5th-place-solution-dinov3-semantic-segmentation",
+          "note": "Validation section and the table of external data: competition training set only scores 0.092 on the supplemental images"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/1st-place-solution",
+          "quote": "without a clean validation set, it was nearly impossible to make reliable progress."
+        },
+        {
+          "url": "https://github.com/cainiao33/Recod.AI-LUC-Scientific-Image-Forgery-Detection-Silver-Medal-Solution",
+          "quote": "Classic adaptive overfitting",
+          "note": "Retrospective of rank 72 on tuning thresholds on the evaluation split"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["validation set", "supplemental data", "distribution shift", "synthetic train", "real-world test", "threshold overfitting", "holdout", "relabeling"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/i3",
+      "title": "Requiring positive evidence (figure type, inlier count, or a detected match) before submitting a mask, in a metric where only ten teams beat the sample-submission benchmark",
+      "category": "postprocessing",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 4 sent only figures with two or more blot or microscopy panels to matching and predicted every other figure authentic, and required at least 20 MAGSAC++ inliers. Rank 6 required at least 20 RANSAC inliers and a 20% inlier ratio. Rank 1 classified a sample as authentic when neither matching nor the fallback found evidence, and limited the fallback segmenter to blot and microscopy regions.",
+      "field_did": "On the final leaderboard the sample_submission.csv benchmark row (0.30393, presumably all 'authentic') sits between rank 10 and rank 11, so the ranks from 11 to at least 48 (0.278 to 0.190) scored below it: their masks cost more than they earned. Rank 72 binarised its segmenter output with a per-image adaptive threshold, gated it on an area of at least 200 px and a mean probability of at least 0.22, and lists a panel front end that abstains on non-compound figures as a roadmap item expected to remove its largest class of false positives. Rank 29 used a strict confidence rule on a segmenter and still ended at 0.217.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A mask on an authentic image scores zero and extra mask instances are penalised, so on a test set with a large authentic share a detector needs high precision before it adds anything. A probability threshold on a segmenter moves with the input distribution, while an inlier count from a geometric fit keeps its meaning on new data.",
+      "impact": "Sample-submission benchmark 0.30393 against rank 11 at 0.27833 and rank 48 at 0.19041. Rank 4 says the figure-type gate significantly reduced false positives, without a number.",
+      "transfer": "When a wrong positive zeroes the sample and the leaderboard shows the all-negative benchmark, compare every candidate with that benchmark on test-like data and make abstention the default, with a positive answer only on evidence whose threshold does not depend on the input distribution.",
+      "ranks": [1, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/4th-place-solution",
+          "note": "Section on figure kind classification: only COMPOUND_MULTI figures are matched, the rest are predicted authentic"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/1st-place-solution",
+          "quote": "If no evidence was detected, classify the sample as authentic."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/6th-place-solution-superpoint-lightglue",
+          "quote": "requirements to have at least 20 inliers and at least 20% inlier ratio among points"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/leaderboard",
+          "note": "The sample_submission.csv benchmark row at 0.30393 between rank 10 (0.32268) and rank 11 (0.27833)"
+        },
+        {
+          "url": "https://github.com/cainiao33/Recod.AI-LUC-Scientific-Image-Forgery-Detection-Silver-Medal-Solution",
+          "quote": "False positives are catastrophic.",
+          "note": "README of rank 72, and its roadmap item on a panel detection front end"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["abstain", "false positives", "all-negative baseline", "authentic", "precision first", "inlier threshold", "gating", "sample submission benchmark"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/i4",
+      "title": "Two entries with the same public score of 0.32 ended at 0.336 and 0.189: the keypoint matcher survived the real-world test set and the tuned segmenter did not",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 6 submitted a SuperPoint + LightGlue pipeline, for which the write-up describes no training step, chosen because point matching should be more robust to a distribution shift, although it stood only 398th on public with 0.322. Rank 3 states that it used no model training and rose from 8th to 3rd. Rank 6 turned off a grid-line step that improved local validation but lowered the public score.",
+      "field_did": "Most public solutions were based on DINO training, as rank 6 notes, and the public leaderboard placed them level with or above the matcher. Rank 72 forked that line, reached 0.321 public with a mean-probability threshold tuned on its validation split, and fell to 0.189 private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The final test was collected from real cases after the deadline and the host states that most failures came from differences between the first-phase data and the forecasting data. A matcher with few choices tuned on the first-phase data (rank 6 did compare steps on local validation and the public score) had less to lose from that change.",
+      "impact": "Rank 6: public 0.322 (rank 398) to private 0.336 (rank 6). Rank 72: public 0.321 to private 0.189.",
+      "transfer": "When the final test is collected after the deadline from a source the training data only imitates, prefer the method with the fewest parameters fitted to the training distribution for at least one final submission, also when it ranks low on public.",
+      "ranks": [3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/6th-place-solution-superpoint-lightglue",
+          "quote": "I used a point-matching approach, which I expected to be more robust to distribution shifts in new data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/solution-public-lb-8th-place-private-lb-3rd-pla",
+          "quote": "No model training was used."
+        },
+        {
+          "url": "https://github.com/cainiao33/Recod.AI-LUC-Scientific-Image-Forgery-Detection-Silver-Medal-Solution",
+          "note": "README of rank 72: public 0.321, private 0.189"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/discussion/693888",
+          "note": "Host comment: the forecasting data was collected from real-world forgery cases"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["shake-up", "forecasting phase", "training-free", "robustness", "distribution shift", "public leaderboard trust", "zero-shot"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/i5",
+      "title": "Matching western blots lane by lane, with a lane detector trained on 3,732 hand-labeled blots",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 reasoned that each lane of a western blot should be unique, trained a lane detector on 3,732 manually labeled blots, ran it on about 6M blots, used the lane boxes for overlap and zoom augmentation of the blot embedder and for lane-level matching, and masked the whole panel when more than 50% of its lanes matched.",
+      "field_did": "Without the lane component the same pipeline matched whole blot panels and scored 0.375 on public. None of the other write-ups read (ranks 2, 3, 4, 6) detects lanes: ranks 3, 4 and 6 match at panel level, and rank 2 matches keypoints across all detected regions and only lowers the inlier threshold for the western blot class. The segmenters of ranks 5, 29 and 72 have no blot-specific step.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Blots have little texture and a reused band or lane is small compared with the panel, so panel-level keypoint matching misses it or finds too few inliers. The lane is the unit at which researchers reuse blot content, and lane boxes also give realistic crops for augmentation.",
+      "impact": "Public 0.375 to 0.431 (first lane checkpoint 0.397, threshold tuning 0.401, data cleaning and hyperparameters 0.416, panel-mask heuristic 0.431). Lane-based overlap augmentation about +0.010.",
+      "transfer": "When one image type dominates the positives and has a natural sub-unit (lane, cell, tile), label a few thousand examples of that unit and run retrieval and matching at that level instead of on the whole image.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/1st-place-solution",
+          "quote": "This lane-level component was the main driver of the jump from 0.375 to 0.431."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/1st-place-solution",
+          "quote": "while western blot images are generally unique, each individual lane within a blot should be unique as well."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["western blot", "lane detection", "sub-panel matching", "domain-specific augmentation", "unit of matching"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/i6",
+      "title": "Mining millions of real figures from PubMed Central to train panel embedders (rank 1), where rank 29 added more synthetic copy-move data",
+      "category": "external_data",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 downloaded about 2M PMC archives (about 14 TB), extracted about 6.6M western blot and 16.3M microscopy panels with its YOLO panel detector, and trained separate SupCon embedders per image type on them to retrieve candidate pairs before matching. Rank 4 downloaded millions of PMC Open Access figures and sorted them with its panel detector to study real layouts and panel sizes, and does not say that it trained on them. Rank 5 added the general copy-move sets CASIA, GRIP and FAU.",
+      "field_did": "Without outside data, rank 5's segmenter scored 0.092 on the supplemental images. The README of rank 72 mentions no outside training data. Rank 29 did add outside data, but from RSIID, a dataset of synthetically tampered scientific figures (51,489 images in total with the competition data), and mentions no figures mined from the literature.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The provided training set held a narrow range of image types. Real figures from the literature cover the panel types, annotations and layouts of the test set, and at that scale near-duplicates supply positives for contrastive training without forgery labels.",
+      "impact": "Rank 5 on the supplemental images: 0.092 with the competition set only, 0.240 with CASIA + GRIP + FAU. Rank 1: classifier to western blot embeddings 0.353 to 0.370 public, stronger microscopy embedder 0.431 to 0.446 public.",
+      "transfer": "When the training set is synthetic and the test domain is public literature or another open archive, collect unlabeled data from that archive and train retrieval embeddings on it with augmentations that copy the real failure cases, before adding more synthetic labels.",
+      "ranks": [1, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/1st-place-solution",
+          "note": "Data section: about 2M PMC archives, about 14 TB, 6.6M western blot and 16.3M microscopy panels"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/5th-place-solution-dinov3-semantic-segmentation",
+          "quote": "their diversity helped the model learn more general copy-move detection cues.",
+          "note": "Table of external data on the supplemental validation images"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/4th-place-solution",
+          "note": "Rank 4: millions of PMC Open Access figures sorted into three buckets, which made them easier to browse and analyze"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/recod-ai-luc-scientific-image-forgery-detection",
+          "note": "Rank 29: data section listing the RSIID copy-move subsets"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["PMC", "PubMed Central", "open access figures", "contrastive learning", "SupCon", "CASIA", "BioFors", "RSIID", "unlabeled data", "data mining"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/i7",
+      "title": "Making keypoints work on low-texture biomedical panels: lowered SIFT contrast threshold, upscaling, adaptive ratio tests, and removal of text before matching",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 set the SIFT contrast_threshold to 0.001, upscaled images under 1024 px by 4x, replaced a fixed distance threshold with G2NN at alpha 0.7, and trained a YOLOv8-m text detector to remove text. Rank 4 used RootSIFT, upscaled panels under 300 px and matched the flipped panel as well. Rank 3 applied CLAHE and blurred text and arrows. Rank 6 removed keypoints inside DB50 text regions and disabled LightGlue early stopping. Rank 1 trained an ALIKED + LightGlue pipeline for blots because SIFT often failed to extract reliable keypoints there.",
+      "field_did": "The default according to rank 2 is SIFT with standard settings, which fails to extract enough keypoints on biological images, and off-the-shelf OCR, which reads round cells as letters. Rank 72 used no matching and lists SIFT self-matching only as a roadmap item. Whether other lower-ranked teams tried default keypoint matching and gave up is not established.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Blots and microscopy images have smooth, repetitive texture, so default detectors return too few points, and the points they do return sit on labels, scale bars and axis text, which repeat legitimately across panels and produce false matches.",
+      "impact": null,
+      "transfer": "When classical matching looks useless on a scientific or low-texture domain, lower the detector threshold, upscale small inputs, use a ratio test that adapts per image, and mask text and annotations before concluding that it does not work.",
+      "ranks": [1, 2, 3, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/2nd-place-solutionsift-maching",
+          "quote": "Biological images have very little texture, and default settings fail to extract sufficient keypoints."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/2nd-place-solutionsift-maching",
+          "quote": "The absolute L2 distance values vary greatly across images, making fixed thresholds impractical."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/6th-place-solution-superpoint-lightglue",
+          "quote": "For some tile pairs the LightGlue was stopping matching early due to low match scores, resulting in under-detection."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/1st-place-solution",
+          "quote": "SIFT struggled on western blots, often failing to extract reliable keypoints."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/solution-public-lb-8th-place-private-lb-3rd-pla",
+          "quote": "Detect text and arrows which are overlaid on top of the images, and blur them out."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/4th-place-solution",
+          "quote": "Panels smaller than 300px on any side were upscaled before extraction."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["SIFT", "contrast threshold", "RootSIFT", "G2NN", "CLAHE", "text removal", "LightGlue", "ALIKED", "low texture", "upscaling"]
+    },
+    {
+      "id": "recodai-luc-scientific-image-forgery-detection/i8",
+      "title": "The one segmenter in the gold zone was a fully fine-tuned DINOv3 7B at 1024 px run in 8-bit on a T4, against frozen or partly frozen DINOv2-base at about 512 px in the silver zone",
+      "category": "pretraining_transfer",
+      "gap_type": "scale_compute",
+      "winners_did": "Rank 5 fully fine-tuned the original DINOv3 7B at 1024x1024 with a single 1x1 convolution head, external copy-move data and aggressive colour augmentation, selected on the supplemental images, and fit inference on a 16 GB T4 with 8-bit weights.",
+      "field_did": "Rank 29 fine-tuned the last 5 blocks of DINOv2-base at 512x512 and scored 0.217. Rank 72 kept DINOv2-base frozen at 518x518 with a small CNN decoder, as the public kernel line did, and scored 0.189. Its author notes that resizing the whole image to 518x518 destroys the local detail.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Rank 5 reports that copy-move detection needs strong pretrained features: on the supplemental images its models before the backbone upgrade scored between 0.092 and 0.240 (the 0.092 model was a DINOv2, and the table of external data names no backbone), DINOv3 Huge+ reached about 0.35, and the 7B model 0.51. The larger input keeps the small structures a duplicated region is recognised by.",
+      "impact": "Supplemental validation: DINOv3 Huge+ around 0.35, DINOv3 7B 0.51, above 0.56 after tuning. Private 0.376 for rank 5 against 0.217 (rank 29) and 0.189 (rank 72).",
+      "transfer": "When a segmentation framing must generalise to a domain the labels do not cover, try the largest available self-supervised backbone with full fine-tuning and quantised inference before investing in decoder design or post-processing.",
+      "ranks": [5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/5th-place-solution-dinov3-semantic-segmentation",
+          "quote": "Because copy-move detection is a difficult task, stronger pretrained backbones made a large difference."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/writeups/recod-ai-luc-scientific-image-forgery-detection",
+          "note": "Rank 29: model section, facebook/dinov2-base with the last 5 blocks unfrozen at 512x512"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/recodai-luc-scientific-image-forgery-detection/leaderboard",
+          "note": "Rank 5 at 0.37684 and rank 29 at 0.21745"
+        },
+        {
+          "url": "https://github.com/cainiao33/Recod.AI-LUC-Scientific-Image-Forgery-Detection-Silver-Medal-Solution",
+          "quote": "Whole-image resize to 518² destroys the local detail that forgery traces live in"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["DINOv3", "DINOv2", "ViT-7B", "backbone scale", "full fine-tuning", "quantization", "8-bit inference", "resolution"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 14,
+    "limitations": "The leaderboard extract shows ranks 2 to 48 only. The rank 1 row is missing, so the winner's team name is unknown (the write-up author's handle is orshanec) and the rank 1 score of 0.550 comes from the title of the winner's notebook. The bronze cutoff and the total on the leaderboard were not shown, and n_teams comes from the overview page and the index row (1,564), while the closing thread says 1,524 teams. Rank 72 is outside the extract, so its rank, medal and scores are the README author's statement and its team name is unknown (handle web3cainiao). The write-ups of ranks 2, 3, 4 and 5 do not name teams, and the names come from the leaderboard rows. That the sample_submission.csv benchmark row (0.30393) is an all-'authentic' submission is an assumption, and the extract did not say whether the row is a private score. Ranks 7 to 28 have no write-up that was found. The Zenn memo of the rank 141 author describes no pipeline of its own and is listed as a competition-level source. The rank 37 and rank 64 pages were seen only as search summaries. The discussion list returned few thread addresses, so lower-rank threads without 'solution' in the title may have been missed. The quotes went through the small model of the fetch tool and may differ in punctuation."
+  }
+}
