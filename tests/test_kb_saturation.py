@@ -1,13 +1,15 @@
-"""Behavior tests for tools/kb_saturation.py: what each indicator counts, and the table the command prints.
+"""Behavior tests for tools/kb_saturation.py: what each indicator counts, and when the command refuses to print a table.
 
 Design doc: docs/kaggle_kb_saturation.md
 """
 
 import importlib.util
+import json
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_kaggle_kb import competition, pattern, tabular_competition, write_json
@@ -20,26 +22,26 @@ kb_saturation = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = kb_saturation
 _spec.loader.exec_module(kb_saturation)
 
-Insight, View = kb_saturation.Insight, kb_saturation.View
+Insight, View, Wave = kb_saturation.Insight, kb_saturation.View, kb_saturation.Wave
+
+
+def wave(*slugs, updated=True, created=()):
+    return Wave(competitions=list(slugs), patterns_updated=updated, created_patterns=list(created))
 
 
 def view(waves, insights, patterns, stacks=None):
-    """A knowledge base as plain data. `insights` maps an id to (checked, text); the slug is the part before the slash."""
+    """A knowledge base as plain data. `insights` maps an id to whether it is checked; the slug is before the slash."""
     return View(
         waves=waves,
-        insights={
-            key: Insight(slug=key.split("/")[0], checked=checked, text=text)
-            for key, (checked, text) in insights.items()
-        },
+        insights={key: Insight(slug=key.split("/")[0], checked=checked) for key, checked in insights.items()},
         patterns=patterns,
         stacks=stacks or {},
     )
 
 
-def three_waves(patterns, extra=None):
-    insights = {"a/i1": (True, "alpha"), "a/i2": (True, "beta"), "b/i1": (True, "gamma"), "c/i1": (True, "delta")}
-    insights.update(extra or {})
-    return view([["a"], ["b"], ["c"]], insights, patterns)
+def three_waves(patterns, extra=None, last=None):
+    insights = {"a/i1": True, "a/i2": True, "b/i1": True, "c/i1": True, **(extra or {})}
+    return view([wave("a"), wave("b"), last or wave("c")], insights, patterns)
 
 
 def test_a_rule_counts_in_the_wave_that_brings_its_second_competition():
@@ -56,25 +58,28 @@ def test_a_rule_counts_in_the_wave_that_brings_its_second_competition():
     assert [row.competitions for row in rows] == [1, 1, 1]
 
 
+def test_only_checked_citations_count_towards_the_two_competitions_of_a_rule():
+    rows = kb_saturation.indicators(
+        three_waves({"second-citation-is-unchecked": ["a/i1", "b/i2"]}, extra={"b/i2": False})
+    )
+    assert [row.new_rules for row in rows] == [0, 0, 0]
+
+
 def test_checked_insights_split_by_whether_their_rule_was_known_before_the_wave():
     rows = kb_saturation.indicators(
         three_waves(
             {
                 "known-since-wave-1": ["a/i1", "b/i1", "c/i1"],
                 "new-in-wave-2": ["a/i2", "c/i2"],
-                "both": ["a/i1", "b/i1", "c/i3"],
+                "one-competition-only": ["c/i4"],
             },
-            extra={
-                "c/i2": (True, "epsilon"),
-                "c/i3": (True, "zeta"),
-                "c/i4": (True, "eta"),
-                "c/i5": (False, "theta"),
-            },
+            extra={"c/i2": True, "c/i3": True, "c/i4": True, "c/i5": False},
         )
     )
     last = rows[2]
     assert (last.insights, last.checked) == (5, 4)
-    assert (last.under_earlier_rule, last.under_new_rule, last.unplaced) == (2, 1, 1)
+    assert (last.under_earlier_rule, last.under_new_rule, last.unplaced) == (1, 1, 2)
+    assert last.under_earlier_rule + last.under_new_rule + last.unplaced == last.checked
 
 
 def test_an_insight_under_an_earlier_and_a_new_rule_counts_under_the_earlier_one():
@@ -87,39 +92,49 @@ def test_a_citation_of_an_unknown_insight_is_ignored():
     assert [row.new_rules for row in rows] == [0, 1, 0]
 
 
-def test_similarity_to_the_nearest_insight_of_an_earlier_wave():
-    same, other = "pseudo label the unlabeled test images", "blend gradient boosting with neural networks"
+def test_created_rules_are_the_patterns_of_the_update_that_still_exist():
     rows = kb_saturation.indicators(
-        view(
-            [["a"], ["b"], ["c"]],
-            {
-                "a/i1": (True, same),
-                "b/i1": (True, other),
-                "c/i1": (True, same),
-                "c/i2": (True, "calibrate thresholds per class"),
-            },
-            {},
+        three_waves(
+            {"kept": ["a/i1", "c/i1"], "older": ["a/i1", "b/i1"]},
+            last=wave("c", created=["kept", "deleted-since"]),
         )
     )
-    assert rows[0].nearest_similarity is None  # no earlier wave to compare with
-    assert rows[1].nearest_similarity == pytest.approx(0.0)
-    assert rows[2].nearest_similarity == pytest.approx(0.5)  # median of 1.0 (the repeated idea) and 0.0
+    assert [row.created_rules for row in rows] == [0, 0, 1]
+    assert [row.new_rules for row in rows] == [0, 1, 1]
 
 
-def test_a_wave_that_no_pattern_has_seen_yet_gets_no_rule_count_in_the_table():
-    rows = kb_saturation.indicators(three_waves({"known-since-wave-1": ["a/i1", "b/i1"]}))
+def cells_of(rows):
     lines = [line.split("\t") for line in kb_saturation.render(rows).splitlines()]
-    cells = [dict(zip(lines[0], line, strict=True)) for line in lines[1:]]
-    assert kb_saturation.placed_waves(rows) == 2
+    return [dict(zip(lines[0], line, strict=True)) for line in lines[1:]]
+
+
+def test_a_wave_without_an_accepted_pattern_update_gets_no_rule_counts_in_the_table():
+    rows = kb_saturation.indicators(
+        three_waves({"known-since-wave-1": ["a/i1", "b/i1"], "draft": ["a/i2", "c/i1"]}, last=wave("c", updated=False))
+    )
+    cells = cells_of(rows)
     assert [cell["new_rules"] for cell in cells] == ["0", "1", ""]
     assert [cell["rules_per_competition"] for cell in cells] == ["0.00", "1.00", ""]
-    assert cells[2]["unplaced"] == "1" and cells[2]["share_under_earlier_rule"] == ""
+    assert [cells[2][name] for name in ("created_rules", "under_earlier_rule", "unplaced", "cum_rules")] == [""] * 4
+    assert cells[2]["checked"] == "1"
+    assert kb_saturation.running_totals(rows) == [(1, 0), (2, 1)]
+
+
+def test_the_fit_stops_at_the_first_wave_without_an_accepted_update():
+    waves = [wave("a"), wave("b", updated=False), wave("c")]
+    rows = kb_saturation.indicators(view(waves, {"a/i1": True, "b/i1": True, "c/i1": True}, {"rule": ["a/i1", "c/i1"]}))
+    assert kb_saturation.running_totals(rows) == [(1, 0)]
+
+
+def test_an_accepted_update_that_placed_nothing_still_counts_as_zero():
+    cells = cells_of(kb_saturation.indicators(three_waves({"known-since-wave-1": ["a/i1", "b/i1"]})))
+    assert (cells[2]["new_rules"], cells[2]["rules_per_competition"], cells[2]["unplaced"]) == ("0", "0.00", "1")
 
 
 def test_new_stack_tokens_are_the_ones_no_earlier_wave_used():
     rows = kb_saturation.indicators(
         view(
-            [["a"], ["b", "c"]],
+            [wave("a"), wave("b", "c")],
             {},
             {},
             stacks={"a": {"lightgbm", "xgboost"}, "b": {"lightgbm", "deberta"}, "c": {"deberta", "tta"}},
@@ -140,82 +155,143 @@ def test_power_law_fit_needs_two_distinct_points():
         kb_saturation.fit_power_law([(10, 5.0)])
 
 
+def test_an_insight_counts_as_checked_only_with_a_supported_or_partial_verdict():
+    record = competition()
+    record["insights"] = [dict(record["insights"][0], id=f"bird-audio-2024/i{n}") for n in range(1, 6)]
+    verdicts = {
+        "bird-audio-2024/i1": "supported",
+        "bird-audio-2024/i2": "partial",
+        "bird-audio-2024/i3": "stale",
+        "bird-audio-2024/i4": "unverifiable",
+    }
+    kb = SimpleNamespace(competitions={"bird-audio-2024": record}, patterns={}, verdict=verdicts.get)
+    insights = kb_saturation.view_of(kb, [wave("bird-audio-2024")]).insights
+    assert [insights[f"bird-audio-2024/i{n}"].checked for n in range(1, 6)] == [True, True, False, False, False]
+
+
 def git(root, *args):
-    subprocess.run(
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=root, check=True, capture_output=True
-    )
+    settings = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", *settings, *args], cwd=root, check=True, capture_output=True)
+
+
+def write_waves(root, *waves):
+    write_json(root / "waves.json", {"waves": list(waves)})
+
+
+def entry(*slugs, updated=True, created=()):
+    return {"competitions": list(slugs), "patterns_updated": updated, "created_patterns": list(created)}
 
 
 @pytest.fixture
 def repo(tmp_path):
+    """A committed knowledge base of two waves. The second wave's update created one rule over both competitions."""
     root = tmp_path / "survey" / "kaggle_kb"
     root.mkdir(parents=True)
     shutil.copy(REAL_ROOT / "taxonomy.json", root / "taxonomy.json")
     for sub in ("competitions", "patterns", "verification", "queue"):
         (root / sub).mkdir()
-    git(tmp_path, "init", "-q")
-    return root
-
-
-def commit(root, message):
-    git(root, "add", "-A", ".")
-    git(root, "commit", "-q", "-m", message)
-
-
-def test_waves_follow_the_commits_that_added_the_records(repo):
     first, second = competition(), tabular_competition()
-    write_json(repo / "competitions" / f"{first['slug']}.json", first)
-    commit(repo, "first wave")
-    write_json(repo / "competitions" / f"{second['slug']}.json", second)
-    commit(repo, "second wave")
-    first["summary"] += " Edited later."
-    write_json(repo / "competitions" / f"{first['slug']}.json", first)
-    commit(repo, "a later edit is not a new wave")
-    write_json(repo / "competitions" / "not-committed-2020.json", competition("not-committed-2020"))
-
-    waves, uncommitted = kb_saturation.waves_from_git(repo)
-
-    assert waves == [["bird-audio-2024"], ["credit-tabular-2018"]]
-    assert uncommitted == ["not-committed-2020"]
-
-
-def test_command_prints_one_row_per_wave_with_the_rule_that_the_second_wave_completed(repo, capsys):
-    first, second = competition(), tabular_competition()
-    write_json(repo / "competitions" / f"{first['slug']}.json", first)
-    commit(repo, "first wave")
-    write_json(repo / "competitions" / f"{second['slug']}.json", second)
     rule = pattern()
     rule["supporting_insights"] = ["bird-audio-2024/i1", "credit-tabular-2018/i1"]
     rule["domains"], rule["categories"] = ["audio", "tabular"], ["pseudo_labeling", "feature_engineering"]
-    write_json(repo / "patterns" / f"{rule['id']}.json", rule)
-    commit(repo, "second wave and a pattern")
+    for record in (first, second):
+        write_json(root / "competitions" / f"{record['slug']}.json", record)
+    write_json(root / "patterns" / f"{rule['id']}.json", rule)
+    write_waves(root, entry(first["slug"]), entry(second["slug"], created=[rule["id"]]))
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "add", "-A", ".")
+    git(tmp_path, "commit", "-q", "-m", "two waves")
+    return root
 
-    assert kb_saturation.main(["--root", str(repo)]) == 0
 
-    lines = capsys.readouterr().out.strip().splitlines()
-    header, rows = (
-        lines[0].split("\t"),
-        [dict(zip(lines[0].split("\t"), line.split("\t"), strict=True)) for line in lines[1:3]],
-    )
-    assert header[:4] == ["wave", "competitions", "cum_competitions", "insights"]
+def edited_rule():
+    """The committed rule of the `repo` fixture with one more tag: a valid file that differs from the commit."""
+    rule = pattern()
+    rule["supporting_insights"] = ["bird-audio-2024/i1", "credit-tabular-2018/i1"]
+    rule["domains"], rule["categories"] = ["audio", "tabular"], ["pseudo_labeling", "feature_engineering"]
+    rule["tags"] = [*rule["tags"], "edited"]
+    return rule
+
+
+def run(root, capsys):
+    code = kb_saturation.main(["--root", str(root)])
+    captured = capsys.readouterr()
+    return code, captured.out, captured.err
+
+
+def test_command_prints_one_row_per_wave(repo, capsys):
+    code, out, _ = run(repo, capsys)
+    lines = out.strip().splitlines()
+    rows = [dict(zip(lines[0].split("\t"), line.split("\t"), strict=True)) for line in lines[1:3]]
+    assert code == 0
+    assert lines[0].split("\t")[:4] == ["wave", "competitions", "cum_competitions", "insights"]
     assert [row["competitions"] for row in rows] == ["1", "1"]
-    assert [row["new_rules"] for row in rows] == ["0", "1"]
-    assert rows[1]["cum_rules"] == "1" and rows[1]["rules_per_competition"] == "1.00"
-    assert rows[1]["checked"] == "0"  # no verifier has read these insights
+    assert [row["created_rules"] for row in rows] == ["0", "1"]
+    # No verifier has read these insights, so the rule has no checked competition behind it yet.
+    assert [(row["checked"], row["new_rules"]) for row in rows] == [("0", "0"), ("0", "0")]
 
 
 def test_command_refuses_a_folder_that_is_not_a_knowledge_base(tmp_path, capsys):
-    assert kb_saturation.main(["--root", str(tmp_path)]) == 2
-    assert "taxonomy.json" in capsys.readouterr().err
+    code, out, err = run(tmp_path, capsys)
+    assert (code, out) == (2, "") and "taxonomy.json" in err
 
 
-def test_command_says_when_records_are_not_committed(repo, capsys):
-    write_json(repo / "competitions" / "bird-audio-2024.json", competition())
-    commit(repo, "first wave")
-    write_json(repo / "competitions" / "not-committed-2020.json", competition("not-committed-2020"))
+@pytest.mark.parametrize(
+    ("change", "named"),
+    [
+        (lambda root: write_json(root / "competitions" / "new-2020.json", competition("new-2020")), "new-2020"),
+        (
+            lambda root: (root / "patterns" / "adapt-to-test-domain-with-pseudo-labels.json").write_text("{"),
+            "patterns/",
+        ),
+        (lambda root: write_json(root / "patterns" / f"{pattern()['id']}.json", edited_rule()), "not committed"),
+        (lambda root: write_waves(root, entry("bird-audio-2024")), "credit-tabular-2018"),
+        (lambda root: write_waves(root, entry("bird-audio-2024", "credit-tabular-2018", "gone-2019")), "gone-2019"),
+        (
+            lambda root: write_waves(root, entry("bird-audio-2024"), entry("bird-audio-2024", "credit-tabular-2018")),
+            "once",
+        ),
+        (
+            lambda root: write_waves(root, {"competitions": ["bird-audio-2024", "credit-tabular-2018"]}),
+            "patterns_updated",
+        ),
+        (lambda root: (root / "waves.json").unlink(), "waves.json"),
+    ],
+    ids=[
+        "uncommitted-record",
+        "broken-pattern",
+        "uncommitted-edit",
+        "record-in-no-wave",
+        "wave-without-record",
+        "listed-twice",
+        "no-flag",
+        "no-file",
+    ],
+)
+def test_command_prints_no_table_when_it_would_not_describe_the_commit(repo, capsys, change, named):
+    change(repo)
+    code, out, err = run(repo, capsys)
+    assert (code, out) == (1, "")
+    assert named in err and "No table" in err
 
-    assert kb_saturation.main(["--root", str(repo)]) == 0
 
-    captured = capsys.readouterr()
-    assert "not-committed-2020" in captured.err and "left out" in captured.err
-    assert len(captured.out.strip().splitlines()) >= 2
+def test_a_committed_edit_of_the_waves_file_is_measured(repo, capsys):
+    write_waves(repo, entry("bird-audio-2024"), entry("credit-tabular-2018", updated=False))
+    git(repo, "commit", "-q", "-am", "the second update is not accepted yet")
+    code, out, _ = run(repo, capsys)
+    cells = out.strip().splitlines()[2].split("\t")
+    assert code == 0 and cells[5] == "" and cells[8] == ""
+
+
+def test_outside_git_the_table_is_printed_with_a_note(repo, capsys):
+    shutil.rmtree(repo.parent.parent / ".git")
+    code, out, err = run(repo, capsys)
+    assert code == 0 and out.startswith("wave\t") and "not checked" in err
+
+
+def test_waves_file_of_the_repository_lists_every_record_once():
+    waves, errors = kb_saturation.read_waves(REAL_ROOT)
+    listed = [slug for item in waves for slug in item.competitions]
+    assert errors == []
+    assert len(listed) == len(set(listed))
+    assert json.loads((REAL_ROOT / "waves.json").read_text(encoding="utf-8"))["waves"][0]["patterns_updated"] is True
