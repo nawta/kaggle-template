@@ -2,28 +2,32 @@
 """Draw the two figures of the saturation record from a table that kb_saturation.py printed.
 
 Design: docs/kaggle_kb_saturation.md (the figures of experiments 1 and 2).
-Related: tools/kb_saturation.py prints the table and owns its columns; this script only reads a
-saved copy of it, so a figure shows the numbers of the commit that the table names in its first line.
+Related: tools/kb_saturation.py prints the table and owns its format. This script reads a saved
+copy, prints the same counts again with the code of kb_saturation.py and refuses the copy when a
+line differs, so a figure shows the numbers of the commit that the table names in its first line.
 
 Usage:
     python3 tools/kb_saturation_plot.py docs/kaggle_kb_saturation/series_<commit>.tsv docs/figs/kaggle_kb_saturation
 
-Writes rules_growth.png and rules_per_competition.png into the folder, both or neither. A table that
-is cut short, edited or too short to draw is refused before any file is written. Needs matplotlib.
+Writes rules_growth.png and rules_per_competition.png into the folder. Nothing is written unless
+the table passes the checks and both figures were drawn. The two files are then put in place one
+after the other; if that fails halfway, the command says so and has to be run again. Needs matplotlib.
 """
 
 from __future__ import annotations
 
+import contextlib
 import io
-import math
 import os
 import re
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kb_saturation import COLUMNS  # noqa: E402
+import kb_saturation  # noqa: E402
+from kb_saturation import COLUMNS, Row  # noqa: E402
 
 STOP_LINE = 1 / 3
 FIRST_WAVE_OF_THE_RATE_FIGURE = 3
@@ -38,31 +42,22 @@ BLUE = "#257de0"
 ORANGE = "#f47230"
 
 COMMIT = re.compile(r"# commit ([0-9a-f]{40})$")
-FIT = re.compile(r"# power law through .*: rules = ([0-9.]+) \* competitions \*\* ([0-9.]+);")
-NO_FIT = "# no power law"
-PRINTED_RATE_TOLERANCE = 0.0051
-
-
-@dataclass(frozen=True)
-class Wave:
-    """One line of the table. The fields that need a pattern update are None until one covers the wave."""
-
-    wave: int
-    checked_competitions: int
-    cum_competitions: int
-    update: int | None
-    new_rules: int | None
-    cum_rules: int | None
-    created_rules: int | None
-    printed_rate: float | None
-    printed_created_rate: float | None
+ALWAYS_PRINTED = (
+    "wave",
+    "competitions",
+    "checked_competitions",
+    "insights",
+    "checked",
+    "stack_tokens",
+    "new_stack_tokens",
+)
+PRINTED_AFTER_AN_UPDATE = ("update", "new_rules", "under_earlier_rule", "under_new_rule", "unplaced")
 
 
 @dataclass(frozen=True)
 class Series:
     commit: str
-    waves: list[Wave]
-    fit: tuple[float, float] | None
+    rows: list[Row]
 
 
 @dataclass(frozen=True)
@@ -76,102 +71,116 @@ class UpdateRate:
 @dataclass(frozen=True)
 class GrowthPlan:
     points: list[tuple[int, int]]
-    last_wave: int
+    fit: tuple[float, float] | None
+    top: float
     subtitle: str
 
 
 @dataclass(frozen=True)
 class RatePlan:
     wave_runs: list[list[tuple[int, float]]]
+    wave_labels: list[tuple[int, float]]
     update_runs: list[tuple[list[int], float]]
-    update_marks: list[tuple[int, float, str]]
+    update_labels: list[tuple[int, float, str]]
     top: float
     last_wave: int
     subtitles: tuple[str, str]
 
 
-def number(cell: str, kind, wave: str, column: str):
+def count(cells: dict[str, str], column: str, position: int) -> int | None:
+    cell = cells[column]
     if cell == "":
         return None
-    try:
-        value = kind(cell)
-    except ValueError:
-        raise ValueError(f"wave {wave}, column {column}: {cell!r} is not a number") from None
-    if not math.isfinite(value):
-        raise ValueError(f"wave {wave}, column {column}: {cell!r} is not a finite number")
-    return value
+    if not cell.isdecimal():
+        raise ValueError(f"wave {position}, column {column}: {cell!r} is not a count")
+    return int(cell)
+
+
+def rows_of(table: list[str]) -> list[Row]:
+    """The counts of the table as kb_saturation.py holds them. The derived columns are checked by the caller."""
+    parsed = []
+    for position, line in enumerate(table):
+        values = line.split("\t")
+        if len(values) != len(COLUMNS):
+            raise ValueError(f"wave {position}: the line has {len(values)} cells, not {len(COLUMNS)}")
+        cells = dict(zip(COLUMNS, values, strict=True))
+        counts = {
+            name: count(cells, name, position) for name in (*ALWAYS_PRINTED, *PRINTED_AFTER_AN_UPDATE, "created_rules")
+        }
+        if any(counts[name] is None for name in ALWAYS_PRINTED) or counts["wave"] != position:
+            raise ValueError(f"line {position + 1} of the table is not wave {position} with all its counts")
+        if counts["checked_competitions"] > counts["competitions"]:
+            raise ValueError(f"wave {position}: more competitions with a checked insight than competitions")
+        blank = [name for name in PRINTED_AFTER_AN_UPDATE if counts[name] is None]
+        if blank and len(blank) != len(PRINTED_AFTER_AN_UPDATE):
+            raise ValueError(f"wave {position}: {', '.join(blank)} blank, the other counts of a pattern update are not")
+        parsed.append(counts)
+    for counts in parsed:
+        update = [other for other in parsed if other["update"] == counts["update"]]
+        last = counts["update"] is not None and counts is update[-1]
+        if last != (counts["created_rules"] is not None):
+            raise ValueError(
+                f"wave {counts['wave']}: the rules that an update created are printed on the last wave of the update, "
+                "once, and nowhere else"
+            )
+    return [
+        Row(
+            **{name: counts[name] or 0 for name in (*ALWAYS_PRINTED, *PRINTED_AFTER_AN_UPDATE) if name != "update"},
+            update=counts["update"],
+            created_rules=counts["created_rules"],
+            update_competitions=sum(
+                other["checked_competitions"]
+                for other in parsed
+                if counts["update"] is not None and other["update"] == counts["update"]
+            ),
+        )
+        for counts in parsed
+    ]
 
 
 def read_series(path: Path) -> Series:
     lines = path.read_text(encoding="utf-8").splitlines()
     notes = [line for line in lines if line.startswith("#")]
     table = [line for line in lines if line and not line.startswith("#")]
-    commit = next((m[1] for m in map(COMMIT.match, notes) if m), None)
-    if commit is None:
-        raise ValueError(f"{path}: no '# commit <40 hex digits>' line, so the figures could not name their commit")
-    if not table or table[0].split("\t") != list(COLUMNS):
+    commits = [match[1] for match in map(COMMIT.match, notes) if match]
+    if len(commits) != 1 or not COMMIT.match(lines[0]):
+        raise ValueError(f"{path}: the first line is not the only '# commit <40 hex digits>' line of the file")
+    if len(lines) < 2 or not lines[1].startswith("# code "):
+        raise ValueError(f"{path}: the second line does not name the code that printed the table")
+    if not table or table[0] != "\t".join(COLUMNS):
         raise ValueError(f"{path}: not a table of kb_saturation.py (the header line differs)")
-    waves = []
-    for position, line in enumerate(table[1:]):
-        cells = line.split("\t")
-        if len(cells) != len(COLUMNS):
-            raise ValueError(f"{path}: line {position + 1} of the table has {len(cells)} cells, not {len(COLUMNS)}")
-        row = dict(zip(COLUMNS, cells, strict=True))
-        name = row["wave"]
-        wave = Wave(
-            wave=number(row["wave"], int, name, "wave"),
-            checked_competitions=number(row["checked_competitions"], int, name, "checked_competitions"),
-            cum_competitions=number(row["cum_competitions"], int, name, "cum_competitions"),
-            update=number(row["update"], int, name, "update"),
-            new_rules=number(row["new_rules"], int, name, "new_rules"),
-            cum_rules=number(row["cum_rules"], int, name, "cum_rules"),
-            created_rules=number(row["created_rules"], int, name, "created_rules"),
-            printed_rate=number(row["rules_per_competition"], float, name, "rules_per_competition"),
-            printed_created_rate=number(row["created_per_competition"], float, name, "created_per_competition"),
-        )
-        if wave.wave != position or wave.checked_competitions is None or wave.cum_competitions is None:
-            raise ValueError(f"{path}: line {position + 1} of the table is not wave {position} with its competitions")
-        if (wave.update is None) != (wave.new_rules is None):
-            raise ValueError(f"{path}: wave {position} has only one of update and new_rules")
-        waves.append(wave)
-    fit = next((m for m in map(FIT.match, notes) if m), None)
-    if fit is None and not any(note.startswith(NO_FIT) for note in notes):
-        raise ValueError(f"{path}: neither a power law line nor a '{NO_FIT}' line, so the table may be cut short")
-    for wave in waves:
-        rate = wave_rate(wave)
-        if (rate is None) != (wave.printed_rate is None) or differs(rate, wave.printed_rate):
-            raise ValueError(
-                f"{path}: wave {wave.wave} prints {wave.printed_rate} new rules per competition, its counts give {rate}"
-            )
-    printed = [wave.printed_created_rate for wave in waves if wave.printed_created_rate is not None]
-    rates = [update.rate for update in update_rates(waves)]
-    if len(printed) != len(rates) or any(differs(a, b) for a, b in zip(rates, printed, strict=True)):
-        raise ValueError(f"{path}: the created rules per competition print {printed}, the counts give {rates}")
-    return Series(commit, waves, (float(fit[1]), float(fit[2])) if fit else None)
+    try:
+        rows = rows_of(table[1:])
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from None
+    printed = kb_saturation.render(rows).split("\n")
+    for position, (expected, found) in enumerate(zip(printed[1:], table[1:], strict=True)):
+        if expected != found:
+            cells = zip(COLUMNS, expected.split("\t"), found.split("\t"), strict=True)
+            wrong = [f"{name} is {there!r}, the counts give {here!r}" for name, here, there in cells if here != there]
+            raise ValueError(f"{path}: wave {position} is not what kb_saturation.py prints: {'; '.join(wrong)}")
+    fit = kb_saturation.fit_note(rows)
+    if fit not in notes:
+        raise ValueError(f"{path}: the line about the power law is missing or differs; the table gives: {fit}")
+    return Series(commits[0], rows)
 
 
-def differs(counted: float | None, printed: float | None) -> bool:
-    return counted is not None and printed is not None and abs(counted - printed) > PRINTED_RATE_TOLERANCE
-
-
-def wave_rate(wave: Wave) -> float | None:
+def wave_rate(row: Row) -> float | None:
     """New rules per competition with a checked insight, from the counts and not from the rounded column."""
-    if wave.new_rules is None or not wave.checked_competitions:
+    if row.update is None or not row.checked_competitions:
         return None
-    return wave.new_rules / wave.checked_competitions
+    return row.new_rules / row.checked_competitions
 
 
-def update_rates(waves: list[Wave]) -> list[UpdateRate]:
+def update_rates(rows: list[Row]) -> list[UpdateRate]:
     """One entry per accepted pattern update whose waves hold a competition with a checked insight."""
-    rates = []
-    for last in waves:
-        if last.created_rules is None:
-            continue
-        read = [wave for wave in waves if wave.update == last.update]
-        competitions = sum(wave.checked_competitions for wave in read)
-        if competitions:
-            rates.append(UpdateRate(tuple(wave.wave for wave in read), last.created_rules / competitions))
-    return rates
+    return [
+        UpdateRate(
+            tuple(row.wave for row in rows if row.update == last.update), last.created_rules / last.update_competitions
+        )
+        for last in rows
+        if last.created_rules is not None and last.update_competitions
+    ]
 
 
 def runs(numbers: list[int]) -> list[list[int]]:
@@ -185,47 +194,65 @@ def runs(numbers: list[int]) -> list[list[int]]:
     return pieces
 
 
-def not_drawn(series: Series) -> str:
-    pending = [str(wave.wave) for wave in series.waves if wave.update is None]
-    if not pending:
-        return ""
-    return f"no accepted pattern update has read wave{'s' if len(pending) > 1 else ''} {', '.join(pending)} yet"
+def spans(numbers: list[int]) -> str:
+    """[0, 1, 2, 3, 5] reads 'waves 0 to 3 and 5'."""
+    parts = [str(piece[0]) if len(piece) == 1 else f"{piece[0]} to {piece[-1]}" for piece in runs(numbers)]
+    return ("wave " if len(numbers) == 1 else "waves ") + " and ".join(parts)
+
+
+def waiting(rows: list[Row]) -> str:
+    pending = [row.wave for row in rows if row.update is None]
+    return f"no accepted pattern update has read {spans(pending)} yet" if pending else ""
 
 
 def growth_plan(series: Series) -> GrowthPlan:
-    counted = [wave for wave in series.waves if wave.cum_rules is not None]
-    if not counted:
+    points = kb_saturation.running_totals(series.rows)
+    if not points:
         raise ValueError("no wave has a running total of rules yet, so there is nothing to draw")
-    parts = ["one dot per survey wave", not_drawn(series), f"table at commit {series.commit[:7]}"]
-    return GrowthPlan(
-        points=[(wave.cum_competitions, wave.cum_rules) for wave in counted],
-        last_wave=counted[-1].wave,
-        subtitle="; ".join(part for part in parts if part),
-    )
+    try:
+        fit = kb_saturation.fit_power_law(kb_saturation.fit_points(series.rows))
+    except ValueError:
+        fit = None
+    left_out = [row.wave for row in series.rows[len(points) :]]
+    parts = [
+        f"one dot per survey wave up to wave {len(points) - 1}",
+        f"the running total stops there because {waiting(series.rows)}" if left_out else "",
+        f"table at commit {series.commit[:7]}",
+    ]
+    highest = max(points[-1][1], fit[0] * points[-1][0] ** fit[1] if fit else 0)
+    return GrowthPlan(points, fit, highest * 1.12, "; ".join(part for part in parts if part))
 
 
 def rate_plan(series: Series) -> RatePlan:
     first = FIRST_WAVE_OF_THE_RATE_FIGURE
-    rate = {wave.wave: wave_rate(wave) for wave in series.waves if wave_rate(wave) is not None}
+    rate = {row.wave: wave_rate(row) for row in series.rows if wave_rate(row) is not None}
     shown = sorted(wave for wave in rate if wave >= first)
     if not shown:
         raise ValueError(f"no wave from {first} on has a rate yet, so there is nothing to draw")
-    update_runs, update_marks = [], []
-    for update in update_rates(series.waves):
-        visible = [wave for wave in update.waves if wave >= first]
-        if not visible:
-            continue
-        update_runs += [(piece, update.rate) for piece in runs(visible)]
-        note = f"waves {update.waves[0]} to {update.waves[-1]}" if update.waves[0] < first else ""
-        update_marks.append((visible[-1], update.rate, note))
+    updates = [update for update in update_rates(series.rows) if update.waves[-1] >= first]
+    update_runs, update_labels = [], []
+    for position, update in enumerate(updates):
+        pieces = runs([wave for wave in update.waves if wave >= first])
+        update_runs += [(piece, update.rate) for piece in pieces]
+        in_one_piece = len(runs(list(update.waves))) == 1 and update.waves[0] >= first
+        words = [
+            f"{update.rate:.2f}" if position >= len(updates) - 2 else "",
+            "" if in_one_piece else spans(list(update.waves)),
+        ]
+        if any(words):
+            update_labels.append((pieces[-1][-1], update.rate, ", ".join(word for word in words if word)))
     earlier = [f"{rate[wave]:.2f}" for wave in sorted(rate) if wave < first]
-    first_line = [f"waves 0 to {first - 1} are not drawn ({', '.join(earlier)})" if earlier else "", not_drawn(series)]
+    first_line = [
+        f"waves 0 to {first - 1} are not drawn ({', '.join(earlier)})" if earlier else "",
+        waiting(series.rows),
+    ]
     return RatePlan(
         wave_runs=[[(wave, rate[wave]) for wave in piece] for piece in runs(shown)],
+        wave_labels=[(wave, rate[wave]) for wave in shown[-2:]],
         update_runs=update_runs,
-        update_marks=update_marks,
-        top=max([STOP_LINE, *(rate[wave] for wave in shown), *(mark[1] for mark in update_marks)]) * 1.18,
-        last_wave=series.waves[-1].wave,
+        update_labels=update_labels,
+        top=max([STOP_LINE, *(rate[wave] for wave in shown), *(update.rate for update in updates)]) * 1.18,
+        last_wave=series.rows[-1].wave,
         subtitles=(
             "; ".join(part for part in first_line if part),
             f"each wave as counted at commit {series.commit[:7]}; a later pattern update can raise an earlier wave",
@@ -254,37 +281,36 @@ def png(figure, plt) -> bytes:
     return buffer.getvalue()
 
 
-def draw_growth(plan: GrowthPlan, fit: tuple[float, float] | None, plt) -> bytes:
+def draw_growth(plan: GrowthPlan, plt) -> bytes:
     """Experiment 1: running total of rules against the running total of competitions."""
     xs = [x for x, _ in plan.points]
     ys = [y for _, y in plan.points]
     figure, axes = styled_axes(plt, 6.4, 4.0)
-    if fit and len(xs) > 1:
-        a, b = fit
+    if plan.fit:
+        a, b = plan.fit
         curve = [xs[0] + (xs[-1] - xs[0]) * i / 200 for i in range(201)]
         axes.plot(curve, [a * x**b for x in curve], color=SECONDARY_INK, linewidth=1.5, dashes=(6, 4))
         axes.annotate(
             f"power law {a:.2f} x N^{b:.3f}",
-            (curve[60], a * curve[60] ** b),
-            xytext=(-10, 12),
+            (curve[80], a * curve[80] ** b),
+            xytext=(10, -26),
             textcoords="offset points",
-            ha="right",
             color=SECONDARY_INK,
             fontsize=8.5,
         )
     axes.plot(xs, ys, color=BLUE, linewidth=2, marker="o", markersize=7, markeredgecolor=SURFACE, markeredgewidth=1.5)
     axes.annotate(
-        f"{ys[-1]} rules after wave {plan.last_wave}",
+        f"{ys[-1]} rules after wave {len(xs) - 1}",
         (xs[-1], ys[-1]),
         xytext=(0, -46),
         textcoords="offset points",
         ha="right",
-        arrowprops={"arrowstyle": "-", "color": AXIS, "linewidth": 0.8, "shrinkB": 6},
         color=INK,
         fontsize=9,
+        arrowprops={"arrowstyle": "-", "color": AXIS, "linewidth": 0.8, "shrinkB": 6},
     )
     axes.set_xlim(0, xs[-1] * 1.04)
-    axes.set_ylim(0, ys[-1] * 1.12)
+    axes.set_ylim(0, plan.top)
     axes.set_xlabel("competitions surveyed (running total)", color=SECONDARY_INK, fontsize=9)
     axes.set_ylabel("rules with two or more competitions (running total)", color=SECONDARY_INK, fontsize=9)
     axes.set_title("Rules against competitions surveyed", loc="left", color=INK, fontsize=11, fontweight="bold", pad=22)
@@ -296,25 +322,23 @@ def draw_rates(plan: RatePlan, plt) -> bytes:
     """Experiment 2: new rules per competition by wave, against the line of the stop rule."""
     first = FIRST_WAVE_OF_THE_RATE_FIGURE
     mark = {"markersize": 7, "markeredgecolor": SURFACE, "markeredgewidth": 1.5}
+    text = {"textcoords": "offset points", "fontsize": 9}
     figure, axes = styled_axes(plt, 7.2, 4.2)
     axes.axhline(STOP_LINE, color=SECONDARY_INK, linewidth=1.5, dashes=(6, 4))
     axes.text(first - 0.4, STOP_LINE + 0.012, "stop line 0.33", color=SECONDARY_INK, fontsize=8.5, va="bottom")
     for waves, rate in plan.update_runs:
         axes.plot([waves[0], waves[-1]], [rate, rate], color=ORANGE, linewidth=2, solid_capstyle="round")
     axes.plot(
-        [wave for wave, _, _ in plan.update_marks],
-        [rate for _, rate, _ in plan.update_marks],
+        [waves[-1] for waves, _ in plan.update_runs],
+        [rate for _, rate in plan.update_runs],
         linestyle="none",
         color=ORANGE,
         marker="s",
         label="created by the pattern update that read these waves",
         **mark,
     )
-    for wave, rate, note in plan.update_marks:
-        if note:
-            axes.annotate(
-                note, (wave, rate), xytext=(9, -3), textcoords="offset points", color=SECONDARY_INK, fontsize=8.5
-            )
+    for wave, rate, words in plan.update_labels:
+        axes.annotate(words, (wave, rate), xytext=(9, -8), ha="left", color=INK, **text)
     for index, piece in enumerate(plan.wave_runs):
         axes.plot(
             [wave for wave, _ in piece],
@@ -325,19 +349,17 @@ def draw_rates(plan: RatePlan, plt) -> bytes:
             label="reached a second competition in this wave" if index == 0 else None,
             **mark,
         )
-    value = {"textcoords": "offset points", "ha": "center", "color": INK, "fontsize": 9}
-    for wave, rate in [point for piece in plan.wave_runs for point in piece][-2:]:
-        axes.annotate(f"{rate:.2f}", (wave, rate), xytext=(0, -15), **value)
-    for wave, rate, _ in plan.update_marks[-2:]:
-        axes.annotate(f"{rate:.2f}", (wave, rate), xytext=(9, -3), **{**value, "ha": "left"})
+    for wave, rate in plan.wave_labels:
+        below = rate > 0.12 * plan.top
+        axes.annotate(f"{rate:.2f}", (wave, rate), xytext=(0, -15 if below else 9), ha="center", color=INK, **text)
     axes.set_ylim(0, plan.top)
     axes.set_xlim(first - 0.5, plan.last_wave + 0.9)
     axes.set_xticks(range(first, plan.last_wave + 1))
     axes.set_xlabel("survey wave", color=SECONDARY_INK, fontsize=9)
     axes.set_ylabel("new rules per competition with a checked insight", color=SECONDARY_INK, fontsize=9)
     legend = axes.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, frameon=False, fontsize=8.5)
-    for text in legend.get_texts():
-        text.set_color(SECONDARY_INK)
+    for entry in legend.get_texts():
+        entry.set_color(SECONDARY_INK)
     axes.set_title(
         "New rules per competition, by survey wave", loc="left", color=INK, fontsize=11, fontweight="bold", pad=36
     )
@@ -346,13 +368,35 @@ def draw_rates(plan: RatePlan, plt) -> bytes:
     return png(figure, plt)
 
 
-def render(series: Series, growth: GrowthPlan, rates: RatePlan) -> dict[str, bytes]:
+def render(growth: GrowthPlan, rates: RatePlan) -> dict[str, bytes]:
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    return dict(zip(FIGURES, (draw_growth(growth, series.fit, plt), draw_rates(rates, plt)), strict=True))
+    return dict(zip(FIGURES, (draw_growth(growth, plt), draw_rates(rates, plt)), strict=True))
+
+
+def put_in_place(folder: Path, images: dict[str, bytes]) -> None:
+    """Write every image under a name of its own first, then rename them. Raises OSError naming what was replaced."""
+    folder.mkdir(parents=True, exist_ok=True)
+    written: dict[str, str] = {}
+    replaced: list[str] = []
+    try:
+        for name, image in images.items():
+            handle, written[name] = tempfile.mkstemp(dir=folder, prefix=f"{name}.", suffix=".new")
+            with os.fdopen(handle, "wb") as out:
+                out.write(image)
+            os.chmod(written[name], 0o644)
+        for name, path in written.items():
+            os.replace(path, folder / name)
+            replaced.append(name)
+    except OSError as error:
+        raise OSError(f"{error}; replaced before the failure: {', '.join(replaced) or 'nothing'}") from error
+    finally:
+        for path in written.values():
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(path)
 
 
 def main(argv: list[str]) -> int:
@@ -366,12 +410,12 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    images = render(series, growth, rates)
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, image in images.items():
-        (folder / f"{name}.new").write_bytes(image)
-    for name in images:
-        os.replace(folder / f"{name}.new", folder / name)
+    images = render(growth, rates)
+    try:
+        put_in_place(folder, images)
+    except OSError as error:
+        print(f"error: {error}. Run the command again so that both figures come from one table", file=sys.stderr)
+        return 1
     print(f"wrote {' and '.join(str(folder / name) for name in images)} from commit {series.commit[:7]}")
     return 0
 

@@ -413,18 +413,27 @@ def notes(view: View, rows: list[Row]) -> list[str]:
         if slugs:
             parts = ", ".join(f"{slug} {unchecked[slug]}" for slug in sorted(slugs))
             lines.append(f"# wave {row.wave}: insights without a supported or partial verdict, not counted: {parts}")
-    points = [(x, y) for x, y in running_totals(rows) if x > 0 and y > 0]
+    lines.append(fit_note(rows))
+    return lines
+
+
+def fit_points(rows: list[Row]) -> list[tuple[int, int]]:
+    """The running totals that the power law is fitted through: those with a competition and a rule."""
+    return [(x, y) for x, y in running_totals(rows) if x > 0 and y > 0]
+
+
+def fit_note(rows: list[Row]) -> str:
+    """The comment line about the power law. kb_saturation_plot.py checks a saved table against it."""
+    points = fit_points(rows)
     try:
         scale, exponent = fit_power_law(points)
     except ValueError:
-        lines.append("# no power law: fewer than two updated waves have a rule")
-    else:
-        lines.append(
-            f"# power law through the running totals of {len(points)} waves: "
-            f"rules = {scale:.2f} * competitions ** {exponent:.3f}; if it holds, the 24 competitions "
-            f"after the first {points[-1][0]} bring {forecast(points, 24):.1f} new rules"
-        )
-    return lines
+        return "# no power law: fewer than two updated waves have a rule"
+    return (
+        f"# power law through the running totals of {len(points)} waves: "
+        f"rules = {scale:.2f} * competitions ** {exponent:.3f}; if it holds, the 24 competitions "
+        f"after the first {points[-1][0]} bring {forecast(points, 24):.1f} new rules"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

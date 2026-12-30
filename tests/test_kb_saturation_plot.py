@@ -4,6 +4,7 @@ Design doc: docs/kaggle_kb_saturation.md
 """
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -16,46 +17,62 @@ _spec = importlib.util.spec_from_file_location("kb_saturation_plot", REPO / "too
 plot = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = plot
 _spec.loader.exec_module(plot)
+kb_saturation = plot.kb_saturation
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
-FIT_NOTE = "# power law through the running totals of 5 waves: rules = 7.02 * competitions ** 0.628; if it holds, ..."
+HEAD = [f"# commit {COMMIT}", "# code kb_saturation.py aaaaaaaaaaaa kaggle_kb.py bbbbbbbbbbbb"]
 
 
-def line(wave, competitions, update=None, new_rules=None, created=None, update_competitions=None, total=True):
-    """One table line as kb_saturation.py prints it. Without `update` the wave waits for a pattern update."""
-    cells = dict.fromkeys(plot.COLUMNS, "0")
-    cells.update(
-        wave=wave, competitions=competitions, checked_competitions=competitions, cum_competitions=24 * (wave + 1)
+def wave(number, competitions, update=None, new_rules=0, created=None, checked=None):
+    """The counts of one wave. Without `update` the wave waits for a pattern update."""
+    return kb_saturation.Row(
+        wave=number,
+        competitions=competitions,
+        checked_competitions=competitions if checked is None else checked,
+        insights=100,
+        checked=90,
+        update=update,
+        new_rules=new_rules,
+        created_rules=created,
+        update_competitions=0,
+        under_earlier_rule=60,
+        under_new_rule=20,
+        unplaced=10,
+        stack_tokens=500,
+        new_stack_tokens=200,
     )
-    for name in (
-        "update",
-        "new_rules",
-        "cum_rules",
-        "rules_per_competition",
-        "created_rules",
-        "created_per_competition",
-    ):
-        cells[name] = ""
-    if update is not None:
-        cells.update(update=update, new_rules=new_rules, rules_per_competition=f"{new_rules / competitions:.2f}")
-        cells["cum_rules"] = 10 * (wave + 1) if total else ""
-    if created is not None:
-        cells.update(created_rules=created, created_per_competition=f"{created / update_competitions:.2f}")
-    return "\t".join(str(cells[name]) for name in plot.COLUMNS)
 
 
-def table_text(lines, commit=f"# commit {COMMIT}", fit=FIT_NOTE, header=None):
-    head = "\t".join(plot.COLUMNS) if header is None else header
-    return "\n".join([commit, "# code kb_saturation.py aaaaaaaaaaaa kaggle_kb.py bbbbbbbbbbbb", head, *lines, fit, ""])
+def printed(waves):
+    """The lines that kb_saturation.py prints for these counts: the table and the line about the power law."""
+    rows = [
+        kb_saturation.Row(
+            **{
+                **row.__dict__,
+                "update_competitions": sum(
+                    other.checked_competitions
+                    for other in waves
+                    if row.update is not None and other.update == row.update
+                ),
+            }
+        )
+        for row in waves
+    ]
+    return [*kb_saturation.render(rows).split("\n"), kb_saturation.fit_note(rows)]
+
+
+def text_of(lines, head=HEAD):
+    return "\n".join([*head, *lines, ""])
 
 
 FIVE_WAVES = [
-    line(0, 24, update=0, new_rules=40),
-    line(1, 24, update=0, new_rules=30),
-    line(2, 24, update=0, new_rules=20),
-    line(3, 24, update=0, new_rules=18, created=48, update_competitions=96),
-    line(4, 24, update=1, new_rules=8, created=6, update_competitions=24),
+    wave(0, 24, update=0, new_rules=40),
+    wave(1, 24, update=0, new_rules=30),
+    wave(2, 24, update=0, new_rules=20),
+    wave(3, 24, update=0, new_rules=18, created=48),
+    wave(4, 24, update=1, new_rules=8, created=6),
 ]
+FIVE = printed(FIVE_WAVES)
 
 
 def write(tmp_path, text):
@@ -64,18 +81,25 @@ def write(tmp_path, text):
     return path
 
 
-def series_of(tmp_path, lines, **parts):
-    return plot.read_series(write(tmp_path, table_text(lines, **parts)))
+def series_of(tmp_path, waves):
+    return plot.read_series(write(tmp_path, text_of(printed(waves))))
 
 
-def test_the_saved_table_of_the_record_gives_its_commit_its_waves_and_the_fitted_curve():
+def changed(lines, number, column, value):
+    """The lines with one cell of one wave replaced."""
+    cells = lines[number + 1].split("\t")
+    cells[plot.COLUMNS.index(column)] = value
+    return [*lines[: number + 1], "\t".join(cells), *lines[number + 2 :]]
+
+
+def test_the_saved_table_of_the_record_gives_its_commit_its_waves_and_its_rates():
     series = plot.read_series(SAVED_TABLE)
 
     assert series.commit.startswith("156bb61")
-    assert [wave.wave for wave in series.waves] == list(range(12))
-    assert series.fit == (7.02, 0.628)
-    assert plot.wave_rate(series.waves[11]) == 4 / 16
-    assert [(update.waves, update.rate) for update in plot.update_rates(series.waves)] == [
+    assert [row.wave for row in series.rows] == list(range(12))
+    assert plot.wave_rate(series.rows[11]) == 4 / 16
+    assert plot.wave_rate(series.rows[10]) == 12 / 23  # 24 competitions, 23 of them with a checked insight
+    assert [(update.waves, update.rate) for update in plot.update_rates(series.rows)] == [
         ((0, 1, 2, 3), 44 / 69),
         ((4,), 12 / 24),
         ((5, 6), 27 / 47),
@@ -84,107 +108,199 @@ def test_the_saved_table_of_the_record_gives_its_commit_its_waves_and_the_fitted
         ((10,), 15 / 23),
         ((11,), 5 / 16),
     ]
+    growth = plot.growth_plan(series)
+    assert growth.points[-1] == (253, 216)
+    assert (f"{growth.fit[0]:.2f}", f"{growth.fit[1]:.3f}") == ("7.02", "0.628")
 
 
 def test_a_rate_is_the_count_over_the_competitions_and_not_the_rounded_column(tmp_path):
     series = series_of(tmp_path, FIVE_WAVES)
 
-    assert series.waves[4].printed_rate == 0.33
-    assert plot.wave_rate(series.waves[4]) == 8 / 24 <= plot.STOP_LINE
+    assert FIVE[5].split("\t")[plot.COLUMNS.index("rules_per_competition")] == "0.33"
+    assert plot.wave_rate(series.rows[4]) == 8 / 24 <= plot.STOP_LINE
 
 
 def test_a_wave_that_no_pattern_update_has_read_has_no_rate_and_is_named(tmp_path):
-    series = series_of(tmp_path, [*FIVE_WAVES, line(5, 23)])
+    series = series_of(tmp_path, [*FIVE_WAVES, wave(5, 23)])
 
-    assert plot.wave_rate(series.waves[5]) is None
-    assert [wave for piece in plot.rate_plan(series).wave_runs for wave, _ in piece] == [3, 4]
+    assert plot.wave_rate(series.rows[5]) is None
+    assert [number for piece in plot.rate_plan(series).wave_runs for number, _ in piece] == [3, 4]
     assert "no accepted pattern update has read wave 5 yet" in plot.rate_plan(series).subtitles[0]
-    assert "no accepted pattern update has read wave 5 yet" in plot.growth_plan(series).subtitle
-    assert plot.growth_plan(series).points == [(24, 10), (48, 20), (72, 30), (96, 40), (120, 50)]
 
 
 def test_the_line_of_the_waves_breaks_at_a_wave_without_an_update(tmp_path):
-    lines = [
-        *FIVE_WAVES,
-        line(5, 24),
-        line(6, 24, update=2, new_rules=6, created=5, update_competitions=24, total=False),
+    waves = [*FIVE_WAVES, wave(5, 24), wave(6, 24, update=2, new_rules=6, created=5)]
+
+    plan = plot.rate_plan(series_of(tmp_path, waves))
+
+    assert [[number for number, _ in piece] for piece in plan.wave_runs] == [[3, 4], [6]]
+
+
+def test_the_running_total_stops_before_the_first_wave_without_an_update_and_says_so(tmp_path):
+    waves = [*FIVE_WAVES, wave(5, 24), wave(6, 24, update=2, new_rules=6, created=5)]
+
+    plan = plot.growth_plan(series_of(tmp_path, waves))
+
+    assert plan.points == [(24, 40), (48, 70), (72, 90), (96, 108), (120, 116)]
+    assert plan.subtitle.startswith(
+        "one dot per survey wave up to wave 4; the running total stops there because "
+        "no accepted pattern update has read wave 5 yet"
+    )
+
+
+def test_the_fitted_curve_stays_inside_the_figure_when_the_last_totals_fall_below_it(tmp_path):
+    waves = [
+        wave(0, 24, update=0, new_rules=40),
+        wave(1, 24, update=0, new_rules=60),
+        wave(2, 24, update=0, new_rules=80),
+        wave(3, 24, update=0, new_rules=2),
+        wave(4, 24, update=0, new_rules=2, created=9),
     ]
 
-    plan = plot.rate_plan(series_of(tmp_path, lines))
+    plan = plot.growth_plan(series_of(tmp_path, waves))
 
-    assert [[wave for wave, _ in piece] for piece in plan.wave_runs] == [[3, 4], [6]]
+    scale, exponent = plan.fit
+    end_of_the_curve = scale * 120**exponent
+    assert end_of_the_curve > 1.12 * plan.points[-1][1]
+    assert plan.top > end_of_the_curve
 
 
-def test_an_update_is_drawn_only_over_the_waves_it_read(tmp_path):
-    lines = [
+def test_an_update_is_drawn_only_over_the_waves_it_read_and_names_them(tmp_path):
+    waves = [
         *FIVE_WAVES[:3],
-        line(3, 24, update=0, new_rules=18),
-        line(4, 24),
-        line(5, 24, update=0, new_rules=8, created=60, update_competitions=120, total=False),
+        wave(3, 24, update=0, new_rules=18),
+        wave(4, 24),
+        wave(5, 24, update=0, new_rules=8, created=60),
     ]
 
-    plan = plot.rate_plan(series_of(tmp_path, lines))
+    plan = plot.rate_plan(series_of(tmp_path, waves))
 
     assert plan.update_runs == [([3], 0.5), ([5], 0.5)]
-    assert plan.update_marks == [(5, 0.5, "waves 0 to 5")]
+    assert plan.update_labels == [(5, 0.5, "0.50, waves 0 to 3 and 5")]
+
+
+def test_an_update_that_skipped_a_wave_names_its_waves_even_when_all_of_them_are_drawn(tmp_path):
+    waves = [
+        *FIVE_WAVES[:4],
+        wave(4, 24, update=1, new_rules=8),
+        wave(5, 24, update=2, new_rules=3, created=2),
+        wave(6, 24, update=1, new_rules=4, created=12),
+    ]
+
+    plan = plot.rate_plan(series_of(tmp_path, waves))
+
+    assert ([4], 0.25) in plan.update_runs and ([6], 0.25) in plan.update_runs
+    assert (6, 0.25, "0.25, waves 4 and 6") in plan.update_labels
 
 
 def test_an_update_that_starts_before_the_first_drawn_wave_says_which_waves_it_read(tmp_path):
     plan = plot.rate_plan(series_of(tmp_path, FIVE_WAVES))
 
-    assert plan.update_marks == [(3, 48 / 96, "waves 0 to 3"), (4, 6 / 24, "")]
+    assert plan.update_labels == [(3, 48 / 96, "0.50, waves 0 to 3"), (4, 6 / 24, "0.25")]
+    assert plan.wave_labels == [(3, 18 / 24), (4, 8 / 24)]
     assert plan.subtitles[0] == "waves 0 to 2 are not drawn (1.67, 1.25, 0.83)"
     assert COMMIT[:7] in plan.subtitles[1]
 
 
+def test_only_the_last_two_updates_carry_their_value(tmp_path):
+    waves = [*FIVE_WAVES, wave(5, 24, update=2, new_rules=6, created=5), wave(6, 24, update=3, new_rules=4, created=3)]
+
+    plan = plot.rate_plan(series_of(tmp_path, waves))
+
+    assert plan.update_labels == [(3, 0.5, "waves 0 to 3"), (5, 5 / 24, "0.21"), (6, 3 / 24, "0.12")]
+
+
 def test_the_stop_line_stays_inside_the_figure_when_every_rate_is_below_it(tmp_path):
-    lines = [
+    waves = [
         *FIVE_WAVES[:3],
-        line(3, 24, update=0, new_rules=4, created=12, update_competitions=96),
-        line(4, 24, update=1, new_rules=4, created=4, update_competitions=24),
+        wave(3, 24, update=0, new_rules=4, created=12),
+        wave(4, 24, update=1, new_rules=4, created=4),
     ]
 
-    assert plot.rate_plan(series_of(tmp_path, lines)).top > plot.STOP_LINE
+    assert plot.rate_plan(series_of(tmp_path, waves)).top > plot.STOP_LINE
 
 
-def test_a_table_without_a_fit_says_so_and_has_no_curve(tmp_path):
-    series = series_of(tmp_path, FIVE_WAVES, fit="# no power law: fewer than two updated waves have a rule")
+def test_a_table_too_short_for_a_fit_is_read_and_has_no_curve(tmp_path):
+    waves = [wave(number, 24) for number in range(3)] + [wave(3, 24, update=0, new_rules=5, created=5)]
+    waves[0] = wave(0, 24, update=1, new_rules=3, created=2)
 
-    assert series.fit is None
+    series = series_of(tmp_path, waves)
+
+    assert kb_saturation.fit_note(series.rows).startswith("# no power law")
+    assert plot.growth_plan(series).fit is None
 
 
 BROKEN = {
-    "no commit line": (table_text(FIVE_WAVES, commit="# made by hand"), "no '# commit"),
-    "a short commit id": (table_text(FIVE_WAVES, commit="# commit 0123abc"), "no '# commit"),
-    "another header": (table_text(FIVE_WAVES, header="a\tb"), "the header line differs"),
-    "a renamed column": (
-        table_text(FIVE_WAVES, header="\t".join(plot.COLUMNS).replace("update", "pass")),
-        "the header line differs",
+    "no commit line": (text_of(FIVE, head=["# made by hand", HEAD[1]]), "is not the only '# commit"),
+    "a short commit id": (text_of(FIVE, head=["# commit 0123abc", HEAD[1]]), "is not the only '# commit"),
+    "a second commit line": (
+        text_of(FIVE, head=[HEAD[0], HEAD[1], "# commit " + "f" * 40]),
+        "is not the only '# commit",
     ),
-    "a line cut short": (table_text([*FIVE_WAVES[:4], FIVE_WAVES[4].rsplit("\t", 3)[0]]), "has 15 cells, not 18"),
-    "a line with one cell too many": (table_text([*FIVE_WAVES[:4], FIVE_WAVES[4] + "\t1"]), "has 19 cells, not 18"),
+    "no line about the code": (text_of(FIVE, head=[HEAD[0]]), "does not name the code"),
+    "another header": (text_of(["a\tb", *FIVE[1:]]), "the header line differs"),
+    "a renamed column": (text_of([FIVE[0].replace("update", "pass"), *FIVE[1:]]), "the header line differs"),
+    "a line cut short": (text_of([*FIVE[:5], FIVE[5].rsplit("\t", 3)[0], FIVE[6]]), "has 15 cells, not 18"),
+    "a line with one cell too many": (text_of([*FIVE[:5], FIVE[5] + "\t1", FIVE[6]]), "has 19 cells, not 18"),
     "a rate that is not a number": (
-        table_text([*FIVE_WAVES[:4], FIVE_WAVES[4].replace("0.33", "NaN")]),
-        "is not a finite number",
+        text_of(changed(FIVE, 4, "rules_per_competition", "NaN")),
+        "rules_per_competition is",
     ),
-    "a count that is text": (
-        table_text([*FIVE_WAVES[:4], FIVE_WAVES[4].replace("\t8\t", "\teight\t")]),
-        "is not a number",
-    ),
+    "a count that is text": (text_of(changed(FIVE, 4, "new_rules", "eight")), "is not a count"),
+    "a negative count": (text_of(changed(FIVE, 4, "new_rules", "-8")), "is not a count"),
     "a rate that the counts do not give": (
-        table_text([*FIVE_WAVES[:4], FIVE_WAVES[4].replace("0.33", "0.13")]),
-        "its counts give",
+        text_of(changed(FIVE, 4, "rules_per_competition", "0.13")),
+        "rules_per_competition is '0.13', the counts give '0.33'",
     ),
-    "a missing rate": (table_text([*FIVE_WAVES[:4], FIVE_WAVES[4].replace("0.33", "")]), "its counts give"),
+    "a rate one step off the rounded value": (
+        text_of(changed(FIVE, 4, "rules_per_competition", "0.34")),
+        "rules_per_competition is '0.34', the counts give '0.33'",
+    ),
+    "a missing rate": (text_of(changed(FIVE, 4, "rules_per_competition", "")), "the counts give '0.33'"),
     "a created rate that the counts do not give": (
-        table_text([*FIVE_WAVES[:4], FIVE_WAVES[4].replace("0.25", "0.75")]),
-        "the created rules per competition print",
+        text_of(changed(FIVE, 4, "created_per_competition", "0.75")),
+        "created_per_competition is '0.75', the counts give '0.25'",
     ),
-    "a missing wave": (table_text([*FIVE_WAVES[:2], *FIVE_WAVES[3:]]), "is not wave 2"),
-    "no line about the fit": (table_text(FIVE_WAVES, fit=""), "may be cut short"),
-    "no wave late enough to draw": (table_text(FIVE_WAVES[:3]), "nothing to draw"),
-    "no wave with an update": (table_text([line(wave, 24) for wave in range(5)]), "nothing to draw"),
-    "not a table at all": ("a\tb\n1\t2\n", "no '# commit"),
+    "a running total of rules that the counts do not give": (
+        text_of(changed(FIVE, 4, "cum_rules", "999")),
+        "cum_rules is '999', the counts give '116'",
+    ),
+    "a missing running total of rules": (text_of(changed(FIVE, 2, "cum_rules", "")), "the counts give '90'"),
+    "a running total of competitions that the counts do not give": (
+        text_of(changed(FIVE, 4, "cum_competitions", "500")),
+        "cum_competitions is '500', the counts give '120'",
+    ),
+    "more competitions with a check than competitions": (
+        text_of(changed(FIVE, 4, "checked_competitions", "48")),
+        "more competitions with a checked insight than competitions",
+    ),
+    "an update without the rules it created": (
+        text_of(changed(changed(FIVE, 4, "created_rules", ""), 4, "created_per_competition", "")),
+        "on the last wave of the update",
+    ),
+    "created rules on a wave that is not the last of its update": (
+        text_of(changed(FIVE, 2, "created_rules", "7")),
+        "on the last wave of the update",
+    ),
+    "created rules on a wave without an update": (
+        text_of(changed(printed([*FIVE_WAVES, wave(5, 24)]), 5, "created_rules", "3")),
+        "on the last wave of the update",
+    ),
+    "an update number without its counts": (text_of(changed(FIVE, 4, "new_rules", "")), "new_rules blank"),
+    "a missing wave in the middle": (text_of([*FIVE[:3], *FIVE[4:]]), "is not wave 2"),
+    "the last wave removed": (text_of([*FIVE[:5], FIVE[6]]), "the line about the power law is missing or differs"),
+    "another exponent in the line about the fit": (
+        text_of([*FIVE[:6], FIVE[6].replace("** 0.", "** 1.")]),
+        "the line about the power law is missing or differs",
+    ),
+    "no line about the fit": (text_of(FIVE[:6]), "the line about the power law is missing or differs"),
+    "no wave late enough to draw": (
+        text_of(printed(FIVE_WAVES[:2] + [wave(2, 24, update=0, new_rules=20, created=9)])),
+        "nothing",
+    ),
+    "no wave with an update": (text_of(printed([wave(number, 24) for number in range(5)])), "nothing to draw"),
+    "not a table at all": ("a\tb\n1\t2\n", "is not the only '# commit"),
+    "an empty file": ("", "is not the only '# commit"),
 }
 
 
@@ -211,21 +327,52 @@ def test_the_command_needs_a_table_and_a_folder(capsys):
     assert "Usage" in capsys.readouterr().err
 
 
-def test_a_failure_while_drawing_leaves_the_figures_of_an_earlier_run_as_they_were(tmp_path, monkeypatch):
+def earlier_figures(tmp_path):
     folder = tmp_path / "figs"
     folder.mkdir()
     for name in plot.FIGURES:
         (folder / name).write_bytes(b"earlier")
+    return folder
+
+
+def test_when_the_second_figure_cannot_be_drawn_the_figures_of_an_earlier_run_stay(tmp_path, monkeypatch):
+    pytest.importorskip("matplotlib")
+    monkeypatch.setenv("MPLCONFIGDIR", str(tmp_path / "mpl"))
+    folder = earlier_figures(tmp_path)
 
     def fails(*_):
         raise RuntimeError("the second figure cannot be drawn")
 
-    monkeypatch.setattr(plot, "render", fails)
+    monkeypatch.setattr(plot, "draw_rates", fails)
     with pytest.raises(RuntimeError):
-        plot.main([str(write(tmp_path, table_text(FIVE_WAVES))), str(folder)])
+        plot.main([str(write(tmp_path, text_of(FIVE))), str(folder)])
 
     assert sorted(path.name for path in folder.iterdir()) == sorted(plot.FIGURES)
     assert all((folder / name).read_bytes() == b"earlier" for name in plot.FIGURES)
+
+
+def test_when_the_second_file_cannot_be_put_in_place_the_command_says_which_one_was_and_leaves_no_working_file(
+    tmp_path, capsys, monkeypatch
+):
+    folder = earlier_figures(tmp_path)
+    monkeypatch.setattr(plot, "render", lambda *_: dict.fromkeys(plot.FIGURES, b"new"))
+    replace, calls = os.replace, []
+
+    def second_fails(source, target):
+        calls.append(target)
+        if len(calls) == 2:
+            raise OSError("no space left")
+        replace(source, target)
+
+    monkeypatch.setattr(plot.os, "replace", second_fails)
+
+    assert plot.main([str(write(tmp_path, text_of(FIVE))), str(folder)]) == 1
+
+    error = capsys.readouterr().err
+    assert "no space left" in error and f"replaced before the failure: {plot.FIGURES[0]}" in error
+    assert "Run the command again" in error
+    assert sorted(path.name for path in folder.iterdir()) == sorted(plot.FIGURES)
+    assert [(folder / name).read_bytes() for name in plot.FIGURES] == [b"new", b"earlier"]
 
 
 def test_the_command_writes_both_figures_as_png(tmp_path, capsys, monkeypatch):
@@ -239,3 +386,4 @@ def test_the_command_writes_both_figures_as_png(tmp_path, capsys, monkeypatch):
     assert sorted(path.name for path in folder.iterdir()) == sorted(plot.FIGURES)
     for name in plot.FIGURES:
         assert (folder / name).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+        assert (folder / name).stat().st_mode & 0o777 == 0o644
