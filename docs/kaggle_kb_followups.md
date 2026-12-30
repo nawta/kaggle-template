@@ -2920,3 +2920,7 @@
 - i1 field_did and solutions r36 what_didnt_work: say a model with several embeddings was ineffective. The conclusion of the rank 36 paper says so, but its Section 5.6 says the DBoF + NetVLAD architectures 'achieve top performance but at the cost of a large number of weights'.
 - i1 why_it_mattered: says that fewer bytes per weight bought more submodels 'at almost no loss'. I did not check this; the record itself says rank 1 did not measure the quantized model against the unquantized one.
 - solutions r3 key_points: places the single NeXtVLAD score of 0.87846 between ranks 12 and 13 of the final leaderboard. I did not check this; I read no leaderboard rows for ranks 12 and 13.
+
+# 第12波の定石の読み手（Codex）の指摘から分かった、レコードの側の点
+
+- `iwildcam-2020-fgvc7` の i1（判定は `supported`）は、2 位が「every animal crop above 0.3」を分類したと書いている。同じレコードの i2 の照合者の注は、0.3 を超えた切り抜きのうち、小さすぎるものと確信度がずっと低いものを 2 位が捨てたことを確かめている。定石（`crop-to-the-region-with-a-purpose-built-localizer-and-keep-a-wider-view`）の文からは「every」を外したが、i1 は直していない。直すと i1 の判定が「古い」になり、`seal` のやり直しが要る。未確認（出典は読み直していない）。

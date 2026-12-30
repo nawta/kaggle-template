@@ -1,0 +1,113 @@
+# Mutation check of tools/kb_saturation_plot.py at commit c452bb8
+
+Each entry is one deliberate breakage of the script, made in a scratch copy outside the repository: the text on the
+left of the arrow was replaced by the text on the right, and tests/test_kb_saturation_plot.py was run with -x.
+A breakage is caught when the run fails. Result on 2026-12-30: 35 of 35 caught.
+The script that applied the breakages is a session file and is not in the repository; this list is enough to repeat it by hand.
+The earlier batches (kb_saturation.py: 4, 8, 10 and 7 breakages; earlier versions of this script: 17 and 26) were not kept.
+
+- commit line not required
+    'if len(commits) != 1 or not COMMIT.match(lines[0]):'
+    -> 'if False:'
+- several commit lines allowed
+    'if len(commits) != 1 or not COMMIT.match(lines[0]):'
+    -> 'if not commits or not COMMIT.match(lines[0]):'
+- code line only has to start right
+    'if len(lines) < 2 or not CODE.match(lines[1]):'
+    -> 'if len(lines) < 2 or not lines[1].startswith("# code "):'
+- header not compared
+    'if not table or table[0] != "\\t".join(COLUMNS):'
+    -> 'if not table:'
+- cell count not checked
+    'if len(values) != len(COLUMNS):'
+    -> 'if False:'
+- derived columns not compared
+    '        if expected != found:'
+    -> '        if False:'
+- size line not compared
+    '    if size not in notes:'
+    -> '    if False:'
+- fit line only has to be present
+    '    if [note for note in notes if note.startswith(FIT_LINES)] != [fit]:'
+    -> '    if fit not in notes:'
+- fit line not compared
+    '    if [note for note in notes if note.startswith(FIT_LINES)] != [fit]:'
+    -> '    if False:'
+- wave order not checked
+    'or counts["wave"] != position:'
+    -> 'or False:'
+- contradictions not checked
+    '        if contradiction:'
+    -> '        if False:'
+- checked above competitions allowed
+    '    if unchecked_competitions < 0:'
+    -> '    if False:'
+- checked insights range not checked
+    'if not counts["checked_competitions"] <= counts["checked"] <= counts["insights"]:'
+    -> 'if False:'
+- unchecked competitions against unchecked insights not checked
+    'if unchecked_competitions > counts["insights"] - counts["checked"]:'
+    -> 'if False:'
+- stack tokens not checked
+    'if counts["new_stack_tokens"] > counts["stack_tokens"]:'
+    -> 'if False:'
+- placement sum not checked
+    'if None not in placed and sum(placed) != counts["checked"]:'
+    -> 'if False:'
+- created placement not checked
+    'if last != (counts["created_rules"] is not None):'
+    -> 'if False:'
+- partly blank update counts allowed
+    'if blank and len(blank) != len(PRINTED_AFTER_AN_UPDATE):'
+    -> 'if False:'
+- negative counts allowed
+    'if not cell.isdecimal():'
+    -> "if not cell.lstrip('-').isdecimal():"
+- rate over all competitions
+    'return row.new_rules / row.checked_competitions'
+    -> 'return row.new_rules / row.competitions'
+- update rate over the last wave only
+    'last.created_rules / last.update_competitions'
+    -> 'last.created_rules / last.checked_competitions'
+- runs never split
+    'if pieces and value == pieces[-1][-1] + 1:'
+    -> 'if pieces:'
+- stop line left out of the top
+    'top=max([STOP_LINE, *(rate[wave] for wave in shown), *(update.rate for update in updates)]) * 1.18,'
+    -> 'top=max([*(rate[wave] for wave in shown), *(update.rate for update in updates)]) * 1.18,'
+- fit left out of the top
+    'highest = max(points[-1][1], fit[0] * points[-1][0] ** fit[1] if fit else 0)'
+    -> 'highest = points[-1][1]'
+- pending waves not named
+    'return f"no accepted pattern update has read {spans(pending)} yet" if pending else ""'
+    -> 'return ""'
+- waves of an update not named
+    '"" if in_one_piece else spans(list(update.waves)),'
+    -> '"",'
+- non-contiguous update treated as one piece
+    'in_one_piece = len(runs(list(update.waves))) == 1 and update.waves[0] >= first'
+    -> 'in_one_piece = update.waves[0] >= first'
+- value on every update
+    'if position >= len(updates) - 2 else'
+    -> 'if True else'
+- early wave without a rate left out
+    "{'no rate' if wave_rate(row) is None else format(wave_rate(row), '.2f')}"
+    -> "{format(wave_rate(row) or 0, '.2f')}"
+- folder made before the checks
+    '    try:\n        series = read_series(table)'
+    -> '    folder.mkdir(parents=True, exist_ok=True)\n    try:\n        series = read_series(table)'
+- working file left behind
+    '        with contextlib.suppress(OSError):\n            os.unlink(working)'
+    -> '        pass'
+- failure while placing reported as success
+    '        return 1\n    print(f"wrote'
+    -> '        pass\n    print(f"wrote'
+- mode of the figure left private
+    'os.chmod(working, 0o644)'
+    -> 'pass'
+- figure written straight to its name
+    '        os.replace(working, folder / FIGURE)'
+    -> '        (folder / FIGURE).write_bytes(image[:1]); os.replace(working, folder / FIGURE)'
+- empty rate figure allowed
+    '    if not shown:\n        raise ValueError(f"no wave from {first} on has a rate yet, so there is nothing to draw")'
+    -> '    if not shown:\n        shown = [first]; rate[first] = 0.0'

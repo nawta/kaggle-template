@@ -73,7 +73,7 @@ Your kickoff names a set of primary categories and a list of insight ids that no
 3. For each insight, look for the pattern whose `statement` it shows.
    - The pattern is yours: add the id to `supporting_insights`. Sharpen `applies_when` with a condition that the new competition shows. Change `statement`, `how_to_apply` or `anti_pattern` only when the insight limits or contradicts them, and then state both sides.
    - The pattern belongs to another set of categories: do not edit it. Report the insight for that pattern, with the pattern's id and its first category.
-   - No pattern states the rule: create one only when insights of at least two competitions show the same rule. The second insight can be another one of your list, or one that a pattern already cites (`python3 tools/kaggle_kb.py search "<keywords>" --brief`). A rule that one competition shows stays an insight.
+   - No pattern states the rule: create one only when insights of at least two competitions show the same rule. The second insight can be another one of your list, one that a pattern already cites, or an older checked insight that no pattern cites yet (`python3 tools/kaggle_kb.py search "<keywords>" --brief`). Name an older uncited insight in your report: the pass of 2026-12-30 for wave 12 created two patterns this way, and until then this sentence did not allow it. A rule that one competition shows stays an insight.
 4. Rules for every citation and every sentence:
    - Cite only insights whose verdict is `supported` or `partial`. `validate` does not check this.
    - Cite an insight as support only when it shows the rule as the pattern states it. If the statement would have to be stretched to fit, leave the insight uncited. That is a normal result.
