@@ -36,6 +36,7 @@ def view(waves, insights, patterns, updates=None, stacks=None):
             competitions=waves,
             updates=[Update(waves=list(numbers), created_patterns=list(created)) for numbers, created in updates],
             seed_patterns=[],
+            pending_patterns=[],
         ),
         insights={key: Insight(slug=key.split("/")[0], checked=checked) for key, checked in insights.items()},
         patterns=patterns,
@@ -128,6 +129,31 @@ def test_an_update_over_two_waves_reports_its_new_rules_once_for_both():
     assert [cell["created_per_competition"] for cell in cells] == ["", "0.33", "1.00"]
 
 
+def test_rates_divide_by_the_competitions_that_have_a_checked_insight():
+    rows = kb_saturation.indicators(
+        view(
+            [["a"], ["b", "c", "stopped"], ["d", "e"]],
+            {"a/i1": True, "b/i1": True, "c/i1": True, "stopped/i1": False, "d/i1": True, "e/i1": False},
+            {"one": ["a/i1", "b/i1"], "two": ["a/i1", "c/i1"], "three": ["a/i1", "d/i1"]},
+            updates=[([0, 1], ["one", "two"]), ([2], ["three"])],
+        )
+    )
+    cells = cells_of(rows)
+    assert [cell["checked_competitions"] for cell in cells] == ["1", "2", "1"]
+    # Wave 1 has three competitions and the check of one was stopped: two new rules for the two that can add one.
+    assert [cell["rules_per_competition"] for cell in cells] == ["0.00", "1.00", "1.00"]
+    assert [cell["created_per_competition"] for cell in cells] == ["", "0.67", "1.00"]
+
+
+def test_a_wave_without_any_checked_insight_has_no_rate():
+    cells = cells_of(kb_saturation.indicators(view([["a"], ["stopped"]], {"a/i1": True, "stopped/i1": False}, {})))
+    assert (cells[1]["checked_competitions"], cells[1]["rules_per_competition"], cells[1]["new_rules"]) == (
+        "0",
+        "",
+        "0",
+    )
+
+
 def test_a_wave_without_an_accepted_pattern_update_gets_no_rule_counts_in_the_table():
     rows = kb_saturation.indicators(
         three_waves({"known-since-wave-1": ["a/i1", "b/i1"]}, updates=[([0], []), ([1], [])])
@@ -194,6 +220,8 @@ def test_notes_name_unchecked_insights_deleted_patterns_and_the_points_of_the_fi
     lines = kb_saturation.notes(data, kb_saturation.indicators(data))
     assert any("deleted-since" in line and "not counted" in line for line in lines)
     assert any(line.startswith("# wave 1:") and "b 1" in line for line in lines)
+    waiting = view([["a"], ["b"]], {"a/i1": True, "b/i1": False}, {}, updates=[([0], [])])
+    assert any(line.startswith("# wave 1:") for line in kb_saturation.notes(waiting, kb_saturation.indicators(waiting)))
     # The total after wave 0 is zero rules, so the fit has the two later points.
     assert any("of 2 waves" in line and "after the first 3" in line for line in lines)
 
@@ -208,7 +236,7 @@ def test_an_insight_counts_as_checked_only_with_a_supported_or_partial_verdict()
         "bird-audio-2024/i4": "unverifiable",
     }
     kb = SimpleNamespace(competitions={"bird-audio-2024": record}, patterns={}, verdict=verdicts.get)
-    waves = Waves(competitions=[["bird-audio-2024"]], updates=[], seed_patterns=[])
+    waves = Waves(competitions=[["bird-audio-2024"]], updates=[], seed_patterns=[], pending_patterns=[])
     insights = kb_saturation.view_of(kb, waves).insights
     assert [insights[f"bird-audio-2024/i{n}"].checked for n in range(1, 6)] == [True, True, False, False, False]
 
@@ -222,10 +250,13 @@ RULE = pattern()["id"]
 SLUGS = ("bird-audio-2024", "credit-tabular-2018")
 
 
-def waves_file(waves=(["bird-audio-2024"], ["credit-tabular-2018"]), updates=(([0], []), ([1], [RULE])), seed=()):
+def waves_file(
+    waves=(["bird-audio-2024"], ["credit-tabular-2018"]), updates=(([0], []), ([1], [RULE])), seed=(), pending=()
+):
     return {
         "waves": [{"competitions": list(slugs)} for slugs in waves],
         "seed_patterns": list(seed),
+        "pending_patterns": list(pending),
         "updates": [{"waves": numbers, "created_patterns": created} for numbers, created in updates],
     }
 
@@ -281,10 +312,12 @@ def test_command_prints_the_commit_one_row_per_wave_and_the_notes(repo, capsys):
     code, out, _ = run(repo, capsys)
     lines = out.strip().splitlines()
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True).stdout
-    rows = [dict(zip(lines[1].split("\t"), line.split("\t"), strict=True)) for line in lines[2:4]]
     assert code == 0
     assert lines[0] == f"# commit {head.strip()}"
-    assert lines[1].split("\t")[:4] == ["wave", "competitions", "cum_competitions", "insights"]
+    assert lines[1].startswith("# code kb_saturation.py ") and " kaggle_kb.py " in lines[1]
+    lines = [lines[0], *lines[2:]]
+    rows = [dict(zip(lines[1].split("\t"), line.split("\t"), strict=True)) for line in lines[2:4]]
+    assert lines[1].split("\t")[:4] == ["wave", "competitions", "checked_competitions", "cum_competitions"]
     assert [(row["insights"], row["checked"]) for row in rows] == [("1", "1"), ("2", "1")]
     assert [row["new_rules"] for row in rows] == ["0", "1"]
     assert [row["created_rules"] for row in rows] == ["0", "1"]
@@ -337,6 +370,11 @@ CHANGES = {
         True,
         f"lists the pattern {RULE}",
     ),
+    "update-waiting-for-acceptance": (
+        lambda root: write_json(root / "waves.json", waves_file(updates=[([0], [])], pending=[RULE])),
+        True,
+        f"pending_patterns holds patterns of an update that is not accepted yet: {RULE}",
+    ),
     "pattern-listed-twice": (
         lambda root: write_json(root / "waves.json", waves_file(seed=[RULE])),
         True,
@@ -382,6 +420,34 @@ def test_a_knowledge_base_that_git_does_not_track_gets_no_table(repo, capsys):
     assert (code, out) == (1, "") and "not tracked by git" in err
 
 
+def test_a_tracked_file_that_is_left_out_of_the_working_tree_gets_no_table(repo, capsys):
+    """A sparse checkout or a skip-worktree flag: git status reports nothing, and the pattern would count as deleted."""
+    git(repo, "update-index", "--skip-worktree", f"patterns/{RULE}.json")
+    (repo / "patterns" / f"{RULE}.json").unlink()
+    code, out, err = run(repo, capsys)
+    assert (code, out) == (1, "") and "in the commit and not on disk" in err
+
+
+def test_a_file_that_changes_while_it_is_read_gets_no_table(repo, capsys, monkeypatch):
+    load = kaggle_kb.load
+
+    def load_then_edit(root, vocab):
+        kb = load(root, vocab)
+        write_json(root / "patterns" / f"{RULE}.json", rule(tags=["edited while read"]))
+        return kb
+
+    monkeypatch.setattr(kb_saturation.kaggle_kb, "load", load_then_edit)
+    code, out, err = run(repo, capsys)
+    assert (code, out) == (1, "") and "changed while they were read" in err
+
+
+def test_a_broken_queue_does_not_stop_the_table(repo, capsys):
+    (repo / "queue" / "index.jsonl").write_text("{not json\n")
+    commit(repo, "a queue file that does not parse")
+    code, out, _ = run(repo, capsys)
+    assert code == 0 and out.startswith("# commit ")
+
+
 def test_outside_git_there_is_no_table(repo, capsys):
     shutil.rmtree(repo.parent.parent / ".git")
     code, out, err = run(repo, capsys)
@@ -399,7 +465,8 @@ def test_waves_file_of_the_repository_lists_every_committed_record_and_pattern_o
         for sub in ("competitions", "patterns")
     }
     waves, errors = kb_saturation.read_waves(REAL_ROOT)
-    patterns = waves.seed_patterns + [name for update in waves.updates for name in update.created_patterns]
+    patterns = waves.seed_patterns + waves.pending_patterns
+    patterns += [name for update in waves.updates for name in update.created_patterns]
     assert errors == []
     assert {slug for slugs in waves.competitions for slug in slugs} == tracked["competitions"]
     assert tracked["patterns"] <= set(patterns)

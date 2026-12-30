@@ -185,8 +185,10 @@ survey/kaggle_kb/
    ```bash
    python3 tools/kaggle_kb.py validate
    python3 tools/kaggle_kb.py index
-   python3 -m pytest tests/test_kaggle_kb.py
+   python3 -m pytest tests/test_kaggle_kb.py tests/test_kb_saturation.py
    ```
+
+5. コミットする前に、足したコンペを `waves.json` の `waves` に書く。同じ波で足した分は 1 つの波にまとめる。足し忘れると、上のテストが落ちる。1 件だけ足すときは、定石の更新がまだの最後の波に入れる。そういう波が無ければ、新しい波を作り、次に足す分もその波に入れる。定石の更新を受け入れたときの書き方は [docs/kaggle_kb_saturation.md](../../docs/kaggle_kb_saturation.md) にある。
 
 `validate` の `warning:` の行は、通るけれども確かめてほしい点です（終了コードは 0 のまま）。直すか、残す理由を報告に書きます。
 

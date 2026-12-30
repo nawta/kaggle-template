@@ -17,6 +17,7 @@ files it reads differ from the commit. Usage: python3 tools/kb_saturation.py [--
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import statistics
@@ -57,6 +58,7 @@ class Waves:
     competitions: list[list[str]]
     updates: list[Update]
     seed_patterns: list[str]
+    pending_patterns: list[str]  # created by an update that is committed and not accepted yet: no table until it is
 
 
 @dataclass(frozen=True)
@@ -84,16 +86,18 @@ class Row:
 
     `update` is the number of the update that covers the wave, or None while no accepted update does.
     `created_rules` is set on the last wave of an update and belongs to all `update_competitions` of that update.
+    Rates divide by competitions with a checked insight: a competition whose check was stopped cannot add a rule.
     """
 
     wave: int
     competitions: int
+    checked_competitions: int  # competitions with a checked insight: the ones that can add to a rule
     insights: int
     checked: int
     update: int | None
     new_rules: int  # patterns whose second competition entered in this wave
     created_rules: int | None  # patterns that the update created and that still exist
-    update_competitions: int  # competitions of all waves of that update
+    update_competitions: int  # competitions with a checked insight in all waves of that update
     under_earlier_rule: int  # checked insights under a pattern that had two competitions before this wave
     under_new_rule: int  # checked insights under patterns that got their second competition in this wave or later
     unplaced: int  # checked insights under no pattern that has two competitions
@@ -125,6 +129,7 @@ def indicators(view: View) -> list[Row]:
                 cited_by[insight_id].append(pattern_id)
     update_of = {wave: number for number, update in enumerate(view.waves.updates) for wave in update.waves}
     seen_tokens: set[str] = set()
+    with_a_check = {insight.slug for insight in view.insights.values() if insight.checked}
     rows = []
     for number, slugs in enumerate(view.waves.competitions):
         in_wave = set(slugs)
@@ -139,6 +144,7 @@ def indicators(view: View) -> list[Row]:
             Row(
                 wave=number,
                 competitions=len(slugs),
+                checked_competitions=len(with_a_check & in_wave),
                 insights=len(ids),
                 checked=len(checked),
                 update=update_of.get(number),
@@ -148,7 +154,11 @@ def indicators(view: View) -> list[Row]:
                     if closes_update
                     else None
                 ),
-                update_competitions=sum(len(view.waves.competitions[wave]) for wave in update.waves) if update else 0,
+                update_competitions=(
+                    len(with_a_check & {slug for wave in update.waves for slug in view.waves.competitions[wave]})
+                    if update
+                    else 0
+                ),
                 under_earlier_rule=earlier,
                 under_new_rule=ruled - earlier,
                 unplaced=len(checked) - ruled,
@@ -184,7 +194,7 @@ def strings(value: object) -> bool:
 def read_waves(root: Path) -> tuple[Waves, list[str]]:
     """waves.json and what is wrong with it. A competition is in one wave, a wave in one update, a pattern listed once."""
     path = root / "waves.json"
-    empty = Waves(competitions=[], updates=[], seed_patterns=[])
+    empty = Waves(competitions=[], updates=[], seed_patterns=[], pending_patterns=[])
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -198,6 +208,8 @@ def read_waves(root: Path) -> tuple[Waves, list[str]]:
             errors.append(f"{path}: waves[{number}].competitions: expected a list of slugs that is not empty")
     if not strings(data.get("seed_patterns")):
         errors.append(f"{path}: seed_patterns: expected a list of pattern ids")
+    if not strings(data.get("pending_patterns", [])):
+        errors.append(f"{path}: pending_patterns: expected a list of pattern ids")
     updates = []
     for number, entry in enumerate(data.get("updates") if isinstance(data.get("updates"), list) else [None]):
         waves = entry.get("waves") if isinstance(entry, dict) else None
@@ -213,11 +225,21 @@ def read_waves(root: Path) -> tuple[Waves, list[str]]:
             updates.append(Update(waves=waves, created_patterns=entry["created_patterns"]))
     if errors:
         return empty, errors
-    waves = Waves(competitions=competitions, updates=updates, seed_patterns=data["seed_patterns"])
+    waves = Waves(
+        competitions=competitions,
+        updates=updates,
+        seed_patterns=data["seed_patterns"],
+        pending_patterns=data.get("pending_patterns", []),
+    )
     for what, names in (
         ("competition", [slug for slugs in competitions for slug in slugs]),
         ("wave in updates", [str(wave) for update in updates for wave in update.waves]),
-        ("pattern", waves.seed_patterns + [name for update in updates for name in update.created_patterns]),
+        (
+            "pattern",
+            waves.seed_patterns
+            + waves.pending_patterns
+            + [name for update in updates for name in update.created_patterns],
+        ),
     ):
         repeated = sorted(name for name, times in Counter(names).items() if times > 1)
         if repeated:
@@ -225,26 +247,39 @@ def read_waves(root: Path) -> tuple[Waves, list[str]]:
     return waves, errors
 
 
-def git(root: Path, *args: str) -> str | None:
+def git(root: Path, *args: str) -> tuple[str | None, str]:
+    """The output of a git command, or None and why it failed."""
     try:
-        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
-        return None
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout, ""
+    except subprocess.CalledProcessError as error:
+        return None, error.stderr.strip() or f"git {args[0]} exited with {error.returncode}"
+    except OSError as error:
+        return None, str(error)
 
 
 def committed_state(root: Path) -> tuple[str, list[str]]:
     """The commit of the working tree, and why the files behind the table are not exactly that commit."""
-    commit = git(root, "rev-parse", "HEAD")
-    status = git(root, "status", "--porcelain", "--untracked-files=all", "--", *MEASURED)
-    tracked = git(root, "ls-files", "-z", "--", *MEASURED)  # paths relative to root, not quoted
+    (commit, why), (status, _), (tracked, _) = (
+        git(root, "rev-parse", "HEAD"),
+        git(root, "status", "--porcelain", "--untracked-files=all", "--", *MEASURED),
+        git(root, "ls-files", "-z", "--", *MEASURED),  # paths relative to root, not quoted
+    )
     if commit is None or status is None or tracked is None:
-        return "", [f"git could not name the commit of {root}, so the table would belong to no commit"]
+        return "", [f"git could not name the commit of {root}, so the table would belong to no commit ({why})"]
     found = [f"not committed: {line[3:]}" for line in status.splitlines() if line.strip()]
     known = {(root / name).resolve() for name in tracked.split("\0") if name}
     on_disk = [root / name for name in MEASURED if (root / name).is_file()]
     on_disk += [path for name in MEASURED if (root / name).is_dir() for path in (root / name).glob("*.json")]
     found += [f"not tracked by git: {path}" for path in sorted(on_disk) if path.resolve() not in known]
+    # A sparse checkout or a skip-worktree flag leaves a tracked file out of the tree without git status saying so.
+    found += [f"in the commit and not on disk: {path}" for path in sorted(known - {path.resolve() for path in on_disk})]
     return commit.strip(), found
+
+
+def blob_id(path: Path) -> str:
+    """The id git gives the content of a file, so that a saved table says which code counted it."""
+    content = path.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(content) + content).hexdigest()[:12]  # noqa: S324
 
 
 def view_of(kb: kaggle_kb.Kb, waves: Waves) -> View:
@@ -266,6 +301,7 @@ def view_of(kb: kaggle_kb.Kb, waves: Waves) -> View:
 COLUMNS = (
     "wave",
     "competitions",
+    "checked_competitions",
     "cum_competitions",
     "insights",
     "checked",
@@ -302,6 +338,10 @@ def updated_prefix(rows: list[Row]) -> int:
     return next((row.wave for row in rows if row.update is None), len(rows))
 
 
+def ratio(count: int, competitions: int) -> str:
+    return f"{count / competitions:.2f}" if competitions else ""
+
+
 def render(rows: list[Row]) -> str:
     lines = ["\t".join(COLUMNS)]
     competitions = rules = 0
@@ -314,9 +354,9 @@ def render(rows: list[Row]) -> str:
             **{name: getattr(row, name) for name in COLUMNS if hasattr(row, name)},
             "cum_competitions": competitions,
             "cum_rules": rules if row.wave < prefix else "",
-            "rules_per_competition": f"{row.new_rules / row.competitions:.2f}",
+            "rules_per_competition": ratio(row.new_rules, row.checked_competitions),
             "created_rules": row.created_rules if created else "",
-            "created_per_competition": f"{row.created_rules / row.update_competitions:.2f}" if created else "",
+            "created_per_competition": ratio(row.created_rules, row.update_competitions) if created else "",
             "share_under_earlier_rule": f"{row.under_earlier_rule / row.checked:.3f}" if row.checked else "",
         }
         if row.update is None:
@@ -335,16 +375,26 @@ def running_totals(rows: list[Row]) -> list[tuple[int, int]]:
 
 
 def problems(kb: kaggle_kb.Kb, waves: Waves, wave_errors: list[str]) -> list[str]:
-    """Why the files do not add up to a table. Empty when they do."""
+    """Why the files do not add up to a table. Empty when they do. The queue is not part of the table."""
     found = list(wave_errors)
-    found += [f"{path}: {message}" for path, message in kb.errors]
+    measured = [kb.root / name for name in MEASURED]
+    found += [
+        f"{path}: {message}" for path, message in kb.errors if any(part in (path, *path.parents) for part in measured)
+    ]
+    if waves.pending_patterns:
+        found.append(
+            "waves.json: pending_patterns holds patterns of an update that is not accepted yet: "
+            + ", ".join(sorted(waves.pending_patterns))
+        )
     if not wave_errors:
         assigned = {slug for slugs in waves.competitions for slug in slugs}
-        listed = set(waves.seed_patterns).union(*(update.created_patterns for update in waves.updates))
+        listed = set(waves.seed_patterns + waves.pending_patterns).union(
+            *(update.created_patterns for update in waves.updates)
+        )
         found += [f"waves.json: no wave lists the record {slug}" for slug in sorted(set(kb.recorded) - assigned)]
         found += [f"waves.json: {slug} has no valid record" for slug in sorted(assigned - set(kb.competitions))]
         found += [
-            f"waves.json: neither seed_patterns nor an update lists the pattern {name}"
+            f"waves.json: neither seed_patterns, pending_patterns nor an update lists the pattern {name}"
             for name in sorted(set(kb.patterns) - listed)
         ]
     return found
@@ -360,7 +410,7 @@ def notes(view: View, rows: list[Row]) -> list[str]:
     unchecked = Counter(insight.slug for insight in view.insights.values() if not insight.checked)
     for row in rows:
         slugs = [slug for slug in view.waves.competitions[row.wave] if unchecked[slug]]
-        if row.update is not None and slugs:
+        if slugs:
             parts = ", ".join(f"{slug} {unchecked[slug]}" for slug in sorted(slugs))
             lines.append(f"# wave {row.wave}: insights without a supported or partial verdict, not counted: {parts}")
     points = [(x, y) for x, y in running_totals(rows) if x > 0 and y > 0]
@@ -384,11 +434,11 @@ def main(argv: list[str] | None = None) -> int:
     if not (args.root / "taxonomy.json").is_file():
         print(f"{args.root}/taxonomy.json not found. Pass the knowledge base directory with --root.", file=sys.stderr)
         return 2
+    commit, found = committed_state(args.root)
     vocab, taxonomy_errors = kaggle_kb.read_taxonomy(args.root)
     if taxonomy_errors:
         print("\n".join(f"{args.root}/taxonomy.json: {message}" for message in taxonomy_errors), file=sys.stderr)
         return 2
-    commit, found = committed_state(args.root)
     waves, wave_errors = read_waves(args.root)
     kb = kaggle_kb.load(args.root, vocab)
     found += problems(kb, waves, wave_errors)
@@ -406,6 +456,7 @@ def main(argv: list[str] | None = None) -> int:
     view = view_of(kb, waves)
     rows = indicators(view)
     print(f"# commit {commit}")
+    print("# code " + " ".join(f"{path.name} {blob_id(path)}" for path in (Path(__file__), Path(kaggle_kb.__file__))))
     print(render(rows))
     print("\n".join(notes(view, rows)))
     return 0
