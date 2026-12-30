@@ -1,0 +1,526 @@
+{
+  "schema_version": 1,
+  "slug": "MusicHackathon",
+  "title": "EMI Music Data Science Hackathon - July 21st - 24 hours",
+  "url": "https://www.kaggle.com/competitions/MusicHackathon",
+  "year": 2012,
+  "kind": "featured",
+  "domains": ["recsys", "tabular"],
+  "task_types": ["regression", "recommendation"],
+  "traits": ["relational_tables", "group_structure"],
+  "metric": "Root Mean Squared Error",
+  "n_teams": 133,
+  "summary": "Predict the 0 to 100 rating that a UK listener gave a track just after hearing it, from a sample of the EMI One Million Interview Dataset. train.csv holds artist, track, user, time and rating; users.csv holds demographics and 19 music-habit answers; words.csv holds, per user and artist, whether the user had heard of the artist, owned the music, a like-artist score and about 82 descriptive words. The contest ran for 24 hours, users have only a few ratings each (one participant says 3 to 4), and the survey files were messy: rows of words.csv with different field counts, missing values, and users absent from users.csv.",
+  "baseline": "No host baseline was read. Kaggle staff member Ben Hamner posted his own single models after the deadline: a random forest at 14.40035 private, which sits between ranks 21 and 22, and a linear regression at 16.25761. Matrix factorization on the ratings alone scored 15.3 to 16.1 (ranks 34, 39 and 56), and libFM on the user, track and artist IDs alone scored about 15.2, which the rank 2 post calls the benchmark level as the extract of that post reads. Among the entries read, ranks 6, 13, 18 and 22 describe a random forest or gbm on the joined tables without a split by artist.",
+  "what_separated_top": "All four top entries combined latent factors for the user and track IDs with the survey answers of words.csv. Ranks 1 and 4 did it inside factorization models that take side features: rank 1 averaged two of them, and rank 4 used an ensemble of variations of one. Rank 2 stacked a gbm on the survey features over ID-only libFM models, and rank 3 blended a random forest on all features with a plain SVD. Among the lower entries read, ranks 6, 10, 13, 14, 18 and 22 used tree models on the joined table (best single random forest 13.81 private at rank 13), and ranks 34, 39 and 56 used matrix factorization on the ratings alone (15.3 or worse). Rank 11 also fed the survey files into libFM, and its average of three models scored 13.59.",
+  "leaderboard_note": "Private scores: rank 1 13.24598, rank 2 13.25758, rank 3 13.26313, rank 4 13.27625, rank 10 13.58827, rank 26 14.64737, rank 49 15.77898. The leaderboard page says that the private leaderboard uses about 75% of the test data. For every model whose public and private scores were posted, the two differ by 0.01 to 0.08 and the private score is the higher one, so no shake-up is visible. The rank 7 poster says he was 3rd overnight and fell back during the last hours.",
+  "sources": [
+    {"url": "https://www.kaggle.com/c/MusicHackathon/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 to 49 with scores and entry counts, without rank 18, without medals and without a team total. The address https://www.kaggle.com/competitions/MusicHackathon/leaderboard returned the table header with no rows, plus the sentence about the 75% private share."},
+    {"url": "https://www.kaggle.com/competitions/MusicHackathon/overview", "kind": "competition_page", "access": "fetched", "note": "Description only. No metric, team count, prize or data file list came back."},
+    {"url": "https://www.kaggle.com/competitions/MusicHackathon/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Discussion list. Nine thread titles came back, five of them with an address. The thread 'Pics, interviews, docs, & code from all the winners' came back without an address and was not read."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry of this competition: Featured, 133 teams, Root Mean Squared Error, 2012, and write-ups for ranks 4, 18 and 34."},
+    {"url": "https://www.kaggle.com/c/kddcup2012-track1/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Leaderboard of KDD Cup 2012 Track 1, another competition. Shanda Innovations is second with 0.41873."},
+    {"url": "http://datasciencelondon.org/post-hackathon-report-notes-emi-music-data-science-hackathon-by-dr-neal-lathia/", "kind": "blog", "access": "search_summary", "note": "Post-hackathon notes by Neal Lathia. Not fetched, because the host answered the fetch of another page with a certificate of a different site. A search summary says the notes name matrix factorization, random forests, gradient boosted trees and RBMs as the most discussed methods."}
+  ],
+  "solutions": [
+    {
+      "id": "MusicHackathon/r1",
+      "rank": 1,
+      "team": "Shanda Innovations",
+      "medal": "gold",
+      "score": "13.24598",
+      "sources": [
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner", "kind": "paper", "access": "fetched", "note": "Technical report of the team, published as a deck by Data Science London. Six authors from Shanda Innovation Institute, Shanghai, listed by email address."},
+        {"url": "http://datasciencelondon.org/shanda-innovations-1st-prize-winner-emi-music-data-science-hackathon/", "kind": "blog", "access": "search_summary", "note": "Interview with the team. The fetch failed because the host presents the certificate of a different site. A search summary says the interview names SVD++ and logistic regression as the core methods, credits a large gain to keyword IDs built from the words of words.csv, names C++, Python and the SVDFeature toolkit, and says the team had just finished second in KDD Cup 2012."},
+        {"url": "https://github.com/fancyspeed/codes_of_innovations_for_emi/tree/master/code_of_innovations", "kind": "github", "access": "not_accessed", "note": "Code address as a search summary gives it. The report prints the same address with spaces."}
+      ],
+      "summary": "Two biased factorization models with a linear term over user and artist features, trained with SGD in the SVDFeature framework and averaged. The features come from cleaned users.csv and words.csv columns turned into keys and scaled values. A post-processing step clips predictions to the scale and pulls those that fall more than 5 outside a user's own observed rating range back toward that range.",
+      "key_points": [
+        "Main model: factorization with a linear feature term, d=250, learning rate 0.0002. Backup model: d=50, learning rate 0.001, with users.csv used in a different way. The submission is the plain average of the two",
+        "words.csv: HEARD_OF and OWN_ARTIST_MUSIC turned into binary keys, LIKE_ARTIST divided by 100, the two 'Good lyrics' columns merged, and the positive scores of 82 words kept",
+        "users.csv: habit answers rescaled to [0, 1], GENDER, WORKING, REGION, MUSIC, LIST_OWN and LIST_BACK turned into discrete keys, AGE bucketed as floor(age/2) with a cap of 36",
+        "Validation on a random 75% / 25% split of train.csv",
+        "Post-processing: clip to [0, 100]. When a prediction is more than 5 below the user's lowest or more than 5 above the user's highest training rating, replace it with 0.7 x prediction + 0.3 x that bound",
+        "Scores 13.19638 public and 13.24598 private. The report gives no score for single components",
+        "The report says the backup model was trained 'to prevent the result being trapped in locally optimum'"
+      ],
+      "what_didnt_work": [],
+      "stack": ["factorization-machine", "svdfeature", "sgd", "biased-matrix-factorization", "linear-regression", "model-averaging", "prediction-clipping", "per-user-range-postprocessing", "c++", "python"]
+    },
+    {
+      "id": "MusicHackathon/r2",
+      "rank": 2,
+      "team": "lns",
+      "medal": "gold",
+      "score": "13.25758",
+      "sources": [
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-2nd-prize-winner", "kind": "paper", "access": "fetched", "note": "Report by Wang Qing with the table of libFM and gbm runs. It describes a version improved after the deadline that scores below 13.2."},
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Old address https://www.kaggle.com/c/MusicHackathon/discussion/2242. Post by linus, tagged 2nd, in the thread 'Code / approach sharing'."}
+      ],
+      "summary": "libFM latent factor models stacked with gradient boosted trees. Several libFM runs are combined by a linear regression, and a gbm that reads the words.csv and users.csv features is fitted on the residuals of that combination. The forum post gives the final score as about 13.25 after post-processing, which it does not describe.",
+      "key_points": [
+        "libFM on user, track and artist indicators only (three 1s per row): MCMC 15.16819 public / 15.18699 private, SGD 15.25401 / 15.26853, ALS 15.29393 / 15.31992",
+        "libFM MCMC with the word columns of words.csv added: 13.26927 public / 13.31100 private. The report says this run was made after the competition and tried something like the approach of libFM's author. It also differs from the ID-only MCMC run in iterations (1000 against 500) and init stdev (0.2 against 1)",
+        "Stack: lm on the factor model outputs, then gbm on the residuals with 2000 iterations, depth 6, shrinkage 0.02, at least 3 observations per node",
+        "gbm stack over the three ID-only factor models about 13.4. With the word-column factor model added about 13.1. The report does not say which leaderboard these two numbers are from",
+        "The post says the boosting was not fully tuned for lack of time and that it is crucial to be familiar with one's tools",
+        "Credits n_m for the suggestion of a separate gbm per artist, for which n_m reported a big improvement"
+      ],
+      "what_didnt_work": [],
+      "stack": ["libfm", "factorization-machine", "mcmc", "als", "sgd", "gbm", "residual-boosting", "linear-regression", "stacking", "r"]
+    },
+    {
+      "id": "MusicHackathon/r3",
+      "rank": 3,
+      "team": "Martin",
+      "medal": "gold",
+      "score": "13.26313",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by Martin O'Leary in the thread 'What was your single model performance?'."},
+        {"url": "https://github.com/mewo2/musichackathon", "kind": "github", "access": "fetched", "note": "README and file list only: clean.R, funk.R, funk.c, predict.R, blend.R. The README says the code is the 3rd place entry and points to the blog post."},
+        {"url": "http://mewo2.com/kaggle/2012/07/29/emi-music-hackathon---how-i-did-it/", "kind": "blog", "access": "not_accessed", "note": "The author's write-up. The address returned HTTP 404."}
+      ],
+      "summary": "A blend of one large random forest on all features and a Simon Funk style SVD on the ratings. The author says the blend of these two got most of the way to the final score and a few other attempts filled in the rest.",
+      "key_points": [
+        "Best single model: one random forest on all features, 14.15 public / 14.18 private",
+        "Vanilla Funk SVD with only its parameters tuned: 16.08 public / 16.15 private",
+        "The blend of the two gave most of the final 13.26313",
+        "After seeing the other results the author wrote that he would have to try factorisation machines next time"
+      ],
+      "what_didnt_work": [],
+      "stack": ["random-forest", "funk-svd", "blending", "r", "c"]
+    },
+    {
+      "id": "MusicHackathon/r4",
+      "rank": 4,
+      "team": "steffen",
+      "medal": "gold",
+      "score": "13.27625",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Old address https://www.kaggle.com/c/MusicHackathon/discussion/2242#12821. Posts by Steffen Rendle on his approach, his libFM settings, the test file format and the licence of libFM."},
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by Steffen Rendle with his single model score and tuning advice."}
+      ],
+      "summary": "A factorization machine with MCMC inference, run in libFM by the author of libFM. The inputs are the user and the track from train.csv and all columns of words.csv, and nothing from users.csv. The final entry is an ensemble of variations of this one model.",
+      "key_points": [
+        "Single FM: 13.27369 public / 13.30247 private, the best single model that anyone posted",
+        "Best submission used dim=1,1,16 (k=16), MCMC and -init_stdev 0.5",
+        "Tuning order that he typically uses and advises: choose init_stdev first on a holdout and keep it fixed, because it is mostly stable across k and feature sets, then start with a small k and increase it, for example by doubling",
+        "Says good features are important besides good choices for dim and init_stdev, and that he should have spent more time on feature engineering",
+        "Unlabeled test rows go into libFM with a dummy target, converted in the same run as the training file"
+      ],
+      "what_didnt_work": [],
+      "stack": ["libfm", "factorization-machine", "mcmc", "ensemble-of-variations"]
+    },
+    {
+      "id": "MusicHackathon/r6",
+      "rank": 6,
+      "team": "James Petterson",
+      "medal": "gold",
+      "score": "13.46673",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by James Petterson on his best single model. He does not say how the final 13.46673 was reached."}
+      ],
+      "summary": "A random forest of 200 trees in R on the three tables joined together, with rating statistics per user, artist, track and time added as features.",
+      "key_points": [
+        "Best single model: random forest with 200 trees, 13.83884 public / 13.89834 private",
+        "Added the mean, median, standard deviation and count of ratings per user, artist, track and time",
+        "Missing values replaced with the mean of the present entries, plus an indicator column per affected feature, because R's randomForest does not accept NAs"
+      ],
+      "what_didnt_work": ["The missing-value indicator columns 'were pretty much ignored by the model'"],
+      "stack": ["random-forest", "target-statistics", "mean-imputation", "r"]
+    },
+    {
+      "id": "MusicHackathon/r7",
+      "rank": 7,
+      "team": "Pulsar (leaderboard row at rank 7; the post is by the forum user kevin, tagged 7th)",
+      "medal": "gold",
+      "score": "13.46901",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Old address https://www.kaggle.com/c/MusicHackathon/discussion/2242. Post by kevin, tagged 7th."}
+      ],
+      "summary": "Linear models with lasso weights, fitted separately for each artist, on the raw numbers and categorical conversions of the provided files with a feature structure that imitates a decision tree. The author used no special features.",
+      "key_points": [
+        "Lasso (L1) regression for the feature weights generalized better than least squares",
+        "A separate model per artist with its own optimal weights",
+        "A feature structure that mimics a decision tree",
+        "The author was 3rd overnight and fell back by the end"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lasso", "per-artist-models", "linear-regression"]
+    },
+    {
+      "id": "MusicHackathon/r10",
+      "rank": 10,
+      "team": "liwo liht",
+      "medal": "gold",
+      "score": "13.58827",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Old address https://www.kaggle.com/c/MusicHackathon/discussion/2242. Post by liwo liht, tagged 10th."}
+      ],
+      "summary": "One random forest per artist in R on train and test joined with the user and words data, with two added features that reflect the ratings the same user gave to other tracks.",
+      "key_points": [
+        "Two features built from the user's ratings of other tracks had high influence",
+        "One model per artist",
+        "Some categorical answers such as OWN_ARTIST_MUSIC mapped to numbers in a plausible order"
+      ],
+      "what_didnt_work": ["gbm gave no good results for this author"],
+      "stack": ["random-forest", "per-artist-models", "user-rating-statistics", "ordinal-encoding", "r"]
+    },
+    {
+      "id": "MusicHackathon/r11",
+      "rank": 11,
+      "team": "Jiefei",
+      "medal": "silver",
+      "score": "13.59056",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Old address https://www.kaggle.com/c/MusicHackathon/discussion/2242. Post by Jiefei Li, tagged 11th."},
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by Jiefei Li on his single model score and his questions to Steffen Rendle about K and init_stdev."}
+      ],
+      "summary": "libFM with MCMC on normalized ratings in three variants (with users.csv, with words.csv, with both), averaged.",
+      "key_points": [
+        "Ratings normalized as (rate - mean) / stdev before libFM",
+        "Three libFM MCMC models: users.csv only, words.csv only, both. Their average scored 13.59",
+        "The single libFM model scored 14.01",
+        "Tried K = 10, 20 and 100 with little difference and asked the libFM author how to tune K and init_stdev"
+      ],
+      "what_didnt_work": ["Changing K between 10, 20 and 100 made little difference"],
+      "stack": ["libfm", "factorization-machine", "mcmc", "target-normalization", "model-averaging"]
+    },
+    {
+      "id": "MusicHackathon/r13",
+      "rank": 13,
+      "team": "zmusic",
+      "medal": "silver",
+      "score": "13.80558",
+      "sources": [
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner-london", "kind": "paper", "access": "fetched", "note": "Report by Dell Zhang (Birkbeck, University of London), who won the prize for London entrants. Table 1 compares random forest and factorization machine."},
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Posts by Dell Zhang, tagged 13th, on his random forest."},
+        {"url": "https://github.com/dell-zhang/zmusic_code", "kind": "github", "access": "not_accessed", "note": "Replication code named in the report."}
+      ],
+      "summary": "One scikit-learn random forest of 60 trees on 395 features: every numeric attribute as one feature and every categorical attribute as binary indicators, with the user ID squeezed into one real-valued feature. The author found factorization machines only after the deadline and measured libFM as better in cross-validation.",
+      "key_points": [
+        "Random forest, 60 trees, max_features='sqrt': 2-fold CV 14.59553, public 13.76513, private 13.80559",
+        "After the deadline: libFM MCMC with 51,322 features (the user as 50,928 indicators), 100 dimensions, 1,000 iterations, init stdev 0.25, 2-fold CV 14.19240",
+        "User ID entered as user ID / 50928 because the random forest implementation takes no sparse input",
+        "max_features='sqrt' helped slightly over the default. Beyond 60 trees the gain was insignificant, and training took about an hour on a laptop",
+        "Missing categorical values get all-zero indicators and missing numeric answers get -1",
+        "Describes the strategy as 'chucking everything into a Random Forest' and recommends blending RF with FM, which the report does not show as built"
+      ],
+      "what_didnt_work": [
+        "An SVD model was not finished in time, because the standard NumPy/SciPy SVD does not handle incomplete matrices",
+        "Parallel jobs were not used, because memory held one copy of the data"
+      ],
+      "stack": ["random-forest", "scikit-learn", "one-hot-encoding", "python"]
+    },
+    {
+      "id": "MusicHackathon/r14",
+      "rank": 14,
+      "team": "n_m",
+      "medal": "silver",
+      "score": "13.86068",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by Naokazu Mizuta. The post shows no rank. His final private score 13.86069 matches the leaderboard row of n_m, and the rank 2 report credits n_m with the per-artist gbm."}
+      ],
+      "summary": "50 gbm models, one per artist, blended. The author's first submission was one global gbm.",
+      "key_points": [
+        "First submission, one gbm for all rows: 15.11459 public / 15.12134 private",
+        "Final submission, 50 gbm models, one per artist: 13.77947 public / 13.86069 private",
+        "The rank 2 report says that n_m suggested this per-artist split and reported a big improvement"
+      ],
+      "what_didnt_work": [],
+      "stack": ["gbm", "per-artist-models"]
+    },
+    {
+      "id": "MusicHackathon/r18",
+      "rank": 18,
+      "team": "author of the rank 18 write-up (Vlad Gusev, handle xmvlad)",
+      "medal": "silver",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "kind": "kaggle_writeup", "access": "fetched", "note": "Old address https://www.kaggle.com/c/MusicHackathon/discussion/2242#12619. Opening post of the thread 'Code / approach sharing' and a later reply by the same author, tagged 18th."}
+      ],
+      "summary": "An R gbm with hand-tuned parameters on train.csv joined with words.csv and users.csv, plus rating statistics computed with the current row left out.",
+      "key_points": [
+        "Joined words.csv by (artist_id, user_id) and users.csv by user_id",
+        "For each row: mean, max, min and median of the other ratings with the same (artist_id, user_id), and the same by artist_id and by user_id, each excluding the current rating",
+        "R gbm with parameters tuned by hand. Feature generation in Python (main.py), model in R (train_gbm.r)",
+        "Missing values coded as -1"
+      ],
+      "what_didnt_work": ["Replacing -1 with NA in R was only slightly better, so the author removed it"],
+      "stack": ["gbm", "leave-one-out-target-statistics", "python", "r"]
+    },
+    {
+      "id": "MusicHackathon/r22",
+      "rank": 22,
+      "team": "Chris Raimondi",
+      "medal": "silver",
+      "score": "14.41881",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by Chris Raimondi. His private score 14.41882 matches the leaderboard row."}
+      ],
+      "summary": "A gbm with the predictions cut off at 10 and 100, made in 3 entries.",
+      "key_points": [
+        "gbm with prediction cutoffs at 10 and 100: 14.35750 public / 14.41882 private",
+        "No per-artist split and no latent factor model mentioned",
+        "3 entries in total on the leaderboard"
+      ],
+      "what_didnt_work": ["Rounding the predictions to 10, 30, 50, 70 and 90 was worse: 15.40465 public / 15.46385 private"],
+      "stack": ["gbm", "prediction-clipping"]
+    },
+    {
+      "id": "MusicHackathon/r23",
+      "rank": 23,
+      "team": "yuenking",
+      "medal": "silver",
+      "score": "14.57683",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by yuenking, tagged 23rd."}
+      ],
+      "summary": "No trained model. The prediction combines the mean rating the user gave the artist with the mean rating of the track, with rough imputation for the rows where these are missing.",
+      "key_points": [
+        "Mean rating by the user for the artist combined with the mean rating of the track, about 14.5 on both leaderboards",
+        "The author skipped building a model because 24 hours seemed too short",
+        "This average-only entry finished ahead of every rating-only matrix factorization entry that was read (15.3 to 16.1)"
+      ],
+      "what_didnt_work": [],
+      "stack": ["group-means", "imputation"]
+    },
+    {
+      "id": "MusicHackathon/r34",
+      "rank": 34,
+      "team": "zenog",
+      "medal": "bronze",
+      "score": "15.27702",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Old address https://www.kaggle.com/c/MusicHackathon/discussion/2242. Posts by zenog, tagged 34th, with the approach and the hyperparameters."},
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by zenog with the SVD++ score."},
+        {"url": "https://github.com/zenogantner/MyMediaLite", "kind": "github", "access": "not_accessed", "note": "The library used, which the solutions index lists as the rank 34 code."}
+      ],
+      "summary": "SVD++ and BiasedMatrixFactorization from the MyMediaLite library on user, song and rating only, averaged. The author is the maintainer of MyMediaLite and used none of the survey data.",
+      "key_points": [
+        "Used only the user, the song and the rating from train.csv",
+        "SVD++ (num_factors=40, reg=1.25, bias_reg=0.01, num_iter=105, learn_rate=0.0005): 15.30266 public / 15.37062 private",
+        "BiasedMatrixFactorization (num_factors=20, reg_u=0.8, reg_i=2.8, bias_reg=0.15, num_iter=250, learn_rate=0.0005): 15.96642 public / 15.97774 private",
+        "Averaging the results 'helped a bit, but not much'. Final 15.27702"
+      ],
+      "what_didnt_work": [],
+      "stack": ["mymedialite", "svd++", "biased-matrix-factorization", "model-averaging"]
+    },
+    {
+      "id": "MusicHackathon/r39",
+      "rank": 39,
+      "team": "Ed Ramsden",
+      "medal": "bronze",
+      "score": "15.31242",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Old address https://www.kaggle.com/c/MusicHackathon/discussion/2242. Post by Ed Ramsden, tagged 39th."},
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "kind": "kaggle_discussion", "access": "fetched", "note": "Post by Ed Ramsden with his best single model."}
+      ],
+      "summary": "A simplified Netflix-style SVD on the users' track ratings (rating = user vector times track vector) with 200 factors.",
+      "key_points": [
+        "200-factor vanilla matrix factorization: 15.31",
+        "The score kept improving in small steps up to 200 factors although users typically have only 3 to 4 ratings",
+        "A Slope One variant scored 17.37"
+      ],
+      "what_didnt_work": ["A regression on the numeric answers of the user survey was too poor in cross-validation to submit", "Slope One at 17.37"],
+      "stack": ["svd", "matrix-factorization"]
+    },
+    {
+      "id": "MusicHackathon/r56",
+      "rank": 56,
+      "team": "author of the forum post tagged 56th (nhan vu)",
+      "medal": "none",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Old address https://www.kaggle.com/c/MusicHackathon/discussion/2242. Post by nhan vu, tagged 56th, who describes himself as a newcomer."}
+      ],
+      "summary": "Plain matrix factorization from MyMediaLite on the ratings. The author tried to add a regression on the survey files and was stopped by their format.",
+      "key_points": [
+        "Best entry: MatrixFactorization with num_factors=60, regularization=1, learn_rate=0.005, num_iter=30, RMSE 16.06989",
+        "SlopeOne scored 16.96932",
+        "words.csv has rows with 87 and rows with 86 fields, and both survey files have missing values"
+      ],
+      "what_didnt_work": ["SVD++ and BiasedMatrixFactorization gave no improvement over plain matrix factorization", "A regression on the survey data was not finished because of the inconsistent rows and missing values"],
+      "stack": ["mymedialite", "matrix-factorization"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "MusicHackathon/i1",
+      "title": "A factorization machine over user and track indicators plus the survey columns was the best single model, about 0.5 RMSE ahead of the best random forest",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1 and 4 built on factorization models that take side features. Rank 4, the author of libFM, ran one factorization machine with MCMC over the user, the track and all words.csv columns and scored 13.30247 private with it alone. Rank 1 trained a biased factorization model with a linear term over user and artist features (d=250, SGD). Rank 2 used libFM on the IDs only during the contest. After the deadline it tried something like rank 4's approach, with slightly different parameters, and scored 13.31100 private.",
+      "field_did": "Ranks 6, 10, 13, 14, 18 and 22 used random forests or gbm on the joined table. The best single random forests posted were 13.80559 private (rank 13), 13.89834 (rank 6) and 14.18 (rank 3), and a Kaggle staff member's random forest scored 14.40035. Rank 13 wrote that he found factorization machines only after the deadline and then measured libFM ahead of his forest in 2-fold CV. Rank 3 reached 13.26 without a factorization machine, by blending a forest with a plain SVD, and wrote that he would have to try factorisation machines next time.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The data has 50,928 users with a few ratings each. The random forest implementation that rank 13 used takes no sparse input, so he could not give it the user as 50,928 indicator columns and had to squeeze the user ID into one real-valued feature. A factorization machine learns a latent vector for each user, track and survey column, so the same model captures the user's rating level and the content of the survey answers.",
+      "impact": "Best single model, private RMSE: factorization machine 13.30247 (rank 4) against random forest 13.80559 (rank 13). Rank 13's 2-fold CV after the deadline: FM 14.19240 against RF 14.59553",
+      "transfer": "When a rating task has a high-cardinality user or item ID with few rows per ID and also dense side features, run a feature-aware factorization model (factorization machine with the IDs as indicators and the side features as columns) before or beside the tree model.",
+      "ranks": [1, 4],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "quote": "My approach is a Factorization Machine with MCMC inference.", "note": "Post by Steffen Rendle (rank 4) with the single model scores 13.30247 private and 13.27369 public."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner", "note": "Model section of the rank 1 report: factorization with a linear term over user and artist features, d=250."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-2nd-prize-winner", "note": "Results table, run submit.mcmc2: 13.26927 public / 13.31100 private. The report says the run was made after the competition and tried something like the approach of libFM's author."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner-london", "note": "Table 1 of the rank 13 report: RF and FM in 2-fold CV, RF on both leaderboards. The FM run was made after the competition."},
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "quote": "It looks like I'm going to have to try factorisation machines next time around.", "note": "Post by Martin O'Leary (rank 3)."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["factorization machine", "FM", "libFM", "MCMC", "hybrid recommender", "side features", "random forest", "high cardinality id", "sparse users"]
+    },
+    {
+      "id": "MusicHackathon/i2",
+      "title": "A latent factor model with the words.csv answers scored 13.31 against 15.19 for the same tool on IDs only, while rating-only matrix factorization stayed at 15.3 or worse",
+      "category": "feature_engineering",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 4 fed the user, the track and all columns of words.csv into his factorization machine and used nothing from users.csv. Rank 1 turned HEARD_OF and OWN_ARTIST_MUSIC into binary keys, scaled LIKE_ARTIST and kept the positive scores of 82 words as features of its factorization model. Rank 2 gave the words.csv and users.csv features to the gbm stage of its stack during the contest. Its report gives a comparison, with a run made after the deadline: libFM MCMC on user, track and artist indicators alone scored 15.18699 private, and on user, track and word columns 13.31100. The second run also used other settings (1000 iterations against 500, init stdev 0.2 against 1), so the step is not isolated.",
+      "field_did": "Rank 34 used only the user, the song and the rating and scored 15.37062 private with SVD++. Rank 39 ran a 200-factor SVD on the ratings (15.31) and dropped a regression on the survey answers because it was too poor in cross-validation. The rank 56 poster ran plain matrix factorization (16.06989) and could not finish a regression on the survey files because words.csv has rows with different field counts.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "words.csv records what the user said about the artist: whether the user had heard of the artist, owned the music, a like-artist score, and descriptive words. That is close to a direct statement of preference for the user and artist pair. The ratings alone give a user only 3 to 4 rows, so a latent vector learned from ratings alone stays weak. The entry at rank 23 that used only group means of the ratings (about 14.5) still beat every rating-only factorization.",
+      "impact": "Rank 2, libFM MCMC: 15.18699 private with the IDs only, 13.31100 private with the word columns (the second run was made after the deadline and also changed the iterations and init stdev)",
+      "transfer": "When a recommendation task ships survey or profile tables beside the rating matrix, put them into the model before tuning the factorization itself, and budget the first hours for parsing them when the files are messy.",
+      "ranks": [1, 2, 4],
+      "evidence": [
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-2nd-prize-winner", "note": "Results table: submit.mcmc on train.libfm (IDs only) 15.16819 / 15.18699, submit.mcmc2 on train.libfm3 (with word columns) 13.26927 / 13.31100."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner", "quote": "Users’ descriptions to EMI artists are also integrated to improve the prediction accuracy.", "note": "Abstract of the rank 1 report. The preprocessing section lists the words.csv columns."},
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "quote": "Use SVD++ and BiasedMatrixFactorization from MyMediaLite.", "note": "Post by zenog (rank 34), who used only user, song and rating. The posts of Steffen Rendle, Ed Ramsden and nhan vu are in the same thread."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["side information", "survey features", "words.csv", "collaborative filtering", "matrix factorization", "SVD++", "cold start", "context features"]
+    },
+    {
+      "id": "MusicHackathon/i3",
+      "title": "Blending a latent factor model with a tree model on the survey features took rank 3 from a 14.18 forest to a 13.26 final",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 3 blended a random forest on all features (14.18 private) with a Funk SVD on the ratings (16.15 private), and says this blend gave most of the final 13.26313. Rank 2 fitted a linear regression on the outputs of its libFM models and then a gbm with the words.csv and users.csv features on the residuals, which took ID-only factor models at about 15.2 to about 13.4. Rank 1 averaged two factorization models that differ in hyperparameters and in the use of users.csv.",
+      "field_did": "Rank 13 submitted a single random forest (13.80559 private) and wrote that a blend of RF and FM was very promising without building it. A poster tagged 24th wrote that he used no ensemble and that his single best model got 14.55. Rank 34 averaged two matrix factorization models that read the same ratings and found that it 'helped a bit, but not much'.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The two model families read different information. The trees read the survey columns, and rank 13 could give his forest the 50,928 users only as one number, while the factor models capture each user's and each track's level from the ratings. Their errors differ, so the blend gains far more than a blend of two models of one family, as rank 34's average of two factorizations shows.",
+      "impact": "Rank 3: random forest 14.18 and SVD 16.15 private as single models, final 13.26313. Rank 2: ID-only libFM models about 15.2, gbm stack on their residuals about 13.4 (the report does not label the leaderboard)",
+      "transfer": "When one model family covers the dense features and another covers the ID structure, blend or stack the two before tuning either further. Fitting the tree model on the residuals of the factor model is one way that needs no second-level validation set.",
+      "ranks": [1, 2, 3],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "note": "Post by Martin O'Leary (rank 3) with the RF and SVD scores and the statement that blending the two got most of the way to the final score. Post by Dr Kiran R, tagged 24th: 'I did not use an ensemble. Single best model got 14.55'."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-2nd-prize-winner", "quote": "Then a gbm is ﬁtted on the residuals of the linear combination of the factor models.", "note": "Rank 2 report. The quote keeps the ligature of the deck's text."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner", "quote": "We simply average the prediction results of the 2 models stated before.", "note": "Rank 1 report, ensemble section."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner-london", "quote": "it is very promising to blend their results", "note": "Rank 13 report on RF and FM. No blend is reported as built."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["blending", "stacking", "residual fitting", "gbm on residuals", "random forest plus SVD", "model diversity", "latent factors"]
+    },
+    {
+      "id": "MusicHackathon/i4",
+      "title": "One model per artist instead of one global model took a gbm from 15.12 to 13.86",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 14 replaced one global gbm (15.12134 private) with 50 gbm models, one per artist (13.86069 private). Rank 10 trained one random forest per artist, and rank 7 fitted lasso weights for each artist separately. The rank 2 report says that n_m (rank 14) suggested a separate gbm per artist and reported a big improvement from it.",
+      "field_did": "The configuration without the idea is rank 14's own first submission, one gbm for all rows at 15.12134 private. Among the entries read, rank 18 and rank 22 each describe a gbm and mention no split by artist (rank 22 at 14.41882 private), and rank 13 describes one global random forest. The factorization entries at ranks 1, 2 and 4 did not split by artist, so the idea separated tree and linear models from each other and not the top three from the field.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The sources give no mechanism. A likely one is that the answers of words.csv describe one artist, so the weight of a word or of a like-artist score differs between artists, and a split by artist gives every survey column its own effect for each of the 50 artists without the trees having to find those interactions.",
+      "impact": "Rank 14: 15.11459 public / 15.12134 private with one gbm, 13.77947 public / 13.86069 private with 50 per-artist gbm models",
+      "transfer": "When the rows fall into a few dozen groups and most features describe the row's relation to its group, try one model per group early. It costs one loop and here was worth 1.26 RMSE for a gbm.",
+      "ranks": [7, 10, 14],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "quote": "My first submission was single gbm model and it scored:", "note": "Post by Naokazu Mizuta (rank 14) with both pairs of scores."},
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "quote": "breaking the problem up by artist and finding the optimal weights for each artist separately.", "note": "Post by kevin (rank 7). The post of liwo liht (rank 10) in the same thread says one model per artist."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-2nd-prize-winner", "note": "Acknowledgement of n_m's suggestion of a separate gbm per artist."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["per-group models", "per-artist model", "segmented models", "gbm", "interaction", "split by category"]
+    },
+    {
+      "id": "MusicHackathon/i5",
+      "title": "In a 24-hour contest the factorization entries at ranks 1, 2 and 4 ran on existing factorization toolkits, and rank 4 had written his",
+      "category": "teamwork_process",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4 is the author of libFM. Rank 2 ran libFM with three learners (MCMC, ALS, SGD) within the contest and wrote that it is crucial to be familiar with one's tools and that people who are familiar with libFM can get a better result. The post does not say whether he had used libFM before. Rank 1 trained its models with an SGD framework that its report links to SVDFeature, and the team had finished second in KDD Cup 2012 Track 1.",
+      "field_did": "Rank 13 started to implement an SVD model himself, did not finish because the standard NumPy/SciPy SVD does not handle incomplete matrices, and found libFM after the deadline. Rank 23 skipped modeling because 24 hours seemed too short and submitted group means. A poster tagged 119th spent the time on clean-up scripts and did not get a model trained. Rank 11 also used libFM, got 14.01 from a single model, and asked its author afterwards how to tune it.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "24 hours leave little room to write and debug a factorization method, as rank 13's unfinished SVD shows, and the survey files needed cleaning first. A team that could feed the cleaned columns into an existing tool had more of the contest left for features and runs. That prior use of the tool made the difference is an inference: only rank 4's is certain.",
+      "impact": null,
+      "transfer": "Before a hackathon or a short contest, have a tested toolkit for each model family the data might need (here a factorization machine beside the tree library), with the input conversion already scripted.",
+      "ranks": [1, 2, 4],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "quote": "I believe people who are familiar with libFM can get a better result out.", "note": "Post by linus (rank 2). The post of zacstewart, tagged 119th, in the same thread: 'I didn't get my model trained in time, but I'm rather proud of my data cleanup scripts.'"},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner", "note": "The rank 1 report links SVDFeature as the SGD framework it used."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner-london", "note": "Rank 13 report: the SVD model was not finished during the competition and FM was found afterwards."},
+        {"url": "https://www.kaggle.com/c/kddcup2012-track1/leaderboard", "note": "Shanda Innovations is second with 0.41873."},
+        {"url": "http://datasciencelondon.org/shanda-innovations-1st-prize-winner-emi-music-data-science-hackathon/", "note": "Search summary only: the tools of the rank 1 team."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["hackathon", "24 hours", "time limit", "tool familiarity", "libFM", "SVDFeature", "preparation", "short competition"]
+    },
+    {
+      "id": "MusicHackathon/i6",
+      "title": "The same libFM tool gave 13.30 to its author and 14.01 to a rank 11 user who searched K from 10 to 100",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4's best submission used k=16, init_stdev 0.5 and MCMC. He writes that he typically chooses init_stdev first and keeps it fixed, and he advises choosing both settings on a holdout and starting with a small k and increasing it, for example by doubling. His inputs were the user, the track and all words.csv columns. Rank 2 tried something like this approach after the deadline with k=8, init_stdev 0.2 and 1000 MCMC iterations and scored 13.31100 private.",
+      "field_did": "Rank 11 normalized the ratings, ran libFM MCMC on three feature variants (users.csv, words.csv, both), tried K = 10, 20 and 100 with little difference, and got 14.01 from his single model and 13.59 from the average of three. Another forum poster reported consistently poor results with factorization machines and asked how to choose -dim and -init_stdev. Rank 13 ran k=100 with init stdev 0.25 after the deadline.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The sources do not isolate which difference caused the gap between 13.30 and 14.01. The rank 4 posts name two things: good features are important besides good choices for dim and init_stdev, and init_stdev can be chosen before k because it stays mostly stable across k and feature sets. These two settings are the whole search he describes, which fits into a 24-hour contest. Rank 11 searched k over a wide range and asked about init_stdev only afterwards.",
+      "impact": "Single libFM model: 13.30247 private (rank 4, k=16), 13.31100 private (rank 2 after the deadline, k=8), 14.01 (rank 11, leaderboard not stated)",
+      "transfer": "When a factorization machine with MCMC underperforms, search init_stdev on a holdout before the number of factors, start with a small k and double it, and check the feature set before raising k to 100.",
+      "ranks": [4],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "quote": "My best submission has dim=1,1,16 (i.e. k=16), and I use MCMC with -init_stdev 0.5.", "note": "Reply by Steffen Rendle (rank 4) on libFM parameters, with the tuning order."},
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "quote": "But my single model is just 14.01. Average some models can reach 13.59.", "note": "Post by Jiefei Li (rank 11), who tried K = 10, 20 and 100."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-2nd-prize-winner", "note": "Table of libFM runs with method, dim, iterations and init stdev."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["libFM", "hyperparameter tuning", "init_stdev", "number of factors", "MCMC", "factorization machine"]
+    },
+    {
+      "id": "MusicHackathon/i7",
+      "title": "The winner pulled predictions that fell outside the user's own observed rating range back toward it, where a lower entry only clipped to the scale",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 clipped predictions to [0, 100] and then, for each user, replaced a prediction more than 5 below the user's lowest or more than 5 above the user's highest training rating with 0.7 x prediction + 0.3 x that bound. Rank 2's forum post says its final score of about 13.25 came after post-processing and gives no detail.",
+      "field_did": "Rank 22 cut gbm predictions off at 10 and 100 for all users alike and found that rounding to 10, 30, 50, 70 and 90 made the score worse (15.46385 against 14.41882 private). No other write-up read describes a correction per user.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The rank 1 report gives no score for the step, so its size is unknown. It says only that the step is meant to reduce the biases of the predicted ratings. A likely reasoning is that a listener's ratings in one interview stay within a personal band of the 0 to 100 scale, so a prediction far outside the band the user showed in training is more likely an error of the model than a real change.",
+      "impact": null,
+      "transfer": "When each user has several labeled rows and predictions are scored by RMSE on a bounded scale, test a shrink of out-of-range predictions toward the user's observed minimum and maximum on the holdout, after the plain clip to the scale.",
+      "ranks": [1],
+      "evidence": [
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner", "note": "Post-processing section of the rank 1 report: clip to [0, 100], then the per-user rule with the margin 5 and the weights 0.7 and 0.3."},
+        {"url": "https://www.kaggle.com/competitions/MusicHackathon/writeups/vlad-quant-code-approach-sharing", "note": "Post by linus (rank 2): final about 13.25 after post-processing."},
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "quote": "I used a gbm model with prediction cutoffs at 10 and 100 and got:", "note": "Post by Chris Raimondi (rank 22), with the rounding result."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["clipping", "per-user range", "prediction shrinkage", "bounded target", "rmse", "post-processing"]
+    },
+    {
+      "id": "MusicHackathon/i8",
+      "title": "The winner validated on a random 75/25 holdout, and the 2-fold CV of rank 13 read 0.8 RMSE worse than the leaderboard",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 split train.csv at random into 75% for training and 25% for validation. Rank 4 advises choosing libFM settings on a holdout.",
+      "field_did": "Rank 13 used 2-fold cross-validation, in which his random forest read 14.59553 while it scored 13.76513 public and 13.80559 private, and he checked settings against the public leaderboard as well. Rank 2 reports leaderboard scores only. That the gap of 0.8 comes from the fold size is the surveyor's reading and not a statement of any source.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "Users have only a few ratings each, and the strongest features and factors depend on the user's other ratings. A 2-fold split removes half of each user's history from training, so it understates what the model does with the full training set and can change which model looks better. The public leaderboard itself was reliable here: every posted pair of public and private scores differs by 0.01 to 0.08.",
+      "impact": "Rank 13 random forest: 14.59553 in 2-fold CV, 13.76513 public, 13.80559 private",
+      "transfer": "When the signal sits in each user's other rows and users have few rows, validate with a split whose training share is close to the real one (a 75/25 holdout or many folds) and expect few-fold CV to read worse than the leaderboard.",
+      "ranks": [1, 4],
+      "evidence": [
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner", "quote": "We randomly split train.csv to training set and validation set with probabilities 0.75 and 0.25 respectively.", "note": "Rank 1 report."},
+        {"url": "https://speakerdeck.com/datasciencelondon/emi-music-data-science-hackathon-1st-prize-winner-london", "note": "Table 1 of the rank 13 report: 2-fold CV against public and private scores."},
+        {"url": "https://www.kaggle.com/c/MusicHackathon/discussion/2243", "note": "Posted pairs of public and private scores of eight participants, and Steffen Rendle's advice to choose K and init_stdev with a holdout."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["holdout", "2-fold cv", "cv lb gap", "few ratings per user", "public private agreement", "validation split size"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-31",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 11,
+    "limitations": "The metric and the team count (133) are from the solutions index, because the overview page returned the description only and the leaderboard extract gave no total. The rank 1 report says 138 teams. The leaderboard extract showed no medals, so medals are derived from Kaggle's rule for 133 teams (gold to rank 10, silver to rank 26, bronze to rank 53), and whether this 24-hour contest awards medals was not established. The leaderboard extract lacks rank 18 and stops at rank 49, so the team names and scores at ranks 18 and 56 are unknown and those entries carry the authors' handles. The match of the forum user kevin to the row 'Pulsar' at rank 7 rests on the rank tag of his post, and the match of Naokazu Mizuta to 'n_m' at rank 14 on the equal private score. The rank 3 blog post returned HTTP 404, so rank 3 is described from one forum post and the README of the code. The rank 1 interview and the organiser's notes by Neal Lathia sit on a host that now presents another site's certificate and were seen in search summaries only. The blog post on team Cold Starters (rank 25) did not load, and the thread 'Pics, interviews, docs, & code from all the winners' came back from the discussion list without an address. Rank 6 did not say how it got from its single forest at 13.90 to its final 13.47, and rank 2's post-processing is not described. The rank 2 report describes a version improved after the deadline, so its numbers near 13.1 are not contest results. The two forum threads were read through a model's extract, which paraphrases and may have dropped posts."
+  }
+}
