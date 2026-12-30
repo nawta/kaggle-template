@@ -1,0 +1,679 @@
+{
+  "schema_version": 1,
+  "slug": "diabetic-retinopathy-detection",
+  "title": "Diabetic Retinopathy Detection",
+  "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection",
+  "year": 2015,
+  "kind": "featured",
+  "domains": ["medical_imaging", "image"],
+  "task_types": ["ordinal_regression", "multiclass_classification"],
+  "traits": [
+    "class_imbalance",
+    "noisy_labels",
+    "group_structure",
+    "high_resolution",
+    "threshold_sensitive_metric",
+    "custom_metric",
+    "large_data",
+    "compute_heavy",
+    "multi_stage_pipeline",
+    "unlabeled_data_available"
+  ],
+  "metric": "Quadratic weighted kappa (QuadraticWeightedKappa)",
+  "n_teams": 661,
+  "summary": "Grade colour fundus photographs from EyePACS for diabetic retinopathy on a 0 to 4 scale, with a left and a right image per patient. The signs (for example microaneurysms) are tiny compared with the roughly 3000x2000 pixel images, about 73% of the labels are grade 0 and 2% each are grades 3 and 4, the labels are noisy, and the integer predictions are scored with quadratic weighted kappa.",
+  "baseline": "No host baseline or public notebook could be established. The lower-ranked write-ups read describe CNNs and mention no pretrained weights: rank 20 averaged a few VGG-style networks on images of up to 256 px (0.765), rank 46 trained one OxfordNet-inspired network in Caffe (0.631), and rank 82 used a small 4-conv network on the green channel (about 0.50).",
+  "what_separated_top": "Ranks 1, 2 and 5 trained on inputs of about 512 px or more with heavy augmentation, and rank 3 names large images as a key. Ranks 2 and 5 started from class-balanced sampling and moved toward the natural distribution. Ranks 1, 2, 3 and 5 combined both eyes of a patient, ranks 1 and 2 in a second stage whose continuous score is cut into grades (at fitted cut points for rank 1, at the midpoints for rank 2) and rank 5 inside the network. Of the lower ranks read, rank 20 stopped at 256 px and used flips and colour casting without rotation, and rank 82 trained on 512 px images with only 4 fixed rotated and flipped versions of each.",
+  "leaderboard_note": "Private scores: rank 1 0.84958, rank 2 0.84479, rank 3 0.83937, rank 4 0.83625, rank 5 0.82899, rank 11 (last gold in the leaderboard extract) 0.80536, rank 20 0.76522, rank 49 0.62089. The bronze cutoff was not established. Little shake-up in the public top 50: rank 1 fitted Private = -0.0086 + 1.002 x Public with a residual sd of 0.0053 over these teams, so their private scores were on average a little lower. Rank 2 reports an unselected submission with kappa-optimized thresholds that scored 0.84674 private, against 0.84379 for the same ensemble at midpoint thresholds.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Extract showed ranks 4 and 7 to 49. Rows 1, 2, 3, 5 and 6 were missing and no team total was shown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Returned the description only, without metric, team count or dates."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 855000: metric QuadraticWeightedKappa, 661 teams, links for ranks 1, 1, 2, 3, 4, 5."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Returned only six recent thread titles about the data files. No solution thread was listed."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "diabetic-retinopathy-detection/r1",
+      "rank": 1,
+      "team": "Min-Pooling",
+      "medal": "gold",
+      "score": "0.84958",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/min-pooling-competition-report-min-pooling-and-tha",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/diabetic-retinopathy-detection/discussion/15801. The page holds the post and the comments. The report itself is the attached PDF."
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/88655/2795/competitionreport.pdf",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Competition report by Ben Graham, 6 August 2015, 9 pages, attached to the write-up thread."
+        },
+        {
+          "url": "https://github.com/btgraham/SparseConvNet/tree/kaggle_Diabetic_Retinopathy_competition",
+          "kind": "github",
+          "access": "not_accessed"
+        },
+        {
+          "url": "http://blog.kaggle.com/2015/09/09/diabetic-retinopathy-winners-interview-1st-place-ben-graham/",
+          "kind": "blog",
+          "access": "not_accessed",
+          "note": "Not tried. The 4th place interview on the same site redirected to the Medium index of the Kaggle blog."
+        }
+      ],
+      "summary": "Ben Graham normalized lighting by rescaling every eye to a common radius and subtracting the local average colour, then trained three SparseConvNet CNNs with a 5-class softmax: two with fractional max-pooling and one VGG-style. A random forest combined the averaged probabilities of an eye with those of the other eye and image meta-data into a score in [0, 4] that was thresholded.",
+      "key_points": [
+        "Preprocessing with OpenCV: rescale to a radius of 300 or 500 pixels, subtract the local average colour (Gaussian blur, mapped to 50% gray), clip to 90% of the radius to remove boundary effects",
+        "Random forest on the averaged softmax probabilities plus the probability distribution of the person's other eye, the size of the original image, and the variance of the original and preprocessed images",
+        "Thresholds {0.57, 1.37, 2.30, 3.12} turn the random forest score in [0, 4] into grades, because quadratic weights make rounding an optimization",
+        "Two fractional max-pooling networks at radius 270 (2.7 and 6.1 million weights) and one VGG-style network at radius 450 (3.0 million weights)",
+        "Training augmentation: random scale of plus or minus 10%, rotation between 0 and 360 degrees, skew of plus or minus 0.2. At test time the images are rotated randomly and the repeats are averaged",
+        "Checked public against private for the public top 50: slope 1.00239, intercept -0.008633, residual sd 0.005257"
+      ],
+      "what_didnt_work": [
+        "Colour-space augmentation did not seem to help, perhaps because the preprocessing already gives zero mean in any local region",
+        "Combining models offered very limited benefit on a 1000-image validation set. The ensemble of the three best models was only marginally better than the single models",
+        "Increasing the scale beyond 270 slowed processing without apparent benefit",
+        "More feature vectors and more dropout did not seem to help",
+        "The author calls the random forest probably over-kill: linear regression on the CNN probabilities without meta-data also works well"
+      ],
+      "stack": ["sparseconvnet", "fractional-max-pooling", "vgg-style-cnn", "opencv", "local-average-colour-subtraction", "random-forest", "scikit-learn", "two-eye-stacking", "threshold-optimization", "rotation-tta"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/r2",
+      "rank": 2,
+      "team": "o_O",
+      "medal": "gold",
+      "score": "0.84479",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/o-o-team-o-o-solution-summary",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/diabetic-retinopathy-detection/discussion/15617. Holds the table of public and private scores per ensemble and the comments of other teams."
+        },
+        {
+          "url": "https://www.kaggle.com/c/diabetic-retinopathy-detection/discussion/15807",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Thread 'Team o_O competition report and code'. The page reported this address and no /writeups/ address."
+        },
+        {
+          "url": "https://raw.githubusercontent.com/sveitser/kaggle_diabetic/master/doc/report.pdf",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Competition report by Mathis Antony and Stephan Brueggemann, 7 August 2015, 5 pages."
+        },
+        {
+          "url": "https://github.com/sveitser/kaggle_diabetic",
+          "kind": "github",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Two CNNs (net A with 5x5 and 3x3 filters, net B with 4x4 filters) trained as regression with MSE on 512 px images, reached by initializing from networks trained at 128 and then 256 px. Features of the last pooling layer, averaged over 50 pseudo random augmentations, feed a small 'per patient' blend network that sees both eyes. The final answer is the mean of six blends, thresholded at 0.5, 1.5, 2.5, 3.5.",
+      "key_points": [
+        "Per patient blend on the mean and standard deviation of RMSPool features of this eye and the other eye: private 0.824 without it, 0.845 with it",
+        "Large inputs: validation kappa of single networks 0.70 at 256 px, 0.80 at 512 px, 0.81 at 768 px on the 10% validation set",
+        "Large networks did not train from scratch, so weights went from 128 px networks to 256 px networks to 512 px networks",
+        "Dynamic resampling: class weights start near (1.36, 14.4, 6.64, 40.2, 49.6), which balances the classes, and decay with r = 0.975 per epoch toward (1, 2, 2, 2, 2)",
+        "Regression with MSE and fixed thresholds (0.5, 1.5, 2.5, 3.5)",
+        "Feature extraction repeated over 50 augmentations: kappa 0.805 for single-eye features, 0.812 with the mean over 50 augmentations, 0.816 with the standard deviations added",
+        "Ensembling two architectures and three weight sets raised private only from 0.840 to 0.845, and the 4x4 network alone reaches 0.839"
+      ],
+      "what_didnt_work": [
+        "Very leaky rectifiers (0.33) trained from scratch at 512 px: validation kappa after blending fell from about 0.84 to about 0.83, and the drop did not show during training",
+        "768 px images gave no significant improvement after the per patient blend",
+        "Softmax classification was discouraging",
+        "Replacing all MaxPool layers with RMSPool did poorly",
+        "Kappa-optimized thresholds on an ensemble with two weight sets per network scored lower on public than the midpoints (0.85316 against 0.85425) and were not selected, although they scored higher on private (0.84674 against 0.84379)"
+      ],
+      "stack": ["lasagne", "nolearn", "theano", "custom-cnn", "leaky-relu", "maxout", "rmspool", "mse-regression", "dynamic-resampling", "progressive-resizing", "per-patient-blend", "feature-tta", "adam", "nesterov-momentum"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/r3",
+      "rank": 3,
+      "team": "Reformed Gamblers",
+      "medal": "gold",
+      "score": "0.83937",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/reformed-gamblers-3rd-place-solution-report",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/diabetic-retinopathy-detection/discussion/15845. Only the short post and the comments were read. The attached summary PDF was not."
+        }
+      ],
+      "summary": "An ensemble of 9 CNNs of varied architecture trained in Torch. The best were variations of the Simonyan and Zisserman design, closely followed by networks with fractional max pooling, and one used cyclic pooling. The team names large image sizes and combining information from both eyes as the keys.",
+      "key_points": [
+        "Large image sizes and combining information from both eyes were key to good performance",
+        "Ensemble of 9 CNNs: VGG-style networks best, fractional max pooling close behind, one network with cyclic pooling",
+        "Clipped MSE as the loss, kept because it did not hurt the score",
+        "A single dropout layer after the convolutional part gave enough regularization",
+        "The team leaned heavily on work shared by past competition winners"
+      ],
+      "what_didnt_work": [
+        "Extra dropout between fully connected layers and between convolutional layers made no noticeable difference and sometimes hurt slightly"
+      ],
+      "stack": ["torch", "vgg-style-cnn", "fractional-max-pooling", "cyclic-pooling", "clipped-mse", "two-eye-combination", "ensemble"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/r4",
+      "rank": 4,
+      "team": "Julian de Wit & Daniel Hammack",
+      "medal": "gold",
+      "score": "0.83625",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/min-pooling-competition-report-min-pooling-and-tha",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Comments of Julian de Wit and Daniel Hammack under the 1st place write-up."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/o-o-team-o-o-solution-summary",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Comment of Julian de Wit under the 2nd place summary."
+        },
+        {
+          "url": "http://blog.kaggle.com/2015/08/14/diabetic-retinopathy-winners-interview-4th-place-julian-daniel/",
+          "kind": "blog",
+          "access": "not_accessed",
+          "note": "The address answered with a redirect to the Medium index of the Kaggle blog, not to the interview. Not followed."
+        }
+      ],
+      "summary": "Known only from the two members' comments in other threads. An ensemble of convnets by both members fed a second-stage classifier that also received lesion counts from an earlier symptom localizer and the image size. The network of Daniel Hammack, with a different architecture and a large average pooler at the end, added a lot to the ensemble.",
+      "key_points": [
+        "Second-stage classifier over the convnet outputs: the 'bloodspot counts' of an earlier symptom localizer still added about 1-2 kappa there, and the image size was a feature too",
+        "Julian de Wit started with a symptom localizer and counter and replaced it with a black-box convnet, which worked better",
+        "The network of Daniel Hammack (Keras and Theano on a 12GB GPU), built differently with a large average pooler at the end, added a lot to the ensemble",
+        "Larger networks were bootstrapped from the first layers of earlier networks"
+      ],
+      "what_didnt_work": [
+        "The larger networks bootstrapped from earlier ones did not add much to the ensemble",
+        "Clipped MSE changed the score little",
+        "Julian de Wit could not get the SparseConvNet software of rank 1 to score well in the last two weeks",
+        "Daniel Hammack says he wishes he had tried images bigger than 256x256"
+      ],
+      "stack": ["keras", "theano", "cnn", "second-stage-classifier", "lesion-count-features", "ensemble"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/r5",
+      "rank": 5,
+      "team": "Jeffrey De Fauw",
+      "medal": "gold",
+      "score": "0.82899 private, 0.84135 public",
+      "sources": [
+        {
+          "url": "https://defauw.ai/diabetic-retinopathy-detection",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Blog post 'Detecting diabetic retinopathy in eye images', 28 July 2015, linked from the README of the code repository."
+        },
+        {
+          "url": "https://github.com/JeffreyDF/kaggle_diabetic_retinopathy",
+          "kind": "github",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/min-pooling-competition-report-min-pooling-and-tha",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "His comment gives 0.84135 public and 0.82899 private for his best submission."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/o-o-team-o-o-solution-summary",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "His comment says that most of the gain of rank 2 over him came from the blending."
+        }
+      ],
+      "summary": "A 28-layer convnet on 512x512 images that processes each eye separately and merges the dense representations of the two eyes before the final layers, trained with a continuous kappa loss plus a clipped log loss. Classes are oversampled to uniform at first and then sampled at the original distribution, about 25% of each batch is pseudo-labeled test images, and grades come from ranking a weighted sum of probabilities and splitting at fitted boundaries.",
+      "key_points": [
+        "Loss is a continuous quadratic kappa on softmax outputs plus 0.5 times a log loss clipped at 0.80. Kappa alone was too unstable",
+        "Oversampling the smaller classes to a uniform distribution first, then switching back to the training distribution, gave more stable updates and quicker training",
+        "512x512 inputs were needed for the fine details. A 120x120 model reached about 0.70 kappa",
+        "Both eyes merged inside the network before the last dense and softmax layers, with image width and height as extra features",
+        "Pseudo-labeling: about 25% of each batch were test images labeled by the best ensemble, which by his account 'probably helped' to push a single model to about 0.83. The models of that ensemble had scored about 0.82 individually",
+        "Decoding by ranking the weighted sum of probabilities and fitting class boundaries with scipy minimize: some single models 0.83 to 0.835",
+        "Leaky rectify units with leakiness 0.5 made a big difference"
+      ],
+      "what_didnt_work": [
+        "Batch normalisation gave no real speed-up",
+        "ADAM did not work well with the kappa loss",
+        "Strided convolutions in place of pooling were slower and worse",
+        "PReLU overfitted more",
+        "Splitting images into patches",
+        "Spatial transformer networks were hard to train and overfitted",
+        "Merging the eyes early in the network did not help much",
+        "Second-level models were not finished in time. He says most of the gain of rank 2 over him came from the blending",
+        "Validation scores were highly variable, and he regrets not exploring different train and validation splits"
+      ],
+      "stack": ["lasagne", "theano", "custom-cnn", "maxout", "leaky-relu", "kappa-loss", "clipped-log-loss", "class-oversampling", "pseudo-labeling", "two-eye-merge", "threshold-optimization", "cyclic-pooling", "orthogonal-init"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/r20",
+      "rank": 20,
+      "team": "Ilya Kavalerov",
+      "medal": "silver",
+      "score": "0.76522",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/ilya-kavalerov-my-experience-writeup",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page text only links to the blog post."
+        },
+        {
+          "url": "http://ilyakava.tumblr.com/post/125230881527/my-1st-kaggle-convnet-getting-to-3rd-percentile",
+          "kind": "blog",
+          "access": "fetched"
+        }
+      ],
+      "summary": "VGG-style networks with 9 weight layers on images of up to 256 px, with four sigmoid outputs trained on an ordinal (nn-rank) target with a kappa-weighted error and decoded by counting the outputs above 0.5. Augmentation was random flips and colour casting without rotation, the eyes were treated independently, and a few networks were averaged.",
+      "key_points": [
+        "Larger images gave large gains: single networks about 0.68 at 128 px, 0.72 at 192 px, 0.74 at 256 px",
+        "Could not go beyond 256 px and lists larger images as the next thing to try",
+        "Ordinal nn-rank target with a kappa-weighted error instead of categorical cross-entropy",
+        "Flips and colour casting noise delayed overfitting. Random flips alone gave about 10%",
+        "Minibatches with the same label proportions as the training set gave 2-3%. Balancing classes per minibatch hurt class 0",
+        "Averaging the outputs of several networks gave about 1-2%",
+        "Validation on a fixed 15% hold-out stayed within 0.5% of the public leaderboard"
+      ],
+      "what_didnt_work": [
+        "Class rebalancing per minibatch",
+        "L1 regularization did considerable damage and L2 did not help",
+        "Normal initialization prevented training",
+        "Histogram normalization slightly hurt on colour images",
+        "Curriculum training by difficulty gave no gain",
+        "Not done and listed as next steps: rotation augmentation, sharing parameters between left and right eyes, images above 256 px, more elaborate prediction than counting threshold crossings"
+      ],
+      "stack": ["theano", "vgg-style-cnn", "nn-rank", "ordinal-targets", "kappa-weighted-loss", "leaky-relu", "dropout", "flip-augmentation", "colour-casting", "ensemble-averaging"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/r46",
+      "rank": 46,
+      "team": "Niko Gamulin",
+      "medal": "bronze",
+      "score": "0.63128",
+      "sources": [
+        {
+          "url": "https://nikogamulin.github.io/2015/07/31/Diabetic-retinopathy-detection-with-convolutional-neural-network.html",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Short post. It gives no image size, loss, validation scheme or scores."
+        }
+      ],
+      "summary": "A single OxfordNet-inspired CNN with only 3x3 kernels, trained in Caffe on one GeForce GTX 980 with elastic distortions as augmentation. The author tuned model complexity by reading bias and variance from the train and test error curves.",
+      "key_points": [
+        "OxfordNet-inspired architecture: all kernels 3x3, stacked to form larger receptive fields",
+        "Elastic distortions as data augmentation",
+        "Model complexity raised when bias was large and reduced when variance was large"
+      ],
+      "what_didnt_work": [],
+      "stack": ["caffe", "vgg-style-cnn", "elastic-distortion"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/r82",
+      "rank": 82,
+      "team": "authors of the 82nd place write-up (YerevaNN)",
+      "medal": "none",
+      "score": "about 0.50 by the authors' statement",
+      "sources": [
+        {
+          "url": "https://yerevann.github.io/2015/08/17/diabetic-retinopathy-detection-contest-what-we-did-wrong/",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Post 'Diabetic retinopathy detection contest. What we did wrong'. It also summarizes the solutions of ranks 1, 2, 3, 4, 5, 20 and 46."
+        }
+      ],
+      "summary": "A LeNet-style Caffe network with 4 convolutional layers on the green channel of 512x512 images, with a single output neuron and Euclidean loss, thresholds picked from about 1,000 random cutoff sets on validation, and an average over 4 rotated and flipped test versions. The post lists what the team did wrong against the top teams.",
+      "key_points": [
+        "Names too little data augmentation as probably the most important mistake: only a 180 degree rotation and vertical flips, 4 versions per image",
+        "Split train and validation after augmentation and oversampling, so copies of an image were in both sets: 0.55 locally and 0.23 on Kaggle",
+        "Oversampling small classes by copying images overfitted on levels 3 and 4",
+        "A softmax over 5 classes labeled almost everything 0 or 2 (kappa 0.138), so the team moved to one output neuron with Euclidean loss",
+        "Kept only the green channel (kappa about 0.5). An edge filter (0.42) made lens dirt look like blood signs",
+        "Averaging 4 rotated and flipped test versions gave +0.02. Ensembles of two networks gained under 0.01",
+        "Thresholds chosen on the validation set transferred to the test set better than thresholds chosen on the training set"
+      ],
+      "what_didnt_work": [
+        "Charcoal edge filter (best 0.42) and green channel with histogram equalization (best 0.4)",
+        "Label scaling 0, 2, 3, 4, 6",
+        "Listed as missed: more augmentation such as 30 degree rotations, colour information, merging more than two networks",
+        "Not tried: a loss that implements kappa, which the team calls ideal but did not risk writing as a new Caffe layer"
+      ],
+      "stack": ["caffe", "lenet-style-cnn", "green-channel", "euclidean-loss", "threshold-search", "flip-rotation-tta"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "diabetic-retinopathy-detection/i1",
+      "title": "A second-stage model that sees both eyes of a patient raised rank 2 from 0.824 to 0.845 private",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 trained a random forest on the averaged softmax probabilities of an eye plus the probability distribution of the person's other eye and image meta-data. Rank 2 trained a small 'per patient' blend network on the mean and standard deviation of CNN features of this eye and the other eye. Rank 3 names combining information from both eyes as one of two keys. Rank 5 merged the dense representations of both eyes inside the network.",
+      "field_did": "Rank 20 predicted each image on its own and lists sharing parameters between left and right eyes as something he would have liked to try. The rank 82 post describes no use of the other eye. Rank 5, who merged the eyes only inside the network and did not finish a second-level model, says most of the gain of rank 2 over him came from the blending.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The grades of the two eyes of a patient are strongly related and each photograph is a noisy view, so the other eye is cheap extra evidence for the same label. In this competition it was worth more than adding networks: rank 1 found that combining models offered very limited benefit, and for rank 2 the ensemble added 0.005 against 0.021 for the blend.",
+      "impact": "private 0.824 to 0.845 for the final ensemble of rank 2 without and with the per patient blend",
+      "transfer": "When samples come in groups that share a label source (two eyes, several views or visits of one patient), build a second-stage model over the first-stage outputs or features of all group members before adding more first-stage models.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://raw.githubusercontent.com/sveitser/kaggle_diabetic/master/doc/report.pdf",
+          "quote": "With per patient blend that score increases to 0.845.",
+          "note": "Section 2.6 'Per Patient Blend'. The sentence before gives 0.824 without the blend."
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/88655/2795/competitionreport.pdf",
+          "note": "Section 7 'Predictions: From softmax to integer scores' lists the other eye's probability distribution as a random forest feature."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/reformed-gamblers-3rd-place-solution-report",
+          "quote": "We found that using large image sizes and combining information from both eyes were key to getting good performance."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/o-o-team-o-o-solution-summary",
+          "quote": "I think most of your gains, relative to mine and some others, came from the blending.",
+          "note": "Comment of Jeffrey (rank 5) under the rank 2 summary."
+        },
+        {
+          "url": "http://ilyakava.tumblr.com/post/125230881527/my-1st-kaggle-convnet-getting-to-3rd-percentile",
+          "note": "Rank 20 lists sharing parameters between left and right eyes among the things not done."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["both eyes", "left right eye", "per patient blend", "paired samples", "stacking", "second stage", "group structure", "random forest"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/i2",
+      "title": "Training on inputs of about 512 px and more, which rank 2 reached by initializing from networks trained on smaller images",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 trained at 512 px and reports validation kappa 0.70 at 256 px, 0.80 at 512 px and 0.81 at 768 px. The large networks did not train from scratch, so the team carried weights from 128 px to 256 px to 512 px networks. Rank 1 rescaled the eye to a radius of 270 pixels for two networks and 450 for the third. Rank 3 names large image sizes as a key. Rank 5 moved from 120x120 (about 0.70) to 512x512.",
+      "field_did": "Rank 20 stopped at 256 px (single networks 0.68, 0.72 and 0.74 at 128, 192 and 256 px), reports trouble beyond that size and lists larger images as the next step. Rank 82 fed 512x512 images to a network of 4 convolutional layers and wondered whether 256x256 would have been enough. In the gold zone, Daniel Hammack of rank 4 says he wishes he had tried images bigger than 256x256.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The signs of the disease, such as microaneurysms, are very small relative to the retina and disappear when a roughly 3000x2000 photograph is shrunk to 256 px. The return flattens above 512 px: rank 2 saw no significant gain from 768 px after blending, and rank 1 saw none beyond radius 270.",
+      "impact": "validation kappa 0.70 at 256 px, 0.80 at 512 px, 0.81 at 768 px for single networks of rank 2",
+      "transfer": "When the decisive structures are a few pixels wide in the original image, measure the score against input size early and fix the training of the larger network (start from the weights of a smaller-input network, lower the batch size) before tuning architecture at low resolution.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://raw.githubusercontent.com/sveitser/kaggle_diabetic/master/doc/report.pdf",
+          "quote": "We didn't succeed in training the large convolutional networks from scratch.",
+          "note": "Section 2.3. Section 4 gives the kappa per image size."
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/88655/2795/competitionreport.pdf",
+          "quote": "Increasing the scale beyond 270 slowed down the processing without any apparent benefit.",
+          "note": "Section 6 'Network configurations'"
+        },
+        {
+          "url": "http://ilyakava.tumblr.com/post/125230881527/my-1st-kaggle-convnet-getting-to-3rd-percentile",
+          "quote": "A whole new cliff of lower errors is discovered simply by using larger images!",
+          "note": "Rank 20, who stopped at 256 px."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/min-pooling-competition-report-min-pooling-and-tha",
+          "note": "Comment of Daniel Hammack (rank 4) about images bigger than 256x256."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/reformed-gamblers-3rd-place-solution-report",
+          "note": "Rank 3 names large image sizes as a key. The page gives no size in pixels."
+        },
+        {
+          "url": "https://defauw.ai/diabetic-retinopathy-detection",
+          "note": "Rank 5: about 0.70 kappa at 120x120, then 512x512 inputs."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["image resolution", "high resolution", "progressive resizing", "512px", "small lesions", "microaneurysm", "weight initialization from smaller network"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/i3",
+      "title": "A continuous score cut into grades, at fitted cut points for ranks 1 and 5 and at the midpoints for rank 2, instead of counting or random threshold search",
+      "category": "metric_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 turned softmax probabilities into a score in [0, 4] with a random forest and cut it at {0.57, 1.37, 2.30, 3.12}. Rank 2 trained with MSE and cut at (0.5, 1.5, 2.5, 3.5). Rank 3 used a clipped MSE. Rank 5 trained on a continuous kappa plus a clipped log loss, ranked a weighted sum of probabilities and fitted the class boundaries with scipy minimize.",
+      "field_did": "The lower ranks read had also left plain softmax, so the gap is in how far they went. Rank 82 found that a 5-class softmax labeled almost everything 0 or 2 (kappa 0.138), moved to one neuron with Euclidean loss, picked thresholds from about 1,000 random cutoff sets, and says that it would ideally have had a loss that implements kappa but did not risk writing one in Caffe. Rank 20 used an ordinal nn-rank target and decoded by counting outputs above 0.5, and lists a more elaborate prediction rule as not done.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Quadratic weighted kappa takes integer grades and punishes an error by the square of its distance, so with 73% of the labels at grade 0 the best cut points are not the midpoints and the best class is not the most probable one. A continuous score keeps the order of the grades and leaves the cut points free to be fitted.",
+      "impact": "some single models 0.83 to 0.835 for rank 5 from fitted boundaries. For rank 2, thresholds optimized on validation took an ensemble with two weight sets per network from 0.84379 to 0.84674 private and from 0.85425 to 0.85316 public. It was not selected. The final submission, with three weight sets and midpoint thresholds, scored 0.84479 private",
+      "transfer": "When the metric is quadratic weighted kappa on ordered grades, predict a continuous score (regression, or expected grade from probabilities), fit the cut points on out-of-fold predictions, and check on a second split that the fitted cut points beat the midpoints before selecting them.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/88655/2795/competitionreport.pdf",
+          "quote": "The quadratic weights introduce an element of optimization into the rounding process",
+          "note": "Section 3 'Cohen's Kappa', with the thresholds in the caption of Figure 2."
+        },
+        {
+          "url": "https://defauw.ai/diabetic-retinopathy-detection",
+          "quote": "optimising learning on the special kappa metric seemed to be much more important than optimising the architecture"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/o-o-team-o-o-solution-summary",
+          "note": "Table of public and private scores per ensemble, with the row for kappa-optimized thresholds."
+        },
+        {
+          "url": "https://yerevann.github.io/2015/08/17/diabetic-retinopathy-detection-contest-what-we-did-wrong/",
+          "quote": "the thresholds that maximize the kappa score on validation set perform better on the test set",
+          "note": "Rank 82. The post also lists the kappa loss as not tried."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/reformed-gamblers-3rd-place-solution-report",
+          "note": "Comment of the author of the rank 3 post: the team kept using clipped MSE. The page says nothing about thresholds."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["QWK", "quadratic weighted kappa", "threshold optimization", "regression instead of classification", "ordinal", "kappa loss", "cut points", "rounding"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/i4",
+      "title": "Class sampling that starts balanced and decays toward the natural distribution, instead of static oversampling",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 sampled all classes equally at first (weights near 1.36, 14.4, 6.64, 40.2, 49.6) and decayed the weights by r = 0.975 per epoch toward (1, 2, 2, 2, 2). Rank 5 oversampled the smaller classes to a uniform distribution first and switched back to the training distribution partway through training.",
+      "field_did": "Rank 82 oversampled the small classes by copying rotated images for the whole run, which overfitted on levels 3 and 4, and later fell back to a binary split of the grades with equal class sizes. Rank 20 tried balancing the classes in every minibatch, saw class 0 get worse, and trained on the natural proportions throughout.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 73% grade 0 and 2% each of grades 3 and 4, a network trained on the natural distribution first learns to predict the majority, and a network kept on balanced batches overpredicts the rare grades and memorizes their few images. Starting balanced gets the features for the rare grades learned, and ending near the natural distribution restores the calibration that the thresholds need.",
+      "impact": null,
+      "transfer": "When a few percent of the samples carry the classes that the metric weights most, start training with balanced sampling and anneal the sampling weights toward the natural distribution, and compare this against both fixed settings.",
+      "ranks": [2, 5],
+      "evidence": [
+        {
+          "url": "https://raw.githubusercontent.com/sveitser/kaggle_diabetic/master/doc/report.pdf",
+          "quote": "We then gradually decrease oversampling of rare classes.",
+          "note": "Section 2.2 'Resampling', with the weights and equation (1)."
+        },
+        {
+          "url": "https://defauw.ai/diabetic-retinopathy-detection",
+          "quote": "This resulted in more stable updates and better, quicker training in general"
+        },
+        {
+          "url": "https://yerevann.github.io/2015/08/17/diabetic-retinopathy-detection-contest-what-we-did-wrong/",
+          "quote": "Neural networks seem to be very sensitive to this kind of distributions.",
+          "note": "Rank 82 on oversampling by copies."
+        },
+        {
+          "url": "http://ilyakava.tumblr.com/post/125230881527/my-1st-kaggle-convnet-getting-to-3rd-percentile",
+          "quote": "Each minibatch had the same proportions of labels as the entire training set.",
+          "note": "Rank 20."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["class imbalance", "oversampling", "resampling schedule", "dynamic resampling", "balanced sampling", "annealing"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/i5",
+      "title": "Continuous geometric augmentation with full rotation at train and test time, against a few fixed flips",
+      "category": "augmentation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 scaled by plus or minus 10%, rotated by 0 to 360 degrees and skewed by plus or minus 0.2 as batches were formed, and averaged random rotations at test time. Rank 2 applied translation, stretching, rotation, flipping and colour augmentation at all times and averaged features over 50 pseudo random augmentations. Rank 5 used cropping, colour, brightness, contrast, flips, rotation over 360 degrees and zoom.",
+      "field_did": "Rank 82 made 4 fixed versions per image (the original, a 180 degree rotation and their vertical flips) and calls the little time spent on augmentation probably its most important mistake. Rank 20 used random flips and colour casting without rotation and lists rotation augmentation as the next thing to try.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The networks were trained on about 35,000 images with few examples of the severe grades, no write-up read mentions pretrained weights, and a fundus photograph has no canonical orientation, so any rotation gives a valid new sample. Without it the networks overfit before the larger inputs pay off.",
+      "impact": "For rank 2, the mean of features over 50 augmentations raised kappa from 0.805 to 0.812, and to 0.816 with the standard deviations added. No ablation of the training augmentation is given",
+      "transfer": "When images have no canonical orientation and the networks are trained from scratch on tens of thousands of images, apply random rotation over the full circle, scale and shear on the fly, and average many random augmentations at test time instead of a handful of fixed ones.",
+      "ranks": [1, 2, 5],
+      "evidence": [
+        {
+          "url": "https://raw.githubusercontent.com/sveitser/kaggle_diabetic/master/doc/report.pdf",
+          "quote": "We apply translation, stretching, rotation, flipping as well as color augmentation at all times.",
+          "note": "Section 2.4 'Data Augmentation'"
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/88655/2795/competitionreport.pdf",
+          "note": "Section 5 'Data augmentation' lists scale, rotation and skew, and random rotation for testing."
+        },
+        {
+          "url": "https://yerevann.github.io/2015/08/17/diabetic-retinopathy-detection-contest-what-we-did-wrong/",
+          "quote": "We believe that we spent way too little time on data augmentation.",
+          "note": "Rank 82."
+        },
+        {
+          "url": "http://ilyakava.tumblr.com/post/125230881527/my-1st-kaggle-convnet-getting-to-3rd-percentile",
+          "note": "Rank 20 used flips and colour casting and lists rotation as not done."
+        },
+        {
+          "url": "https://defauw.ai/diabetic-retinopathy-detection",
+          "note": "Rank 5: list of the training augmentations. No test-time averaging is described."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/o-o-team-o-o-solution-summary",
+          "quote": "features averaged over 50 pseudo random augmentations kappa is 0.812",
+          "note": "Reply of Mathis Antony (rank 2) with 0.805, 0.812 and 0.816. He calls the numbers subject to some fluctuations."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["data augmentation", "rotation", "TTA", "test-time augmentation", "affine", "training from scratch", "overfitting"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/i6",
+      "title": "Holding out patients before any augmentation or oversampling, where rank 82 split afterwards and saw 0.55 locally and 0.23 on Kaggle",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 held out 10% of the patients and reports validation kappa for the networks and for the blend. Rank 5 held out 10% stratified by the maximum label of a patient's two eyes. Rank 1 used a validation set of 1000 images and, after the end, measured that private scores followed public ones with slope 1.002.",
+      "field_did": "Rank 82 first split train and validation after augmentation and oversampling, so rotated copies of one image were in both sets, and did not see the overfitting locally: 0.55 on its validation set and 0.23 on Kaggle. Its later hold-out of 21% of the images had too few images of the rare grades for the validation loss to be informative. Rank 20 kept a fixed 15% hold-out that stayed within 0.5% of the public leaderboard.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Copies of an image, or the two eyes of one patient, on both sides of the split let the validation score reward memorization. Even a clean 10% split is noisy here: rank 5 found his models highly variable on validation because of the discrete metric, the noisy labels and the small set, and treated the public leaderboard (20% of the test set, about three times his validation set) as the more stable signal.",
+      "impact": "0.55 on local validation against 0.23 on Kaggle for the first model of rank 82",
+      "transfer": "When samples are grouped (patients, eyes) or the training set is expanded with copies, split by group before any augmentation or oversampling, and when the metric is discrete and the rare classes are few, repeat the split with other seeds before trusting a difference of 0.01.",
+      "ranks": [2, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/diabetic-retinopathy-detection/writeups/o-o-team-o-o-solution-summary",
+          "note": "Training section: 10% of patients held out for validation."
+        },
+        {
+          "url": "https://defauw.ai/diabetic-retinopathy-detection",
+          "quote": "Something that stood out was the fact that the models were highly variable on the validation sets."
+        },
+        {
+          "url": "https://yerevann.github.io/2015/08/17/diabetic-retinopathy-detection-contest-what-we-did-wrong/",
+          "quote": "the separation of training and validation sets should have been done before the data augmentation",
+          "note": "Rank 82."
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/88655/2795/competitionreport.pdf",
+          "note": "Figure 3: regression of private on public scores for the public top 50."
+        },
+        {
+          "url": "https://raw.githubusercontent.com/sveitser/kaggle_diabetic/master/doc/report.pdf",
+          "note": "Section 4: validation kappa of the networks on the 10% validation set, and about 0.84 for the per patient blend."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["patient-level split", "group split", "leakage through augmentation", "validation variance", "public LB trust", "cv vs lb", "hold-out"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/i7",
+      "title": "Full-colour input with lighting normalized or left alone, where rank 82 kept only the green channel",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 kept all three channels and removed lighting and camera variation by rescaling each eye to a common radius, subtracting the local average colour and clipping to 90% of the radius. Rank 2 cropped the background, resized, standardized each channel and applied no other preprocessing, relying on colour augmentation instead.",
+      "field_did": "Rank 82 converted the images to one channel: the green channel (kappa about 0.5), a charcoal edge filter (0.42, which made lens dirt look like blood signs) or the green channel with histogram equalization (0.4). The post names ignoring colour information as a possible mistake. Rank 20 began in grayscale, moved to colour, and found that histogram normalization slightly hurt on colour images.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Hand-made filters decide before training which signal the network may see, and here they removed colour cues and turned camera artifacts into false lesions. A normalization that only removes the slowly varying lighting keeps the small local contrasts that carry the grade.",
+      "impact": null,
+      "transfer": "When images come from many cameras and lighting conditions, normalize scale and low-frequency illumination and keep all channels. Do not reduce the input with edge filters or single channels unless an ablation on full-size models supports it.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/88655/2795/competitionreport.pdf",
+          "quote": "subtracted the local average color; the local average gets mapped to 50% gray",
+          "note": "Section 4 'Image preprocessing', with the OpenCV code in Algorithm 1."
+        },
+        {
+          "url": "https://raw.githubusercontent.com/sveitser/kaggle_diabetic/master/doc/report.pdf",
+          "quote": "We don't apply any other image (pre)processing steps.",
+          "note": "Section 1"
+        },
+        {
+          "url": "https://yerevann.github.io/2015/08/17/diabetic-retinopathy-detection-contest-what-we-did-wrong/",
+          "note": "Rank 82: sections on preprocessing and on what the team did wrong."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["preprocessing", "Ben Graham preprocessing", "local average colour subtraction", "illumination normalization", "green channel", "fundus", "colour"]
+    },
+    {
+      "id": "diabetic-retinopathy-detection/i8",
+      "title": "Pseudo-labeled test images as about 25% of each batch probably helped a single model of rank 5 to about 0.83",
+      "category": "pseudo_labeling",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 5 labeled the test images with the predictions of his best ensemble and drew about 25% of each training batch from them, following the winners of the National Data Science Bowl.",
+      "field_did": "None of the other write-ups read, at ranks 1, 2, 3, 20, 46 and 82, describes training on the test images. They trained on the roughly 35,000 labeled images only.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The labels were noisy and the severe grades rare, so test images labeled by an ensemble add training signal that is smoother than the single-grader labels. The write-up compares the level reached only with the earlier models of the ensemble and gives no ablation, so the size of the gain is not established.",
+      "impact": "single model at about 0.83 with pseudo-labeling for rank 5, against about 0.82 for the individual models of the ensemble that he had before. He says that the step 'probably helped', and no ablation is given",
+      "transfer": "When the test images are available and the labels are noisy, add ensemble-labeled test images as a fixed share of each batch, and measure the step on a hold-out that the ensemble did not train on.",
+      "ranks": [5],
+      "evidence": [
+        {
+          "url": "https://defauw.ai/diabetic-retinopathy-detection",
+          "note": "Passage on pseudo-labeling: about 25% of each batch from test images labeled by the best ensemble, single model to about 0.83."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["pseudo labels", "self-training", "test set", "semi-supervised", "noisy labels"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "The metric name and the team count come from the index row, because the overview page returned the description only. The team count of 661 agrees with the rank 82 post. The leaderboard extract lacked rows 1, 2, 3, 5 and 6: the team names and scores of ranks 1 and 2 come from their own reports, the score of rank 5 from his own comment, and the name and score of rank 3 from the write-up address and the rank 82 post. The extract labeled ranks 12 to 49 all as silver, which conflicts with Kaggle's medal rule for 661 teams (silver to rank 33), so the medal of rank 46 is derived from the rule and the bronze cutoff is not established. The 4th place interview on the Kaggle blog redirects to the Medium index and was not read, so rank 4 is known only from the members' comments in two threads. The summary PDF attached to the 3rd place post was not read. The team name of rank 82 is not stated in its post. The discussion list returned six recent threads only. No public notebook or host baseline was found, so the baseline is taken from the lower-ranked write-ups. The rank 46 post gives almost no detail. The two reports of ranks 1 and 2 were read from the PDF files that the fetch saved, not through the extraction model."
+  }
+}
