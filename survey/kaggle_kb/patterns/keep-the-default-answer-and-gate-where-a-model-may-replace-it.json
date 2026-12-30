@@ -1,0 +1,39 @@
+{
+  "id": "keep-the-default-answer-and-gate-where-a-model-may-replace-it",
+  "title": "When a trivial answer is right for most items under exact-match scoring, keep it by default and build a gate for where a model may replace it",
+  "statement": "When a trivial answer is right for most items and the score counts exact matches (the last quoted plan in Allstate Purchase Prediction Challenge, where all seven options must be right; the looked-up or copied token in Text Normalization Challenge - Russian Language), some top teams build a separate step that decides which items keep that answer and which take a model's output: a classifier for whether the item changes (Allstate ranks 1 and 10, Text Normalization rank 6), a rule that several models must agree (Allstate rank 1, and rank 2 for option G), or, from the other side, a dictionary restricted to keys never seen with two distinct values that overwrites the model's output (Text Normalization rank 1). In Allstate rank 1 changed about 2,100 of 55,716 rows and scored 0.53743 private against 0.53269 for the last-quote benchmark. The gate alone did not set the top apart in Allstate, where ranks 69 and 21, which the insight calls silver teams, used agreement rules too, and it was not required in Text Normalization, where rank 2 placed second with a seq2seq model alone and no post-processing.",
+  "applies_when": "A benchmark that copies the input or the last known value is hard to beat, and the score is an exact match: on the Allstate public leaderboard one day before the close, 714 of 1,568 competitors sat exactly at the last-quote benchmark and 432 below it. By the surveyor's reading of that record, every change is then a bet against a strong prior, and a model that is good on average loses to the benchmark unless it acts only on the rows where it is confident. What the records show. Allstate Purchase Prediction Challenge: rank 1 trained one classifier per history length for the probability of a change and replaced the last quote only when 2 or all 3 of its model families agreed, depending on that probability. Rank 2 changed about 2,500 rows (under 5%) and required 5 of 9 random forests to agree for option G, rank 10 used a change classifier per option with thresholds of 0.45 for G and 0.7 for the rest, and rank 11 changed just over 1,400 rows. Below them, the rank 1027 author's multinomial models per option were too weak or copied the current value, and his change classifier did not combine with his substitution rule; the rank 89 author planned the same two steps and never found a second step that beat the most common full plan; the two models of the rank 69 team did not beat the benchmark on all seven options together and were used only where both agreed. Rank 21 required 8 of 13 models to agree. The insight reads the gap as lying in how well the gate was built and not in the idea (allstate-purchase-prediction-challenge/i1). Text Normalization Challenge - Russian Language: rank 1 translated the tokenized sentences with an OpenNMT model, copied out-of-vocabulary words from the input, and then replaced values from a dictionary whose keys were never seen with two distinct values. Rank 6 put the split in front: XGBoost on the word and two context words on each side decides whether the word changes, and only those words go to a character-level seq2seq model. The public baseline writes the most frequent output string of each token and copies a token that is not in its table (0.9627 on the public board by its title), and rank 20 (0.98590 private) extended the same idea to 2-gram to 5-gram tables from train and external data, with no model that generates an output in its README. Ranks 1 and 6 scored 0.99464 and 0.99212 private; these are scores of whole systems, and no source there has an ablation. The combination did not give gold by itself: rank 29 (0.98420), a silver team by the insight, combined a bi-directional LSTM with attention, XGBoost and many dictionaries, and its README gives no detail that would explain the difference (text-normalization-challenge-russian-language/i2).",
+  "how_to_apply": [
+    "Score the trivial answer first. In Allstate the last-quote benchmark scored 0.53269 private, and in Text Normalization the public lookup baseline shows 0.9627 on the public board in its title.",
+    "Train a separate model for whether an item departs from the default: one per history length (Allstate rank 1), one per option with its own threshold (0.45 for G and 0.7 for the rest at Allstate rank 10), or one on the token and two context tokens on each side (Text Normalization rank 6).",
+    "Let the model's answer through only behind the gate: when 2 or all 3 model families agree, depending on the change probability (Allstate rank 1), when 5 of 9 random forests agree on option G (Allstate rank 2), or for the items that the classifier marks as changing (Text Normalization rank 6).",
+    "Where the default is a lookup, restrict it to keys that never showed two distinct answers and let it overwrite the model's output for those keys, as Text Normalization rank 1 did.",
+    "Set the thresholds of the gate on validation and count the rows it changes: about 2,100 of 55,716 at Allstate rank 1, about 2,500 at rank 2 and just over 1,400 at rank 11."
+  ],
+  "anti_pattern": "Submitting a model's own prediction for every item although the default is right more often: the two models of the Allstate rank 69 team did not beat the benchmark on all seven options together. Or staying with the lookup alone: the n-gram tables of Text Normalization rank 20, whose README describes no model that generates an output.",
+  "domains": [],
+  "categories": [
+    "problem_framing",
+    "postprocessing"
+  ],
+  "supporting_insights": [
+    "allstate-purchase-prediction-challenge/i1",
+    "text-normalization-challenge-russian-language/i2"
+  ],
+  "evidence": [],
+  "tags": [
+    "strong trivial baseline",
+    "last value benchmark",
+    "change classifier",
+    "needs-change classifier",
+    "agreement rule",
+    "model agreement gate",
+    "selective override",
+    "exact match metric",
+    "dictionary override",
+    "unambiguous lookup keys",
+    "copy by default",
+    "count the rows you change",
+    "abstain from changing"
+  ]
+}
