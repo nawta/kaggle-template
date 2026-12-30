@@ -1,0 +1,46 @@
+{
+  "id": "train-each-label-conditional-on-its-parent-when-labels-form-a-hierarchy",
+  "title": "When labels form a hierarchy, train models on each label conditional on its parent, and give them to the stacker with the flat models",
+  "statement": "When the labels form a hierarchy in which a child implies its parents (the Gene Ontology terms of CAFA 5 and CAFA 6), some top teams put the hierarchy into the training targets instead of using it only on the predictions: they train models on conditional targets in which the other cells are missing (at CAFA 5 rank 2 a term is 0 or 1 only for proteins where a parent term is positive), turn the outputs back into raw probabilities through the parents, and give them to the stacker (CAFA 5 rank 2 beside its direct models, CAFA 6 ranks 2 and 3 as conditional variants of their base models). The configuration without the idea trains flat multi-label models and applies the hierarchy after prediction: CAFA 5 ranks 9 and 13 raised a parent to the maximum of its children, and CAFA 6 rank 41 applied True Path Rule propagation as post-processing. The figure for the blend is from the stepwise table of CAFA 5 rank 2: 0.53 to 0.55 when conditional Py-Boost and logistic regression models were blended with the direct models, on a leaderboard phase that the paper does not name.",
+  "applies_when": "Signals: the label set is a hierarchy in which a positive child makes its parents positive; the task is multi-label over many terms; and the first solution is a flat multi-label model with propagation as a post-processing step. Both records are Gene Ontology prediction for proteins, so they do not show the rule on another kind of hierarchy. What the records show, with the limit each one states. In CAFA 5 Protein Function Prediction rank 2 rewrote the targets so that a term is 0 or 1 only for proteins where a parent term is positive and missing otherwise, trained Py-Boost and logistic regression on these targets, and rebuilt the raw probabilities in graph order. It kept both formulations, 2 GBDTs and 2 logistic regressions plus a neural network, as inputs to its stacker, and notes that alone the conditional model was only slightly better than the flat one. Its stepwise table gives 0.53 to 0.55 for the step that blended conditional Py-Boost and logistic regression with the direct models. An earlier step in the table, 0.47 to 0.51, changes the model as well, from Ridge on Prot-T5 to a single Py-Boost with conditional targets. The paper does not say which leaderboard phase the table uses. The write-ups of ranks 4, 9 and 13 and of the private 331st team describe plain multi-label training on a selected set of terms, and none of the four mentions conditional targets; ranks 9 and 13 used the hierarchy after prediction, to raise a parent to the maximum of its children. Rank 4 tried to put the hierarchy into the model through a hierarchy-aware loss and Anc2Vec label embeddings, and neither beat BCE (cafa-5-protein-function-prediction/i3). In CAFA 6 Protein Function Prediction ranks 2 and 3 trained conditional variants of their base models: the targets are 0, 1 or NaN, unknown negatives are masked from the loss, and the predictions are turned back into raw probabilities by parent propagation. The GCN stacker then takes two parent-propagation channels per prediction. There the missing cells also stand for annotations that are unknown, which is the rule of mask-unannotated-items-out-of-the-loss. Rank 2 averaged each term probability with the maximum over its children and the minimum over its parents. Two other teams in that record built the hierarchy in by other means: rank 5 trained its network with a Max Constraint Module and MCLoss, so that a parent scores at least the maximum of its descendants, and rank 11 used an MLP that scores parent terms from the predictions of their child terms. Rank 41 trained a multi-label network with one head per ontology and weighted BCE and applied True Path Rule propagation as post-processing, and the rank 92 repository trains one linear layer over 40,122 GO terms with labels propagated to ancestors. The insight gives no score for the conditional models in CAFA 6 (cafa-6-protein-function-prediction/i5). The CAFA 5 insight gives a reason without a measurement of it: under the conditional target each model sees only the proteins for which the question is open, which removes most easy negatives, and its errors differ from those of the flat model.",
+  "how_to_apply": [
+    "For each term, set the target to 0 or 1 only for the samples where a parent term is positive and to missing elsewhere, and keep the missing cells out of the loss (CAFA 5 rank 2, for its GBDTs and logistic regressions).",
+    "Turn the conditional outputs back into raw probabilities: in graph order at CAFA 5 rank 2, by parent propagation before the GCN stacker at CAFA 6 ranks 2 and 3.",
+    "Keep the flat multi-label models and give both sets to the stacker: CAFA 5 rank 2 found the conditional model alone only slightly better than the flat one, and its 0.53 to 0.55 is the step that blended the two.",
+    "Where a missing annotation means unknown and not negative, keep those cells missing in the conditional models as well (CAFA 6 ranks 2 and 3).",
+    "Test a consistency step on the output as a separate change: CAFA 6 rank 2 averaged each term probability with the maximum over its children and the minimum over its parents.",
+    "Treat a hierarchy-aware loss as its own experiment with BCE as the control: CAFA 6 rank 5 trained with a max-constraint loss, and at CAFA 5 rank 4 a hierarchy-aware loss and Anc2Vec label embeddings did not beat BCE."
+  ],
+  "anti_pattern": "Training flat multi-label models and using the hierarchy after prediction: raising a parent to the maximum of its children (CAFA 5 ranks 9 and 13), or True Path Rule propagation as post-processing (CAFA 6 rank 41). The records do not show what this cost those teams.",
+  "domains": [],
+  "categories": [
+    "target_engineering",
+    "loss_function",
+    "ensembling_stacking"
+  ],
+  "supporting_insights": [
+    "cafa-5-protein-function-prediction/i3",
+    "cafa-6-protein-function-prediction/i5"
+  ],
+  "evidence": [],
+  "tags": [
+    "label hierarchy",
+    "hierarchical multi-label",
+    "conditional target",
+    "conditional probability",
+    "child given parent",
+    "masked targets",
+    "nan targets",
+    "parent propagation",
+    "true path rule",
+    "gene ontology",
+    "go terms",
+    "ontology",
+    "taxonomy labels",
+    "max constraint loss",
+    "py-boost",
+    "cafa",
+    "階層ラベル",
+    "条件付きターゲット"
+  ]
+}

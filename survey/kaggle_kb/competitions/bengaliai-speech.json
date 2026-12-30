@@ -1,0 +1,707 @@
+{
+  "schema_version": 1,
+  "slug": "bengaliai-speech",
+  "title": "Bengali.AI Speech Recognition",
+  "url": "https://www.kaggle.com/competitions/bengaliai-speech",
+  "year": 2023,
+  "kind": "research",
+  "domains": ["audio"],
+  "task_types": ["seq2seq_generation"],
+  "traits": [
+    "noisy_labels",
+    "train_test_shift",
+    "cv_lb_mismatch",
+    "code_competition",
+    "inference_time_limit",
+    "external_data_allowed",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Word Error Rate",
+  "n_teams": 744,
+  "summary": "Transcribe Bengali speech from out-of-distribution recordings in a code competition scored by word error rate. The competition transcripts were noisy (rank 1 says the data was not validated), the training clips are short read speech while the out-of-distribution test recordings are longer (rank 2), and punctuation counts in the score, so a system needs an acoustic model, a language model and a punctuation model that all hold up outside the training domain.",
+  "baseline": "Most participants started from the public 'YellowKing' wav2vec2 CTC pipeline with a KenLM n-gram decoder and the public Dari/normalizing post-processing (rank 5's words: 'Like most of the participants'); ranks 3 and 4 name the public checkpoint arijitx/wav2vec2-xls-r-300m-bengali as their comparison point or filter model. Later public work fine-tuned ai4bharat/indicwav2vec_v1_bengali (takanashihumbert's training notebook, used by rank 44), and ranks 24 and 40 added punctuation with the public xashru/punctuation-restoration repository. Rank 31 puts the best public notebook at 0.445 on the public leaderboard. Rank 44 (silver) reached public 0.42 and private 0.503 from the public training notebook with augmentation and tuned decoding.",
+  "what_separated_top": "Every gold team read filtered the noisy transcripts (rank 1 calls fixing the annotation noise the most crucial part), six of seven with a model they ran themselves and ranks 1 and 7 in repeated rounds. Gold teams also gained from punctuation restoration (0.03 to 0.035 WER at ranks 1 and 3, which trained on large external text, and about 0.02 at rank 5, which does not name its text), and four trained on samples concatenated into longer ones (ranks 1, 2, 4, 10; only rank 2 gives the test lengths as its reason, and only rank 1 reports a gain from it, about 0.01 public). The silver teams read filtered with the host's metadata (ranks 31 and 40), by a method not described (rank 24) or not at all as far as the write-up says (rank 44), and none reports scoring the data with its own model; they ran a public punctuation repository or had no punctuation model, and submitted a single acoustic model without mentioning joined clips. Ranks 1 and 10 were the only gold teams read that used Whisper; rank 1, with cleaned labels, a Bengali tokenizer and self-training plus pseudo-labeled YouTube audio, finished 0.057 ahead of rank 5.",
+  "leaderboard_note": "Private WER, lower is better: rank 1 0.372 (from its write-up, public 0.312), rank 5 0.429, rank 6 0.432, gold cutoff (rank 11) 0.449, rank 12 0.450, rank 49 0.506. The leaderboard extract had no rows for ranks 1 to 4, 7 and 10. Silver ends at rank 50 and bronze at rank 100 by Kaggle's rule for 744 teams; the bronze cutoff score was not read. Private scores were worse than public for both teams that report both (rank 1 0.312 to 0.372, rank 44 0.42 to 0.503). Rank 24 measured a correlation of 0.9908 between its public and private scores, and no write-up read reports a shake-up.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/bengaliai-speech/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Rows for ranks 5 to 49 with scores, medals and write-up links. Ranks 1 to 4, 7, 10, 14, 20 and 23 were missing from the extract, and https://www.kaggle.com/c/bengaliai-speech/leaderboard returned the same gap. Ranks 5 to 11 gold, 12 to 49 silver. No team total shown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/bengaliai-speech/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "744 teams, 866 participants, 12,363 submissions, tag 'Word Error Rate', ran 2023-07-17 to 2023-10-17, subtitle 'Recognize Bengali speech from out-of-distribution audio recordings'. The page gave no detail on the metric, the data or the runtime limits."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 576 (found at offset 190000): 744 teams, Word Error Rate, write-up links for ranks 1, 2, 3, 4, 5, 7, 10, 11, 14, 20, 22, 23, 24, 31, 40, 44."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "bengaliai-speech/r1",
+      "rank": 1,
+      "team": "author of the 1st place write-up (Chimege in the write-up URL; authors lhagiimn and tugstugi)",
+      "medal": "gold",
+      "score": "0.372 private, 0.312 public (from the write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/chimege-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/bengaliai-speech/discussion/447961, which redirects here. Includes the author's replies in the comments."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/discussion/447970",
+          "kind": "kaggle_discussion",
+          "access": "not_accessed",
+          "note": "Thread with the model weights and the inference notebook, linked from the write-up."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/discussion/448110",
+          "kind": "kaggle_discussion",
+          "access": "not_accessed",
+          "note": "Thread with the cleaned, long and pseudo-labeled data, linked from the write-up."
+        }
+      ],
+      "summary": "A single OpenAI Whisper-medium model with a custom 12k-token Bengali BPE tokenizer, trained by iterative self-training: start from OpenSLR 37 and 53 plus 420k GoogleTTS sentences, transcribe the larger noisy corpora, keep segments under 15% WER, and retrain for three rounds. Merged long clips and pseudo-labeled YouTube audio were added in later stages. An ensemble of four MuRIL token-classification models restores punctuation.",
+      "key_points": [
+        "The team calls fixing the annotation noise the most crucial part, because Whisper is very sensitive to it; it says the competition data was not validated, and for that reason trained the initial model on OpenSLR",
+        "Three rounds of self-training over MadASR, Shrutilipi, Macro and Kathbath, keeping audio with WER under 15% for the next round: public about 0.380, and 8% WER on the Macro validation set",
+        "About 70k longer clips made by joining short audios: public about 0.380 to about 0.370",
+        "Pseudo-labeled YouTube videos (news, cartoon, poetry and other channels), split with VAD into 5 to 22 second segments: about 0.370 to about 0.360, and later 0.325 to 0.312 with more videos",
+        "Ensemble of four google/muril-base-cased punctuation models (6, 8, 11 and 12 layers; period, comma, question mark) trained on normalized IndicCorp v2: public about 0.360 to about 0.325, the largest single step reported",
+        "A 12k-token Bengali BPE tokenizer replaced Whisper tokens after position 10,000, because the original tokenizer was slow on Bengali; this allowed beam search up to 8 within about 7 hours",
+        "Whisper-medium with the Hugging Face Trainer on 8x 48GB RTX A6000, batch size 8, learning rate 1e-5, 50k steps; augmentation by spectrogram dithering, time and frequency masking, 16k to 8k to 16k resampling, and libsonic speed and pitch changes"
+      ],
+      "what_didnt_work": [
+        "The original Whisper tokenizer was slow on Bengali text, which led to the custom tokenizer",
+        "The write-up lists no failed experiments"
+      ],
+      "stack": ["whisper-medium", "custom-bpe-tokenizer", "self-training", "pseudo-labeling", "youtube-pseudo-labels", "google-tts", "webrtcvad", "libsonic", "muril-base-cased", "punctuation-restoration", "beam-search", "huggingface-trainer"]
+    },
+    {
+      "id": "bengaliai-speech/r2",
+      "rank": 2,
+      "team": "author of the 2nd place write-up (qdv206)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/qdv206-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/bengaliai-speech/discussion/447976, which redirects here."
+        },
+        {
+          "url": "https://github.com/quangdao206/Kaggle_Bengali_Speech_Recognition_2nd_Place_Solution",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Training code, linked from the write-up."
+        }
+      ],
+      "summary": "ai4bharat/indicwav2vec_v1_bengali fine-tuned with CTC on the competition data plus Shrutilipi, MADASR and ULCA, with augmentation chosen per speech type and short samples concatenated to bring the training length distribution closer to the test set. A 6-gram KenLM built on many external Bengali corpora decodes the output, and a 3-fold IndicBERTv2 punctuation model with an LSTM head finishes it. The write-up gives no scores.",
+      "key_points": [
+        "Heavier augmentation (TimeStretch, RoomSimulator, background noise from MUSAN and DNS Challenge 2020, Gaussian noise, Gain) for read speech (competition data, MADASR) and lighter for spontaneous speech (Shrutilipi, ULCA)",
+        "Short samples concatenated at random so that the training length distribution comes closer to the out-of-distribution test set",
+        "Fit on all data first, then drop about 10% of the samples with the highest WER and continue",
+        "Feature encoder not frozen; cosine schedule with warm restarts over three cycles of 5, 3 and 3 epochs at peak learning rates 4e-5, 3e-5 and 2e-5; SpecAugment mask_time_prob 0.1 and mask_feature_prob 0.05",
+        "6-gram KenLM on IndicCorp V1 and V2, Bharat Parallel Corpus Collection, Samanantar, a Bengali poetry dataset, WMT News Crawl and a hate speech corpus",
+        "Punctuation by token classification with ai4bharat/IndicBERTv2-MLM-Sam-TLM and an LSTM head, 15% token masking as augmentation, 3 folds each trained on a different IndicCorp subset",
+        "Chunked inference with chunk_length_s 14 and stride_length_s (6, 3)"
+      ],
+      "what_didnt_work": [],
+      "stack": ["indicwav2vec", "wav2vec2-ctc", "kenlm-6gram", "audiomentations", "specaugment", "musan", "concat-augmentation", "indicbert-v2", "lstm-head", "punctuation-restoration", "chunked-inference"]
+    },
+    {
+      "id": "bengaliai-speech/r3",
+      "rank": 3,
+      "team": "author of the 3rd place write-up (Camphora in the write-up URL)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/camphora-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/bengaliai-speech/discussion/447957, which redirects here."
+        },
+        {
+          "url": "https://github.com/sagawatatsuya/BengaliAI_Speech_Recognition_3rd_solution",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "CTC and language model training code, linked from the write-up."
+        },
+        {
+          "url": "https://github.com/espritmirai/bengali-punctuation-model",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Punctuation model code, linked from the write-up."
+        }
+      ],
+      "summary": "ai4bharat/indicwav2vec_v1_bengali fine-tuned on competition audio only, selected in two steps: train on split='valid' first, transcribe split='train', add the samples the model reads well, and fine-tune again from the start on about 70% of the data. A 5-gram KenLM on large external text decodes, XLM-RoBERTa punctuation models post-process, and Demucs denoising is switched on per clip.",
+      "key_points": [
+        "Punctuation models (XLM-RoBERTa large and base, token classification over the gaps between words, trained on IndicCorp v2 and train.csv) improved the leaderboard score by more than 0.030, the largest gain reported",
+        "Fine-tuning on all competition data made the model worse; fine-tuning on split='valid' first and adding split='train' samples under a WER threshold kept about 70% of the data",
+        "5-gram KenLM on competition text, IndicCorp v2, Common Voice, FLEURS, OpenSLR, OpenSLR 37 and OSCAR: about 0.01 better on the leaderboard 'compared with arijitx/wav2vec2-xls-r-300m-bengali' (the write-up does not say whether that means the checkpoint's own language model)",
+        "Demucs denoising gave about 0.003, and a per-clip check (token counts of beam-width-10 predictions with and without Demucs) a further 0.001",
+        "Audio sorted by length with dynamic padding per batch, because padding at the end of audio hurt CTC",
+        "Setting the loss weight of PAD to 0.0 improved the punctuation model's CV"
+      ],
+      "what_didnt_work": [
+        "Fine-tuning on all competition data without filtering deteriorated performance",
+        "Demucs applied to every clip sometimes made the audio worse",
+        "Padding at the end of audio hurt CTC"
+      ],
+      "stack": ["indicwav2vec", "wav2vec2-ctc", "kenlm-5gram", "xlm-roberta-large", "xlm-roberta-base", "punctuation-restoration", "demucs", "bnunicodenormalizer", "dynamic-padding", "data-filtering"]
+    },
+    {
+      "id": "bengaliai-speech/r4",
+      "rank": 4,
+      "team": "author of the 4th place write-up (hanx)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/hanx-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/bengaliai-speech/discussion/447995, which redirects here."
+        },
+        {
+          "url": "https://github.com/HanxSmile/lavis-kaggle",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Training code, linked from the write-up."
+        }
+      ],
+      "summary": "facebook/wav2vec2-xls-r-1b with a CTC head, trained in three stages with different seeds on the best-scored 70% of the competition data and no external audio. Composite augmentation splits and concatenates utterances, and a 6-gram or 7-gram KenLM built on cleaned IndicCorp v1 and v2 decodes the output. The write-up gives no scores.",
+      "key_points": [
+        "No external audio: a model based on arijitx/wav2vec2-xls-r-300m-bengali scored every training sample, and the best 70% were kept",
+        "facebook/wav2vec2-xls-r-1b trained in three stages with different random seeds and the same augmentation; AdamW with weight decay 0.05, linear warmup of 1000 steps then cosine decay from 1e-5 to 5e-6",
+        "Composite augmentation: split a waveform into 3 segments and augment each, concatenate two random utterances that are each augmented, or both",
+        "Base augmentation of TimeStretch 0.9 to 1.1, Gain of 6 dB, PitchShift of 4 semitones, and background or Gaussian noise",
+        "6-gram KenLM on cleaned and deduplicated IndicCorp v1 and v2; the 7-gram version used for the final submission scored the same"
+      ],
+      "what_didnt_work": [
+        "External audio such as OpenSLR and Shrutilipi",
+        "DeepFilterNet denoising",
+        "A larger model, wav2vec2-xls-r-2b",
+        "whisper-small",
+        "More text for the language model (BanglaLM)",
+        "A spelling-error correction model",
+        "A fourth training stage"
+      ],
+      "stack": ["wav2vec2-xls-r-1b", "wav2vec2-ctc", "kenlm-6gram", "kenlm-7gram", "audiomentations", "concat-augmentation", "data-filtering", "adamw", "cosine-schedule"]
+    },
+    {
+      "id": "bengaliai-speech/r5",
+      "rank": 5,
+      "team": "benedikt.d",
+      "medal": "gold",
+      "score": "0.429",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/benedikt-d-5th-place-solution-ensembling-works",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched at this address from the leaderboard row. The old address https://www.kaggle.com/c/bengaliai-speech/discussion/448006 returned the page shell without the text."
+        },
+        {
+          "url": "https://github.com/bd317/BengaliAI_Speech_Recognition_5th_solution",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Training code, linked from the write-up."
+        },
+        {
+          "url": "https://arxiv.org/pdf/2206.05518.pdf",
+          "kind": "paper",
+          "access": "not_accessed",
+          "note": "The paper the write-up cites for ensembling by feature concatenation."
+        }
+      ],
+      "summary": "Started from the public YellowKing pipeline, swapped the backbone for IndicWav2Vec with a reinitialized CTC layer, and filtered the training data by MOS and by WER. A second model, wav2vec2-xls-r-1b, was also trained. The fine-tuned models (the write-up does not name which) were fused by concatenating their last hidden states, frozen, and training a transformer encoder and a CTC layer on top. A pruned 5-gram KenLM and an XLM-RoBERTa-Large punctuation model finish the output.",
+      "key_points": [
+        "Quality filtering is named as the key takeaway: a MOS filter at 2.0 (0.48x to 0.472), then removal of samples with WER above 0.5 for both the new model and YellowKing after relabeling; with longer training as well, the main model reached 0.452 without a language model",
+        "Before filtering, local WER overfitted from about 40k steps and stopped matching the public leaderboard; after filtering the two agreed again",
+        "Ensembling by features: last hidden states of the fine-tuned models concatenated, then a transformer encoder and a CTC layer trained for about 7k steps with the ASR models frozen: 0.355 to 0.344 with language model, punctuation and normalizing",
+        "XLM-RoBERTa-Large punctuation restoration gave about 0.02, and forcing a final danda or question mark after the last word a further 0.002",
+        "Main model IndicWav2Vec for 210k steps at batch size 16 and learning rate 8e-5; wav2vec2-xls-r-1b for 135k steps at 1e-5 scored 0.454 and is described as undertrained",
+        "KenLM 5-gram pruned with '0 0 0 2 2', restricted to the training character set after the hosts said the test has no new characters",
+        "Logits are computed and stored first and decoded in a separate step, and the language model is released with decoder.cleanup(), which avoided out-of-memory errors"
+      ],
+      "what_didnt_work": [
+        "Averaging logits across fine-tuned models, even of the same architecture, because the predictions may not be aligned",
+        "Training long on the noisy annotations: local WER overfitted from 40k steps",
+        "Adding more language model text beyond a point; corrupted text can degrade the model",
+        "The standard Wav2Vec2ProcessorWithLM did not release RAM after the model was removed"
+      ],
+      "stack": ["indicwav2vec", "wav2vec2-xls-r-1b", "wav2vec2-ctc", "feature-concat-ensemble", "transformer-encoder", "kenlm-5gram", "pyctcdecode", "xlm-roberta-large", "punctuation-restoration", "data-filtering"]
+    },
+    {
+      "id": "bengaliai-speech/r7",
+      "rank": 7,
+      "team": "author of the write-up titled 8th place (ktr)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/ktr-8th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/bengaliai-speech/discussion/448074, which redirects here. The title says 8th place. The index lists it at rank 7, and the leaderboard extract shows another team at rank 8 and no row at rank 7."
+        }
+      ],
+      "summary": "IndicWav2Vec converted from the fairseq pretrained checkpoint with a custom vocabulary that contains punctuation, so that the acoustic model and a 5-gram language model produce punctuation without a separate model. Data from the competition and from Kathbath, OpenSLR 37 and 53, and ULCA was filtered by characters per second and by CER in repeated rounds. Three models are combined by rescoring their decoded sentences with the language model.",
+      "key_points": [
+        "Punctuation put into the model vocabulary and the language model corpus instead of a separate punctuation model: 0.44 to 0.428",
+        "Cleaning in rounds: drop samples with more than 20 characters per audio second, drop samples with CER above 0.6 against the YellowKing model, train on a subset, score the rest by WER and add the good ones",
+        "Started from the pretrained checkpoint and not from a Bengali fine-tuned one, citing a report from an earlier competition that retraining a converged model performs poorly",
+        "5-gram language model on about 45GB of text (IndicCorp v1 and v2, BanglaLM, mC4); its gain fell from about 0.01 to about 0.003 as the score improved",
+        "Rescoring ensemble: three models with different data and decoding parameters each decode a sentence, and the sentence with the highest language model score is kept: 0.006 to 0.008 on public and private"
+      ],
+      "what_didnt_work": [
+        "xls-r-300m was competitive with IndicWav2Vec on Common Voice CV, performed very poorly on the test set, and did not help in an ensemble",
+        "DeepFilterNet noise removal helped some leaderboard scores and hurt others, and was dropped",
+        "Adding Assamese data, which shares characters with Bengali",
+        "Ensembling at the logit level was not possible with this output structure"
+      ],
+      "stack": ["indicwav2vec", "wav2vec2-ctc", "fairseq", "custom-vocab-with-punctuation", "kenlm-5gram", "pyctcdecode", "lm-rescoring-ensemble", "data-filtering"]
+    },
+    {
+      "id": "bengaliai-speech/r10",
+      "rank": 10,
+      "team": "author of the write-up titled 11th place (DarioAr)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/darioar-11th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/bengaliai-speech/discussion/448126, which redirects here. The title says 11th place. The index lists it at rank 10, and the leaderboard extract shows another team with its own write-up at rank 11 and no row at rank 10. Includes comments by the author and by a rank 17 competitor."
+        }
+      ],
+      "summary": "A single Whisper-medium model with beam size 4, trained on competition data cleaned with the host's metadata, with about 80% of the samples presented as two audios joined together. A sliding-window loop handles audio longer than 30 seconds and transcripts longer than 448 tokens. No ensemble and no separate post-processing model is mentioned.",
+      "key_points": [
+        "Handling audio longer than 30 seconds and sentences longer than 448 tokens correctly: public 0.43 to 0.38. The window moves 15 seconds when no sentence end is found and otherwise jumps to the last timestamp, with at most 224 tokens of context",
+        "Cleaned data is called the most important step: kept samples with (ykg_wer < 0.6 or ggl_wer < 0.6), (per-client WER < 0.7 for either system) and mos_pred > 1.5 from the host's metadata",
+        "About 80% of training samples are two audios combined, which speeds training and dilutes bad annotations; single audios are still shown to prevent hallucinations",
+        "SpecAugment, SpecAugment++ and CutOut",
+        "A rank 17 competitor comments that this was only the second Whisper model in the competition, after rank 1"
+      ],
+      "what_didnt_work": [],
+      "stack": ["whisper-medium", "beam-search", "sliding-window-inference", "specaugment", "specaugment++", "cutout", "concat-augmentation", "data-filtering"]
+    },
+    {
+      "id": "bengaliai-speech/r24",
+      "rank": 24,
+      "team": "Bayartsogt Yadamsuren",
+      "medal": "silver",
+      "score": "0.477",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/bayartsogt-yadamsuren-24th-in-two-weeks-and-no-spa",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/bengaliai-speech/discussion/450606, which redirects here."
+        },
+        {
+          "url": "https://github.com/bayartsogt-ya/bengali-speech-2023",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Code, linked from the write-up."
+        }
+      ],
+      "summary": "A late joiner's two-week solution: facebook/wav2vec2-xls-r-300m fine-tuned on the competition data plus filtered MadASR2023 and OpenSLR53 with background-noise augmentation, a 5-gram KenLM on IndicCorp v2 and a hate speech corpus, and punctuation from the public xashru/punctuation-restoration repository.",
+      "key_points": [
+        "Filtering the large external sets helped: 0.475 against 0.421 on the author's validation comparison",
+        "Reading the model's errors showed that missing danda, commas and question marks were counted as word substitutions, which led to adding punctuation restoration",
+        "The author measured a correlation of 0.9908 between public and private scores across submissions and describes the work as overfitting to the public leaderboard because the test is out of distribution",
+        "AddBackgroundNoise from an AudioSet subset (Bollywood music, applause, theme music), applied on the fly in a custom dataset class"
+      ],
+      "what_didnt_work": [
+        "Training on unfiltered large data performed worse",
+        "datasets.Dataset.set_transform for input preparation was complicated and inefficient",
+        "Tuning chunk_length_s came late, which the author names as a missed opportunity"
+      ],
+      "stack": ["wav2vec2-xls-r-300m", "wav2vec2-ctc", "kenlm-5gram", "audiomentations", "audioset-noise", "punctuation-restoration", "data-filtering"]
+    },
+    {
+      "id": "bengaliai-speech/r31",
+      "rank": 31,
+      "team": "AudioAlchemists",
+      "medal": "silver",
+      "score": "0.491",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/audioalchemists-31st-place-silver-medal-solution-m",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/bengaliai-speech/discussion/448030, which redirects here."
+        }
+      ],
+      "summary": "ai4bharat/indicwav2vec_v1_bengali fine-tuned on competition audio with MOS of at least 2 plus OpenSLR 53, OpenSLR 37 and a TTS dataset, with reverberation, speed, volume and background-noise augmentation and a 5-gram language model. The team could not get a punctuation model to work and names the boost other teams got from one.",
+      "key_points": [
+        "Fine-tuning on all competition data scored below the best public notebook (public 0.445); the MOS filter, a random 95/5 split and the added datasets brought the public score to 0.430",
+        "The team saw that the host's validation audio was of better quality than the training audio and replaced the given split with a random one",
+        "5-gram language model on competition sentences, banglanmt and IndicCorp v2",
+        "Background noise taken from the example audios gave a slight improvement"
+      ],
+      "what_didnt_work": [
+        "The xashru punctuation-restoration model ran out of CUDA memory, and a fine-tuned T5 punctuation model gave little improvement; the author notes that other teams got a large boost from punctuation",
+        "DeepFilterNet and the SpeechBrain WHAM enhancement model did not help at inference, and training on enhanced audio did not help either; they distorted pitch and speech"
+      ],
+      "stack": ["indicwav2vec", "wav2vec2-ctc", "kenlm-5gram", "reverb-augmentation", "speed-perturbation", "tts-data", "data-filtering"]
+    },
+    {
+      "id": "bengaliai-speech/r40",
+      "rank": 40,
+      "team": "BengalX",
+      "medal": "silver",
+      "score": "0.502",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/bengalx-40th-place-solution-without-external-datas",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Reached through https://www.kaggle.com/c/bengaliai-speech/discussion/450531, which redirects here."
+        }
+      ],
+      "summary": "Indic wav2vec2 fine-tuned on a subset of about 100k competition clips chosen from the host's published metadata, with noise, speed and SpecAugment augmentation. Decoding uses a public pretrained KenLM, punctuation comes from the public xashru repository with xlm-roberta-base fine-tuned on competition text, and a Bengali spell checker corrects the output. No scores or ablations are given.",
+      "key_points": [
+        "Subset from the host's metadata: clips where the yellowking_preds and google_preds transcripts were about 90% similar, then mos_pred above 2, about 100k clips; clips under 1 second removed",
+        "No external audio",
+        "A public pretrained KenLM ('arijit indic pretrained KenLM') instead of a language model built for the competition",
+        "Punctuation with xlm-roberta-base from the xashru/punctuation-restoration repository, fine-tuned on competition data with 4 classes (none, comma, period, question)",
+        "Spelling correction with a public Bengali spell checker"
+      ],
+      "what_didnt_work": [],
+      "stack": ["indicwav2vec", "wav2vec2-ctc", "kenlm", "xlm-roberta-base", "punctuation-restoration", "spell-checker", "specaugment", "data-filtering"]
+    },
+    {
+      "id": "bengaliai-speech/r44",
+      "rank": 44,
+      "team": "yulik-norman-owen",
+      "medal": "silver",
+      "score": "0.503",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/bengaliai-speech/discussion/450635",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page reports this address as its own and shows no writeups address. The leaderboard row of the team links https://www.kaggle.com/competitions/bengaliai-speech/writeups/yulik-norman-owen-44th-place-solution, which was not fetched separately. The write-up's private score of 0.503 matches the row."
+        }
+      ],
+      "summary": "Continued training from a public pretrained wav2vec model and its public training notebook (takanashihumbert) on the organizer's data only, one tenth of the data at a time on a single Colab Pro+ account, with augmentation and tuned decoding parameters. The team had no punctuation model and did not finish a pass over the data.",
+      "key_points": [
+        "After training on three fifths of the data: public 0.42, private 0.503",
+        "Only the organizer's data, with no filtering of noisy samples mentioned",
+        "One tenth of the data per round with the feature extractor and the encoder frozen in turn (learning rate 2e-5 and 6e-6), batch size 1",
+        "HighLowPass, noise and PitchShift augmentation for robustness",
+        "Decoding parameters of the public inference notebook were adjusted"
+      ],
+      "what_didnt_work": [
+        "Limits of equipment and compute kept the team from training more models, such as a punctuation model, and from using the complete dataset"
+      ],
+      "stack": ["indicwav2vec", "wav2vec2-ctc", "public-notebook", "kenlm", "audiomentations", "colab"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "bengaliai-speech/i1",
+      "title": "Six of the seven gold teams read re-scored the noisy transcripts with a model they ran themselves, while no silver team read reports doing so",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "better_execution",
+      "winners_did": "Every gold write-up read filtered the training data, and six of the seven scored the data with a model they ran themselves. Rank 1 trained its first model on OpenSLR and synthesized speech, because the competition data was not validated, and admitted other audio only when its own model transcribed it under 15% WER, for three rounds. Rank 3 trained on split='valid' first and then added the split='train' samples its model read well (about 70% kept). Rank 2 fitted on everything and then dropped the 10% with the highest WER. Rank 4 scored every sample with a model based on a public checkpoint and kept the best 70%. Rank 5 filtered by MOS and then removed samples above 0.5 WER for two models after relabeling. Rank 7 filtered by characters per second and by CER and re-added data in repeated rounds.",
+      "field_did": "Cleaning itself was known to the silver zone: ranks 31 and 40 applied a MOS threshold from the host's published metadata once (rank 40 added an agreement rule between two reference transcripts), and rank 24 filtered its external sets by a method it does not describe. None of the three reports re-scoring the data with its own fine-tuned model. Rank 44 trained on the organizer's data as given and mentions no filter. Rank 31 reports that fine-tuning on all competition data scored below the best public notebook. One gold team did the same as the silver teams: rank 10 used only WER and MOS thresholds from the host's metadata, so the own-model filter was not a condition for gold.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The competition transcripts were not validated (rank 1), so a share of the labels was wrong. Long fine-tuning on them made models fit the errors (rank 5 saw local WER overfit from 40k steps), and Whisper in particular is sensitive to annotation noise (rank 1). A filter based on the team's own improving model removes the samples that model can show to be wrong; that this beats a fixed metadata threshold is the surveyor's reading, since no team compared the two.",
+      "impact": "Rank 31: fine-tuning on all competition data fell below the best public notebook (public 0.445); with the MOS filter, a random split and added datasets, public 0.430. Rank 5: 0.48x to 0.472 after the MOS filter, then 0.452 after the own-model WER filter together with longer training, so the WER filter has no isolated number. The other gold write-ups read give no isolated number for their filters.",
+      "transfer": "When the training transcripts or labels were never validated, score every training sample with the current model, drop or hold back the worst 10 to 30%, retrain, and repeat the scoring with the better model, before spending on architecture or on more data.",
+      "ranks": [1, 2, 3, 4, 5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/chimege-1st-place-solution",
+          "quote": "fixing the annotation noise, is the most crucial part of this competition.",
+          "note": "Rank 1, on the noise in the competition data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/camphora-3rd-place-solution",
+          "quote": "mindlessly fine-tuning a model with all the CD deteriorated its performance.",
+          "note": "Rank 3, CTC model section; CD is the competition data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/benedikt-d-5th-place-solution-ensembling-works",
+          "quote": "Quality filtering of data significantly enhanced training performance.",
+          "note": "Rank 5, takeaways"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/audioalchemists-31st-place-silver-medal-solution-m",
+          "quote": "which was making things worse, dragging the LB performance below the best public NB ( 0.445)",
+          "note": "Rank 31, on fine-tuning with all competition data before the MOS filter"
+        },
+        {
+          "url": "https://www.kaggle.com/c/bengaliai-speech/discussion/450635",
+          "quote": "We directly used the data provided by the organizer and did not use any external data.",
+          "note": "Rank 44; no filter is mentioned anywhere in the write-up"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["label noise", "noisy transcripts", "data filtering", "WER filter", "MOS", "iterative cleaning", "self-training", "ASR", "unvalidated labels"]
+    },
+    {
+      "id": "bengaliai-speech/i2",
+      "title": "Punctuation restoration was worth 0.02 to 0.035 WER to gold teams, the most at ranks 1 and 3, which trained on large external text; silver teams ran a public repository or had no punctuation model",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 trained four MuRIL token-classification models (6, 8, 11 and 12 layers) on normalized IndicCorp v2 and ensembled them. Rank 2 trained IndicBERTv2 with an LSTM head in 3 folds, each on a different IndicCorp subset, with 15% token masking. Rank 3 trained XLM-RoBERTa large and base on IndicCorp v2 plus train.csv. Rank 5 used XLM-RoBERTa-Large, links a punctuation-restoration repository without naming the training text, and forced a final danda or question mark. Rank 7 put punctuation into the acoustic vocabulary and the language model corpus, so that decoding itself chooses it.",
+      "field_did": "Rank 44 had no punctuation model and names compute as the reason. Rank 31 could not run the public xashru model (CUDA out of memory), got little from a T5 model, and notes the large boost other teams got. Ranks 24 and 40 did add punctuation, with the public xashru/punctuation-restoration repository; rank 40 fine-tuned xlm-roberta-base on competition data only, with no ensemble and no external text.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The reference transcripts carry punctuation attached to words, so a word without its danda or comma counts as a substitution (rank 24 found this by reading its model's errors). CTC acoustic models trained on normalized text emit none, so a text-only model fixes many word errors at once, and it can be trained on far more text than the competition transcripts provide.",
+      "impact": "Rank 1: public about 0.360 to about 0.325 with the four-model ensemble. Rank 3: more than 0.030 on the leaderboard. Rank 5: about 0.02, plus 0.002 from forcing a final mark. Rank 7: 0.44 to 0.428 from punctuation in the vocabulary and the language model.",
+      "transfer": "When the metric compares raw strings or words and the reference keeps punctuation or casing, read the metric's treatment of those marks on day one, and train a separate restoration model on large external text of the language; then ensemble it, because it is cheap next to the acoustic model.",
+      "ranks": [1, 2, 3, 5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/camphora-3rd-place-solution",
+          "quote": "We built models that predict punctuations that go into the spaces between words.",
+          "note": "Rank 3, post-processing section, which states the gain of more than 0.030"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/chimege-1st-place-solution",
+          "note": "Rank 1, public score progression: about 0.360 to about 0.325 with the ensemble of four punctuation models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/ktr-8th-place-solution",
+          "quote": "Simply by including punctuation in both the model and the LM corpus",
+          "note": "Rank 7, 0.44 to 0.428"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/audioalchemists-31st-place-silver-medal-solution-m",
+          "note": "Rank 31, section on what did not work: punctuation model out of memory, T5 gave little, other teams got a large boost"
+        },
+        {
+          "url": "https://www.kaggle.com/c/bengaliai-speech/discussion/450635",
+          "quote": "Due to limitations of equipment and computing power, we are unable to train more models",
+          "note": "Rank 44, which names a punctuation model as one it could not train"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["punctuation restoration", "danda", "WER", "token classification", "muril", "xlm-roberta", "indicbert", "IndicCorp", "post-processing", "metric counts punctuation"]
+    },
+    {
+      "id": "bengaliai-speech/i3",
+      "title": "Four gold teams joined short training clips into longer samples; rank 2 says it did so to bring the training lengths closer to the test set",
+      "category": "augmentation",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 built about 70k longer clips by joining short audios and added them to training. Rank 2 concatenated short samples at random to bring the training length distribution closer to the test set. Rank 4 concatenated two augmented utterances as one of its composite augmentations. Rank 10 presented about 80% of its samples as two audios combined, for speed and to dilute bad annotations, and built a sliding-window decoder for long audio.",
+      "field_did": "None of the silver write-ups read (ranks 24, 31, 40, 44) mentions joining clips or matching the test length; as far as they describe it, they fine-tuned on the clips as given. Rank 24 names late tuning of chunk_length_s as a missed opportunity.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The training set is short read utterances and the test set has longer recordings. A model that has never seen a long input, or a boundary between utterances, degrades on long audio and at chunk borders; joined clips show it both at no labeling cost.",
+      "impact": "Rank 1: public about 0.380 to about 0.370 from about 70k merged clips. Rank 10: public 0.43 to 0.38 from correct handling at inference of audio over 30 seconds and sentences over 448 tokens, which is not a gain from joining clips. Ranks 2 and 4 give no number.",
+      "transfer": "When test inputs are longer than training inputs (duration, tokens, frames), compare the two length distributions early and build training samples by concatenating short ones until the distributions match, and test the inference chunking on long inputs explicitly.",
+      "ranks": [1, 2, 4, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/qdv206-2nd-place-solution",
+          "quote": "randomly concatenate short samples together to make length distribution of training set closer to OOD test set",
+          "note": "Rank 2, augmentation section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/chimege-1st-place-solution",
+          "note": "Rank 1, public score progression: about 0.380 to about 0.370 after adding about 70k merged longer audios"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/darioar-11th-place-solution",
+          "quote": "showing only single audios to prevent hallucinations.",
+          "note": "Rank 10, on why about 20% of the samples stay single audios while the rest are pairs"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/bayartsogt-yadamsuren-24th-in-two-weeks-and-no-spa",
+          "note": "Rank 24, lessons: chunk_length_s was tuned late; no concatenation is mentioned"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["concatenation augmentation", "length mismatch", "long audio", "duration shift", "out-of-distribution", "chunking", "utterance concatenation"]
+    },
+    {
+      "id": "bengaliai-speech/i4",
+      "title": "The two gold teams that used Whisper (ranks 1 and 10) cleaned the labels and handled audio beyond its 30-second window; every other write-up read stayed on wav2vec2 CTC",
+      "category": "pretraining_transfer",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 fine-tuned Whisper-medium for 50k steps on labels it had cleaned by self-training, replaced part of the tokenizer with a 12k-token Bengali BPE vocabulary so that decoding was fast enough for beam search up to 8, and decoded in 20.1-second chunks. Rank 10 fine-tuned a single Whisper-medium on metadata-cleaned data and wrote a sliding-window loop for audio longer than 30 seconds and transcripts longer than 448 tokens.",
+      "field_did": "The four silver write-ups read (ranks 24, 31, 40, 44) and the gold teams at ranks 2, 3, 4, 5 and 7 all used wav2vec2 CTC models with an n-gram language model, as the public pipeline did. Rank 4 lists whisper-small among the things that did not work. A rank 17 competitor comments under the rank 10 write-up that it was only the second Whisper model in the competition, and a commenter under the rank 1 write-up asks why most participants did not succeed with fine-tuning Whisper; the author answers that the key step was removing wrong annotations.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "An encoder-decoder model memorizes wrong transcripts and hallucinates when the labels are noisy, and Whisper's fixed 30-second window and 448-token limit break on long test recordings. Rank 1's author gives the wrong annotations as the reason others failed with it, and rank 10 gained 0.05 from the handling of long audio and long sentences, so a short trial without both fixes would have scored behind a CTC model with a language model. That this is why other teams dropped Whisper is the surveyor's reading of those two statements.",
+      "impact": "Rank 10: public 0.43 to 0.38 from correct handling of long audio and long sentences. Rank 1 finished at private 0.372 against 0.429 for the best wav2vec2 system with a readable leaderboard row (rank 5); the scores of ranks 2 to 4 were not read.",
+      "transfer": "When a large encoder-decoder speech model underperforms a CTC baseline in early tries, check the label noise and the handling of inputs longer than its window before dropping it, and check the tokenizer's speed and coverage for the target language.",
+      "ranks": [1, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/darioar-11th-place-solution",
+          "quote": "the most important thing is to handle correctly audios longer than 30 secs and sentences longer than 448 tokens.",
+          "note": "Rank 10; the comment by the rank 17 competitor about the second Whisper model is on the same page"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/chimege-1st-place-solution",
+          "quote": "The downside is it is very sensitive to the annotation noise.",
+          "note": "Rank 1 on Whisper; the comment thread holds the question about why most participants failed with Whisper and the author's reply"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/hanx-4th-place-solution",
+          "note": "Rank 4 lists whisper-small under what did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/leaderboard",
+          "note": "Rank 5 benedikt.d at 0.429; no rows for ranks 1 to 4, 7 and 10"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["whisper", "whisper-medium", "wav2vec2", "ctc", "encoder-decoder", "long-form transcription", "30 second window", "custom tokenizer", "hallucination"]
+    },
+    {
+      "id": "bengaliai-speech/i5",
+      "title": "The winner self-trained on other speech corpora for three rounds and then added pseudo-labeled YouTube audio; no other team read added unlabeled in-the-wild audio",
+      "category": "pseudo_labeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 trained a first model on OpenSLR 37 and 53 plus 420k sentences synthesized with GoogleTTS, transcribed MadASR, Shrutilipi, Macro and Kathbath with it, kept segments under 15% WER, and retrained for three rounds. It then pseudo-labeled Bengali YouTube videos (news, cartoons, poetry and other channels), cut with VAD into 5 to 22 second segments, and added them in two batches.",
+      "field_did": "No other write-up read uses pseudo labels on unlabeled audio. Among the silver teams, ranks 40 and 44 used competition audio only, and ranks 24 and 31 added labeled corpora (MadASR, OpenSLR). The other gold teams did not do it either: rank 3 used competition audio only, rank 4 found that external audio (OpenSLR, Shrutilipi) did not help, and ranks 2 and 7 added labeled external corpora.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The test recordings are out of distribution for the read-speech training set. The labeled external corpora added little for at least one gold team (rank 4), while YouTube audio from news, cartoons and poetry is varied and not limited in amount. The write-up states the 15% WER filter for the speech corpora and does not say whether the YouTube segments were filtered. It reports the score steps and does not explain the mechanism, so this reading is the surveyor's.",
+      "impact": "Rank 1, public WER: about 0.370 to about 0.360 with the first YouTube batch, and 0.325 to 0.312 with more videos (private 0.372).",
+      "transfer": "When the test domain is named but no training data from it is given, collect unlabeled audio or text from that domain, pseudo-label it with the current best model, keep only the confident segments, and retrain in rounds; expect it to matter more than adding labeled data from the training domain.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/chimege-1st-place-solution",
+          "quote": "We included audios with a WER of less than 15% in the next training phase.",
+          "note": "Rank 1, self-training rounds and the public score progression with pseudo-labeled YouTube videos"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/hanx-4th-place-solution",
+          "quote": "I didn't use external data, I filtered the competition dataset in the following steps",
+          "note": "Rank 4, which also lists external audio under what did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/bengalx-40th-place-solution-without-external-datas",
+          "note": "Rank 40, competition data only"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo labeling", "self-training", "youtube", "noisy student", "domain adaptation", "VAD", "TTS data", "synthetic speech", "out-of-distribution"]
+    },
+    {
+      "id": "bengaliai-speech/i6",
+      "title": "Local validation disagreed with the leaderboard at two gold teams, and the public leaderboard was the usable signal for the out-of-distribution test",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 5 watched the agreement between local WER and the public leaderboard: with unfiltered data the two diverged once the model trained past about 40k steps, and after quality filtering they agreed again. Rank 7 lists xls-r-300m among the things that did not work: it was competitive with IndicWav2Vec on Common Voice CV and performed very poorly on the test set.",
+      "field_did": "The sources do not show a silver team that lost places by trusting local CV. Rank 24 also steered by the public leaderboard, measured a correlation of 0.9908 between its public and private scores, and calls the work overfitting to the public leaderboard. Rank 31 noticed that the host's validation audio was cleaner than the training audio and switched to a random split. That the wider field judged models on in-distribution validation is the surveyor's inference.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "Local validation audio (Common Voice at rank 7; rank 5's set was not confirmed) does not come from the out-of-distribution test, so it can reward models that fail there; this is the surveyor's reading. The public leaderboard is drawn from the out-of-distribution test, and the one team that measured it found public and private scores nearly perfectly correlated, although private scores were worse in absolute terms (rank 1 0.312 to 0.372, rank 44 0.42 to 0.503).",
+      "impact": "Rank 24: correlation of 0.9908 between public and private scores across its submissions. Rank 7: xls-r-300m competitive on Common Voice CV and very poor on test, no numbers given.",
+      "transfer": "When the test set is stated to be out of distribution and local validation is in distribution, check early whether local scores and public scores rank the same models, and if they do not, use the public leaderboard for model choice and keep local validation for catching overfitting to label noise.",
+      "ranks": [5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/benedikt-d-5th-place-solution-ensembling-works",
+          "quote": "the local WER score did not match the public lb anymore if the model was trained for too long",
+          "note": "Rank 5, before quality filtering"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/ktr-8th-place-solution",
+          "note": "Rank 7, what did not work: xls-r-300m competitive on Common Voice CV and very poor on the test set"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/bayartsogt-yadamsuren-24th-in-two-weeks-and-no-spa",
+          "quote": "it was really about overfitting to public leaderboard.",
+          "note": "Rank 24, which also reports the 0.9908 correlation between public and private scores"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["cv lb mismatch", "out-of-distribution test", "public leaderboard trust", "validation", "public private correlation", "domain shift"]
+    },
+    {
+      "id": "bengaliai-speech/i7",
+      "title": "CTC models were ensembled by concatenating frozen features or by rescoring decoded sentences, because averaging logits does not work",
+      "category": "ensembling_stacking",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 5 concatenated the last hidden states of its fine-tuned and frozen models (the ensembling section does not name which) and trained a transformer encoder and a new CTC layer on top for about 7k steps. Rank 7 let three models each decode a sentence and kept the one with the highest language model score.",
+      "field_did": "The silver write-ups read (ranks 24, 31, 40, 44) submit one acoustic model and mention no ensemble. Rank 5 reports that plain logit averaging across fine-tuned models fails even for the same architecture. Acoustic ensembling was not required for gold: ranks 1, 2, 3, 4 and 10 describe a single acoustic model each.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Separately fine-tuned CTC models place their emissions and blanks at different frames, so their averaged logits blur into wrong outputs. Fusing at the feature level lets a small trained head learn the alignment, and choosing among whole decoded sentences avoids the alignment problem altogether. Both fit a second model's information into the notebook limit.",
+      "impact": "Rank 5: 0.355 to 0.344 with language model, punctuation and normalizing (the write-up does not say which score). Rank 7: 0.006 to 0.008 better on both public and private.",
+      "transfer": "When the models to combine emit unaligned sequences (CTC, autoregressive decoders), do not average logits: either train a small fusion head on concatenated frozen features, or decode each model and pick or vote among the full hypotheses with a language model score.",
+      "ranks": [5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/benedikt-d-5th-place-solution-ensembling-works",
+          "quote": "features of different ASR models are concatenated",
+          "note": "Rank 5, ensembling section with the 0.355 to 0.344 result and the note that logit averaging fails"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/ktr-8th-place-solution",
+          "quote": "Therefore, a strategy was adopted to calculate the LM Score for decoded sentences",
+          "note": "Rank 7, rescoring ensemble of three models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/audioalchemists-31st-place-silver-medal-solution-m",
+          "note": "Rank 31, a single acoustic model with no ensemble"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["ctc ensemble", "feature concatenation", "feature fusion", "lm rescoring", "hypothesis selection", "ROVER", "logit averaging fails", "wav2vec2"]
+    },
+    {
+      "id": "bengaliai-speech/i8",
+      "title": "A language model built on large external Bengali text gave about 0.01 WER at ranks 3 and 7, and at rank 7 the gain shrank to about 0.003 as the score improved",
+      "category": "external_data",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 trained a 6-gram KenLM on IndicCorp V1 and V2, Bharat Parallel Corpus Collection, Samanantar, poetry, WMT News Crawl and a hate speech corpus. Rank 3 trained a 5-gram on competition text, IndicCorp v2, Common Voice, FLEURS, OpenSLR and OSCAR. Rank 4 trained 6-gram and 7-gram models on cleaned IndicCorp v1 and v2. Rank 5 pruned a 5-gram and restricted it to the training character set. Rank 7 trained a 5-gram on about 45GB of text including mC4.",
+      "field_did": "Rank 40 decoded with a public pretrained KenLM, and rank 44 kept the decoder of the public inference notebook and only tuned its parameters. The gap is narrow: the silver teams at ranks 24 and 31 also built their own 5-gram models on IndicCorp v2.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A language model on broad external text supplies words and spellings that the competition transcripts lack, which matters when the test covers other domains; the write-ups give the gain and not the mechanism. The effect is bounded: ranks 4 and 5 report that more text stopped helping, and rank 7 saw the gain fall as its score improved.",
+      "impact": "Rank 3: about 0.01 on the leaderboard 'compared with arijitx/wav2vec2-xls-r-300m-bengali' (the write-up does not say whether that means the checkpoint's own language model). Rank 7: about 0.01 at first, about 0.003 later, as the score improved. Rank 4: a 7-gram scored the same as a 6-gram, and adding BanglaLM text did not help.",
+      "transfer": "When a CTC system decodes with a public n-gram model and the test domain is broader than the training text, rebuild the n-gram on large cleaned external text once, take the gain of about 0.01, and then stop: spend the remaining time on label cleaning and punctuation, which moved the score several times more here.",
+      "ranks": [2, 3, 4, 5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/camphora-3rd-place-solution",
+          "quote": "we thought training strong LM with large external text data is important.",
+          "note": "Rank 3, language model section with the gain of about 0.01"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/qdv206-2nd-place-solution",
+          "quote": "6-gram kenlm model trained on multiple external Bengali corpus",
+          "note": "Rank 2, language model section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/ktr-8th-place-solution",
+          "note": "Rank 7: language model gain of about 0.01 that shrank to about 0.003"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bengaliai-speech/writeups/bengalx-40th-place-solution-without-external-datas",
+          "quote": "We used arijit indic pretrained KenLM.",
+          "note": "Rank 40, post-processing"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["kenlm", "n-gram language model", "IndicCorp", "external text", "ctc decoding", "pyctcdecode", "shallow fusion", "diminishing returns"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 14,
+    "limitations": "The leaderboard extract had no rows for ranks 1 to 4, 7 and 10, so the team names at those ranks are taken from the write-up URLs and author lines and may not be the leaderboard names, and their scores are missing except for rank 1, which states its own. The write-ups recorded at ranks 7 and 10 are titled 8th and 11th place; the ranks follow the index and the gaps in the final leaderboard. Write-ups at ranks 11, 14, 20, 22 and 23 exist and were not read. No write-up below rank 44 (silver) was found, so the bronze zone and the teams without a medal are described only through the public baseline. The bronze cutoff score was not read. The overview page gave no detail on the metric or the runtime limits; that punctuation counts in the WER comes from the write-ups (rank 24's error analysis and the gains from punctuation models). The link between the 'YellowKing' pipeline and the checkpoint arijitx/wav2vec2-xls-r-300m-bengali is not stated in the pages read, and they are reported side by side. Rank 5's MOS filter direction and rank 3's WER threshold are given as the extract reported them. Quotes passed through the fetch tool's small model and may differ from the pages in punctuation. No third-party recap was searched for."
+  }
+}

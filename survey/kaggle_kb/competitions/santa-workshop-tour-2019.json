@@ -1,0 +1,483 @@
+{
+  "schema_version": 1,
+  "slug": "santa-workshop-tour-2019",
+  "title": "Santa's Workshop Tour 2019",
+  "url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019",
+  "year": 2020,
+  "kind": "featured",
+  "domains": ["optimization"],
+  "task_types": ["combinatorial_optimization"],
+  "traits": ["no_hidden_test", "custom_metric"],
+  "metric": "Santas Workshop Scheduling 2019 (preference cost + accounting penalty, lower is better)",
+  "n_teams": 1620,
+  "summary": "Assign each of 5,000 families to one of the 100 days before Christmas, with 125 to 300 people per day. The cost is the sum of consolation gifts for families that miss their top choices plus a non-convex accounting penalty on each day's occupancy and its change from the next day. There is one public instance and no hidden test, so the best possible score is a single number (68888.04) and 46 teams tied on it.",
+  "baseline": "Public notebooks offered a stochastic local search over family moves and swaps and a MIP that optimizes only the preference cost (both golubev), a PyTorch optimizer (chudak), and an LP assignment with caps on the day-to-day occupancy change plus local search (vipito/santa-ip). A team that looped the two golubev kernels and the chudak kernel finished at 69095 in the bronze zone. An exact formulation with about 3 million binary variables over (day, occupancy, next-day occupancy) was also public in the forum (hengck23, discussion 120764) during the competition.",
+  "what_separated_top": "Every team read that reached 68888.04 (ranks 1, 2, 6, 13, 26, 29, 31, 39 and 42) solved a mixed integer program, with a commercial solver wherever the solver is known (all but rank 6). The practices that made the solver close it differ by team: ranks 1 and 6 kept consistency constraints between neighbouring days in the model (rank 6 took them from the public LP and added an occupancy variable to branch on); the 3-million-variable model was cut down with bound arguments (rank 1), cost thresholds (ranks 26, 39 and 42) or occupancy windows around an incumbent or an estimate (ranks 1, 2, 13, 39 and 42); and ranks 1, 2, 13, 29 and 39 warm-started the solver. Of the lower-ranked teams read, one bronze team stayed with a loop of public kernels (69095), and ranks 48, 51 and 79 ran the exact formulation but stopped 10 to 37 above the optimum: rank 51 had not reduced the search space, rank 79 ran out of memory, and rank 48 fell short although it had pruned the model. Among the 46 teams that reached 68888.04, the 13 gold medals probably went to those who got there first; this is inferred from the write-ups and the leaderboard, not from a rules page.",
+  "leaderboard_note": "Every row seen from rank 2 to rank 46 scores 68888.04, the proven optimum (the rows of ranks 1, 23 and 42 were missing from the extract; rank 42's write-up reports 68888.04). Gold ends at rank 13 with the same score as rank 46, so the order among the tied teams is not a score difference; write-ups of ranks 13, 29 and 31 tie it to when the optimum was reached. Rank 47 scored 68894.40, rank 48 68898.25, rank 49 68910.94, rank 79 68924.84 (its README). A bronze team reports 69095. The bronze cutoff was not established. There is no private split.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Rows 2 to 49 except 23 and 42; pager text '50 - 1620'."},
+    {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/overview", "kind": "competition_page", "access": "fetched", "note": "Task, metric, prizes. Shows 1,618 teams, against 1620 on the leaderboard pager."},
+    {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/discussion?sort=published", "kind": "competition_page", "access": "fetched", "note": "Discussion list; 19 threads, several titles not captured."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry 'Santas Workshop Tour 2019' with write-ups at ranks 1, 1, 6, 13, 26, 29, 31, 39, 42."},
+    {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/127606", "kind": "kaggle_discussion", "access": "not_accessed", "note": "Thread 'Santa 2019 Medal Solutions' by Miyabon. Fetched through the proxy, but the body with the list of links came back empty; only three comments were returned."},
+    {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/120764", "kind": "kaggle_discussion", "access": "not_accessed", "note": "hengck23's public MIP formulation (100 x 176 x 176 accounting variables). Known only through the write-ups of ranks 6, 13, 26, 39, 42 and 51 that cite it."},
+    {"url": "https://towardsdatascience.com/helping-santa-plan-with-mixed-integer-programming-mip-1951386a6ba5", "kind": "blog", "access": "search_summary", "note": "Vandewiele and Steenwinckel. Search summary only: silver, pruning of binary variables with a cutoff near 6020, Gurobi run of about a week, earlier attempts with greedy, Hungarian method, genetic algorithms and simulated annealing. The summary gives their place as 28th; the method matches the rank 26 thread, but the link to that team was not confirmed."},
+    {"url": "http://parasec.net/blog/kaggle-xmas-2019/", "kind": "blog", "access": "search_summary", "note": "Search summary only: names CPLEX or Gurobi as the only workable solvers, with CBC and GLPK overwhelmed by the variable count."}
+  ],
+  "solutions": [
+    {
+      "id": "santa-workshop-tour-2019/r1",
+      "rank": 1,
+      "team": "author of the 1st place write-up (felixoneberlin)",
+      "medal": "gold",
+      "score": "68888.04 (the leaderboard row of rank 1 was missing from the extract; the write-up reports a proof of optimality)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/felixoneberlin-how-to-win-santa-s-workshop-tour", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL: https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/127427"}
+      ],
+      "summary": "A Gurobi-only solution. The non-linear objective is linearized with binary family-day variables, binary day-pair variables for the occupancies of a day and the day after, and flow conservation. Provable bounds shrink the model, a MIP large neighbourhood search around the incumbent's daily loads finds the best solution, and a final run of about a day proves it optimal.",
+      "key_points": [
+        "A preference-only MIP gives the lower bound LB_pref >= 43622 in under a minute; with the public leaderboard's best score 70888 as upper bound, accounting cost is at most 27266, so every day-pair variable with a larger penalty is removed",
+        "With those variables removed the preference bound rises to 54412 in about 10 minutes, and the full MIP with the reductions reaches 70134 or below in roughly 70 minutes",
+        "MIP large neighbourhood search: daily loads restricted to within a threshold TR of the starting solution, TR from 20 to 120, with one large TR solved to optimality",
+        "Optimality proved by running the first MIP with all bounds and the best solution for about a day, with Gurobi's parameters changed to work on the bound",
+        "Many runs in parallel, each restarted with new start solutions and improved bounds"
+      ],
+      "what_didnt_work": [
+        "First submission scored above 34145044298 because of a bug; 74589 after the fix",
+        "A plain Gurobi run reached 70913 after 3 hours and did not improve in 24 hours; the author did not use that solution"
+      ],
+      "stack": ["gurobi", "mip", "milp", "large-neighbourhood-search", "bound-based-variable-fixing", "warm-start", "optimality-proof"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r2",
+      "rank": 2,
+      "team": "Fran",
+      "medal": "gold",
+      "score": "68888.04",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/santa-2019-revenge-of-the-accountants/discussion/126380", "kind": "kaggle_writeup", "access": "fetched", "note": "Write-up posted in the follow-up competition Revenge of the Accountants. The page names no author. A. Fischer, shown as 2nd in this competition, says in thread 126185 that their very similar ideas are described there, and rank 13 calls it frankfisk's model."},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126185", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by A. Fischer (2nd) pointing to the write-up above."}
+      ],
+      "summary": "The write-up covers the follow-up problem and says the approach is very similar to the one used on the original. The objective is linearized with binary indicators of each day's occupancy and their products for neighbouring days, the model is solved with Gurobi, and the key step is to fix most occupancy indicators to zero in a window around the incumbent and repeat from each better solution.",
+      "key_points": [
+        "Restricted model: fix the occupancy indicator n_{d,v} to 0 when v is more than 20 away from the incumbent's occupancy of day d, solve, and re-center on every better integral solution; the window of 20 is given for the follow-up problem, and the original used the same approach with no size stated",
+        "The solver's presolve removes the fixed variables, so nothing is deleted by hand",
+        "Start heuristic: ignore the penalty and bound the day-to-day change; for the original problem -30 <= N_d - N_{d+1} <= 30 alone gave a quite good solution",
+        "On the original problem the authors were too impatient to wait for the solver for more than 20 minutes or so"
+      ],
+      "what_didnt_work": [
+        "Solving the full model of the follow-up problem directly: Gurobi and CPLEX had numerical trouble with the LP relaxation (barrier stopped, simplex ran very long)",
+        "The final solution of the follow-up problem is described as a very deep local optimum, not proven optimal"
+      ],
+      "stack": ["gurobi", "mip", "milp", "large-neighbourhood-search", "variable-fixing", "warm-start"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r6",
+      "rank": 6,
+      "team": "Phantom peeing farmers",
+      "medal": "gold",
+      "score": "68888.04",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/phantom-peeing-farmers-our-trick", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL: https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126255"}
+      ],
+      "summary": "A short post that starts from the LP of the public formulation by hengck23. It calls the redundant equality that ties the occupancy-transition variables of one day to those of the next the core trick in that LP, and names as the team's own trick a separate variable for that sum, so the solver can cut and branch on it. The post names no solver and gives no run times.",
+      "key_points": [
+        "Consistency equality between neighbouring days, sum_i M_d[i][j] == sum_k M_{d+1}[j][k]: redundant for integer solutions, but it removes fractional solutions the LP relaxation would otherwise use",
+        "The sum sum_i M_d[i][j] is introduced as its own variable so that the solver can cut and branch on it",
+        "Started from the '67xyz' LP solution of hengck23's formulation; a question by group16 (rank 26) under the post gives the lower bound as '67K vs 65K' with and without the equality"
+      ],
+      "what_didnt_work": [
+        "Too much time spent on a formulation with 175 variables per day and 175*175 constraints",
+        "Convex hulls and lazy constraints were 'not that great'"
+      ],
+      "stack": ["mip", "milp", "lp-relaxation", "redundant-constraints", "branching-variables"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r13",
+      "rank": 13,
+      "team": "John does California",
+      "medal": "gold",
+      "score": "68888.04",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/john-does-california-john-does-california-odyssey-", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL: https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126254"},
+        {"url": "https://github.com/jfpuget/Kaggle_Santa_2019", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "A three-person team that started from the public notebook vipito/santa-ip (LP assignment, caps on day-to-day occupancy change, local search) and moved after a few days to the exact model with binary x (family, day), y (day, occupancy) and z (day, occupancy, next-day occupancy), solved with CPLEX. The team also used a chained reassignment search and LNS around a starting solution, which alone could not find the optimum; restricting families to their best 6 choices and fixing 4 days at 125 led to it, and the full model then proved it.",
+      "key_points": [
+        "The optimum came overnight from a 68914.2801 start after limiting families to their best 6 choices and fixing 4 day occupancies to 125",
+        "LNS that keeps daily occupancy close to a starting solution found 68910.94, a deep local optimum; local search and LNS alone could not find the extra dip to 125 that the optimal solution has",
+        "The full CPLEX model proves optimality in less than 3 hours with the optimal solution as MIP start, on 20 cores at 2.6 GHz with 16 GB",
+        "Chained family reassignment search similar to max-flow; LNS with the MIP because local search does not exploit the flow structure of the model",
+        "Team members shared solutions as starting points; typically no run was left for more than a day"
+      ],
+      "what_didnt_work": [
+        "Minimizing the sum of squares of the day-to-day gaps: not very effective",
+        "Solving the 3M-variable model from scratch on day one: seemed infeasible at the time",
+        "Symmetry breaking halved the number of nodes of the proof but the running time was a bit larger"
+      ],
+      "stack": ["cplex", "mip", "milp", "large-neighbourhood-search", "local-search", "warm-start", "variable-fixing", "optimality-proof"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r26",
+      "rank": 26,
+      "team": "UGent Elves",
+      "medal": "silver",
+      "score": "68888.04",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126185", "kind": "kaggle_writeup", "access": "fetched", "note": "The method is in a reply by the handle group16, who states 26th place and a silver medal. The thread also holds comments by A. Fischer (2nd), CPMP (13th), Ole Kroeger (51st) and Louis Yang (79th)."}
+      ],
+      "summary": "A formulation based heavily on hengck23's public model, solved with Gurobi (known only from the Gurobi calls in the posted code) on 2 cores and 16 GB, with two reductions: a 5000 x 10 matrix of choices instead of 5000 x 100 days, and removal of every occupancy-transition variable whose accounting cost exceeds a threshold.",
+      "key_points": [
+        "Families restricted to their 10 listed choices: 5000 x 10 binary variables instead of 5000 x 100",
+        "Occupancy-transition variables of the 100 x 176 x 176 matrix removed when their accounting cost exceeds a threshold: 6020 is called the safest, and lower values such as 2000 worked as well",
+        "Ran on 2 cores with 16 GB of RAM"
+      ],
+      "what_didnt_work": [],
+      "stack": ["gurobi", "mip", "milp", "variable-pruning"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r29",
+      "rank": 29,
+      "team": "Ernee Kozyreff",
+      "medal": "silver",
+      "score": "68888.04",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126364", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://github.com/ekozyreff/kaggle_santa_2019", "kind": "github", "access": "fetched", "note": "README: MIP formulation in a PDF (not read) and a Gurobi Python script; it says the medal was silver because other people were faster."}
+      ],
+      "summary": "A complete MIP formulation in Gurobi, published with code. The author ran it several times, each time eliminating variables believed to be zero and starting from the best solution of the previous run. The last run took about 4 days to find the optimal solution.",
+      "key_points": [
+        "Several runs in a chain: the best solution of each run is saved and used as the starting point of the next",
+        "Variables believed to be zero are eliminated before each run",
+        "The last run took 4 days on the author's computer to find the optimal solution"
+      ],
+      "what_didnt_work": [],
+      "stack": ["gurobi", "mip", "milp", "warm-start", "variable-pruning"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r31",
+      "rank": 31,
+      "team": "Gregor",
+      "medal": "silver",
+      "score": "68888.04",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126225", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.godberit.de/2020/01/15/Kaggle-Christmas-Challenge-2019.html", "kind": "blog", "access": "fetched"}
+      ],
+      "summary": "A min-cost-flow formulation of the accounting cost inside one MIP: a vertex for every (day, visitor level 125 to 300), about 3 million arcs whose cost is the accounting cost of the transition, and linking constraints to the family-day assignment. Gurobi on a quad-core PC with about 12 GB reached the optimum in 37 hours with no custom cuts. The author joined late and writes that the optimum was only good enough for silver.",
+      "key_points": [
+        "Accounting cost expressed as a transition cost on arcs between (day, level) vertices, with flow conservation and one unit of flow from source to sink",
+        "Gurobi with default behaviour: gap of 3% after 5 hours (the forum post says 3 hours), 1% after 12 hours, optimal after 37 hours",
+        "Earlier models show what the exact accounting term is worth: assignment only 15,583,511,274; fixed limit of 30 on the day-to-day change 77,347.70 in about 200 seconds; piecewise-linear limit 73,338.75 after one hour",
+        "First Kaggle competition of the author"
+      ],
+      "what_didnt_work": [
+        "Optimizing only the assignment penalties: accounting cost explodes to 15,583,511,274",
+        "A fixed limit on the day-to-day change (77,347.70) and a piecewise-linear limit (73,338.75, about 6% above the optimum) do not reach the global optimum"
+      ],
+      "stack": ["gurobi", "mip", "milp", "min-cost-flow"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r39",
+      "rank": 39,
+      "team": "Alexey Kuts & Ilya Zverkov",
+      "medal": "silver",
+      "score": "68888.04",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126237", "kind": "kaggle_writeup", "access": "fetched", "note": "The page shows neither author nor rank; the index lists it at rank 39 and the leaderboard gives the team name."}
+      ],
+      "summary": "A chain of four solutions, each seeding the next: 69400 from about five iterations of CBC on a preference-only MILP inside an occupancy band plus a C++ heuristic, 69197 from CPLEX within a two-hour cloud limit on a reduced version of hengck23's formulation, 68910 from Xpress on a reduced MILP in 8 hours, and 68888.04 from Xpress on the full MILP in 8 hours.",
+      "key_points": [
+        "Seeding the solver with a good solution, reducing the number of variables as far as possible and using a good commercial solver are named as crucial",
+        "Reduction: variables with accumulated cost above 6020 removed, and variables outside the LP solution's daily occupancy plus or minus a band of 60 (about 1.5M variables left), later a band of 80",
+        "The band-restricted model reached 68910; the full MILP, for which the post lists the removal of the cost > 6020 variables, reached 68888.04",
+        "No academic license for CPLEX or Gurobi, so the author used a free one-month full Xpress license",
+        "First stage: MILP on preference cost only with about 5000 x 5 variables, daily occupancies within 6 to 8 of the previous iteration, heuristic like xhlulu's kernel on subsets of at most 9 families and choices 0 to 2"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xpress", "cplex", "cbc", "mip", "milp", "warm-start", "variable-pruning", "local-search"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r42",
+      "rank": 42,
+      "team": "author of the rank 42 write-up (Bang Nguyen)",
+      "medal": "silver",
+      "score": "68888.04",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/bang-nguyen-my-optimal-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL: https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126374. The rank comes from the index; the leaderboard row of rank 42 was missing from the extract."}
+      ],
+      "summary": "Two stages on a MacBook. A relaxed model with continuous 5000 x 10 preference variables, binary 100 x 176 x 176 accounting variables and extra quadratic constraints gives an estimate of each day's occupancy in about 25 minutes. A MIP restricted to plus or minus 5 around that estimate then runs in under 10 minutes. The author got Gurobi 9.0 under an evaluation license, and the post implies, without stating it, that Gurobi produced 68888.04; an earlier OR-Tools SCIP run in a different occupancy band had stopped at 68910.94.",
+      "key_points": [
+        "Quadratic constraints, used only in the relaxed model, force the relaxation to use two adjacent occupancies for a day, so its accounting cost is no longer too optimistic",
+        "MIP within plus or minus 5 of the estimated occupancy of each day runs in under 10 minutes",
+        "OR-Tools SCIP reached only 68910.94: 7 h 29 min wall time, 2 d 9 h of CPU, 33,180 nodes, in a band of plus or minus 11 where day 22 is not at 125; the 68888.04 solution has day 22 at 125",
+        "Accounting variables with cost >= 500 set to 0, after Ernee's report that >= 300 worked",
+        "Nine days fixed at occupancy 125 and minimum occupancies set for five more days in the relaxed model",
+        "The author says it took months to find and doubts open-source tools alone reach the optimum in reasonable time"
+      ],
+      "what_didnt_work": [
+        "OR-Tools SCIP: 68910.94, found 'by luck' in a different occupancy band",
+        "OR-Tools GLOP for the relaxed model, tried by a commenter: no quadratic constraints, accounting variables came out continuous and the occupancy cost very high"
+      ],
+      "stack": ["gurobi", "mip", "milp", "lp-relaxation", "quadratic-constraints", "variable-pruning"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r48",
+      "rank": 48,
+      "team": "Tyler Richardett",
+      "medal": "silver",
+      "score": "68898.25",
+      "sources": [
+        {"url": "https://github.com/tyler-richardett/kaggle_santa_tour_2019", "kind": "github", "access": "fetched"}
+      ],
+      "summary": "Eight attempts over the competition, from a greedy heuristic to a Gurobi MILP with more than 3 million accounting variables indexed by day, that day's attendance and the previous day's. The model first lacked the constraints that link accounting variables of consecutive days. With them, pruning and warm starts, the best run ended at 68,898.25; the warm-started run of the seventh attempt had ended at 68,913.97 with a lower bound still in the 68,770s.",
+      "key_points": [
+        "Final run: accounting variables above $300 and preference variables outside each family's top 10 removed, seeded with a 77,251.19 solution, about 48 hours on a 16 vCPU, 64 GB server, result 68,898.25",
+        "The fourth attempt lacked the linking constraints for consecutive days and branched from a wrong bound of 65,303; with them the seventh attempt branched from 67,309.11",
+        "Other runs ended at 68,913.97 (from 68,922.93, about 39 hours) and 68,920.92 (from 70,229.21, 28 hours)",
+        "A soft cap on the day-to-day attendance change gave starting solutions in the 76,900s; a greedy single-family heuristic ran 8 hours from 223,278",
+        "The author writes that he was a bit disappointed not to be among those with an optimal solution"
+      ],
+      "what_didnt_work": [
+        "Julia, JuMP and Ipopt on the non-linear model: very little success",
+        "Greedy search from the preference-only solution: accounting cost of about $15.37 billion",
+        "A preference-only search with the target 62,868 and random seeds: best objective above $30 million"
+      ],
+      "stack": ["gurobi", "mip", "milp", "greedy-heuristic", "warm-start", "variable-pruning"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r51",
+      "rank": 51,
+      "team": "Ole Kröger",
+      "medal": "silver",
+      "score": "about 20 above the optimum (the post gives no exact final score)",
+      "sources": [
+        {"url": "https://opensourc.es/blog/kaggle-santa-2019-final/", "kind": "blog", "access": "fetched"},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126185", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by Ole Kroeger (51st): ran hengck23's model for 4 days, no improvement for about 12 hours, then stopped it."},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/phantom-peeing-farmers-our-trick", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by Ole Kroeger (51st): he missed point 3 of the post (the separate variable to branch on) and did not reach the optimum."}
+      ],
+      "summary": "Hungarian method, then a swap local search with simulated annealing at about 1 million swaps per second that produced 69xxx solutions, then the public MIP formulation in Gurobi through Julia's JuMP. The MIP ran 4 days and ended in a deep local optimum a bit more than 20 above the global optimum. After the deadline the author added three changes from the top write-ups and found and proved the optimum.",
+      "key_points": [
+        "During the competition: the full public formulation in Gurobi with MIPGap = 0.0 and lazy constraints, 4 days, stopped a bit more than 20 above the optimum",
+        "After the deadline: MIPFocus = 3 (work on the bound), every family capped at a $500 gift (the x variables above it set to 0) and an extra integer occupancy variable to branch on; from 69xxx starts the optimum under the cap was found and proved in about 44 hours, and the proof without the cap took another 21 hours",
+        "The author names what he missed: he did not reduce the search space at first and did not give the solver the occupancy variable to branch on",
+        "Simulated annealing over swaps got stuck in a deep local optimum"
+      ],
+      "what_didnt_work": [
+        "Gurobi's MIPFocus and Heuristics settings as first tried did not help",
+        "A model with the occupancy of the current day plus the difference to the next day gave worse results",
+        "Swap pattern a to B, b to C, c to A was worse than a to B, b to C, c to D"
+      ],
+      "stack": ["gurobi", "julia", "jump", "mip", "milp", "simulated-annealing", "local-search", "hungarian-method"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/r79",
+      "rank": 79,
+      "team": "team of Louis Yang, Chen-Hsi (Sky) Huang and Hope Chen (team name not established)",
+      "medal": "silver",
+      "score": "68924.84",
+      "sources": [
+        {"url": "https://github.com/louis925/kaggle-santa-tour", "kind": "github", "access": "fetched", "note": "README gives the team, 79th of 1620 and the score, and names a CPLEX MIP script and a 'cplex group search scan' notebook. It does not describe the method."},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126185", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by Louis Yang (79th) on what the team missed."}
+      ],
+      "summary": "A CPLEX-based MIP and a group search. In a comment on the rank 26 thread, Louis Yang reports that the team ran the same public model for 3 days with CPLEX before it ran out of memory, and that it had not added the redundant constraints at first.",
+      "key_points": [
+        "Finished 79th of 1620 with 68924.84, about 37 above the optimum",
+        "The public formulation ran 3 days in CPLEX and then ran out of memory",
+        "The redundant constraints were not in the model at first; the author's own reading is that fewer threads with a longer run, or Gurobi, would have helped"
+      ],
+      "what_didnt_work": [
+        "Running the public model in CPLEX, by the author's own reading with too many threads: out of memory after 3 days"
+      ],
+      "stack": ["cplex", "mip", "milp", "group-search"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/u1",
+      "rank": null,
+      "team": "team of the author of 'How we achieved bronze with public kernels...' (TJ Klein, with sahib12 and franciscoescobar)",
+      "medal": "bronze",
+      "score": "69095",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/discussion/126448", "kind": "kaggle_writeup", "access": "fetched", "note": "The post gives the score and, in its title, the bronze medal, but not the rank."}
+      ],
+      "summary": "A loop of three modified public kernels: a stochastic search (golubev), a MIP that optimizes the preference cost (golubev) and a PyTorch optimizer (chudak) used to leave local minima, repeated for a long time until 69095. The team was in the silver zone with a bit over a week left and dropped when other teams got their MIP solvers to work.",
+      "key_points": [
+        "Loop: stochastic search, then preference-only MIP, then PyTorch optimization to leave the local minimum, then stochastic search again",
+        "Most early gains came from the stochastic search, which then ran into local minima",
+        "Final 69095, about 207 above the optimum; no further gain after that"
+      ],
+      "what_didnt_work": [
+        "Gurobi and LocalSolver: no luck, which the author puts down to the team's lack of expertise with MIP solvers",
+        "Stochastic search alone: stuck in local minima"
+      ],
+      "stack": ["stochastic-search", "local-search", "mip", "pytorch", "public-notebook-blend"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "santa-workshop-tour-2019/i1",
+      "title": "The whole objective was solved as one exact MILP, with the accounting penalty as a transition cost over (day, occupancy, next-day occupancy), instead of a loop of stochastic search and a preference-only MIP",
+      "category": "problem_framing",
+      "gap_type": "better_execution",
+      "winners_did": "Every team read that reached 68888.04 (ranks 1, 2, 6, 13, 26, 29, 31, 39, 42) solved a MIP. In the write-ups that describe the model, the non-convex accounting penalty is inside it: a variable or arc for each pair of occupancies of neighbouring days, which makes the penalty a path or flow cost, next to family assignment variables. Ranks 6 and 26 say they built on hengck23's public formulation and rank 39 calls its model similar to it; rank 29's post only names a MIP and leaves the model to a PDF that was not read. Rank 31 states it as a min-cost-flow over (day, visitor level) vertices with about 3 million arcs and let Gurobi run with no custom cuts. Rank 13 says that local search does not exploit the flow structure of the model and gives this as the reason for its large neighbourhood search with the MIP; it also used a chained reassignment search in the style of max-flow.",
+      "field_did": "The bronze team read (rank not stated, 69095) looped three public kernels: stochastic search, a MIP on the preference cost only, and a PyTorch optimizer to leave local minima. It tried Gurobi and LocalSolver without result and fell out of the silver zone in the last week as others got their MIP solvers to work. Approximations of the penalty also fell short in the hands of teams that later switched: caps on the day-to-day change gave rank 31 77,347.70 and 73,338.75 and rank 48 the 76,900s. The exact formulation was public in the forum (hengck23), so this was not a hidden idea; the silver teams at ranks 48, 51 and 79 used it too and ended 10 to 37 above the optimum for the reasons in the other insights.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The accounting penalty depends on pairs of neighbouring occupancies and is non-convex, so moves of single families or swaps see a rugged landscape, and a preference-only MIP ignores the term that blows up. With one binary per occupancy pair the penalty becomes linear, the family assignment becomes a transportation problem attached to a path, and branch and bound can both find the optimum and prove it.",
+      "impact": "Rank 31: 77,347.70 (fixed limit of 30 on the day-to-day change), 73,338.75 (piecewise-linear limit, one hour), 68,888.04 (flow MILP, 37 hours). Bronze team with the public-kernel loop: 69095.",
+      "transfer": "When a penalty couples only neighbouring positions and each position has a few hundred possible states, enumerate the state pairs as binaries or arcs and hand the exact model to a MIP solver before investing in more local search moves; check the forum for such a formulation and spend the effort on making it run.",
+      "ranks": [1, 2, 6, 13, 26, 29, 31, 39, 42],
+      "evidence": [
+        {"url": "https://www.godberit.de/2020/01/15/Kaggle-Christmas-Challenge-2019.html", "quote": "The accounting costs can then be expressed as a transition cost.", "note": "Blog of rank 31, with the scores of the earlier models"},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/john-does-california-john-does-california-odyssey-", "quote": "Local search is powerful, but it does not exploit the flow structure present in the model"},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/discussion/126448", "quote": "we quickly ran into local minima that we could not get out of", "note": "Bronze team; also 'We did not have any luck with Gurobi or LocalSolver'"},
+        {"url": "https://github.com/tyler-richardett/kaggle_santa_tour_2019", "quote": "I realized I would have to solve the full problem, without any heuristics.", "note": "Rank 48 README"},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/leaderboard", "note": "68888.04 for ranks 2, 6, 13, 26, 29, 31 and 39; the rows of ranks 1 and 42 are missing"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["milp", "mixed integer programming", "linearization", "min-cost flow", "shortest path", "non-convex penalty", "exact method", "santa"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/i2",
+      "title": "A consistency equality between the transition variables of neighbouring days, redundant for integer solutions, lifts the LP bound by about 2,000; rank 6 added a per-day occupancy variable for the solver to branch on",
+      "category": "search_optimization",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 6 started from the LP of hengck23's public formulation and calls the equality sum_i M_d[i][j] == sum_k M_{d+1}[j][k] the core trick 'in that LP': it forces the occupancy that day d's transition ends in to be the one day d+1's transition starts from, is not needed for integer solutions and pushes the LP bound higher. What rank 6 calls its own trick is to add that sum as a separate variable so that the solver can cut and branch on it. Rank 1 lists flow conservation between consecutive days among its constraints. Rank 42 tightened its relaxed model in another way, with quadratic constraints that force a day to use two adjacent occupancies.",
+      "field_did": "Rank 79 writes that its team had not added the redundant constraints at first, ran the public model for 3 days in CPLEX and ran out of memory. Rank 48's first MILP lacked the constraints that link the accounting variables of consecutive days, branched from a bound of 65,303 and found no solution; with them its seventh attempt branched from 67,309.11, but the warm-started run of that attempt still had a lower bound in the 68,770s. The equality alone did not close the gap: rank 51 had it in his model during the competition, writes under rank 6's post that he missed the separate branching variable and did not reach the optimum, and added an integer occupancy variable after the deadline.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Without the equality the LP relaxation can split a day's occupancy across several values and pair them in ways no integer schedule allows, which makes the accounting cost look cheaper than it is. The bound is then loose, the tree grows until memory runs out, and the solver cannot prune near-optimal solutions. Branching on the occupancy of a day decides 176 x 176 transition binaries at once.",
+      "impact": "Root bound 65,303 without the linking constraints and 67,309.11 with them (rank 48). A question by group16 (rank 26) under rank 6's post gives the lower bound as '67K vs 65K' with and without the equality. Optimum 68888.04.",
+      "transfer": "When a MILP built from pairwise state variables does not close, look at what fractional solutions the LP relaxation uses and add constraints that are redundant for integers but forbid them (flow conservation between consecutive stages), and add an aggregate variable per stage for the solver to branch on.",
+      "ranks": [1, 6, 42],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/phantom-peeing-farmers-our-trick", "quote": "It is obviously redundant for integer only formulation.", "note": "Author's reply on why the equality raises the lower bound; the post itself states the equality and 'so solver can branch on it'"},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/bang-nguyen-my-optimal-solution", "quote": "In the LP model, they force the relaxation to use two adjacent occupancies for a day."},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126185", "quote": "I guess we should have use less threads and run longer or use Gurobi.", "note": "Comment by Louis Yang (79th), who also says the team had not added the redundant constraints at first"},
+        {"url": "https://github.com/tyler-richardett/kaggle_santa_tour_2019", "note": "Fourth and seventh attempts: bound 65,303 without and 67,309.11 with the linking constraints"},
+        {"url": "https://opensourc.es/blog/kaggle-santa-2019-final/", "quote": "is not really needed but makes the solving faster", "note": "Rank 51 on the constraint between consecutive days, which was in his model during the competition"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["lp relaxation", "valid inequalities", "redundant constraints", "flow conservation", "lower bound", "branching variable", "branch and bound", "tight formulation"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/i3",
+      "title": "The 3-million-variable model was cut down before solving: transitions costlier than a budget removed, families limited to their top choices, occupancies held in a window around an incumbent that is re-centered",
+      "category": "search_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 removed day-pair variables by bound arguments and then ran a MIP large neighbourhood search with daily loads within TR (20 to 120) of the start solution. Rank 2 fixed the occupancy indicators far from the incumbent to zero, solved, and re-centered on each better solution; it gives a window of 20 for the follow-up competition and says it used the same approach on the original, without a window size for it. Rank 13 used LNS around a start, the best 4 or 6 choices and some days fixed at 125. Rank 26 used 5000 x 10 choice variables and dropped transitions costlier than 6020 or 2000, on 2 cores. Rank 39 dropped cost > 6020 and kept a band of 60 (its 69197 run), then 80 (its 68910 run), around the LP occupancies, and reached the optimum with the full model, for which it lists only the cost > 6020 removal. Rank 42 solved within plus or minus 5 of an estimated occupancy and set transitions >= 500 to zero. Rank 29 eliminated variables believed to be zero between warm-started runs.",
+      "field_did": "Rank 51 ran the full public formulation in Gurobi for 4 days without reducing the search space and stopped a bit more than 20 above the optimum; with a $500 cap per family, a bound-focused setting and a branching variable added after the deadline, the same solver found and proved the optimum in about 44 hours. Rank 79 ran the public model for 3 days in CPLEX until it ran out of memory. Reduction alone was not enough: rank 48 pruned as hard as the top teams (cost > $300, top 10 choices) and still ended at 68,898.25.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Almost all of the 100 x 176 x 176 transition variables can never be in a good solution, because one such transition alone costs more than the whole accounting budget of a decent schedule, and the optimum places every family in its top few choices. Removing them shrinks the LP that is re-solved at every node from days to minutes, which turns the solver into a fast neighbourhood search that can be repeated from each new incumbent.",
+      "impact": "Rank 42: the windowed MIP runs in under 10 minutes on a MacBook. Rank 1: a solution of at most 70134 in roughly 70 minutes after the bound-based removal. Rank 51: 4 days without reduction ended about 20 above the optimum; about 44 hours to find and prove it with the cap, the bound focus and the branching variable (after the deadline, three changes at once).",
+      "transfer": "When an exact model is too large to solve whole, delete the variables that a known good solution rules out (cost above the remaining budget, choices no good solution uses), solve inside a window around the incumbent, re-center and repeat, and only at the end widen the window or run the full model for the proof.",
+      "ranks": [1, 2, 13, 26, 29, 39, 42],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/santa-2019-revenge-of-the-accountants/discussion/126380", "quote": "The key idea is to reduce the model size (by fixing many variables to 0).", "note": "Rank 2, written for the follow-up problem; the post says the approach is very similar to the one for the original"},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126185", "quote": "the safest threshold is 6020, but lower thresholds such as 2000 worked as well", "note": "Reply by group16 (rank 26)"},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126237", "quote": "It was crucial to seed solver with good solution, reduce number of variables in formulation as much as possible"},
+        {"url": "https://opensourc.es/blog/kaggle-santa-2019-final/", "quote": "I wasn't able to find the optimal solution which means it didn't finish (well I canceled it before).", "note": "Rank 51; the post then lists the three changes made after the deadline"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["variable fixing", "variable pruning", "large neighbourhood search", "lns", "matheuristic", "model reduction", "window around incumbent", "warm start", "mip start"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/i4",
+      "title": "68910.94 was a deep local optimum that window searches kept returning; the last 22.90 needed one more day at the 125 minimum, found by fixing days to 125 or by the full model",
+      "category": "search_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 13's LNS around a starting solution found 68910.94 and could not find the extra dip to 125 that the optimum has; the optimum came overnight from a 68914.2801 start once four day occupancies were fixed to 125 and families limited to their best 6 choices. Rank 42's 68910.94 came from a band of plus or minus 11 in which day 22 is not at 125, while the 68888.04 solution has day 22 at 125. Rank 39 reached 68910 with the band-restricted MILP and then 68888.04 with the full MILP, for which its post lists one reduction, the removal of transitions costlier than 6020.",
+      "field_did": "Rank 51's 4-day run ended in a deep local optimum 'a bit more than 20' above the optimum; 68910.94 is 22.90 above it, so this is probably the same solution, which is the surveyor's inference. Rank 48's runs ended at 68,898.25, 68,913.97 and 68,920.92. On the leaderboard rank 49 finished at exactly 68910.94 and rank 47 at 68894.40; neither has a write-up that was read.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The good schedules have a weekly pattern in which occupancy falls to the 125 minimum on some days. Going from 68910.94 to the optimum moves one more day down to 125, a change of many families at once that lies outside any narrow occupancy window around the 68910.94 solution and that swaps of a few families cannot reach, so every search centred on that solution reports it as optimal for its neighbourhood.",
+      "impact": "68910.94 to 68888.04, a difference of 22.90. On the leaderboard ranks 47 (68894.40) and 48 (68898.25) lie between the two values, and rank 49 is at 68910.94 itself.",
+      "transfer": "When a window search around the incumbent stops improving and several independent runs report the same value, compare the structure of good solutions (which positions sit at a bound) and test structural hypotheses directly by fixing those positions, or pay for one run of the unrestricted model.",
+      "ranks": [13, 39, 42],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/john-does-california-john-does-california-odyssey-", "note": "68910.94 as a deep local optimum of LNS; the optimum overnight from 68914.2801 with the best 6 choices and 4 day occupancies fixed to 125"},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/bang-nguyen-my-optimal-solution", "quote": "SCIP in ortools can only get me to 68910.94.", "note": "And the author's reply on day 22 at 125"},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126237", "quote": "reached with xpress solver in 8 hours with full milp formulation"},
+        {"url": "https://opensourc.es/blog/kaggle-santa-2019-final/", "note": "Rank 51: deep local optimum a bit more than 20 above the global optimum after 4 days"},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/leaderboard", "note": "Rank 46 68888.04, rank 47 68894.40, rank 48 68898.25, rank 49 68910.94"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["local optimum", "deep local minimum", "structural move", "fix variables", "occupancy 125", "lns limits", "near-optimal plateau"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/i5",
+      "title": "Commercial MIP solvers reached the optimum for two teams whose open-source runs had given 68910.94 and 69400, and both got there on evaluation or trial licenses",
+      "category": "search_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Every optimum write-up read that shows its solver shows a commercial one: Gurobi (ranks 1, 2, 29, 31, 42, and rank 26 by the Gurobi calls in its posted code), CPLEX (rank 13), Xpress (rank 39). Rank 42 got an unrestricted Gurobi 9.0 evaluation license and rank 39, with no academic license for CPLEX or Gurobi, a free one-month full Xpress license. Rank 31 reached the optimum with Gurobi and no custom cuts in 37 hours on a quad-core PC.",
+      "field_did": "No source compares an open-source and a commercial solver on the same model. Rank 42's OR-Tools SCIP run, in a band of plus or minus 11 found before it had the Gurobi license, took 7 h 29 min of wall time and 2 d 9 h of CPU to return 68910.94, and rank 39's CBC stage with heuristics gave 69400 before CPLEX and Xpress took over. As for the field: the bronze team read tried Gurobi and LocalSolver, got nothing from them for lack of MIP experience, and stayed with public Python and PyTorch kernels at 69095. A third-party recap, seen only as a search summary, says CBC and GLPK were overwhelmed by the variable count. A license did not decide everything: ranks 48 and 51 used Gurobi and rank 79 CPLEX and missed the optimum, and a commenter shown as 38th says he reached 68888 without commercial software by merging the occupancy ranges of several 689xx solutions.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The model has millions of binaries and a weak relaxation, so the outcome depends on presolve, cut generation, primal heuristics and parallel tree search, where commercial solvers are far ahead. Rank 31 suspects that Gurobi detects the min-cost-flow part and applies tailored heuristics to it.",
+      "impact": "Same author (rank 42), different occupancy bands: 68910.94 with OR-Tools SCIP after 7.5 hours (plus or minus 11) against 68888.04 after the switch to Gurobi 9.0, where the MIP in a band of plus or minus 5 takes under 10 minutes. Rank 39's chain: 69400 (CBC plus heuristic), 69197 (CPLEX, 2 hours), 68910 and 68888.04 (Xpress, 8 hours each); the stages differ in model as well as solver.",
+      "transfer": "When the task reduces to a large MILP, secure a commercial solver in the first days (academic, evaluation or trial license; the organisers' or a cloud vendor's free tier) and learn its bound-focus and warm-start settings, instead of tuning an open-source solver or a local search for weeks.",
+      "ranks": [1, 2, 13, 26, 29, 31, 39, 42],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/bang-nguyen-my-optimal-solution", "quote": "SCIP in ortools can only get me to 68910.94.", "note": "With the SCIP run statistics in the author's reply to rank 39, and the comment of Pepan (38th)"},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126237", "quote": "I am not from academia, so could not get license for cplex or gurobi"},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/discussion/126448", "quote": "We did not have any luck with Gurobi or LocalSolver"},
+        {"url": "https://www.godberit.de/2020/01/15/Kaggle-Christmas-Challenge-2019.html", "quote": "It likely has special optimizations that detect the min-cost-flow problem part and applies tailored heuristics to it."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["gurobi", "cplex", "xpress", "scip", "cbc", "or-tools", "solver choice", "commercial solver", "license", "tooling"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/i6",
+      "title": "With 46 teams on the optimum, gold went to those who reached it first: short restricted runs and shared incumbents against one long run on a single machine",
+      "category": "teamwork_process",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 13, the last gold, typically let nothing run for more than a day, passed solutions between three members as starting points and says that without the teammates it would not have found the optimum fast enough for gold. Rank 2 writes that on the original problem it was too impatient to wait for the solver for more than 20 minutes or so, and that it iterated restricted models there too.",
+      "field_did": "Silver teams with the same score got there later. Rank 31 joined late and needed one 37-hour Gurobi run on a quad-core PC, and writes that the optimum was only good enough for a silver medal. Rank 29's last run took 4 days, and its repository says the medal was silver because other people were faster. Rank 42 says the solution took months to find. That equal scores are ordered by the time of submission is the surveyor's reading of these statements and of the leaderboard; no rules page was read.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "There is one public instance and a provable optimum, so the score saturates and the ranking among the best teams is by time. A workflow of many short solves that each return an improved incumbent reaches the optimum days before a single unrestricted solve does, and several people running different restrictions from a shared incumbent shorten it further.",
+      "impact": "All rows seen from rank 2 to rank 46 score 68888.04; gold ends at rank 13.",
+      "transfer": "In an optimization competition with a single public instance where the optimum looks provable, treat it as a race: join early, team up to run restrictions in parallel from a shared incumbent, keep each solve short, and submit every improvement at once.",
+      "ranks": [2, 13],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/john-does-california-john-does-california-odyssey-", "quote": "Without them I would not have found the optimum that fast, therefore would not get a gold medal for sure."},
+        {"url": "https://www.kaggle.com/c/santa-2019-revenge-of-the-accountants/discussion/126380", "note": "Rank 2: too impatient to wait for the solver for more than 20 minutes or so on the original problem"},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126225", "quote": "It finds the optimal solution within 37 hours"},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126364", "quote": "In the last run my computer took 4 days to find the optimal solution."},
+        {"url": "https://github.com/ekozyreff/kaggle_santa_2019", "quote": "because other people were faster then me", "note": "Rank 29 on why the medal was silver"},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/leaderboard", "note": "Rows seen from rank 2 to 46 at 68888.04; gold at rank 13, silver at rank 14"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["tie-break", "time to optimum", "race", "saturated leaderboard", "team merge", "shared incumbent", "iteration speed"]
+    },
+    {
+      "id": "santa-workshop-tour-2019/i7",
+      "title": "Rank 1 derived its variable removals from provable bounds, a preference-only lower bound against the public leaderboard's best score, and used the same bounds to prove when to stop",
+      "category": "search_optimization",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 solved a MIP on the preference cost alone for a lower bound (LB_pref >= 43622, under a minute), took the best public leaderboard score (70888) as an upper bound, concluded that the accounting cost is at most 27266 and removed every day-pair variable with a larger penalty. The smaller model raised the preference bound to 54412 in about 10 minutes, and the loop continued with better incumbents. At the end it ran the first MIP with all bounds and the best solution for about a day, with Gurobi set to work on the bound, to prove optimality. Rank 13 also proved optimality, in under 3 hours from the optimal MIP start.",
+      "field_did": "The lower-ranked write-ups read chose their removals by judgment and did not prove them safe: rank 29 eliminated variables it believed were zero, rank 26 used 6020 or 2000 as thresholds that worked, rank 42 used 500 because 300 had worked for another participant, and rank 48 removed choices outside the top 10 on the observation that all families landed in their top five, and costs above $300 without a stated reason. No source says that the field lacked bound-based removal; the contrast is its absence from these write-ups.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "A removal justified by a lower bound and an upper bound cannot cut off the optimum, so the reduced model stays exact and its result is a proof. A guessed threshold makes the model fast but leaves open whether a stalled run is at the optimum or has lost it, which matters in a competition where everyone needs to know whether 68888.04 can still be beaten.",
+      "impact": "LB_pref 43622 to 54412 after the first round of removals; full MIP with the reductions at 70134 or below in roughly 70 minutes; proof of optimality in about a day.",
+      "transfer": "When the objective splits into two non-negative parts and one part alone is easy to bound from below, use the best known total (your own or the leaderboard's) to cap the other part and delete every variable that exceeds the cap; repeat as the incumbent improves.",
+      "ranks": [1, 13],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/felixoneberlin-how-to-win-santa-s-workshop-tour", "quote": "For this run I changed the parameters of Gurobi to aggressively work on the bound.", "note": "The bound steps (43622, 70888, 27266, 54412) are in the first half of the post"},
+        {"url": "https://www.kaggle.com/competitions/santa-workshop-tour-2019/writeups/john-does-california-john-does-california-odyssey-", "quote": "It proves optimality in less than 3 hours, when mip start is our optimal solution."},
+        {"url": "https://www.kaggle.com/c/santa-workshop-tour-2019/discussion/126364", "quote": "I did several runs, eliminating variables that I believed were zero"},
+        {"url": "https://github.com/tyler-richardett/kaggle_santa_tour_2019", "note": "Rank 48: top-10 cut chosen from observation; no reason given for the $300 cut"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["lower bound", "upper bound", "bound-based fixing", "reduced cost fixing", "optimality proof", "leaderboard as upper bound", "exact reduction"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 19,
+    "limitations": "The leaderboard extract lacked the rows of ranks 1, 23 and 42 and stopped at rank 49, so the team name of rank 1 is the handle of the write-up author (felixoneberlin; a third-party post calls it first place) and that of rank 42 is the author Bang Nguyen, with both ranks taken from the index. The overview page shows 1,618 teams and the leaderboard pager 1620; the record uses 1620, which the index and a rank 79 README also give. The rank 2 write-up is posted in the follow-up competition Revenge of the Accountants, names no author on the page and describes the original problem only in passing; its link to rank 2 rests on a comment by A. Fischer (shown as 2nd) and on rank 13's reference. The rank of the bronze team is not stated in its post, so it is recorded as u1 and the bronze cutoff score is not established. The team name of rank 79 is not established. The index thread 'Santa 2019 Medal Solutions' came back without its body. hengck23's public formulation (discussion 120764) and the public notebooks were not read; the baseline rests on how the write-ups describe them. The Towards Data Science article and the parasec.net post were seen as search summaries only; the README of the rank 29 repository was read, but not the PDF with its MIP formulation. No rules page was read, so the ordering of tied scores by submission time is inferred from the leaderboard and from the write-ups. Rank 3 to 5 and 7 to 12 have no write-up that was found. Quotes were returned by an extraction model and may differ in punctuation."
+  }
+}

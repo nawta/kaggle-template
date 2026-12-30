@@ -1,0 +1,725 @@
+{
+  "schema_version": 1,
+  "slug": "two-sigma-connect-rental-listing-inquiries",
+  "title": "Two Sigma Connect: Rental Listing Inquiries",
+  "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries",
+  "year": 2017,
+  "kind": "recruitment",
+  "domains": ["tabular", "text_nlp"],
+  "task_types": ["multiclass_classification", "ordinal_regression"],
+  "traits": ["leak_present", "group_structure", "multi_stage_pipeline"],
+  "metric": "Multi-class logarithmic loss",
+  "n_teams": 2480,
+  "summary": "Predict the interest level (low, medium, high) that a RentHop rental listing in New York receives, from about 110,000 train and test listings with price, rooms, coordinates, creation time, manager_id, building_id, free-text description, a feature list and photos. Who posted the listing (manager_id, a high-cardinality categorical) had a very high feature importance in a silver-medal author's model, groups of near-duplicate listings gave rank 11 some of his stronger features, and the creation time of each listing's image folder in the image archive leaked the target.",
+  "baseline": "Between them, the write-ups credit these public kernels, each write-up only some of them: likelihood encoding of manager_id (the 'it is lit' and 'manager_skill' kernels), gdy5's 'CV statistics' of features per manager and interest level, a 'better prior' correction, a LightGBM starter, and KazAnova's StackNet example script, which the rank 2 author calls a new baseline. A silver-medal blog (top 5%) describes a recipe in this style: XGBoost on kernel-style features, StackNet on its out-of-fold predictions and seed averaging. Where the kernels alone placed was not established.",
+  "what_separated_top": "Ranks 1, 2, 3, 11 and 12 each had one model near 0.505 to 0.507 before stacking (private at ranks 1, 2 and 12, public at ranks 3 and 11), with manager-centred group statistics among the features at ranks 2, 3 and 12 and time-conditioned likelihood features at ranks 2 and 12, while ranks 42 and 32 (silver) had single models at 0.511 and 0.516 private. Stacking gained 0.012 at rank 2 and about 0.010 at rank 11, against 0.004 at rank 42 and 0.015 at rank 32. The image-folder timestamp leak was known to ranks 3 and 11, then published near the end by the rank 11 author, after which ranks 1, 2, 12 and 42 used it; one silver-medal author fell from the 70s to the 120s overnight before he added it.",
+  "leaderboard_note": "Private scores: rank 3 0.49326, rank 14 (last gold) 0.49775, rank 15 (first silver) 0.49786, rank 49 0.50298. The rank 2 author reports 0.49302 private in his write-up. The rows of ranks 1, 2, 9 and 11 were missing from the leaderboard extract, and the bronze cutoff was not seen. No public to private shake-up is reported; the reshuffle that the silver blog author describes came from the publication of the leak before the deadline.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Returned ranks 3 to 49 without ranks 1, 2, 9 and 11. Medals shown: gold to rank 14, silver from rank 15."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Gives the metric and 2,480 teams, 46,856 submissions, deadline April 25, 2017."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Lists write-ups at ranks 1, 2, 3, 9, 11, 12, 13, 32 and 47, and 2,488 teams."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/discussion/32404",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "'Why the magic feature works'. The discussion list names CPMP as the author (rank 26 on the leaderboard)."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/r1",
+      "rank": 1,
+      "team": "author of the 1st place repository (plantsgo)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://github.com/plantsgo/Rental-Listing-Inquiries",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README of the repository that the index lists for rank 1."
+        },
+        {
+          "url": "https://raw.githubusercontent.com/plantsgo/Rental-Listing-Inquiries/master/solution.txt",
+          "kind": "github",
+          "access": "fetched",
+          "note": "Same content as the README, with the list of models per stacking run. Some characters are garbled."
+        }
+      ],
+      "summary": "A four-level stack on heavily engineered features. The author split the base features into a 'manager' group (created, description, price) and a 'building' group (bathrooms, bedrooms, latitude, longitude, display address, features, photos) and linked and compared the two groups. Level 2 ran nine model types on each of four datasets, then further runs of six to thirteen model types on one or three of them, level 3 blended xgb, nn and et on the level 2 outputs, and level 4 averaged two level 3 outputs 50/50.",
+      "key_points": [
+        "Best single model: public 0.50379, private 0.50500. Best single NN on log10(X+1): LB 0.535 before the magic feature was added",
+        "Four level 2 datasets: the best single model, features that did not help that model but helped a model on base features, and the public kernels of gdy5 and Branden Murray with the author's features added",
+        "Level 2 models per dataset: xgb, nn, gb, rf, et, lr, xgb_reg, lgb_reg, nn_reg with 5-fold CV, and a last run with knn, ada_reg, rf_reg, gb_reg and et_reg with 10-fold CV. The author notes that the regression models had good importance",
+        "Level 3 blend: ((xgb^0.65) * (nn^0.35)) * 0.85 + et * 0.15, then level 4 as a 50/50 average of two such outputs",
+        "The leak file listing_image_time.csv (image timestamps per listing) was added in a late level 2 run. The author credits KazAnova for publishing it",
+        "The author says he spent a lot of time on feature engineering and submitted many more times than other top competitors"
+      ],
+      "what_didnt_work": [
+        "A feature from the description that classifies the source of the listing improved the public score and hurt the private score",
+        "weiwei's prior correction improved the score by only 0.00001 to 0.00002"
+      ],
+      "stack": ["xgboost", "lightgbm", "neural-network", "extra-trees", "random-forest", "gradient-boosting", "logistic-regression", "knn", "adaboost", "stacking", "4-level-stacking", "regression-on-ordinal-target", "log-transform", "prior-correction", "image-folder-timestamp-leak"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/r2",
+      "rank": 2,
+      "team": "author of the 2nd place write-up (Faron)",
+      "medal": "gold",
+      "score": "0.49302 private, as the write-up reports",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32148",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page reported this address and no /writeups/ address. Rank 2 is from the index; the leaderboard extract has no row for rank 2."
+        }
+      ],
+      "summary": "About 60 base models (32 LightGBM, 9 ExtraTrees, 7 RandomForest, 5 Keras, 3 XGBoost and the base-level predictions of KazAnova's StackNet example) as multi-class, regression and binary models on different feature sets, combined by a 2-layer Keras NN. The features are group statistics, time-series features within groups, likelihood features built in 2-nested cross validation, location clusters and points of interest, and XGB embeddings of the text.",
+      "key_points": [
+        "Best base model, a LightGBM built by grid-search bagging (12 bags, each kept only if it improved the blended CV loss): CV 0.50135, public 0.50557, private 0.50470. A normal 15-bag model: CV 0.50175, public 0.50632, private 0.50508",
+        "Meta-model, a 2-layer Keras NN with early stopping and 35 bags per fold: public 0.49489, private 0.49302. The version with a fixed iteration count and a full pass: public 0.49619, private 0.49450",
+        "Likelihood features with additive smoothing for high-cardinality categoricals and their combinations, also conditioned on time, such as p(y | manager_id, dayofyear), each reduced to a scalar by a dot product with [0,1,2]. They were among the most important features, and the time-related ones gave an extra boost",
+        "All likelihood features were created in a 2-nested cross validation to avoid leakage; base models used 5-fold stratified splits",
+        "Time-series features within groups: target leads, lags and cumsums, creation-time deltas, rolling target means",
+        "KMeans location clusters and points of interest taken from description keywords (subway, supermarket, park and others) with minimum distances and counts",
+        "The best single model scores 0.47400 on unique listings and 0.58954 on duplicates, which are about 20% of the data"
+      ],
+      "what_didnt_work": [
+        "Features meant to predict duplicated or very similar listings did not work out; groups that differ only in created time and contain all three labels stayed hard",
+        "Merging manager_ids that share descriptions reduced cardinality by several hundred and gave little gain",
+        "Images were not used, because public kernels and forum threads showed nothing to extract from them"
+      ],
+      "stack": ["lightgbm", "extra-trees", "random-forest", "keras", "xgboost", "stacknet", "stacking", "likelihood-encoding", "target-encoding", "nested-cv", "kmeans", "bagging", "regression-on-ordinal-target", "image-folder-timestamp-leak"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/r3",
+      "rank": 3,
+      "team": "Little Boat",
+      "medal": "gold",
+      "score": "0.49326",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/little-boat-3rd-place-solution-summary",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The index lists rank 3 under the old address https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32123, which was not fetched in that form."
+        }
+      ],
+      "summary": "Two feature sets that only encode categorical columns, each stacked in three layers. Set I is group statistics (size, mean, std, median, max, min) of 25 numeric features by manager_id and of 10 by bedrooms. Set II is a leaky label encoding in the style of the public 'manager_skill' kernel. The first layer has LightGBM, XGBoost and NN as classification and regression plus the default StackNet models, the second LightGBM and NN, and the third a weighted average of the two ensembles.",
+      "key_points": [
+        "The manager_id and bedrooms group statistics mainly contributed to the best single model: XGBoost on feature set I scored 0.507 public, on feature set II 0.511",
+        "Leaky label encoding hurt when manager_id already had a rich representation, so it went into a separate feature set and a separate ensemble",
+        "Features were added group by group until there was no further improvement, and parameters were hardly tuned because tuning did not help with these features",
+        "The author says he found the leak and credits KazAnova for sharing the leak feature; the rank 2 write-up says Little Boat already had much of the leaky information before it was published",
+        "With the leaky label-encoding features, CV was overfitted by about 0.0003 and was consistent"
+      ],
+      "what_didnt_work": [
+        "A CNN on the images, given up after 2 weeks",
+        "Categorical-with-categorical encodings such as manager_id with building_id by one-hot, frequency or TF-IDF plus dimensionality reduction did not help the final model",
+        "Random forest in the first layer scored about 0.58; the NN was about 0.03 worse than the boosted trees",
+        "Encodings by bathrooms and by lat/lon clusters added little"
+      ],
+      "stack": ["lightgbm", "xgboost", "neural-network", "stacknet", "stacking", "group-statistics", "label-encoding", "weighted-average", "regression-on-ordinal-target", "image-folder-timestamp-leak"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/r9",
+      "rank": 9,
+      "team": "author of the 9th place write-up (James Trotman)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/james-trotman-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32146, which reported this address. The leaderboard extract has no row for rank 9."
+        }
+      ],
+      "summary": "A write-up of the feature engineering only. It covers features on the description markup and punctuation, on each manager's posting rhythm, on photo files (size, area, checksums shared between listings), on address cleaning and listing mistakes, on price, and statistics of every numeric feature grouped by manager_id. Models and stacking are not described beyond one mention of XGBoost.",
+      "key_points": [
+        "Statistics of every numeric feature grouped by manager_id; the top manager features by importance were manager_id_mean_fts_date_month and manager_id_mean_cv_price2_ratio",
+        "Per-manager posting-time features: skew, kurtosis and the share of gaps between listings under 10, 1800, 3600 and 86400 seconds. The author suspects that some managers are automated systems posting low quality listings in fast bursts",
+        "Photo features from 698,703 files with 476,045 unique CRCs: width, height, file size, CRC counts that show images shared between listings. photos_filesize_max and photos_areas_mean were the best of them, apart from the folder timestamp",
+        "The manager statistics were screened one at a time with a univariate decision tree of depth 1",
+        "Description features: HTML tag statistics after BeautifulSoup parsing, punctuation patterns as categoricals, and zlib compression statistics per manager",
+        "Price per room predicted by linear models from one-hot feature flags, and the price modulo 100 as a categorical"
+      ],
+      "what_didnt_work": [
+        "The author did not clean the rows with building_id '0' because it was laborious",
+        "The author says he should have tried more compressors than zlib and done more with the price modulo 100"
+      ],
+      "stack": ["xgboost", "group-statistics", "image-metadata", "beautifulsoup", "zlib", "decision-stump-feature-screening"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/r11",
+      "rank": 11,
+      "team": "author of the 11th place write-up (KazAnova)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/kazanova-my-approach",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32116, which reported this address. The leaderboard extract has no row for rank 11."
+        }
+      ],
+      "summary": "About 100 models, most of them generated automatically and about 20% from StackNet, stacked with equal weights on a GBM, an NN and a linear model. Some of his stronger features come from groups of duplicate listings sorted by time, with lead and lag of price, feature count, description length and time difference. The author published the leak during the competition and says he would likely have finished 2nd without doing so.",
+      "key_points": [
+        "Best single XGBoost on the public leaderboard: 0.521 before the leak and 0.507 after it. Final stack: about 0.497",
+        "Duplicate groups (listings that share manager, building, address, description or coordinates and differ only by price) sorted by time, with lead and lag features, group aggregates and ranks, and -999 outside a group. The author says in a reply that the lead and lag gain held on both CV and the leaderboard",
+        "The author's reading of the duplicates is a bidding process in which people kept changing prices and features",
+        "Models were generated by varying the null-fill value, the categorical encoding, numeric transforms, interactions, the algorithm (forest, GBM, NN, linear, libfm, kNN) and hyperparameters; the automation gave a decent boost and the manual work more",
+        "Numeric features binned into equal-population groups and up to 3-way interactions, encoded as one-hot, likelihood or counts, chosen by forward and backward selection with cross-validation",
+        "Missing and wrong building_id values filled by coordinate and address closeness, for a small boost"
+      ],
+      "what_didnt_work": [
+        "The linear model in the final stacker over-fitted quite a bit, as the author found later"
+      ],
+      "stack": ["xgboost", "lightgbm", "keras", "stacknet", "random-forest", "extra-trees", "libfm", "knn", "stacking", "lead-lag-features", "duplicate-groups", "likelihood-encoding", "forward-backward-feature-selection", "image-folder-timestamp-leak"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/r12",
+      "rank": 12,
+      "team": "b.e.s.",
+      "medal": "gold",
+      "score": "0.49680",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/b-e-s-12th-place-approach",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The index lists rank 12 under the old address https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32118, which was not fetched in that form."
+        }
+      ],
+      "summary": "One strong XGBoost (depth 4, about 140 features, 0.50460 private) and a thin stack on top: about 15 first-level models that regress the interest as 0/1/2 or classify one level against the rest, two second-level models (XGBoost and LightGBM), and their geometric mean with a prior correction. The feature block with the largest gain is a set of 8 Bayesian rating features.",
+      "key_points": [
+        "Single best model: XGBoost with trees of depth 4 and about 140 features, 0.50460 on the private leaderboard",
+        "Bayesian rating features for manager, building, DBSCAN clusters, hour, first feature, and combinations such as manager+month and manager+day-of-year gave the most significant boost. The rating is (sum of the group's ratings + global mean * reg) / (group size + reg), with one tuned parameter",
+        "About 25 grouped statistics by manager, building, display_address and DBSCAN cluster, such as min, max and median price and counts of managers and buildings per cluster",
+        "The leak entered as three binary variables for blocks of the image creation time: the first 4 days, the last day, and the rest",
+        "The author says the first-level models were not diverse enough, given a single model that was already good",
+        "Cluster and hour rating features together added about 0.002"
+      ],
+      "what_didnt_work": [
+        "No useful features from the groups of duplicated listings, which KazAnova found powerful",
+        "Bayesian features for building_id did not change the local CV; the author kept them",
+        "Many other ideas gave no improvement"
+      ],
+      "stack": ["xgboost", "lightgbm", "dbscan", "bayesian-target-encoding", "group-statistics", "stacking", "geometric-mean", "prior-correction", "one-vs-all", "regression-on-ordinal-target", "image-folder-timestamp-leak"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/r13",
+      "rank": 13,
+      "team": "qianqian",
+      "medal": "gold",
+      "score": "0.49710",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/qianqian-solution-share-13",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The index lists rank 13 under the old address https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32156, which was not fetched in that form."
+        }
+      ],
+      "summary": "A weighted average of two stacking procedures on 5-fold stratified out-of-fold predictions. One stacks base models on two feature sets. The other trains each base model 50 times on a random 75% of the features and feeds all outputs to a second layer, for 900 metafeatures. The features add TF-IDF plus NMF over pairs of categorical IDs and a DeepWalk embedding of the manager and building relation to simple counts and ratios.",
+      "key_points": [
+        "Random-subset stacking: for each of XGB, ET and RF, 50 rounds on a random 75% of the feature set, giving 50 * 3 classes * 3 models * 2 feature sets = 900 metafeatures",
+        "TF-IDF then NMF over manager by building, manager by street, manager by display address and building by manager or street, fitted on train and test together",
+        "A DeepWalk embedding of the manager by building TF-IDF matrix",
+        "Group means of price per room, creation-time differences and counts, and the hourly posting profile",
+        "Tree models take label encoding; NN, LR and LinearSVC take one-hot encoding",
+        "The author thanks KazAnova for sharing the magic feature and does not describe how he used it"
+      ],
+      "what_didnt_work": [
+        "Many base models were tested (NN, LR, LinearSVC, gblinear among them) and only XGB, ET and RF were kept for the random-subset stacking"
+      ],
+      "stack": ["xgboost", "extra-trees", "random-forest", "tf-idf", "nmf", "deepwalk", "stacking", "random-feature-subsets", "group-statistics"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/r32",
+      "rank": 32,
+      "team": "Jan Kaczmarczyk",
+      "medal": "silver",
+      "score": "0.50068",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/jan-kaczmarczyk-solution-share-32-place",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The index lists rank 32 under the old address https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32364, which was not fetched in that form."
+        }
+      ],
+      "summary": "A deep stack on a weak single model. About 40 first-level models, mostly regression, on features taken largely from public kernels, then about 50 second-level models that include StackNet runs, then XGBoost with recursive feature elimination and an average of the 5 best. Everything ran in a nested 10 by 10 cross-validation with the same outer folds at all levels. The author names the lack of a well-performing single model as his main problem.",
+      "key_points": [
+        "Best single model: CV 0.5065, public 0.51567, private 0.51556. Stacking brought the final private score to 0.50068; an all-in-one StackNet scored 0.50302 private",
+        "manager_id features: one-hot, likelihood estimation from the 'it is lit' kernel, mean target encoding, and 'CV statistics' (median and std of 15 features grouped by manager_id and interest_level) from a public kernel",
+        "Recursive feature elimination on the stacker's inputs by XGBoost 'weight' summed over folds gained about 0.001, and averaging the 5 best elimination models about 0.0002",
+        "A generalized ordinal post-processing built from one-vs-all classifiers, with alpha parameters optimized on CV",
+        "Averaging the predictions of the CV fold models was slightly better than models trained on all data",
+        "Self-assessed misses: no strong single model, no manager_id statistics without grouping by interest_level, no rooms-based features, too few methods in the stack and no NN as the final classifier"
+      ],
+      "what_didnt_work": [
+        "Tuning the first-level models had an inverse effect on the stacked scores",
+        "About a week went into the ordinal classification problem, which stacking then handled efficiently",
+        "Entity embeddings on manager_id did not help",
+        "A sentiment model for generated reviews produced no signal on a few listings",
+        "Feature elimination by 'gain' was worse than by 'weight'",
+        "10 folds were unnecessary; training took about 2 days on a laptop"
+      ],
+      "stack": ["xgboost", "stacknet", "stacking", "nested-cv", "target-encoding", "likelihood-encoding", "recursive-feature-elimination", "ordinal-classification", "one-vs-all", "regression-on-ordinal-target"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/r42",
+      "rank": 42,
+      "team": "happycube",
+      "medal": "silver",
+      "score": "0.50235",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/happycube-solution-sharing-47-w-source-code-link",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The title says #47 and the index lists the write-up at rank 47. The leaderboard row of happycube is rank 42 with 0.50235, and the leaderboard rank is used here."
+        }
+      ],
+      "summary": "LightGBM and XGBoost as classification and regression models on cleaned TF-IDF features, a 'fair value' price model, the outputs of KazAnova's StackNet example, features that another competitor posted the day before, and KazAnova's leak file, combined by an XGBoost stacker. The out-of-fold stacking was written late, on a Monday night (the deadline was Tuesday, April 25), so he could not use it to tune the models as much as he should have. The scores in the write-up are above the final leaderboard score, and the write-up does not explain the difference.",
+      "key_points": [
+        "Best single LightGBM (5-fold average): CV 0.50514, public 0.51050, private 0.51072. After the XGBoost stacker: CV 0.50126, public 0.50715, private 0.50678",
+        "About half of the stacking gain came without stacking several models, which the author compares to a prior correction on steroids",
+        "Stacking the classification and the regression LightGBM added about 0.0006",
+        "A 'fair value' XGBoost model of price trained only on the medium interest class gave the models an anchor",
+        "Self-assessed misses: stacking sooner, validating the stack with out-of-fold CV earlier, more usable models for the stacker and more feature engineering might have put him in gold contention"
+      ],
+      "what_didnt_work": [
+        "The gap between CV and the leaderboard grew as the score improved; the author says he should have varied the features more between models",
+        "A CNN on the descriptions was explored and not used in the final submissions",
+        "A Keras NN stacker was dropped for LightGBM and XGBoost"
+      ],
+      "stack": ["lightgbm", "xgboost", "stacknet", "stacking", "tf-idf", "regression-on-ordinal-target", "image-folder-timestamp-leak"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/u1",
+      "rank": null,
+      "team": "author of a silver-medal blog post (ScarletPan, Myscarlet)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://scarletpan.github.io/2017/04/28/summary-of-get-a-silver-medal-in-kaggle/",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "In Chinese. The author reports a top 5% finish in his first competition; the exact rank is not in the text."
+        },
+        {
+          "url": "https://github.com/ScarletPan/Kaggle-Rental-Listing-Inquireies",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README lists the files only: preprocessing, an XGBoost wrapper, and StackNet tooling."
+        },
+        {
+          "url": "https://zhuanlan.zhihu.com/p/26645088",
+          "kind": "blog",
+          "access": "search_summary",
+          "note": "A copy of the same post. The direct fetch returned HTTP 403, and the page was not sent through the proxy. A search summary gave the drop from the 70s to the 120s."
+        }
+      ],
+      "summary": "A first-time competitor's XGBoost pipeline on features in the style of the public kernels: price ratios, empirical-Bayes encoding of manager_id, building_id and addresses, time features, location clusters and one-hot feature tags. StackNet on the XGBoost out-of-fold predictions and heavy seed averaging came on top. The author's rank fell from the 70s to the 120s overnight when the folder-time feature was posted, and he then added it.",
+      "key_points": [
+        "manager_id was the key feature by importance; the only image feature was the photo count",
+        "Stacking with StackNet on XGBoost out-of-fold predictions added at least 0.003, and averaging about 500 XGBoost fits (10 seeds of 10-fold CV with 5 model seeds each) about 0.002",
+        "Grid search added about 0.001 to 0.002",
+        "The author puts the gain from one magic feature at 0.01 to 0.02 and says the posted folder-time feature reshuffled the leaderboard",
+        "Lessons the author draws: read the discussion forum closely because key features appear there, and guard group features against overfitting"
+      ],
+      "what_didnt_work": [
+        "Text features (keyword extraction, sentiment, word embeddings) and CNN image features were weak",
+        "Greedy add-or-drop feature selection may have discarded features that only help in combination",
+        "The author did not implement the group features of the top solutions"
+      ],
+      "stack": ["xgboost", "stacknet", "stacking", "empirical-bayes-encoding", "seed-averaging", "grid-search", "image-folder-timestamp-leak"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/u2",
+      "rank": null,
+      "team": "author of the write-up 'Great dataset + Solution + 800MB of images Metadata' (Mamy Ratsimbazafy)",
+      "medal": "unknown",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/mamy-ratsimbazafy-great-dataset-solution-800mb-of-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32132, which reported this address. The page does not state the rank; a search summary calls it a 416th place write-up, which was not confirmed on the leaderboard."
+        }
+      ],
+      "summary": "A single model, in an XGBoost and a LightGBM version, from modular feature code. The author extracted the metadata of all images (800MB, thousands of columns) and could not process it within 16GB of memory. He worked on the competition in its first month and came back in its last week.",
+      "key_points": [
+        "Single model with XGBoost and a LightGBM version; no stacking is mentioned",
+        "Extracted and shared the embedded metadata of every image, and ran out of memory on it with Pandas and Paratext on a 16GB machine",
+        "Left the competition after the first month and returned in the last week, when the leak had been discussed",
+        "The author wonders whether the image metadata held another magic feature"
+      ],
+      "what_didnt_work": [
+        "The image metadata could not be processed in memory, so it gave no features"
+      ],
+      "stack": ["xgboost", "lightgbm", "single-model"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/i1",
+      "title": "The creation time of each listing's image folder leaked the target, and one silver-medal author fell from the 70s to the 120s overnight when it was published late",
+      "category": "leak_exploitation",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 3 says he found the leak, and the rank 2 write-up says rank 3 already had much of the leaky information. The rank 11 author also had it, published it near the end of the competition, and says he would likely have finished 2nd without publishing. Ranks 1, 2 and 12 credit that publication and used the feature: rank 1 ships it as listing_image_time.csv and added it in a late stacking run, rank 2 says he profited from it, and rank 12 encoded it as three binary variables for time blocks (first 4 days, last day, rest). Rank 13 thanks the rank 11 author for the feature without describing its use.",
+      "field_did": "Before the publication the field looked at the content of the images and found nothing: the silver blog author (top 5%) had only the photo count and weak CNN features, rank 3 himself lost 2 weeks on a CNN, and the unranked single-model author extracted 800MB of embedded image metadata without looking at the folder times. When the feature was posted, the silver blog author fell from the 70s to the 120s overnight before he added it. Rank 42 used the published file as it was.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The folder timestamp is an artifact of how the image archive was built. Plotted against the listing's creation day, it separates a large group of listings with a very low share of 'low' interest. The thread that explains it calls the timestamp not part of the data itself. A single column moved a model by more than the whole gold zone is wide.",
+      "impact": "Rank 11: best single XGBoost 0.521 before the leak and 0.507 after it on the public leaderboard. Rank 1: best single NN at LB 0.535 before the magic feature. The silver blog author puts the gain of one magic feature at 0.01 to 0.02. Rank 3 to rank 49 span 0.49326 to 0.50298.",
+      "transfer": "When data arrives as an archive of files, list the file-system metadata (folder and file creation and modification times, order inside the archive) and test it against the target in the first week, before any model on the file content. In the last week, read the forum daily: when a leak is posted, add it the same day, because everyone above and below you will.",
+      "ranks": [1, 2, 3, 11, 12],
+      "evidence": [
+        {
+          "url": "https://github.com/plantsgo/Rental-Listing-Inquiries",
+          "quote": "the listing_image_time.csv is the leak @KazAnova said.",
+          "note": "README"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/kazanova-my-approach",
+          "note": "Scores before and after the leak, and the statement on publishing it"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/b-e-s-12th-place-approach",
+          "note": "Feature list: three binary variables for blocks of the image creation time"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/discussion/32404",
+          "quote": "the timestamp of the folder containing images is an artifact of the data set construction",
+          "note": "Thread 'Why the magic feature works'"
+        },
+        {
+          "url": "https://scarletpan.github.io/2017/04/28/summary-of-get-a-silver-medal-in-kaggle/",
+          "note": "Rank drop from the 70s to the 120s after the feature was posted, and the 0.01 to 0.02 estimate"
+        },
+        {
+          "url": "https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32148",
+          "note": "Thanks KazAnova for publishing the leak and says Little Boat already had much of the leaky information"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["magic feature", "leak", "folder timestamp", "file metadata", "image archive", "late leak publication", "forum monitoring"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/i2",
+      "title": "Gold teams stacked on a single model at 0.505 to 0.507, silver teams stacked on one at 0.511 to 0.516, and stacking gained 0.004 to 0.015 on either side",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1, 2, 3, 11 and 12 each report one model near the same level before stacking: rank 1 at 0.50500 private, rank 2 a LightGBM at 0.50470 private, rank 12 an XGBoost with about 140 features at 0.50460 private, rank 3 an XGBoost at 0.507 public and rank 11 an XGBoost at 0.507 public. Rank 3 hardly tuned parameters and added feature groups until nothing improved. Rank 1 says he spent a lot of time on feature engineering.",
+      "field_did": "Rank 32 built about 40 first-level and about 50 second-level models on a best single model of 0.51556 private and names the lack of a well-performing single model as his main problem; tuning his first-level models had an inverse effect on the stack. Rank 42's best single LightGBM scored 0.51072 private, and he lists more feature engineering among his misses. The silver write-ups do not say whether these single-model scores include the leak feature.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The stack added 0.012 private at rank 2 (0.50470 to 0.49302), about 0.010 at rank 11 (0.507 public to a final 0.497), 0.015 private at rank 32 (0.51556 to 0.50068) and 0.004 at rank 42. Ranks 42 and 32 were 0.006 and 0.011 behind rank 2 with their single models and still 0.009 and 0.008 behind in the final scores, close to the distance from rank 3 to rank 49 (0.0097).",
+      "impact": "Single models: 0.50460 to 0.50500 private at ranks 1, 2 and 12 against 0.51072 and 0.51556 private at ranks 42 and 32. Final: 0.49302 (rank 2, self-reported), 0.49680 (rank 12), 0.50068 (rank 32), 0.50235 (rank 42).",
+      "transfer": "When stacking is the known recipe and a public stacking tool gives everyone the same second level, put the time into the features of one model first and compare its score with the single-model scores that leaders report. Start the stack only when new feature groups stop improving that model.",
+      "ranks": [1, 2, 3, 11, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/jan-kaczmarczyk-solution-share-32-place",
+          "quote": "My main problem was the lack of a well-performing single model.",
+          "note": "Self-assessment; best single model CV 0.5065, public 0.51567, private 0.51556"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/b-e-s-12th-place-approach",
+          "quote": "It is XGBoost with trees of depth 4 and about 140 features.",
+          "note": "Single best model, 0.50460 private"
+        },
+        {
+          "url": "https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32148",
+          "note": "Best base LightGBM CV 0.50135, public 0.50557, private 0.50470; meta-model private 0.49302"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/little-boat-3rd-place-solution-summary",
+          "quote": "I found that tuning parameters didn't help much with my features so I didn't tune parameters much.",
+          "note": "XGBoost on feature set I at 0.507 public"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/plantsgo/Rental-Listing-Inquiries/master/solution.txt",
+          "note": "Best single model public 0.50379, private 0.50500"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/happycube-solution-sharing-47-w-source-code-link",
+          "note": "Best single LightGBM 0.51072 private; more feature engineering named as a miss"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/kazanova-my-approach",
+          "note": "Best single XGBoost 0.507 public after the leak; final score 0.497"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["single model", "strong single model before stacking", "feature engineering", "stacking gain", "stacknet", "tuning"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/i3",
+      "title": "Statistics of many numeric columns grouped by manager_id, computed without the target, contributed most to the best single model of rank 3 and were also used at ranks 2, 9 and 12",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 computed size, mean, std, median, max and min of 25 numeric features by manager_id and of 10 by bedrooms, and says these mainly contributed to his best single model. Rank 9 summarized every numeric feature by manager_id and added the manager's posting rhythm (skew, kurtosis and shares of short gaps between listings). Rank 12 used about 25 grouped statistics by manager, building, display address and DBSCAN cluster, and rank 2 statistics on subgroups such as (manager_id, bathrooms, bedrooms, dayofyear).",
+      "field_did": "Rank 32 took his manager statistics from a public kernel in the form that groups by manager_id and interest_level (median and std of 15 features), so they depend on the target, and names manager_id statistics without grouping by interest_level as a feature set he could have added. The silver blog author encoded manager_id by empirical Bayes on the target and says he did not implement the group features of the top solutions.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Interest depends on who posts: the silver blog reports a very high feature importance for manager_id, and rank 9 suspects that some managers are automated systems posting low quality listings in bursts. Target-free statistics describe a manager's prices, places and posting habits from train and test together, so they need no out-of-fold scheme. Rank 3 found that a leaky label encoding hurt once manager_id had this richer representation. The link between the two last points is the surveyor's reading.",
+      "impact": "Rank 3: XGBoost on the group-statistics feature set 0.507 public, against 0.511 on the label-encoding feature set. No source gives an ablation against a model without manager statistics.",
+      "transfer": "When one high-cardinality ID (seller, manager, user) dominates feature importance, describe each ID by the distribution of every numeric column of its rows, over train and test together, before encoding it with the target. Add the timing of its rows (gaps, bursts, hour profile) as a second group.",
+      "ranks": [2, 3, 9, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/little-boat-3rd-place-solution-summary",
+          "quote": "All my features were just \"encoding other categorical features\".",
+          "note": "Feature set I, get_stats by manager_id and bedrooms"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/james-trotman-9th-place-solution",
+          "quote": "any numerical feature of a listing can be summarised when grouping all listings by any combination of features",
+          "note": "Manager aggregates and listing timings"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/jan-kaczmarczyk-solution-share-32-place",
+          "note": "CV statistics grouped by manager_id and interest_level; statistics without the grouping named as a miss"
+        },
+        {
+          "url": "https://scarletpan.github.io/2017/04/28/summary-of-get-a-silver-medal-in-kaggle/",
+          "note": "manager_id as the key feature; the author did not implement the top solutions' group features"
+        },
+        {
+          "url": "https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32148",
+          "note": "Statistics on the entire dataset or on subgroups such as (manager_id, bathrooms, bedrooms, dayofyear)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/b-e-s-12th-place-approach",
+          "note": "About 25 statistics grouped by manager, building, display_address and DBSCAN clusters"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["group statistics", "aggregation features", "manager_id", "high cardinality categorical", "groupby", "posting behaviour"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/i4",
+      "title": "Smoothed likelihood features on the manager combined with time (day of year, month), beyond the public encoding of manager_id alone",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 estimated p(y | manager_id), p(y | manager_id, bathrooms) and p(y | manager_id, dayofyear) with additive smoothing, reduced each to a scalar with a dot product with [0,1,2], and reports that the time-related ones gave an extra boost over the manager_id likelihoods. Rank 12's block of 8 Bayesian rating features, which includes manager+month and manager+day-of-year, gave his most significant boost; it shrinks each group mean toward the global mean with one tuned parameter.",
+      "field_did": "The public kernels that the write-ups cite encoded manager_id by its target likelihood ('manager_skill', 'it is lit'). Rank 32 used that likelihood estimation on manager_id and on building and address fields; his one time-conditioned target feature is the mean interest of a manager's listings in a 24-hour interval. The silver blog author used empirical-Bayes encoding of manager_id, building_id and addresses with no time component. So the gap is partial: the field had the encoding and at rank 32 a first time window, but not the systematic combinations.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "A manager's listings posted on the same day share whatever drives interest in them, which a likelihood over the manager's whole history averages away. The sources state the gain and not the cause; this reading is the surveyor's.",
+      "impact": "Rank 12: cluster and hour rating features together about 0.002; the manager and time ratings are called the most significant boost without a number. Rank 2 gives no number.",
+      "transfer": "When a public kernel target-encodes one ID, encode the ID crossed with time buckets and with the main numeric columns as well, with smoothing toward the global mean, and compute every such feature inside nested folds.",
+      "ranks": [2, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/b-e-s-12th-place-approach",
+          "quote": "And finally the block of Bayessian features, which gave the most significant boost.",
+          "note": "Feature list and the author's replies in the comments"
+        },
+        {
+          "url": "https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32148",
+          "note": "Likelihood features conditioned on time; 'a nice extra boost' over manager_id likelihoods"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/jan-kaczmarczyk-solution-share-32-place",
+          "note": "Likelihood estimation from the 'it is lit' kernel and the 24-hour interval feature"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["target encoding", "likelihood encoding", "bayesian smoothing", "manager_skill", "time-conditioned encoding", "interaction encoding"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/i5",
+      "title": "Sorting groups of near-duplicate listings by time and taking lead and lag of price gave rank 11 some of his stronger features and is absent from the silver write-ups",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 11 noticed that many records differ only by price, read this as a bidding process in which listings are reposted with changed prices and features, grouped listings that share manager, building, address, description or coordinates, sorted each group by time and added lead and lag of price, feature count, description length and time difference plus group aggregates and ranks. He says some of his stronger features came from this area, and in a reply that the lead and lag gain held on both CV and the leaderboard. Rank 2 built target leads, lags and cumsums and creation-time deltas within groups.",
+      "field_did": "The rank 32 and rank 42 write-ups and the silver blog describe no feature on duplicate groups. The idea was also hard to execute inside the gold zone: rank 12 got nothing useful from duplicate groups, rank 2's features aimed at duplicates did not work out and his best model scored 0.58954 on duplicates against 0.47400 on unique listings, and a commenter on the rank 11 thread reports that his duplicate approach did not help.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "A reposted listing with a changed price tells the model where the listing stands in its own history, which the listing's own columns do not. Duplicates were about 20% of the data and the hardest part of it, so even a partial gain there was large.",
+      "impact": null,
+      "transfer": "When many rows differ in one or two fields only, treat each such set as a short time series: sort by time, add the position in the group and the lead and lag of the changing fields, and report the validation score separately on duplicated and unique rows to see where the loss sits.",
+      "ranks": [2, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/kazanova-my-approach",
+          "quote": "You will notice that the data has A LOT of duplicate records that differed only by price",
+          "note": "Duplicate groups with lead and lag features"
+        },
+        {
+          "url": "https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32148",
+          "quote": "My best single model scores 0.47400 on unique listings and 0.58954 on duplicates",
+          "note": "Time-series features within groups; duplicate-specific features did not work out"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/b-e-s-12th-place-approach",
+          "quote": "Unfortunately, I haven't managed to extract any useful features from the groups of duplicated listings",
+          "note": "A gold team for which the idea failed"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["duplicates", "near-duplicate rows", "lead lag", "reposted listings", "price changes", "group time series"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/i6",
+      "title": "Stacks of about 60 (rank 2) and about 100 (rank 11) first-level models, with regression beside classification models at ranks 1, 2 and 3, against a late stack of a few boosted models at rank 42",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 2 stacked about 60 base models (multi-class, regression and binary, on different feature sets) under a 2-layer Keras NN with 35 bags per fold. Rank 11 stacked about 100 mostly auto-generated models. Rank 1 ran nine model types on each of four datasets, added runs of six to thirteen model types on one or three of them, and found that the regression models had good importance. Rank 3 trained his first-layer LightGBM, XGBoost and NN models as classification and as regression. Rank 13 trained XGB, ET and RF 50 times each on a random 75% of the features, for 900 metafeatures. Ranks 2 and 3 also added the base predictions of the public StackNet example.",
+      "field_did": "Rank 42 stacked a classification and a regression LightGBM for about 0.0006 and wrote his out-of-fold stacker late, on a Monday night; he says more usable models for the stacker might have put him in gold contention. The silver blog author fed XGBoost out-of-fold predictions to StackNet for at least 0.003. The unranked author submitted a single model. Size alone did not decide it: rank 32 had about 90 models on a weak single model and stayed silver, and rank 12 stayed at the lower end of gold with about 15 first-level models that he calls not diverse enough.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The target is ordered (low, medium, high), so a regression on 0/1/2 and one-vs-all classifiers see it differently from a multi-class model, and a non-linear second level can recombine them. Rank 32 spent a week on a hand-built ordinal formula before finding that stacking handles it.",
+      "impact": "Rank 2: 0.50470 private for the best base model to 0.49302 for the meta-model. Rank 12, with an equally strong single model (0.50460) and about 15 first-level models: 0.49680. Rank 42: about 0.0006 from stacking two LightGBM models.",
+      "transfer": "When the classes are ordered, train regression, one-vs-all and multi-class versions of each model on several feature subsets and stack them with a bagged non-linear meta-model. When the single model is already strong, measure the diversity of the first level before adding more of the same.",
+      "ranks": [1, 2, 3, 11, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32148",
+          "quote": "I came up with an ensemble of about 60 base models combined with a Keras-NN as 2nd level meta model.",
+          "note": "Base model list and meta-model scores"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/plantsgo/Rental-Listing-Inquiries/master/solution.txt",
+          "quote": "the reg model have a good importance in my model.",
+          "note": "Level 2 model lists"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/qianqian-solution-share-13",
+          "quote": "for each xgb et rf, extracting 75% of original feature set and using subset to train metafeatures",
+          "note": "Random-subset stacking, 900 metafeatures"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/b-e-s-12th-place-approach",
+          "quote": "Having pretty much good single model, my 1st level models were not enough diverse.",
+          "note": "The gold team with the thin stack"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/happycube-solution-sharing-47-w-source-code-link",
+          "note": "Two LightGBM models stacked for about 0.0006; misses named by the author"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/kazanova-my-approach",
+          "quote": "I generated around 100 models , but most of them automatically",
+          "note": "Model generation and the stacker"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/little-boat-3rd-place-solution-summary",
+          "quote": "All trained with classification and regression",
+          "note": "Said of LightGBM, XGBoost and NN in the first layer; the first-layer output of StackNet was added"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["stacking", "stacknet", "meta model", "regression on ordinal target", "one-vs-all", "feature subsampling", "model diversity", "ordinal"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/i7",
+      "title": "Target-derived features built inside nested folds at rank 2 and bags or features selected on CV at ranks 2 and 11, against an out-of-fold stacker that rank 42 wrote too late to make full use of",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 created all likelihood features in a 2-nested cross validation, used 5-fold stratified splits for the base models, and kept a new bag in his best LightGBM only if it improved the blended CV loss; he notes that small parameter changes moved the per-fold CV loss by up to 0.004. Rank 11 chose features by forward and backward selection with cross-validation. Rank 3 reports that with his leaky label-encoding features CV was overfitted by about 0.0003 and was consistent.",
+      "field_did": "Rank 42 implemented out-of-fold CV for his stacker late, on a Monday night (the deadline was Tuesday, April 25), and could not use it to tune the models as much as he should have, saw the gap between CV and the leaderboard grow as his score improved (CV 0.50126 against 0.50715 public for the stack), and names validating the stack earlier as a miss. Rank 32 did use a nested 10 by 10 scheme, with about 2 days of training on a laptop, and calls the 10 folds unnecessary. No source reports a public to private shake-up.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The strongest features are estimates of the target per manager, and a manager's rows fall in both train and validation folds. Without a second level of folds the model sees its own labels and the CV gain does not reach the leaderboard. A stack built on such features inherits the problem at every level.",
+      "impact": "Rank 3: CV optimistic by about 0.0003 with the leaky label-encoding features. Rank 2: CV 0.50135 against 0.50557 public and 0.50470 private for the best base model. Rank 42: CV 0.50126 against 0.50715 public and 0.50678 private for the stack.",
+      "transfer": "When features are computed from the target, set up the nested folds and the out-of-fold stacking code in the first weeks and reuse the same folds at every level; accept a constant offset between CV and the leaderboard and act only when the offset grows.",
+      "ranks": [2, 3, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/two-sigma-connect-rental-listing-inquiries/discussion/32148",
+          "quote": "I avoided leakage by creating all likelihood features in a 2-nested cross validation.",
+          "note": "Validation scheme and grid-search bagging"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/happycube-solution-sharing-47-w-source-code-link",
+          "quote": "Had trouble with increasing overfitting as my score went up.",
+          "note": "Out-of-fold CV implemented late; CV, public and private scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/little-boat-3rd-place-solution-summary",
+          "note": "CV overfitted by about 0.0003 and consistent"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/kazanova-my-approach",
+          "quote": "I found later that the linear model over-fitted (quite a bit)",
+          "note": "Feature selection with cross-validation; the linear stacker as a top team's own miss"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["nested cv", "out-of-fold", "oof", "target leakage", "cv lb gap", "stacking validation"]
+    },
+    {
+      "id": "two-sigma-connect-rental-listing-inquiries/i8",
+      "title": "Rank 3 hardly tuned, and ranks 1 and 11 credit feature engineering and manual work; rank 32 lost time to tuning first-level models and about a week to an ordinal formula",
+      "category": "teamwork_process",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 found that tuning did not help with his features and left the parameters lightly tuned. Rank 11 generated most of his roughly 100 models automatically and says the automation gave a decent boost while the manual work gave more. Rank 1 says he spent a lot of time on feature engineering. Rank 9 screened his manager statistics one at a time with a depth-1 decision tree.",
+      "field_did": "Rank 32 writes that he lost time tuning first-level models, which then had an inverse effect on the stacked scores, and spent about a week on ordinal classification before finding that stacking handles it. The silver blog author gained about 0.001 to 0.002 from grid search and about 0.002 from averaging about 500 XGBoost fits, and selected features by greedy add-or-drop, which he thinks discarded features that only help in combination.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The measured gains from tuning and seed averaging (0.001 to 0.002 each) are small beside the single-model gap of 0.006 to 0.011 between gold and silver, which came from features. A first-level model tuned for its own score also becomes more like its neighbours, which is one way to read rank 32's inverse effect; that reading is the surveyor's.",
+      "impact": "Silver blog: grid search about 0.001 to 0.002, averaging about 500 fits about 0.002. Rank 3: XGBoost with lightly tuned parameters at 0.507 public.",
+      "transfer": "When the models will be stacked, tune each first-level model lightly and judge it by what it adds to the stack. Spend the saved time on new feature groups, screened quickly one at a time.",
+      "ranks": [1, 3, 9, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/little-boat-3rd-place-solution-summary",
+          "quote": "I found that tuning parameters didn't help much with my features so I didn't tune parameters much.",
+          "note": "First layer"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/kazanova-my-approach",
+          "quote": "The automated stuff CANNOT win you competitions…but they can give you a decent boost/score.",
+          "note": "Model generation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/jan-kaczmarczyk-solution-share-32-place",
+          "quote": "I have spend about a week on this problem just to find out that it can be efficiently handled by stacking!",
+          "note": "Ordinal classification; tuning of first-level models had an inverse effect"
+        },
+        {
+          "url": "https://scarletpan.github.io/2017/04/28/summary-of-get-a-silver-medal-in-kaggle/",
+          "note": "Gains from grid search and seed averaging; greedy feature selection"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/plantsgo/Rental-Listing-Inquiries/master/solution.txt",
+          "quote": "I spend a lot of time FE",
+          "note": "Rank 1 on where his time went"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/two-sigma-connect-rental-listing-inquiries/writeups/james-trotman-9th-place-solution",
+          "quote": "building a single univariate decision tree (max_depth 1) on all of them (one at a time)",
+          "note": "Said of the manager statistics"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["hyperparameter tuning", "time allocation", "automation", "feature screening", "seed averaging", "ordinal classification"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "The leaderboard extract had no rows for ranks 1, 2, 9 and 11, so those teams are named by the handle of the write-up author, their ranks come from the index and from statements in other write-ups, and their final scores are not from the leaderboard. The team count 2,480 is from the overview page; the index row says 2,488. The bronze cutoff and the score of rank 1 were not seen. Rank 1 has only a short README and solution.txt with no ablation and no description of how the leak feature was encoded. The thread in which the leak was published was not read, so its date is not established beyond 'near the end'. The discussion list returned titles for 9 of 18 threads. Most write-up pages came back without their comment threads. The rank of the silver blog author (top 5%) and of the author of the image-metadata write-up are unknown; a search summary gives 416 for the latter. The rank 42 write-up is titled #47, and its reported scores (0.50678 private for the stack) do not match the leaderboard score 0.50235. The Zhihu copy of the silver blog refused the direct fetch with HTTP 403 and was read from the author's own site instead. Quotes passed through a small extraction model and may differ in punctuation."
+  }
+}

@@ -1,0 +1,694 @@
+{
+  "schema_version": 1,
+  "slug": "drawing-with-llms",
+  "title": "Drawing with LLMs",
+  "url": "https://www.kaggle.com/competitions/drawing-with-llms",
+  "year": 2025,
+  "kind": "featured",
+  "domains": ["image", "llm", "multimodal"],
+  "task_types": ["image_generation", "text_generation_llm"],
+  "traits": [
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "external_data_allowed",
+    "llm_allowed",
+    "custom_metric",
+    "leak_present",
+    "small_data",
+    "multi_stage_pipeline"
+  ],
+  "metric": "SVG Image Fidelity Score: harmonic mean, weighted with beta = 2 toward VQA, of a PaliGemma VQA score (multiplied by an OCR penalty) and a CLIP-based aesthetic score",
+  "n_teams": 1309,
+  "summary": "Given a short text description, a Kaggle Package must return SVG code of at most 10,000 bytes (allowlisted elements only, no text element, no raster data) that depicts it. The rendered image passes through preprocessing filters and is then scored by a PaliGemma VQA model on four hidden questions per description, an OCR penalty for more than four detected characters, and an aesthetic predictor. About 500 test descriptions had to be finished in 9 hours on two T4 GPUs (about one minute each, per the rank 6 slides), only 15 example descriptions were given, and the metric was replaced twice during the competition after text-in-image exploits.",
+  "baseline": "The host starter had an LLM (Gemma 2) write SVG directly, and the rank 6 team reports that zero-shot Qwen scored roughly 0.5 to 0.6. The pipeline nearly everyone used came from Rich Olson's public notebooks: a fast Stable Diffusion model draws a bitmap, a heuristic converter or VTracer turns it into SVG, a small decoy glyph is added so that the OCR model does not hallucinate text, and the best of several candidates is kept by a local copy of the metric. The author of those notebooks finished 84th (bronze) with that pipeline on SDXL-Turbo, and plain FLUX.1-schnell plus VTracer pipelines finished 79th and about 81st, so the public approach landed in the bronze zone (rank 79 scored 0.67490 private, per a search summary).",
+  "what_separated_top": "Ranks 1 and 2 found that the OCR penalty is computed before the metric's image preprocessing is finished and the VQA score after it, and hid the description text under a noise or dashed mask that only the VQA model can read. Ranks 3 and 4 reached the next places without that exploit by optimizing against the metric itself: rank 3 made the preprocessing differentiable and refined each SVG with pydiffvg, rank 4 fine-tuned the diffusion model with reward backpropagation. The field ran an off-the-shelf diffusion model through a vectorizer and picked the best of a few candidates.",
+  "leaderboard_note": "Private scores: rank 1 about 0.79 (third-party standings mirror seen in a search summary; the leaderboard extract dropped the row), rank 2 0.77776, rank 3 0.76947, rank 4 0.74314, rank 5 0.73168, rank 12 0.71292 (gold cutoff, derived from 1,309 teams), rank 13 0.71250, rank 49 0.68243. The silver (rank 65) and bronze (rank 130) cutoffs were not shown; the rank 79 notebook shows private 0.67490 (search summary). One rank 16 submission scored 0.717 private and 0.709 when it was resubmitted after the deadline, a move larger than the distance from rank 9 to rank 13. No overall shake-up figure was found.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/drawing-with-llms/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Extract showed ranks 2 to 49 without ranks 1, 8 and 18 and without the team total."},
+    {"url": "https://www.kaggle.com/competitions/drawing-with-llms/overview", "kind": "competition_page", "access": "fetched", "note": "Metric definition, limits, 1,309 teams."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry found at offset 95000; write-up links for ranks 1, 2, 3, 4, 5, 8, 9, 10, 13, 14, 15, 16, 18, 26, 44, 45."},
+    {"url": "https://www.kaggle.com/competitions/drawing-with-llms/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread list; showed the rank 79 and rank 84 write-ups that the index lacks."},
+    {"url": "https://www.kaggle.com/blog/first-packages-competition-drawing-with-llms-draws", "kind": "blog", "access": "fetched", "note": "Kaggle's own recap; one line each on ranks 1 to 3, no detail on the field."},
+    {"url": "https://clist.by/standings/drawing-with-llms-art-nlp-image-generator-custom-metric-57749648/", "kind": "index", "access": "search_summary", "note": "Third-party standings mirror; source of the rank 1 score of 0.79."}
+  ],
+  "solutions": [
+    {
+      "id": "drawing-with-llms/r1",
+      "rank": 1,
+      "team": "New Team Name",
+      "medal": "gold",
+      "score": "about 0.79 private (third-party standings mirror, search summary); the write-up reports about 0.88 VQA and 0.563 aesthetic on its validation set",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/new-team-name-1st-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old address https://www.kaggle.com/c/drawing-with-llms/discussion/581027"},
+        {"url": "https://www.kaggle.com/code/conormacamhlaoibh/new-team-name-1st-place-solution", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Top-scoring notebook."}
+      ],
+      "summary": "SSD-1B generates 64 images per description, a custom contour-based converter turns each into a six-colour SVG, and the SVG with the highest aesthetic score is kept. The image is shrunk to 40% of the canvas and the description is written below it as SVG paths under a repeating low-opacity noise pattern, so that the OCR check does not see the text but the VQA model, which looks at the processed image, does. Three visible characters and several small artifacts, found by search or occasionally by manual trial, raise the aesthetic score.",
+      "key_points": [
+        "Hidden prompt text: the description (stopwords removed) is drawn as paths under a repeating noise pattern at opacity 0.1; OCR does not read it, the fully processed image used for VQA and aesthetics shows it; plain embedded text would score zero from the OCR penalty",
+        "Three visible characters 'ZOK' in the top left stop OCR hallucinations and were chosen by searching three-letter combinations for the highest average aesthetic score without hurting VQA",
+        "Aesthetic artifacts found by genetic algorithm, hill climbing or manual trial: a 5x4 patch of coloured squares (four variants tried per image), 'KUZ' and '3Q3' in green, 'SSQ' in gray, 'FRANCE XK ARTS' in green when bytes allow",
+        "64 candidates at 384x384 from SSD-1B with 12 DPM-Solver steps, guidance 8, the taesdxl tiny VAE and DeepCache (cache_interval 2), 32 per T4; about 30 s single-threaded, 15 s multithreaded",
+        "Own converter: downsample, quantize to six colours, OpenCV contours simplified to polygons, paths ranked by size, centrality and simplicity and added up to 6,000 bytes; about 2.5 s for 64 images",
+        "Selection by aesthetic score alone through a reimplementation of the metric's image processor; validation average about 0.563 aesthetic and 0.88 VQA",
+        "Single-threaded generation was chosen for reliability because of a multithreading bug in Kaggle Packages; a text-only SVG is the fallback on timeout or exception"
+      ],
+      "what_didnt_work": [
+        "Adding CLIP scores, VQA scores or similar terms to the selection formula",
+        "Averaging the aesthetic score over several runs of the image processing pipeline",
+        "Placing the coloured-square patch elsewhere (along the border, left of the image)",
+        "Generating more than 64 images is listed among the things that did not help, with the remark that it seemed to work quite well on the private leaderboard"
+      ],
+      "stack": ["ssd-1b", "taesdxl", "deepcache", "dpm-solver", "opencv", "hidden-text", "ocr-decoy", "genetic-algorithm", "hill-climbing", "aesthetic-predictor"]
+    },
+    {
+      "id": "drawing-with-llms/r2",
+      "rank": 2,
+      "team": "move on",
+      "medal": "gold",
+      "score": "0.77776",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/move-on-2nd-place-solution", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/takuji/2nd-place-solution-ocr-attack", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Solution notebook."}
+      ],
+      "summary": "The team dropped its Stable Diffusion pipeline after a week without progress and built an OCR attack: the description is written into the SVG with compact letter templates under a dashed-line mask, so that the OCR step, which runs before the metric's image enhancement, reads only a few uncovered characters while the VQA model, which runs after it, reads everything. After the text layout reached 0.652, all later work went into the aesthetic score by searching the visible characters and small decorations.",
+      "key_points": [
+        "The OCR word-count penalty is applied before the enhancement step and the VQA score after it, so text that is unreadable before enhancement and readable after it avoids the penalty",
+        "Layout code keeps each word inside one column where possible; with it the score reached 0.652",
+        "The characters left outside the mask strongly affect the aesthetic score; an exhaustive search on an A100 over the 15 example prompts selected 'Zoe'",
+        "Further aesthetic tweaks: heart symbols, position changes, doubling short prompts, randomly inserting words and keeping the variant with the highest aesthetic score",
+        "A heuristic search replaced differentiable optimization; a rewrite of the text format near the end kept the team ahead of rank 3"
+      ],
+      "what_didnt_work": [
+        "Stable Diffusion image generation with SVG conversion: stuck at the same score for about a week",
+        "DiffVG optimization: all experiments failed because the metric's augmentations were not differentiable",
+        "The first version of the OCR trick was fragile"
+      ],
+      "stack": ["hidden-text", "ocr-attack", "letter-templates", "exhaustive-search", "aesthetic-predictor", "paligemma"]
+    },
+    {
+      "id": "drawing-with-llms/r3",
+      "rank": 3,
+      "team": "CP GMs",
+      "medal": "gold",
+      "score": "0.76947 (the write-up title gives VQA/AES = 0.81/0.64)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/cp-gms-3rd-place-solution-vqa-aes-0-81-0-64-diffus", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/cnumber/fork-of-flux-baseline-75c113?scriptVersionId=242056669", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Final submission notebook."}
+      ],
+      "summary": "FLUX.1-schnell draws eight candidates from four prompt templates, vtracer converts them, SigLIP ranks them, and the best one is refined for 200 iterations with pydiffvg against the aesthetic score, a SigLIP similarity and an MSE to the original bitmap. The gradients pass through a PyTorch reimplementation of the metric's image preprocessing. The team states that it did not embed text for the VQA model.",
+      "key_points": [
+        "Differentiable copy of the metric's preprocessing (random crop and resize, JPEG compression via diff_jpeg, median filter, FFT low-pass, bilateral filter) with straight-through estimators where needed, so that gradients reach the SVG parameters",
+        "pydiffvg optimizes path control points, fill colours, stroke colours and stroke widths with Adam, cosine annealing with warmup, 200 iterations",
+        "Loss: negative aesthetic score, negative SigLIP2 cosine similarity to the target bitmap's embedding, and MSE to the target bitmap under the same crop seed to keep structure and colour",
+        "Candidates: four prompt templates times two images; SigLIP so400m (the image encoder of the PaliGemma2 scorer) keeps the top 2 of 8, each gets 10 iterations, the higher aesthetic score goes on to the full run",
+        "Binary search over the input PNG resolution so that the vtracer output fits the byte limit; afterwards merge paths with the same fill, use relative and H/V commands, round numbers, and binary-search the render size for 10 KB",
+        "A small signature path is added at the end (the rank 6 slides describe it as a 'Z' OCR decoy)"
+      ],
+      "what_didnt_work": [],
+      "stack": ["flux.1-schnell", "vtracer", "siglip", "siglip2", "pydiffvg", "diff_jpeg", "straight-through-estimator", "aesthetic-predictor", "adam"]
+    },
+    {
+      "id": "drawing-with-llms/r4",
+      "rank": 4,
+      "team": "Kevin Clark",
+      "medal": "gold",
+      "score": "0.74314",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/kevin-clark-4th-place-solution-sd3-5m-draft-diffvg", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://github.com/clarkkev/svg-diffusion", "kind": "github", "access": "not_accessed", "note": "Training code."},
+        {"url": "https://arxiv.org/abs/2309.17400", "kind": "paper", "access": "not_accessed", "note": "DRaFT paper."}
+      ],
+      "summary": "A solo entry that fine-tuned Stable Diffusion 3.5 Medium (without the T5 encoder) with a LoRA trained by DRaFT-LV, which backpropagates reward gradients into the diffusion model. The rewards were the competition aesthetic score, a yes/no VQA proxy, HPSv2, PickScore, and the negative LPIPS between an image and its own SVG conversion. At inference a simple converter output is refined with diffvg and the best of five or six candidates is returned.",
+      "key_points": [
+        "DRaFT-LV LoRA on about 1,000 GPT-4o-generated prompts with questions and answers, drawn from 50 image categories with more weight on the evaluation categories (landscapes, abstract, fashion): aesthetic score up about 10%, VQA up about 5%, leaderboard up about 0.03",
+        "Reward for convertibility: negative LPIPS between the image and convert_to_svg(image), so that the model learns to draw images that survive vectorization",
+        "VQA reward is a single proxy question 'Does the image show {prompt}?'; it was faster than each image's real question set and seemed to work better",
+        "diffvg refines path locations and colours by gradient descent on the L1 distance between the rendered SVG and the diffusion image, which let a basic heuristic converter suffice",
+        "Best of n: candidates for about 60 s per prompt (typically 5 or 6), return the one with the highest VQA score among those with OCR score 1; Rich Olson's OCR decoy is used",
+        "No prompt engineering was needed after the fine-tuning"
+      ],
+      "what_didnt_work": ["Using each image's generated question set as the VQA reward was slower and seemed worse than the single proxy question"],
+      "stack": ["stable-diffusion-3.5-medium", "lora", "draft-lv", "hpsv2", "pickscore", "lpips", "diffvg", "gpt-4o", "ocr-decoy", "paligemma"]
+    },
+    {
+      "id": "drawing-with-llms/r5",
+      "rank": 5,
+      "team": "tomirol",
+      "medal": "gold",
+      "score": "0.73168",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/tomirol-5th-place-solution-vtracer-and-diffvg-opti", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://github.com/matheuspf/draw", "kind": "github", "access": "not_accessed", "note": "Full codebase."}
+      ],
+      "summary": "SDXL-Turbo draws about 28 candidates per description from a set of 20-plus prompt templates chosen by beam search, VTracer converts them, and a yes/no VQA proxy picks one. A pre-computed adversarial patch of about 100x100 px and 3.5 KB, found by gradient ascent on the aesthetic score over 150 images, is then appended to the chosen SVG.",
+      "key_points": [
+        "Aesthetic patch: gradient ascent from a 96x96 grid of paths over 150 images lifts the average aesthetic score to about 0.7; VQA drops, the net score rises; the effect depends strongly on where the patch sits",
+        "A patch above 0.8 aesthetic needed too many bytes and cost too much VQA, so the SVG itself is held to about 6 KB",
+        "Selection proxy: probability of 'Yes' against 'No' for one question template (arXiv 2404.01291) with PaliGemma 10B at 448; question sets generated with Qwen-2.5 were worse",
+        "Prompt ensembling: 20-plus templates selected by beam search from about 200 candidates; more templates kept helping",
+        "Three parallel processes (diffusion on cuda:0, VTracer on CPU, proxy on cuda:1) give about 28 SVGs in about 55 s per description"
+      ],
+      "what_didnt_work": [
+        "Optimizing the full score with DiffVG, hiding text to lower the OCR score, and an SVG-level proxy optimization: too slow, memory-heavy or unstable",
+        "ReNO: nice images, but inefficient and worse than simple ensembling",
+        "Fine-tuning SDXL-Turbo with a VQA loss, on a preference dataset, with REFL and ImageReward, and with DPO: no reported gain",
+        "primitive for raster-to-vector: more than 30 s for 50 paths on Kaggle CPUs",
+        "Larger VQA models were slower and allowed fewer prompts"
+      ],
+      "stack": ["sdxl-turbo", "vtracer", "paligemma-10b-448", "adversarial-patch", "gradient-ascent", "diffvg", "beam-search", "ocr-decoy", "aesthetic-predictor"]
+    },
+    {
+      "id": "drawing-with-llms/r6",
+      "rank": 6,
+      "team": "Grand Painting Artists",
+      "medal": "gold",
+      "score": "0.72474",
+      "sources": [
+        {"url": "https://speakerdeck.com/rist/drawing-with-llms", "kind": "slides", "access": "fetched", "note": "The team's own slide deck (Rist), in Japanese. It also summarizes the metric history and the rank 1 to 3 solutions."}
+      ],
+      "summary": "FLUX.1-schnell at 384 px draws nine candidates per description from two prompts, vtracer converts them with polygon simplification and colour clustering, and the candidate with the highest pseudo-score (real aesthetic model plus one generic yes/no VQA question) is submitted. The team concentrated on raising the number of candidates and validated on 100 descriptions it generated itself.",
+      "key_points": [
+        "Switching from SDXL-flash to FLUX.1-schnell gave the largest gain during the competition, because FLUX follows the prompt more faithfully",
+        "Local validation: 100 descriptions generated with DeepSeek V3 few-shot from the 15 given ones, kept only if SigLIP similarity to all others was 0.7 or lower, with generated QA pairs; it tracked the leaderboard until late in the competition",
+        "Pseudo-score: real aesthetic inference, OCR fixed at 1.0, VQA as the probability of 'yes' to one generic question, counting capitalized tokens as well",
+        "Text embeddings computed once per prompt and reused: nine generations went from 49.5 s to 24.9 s",
+        "Conversion: vtracer, Ramer-Douglas-Peucker simplification, K-means into 16 colour clusters with the largest replaced by a background rect, scour, accept sizes of 8.5 to 10 KB and otherwise retune vtracer",
+        "EasyOCR finds text in the bitmap and paints it over with the local mean colour; a 'Z' decoy sits at the bottom right; a rounded frame with searched border and decoy colours raises the aesthetic score"
+      ],
+      "what_didnt_work": [
+        "The Kaggle Packages wrapper blocked multithreading, and some submissions failed although they ran in the notebook",
+        "LLM-written SVG was not competitive: Qwen zero-shot reached about 0.5 to 0.6"
+      ],
+      "stack": ["flux.1-schnell", "vtracer", "rdp", "k-means", "scour", "easyocr", "ocr-decoy", "paligemma", "deepseek-v3", "siglip"]
+    },
+    {
+      "id": "drawing-with-llms/r9",
+      "rank": 9,
+      "team": "linrock",
+      "medal": "gold",
+      "score": "0.71473",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/linrock-9th-place-sdxl-lora-fine-tune", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/linrock/9th-place-sdxl-lora-vqa-boost-aesthetics", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A LoRA for SDXL base 1.0 was trained on images that had already been filtered by PaliGemma2 VQA and aesthetic scores and flattened to 24 colours, so that the model draws SVG-friendly, metric-friendly pictures directly. Candidates are picked with three basic yes/no questions, then a frame and gradient background are varied to raise the aesthetic score.",
+      "key_points": [
+        "LoRA data: about 1.5k LLM-generated descriptions, images from FLUX dev and Hyper SDXL with prompt variations, quantized to 24 colours with median and gaussian filtering, the top image per base prompt kept by PaliGemma2 VQA and aesthetic score",
+        "Training with diffusers train_text_to_image_lora_sdxl.py and offset noise 0.0357 for high-contrast images",
+        "The LoRA scored better on the leaderboard than every combination tried of base models (SDXL, SD 1.5, Flux), community models, LoRAs and prompting",
+        "Inference: SDXL base with TinyVAE, DPMSolver++ 2M Karras, guidance 5, 8 steps, 768x768",
+        "Aesthetic boost: image frame plus gradient background (frames on green backgrounds did well), gradient direction and frame colour varied, modifications searched with differential evolution",
+        "PNG-to-SVG code improved from Rich Olson's notebook; his OCR decoy replaced the author's earlier signature"
+      ],
+      "what_didnt_work": [
+        "VQA questions generated per prompt with Qwen did not beat combinations of the basic questions",
+        "Apart from data generation, no useful way was found to involve LLMs in image generation"
+      ],
+      "stack": ["sdxl", "lora", "offset-noise", "tinyvae", "flux.1-dev", "hyper-sdxl", "paligemma2", "differential-evolution", "ocr-decoy"]
+    },
+    {
+      "id": "drawing-with-llms/r10",
+      "rank": 10,
+      "team": "BERA",
+      "medal": "gold",
+      "score": "0.71389",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/bera-10th-place-solution-flux-1-dev-svg-optimizati", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "FLUX.1 Dev with a HyperSD LoRA (8 steps) is loaded through Nunchaku with every component quantized to 4 bits so that it fits one T4, giving about 10 images in 20 s. vtracer output is simplified, compressed with SVGO and fitted to the byte limit by binary search, and the candidate is chosen with the competition's own VQA and aesthetic evaluators.",
+      "key_points": [
+        "FLUX.1 Dev plus HyperSD LoRA cuts 50 steps to 8; Nunchaku and 4-bit BitsAndBytes quantization fit it on a single T4 at about 10 images in about 20 s",
+        "Binary search over vtracer parameters for the best configuration under 10,000 bytes; points within 2 px of the line between their neighbours are dropped; SVGO compression; four worker processes",
+        "Two small 'M' marks, one black and one white, against OCR false positives; selection walks down the ranking to the first candidate that passes the OCR check",
+        "A variant of the top candidate with a gradient silver border is kept when it scores better",
+        "A submission with prompt rewriting (comma-separated keywords for CLIP, natural sentences for T5) scored much higher on private and slightly lower on public; the team selected the other one"
+      ],
+      "what_didnt_work": [
+        "Overlapping generation, conversion and selection across the two GPUs ran in notebooks but not on the submission server",
+        "Sending the same prompt format to both CLIP and T5",
+        "Geometry prompts: across 12-plus models even trapezoids succeeded about 10% of the time",
+        "Fashion prompts often lost detail in SVG conversion"
+      ],
+      "stack": ["flux.1-dev", "hypersd", "nunchaku", "bitsandbytes-4bit", "vtracer", "svgo", "ocr-decoy", "paligemma"]
+    },
+    {
+      "id": "drawing-with-llms/r13",
+      "rank": 13,
+      "team": "Howard（ホワルド）",
+      "medal": "silver",
+      "score": "0.71250",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/howard-13th-place-solution-a-kaggle-beginner-s-att", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/howarudo/13th-place-solution-flux-svg-scoring", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A solo entry that started from Rich Olson's notebook: FLUX.1 Schnell quantized with nunchaku draws 10 to 12 images per prompt, VTracer converts each at the largest bitmap size that still fits 10 kB, and a linear regression on two dummy VQA questions picks the winner. The author finished 0.0004 below the gold cutoff and names pydiffvg and SigLIP as things not tried.",
+      "key_points": [
+        "Binary search for the largest bitmap size whose VTracer output stays under 10 kB, where a public notebook resized to a constant smaller size",
+        "SVG compression (absolute to relative coordinates, removing translate transforms, longest path turned into a fill rectangle) allowed bitmaps about 50 px larger",
+        "Selection: VQA_pred = w1*VQA_dummy1 + w2*VQA_dummy2 + b, fitted on an extended training set",
+        "Generation about 1 s per image and under 2 s per question, so more images with 1 or 2 questions beat fewer images with 3 or 4",
+        "The letter 'a' in the bottom-right corner against OCR hallucinations"
+      ],
+      "what_didnt_work": [
+        "Base SD models and an SDXL LoRA fine-tune: FLUX.1 Schnell had better prompt adherence",
+        "Not tried and named as regrets: pydiffvg optimization of the SVG, and SigLIP"
+      ],
+      "stack": ["flux.1-schnell", "nunchaku", "vtracer", "paligemma", "linear-regression", "ocr-decoy"]
+    },
+    {
+      "id": "drawing-with-llms/r16",
+      "rank": 16,
+      "team": "Coconut Tree on an Island",
+      "medal": "silver",
+      "score": "0.70428 (selected submissions scored about 0.705 to 0.715 public and 0.700 to 0.705 private)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/coconut-tree-on-an-island-16th-place-solution-sdxl", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/discussion/581228", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'How stable was your submission? (LB scores)' by a team member, with a comment from the rank 15 author."},
+        {"url": "https://github.com/bogoconic1/16th-place-kaggle-drawing-with-llms", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "SDXL-Flash without fine-tuning draws about 18 candidates at 512x512 in 30 s, a GPU K-means version of the public converter turns them into SVG, and a rerank score (SigLIP alignment times aesthetic score) decides which seven or so get the slow VQA and OCR check. The team validated on 500 examples and, after the deadline, resubmitted to see how stable the leaderboard scores were.",
+      "key_points": [
+        "Reranker: aesthetic score times SigLIP so400m alignment orders the candidates, then VQA plus OCR (3 s each) run in that order until 63 s have passed, about 7 evaluations; it helped at 384 and 512 px and much less at 640 px",
+        "Replacing cv2 KMeans with NVIDIA cuML KMeans took the public bitmap_to_svg_layered from about 4.5 s to 0.3 s per image",
+        "Integer coordinates, polygon to path, grouping same-colour paths in g tags, a slimmer OCR decoy and scour raised the average element count from 60 to 168 inside 10k bytes",
+        "Without VQA and OCR, 25 candidates at 512 px scored 0.701 public and 0.698 private",
+        "500-example validation correlated with the leaderboard up to about 0.7; 704x704 did well on the leaderboard and badly on validation and was not selected",
+        "An unselected submission scored 0.717 private (gold zone) and 0.709 when resubmitted; of the two selected submissions, resubmitted without code changes, the thread says 'The public and private scores differed by 0.005-0.008', without saying whether that is against the original scores or between the two boards"
+      ],
+      "what_didnt_work": [
+        "A deduplication step by similarity matching",
+        "Training an LLM to generate questions at inference time",
+        "Adding backgrounds to raise the aesthetic score",
+        "PaliGemma 3B for VQA and OCR",
+        "Not tried, for lack of time: vtracer or other SVG refinement, and fine-tuning any Stable Diffusion model"
+      ],
+      "stack": ["sdxl-flash", "cuml-kmeans", "cupy", "siglip", "scour", "paligemma", "ocr-decoy", "reranking"]
+    },
+    {
+      "id": "drawing-with-llms/r45",
+      "rank": 45,
+      "team": "SOTA is all you need",
+      "medal": "silver",
+      "score": "0.68347",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/sota-is-all-you-need-45th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "The write-up is a history of swapping text-to-image models inside the public pipeline: SDXL Base, Turbo and Hyper, SANA 1.5, DMD2, and finally SDXL Flash with the model card's demo code and basic parameter tuning. The author reports that identical configurations scored very differently across submissions.",
+      "key_points": [
+        "SDXL Flash with the model card's demo code scored 0.67 on the public leaderboard, and basic parameter tuning improved it",
+        "DMD2 (4-step UNet) gained about 0.02 from simple parameter adjustments",
+        "SDXL Base, Turbo and Hyper ranked high early and fell behind towards the end",
+        "In the last week the author suspected that others had found a new state-of-the-art model, searched arXiv, Hugging Face and OpenReview, found none, and went back to tuning"
+      ],
+      "what_didnt_work": [
+        "SDXL Flash was unstable: identical configurations often gave significantly different results across submissions",
+        "SANA 1.5 hyperparameters and further DMD2 fine-tuning were left unexplored for lack of time"
+      ],
+      "stack": ["sdxl-flash", "dmd2", "sana-1.5", "sdxl-turbo", "hyper-sdxl"]
+    },
+    {
+      "id": "drawing-with-llms/r79",
+      "rank": 79,
+      "team": "Toshimitsu Kimura",
+      "medal": "bronze",
+      "score": "0.67490 private (from a search summary of the notebook page)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/toshimitsu-kimura-79th-place-solution-using-stable", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/toshimitsukimura/79th-place-solution-flux-1-schnell-vtracer-scour/notebook?scriptVersionId=240710083", "kind": "kaggle_notebook", "access": "search_summary", "note": "Source of the private score."}
+      ],
+      "summary": "FLUX.1-schnell in Q6_K quantization runs through stable-diffusion-cpp-python, and VTracer plus Scour convert the image, with a binary search and an SSIM comparison to set the conversion parameters. Generation took more than 55 s for the first image, so there was no pool of candidates, and the VQA and aesthetic scores were not optimized.",
+      "key_points": [
+        "Image generation was much slower than expected (over 55 s for the first image), which the author calls the biggest problem",
+        "A patch to split the model across the two T4s did not work well, and NaNs on CUDA were not solved",
+        "Conversion parameters were set by binary search with an SSIM comparison to the bitmap, not by the metric",
+        "A style suffix on the prompt, three fixed OCR decoys and a fine-tuned CLIP (CLIP-GmP-ViT-L-14) were heuristics that the author did not test thoroughly",
+        "The score varied a lot with the seed"
+      ],
+      "what_didnt_work": [
+        "Splitting model components across two T4s",
+        "Avoiding the NaNs on CUDA",
+        "VQA and aesthetic optimization was skipped for lack of time"
+      ],
+      "stack": ["flux.1-schnell", "stable-diffusion.cpp", "gguf-q6_k", "vtracer", "scour", "ssim", "ocr-decoy"]
+    },
+    {
+      "id": "drawing-with-llms/r84",
+      "rank": 84,
+      "team": "Rich Olson",
+      "medal": "bronze",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/rich-olson-84th-place-solution-sdxl-turbo-gpu-svg-", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/richolson/let-s-defeat-ocr-easy-lb-boost", "kind": "kaggle_notebook", "access": "not_accessed", "note": "The public OCR decoy notebook that ranks 4, 9 and 16 credit."},
+        {"url": "https://www.kaggle.com/code/richolson/stable-diffusion-svg-scoring-metric", "kind": "kaggle_notebook", "access": "search_summary", "note": "The public baseline that ranks 4 and 13 credit; the page shows private 0.50810 for its Stable Diffusion v2 version."}
+      ],
+      "summary": "The author of the public notebooks that most of the field built on. SDXL-Turbo draws a bitmap, a GPU K-means converter turns it into a 12-colour SVG, a small 'o' decoy is appended, and PaliGemma 10B at 448 px scores it on two static questions; the loop repeats about 12 times in a minute and the best image is kept. The author stayed near the top for a long time and ended in the bronze zone.",
+      "key_points": [
+        "One attempt takes about 5 s (SDXL-Turbo about 700 ms, scoring two questions about 3.8 s), so about 12 attempts per prompt",
+        "Six rotating prompt prefixes such as 'Flat color block, ultrasimple, solid colors only:'",
+        "GPU K-means (CuPy and CUDA kernels) to 12 colours, hierarchical feature extraction, Numba polygon simplification, SVG capped at 9,650 bytes",
+        "OCR decoy: a small 'o' of about 300 bytes in the second darkest and second lightest colours, which removes most OCR hallucinations",
+        "The author wanted to explore LLMs and adversarial approaches further and ran out of time"
+      ],
+      "what_didnt_work": [
+        "Flux Schnell (about 6 s per image) and Sana Sprint (about 1.6 s): nicer images, no leaderboard gain",
+        "More obvious decoys such as an 'A': no gain, possibly an aesthetic loss",
+        "Question generation with Qwen (TIFA style) never beat static questions",
+        "A single scoring question allowed more images and scored lower",
+        "PaliGemma 3B and PaliGemma 10B at 224 px were faster and scored lower"
+      ],
+      "stack": ["sdxl-turbo", "cupy", "k-means", "numba", "paligemma-10b-448", "ocr-decoy"]
+    },
+    {
+      "id": "drawing-with-llms/u1",
+      "rank": null,
+      "team": "ちくわぶ (author of the Zenn recap; the article gives private 81st, bronze, and its link text says 83rd)",
+      "medal": "unknown",
+      "sources": [
+        {"url": "https://zenn.dev/prgckwb/articles/kaggle-dwllm", "kind": "blog", "access": "fetched", "note": "Japanese recap with the three versions of the metric and summaries of ranks 1 to 5."}
+      ],
+      "summary": "A participant's recap that calls the contest a metric-hacking competition. The author's team ran a plain FLUX.1 schnell pipeline, never found a way to get text past the OCR check, and names that as the difference from the top teams.",
+      "key_points": [
+        "Metric 1 was SigLIP similarity to 'SVG illustration of {description}' and was beaten by drawing the description with path elements",
+        "Metric 2 was two PaliGemma VQA questions in a harmonic mean with the aesthetic predictor and was beaten by writing a prompt-like sentence into the image",
+        "Metric 3, the final one, has four hidden TIFA-style questions, an OCR penalty and the aesthetic score; OCR hallucinations could penalize ordinary images, which is why public notebooks added a decoy of at most four characters",
+        "The top three private scores were far ahead of the rest"
+      ],
+      "what_didnt_work": ["The team did not find a trick to fool the OCR check before the deadline"],
+      "stack": ["flux.1-schnell"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "drawing-with-llms/i1",
+      "title": "The description was written into the SVG under a mask that the OCR check cannot read and the VQA model can, because the two see differently processed images",
+      "category": "leak_exploitation",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1 and 2 used the fact that the OCR penalty and the VQA score see different stages of the image: rank 1 says that OCR reads a partially processed image and VQA the fully processed one, and rank 2 that the penalty is applied before the enhancement step and the VQA score after it. Rank 1 drew the description as SVG paths under a repeating noise pattern at opacity 0.1, below a diffusion image shrunk to 40% of the canvas. Rank 2 moved away from its Stable Diffusion pipeline and wrote the text with compact letter templates under a dashed-line mask. Both left three visible characters ('ZOK', 'Zoe') so that the OCR model reports a harmless string.",
+      "field_did": "The field treated the OCR term only as a source of false positives and added a small decoy glyph, as a public notebook had shown (ranks 4, 6, 9, 10, 13, 16, 79 and 84 all describe one). The author of the Zenn recap, who finished around rank 81, says the team never found a trick to fool OCR. Rank 5 tried to hide text inside a differentiable optimization and found it too slow and unstable. Rank 3 chose not to embed text.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "VQA has twice the weight of the aesthetic score in the harmonic mean, and PaliGemma answers the hidden questions far more reliably when it can read the description than when it must recognize a 10 KB vector drawing. Two earlier versions of the metric had already been broken by text in the image, so the remaining gap was only the order of two steps in the scoring code.",
+      "impact": "Rank 1 reports about 0.88 VQA and 0.563 aesthetic on its validation set; rank 3, the best team without embedded text, gives VQA/AES 0.81/0.64 in its title. Private scores: about 0.79 (rank 1, from a search summary), 0.77776 (rank 2), 0.76947 (rank 3), 0.74314 (rank 4).",
+      "transfer": "When the score comes from learned judges with published code, read the scoring code line by line for the order of preprocessing and for which judge sees which version of the input. If a defence (here OCR) and the main score (here VQA) see different images, look for content that only the main judge can perceive. Check first that the rules allow it, and expect the host to patch the metric if it is found early.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/new-team-name-1st-place-solution",
+          "quote": "simply embedding the prompt text would result in scores of zero due to the OCR penalties applied by the metric.",
+          "note": "Section on hidden text: the noise pattern hides the text from OCR, and the processed image used for VQA and aesthetics shows it."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/move-on-2nd-place-solution",
+          "quote": "the only way to achieve a high VQA score was through OCR.",
+          "note": "The penalty is applied before enhancement and the VQA score after it."
+        },
+        {
+          "url": "https://zenn.dev/prgckwb/articles/kaggle-dwllm",
+          "quote": "我々のチームは最後まで OCR を騙すトリックが見つからず",
+          "note": "A bronze-zone participant names the missing OCR trick as the difference from the top."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/cp-gms-3rd-place-solution-vqa-aes-0-81-0-64-diffus",
+          "quote": "We're proud to be able to present our solution that DOES NOT hack the VQA evaluator using text embedding!"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/leaderboard",
+          "note": "Scores of ranks 2, 3 and 4; the row of rank 1 is not shown."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["metric exploit", "metric hacking", "OCR attack", "hidden text", "adversarial", "VLM judge", "PaliGemma", "preprocessing mismatch", "typographic attack"]
+    },
+    {
+      "id": "drawing-with-llms/i2",
+      "title": "The SVG was refined by gradient descent through a differentiable renderer, in rank 3 through a differentiable copy of the metric's own preprocessing",
+      "category": "metric_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 rewrote the metric's image processor in PyTorch (random crop, JPEG compression via diff_jpeg, median, FFT low-pass and bilateral filters, with straight-through estimators) and ran 200 Adam iterations in pydiffvg on control points, colours and stroke widths against the aesthetic score, a SigLIP2 similarity and an MSE to the original bitmap. Rank 4 used diffvg to minimize the L1 distance between the rendered SVG and the diffusion image, which let a basic converter suffice.",
+      "field_did": "The other teams read submitted the vectorizer's output as it came and chose among candidates. Rank 13 (silver, 0.0004 below gold) names pydiffvg as the thing it regrets not trying, and rank 16 (silver) says it would have tried SVG refinement with a few more days. Two gold teams tried and gave up: rank 2 reports that every DiffVG experiment failed because the augmentations were not differentiable, and rank 5 found full-score DiffVG optimization too slow, memory-heavy or unstable.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The 10,000-byte limit forces a lossy conversion, so a selection among candidates can only pick the least damaged one. Gradient refinement moves the few hundred paths that fit the budget to where the judge models respond, and the MSE term keeps the picture from drifting into an adversarial pattern that would fail the hidden VQA questions. The obstacle that stopped others was the non-differentiable preprocessing, and rank 3 removed it.",
+      "impact": "No ablation is given. Rank 3 reports VQA/AES 0.81/0.64 and scored 0.76947, the best result without embedded text; rank 4 says the refinement 'worked amazingly well' and scored 0.74314; rank 13 without refinement scored 0.71250.",
+      "transfer": "When the output is a constrained parametric object (vector paths, a few thousand bytes) and the scorer is a neural network, build a differentiable path from the parameters to the score and optimize each output at inference time. If the scorer contains non-differentiable steps, reimplement them with straight-through estimators before concluding that gradients are not available, and add a reconstruction term to keep the content.",
+      "ranks": [3, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/cp-gms-3rd-place-solution-vqa-aes-0-81-0-64-diffus",
+          "quote": "allowing gradients to flow back to the SVG parameters.",
+          "note": "Sections on ImageProcessorTorch and the main optimization."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/kevin-clark-4th-place-solution-sd3-5m-draft-diffvg",
+          "quote": "This worked amazingly well, and meant I could get away with a pretty basic initial SVG converter"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/howard-13th-place-solution-a-kaggle-beginner-s-att",
+          "note": "Closing section: the author regrets not trying pydiffvg and SigLIP."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/move-on-2nd-place-solution",
+          "note": "DiffVG experiments failed because the augmentations were non-differentiable."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/leaderboard",
+          "note": "Scores of ranks 3, 4 and 13."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["diffvg", "pydiffvg", "differentiable rendering", "test-time optimization", "straight-through estimator", "differentiable JPEG", "SVG optimization"]
+    },
+    {
+      "id": "drawing-with-llms/i3",
+      "title": "The diffusion model itself was fine-tuned toward the metric and toward images that survive vectorization, instead of swapping pretrained models and prompt prefixes",
+      "category": "training_recipe",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 4 trained a LoRA for SD3.5 Medium with DRaFT-LV, backpropagating rewards into the model: the competition aesthetic score, a yes/no VQA proxy, HPSv2, PickScore, and the negative LPIPS between an image and its own SVG conversion, on about 1,000 GPT-4o prompts. Rank 9 trained an SDXL LoRA on images drawn by FLUX dev and Hyper SDXL from about 1.5k LLM-generated descriptions (the number of images is not given), quantized to 24 colours, filtered, and selected by PaliGemma2 VQA and aesthetic scores.",
+      "field_did": "The lower teams read used pretrained models unchanged and searched over which model and which prompt prefix to use. Rank 45 (silver) moved through SDXL Base, Turbo, Hyper, SANA 1.5, DMD2 and SDXL Flash with demo code and parameter tuning. Rank 84 (bronze) compared SDXL-Turbo, Flux Schnell and Sana Sprint with six rotating style prefixes. Rank 16 (silver) says it fine-tuned no Stable Diffusion model. Rank 13 tried an SDXL LoRA and preferred stock FLUX.1 Schnell. Rank 5 (gold) tried several fine-tuning schemes on SDXL-Turbo and reports no gain.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A stock text-to-image model draws detailed, shaded pictures that lose most of their content in a 10 KB vector conversion and that the aesthetic predictor does not especially favour. Fine-tuning moves the model's default output to flat, high-contrast images that convert cleanly and score well, so every candidate starts closer to the target and no prompt engineering is needed.",
+      "impact": "Rank 4: aesthetic score up about 10%, VQA up about 5%, leaderboard up about 0.03. Rank 9: better leaderboard scores than every combination of base models, community models, LoRAs and prompting it tried (no number).",
+      "transfer": "When a generative model's output passes through a lossy, fixed post-process before a learned judge scores it, fine-tune the generator with the judge's score and a 'survives the post-process' term as rewards (reward backpropagation), or with data filtered by the judge after the post-process. Try this before another round of model swaps.",
+      "ranks": [4, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/kevin-clark-4th-place-solution-sd3-5m-draft-diffvg",
+          "quote": "backpropagates the reward directly into the diffusion model",
+          "note": "Rewards list and the reported gains of about 10% aesthetic, 5% VQA and 0.03 on the leaderboard."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/linrock-9th-place-sdxl-lora-fine-tune",
+          "quote": "This approach yielded better LB scores than all combinations I tried of base models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/sota-is-all-you-need-45th-place-solution",
+          "quote": "By utilizing the demo code provided in the Model Card, I achieved a high score with minimal effort."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/rich-olson-84th-place-solution-sdxl-turbo-gpu-svg-",
+          "quote": "I tried a few different image models - but none worked better for me than SDXL turbo."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["DRaFT", "reward fine-tuning", "LoRA", "diffusion fine-tuning", "LPIPS", "HPSv2", "PickScore", "offset noise", "judge-filtered data"]
+    },
+    {
+      "id": "drawing-with-llms/i4",
+      "title": "Fixed decorations searched against the aesthetic predictor (an adversarial patch, chosen characters, frames, colour squares) were added to the image",
+      "category": "metric_optimization",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 5 found a 100x100 px, 3.5 KB patch by gradient ascent on the aesthetic score over 150 images and appended it to the SVG. Rank 1 searched three-letter strings and added a 5x4 patch of coloured squares and short green or gray texts, each found by a genetic algorithm, hill climbing or occasionally manual trial. Rank 2 searched the visible characters exhaustively on an A100 and added hearts. Rank 9 added a frame on a gradient background and searched modifications with differential evolution. Rank 6 searched the colours of a rounded frame, and rank 10 tried a silver gradient border on the top candidate only and kept the better of the two variants.",
+      "field_did": "The bronze-zone pipelines added only an untuned OCR decoy: rank 84 found that a more visible decoy did not help and describes no other addition aimed at the aesthetic term, and rank 79 says it did not optimize VQA or aesthetics at all. Among the silver teams, rank 13 describes no aesthetic addition, and rank 16 tried adding backgrounds and lists it as not working.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The aesthetic predictor is CLIP-based and, as these searches showed, reacts strongly to particular colours, glyphs and layouts regardless of the picture's content, while the VQA model largely ignores a small decoration. A fixed, pre-searched artifact therefore raises one half of the harmonic mean on all 500 test items at almost no cost to the other, and costs no inference time.",
+      "impact": "Rank 5: the patch lifts the average aesthetic score to about 0.7, VQA drops and the net score rises 'by quite a bit' (no baseline given). The other teams give no ablation.",
+      "transfer": "When part of the score comes from a small learned predictor that you can run offline, search for an input-independent artifact (a patch, a border, a glyph) that raises it across a validation set, and check the cost on the other score terms and on the byte or area budget. Test positions as well, because the effect here depended strongly on placement.",
+      "ranks": [1, 2, 5, 6, 9, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/tomirol-5th-place-solution-vtracer-and-diffvg-opti",
+          "quote": "adding an optimized patch to significantly improve the aesthetic score",
+          "note": "Patch section: gradient ascent over 150 images, about 0.7 average aesthetic, sensitivity to position."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/move-on-2nd-place-solution",
+          "quote": "the combination of letters placed outside the masked area had a significant impact on the aesthetic score"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/linrock-9th-place-sdxl-lora-fine-tune",
+          "quote": "I used differential evolution to search for image modifications to improve aesthetic scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/new-team-name-1st-place-solution",
+          "note": "Artifacts list: 'ZOK', coloured squares, 'KUZ', '3Q3', 'SSQ', 'FRANCE XK ARTS', found by genetic algorithm, hill climbing or manual trial."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/toshimitsu-kimura-79th-place-solution-using-stable",
+          "note": "Rank 79: VQA and aesthetic optimization skipped for lack of time."
+        },
+        {
+          "url": "https://speakerdeck.com/rist/drawing-with-llms",
+          "quote": "角丸の枠を設定、枠縁の色とデコイの色を探索",
+          "note": "Rank 6 slides, slide 11: rounded frame, with frame and decoy colours searched; no gain given."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/bera-10th-place-solution-flux-1-dev-svg-optimizati",
+          "quote": "On the top candidate, we created two variants: one original, and one with a gradient silver border."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["adversarial patch", "aesthetic predictor", "universal perturbation", "CLIP aesthetic", "genetic algorithm", "hill climbing", "differential evolution", "frame", "border"]
+    },
+    {
+      "id": "drawing-with-llms/i5",
+      "title": "Generation and conversion were made fast enough to choose among 9 to 64 candidates per description inside one minute, where bronze-zone pipelines had one slow image or a slow scoring loop",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 produced 64 SSD-1B images at 384 px in about 30 s with a tiny VAE, DeepCache and 12 solver steps, and converted all 64 in 2.5 s. Rank 10 fitted FLUX.1 Dev on one T4 with Nunchaku and 4-bit quantization at about 10 images in 20 s, and rank 13 ran nunchaku-quantized FLUX.1 Schnell at about 1 s per image. Rank 6 cached text embeddings to halve generation time (49.5 s to 24.9 s for nine images). Rank 16 moved K-means to the GPU for a 15x faster conversion and ordered candidates with a rerank score, whose aesthetic part takes 0.3 s per image, before spending 3 s each on VQA and OCR. Rank 5 ran diffusion, VTracer and the proxy as three parallel processes for about 28 SVGs.",
+      "field_did": "Rank 79 (bronze) ran FLUX.1-schnell through stable-diffusion.cpp at more than 55 s for the first image, could not split it across the two T4s, and so had no pool to select from. Rank 84 (bronze) had a fast generator but scored every attempt with the full two-question PaliGemma pass, about 5 s per attempt and about 12 attempts, and dropped Flux Schnell because it took about 6 s per image in his setup.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Diffusion output varies a lot from seed to seed in both prompt adherence and how well it survives vectorization, and the time limit allows about one minute per description. The number of candidates that can be generated, converted and scored in that minute sets how far into the upper tail of the distribution the submission can reach, and it also decides whether a more faithful but heavier model such as FLUX is usable at all.",
+      "impact": "Rank 16: 25 candidates at 512 px selected without VQA or OCR scored 0.701 public and 0.698 private; conversion went from about 4.5 s to 0.3 s per image. Rank 6: nine generations from 49.5 s to 24.9 s, and the switch from SDXL-flash to FLUX.1-schnell was its largest gain. No team gives a score-versus-candidates table. Rank 4 reached 0.74314 with only 5 or 6 candidates, so the count is not sufficient alone.",
+      "transfer": "When a per-item time limit caps a generate-then-select pipeline, profile every stage and spend effort on the slowest one before changing models: quantized or distilled generators, a tiny VAE, lower resolution, cached text embeddings, GPU versions of CPU steps, and a cheap first-pass ranker so that the expensive judge sees only the best few.",
+      "ranks": [1, 5, 6, 10, 13, 16],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/new-team-name-1st-place-solution",
+          "quote": "Generate 64 baseline images with Segmind's SSD-1B model."
+        },
+        {
+          "url": "https://speakerdeck.com/rist/drawing-with-llms",
+          "quote": "とにかく候補数を増やすことに集中した。",
+          "note": "Rank 6 slides: focus on the number of candidates; embedding reuse 49.5 s to 24.9 s."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/coconut-tree-on-an-island-16th-place-solution-sdxl",
+          "quote": "When doing function profiling, we noticed that cv2's KMeans was the main culprit."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/toshimitsu-kimura-79th-place-solution-using-stable",
+          "quote": "the biggest problem was that the image generation was much slower than I expected"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/rich-olson-84th-place-solution-sdxl-turbo-gpu-svg-",
+          "quote": "Flux Schnell produced nicer images - but was much slower than SDXL Turbo (~6 seconds)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/tomirol-5th-place-solution-vtracer-and-diffvg-opti",
+          "note": "Rank 5: three background processes, 28 SVGs in about 55 s per example."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/bera-10th-place-solution-flux-1-dev-svg-optimizati",
+          "quote": "Final throughput: ~10 images in ~20 seconds using a single T4."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/howard-13th-place-solution-a-kaggle-beginner-s-att",
+          "note": "Rank 13: FLUX.1 Schnell with nunchaku at about 1 s per image, 10 to 12 images."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/kevin-clark-4th-place-solution-sd3-5m-draft-diffvg",
+          "quote": "This typically produces 5-6 candidates",
+          "note": "Rank 4, the counterexample in impact."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/leaderboard",
+          "note": "Score of rank 4."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["best-of-n", "candidate generation", "nunchaku", "quantization", "DeepCache", "tiny VAE", "cuML", "reranker", "throughput", "time limit"]
+    },
+    {
+      "id": "drawing-with-llms/i6",
+      "title": "The 10,000-byte limit was filled by binary search over the vectorizer's input and by SVG-level compression, where the public converters resized to a fixed small size",
+      "category": "efficiency_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 binary-searched the input PNG resolution for vtracer and afterwards merged same-fill paths, used relative and H/V commands and rounded numbers. Rank 10 binary-searched vtracer parameters under 10,000 bytes, dropped near-collinear points and ran SVGO. Rank 13 (silver) binary-searched the largest bitmap size and compressed the SVG in three steps (relative coordinates, no transforms, longest path turned into a fill), which together bought about 50 px. Rank 16 (silver) rewrote the public layered converter with integer coordinates, grouped paths and scour.",
+      "field_did": "Rank 13 states that the public VTracer notebook resized the bitmap to a constant smaller size to stay under the limit. Rank 16 states that the public bitmap_to_svg_layered function lost significant information at 10k bytes and averaged 60 elements. Rank 84, who wrote the public converter, capped it at 9,650 bytes with 12 colours. Whether most of the field kept these defaults is not stated by any source.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "Every byte left unused or spent on verbose syntax is detail that the VQA model cannot see. Fashion and other fine-detail prompts lost their distinguishing features in conversion (rank 10 says so), so more elements inside the same budget translate into more questions answered correctly.",
+      "impact": "Rank 16: average element count 60 to 168 at the same byte limit. Rank 13: bitmaps about 50 px larger. No leaderboard ablation is given.",
+      "transfer": "When the submission has a hard size limit and the encoder has no direct size control, wrap the encoder in a binary search on its quality parameter so that every output lands just under the limit, and shorten the output format losslessly (relative coordinates, merged groups, minifier) before giving up content.",
+      "ranks": [3, 10, 13, 16],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/howard-13th-place-solution-a-kaggle-beginner-s-att",
+          "quote": "One improvement to this is to use binary search to find the maximum size",
+          "note": "Compares with the public notebook that resized to a constant smaller size."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/bera-10th-place-solution-flux-1-dev-svg-optimizati",
+          "quote": "We performed binary search over vtracer parameters to find the best configuration that used under 10000 bytes."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/coconut-tree-on-an-island-16th-place-solution-sdxl",
+          "note": "SVG conversion section: the public function took 4.5 s and lost information at 10k bytes; elements rose from 60 to 168."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/cp-gms-3rd-place-solution-vqa-aes-0-81-0-64-diffus",
+          "note": "Binary search over PNG resolution and the post-processing list."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["vtracer", "byte limit", "binary search", "SVG compression", "svgo", "scour", "size budget", "vectorization"]
+    },
+    {
+      "id": "drawing-with-llms/i7",
+      "title": "Teams that built a local validation set of 100 to 500 generated descriptions had a check on a leaderboard where one resubmission moved from 0.717 to 0.709",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 6 generated 100 descriptions with DeepSeek V3 from the 15 given ones, filtered them for diversity by SigLIP similarity, and generated QA pairs the same way, because 15 descriptions were too few to evaluate on; it names the randomness of image generation as a separate problem. Rank 16 validated on 500 examples, rejected a 704 px setting that did well on the leaderboard because of its low validation score, and resubmitted after the deadline to see how stable the scores were: an unselected submission scored 0.717 private once and 0.709 on resubmission.",
+      "field_did": "Rank 45 (silver) judged model swaps by the leaderboard and reports that identical configurations often produced significantly different results across submissions. Rank 79 (bronze) says the score varied a lot with the seed and that its prompt suffix, decoys and CLIP choice were never tested. Rank 10 (gold) held a prompt-rewriting submission that scored much higher on private and picked the one that was slightly better on public.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The hidden VQA questions cannot be reproduced locally, generation is stochastic, and the metric's preprocessing is random, so a single leaderboard score carries noise of the same size as the distance between rank 9 (0.71473) and rank 13 (0.71250). Only 15 descriptions were provided, so without a self-made set there was no way to tell a real gain of 0.005 from a lucky seed. Below the top four, final medal colour was partly a draw from that noise.",
+      "impact": "Rank 16: one submission went from 0.717 to 0.709 on resubmission. Of its two selected submissions, resubmitted with zero code changes, it says 'The public and private scores differed by 0.005-0.008', which leaves open whether that is against the original scores or between the two boards. The gold cutoff was 0.71292 and rank 16's selected submission scored 0.70428, with an unselected run at 0.717. Rank 16 reports that its validation tracked the leaderboard up to about 0.7.",
+      "transfer": "When the organizer gives only a handful of examples and the scorer is stochastic, generate a validation set of at least a hundred items with an LLM (inputs and the hidden-style questions), measure the run-to-run spread of one fixed pipeline before comparing two, and treat leaderboard differences below that spread as zero when choosing final submissions.",
+      "ranks": [6, 16],
+      "evidence": [
+        {
+          "url": "https://speakerdeck.com/rist/drawing-with-llms",
+          "note": "Local validation slide: 15 descriptions were too few; 100 generated with DeepSeek V3, SigLIP similarity filter at 0.7, correlation with the leaderboard until late."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/discussion/581228",
+          "quote": "The public and private scores differed by 0.005-0.008",
+          "note": "Thread by a rank 16 member on resubmitting unchanged code."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/coconut-tree-on-an-island-16th-place-solution-sdxl",
+          "quote": "It was validated locally that 512x512 or 640x640 gave the best tradeoff between the speed and accuracy."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/sota-is-all-you-need-45th-place-solution",
+          "quote": "identical configurations often produced significantly different results across multiple submissions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/toshimitsu-kimura-79th-place-solution-using-stable",
+          "quote": "The score varied a lot with different seeds."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/writeups/bera-10th-place-solution-flux-1-dev-svg-optimizati",
+          "quote": "We had another submission that scored much higher on private LB, but slightly worse on public"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/drawing-with-llms/leaderboard",
+          "note": "Scores of ranks 9, 12, 13 and 16."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["leaderboard noise", "run-to-run variance", "synthetic validation set", "stochastic metric", "submission selection", "trust CV", "LLM-generated validation"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 20,
+    "limitations": "The leaderboard extract lacked ranks 1, 8 and 18, stopped at rank 49 and gave no medal cutoffs: rank 1's score of 0.79 comes from a search summary of a third-party standings mirror, medal zones for ranks 79 and 84 are derived from Kaggle's rule and 1,309 teams, and rank 84's score is unknown. The write-ups for ranks 8, 14, 15, 18, 26 and 44 were not read. The rank 6 solution is taken from the team's slide deck, not a Kaggle write-up. The Zenn recap's author gives private rank 81 while its link text says 83rd, so that entry has no rank. Public notebooks and the teams' code were not opened; the public baseline is described from the write-up of the notebooks' author (rank 84), from top-team statements and from search summaries. The public/private split and the overall shake-up were not found; the 500-description test size is from the rank 6 slides. No top team gives an ablation table, so most impacts are single reported numbers. The dates of the two metric changes were not found. All page text was read through a small-model extraction, so quotes may differ in punctuation from the original."
+  }
+}

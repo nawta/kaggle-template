@@ -1,0 +1,734 @@
+{
+  "schema_version": 1,
+  "slug": "h-and-m-personalized-fashion-recommendations",
+  "title": "H&M Personalized Fashion Recommendations",
+  "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations",
+  "year": 2022,
+  "kind": "featured",
+  "domains": ["recsys", "tabular"],
+  "task_types": ["recommendation", "ranking_retrieval"],
+  "traits": [
+    "large_data",
+    "temporal_split",
+    "relational_tables",
+    "multi_stage_pipeline",
+    "class_imbalance",
+    "compute_heavy"
+  ],
+  "metric": "Mean Average Precision @ 12 (MAP@12)",
+  "n_teams": 2952,
+  "summary": "Predict up to 12 articles that each of about 1.37 million H&M customers will buy in the 7 days after the training data ends, from two years of transactions (about 30 million rows), customer and article metadata, and article images and text. There are only positive interactions, about 100,000 articles, and no fixed candidate set, so every team has to decide which customer-article pairs to score at all. Rank 1 notes that almost 50% of users have no transaction in the last 3 months, and scores are low in absolute terms (rank 1 scored 0.03792).",
+  "baseline": "Public notebooks were mostly rule-based: repurchase of a customer's recent items with time decay, weekly trending products, and popular items by age group, with a blend of such submissions on top. The rank 142 write-up lists the best public kernel at 0.0240 public. Rank 142 added an implicit-kNN plus LightGBM second stage (0.0242 to 0.0243 public) and reached 0.02530 public and 0.02554 private by blending it with those heuristics, five places inside the silver zone. The candidate-generation-plus-LGBMRanker frame was also public during the competition, in a discussion post by the later rank 2 member and in a starter notebook. The bronze cutoff score was not read.",
+  "what_separated_top": "The frame (generate candidates per customer, then rank with a GBDT) was public, and every write-up read from rank 1 to rank 44 used it, though Giba's part of rank 6 scored every customer against about 10k popular articles instead of generating candidates per customer. Gold teams carried it further: many recall sources giving hundreds of candidates per customer, features that tell the ranker which source produced each candidate and at what position (rank 3; ranks 1 and 2 passed recall scores), learned user-item similarity from collaborative-filtering embeddings as a ranking feature (ranks 1 and 3), and a first-stage model that picks popular items for the inactive half of the customers (ranks 1 and 2). The silver teams at ranks 30, 44 and 142 ran the same frame with one or two recall sources, 50 to 100 candidates and between one week and 30 days of training data, in one case limited by RAM, and the best public kernel scored 0.0240 public, below the 0.0253 of the rank 142 blend that contains it.",
+  "leaderboard_note": "Private: rank 1 0.03792, rank 4 0.03563, rank 7 0.03499, gold cutoff (rank 15) 0.03354, rank 18 (first silver row seen) 0.03333, rank 30 0.03177, rank 49 0.02923, rank 142 0.02554 (from its README). The leaderboard extract lacked the rows for ranks 2, 3, 5, 6, 8 to 11, 16, 17 and 26. With 2,952 teams the medal rule puts the silver cutoff at rank 147 and the bronze cutoff at rank 295; their scores were not read. The step from rank 1 to rank 4 (0.0023) is as large as the step from rank 4 to rank 18. Movement between public and private was small where teams report it: rank 1 had 0.0371 public and 0.03792 private, rank 25 had 0.03225 public and 0.03252 private, rank 23 was 14th on public.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "38 rows from rank 1 to rank 49 through the reader proxy; gold through rank 15, silver from rank 18 on; no team total shown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Task, MAP@12 definition, 7-day test period. Team count and dates were not in the extract."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 487 found at offset 380000: 2,952 teams and 24 write-up links."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list; the extract showed 13 threads, most without title or URL, and gave no new write-up."
+    },
+    {
+      "url": "https://zhuanlan.zhihu.com/p/510696419",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Blend of seven public notebooks with their public scores: 0.0217 (exponential decay with alternate items), 0.0220 (time is our best friend v2), 0.0221 and 0.0223 (LSTM notebooks), 0.0225 (trending products weekly), 0.0227 (rule base by customer age), 0.0231 (trending)."
+    },
+    {
+      "url": "https://github.com/pacificlion/h-m-recommendations",
+      "kind": "github",
+      "access": "fetched",
+      "note": "Bronze, 200th of 2,952. The README gives only setup steps and the entry point ensemble.ipynb; no pipeline description or scores."
+    },
+    {
+      "url": "https://www.kaggle.com/c/h-and-m-personalized-fashion-recommendations/discussion/309220",
+      "kind": "kaggle_discussion",
+      "access": "search_summary",
+      "note": "A commenter reports a good leaderboard score from LGBMRanker with no correlation between local CV and the leaderboard."
+    },
+    {
+      "url": "https://ajisamudra.medium.com/silver-medal-solution-on-kaggle-h-m-personalized-fashion-recommendations-a0878e1eae63",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "89th of 2,952 (silver): candidate retrieval followed by ranking."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r1",
+      "rank": 1,
+      "team": "senkin13 & 30CrMnSiA",
+      "medal": "gold",
+      "score": "0.03792 private (ensemble 0.0371 public)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/senkin13-30crmnsia-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "About 100 candidates per user merged from recent popular items, repurchase, item-CF, word2vec item2item and ProNE user2item embedding retrieval, plus a logistic regression that narrows the top 1000 popular items to 50 to 200. A binary GBDT ranker trained on six weeks with the last week as validation uses mostly user-item interaction features. The final submission blends 5 LightGBM and 7 CatBoost classifiers.",
+      "key_points": [
+        "The team names candidate generation as the key; each strategy's N was tuned by hand for hits, HitNum@100 of 39142, 38427 and 41019 on the last three weeks",
+        "Almost 50% of users have no transaction in the last 3 months, so a logistic regression picks 50 to 200 of the top 1000 popular items for them",
+        "Best single LightGBM: CV 0.0441, public 0.0367; ensemble of 5 LightGBM and 7 CatBoost: public 0.0371",
+        "Similarity features: ItemCF score, word2vec item2item cosine, ProNE graph embedding user2item cosine (the graph embedding added about 0.002 according to an author comment)",
+        "Six weeks of training data with the last week for validation, negatives downsampled to 1 to 2 million per week; the team reports a very stable CV to LB correlation",
+        "Engineering: feature store that caches features, label-encoded categoricals, users split into 28 groups for parallel inference, TreeLite (about 2x) and CatBoost-GPU (about 30x faster than LightGBM-CPU); 128 GB desktop, later 300 GB RAM cloud instances"
+      ],
+      "what_didnt_work": [
+        "Image and text features did not help",
+        "Cold-start items never reached the top 12 because they lack interaction information",
+        "CatBoost scored much worse than LightGBM on the leaderboard as a single model"
+      ],
+      "stack": ["lightgbm", "catboost", "item-cf", "word2vec", "prone", "graph-embedding", "logistic-regression", "treelite", "feature-store", "negative-downsampling"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r2",
+      "rank": 2,
+      "team": "hello world (Paweł Jankiewicz, wht1996; team name taken from the write-up URL, the leaderboard extract lacked this row)",
+      "medal": "gold",
+      "score": "ensemble 0.0368 public; private score not read",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hello-world-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/discussion/307288",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Paweł Jankiewicz's post during the competition: predict the next basket with candidate generation, one large feature table and LGBMRanker."
+        }
+      ],
+      "summary": "Two members built separate pipelines and exchanged candidates and scores. wht1996 took about 600 popular products per user (recent top sellers and top sellers in the sections the user bought from), kept 130 with a binary LightGBM recall model, added all past purchases and ranked with lambdarank. Paweł built about 1,000 candidates per customer from popularity counters over customer and article attribute groups, co-occurrence, image similarity and random graph walks, with feature extraction written in Rust.",
+      "key_points": [
+        "wht1996 single model 0.0355 public, 0.0362 after adding Paweł's candidates, 0.0368 for the ensemble",
+        "A LightGBM recall model narrows about 600 popular products to 130 per user before the ranking model; wht1996 found itemCF recall no better than choosing popular products",
+        "Popularity over the last 1, 3 or 7 days combined with postal_code and age or other item and customer attributes gave Paweł his most precise candidates; some combinations reach 10 to 11% precision",
+        "Paweł wrote a lambdarankmap objective for LGBMRanker that was slightly better than the NDCG lambdarank",
+        "wht1996's pre-scoring model output served Paweł as a candidate source and as a feature",
+        "Streak features (consecutive baskets with the same attribute) and average Jaccard similarity of attributes against the customer's history"
+      ],
+      "what_didnt_work": [
+        "Deep recommenders from RecBole were weak",
+        "Image embeddings gave no significant boost and were kept only as a candidate source",
+        "A training window of about 5 months worsened Paweł's score",
+        "Adding all known positives to training did not improve the score (discussion 307288)"
+      ],
+      "stack": ["lightgbm", "lgbmranker", "lambdarank", "lambdarankmap", "recall-model", "popularity", "postal-code", "co-occurrence", "random-walk", "mobilenet", "rust"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r3",
+      "rank": 3,
+      "team": "sirius",
+      "medal": "gold",
+      "score": "best single model 0.03510 private; final private score not read",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/sirius-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo candidate-generation-plus-ranking pipeline that the author calls similar to everyone else's. Two changes carried it: features that record whether each recall strategy returned the candidate and at what rank, which allowed hundreds of candidates per user, and user2item similarity from a BPR matrix factorization trained per target week. The final submission averages 16 LightGBM, CatBoost and XGBoost models.",
+      "key_points": [
+        "Recall-strategy features (recalled or not, rank within the strategy) with larger candidate sets: single model 0.02855 to 0.03262 private",
+        "BPR user2item similarity as a ranking feature: 0.03363 to 0.03510 private; BPR similarity alone has AUC about 0.720 against about 0.680 for the next best single feature",
+        "Candidates grew from dozens to hundreds per user (popular 30 to 100, itemcf 20 to 50), recall from about 10% to about 18%",
+        "Ranker trained on 18 weeks; negatives downsampled to 30 per positive from a raw ratio of about 1:300",
+        "Average of 16 models with different learning rates, depths and seeds; about 120 GB RAM for features, GPU for training"
+      ],
+      "what_didnt_work": [
+        "Increasing the number of recalled candidates without the recall-strategy features gave a very poor CV score"
+      ],
+      "stack": ["lightgbm", "catboost", "xgboost", "bpr", "implicit", "word2vec", "item-cf", "recall-rank-features", "negative-downsampling"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r4",
+      "rank": 4,
+      "team": "Hongwei Zhang",
+      "medal": "gold",
+      "score": "0.03563 private (0.0349 public, CV 0.039)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hongwei-zhang-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo pipeline that follows the public advice of the rank 2 member: item2item CF, the latest 20 purchases, last-week popular items, and a Two Tower MMoE model as recall, ranked by LightGBM LambdaRank. The two-tower model produces candidates of any length for every user, including cold-start users from demographics, and the author says its embedding similarity can also serve as a ranking feature.",
+      "key_points": [
+        "Two Tower MMoE recall with a gating network that routes recently active and inactive customers to different experts",
+        "The author says the two-tower embedding similarity can also be used as an important feature for the ranking model",
+        "Text (TF-IDF, SVD, K-means) and image (EfficientNet-B3, PCA, K-means) cluster ids as features for cold-start items",
+        "Best local CV 0.039, public 0.0349; previous submissions combined with a public ensembling notebook"
+      ],
+      "what_didnt_work": [
+        "More training data did not raise local CV or the leaderboard score",
+        "A DCN ranking model scored well below LightGBM (not tuned)"
+      ],
+      "stack": ["lightgbm", "lambdarank", "two-tower", "mmoe", "item-cf", "tfidf", "efficientnet-b3", "kmeans"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r5",
+      "rank": 5,
+      "team": "hao (rendongltt, jiaqizhang35; team name taken from the write-up URL)",
+      "medal": "gold",
+      "score": "0.0350 on the leaderboard for the final ranking model; private score not read",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hao-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "The team put most of its effort into recall from the start and ended with 21 recall methods (last baskets, same product code, user CF, item CF, word2vec next-purchase, bought-together pairs, popular by age bin and gender) feeding a single LightGBM ranker. Embeddings from Swin, SentenceTransformer, TF-IDF and word2vec give cosine-similarity features through FAISS.",
+      "key_points": [
+        "21 recall methods; the positive ratio is normalized across recall methods before ranking",
+        "Effort went into recall, not feature engineering; one LightGBM ranker, no CatBoost or XGBoost",
+        "word2vec was the most useful source of article embeddings",
+        "Final ranking model: CV 0.0441 on the last week, leaderboard 0.0350",
+        "Article-only and customer-only features are computed once and merged with pair features at inference"
+      ],
+      "what_didnt_work": [
+        "word2vec was trained on all transactions including future weeks, which leaked: local CV rose a lot and the leaderboard only slightly, and removing the feature lowered both. The authors say they do not know how to use it correctly."
+      ],
+      "stack": ["lightgbm", "lgbmranker", "word2vec", "faiss", "swin-transformer", "sentence-transformers", "tfidf", "user-cf", "item-cf"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r6",
+      "rank": 6,
+      "team": "hard2rec (Giba, qysx, hyd; team name taken from the write-up URL)",
+      "medal": "gold",
+      "score": "ensemble CV 0.0412, public 0.0348; private score not read",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hard2rec-6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/discussion/324278",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed",
+          "note": "Giba's separate post; the main write-up summarizes his part."
+        }
+      ],
+      "summary": "Recall from recent purchases, item CF, tag-based expansion (product_code, product_type_no, department_no, section_no) and popular items per age bin, ranked by CatBoost and LightGBM with binary and lambdarank objectives on 120 to 1,000 candidates per user. Giba's separate model scores about 10k popular articles against every customer in cuDF batches with 200 to 500 random negatives per customer.",
+      "key_points": [
+        "CV MAP@12 by setup: CatBoost binary with 120 candidates 0.0403, LightGBM lambdarank with 220 candidates 0.0400, LightGBM lambdarank with 1,000 candidates 0.0381",
+        "Best single model CatBoost: public 0.0341; ensemble CV 0.0412, public 0.0348",
+        "User, item and pair counts over all historical data; item first-purchase time as a proxy for release time; discount features from max, mean and row price",
+        "TF-IDF plus SVD on each user's purchase history; categorical features in LightGBM added 0.0005 to 0.0008 CV",
+        "The best CV submission was also the best on private; the team's advice is to trust local CV"
+      ],
+      "what_didnt_work": [
+        "LightGBM lambdarank with 1,000 candidates per user scored lower in CV (0.0381) than with 220 (0.0400)"
+      ],
+      "stack": ["catboost", "lightgbm", "xgboost", "lambdarank", "item-cf", "tfidf-svd", "cudf", "discount-features"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r23",
+      "rank": 23,
+      "team": "ZKMRD",
+      "medal": "silver",
+      "score": "0.03288 private",
+      "sources": [
+        {
+          "url": "https://speakerdeck.com/kuto5046/kaggle-h-and-mkonpezhen-rifan-ri",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "Retrospective deck by team member Kyohei Uto (public 14th, private 23rd); also summarizes ranks 1, 3, 4 and 6."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/zkmrd-23th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Mainly rule-based candidate generation that cuts each user to about 100 to 300 items, re-ranked by a LightGBM ranker with lambdarank. Features include LightGCN collaborative-filtering similarity, BERT text embeddings reduced to 6 dimensions with UMAP, and user-item transaction features. The final submission is a rank-weighted ensemble of six models with different candidates and features; the team was 14th on public and 23rd on private.",
+      "key_points": [
+        "Candidate generation is named as probably the most important point; recent purchases are a very strong source because repurchase is common in fashion",
+        "About 100 to 300 candidates per user from mostly rule-based strategies",
+        "The deck calls user-item transaction features especially effective",
+        "Rank-weighted ensemble of six models, with weights adjusted so that top positions do not dominate",
+        "Cold-start users (9,699, 0.7%) got a rule-based list; the deck says cold-start handling did not create a large gap between teams",
+        "The deck notes that most participants trained on 3 to 5 weeks"
+      ],
+      "what_didnt_work": [
+        "The rule-based cold-start list was only a slight improvement over the 12 most popular recent items"
+      ],
+      "stack": ["lightgbm", "lgbmranker", "lambdarank", "lightgcn", "bert", "umap", "rule-based-candidates", "rank-ensemble"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r25",
+      "rank": 25,
+      "team": "keisuke",
+      "medal": "silver",
+      "score": "0.03252 private (0.03225 public, CV 0.03861)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/keisuke-25th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched through /discussion/324293; the extract was a summary without verbatim quotes."
+        }
+      ],
+      "summary": "A pipeline the author calls simple and based largely on the public suggestions of the rank 2 member: repurchase, ItemkNN, random walk with restart, matrix factorization and popular items (global and by segment) as candidates, re-ranked by LightGBM LambdaMART. Preprocessing moved from cuDF to SQL on BigQuery when the tables outgrew the GPU notebook.",
+      "key_points": [
+        "ItemkNN on all transactions with time-decaying weights gave the largest gain among the candidate sources",
+        "Rank features (the item's position in each candidate list) were important for the ranker",
+        "As the candidate count grew, the positive ratio and negative sampling had to be tuned against label imbalance",
+        "CV 0.03861, public 0.03225, private 0.03252",
+        "Machines with up to 512 GB RAM on Vertex AI for parallel experiments"
+      ],
+      "stack": ["lightgbm", "lambdamart", "itemknn", "random-walk-with-restart", "matrix-factorization", "bigquery", "cudf"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r30",
+      "rank": 30,
+      "team": "Yannick",
+      "medal": "silver",
+      "score": "0.03177 private",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/yannick-30th-solution-intro-and-personal-summary",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo two-stage solution with a single itemCF recall weighted by item popularity and a 5-fold LightGBM LambdaRank ranker. The local dataset was built from the last week only, about 60k customers out of about 1,300k. The author names the single recall source as the main reason for finishing 30th and the one-week dataset as a second limit.",
+      "key_points": [
+        "Single itemCF recall with a popularity weight: about 0.028 on the leaderboard",
+        "The ranking stage reached 0.031, only about 0.003 above recall alone",
+        "Self-identified miss: top teams used multi-way recall (u2i, graph models, SVD, history items)",
+        "Self-identified miss: one week of local data against six or more training weeks for the leaders",
+        "Features: item frequency, purchase-time gaps, category statistics, image-vector similarity to the history"
+      ],
+      "what_didnt_work": [
+        "deepMatch recall, which the author attributes to its default last-item training strategy",
+        "DIN and DeepFM did not beat LightGBM",
+        "Image-derived similarity gave no large gain"
+      ],
+      "stack": ["lightgbm", "lambdarank", "item-cf", "deepmatch", "din", "deepfm"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r44",
+      "rank": 44,
+      "team": "Wp-Zhang (weipengzhang) and teammates; the README says 45/3006 with private 0.02996, which is the score of the rank 44 row (Heartquake) on the final leaderboard",
+      "medal": "silver",
+      "score": "0.02996 private (0.0292 public)",
+      "sources": [
+        {
+          "url": "https://github.com/Wp-Zhang/H-M-Fashion-RecSys",
+          "kind": "github",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/weipengzhang/h-m-silver-medal-solution-45-3006",
+          "kind": "kaggle_notebook",
+          "access": "fetched",
+          "note": "Only the title and the section headings (Retrieval, Feature engineering, Merge Features, Ranking) came through."
+        }
+      ],
+      "summary": "Two recall strategies, each followed by three rankers (LightGBM ranker, LightGBM classifier, DNN), with the six rankings ensembled. Because of a 50 GB RAM limit the team generated an average of 50 candidates per user and trained on 4 weeks. The rank here is matched to the final leaderboard by score, since the README's rank of 45 of 3,006 predates the final count of 2,952 teams.",
+      "key_points": [
+        "A single recall strategy reached only 0.0286 public; ensembling the two strategies and three rankers reached 0.0292 public and 0.02996 private",
+        "Hardware limit of 50 GB RAM: an average of 50 candidates per user and 4 training weeks",
+        "Pretrained embeddings from DSSM, YouTube DNN, word2vec and images"
+      ],
+      "stack": ["lightgbm", "lgbmranker", "dnn", "dssm", "youtube-dnn", "word2vec", "ensemble"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r46",
+      "rank": 46,
+      "team": "nadare",
+      "medal": "silver",
+      "score": "0.02962 private",
+      "sources": [
+        {
+          "url": "https://future-architect.github.io/articles/20220602b/",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "The author's own retrospective in Japanese."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/nadare-46th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo end-to-end neural solution: a two-tower Item2Vec retrieval model over item image, text and category embeddings, and a Transformer-style attention ranker trained with a modified ApproxNDCGLoss, on one RTX 3090. The author regrets holding to an end-to-end NN and concludes that the teams that handled repeat purchases well placed highest.",
+      "key_points": [
+        "The author says the insistence on an end-to-end NN capped the placement, though the score was very high among NN solutions",
+        "Negative count decided the retrieval model: 4,096 negatives gave about 0.020 on the leaderboard, 1,024 gave about 0.010",
+        "Negatives drawn by Gumbel-Max sampling from the top 10,000 items of the past week per age band and date",
+        "Candidates: past purchases plus the top 20,000 items of the last 90 days that sold in the past week",
+        "Stated lesson: a good recommender needs a design that combines human logic with ML algorithms"
+      ],
+      "what_didnt_work": [
+        "Image and natural-language inputs were not very effective for this task",
+        "Fewer than 1,024 negatives trained poorly"
+      ],
+      "stack": ["two-tower", "item2vec", "transformer", "approx-ndcg-loss", "gumbel-max-sampling", "tensorflow"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/r142",
+      "rank": 142,
+      "team": "mike-chesnokov",
+      "medal": "silver",
+      "score": "0.02554 private (0.02530 public)",
+      "sources": [
+        {
+          "url": "https://github.com/mike-chesnokov/kaggle_hm_recs_2022",
+          "kind": "github",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An equal-weight blend of a rule-based baseline, three implicit-kNN candidate generators each followed by a LightGBM second stage trained on 30 days, and the best public kernel. The rank is the one the README states; the medal is derived from the medal rule (silver through rank 147 of 2,952).",
+      "key_points": [
+        "Rule-based baseline (last-30-day purchases with time decay and price weights, frequent pairs as fill, gender-based cold start): 0.02359 public",
+        "implicit kNN candidates (50 to 100 per user) plus LightGBM second stage: 0.02422 to 0.02432 public, about 0.0007 above the rules",
+        "The best public kernel (0.0240 public) is a component of the blend",
+        "Final equal-weight blend: 0.02530 public, 0.02554 private"
+      ],
+      "stack": ["implicit", "knn", "tfidf-weighting", "lightgbm", "rule-based", "public-notebook-blend"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/i1",
+      "title": "Gold teams merged many recall sources into hundreds of candidates per customer, while silver teams ranked the output of one or two sources",
+      "category": "retrieval_candidates",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 merged recent popular items, repurchase, item-CF, word2vec item2item, ProNE user2item and a logistic-regression pick from the top 1000 popular items into about 100 candidates per user, tuning each strategy's N by hand for hits. Rank 5 used 21 recall methods and says it focused on recall from the very start. Rank 2 used about 600 popular products cut to 130 plus all past purchases in one pipeline and about 1,000 candidates in the other. Rank 3 grew from dozens to hundreds of candidates and lifted recall from about 10% to about 18%. Rank 6 used four recall families with 120 to 1,000 candidates.",
+      "field_did": "Rank 30 (silver) relied on a single itemCF recall with a popularity weight and names that as the main reason for its rank; its ranker added only about 0.003 on top of recall. The rank 44 team (silver) had two recall strategies and an average of 50 candidates per user because of a 50 GB RAM limit. Rank 142 (silver) used implicit kNN with 50 to 100 candidates and gained about 0.0007 over its rule-based baseline. Public rule-based notebooks emit 12 items directly and have no candidate pool to rank.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The ranker can only place an article that is in the candidate set, and with about 100,000 articles and purchases spread thin, each recall source finds a different slice of next week's purchases. The recall ceiling therefore bounds MAP@12 whatever the ranker does, and one source leaves that ceiling low.",
+      "impact": "Rank 3 single model 0.02855 to 0.03262 private when it enlarged the candidate sets and added recall-strategy features together. Rank 30: recall alone about 0.028, with ranking 0.031. Rank 44: one recall strategy 0.0286 public.",
+      "transfer": "When a recommendation task has no given candidate set, measure recall (hits per customer in the target week) for each candidate source first, and keep adding sources of a different kind (repurchase, co-occurrence, embedding neighbours, segmented popularity) until recall stops growing, before tuning the ranker.",
+      "ranks": [1, 2, 3, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/senkin13-30crmnsia-1st-place-solution",
+          "quote": "the candinate generation strategy is the key to beyond limitation of accuracy",
+          "note": "Candidate section; HitNum@100 table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hao-5th-place-solution",
+          "quote": "we use 21 recall methods to create article candidates.",
+          "note": "Recall section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/yannick-30th-solution-intro-and-personal-summary",
+          "quote": "I only rely on a single itemCF algorithm to do the recall work.",
+          "note": "Personal summary; followed by 'I guess that is the main reason why my final rank is only 30th.'"
+        },
+        {
+          "url": "https://github.com/Wp-Zhang/H-M-Fashion-RecSys",
+          "quote": "Due to hardware limits (50G of RAM), we only generated avg 50 candidates for each user",
+          "note": "README"
+        },
+        {
+          "url": "https://github.com/mike-chesnokov/kaggle_hm_recs_2022",
+          "note": "README score list: baseline 0.02359, second-level models 0.02422 to 0.02432"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["candidate generation", "recall", "multi-way recall", "two-stage recommender", "itemCF", "hit rate", "recall ceiling"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/i2",
+      "title": "Features that record which recall strategy returned a candidate and at what rank let the ranker use much larger candidate sets",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 added, for every recall strategy, a flag for whether it returned the candidate and the candidate's position in that strategy's list, and says this rank feature contributed most when the candidate sets grew. Rank 2 passed one member's pre-scoring model output to the other as both a candidate source and a score. Rank 1 fed the scores of its recall sources (ItemCF score, word2vec and ProNE cosine) to the ranker.",
+      "field_did": "The configuration without the idea is rank 3's own: more recalled candidates with no recall-strategy features gave a very poor CV score. Rank 6 (gold) shows the same effect from the other side, with LightGBM lambdarank at 1,000 candidates scoring CV 0.0381 against 0.0400 at 220. The idea was not exclusive to gold: rank 25 (silver) also calls rank-in-candidate-list features important. The rank 30 write-up and the rank 44 and rank 142 READMEs do not mention such features, and those teams kept one or two recall sources and 50 to 100 candidates.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A larger candidate set adds mostly negatives (rank 3 reports about 1 positive per 300). Without knowing where a candidate came from, the ranker has to separate a 90th-ranked popular filler from a top itemCF neighbour using generic features. The source and position are the recall stage's own confidence and give the ranker a strong prior for free.",
+      "impact": "Rank 3 single model 0.02855 to 0.03262 private for recall-strategy features plus larger candidate sets together.",
+      "transfer": "When candidates come from several generators, keep each generator's membership flag, score and rank as ranker features, and check that CV improves as the candidate count grows; if it falls, add these features and retune negative sampling before cutting candidates.",
+      "ranks": [1, 2, 3, 25],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/sirius-3rd-place-solution",
+          "quote": "if I only increase the recall num and don't adding the recall features, the CV score is very very poor.",
+          "note": "Section on recall-strategy features, with the 0.02855 to 0.03262 step"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hard2rec-6th-place-solution",
+          "note": "Model table: lambdarank at 220 candidates CV 0.0400, at 1,000 candidates CV 0.0381"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/keisuke-25th-place-solution",
+          "note": "Reranking section: rank features important; positive ratio and negative sampling tuned as candidates grew"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["recall features", "candidate rank feature", "strategy flag", "retrieval score as feature", "negative sampling", "candidate count"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/i3",
+      "title": "User-item similarity from a collaborative-filtering embedding, used as a ranking feature, was the largest single feature gain at the top",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 trained a BPR matrix factorization per target week on all earlier transactions and gave the ranker the user2item similarity, which it names as its largest improvement. Rank 1 used ProNE graph-embedding user2item cosine and word2vec item2item cosine as features and credits the graph embedding with about 0.002. Rank 4 says the user-item similarity from its Two Tower MMoE model can also serve as an important feature for the ranking model. Rank 5 found word2vec the most useful article embedding.",
+      "field_did": "The configuration without the idea is rank 3's model before the BPR feature, built on counts, recency, attribute and content similarity. Among the lower ranks read, rank 30 used counts, time gaps, category statistics and image similarity with no collaborative embedding, and rank 142 used transaction-count features. Some silver teams did have the idea: rank 23 used LightGCN similarity and the rank 44 team trained DSSM, YouTube DNN and word2vec embeddings. The rank 2 member Paweł used BPR only for candidate generation, not for scoring.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Count and recency features describe a pair only through the user's own history with that article or category. A factorization trained on all transactions scores pairs the user has never touched by what similar users bought, which is the signal needed for the non-repurchase part of the next basket. Content embeddings from images and text carried little of it (ranks 1, 2, 30 and 46 all report that they did not help).",
+      "impact": "Rank 3 single model 0.03363 to 0.03510 private from BPR user2item similarity; BPR similarity alone AUC about 0.720 against about 0.680 for the best other feature. Rank 1: about 0.002 from the graph embedding, from an author comment that does not say whether this is CV or leaderboard.",
+      "transfer": "When a GBDT ranks user-item pairs built from interaction logs, train a matrix factorization or graph embedding on all interactions before each target period and add the user-item dot product as a feature; try this before image or text embeddings.",
+      "ranks": [1, 3, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/sirius-3rd-place-solution",
+          "quote": "what improves my model most is the user2item similarity obtained from BPR matrix factorization",
+          "note": "BPR section, with the 0.03363 to 0.03510 step and the AUC comparison"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/senkin13-30crmnsia-1st-place-solution",
+          "note": "Similarity features list; author comment that graph embedding added about 0.002"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/yannick-30th-solution-intro-and-personal-summary",
+          "note": "Rank feature list without a collaborative embedding"
+        },
+        {
+          "url": "https://speakerdeck.com/kuto5046/kaggle-h-and-mkonpezhen-rifan-ri",
+          "note": "Rank 23's own LightGCN feature, and the summary that BPR greatly improved rank 3's score"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["BPR", "matrix factorization", "implicit", "ProNE", "graph embedding", "user2item similarity", "two-tower", "word2vec", "collaborative filtering feature"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/i4",
+      "title": "Candidates plus a GBDT ranker with hand-built interaction features beat both the rule-based public notebooks and end-to-end neural recommenders",
+      "category": "problem_framing",
+      "gap_type": "better_execution",
+      "winners_did": "Every gold write-up read (ranks 1 to 6) frames the task as candidate generation followed by a GBDT ranker (LightGBM, CatBoost or XGBoost, binary or lambdarank) on a pair-level feature table, the frame that the later rank 2 member posted publicly during the competition. The one exception inside those teams is Giba's part of rank 6, which skips per-user candidate generation and scores every customer against about 10k popular articles, also with GBDT rankers. Neural models appear at the top only as recall sources or as feature generators (rank 4's two-tower model, rank 1's embeddings).",
+      "field_did": "Public notebooks mostly applied closed-form rules (repurchase with time decay, weekly trending products, popular items by age), according to a search summary of a page that could not be read; the best public kernel, whose method the source does not name, scored 0.0240 public; rank 142's rule-based baseline scored 0.02359 and its final blend still contained the best public kernel. A second group committed to neural recommenders: rank 46 built an end-to-end two-tower and Transformer system and says that this insistence capped the result, and rank 30 reports that deepMatch, DIN and DeepFM did not beat LightGBM. Gold teams that tried deep models report the same (RecBole at rank 2, DCN at rank 4).",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Most recoverable purchases are repurchases and popular items, which hand-built count, recency and popularity features on a pair table express directly, and a GBDT can weigh many heterogeneous signals per pair. Fixed rules cannot trade those signals off per customer, and sequence or two-tower models trained from sparse positives alone struggle to learn the repurchase and trend logic that a few features encode.",
+      "impact": "Best public kernel (method not named) 0.0240 public, rank 142's rule-based baseline 0.02359 public and rank 46's end-to-end NN 0.02962 private, against 0.0335 or more private for every gold team.",
+      "transfer": "In an implicit-feedback next-period recommendation task with strong repurchase and popularity effects, build the pair-level feature table and a GBDT ranker first, and use neural recommenders as one more candidate source or similarity feature instead of as the final model.",
+      "ranks": [1, 2, 3, 4, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/discussion/307288",
+          "quote": "I cannot imagine that a winning solution will be based on a closed form model representing one strategy.",
+          "note": "Post by the later rank 2 member, written during the competition"
+        },
+        {
+          "url": "https://future-architect.github.io/articles/20220602b/",
+          "quote": "私はEnd2EndのNNで勝つことにこだわったため、NNを用いた解法の中では非常に高いスコアを出せたものの、",
+          "note": "Closing section of the rank 46 retrospective: the insistence on an end-to-end NN limited the placement"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hongwei-zhang-4th-place-solution",
+          "quote": "The score of lightgbm is much better.",
+          "note": "Comparison of the DCN ranker with LightGBM"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/yannick-30th-solution-intro-and-personal-summary",
+          "note": "deepMatch, DIN and DeepFM listed as not beating LightGBM"
+        },
+        {
+          "url": "https://github.com/mike-chesnokov/kaggle_hm_recs_2022",
+          "quote": "Best score public kernel",
+          "note": "Blend component list with the 0.0240 public score of the best public kernel"
+        },
+        {
+          "url": "https://zhuanlan.zhihu.com/p/510696419",
+          "note": "Search summary only, the page answered 403: a blend of seven public notebooks, most of them rule-based and two LSTM; its scores are not used here"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/senkin13-30crmnsia-1st-place-solution",
+          "quote": "finally we trained 5 lightgbm classifier and 7 catboost classifier for ensemble",
+          "note": "Rank 1: retrieval strategies, feature engineering and GBDT"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hello-world-2nd-place-solution",
+          "quote": "I tried several recbole models but they weren't so good.",
+          "note": "Rank 2: both members rank candidates with LightGBM"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/sirius-3rd-place-solution",
+          "quote": "pipeline is very similar to others' (candidate generation + ranking)",
+          "note": "Rank 3: 16 LightGBM, CatBoost and XGBoost models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hao-5th-place-solution",
+          "quote": "we use only lightgbm ranker model for training",
+          "note": "Rank 5: 21 recall methods before the ranker"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hard2rec-6th-place-solution",
+          "quote": "Build a binary dataset with all combinations of customer_id x 10k article_id.",
+          "note": "Rank 6: Giba's part, without per-user candidates; the team's other models rank 120 to 1,000 candidates with CatBoost and LightGBM"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/leaderboard",
+          "note": "Lowest gold row is rank 15 at 0.03354; rank 46 is nadare at 0.02962"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["two-stage", "retrieve and rank", "GBDT vs neural", "LGBMRanker", "rule-based baseline", "heuristics", "end-to-end NN", "RecBole", "DeepFM", "DIN", "next basket"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/i5",
+      "title": "For the inactive half of the customers, ranks 1 and 2 let a first-stage model choose from a large pool of popular items segmented by customer attributes",
+      "category": "retrieval_candidates",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 observed that almost 50% of users have no transaction in the last 3 months and used a logistic regression to narrow the top 1000 popular items to 50 to 200 candidates. In rank 2, wht1996 took about 600 popular products per user (recent top sellers and top sellers in the sections the user had bought from) and kept 130 with a binary LightGBM recall model, and Paweł built popularity counters over 1, 3, 7, 30 and 90 days by customer and article attribute groups, reporting that postal_code significantly boosted his score. Rank 4 routed active and inactive customers to different experts in its two-tower recall, and ranks 5 and 6 added popular items per age bin.",
+      "field_did": "In the lower-ranked write-ups read, popularity is a short fixed list: rank 30 used item popularity only as a weight on itemCF, rank 142 filled with frequent pairs and a gender or age-gender list for users without purchases in 30 days, and rank 23 gave rule-based lists to the 0.7% of users with no history. None of them describes a trained model that selects popular candidates per customer. Public rule-based notebooks fill the remaining slots with the same most-popular items for everyone.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Personal-history sources (repurchase, itemCF) return nothing useful for a customer who has not bought for months, so for about half of the customers the candidate set is popularity or nothing. The rank 2 member wrote that most predictable true positives are popular items and that much of the task is which products are available and selling where the customer shops, which postal code and age capture. A model that picks from several hundred popular items per customer raises recall for exactly this group, where a top-12 list shared by everyone cannot.",
+      "impact": "Rank 2: some combinations of 1, 3 or 7 day popularity with postal_code and age or other item and customer attributes reach 10 to 11% precision as candidates; no score delta is given. wht1996 found itemCF recall no better than selecting popular products.",
+      "transfer": "When a large share of users has no recent activity, treat popular-item selection as its own learned stage: build a wide pool of trending items segmented by user attributes such as region and age, and train a light model to choose per-user candidates from it, instead of appending one global top-N list.",
+      "ranks": [1, 2, 4, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/senkin13-30crmnsia-1st-place-solution",
+          "quote": "Almost 50% users have no transactions in recent 3months",
+          "note": "Candidate section: logistic regression narrows the top 1000 popular items to 50 to 200"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hello-world-2nd-place-solution",
+          "quote": "what boosted my score significantly was including postal_code",
+          "note": "Paweł's part; also 'A large part of the competition was about predicting the availability of the products'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/discussion/307288",
+          "quote": "I think most of the true positives that we are able to predict are just popular items.",
+          "note": "Post by the later rank 2 member"
+        },
+        {
+          "url": "https://github.com/mike-chesnokov/kaggle_hm_recs_2022",
+          "quote": "gender personal cold start for users without items in 30 days period",
+          "note": "README, baseline description"
+        },
+        {
+          "url": "https://speakerdeck.com/kuto5046/kaggle-h-and-mkonpezhen-rifan-ri",
+          "note": "Rank 23: rule-based lists for cold-start users, only a slight gain over the 12 most popular items"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["inactive users", "cold start", "popularity", "recall model", "postal code", "segmented popularity", "trending items", "availability", "pre-ranking"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/i6",
+      "title": "Top teams trained on several past target weeks, validated on the last week and followed that score; a one-week local dataset limited the ranker",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 trained on six weeks with the last week as validation and reports a very stable CV to LB correlation. Rank 6 used the last nine weeks, the final one for validation (Giba's separate model trained on weeks 90 to 103 and validated on week 104), and found its best CV submission was also its best on private. Rank 3 used 18 weeks for the ranker, with one BPR model per target week trained only on transactions before that week; its write-up was not found to say how it validated. Rank 5 scored its final model on the last week and reports a leak behind part of its CV to leaderboard gap: word2vec trained on all transactions raised local CV a lot and the leaderboard only a little, and dropping the feature lowered both.",
+      "field_did": "Rank 30 built its local dataset from the last week only (about 60k of about 1,300k customers) and says this limited the power of its ranking models, noting that the leaders used six or more weeks. The rank 44 team trained on 4 weeks because of RAM, rank 142 on 30 days, and the rank 23 deck says most participants used 3 to 5 weeks. A commenter in a public thread reported a good leaderboard score from LGBMRanker with no CV to LB correlation (search summary). More weeks was not a rule by itself: rank 4 saw no gain from more training data and the rank 2 member saw a loss at about 5 months.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Only customers who buy in a given week produce positives, so one week yields labels for about 5% of customers and a thin sample of seasons and trends. Stacking several weeks, each with features computed only from data before it, multiplies the positives and mirrors the test setup exactly, which is why the validation score tracked the leaderboard and exposed features that looked into the future.",
+      "impact": "Rank 1: best single model CV 0.0441, public 0.0367. Rank 5 final ranking model: CV 0.0441, leaderboard 0.0350; the share of that gap due to the leaked word2vec feature is not given. Rank 30 gives no number for the one-week limit.",
+      "transfer": "When the target is next week's interactions, build one training block per past week with features cut off before that week, hold out the final week, and treat any feature that raises CV far more than the leaderboard as a leak from the target period (fit embeddings per cutoff date).",
+      "ranks": [1, 3, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/senkin13-30crmnsia-1st-place-solution",
+          "quote": "We use 6 weeks data as train,last week as valid",
+          "note": "Validation section; also 'lightgbm has very stable cv-lb correlation.'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hard2rec-6th-place-solution",
+          "quote": "Trust your local cv is really importance in kaggle.",
+          "note": "Closing remarks; best CV was best on private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hao-5th-place-solution",
+          "quote": "which actually leaked the future info a little bit",
+          "note": "word2vec trained on all transactions; CV 0.0441 against leaderboard 0.0350"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/yannick-30th-solution-intro-and-personal-summary",
+          "quote": "I believe the local dataset generation strategy limited the power of ranking models.",
+          "note": "Personal summary; last week only, about 60k customers"
+        },
+        {
+          "url": "https://www.kaggle.com/c/h-and-m-personalized-fashion-recommendations/discussion/309220",
+          "note": "Search summary: a commenter reports no CV to LB correlation with LGBMRanker"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["time split", "weekly validation", "multi-week training", "trust cv", "future leak", "embedding leak", "cv lb correlation", "temporal holdout"]
+    },
+    {
+      "id": "h-and-m-personalized-fashion-recommendations/i7",
+      "title": "Memory and pipeline engineering set how many candidates and weeks a team could afford, and a 50 GB limit held a silver team to 50 candidates",
+      "category": "efficiency_engineering",
+      "gap_type": "scale_compute",
+      "winners_did": "Rank 1 worked on a 128 GB desktop and moved to 300 GB RAM cloud instances in the last week, with a feature store that caches features, label-encoded categoricals, memory reduction, users split into 28 groups for parallel inference, TreeLite and CatBoost-GPU. Rank 3 used about 120 GB RAM. In rank 2, Paweł wrote feature extraction in Rust with parallel execution, and in rank 6 Giba scored about 10k articles against every customer in cuDF batches. Rank 5 computed article-only and customer-only features once and merged them with pair features at inference.",
+      "field_did": "The rank 44 team (silver) states that a 50 GB RAM limit held it to an average of 50 candidates per user and 4 training weeks, and that one recall strategy reached only 0.0286 public. Scale alone did not buy gold: rank 25 (silver) moved preprocessing to BigQuery and used machines with up to 512 GB RAM. The rank 2 member warned during the competition that 16 GB RAM is probably not enough to work with the data comfortably.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The training table has one row per customer, candidate and week, so 1.37 million customers times hundreds of candidates times several weeks reaches hundreds of millions of rows before features. Candidate count and training weeks are the levers of the other insights, and both are bought with memory or with engineering that avoids holding the table at once.",
+      "impact": "Rank 44 with 50 candidates and 4 weeks: 0.0292 public, 0.02996 private. Rank 1 with about 100 candidates, six weeks and a 12-model blend: 0.0371 public, 0.03792 private. The sources give no ablation that isolates hardware.",
+      "transfer": "When the pair table of a retrieve-and-rank pipeline outgrows RAM, invest early in a cached feature store, chunked or per-user-group inference and downsampled negatives (or rent a high-memory machine) so that candidate count and training weeks are chosen by validation score and not by the memory limit.",
+      "ranks": [1, 2, 3, 5, 6],
+      "evidence": [
+        {
+          "url": "https://github.com/Wp-Zhang/H-M-Fashion-RecSys",
+          "quote": "Due to hardware limits (50G of RAM), we only generated avg 50 candidates for each user",
+          "note": "README; also 'LB score of a single recall strategy can only reach 0.0286'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/senkin13-30crmnsia-1st-place-solution",
+          "note": "Engineering and hardware sections: feature store, 28 user groups, TreeLite, CatBoost-GPU, 128 GB then 300 GB RAM"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/discussion/307288",
+          "quote": "16GB RAM is probably not enough to comfortably work with this dataset",
+          "note": "Post by the later rank 2 member"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/hello-world-2nd-place-solution",
+          "quote": "Predicting customers which didn't have transactions was very computation heavy task.",
+          "note": "Paweł's part; feature engineering written in Rust"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/h-and-m-personalized-fashion-recommendations/writeups/keisuke-25th-place-solution",
+          "note": "Environment section: BigQuery and up to 512 GB RAM at rank 25"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["memory", "RAM", "feature store", "cudf", "bigquery", "rust", "treelite", "catboost gpu", "inference batching", "hardware limit"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 19,
+    "limitations": "No bronze or below-medal write-up with content was found: the one bronze repository read (200th) has only setup steps, so the description of the bottom of the field rests on the rank 142 README, a search summary of public notebook scores and top-team statements, and the bronze cutoff score is unknown. The lowest contrast teams with real content are silver (ranks 23 to 142). The leaderboard extract lacked the rows for ranks 2, 3, 5 and 6, so those team names come from write-up URLs and their private scores were not read. The rank 44 solution is matched to the leaderboard by its private score (0.02996); its README says 45/3006 and the team name was not confirmed. Rank 142's rank is as stated in its README. The rank 25 extract was a summary without verbatim quotes. The Kaggle write-ups of ranks 23 and 46 and Giba's rank 6 post were not opened; the team members' deck and blog were read instead. Write-ups for ranks 8 to 13, 16, 17, 22 and 26 were not read. Public notebooks were not opened; their scores come from a search summary and from the rank 142 README. Whether the leaderboard scores in ranks 2, 4, 5, 6 and 30 are public or private is as each write-up states, and several say only 'LB'."
+  }
+}

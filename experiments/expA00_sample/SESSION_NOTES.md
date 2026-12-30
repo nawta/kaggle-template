@@ -19,9 +19,11 @@
 
 ### ファイル構成
 
-- `run.py`: メイン実行スクリプト（exp000_sample ベース）
+- `pipeline.py`: 実験の本体（exp000_sample と同じデータ・同じ共有 fold に、勾配ブースティングを当てる）
+- `run.py`: Hydra の入口（exp000_sample と同じ形）
 - `config.yaml`: Hydra 設定
-- `exp/000.yaml`: デフォルト設定（seed=0, folds=[0]）
+- `exp/000.yaml`: 動作確認用（seed=0, folds=[0]）
+- `exp/001.yaml`: 全 fold を回す設定
 
 ### 重要な知見
 
@@ -43,6 +45,7 @@
 ### コマンド履歴
 
 ```bash
-uv run python -m experiments.expA00_sample.run
-uv run python -m experiments.expA00_sample.run exp=000
+make debug EXP=expA00_sample                       # 1 fold だけ・wandb 無効
+uv run python -m experiments.expA00_sample.run exp=001
+make sample                                        # exp000_sample と合わせて回し、アンサンブルまで
 ```

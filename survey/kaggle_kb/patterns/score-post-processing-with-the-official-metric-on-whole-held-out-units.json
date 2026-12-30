@@ -1,0 +1,48 @@
+{
+  "id": "score-post-processing-with-the-official-metric-on-whole-held-out-units",
+  "title": "When the metric is computed on the decoded output, score the official metric on whole held-out units instead of an overlap proxy",
+  "statement": "When the competition metric is computed on the decoded output (particle centres matched within a distance, topology terms, a Hausdorff term) and so depends on thresholds and post-processing that an overlap score on the raw mask does not see, some teams compute the metric itself on whole held-out tomograms, volumes or cases. CZII rank 1 refit thresholds on out-of-fold predictions, and Vesuvius ranks 9 and 12 compared post-processing steps locally. In two of the competitions behind this pattern (CZII and Vesuvius), some lower-ranked teams tracked Dice, IoU or a voxel-level score, or nnU-Net's training pseudo Dice and the public leaderboard.",
+  "applies_when": "The metric is computed after decoding and reacts to things that voxel overlap does not see. In CZII - CryoET Object Identification it counts particle centres within half a radius, with recall weighted 16 times over precision; in Vesuvius Challenge - Surface Detection the score has three components (a topology score, surface Dice and VOI), and Dice does not see a pinhole or a stray fragment; in UW-Madison GI Tract Image Segmentation 60% of the score is a Hausdorff term. In CZII, with 7 training tomograms, rank 1 ran 5-fold and 7-fold CV split by experiment, scored the competition F4 with per-class thresholds refit on out-of-fold predictions, and added flipped and rotated validation copies to smooth the threshold curve; its segmentation author found that the mean F4 over 7 folds correlated with the leaderboard, while its detection author still saw a gap in absolute level. Rank 8's leave-one-tomogram-out CV correlated well with the public leaderboard and was typically 0.01 to 0.02 higher. In Vesuvius, rank 9 reports the CV score, Topo, surface Dice and VOI for five of its seven post-processing steps; rank 12 trained on two folds with 157 to 158 validation cases each and compared post-processing variants on one fold's model, with TopoScore shown separately; rank 5 ran 4-fold CV with surface Dice, VOI and a topology score on 10x downsampled volumes; rank 10 reported CV next to both leaderboards. In UW-Madison the record is of a silver team: rank 43 reverse-engineered the metric from its short description, validated on folds grouped by case and stratified by the organ combination per slice, and reports a CV highly correlated with the leaderboard and a gain of 77 places on private (the leaderboard page shows 73), for which it calls the validation partly responsible; it does not say how it chose its final submissions. The practice was neither universal at the top nor the only route. In CZII rank 4 kept CV for a sanity check and checkpoint choice and picked methods, thresholds, TTA and window steps on the public leaderboard, rank 2 chose the models of its final submission by public score, and the rank 11 author names not optimizing on the public test set as the team's miss. In Vesuvius ranks 1 and 3 trained on all data without a hold-out, and rank 5 warns that even its local CV did not track the private set well. In UW-Madison rank 8 (gold) validated on case-grouped folds with Dice only, reported separately for slices with and without masks, and rank 1 trained on all data without folds and picked checkpoints by the public leaderboard or empirically. None of the three records gives a controlled score difference between the two ways of validating. A further record, on 2D images and not on volumes, is iMaterialist (Fashion) 2019 at FGVC6, whose metric the record calls unusual and sensitive to what is submitted: rank 3 reimplemented the leaderboard metric locally ('absolutely the same' by its account), chose its box-matching threshold of 0.7 on validation and trained its mask filter on out-of-fold predictions, without saying how the filter's 0.5 cut was chosen, and rank 1 held out 450 training images by iterative stratification and tuned its post-processing thresholds on them (the record does not say which score it tuned them against). The silver write-ups read there (ranks 16, 18, 25 and 32) describe no validation scheme for the final metric, and rank 16 reports only a local F1 for attributes and left the NMS threshold untuned. Validation was not a clean divide there either: rank 2 left its validation images in the training set by mistake, used the leaderboard as validation, and finished second on both boards; the record gives no score for the scheme. For comparing models under a metric that is noisy because of its threshold, see select-models-on-a-stable-proxy-of-a-noisy-metric.",
+  "how_to_apply": [
+    "Implement the competition metric locally, with its components, before tuning any threshold. UW-Madison rank 43 reverse-engineered it from the metric's short description; Vesuvius rank 5 scored surface Dice, VOI and a topology score on 10x downsampled volumes.",
+    "Hold out whole units and run the full decode on each before scoring: folds split by experiment or leave-one-tomogram-out (CZII ranks 1 and 8), folds grouped by case (UW-Madison rank 43), folds with 157 to 158 validation cases (Vesuvius rank 12).",
+    "Refit thresholds on out-of-fold predictions, and smooth the threshold curve when the units are few: CZII rank 1 refit per-class thresholds on out-of-fold predictions and added flipped and rotated validation copies.",
+    "Log each component of the metric for each post-processing step. Vesuvius rank 9 did so for five of its seven steps and could attribute CV gains of +0.0128, +0.0132, +0.0059 and +0.0014 to single steps.",
+    "Compare the local score with the leaderboard, and estimate the noise of the public split before acting on a public difference: CZII rank 8's CV was typically 0.01 to 0.02 above the public score, and Vesuvius rank 10 simulated 200 public subsets of 40 samples with t-tests (two of its models differed by -0.0017 in total score and by +0.0086 in surface Dice)."
+  ],
+  "anti_pattern": "Relying on Dice, IoU or a voxel-level score as the main local number, or on the public leaderboard without a hold-out. In CZII rank 26 held out the single tomogram TS_99_9 for the whole competition and tracked Dice, IoU and a voxel-level F-beta, which followed the leaderboard only loosely, and rank 43 validated with IoU in a stratified 4-fold. In Vesuvius rank 117 (bronze) validated most experiments with Dice on 6 hold-out volumes and computed the official metric locally only for a few runs, and rank 49 (silver) trained every model on all 737 volumes with no hold-out and judged by nnU-Net's training pseudo Dice and the public leaderboard; its stated lesson is not to trust the public leaderboard.",
+  "domains": [
+    "medical_imaging",
+    "3d_point_cloud",
+    "image"
+  ],
+  "categories": [
+    "validation_strategy",
+    "metric_optimization",
+    "postprocessing"
+  ],
+  "supporting_insights": [
+    "czii-cryo-et-object-identification/i3",
+    "vesuvius-challenge-surface-detection/i4",
+    "uw-madison-gi-tract-image-segmentation/i6",
+    "imaterialist-fashion-2019-FGVC6/i6"
+  ],
+  "evidence": [],
+  "tags": [
+    "official metric",
+    "local metric implementation",
+    "end-to-end validation",
+    "dice proxy",
+    "voxel-level proxy",
+    "post-processing validation",
+    "metric components",
+    "topology score",
+    "hausdorff",
+    "particle f-beta",
+    "whole-volume holdout",
+    "leave-one-tomogram-out",
+    "out-of-fold thresholds",
+    "公式指標をローカルで計算",
+    "後処理の検証"
+  ]
+}

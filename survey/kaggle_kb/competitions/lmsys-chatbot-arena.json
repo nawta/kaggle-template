@@ -1,0 +1,859 @@
+{
+  "schema_version": 1,
+  "slug": "lmsys-chatbot-arena",
+  "title": "LMSYS - Chatbot Arena Human Preference Predictions",
+  "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena",
+  "year": 2024,
+  "kind": "research",
+  "domains": ["llm", "text_nlp"],
+  "task_types": ["multiclass_classification"],
+  "traits": [
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "external_data_allowed",
+    "unlabeled_data_available",
+    "llm_allowed",
+    "leak_present",
+    "two_stage",
+    "train_test_shift",
+    "noisy_labels",
+    "long_sequences",
+    "compute_heavy"
+  ],
+  "metric": "Log Loss",
+  "n_teams": 1849,
+  "summary": "Given a Chatbot Arena battle (one or more user prompts and the responses of two anonymous LLMs), predict the probabilities that the user preferred model A, model B, or called a tie. Human preference labels are noisy, conversations run to thousands of tokens, and the notebook had to finish in 9 hours on two T4 GPUs without internet, which capped inference at roughly two or three 8B-9B models. Days before the deadline a label leak was found in a public host notebook, so the host replaced the private test set with unpublished data and reran every submission.",
+  "baseline": "The common starting point was emiz6413's public pair of notebooks: gemma-2-9b-it with a sequence-classification head, 4-bit QLoRA, trained on the competition data. Rank 16 reports it at 0.941 on the old public leaderboard with its TTA flag off and 0.926 with it on (log loss, lower is better). Ranks 16 and 26 both state that they built on it; rank 26 took it to 0.893 public and 0.98728 on the final leaderboard. Where the unmodified notebook placed was not established.",
+  "what_separated_top": "The gold teams gave an 8B-9B classifier more preference signal than the roughly 55k competition rows plus 21k deduplicated extra rows held: rank 1 distilled the fold logits of Llama3-70B and Qwen2-72B teachers into Gemma2-9B, ranks 2, 3, 4, and 9 soft-labeled 30k to 500k+ extra conversation pairs, and ranks 2, 3, 5, 9, and 13 started from reward models or pretrained on public preference data. The silver teams read at ranks 16 and 26 tuned the public Gemma-2 QLoRA recipe on the labeled data only (LoRA capacity, max length, swap TTA, truncation side); rank 21 is the exception, with pseudo labels on a selection of the 100k UltraFeedback rows.",
+  "leaderboard_note": "Final scores are on the replacement test set and are log loss, lower is better. Rank 1 scored 0.96898, rank 2 0.97425, rank 5 0.98129. Gold reached rank 13 (0.98392); rank 14, the first silver row, shows the same 0.98392. Rank 49 (silver) scored 0.99076; the silver and bronze cutoffs were not read. The same submissions scored about 0.10 lower on the old public leaderboard (rank 9: 0.881 public, 0.9828 final; rank 26: 0.893 public, 0.98728 final), so the new test data was harder for the teams read that report both scores; no source read explains why. Among the teams read, the old public order held: 0.868 to 0.881 public for ranks 1, 2, 3, and 9, 0.885 for rank 16, 0.891 for rank 21, 0.893 for rank 26. Most top rows carry '(no leak)' in the team name; the pages read do not define the tag.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Extract shows ranks 1 to 49 with scores, medals, and write-up links; no team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric, 9-hour notebook limit, internet disabled, public external data and pretrained models allowed, 1,849 teams, final submission deadline August 5, 2024."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion?sort=published",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Discussion list; 17 rows visible, 7 without titles."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/524374",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Host thread 'Follow-up on the leak: new test set' by Lisa Dunlap, with competitor comments."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 190000; lists write-ups at ranks 1, 2, 3, 4, 5, 9, 16, 18, 19, 21, 22, 26."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/shelton-no-leak-18th-solution-more-data-higher-ran",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Rank 18. The proxy returned an empty page. Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527595"
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/mric-no-leak-19th-place-solution",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Rank 19. Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/528288"
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/team-lmflow-22nd-solution-base-model-training-and-",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Rank 22. Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527673"
+    }
+  ],
+  "solutions": [
+    {
+      "id": "lmsys-chatbot-arena/r1",
+      "rank": 1,
+      "team": "BlackPearl (no leak) (sayoulala, solo)",
+      "medal": "gold",
+      "score": "0.96898",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Write-up and author comments. Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527629"
+        },
+        {
+          "url": "https://github.com/shyoulala/LMSYS_BlackPearl",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Training code."
+        },
+        {
+          "url": "https://www.kaggle.com/code/sayoulala/v7-gemma-gptq?scriptVersionId=191029701",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Inference notebook."
+        }
+      ],
+      "summary": "Trained Llama3-70B and Qwen2-72B (QLoRA) and Gemma2-9B (LoRA) as 3-class sequence classifiers in 5 folds, then distilled the teachers' logits over the training set into Gemma2-9B. The LoRA weights of the five student folds were averaged into one model, merged, quantized to 8-bit with GPTQ, and run with TTA at max length 2000. The final submission is a single 9B model.",
+      "key_points": [
+        "The author names distillation from the larger models as the most important part; the mean of the five per-fold CV values it lists is 0.876 for Qwen2-72B, 0.875 for Llama3-70B, and 0.867 for the distilled Gemma2-9B",
+        "Each fold trains on 4/5 of the Kaggle train data plus the 33k set and validates on 1/5 of the Kaggle data; the teachers then give logits for the training set, and the student adds a distillation loss (KL divergence, per the author's comments) at lr 5e-5",
+        "Before fine-tuning, all three models get one post-pretraining epoch at lr 1e-5 on the 'ut' dataset from a public discussion, which the author describes as slightly inaccurate 3-class data",
+        "LoRA on all linear layers with r=64 and alpha=128, max length 1024, 2 epochs, global batch size 64, on 8 x A100 80G",
+        "The LoRA layers of the 5 folds, including the classification head, are averaged directly, so five folds cost the inference time of one model",
+        "The merged 8-bit GPTQ model scored 0.882 on the public leaderboard and 0.876 with TTA; the final score is 0.96898",
+        "The author found CV and the leaderboard very consistent, and says a learning rate of 1e-5 versus 5e-5 can move the score by about 0.01"
+      ],
+      "what_didnt_work": [
+        "A max length above 2000 at inference timed out (author comment)",
+        "One submission failed to run because a model the author had uploaded was deleted"
+      ],
+      "stack": ["llama3-70b", "qwen2-72b", "gemma-2-9b", "qlora", "lora", "knowledge-distillation", "kl-divergence", "lora-weight-averaging", "gptq-8bit", "tta"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/r2",
+      "rank": 2,
+      "team": "[Rist] pref(no leak) (tascj, liushuzhi, kapenon)",
+      "medal": "gold",
+      "score": "0.97425",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/rist-pref-no-leak-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527685"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/524374",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "tascj's comments in the host's leak thread about CV/LB correlation and GPU spending."
+        },
+        {
+          "url": "https://github.com/tascj/kaggle-lmsys-chatbot-arena",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Training code."
+        },
+        {
+          "url": "https://www.kaggle.com/code/tascj0/lmsys-0805/notebook?scriptVersionId=191245382",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Inference code."
+        }
+      ],
+      "summary": "Three stages of full-parameter fine-tuning without LoRA: fit gemma-2-9b-it, gemma-2-27b-it, and the ArmoRM-Llama3-8B reward model on the labeled data, pseudo-label 240k external conversation pairs with that ensemble and train gemma-2-9b and ArmoRM on them, then fine-tune again on the 55k + 21k labeled rows. The final submission is a 2:1 blend of the two models, run in fp16 on two T4s with padding-free batches and custom Triton kernels.",
+      "key_points": [
+        "Stage 2 pseudo-labeled 240k samples with the stage 1 ensemble: 110k from lmsys-1m and 130k from other datasets that a teammate screened with a 1.5B model",
+        "Full swap augmentation: each sample and its A/B-swapped copy go into the same optimizer step; a stable 0.003 better than random swap for gemma2-9b. Adding a second input format (PAB plus PAPB) the same way gave about 0.001",
+        "Full-parameter training in BF16 with an optimizer that supports Kahan summation; 7B fits on one A100 80G and 9B needs two",
+        "A custom head (Dropout, Linear, Dropout, GELU, Linear) re-initialized after loading, because the default sequence-classification head gave high loss in early iterations",
+        "Validation is a 20% holdout from StratifiedGroupKFold grouped by prompt. Stage 1 log loss without TTA: gemma-2-9b 0.891, gemma-2-27b 0.883, ArmoRM 0.899, ensemble 0.876. Stage 3: 0.884 and 0.890 for the two models, ensemble 0.876 to 0.877",
+        "Padding-free training and inference: sequences are concatenated with cu_seqlens, with flash-attn for training and Triton kernels from lightllm and lmdeploy for fp16 inference on two T4s; max sequence length about 4340 for gemma2-9b",
+        "Old public leaderboard: ArmoRM 0.873, 0.869 after training on all data, 0.868 with the 2:1 ensemble"
+      ],
+      "what_didnt_work": [
+        "gemma-2-27b gave poor results until the batch size was set to 80 and gradient clipping was turned off, and it is not in the final blend",
+        "Random swap was weaker than full swap",
+        "TTA was not applied when the pseudo labels were generated, which the author calls a mistake",
+        "Multi-format augmentation was dropped in stage 3 for lack of time",
+        "LoRA was not tried"
+      ],
+      "stack": ["gemma-2-9b-it", "gemma-2-27b-it", "armorm-llama3-8b", "full-finetuning", "pseudo-labeling", "swap-augmentation", "flash-attn", "triton-kernels", "padding-free-batching", "stratifiedgroupkfold", "kahan-summation"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/r3",
+      "rank": 3,
+      "team": "In The Arena (no leak) (Mark Tenenholtz, Raja Biswas)",
+      "medal": "gold",
+      "score": "0.97770",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527766"
+        },
+        {
+          "url": "https://github.com/mtenenholtz/lmsys-chatbot-arena-solution",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Mark's code."
+        },
+        {
+          "url": "https://github.com/rbiswasfc/lmsys-arena",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Raja's code."
+        }
+      ],
+      "summary": "QLoRA fine-tuning that starts from reward models (FsfairX-Gemma2-RM, RLHFlow pair-preference LLaMA3-8B) instead of chat models, followed by pseudo labeling at scale: the team generated about 500k response pairs from diverse LLMs on LMSYS-1M prompts with vLLM, soft-labeled them with an ensemble of baseline models, and retrained. The final submission blends Mark's Gemma2-RM model and Raja's Gemma2 model with A/B-swap TTA.",
+      "key_points": [
+        "Pseudo labeling was the largest gain: Mark's Gemma2-RM scored 0.880 on the public leaderboard with it (no TTA, 8k sequence length) and would have scored roughly 0.895 without it",
+        "The pseudo-label pool was mlabonne/orpo-dpo-mix-40k plus about 500k paired generations on LMSYS-1M prompts (temperature 0.7, top_p 0.9), soft-labeled and mixed with the competition data; a second round made little difference",
+        "Fine-tuning started from reward models; Mark calls the Gemma2 reward model easily the best backbone",
+        "QLoRA on all linear layers with r=64 and alpha=16 at sequence length 1800 (Mark); r=32, alpha=64, and label smoothing 0.03 (Raja's baseline). For conversations over 4 turns Raja kept the first 2 and last 2 turns",
+        "A/B-swap TTA gave about 0.007 depending on the backbone; disabling Gemma2 softcapping improved CV and the leaderboard by about 0.002",
+        "The CV/LB correlation was extremely tight except for a break caused by pseudo labels, which made CV a lot lower; with them the correlation was still tight, and 0.001 CV gains showed up on the leaderboard",
+        "Raja's baseline removed about 300 high-loss competition examples and added public reward sets (arena-hard, a subset of reward-bench, mt-bench)"
+      ],
+      "what_didnt_work": [
+        "Training embeddings for separator tokens hurt",
+        "Extending the sequence length at inference did not help",
+        "UltraFeedback did not help beyond the ORPO DPO dataset",
+        "Gemma2-27B could not be trained properly",
+        "An auxiliary loss predicting the model identity did not help",
+        "Llama 3.1 was worse than Llama 3",
+        "LoRA variants (rslora, lora+, unfreezing embeddings, other ranks, gradient norm settings) gave no significant gain; DoRA and full fine-tuning were not clearly better",
+        "Regret: Mark did not find out in time that 8-bit inference was faster, which would have allowed proper TTA on Gemma2"
+      ],
+      "stack": ["fsfairx-gemma2-rm", "rlhflow-pair-preference-llama3-8b", "gemma-2-9b-it", "qlora", "pseudo-labeling", "vllm", "soft-labels", "tta", "label-smoothing"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/r4",
+      "rank": 4,
+      "team": "CAST(no leak)",
+      "medal": "gold",
+      "score": "0.98031",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/cast-no-leak-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/529067"
+        }
+      ],
+      "summary": "A single gemma-2-9b-it LoRA classifier trained in two stages: first on the 55k official rows plus the deduplicated 33k set, then from scratch on that data plus 30,000 UltraFeedback samples pseudo-labeled by the stage 1 model. A custom prompt template truncates the last round proportionally, inference uses max length 3072 with A/B-swap TTA, and fixed probabilities replace the prediction for empty or identical responses.",
+      "key_points": [
+        "Stage 2 trained a new model on over 100k rows: the stage 1 data plus 30,000 UltraFeedback samples pseudo-labeled by the stage 1 model",
+        "Truncation template: when the conversation exceeds max_length, the last round is cut so that the prompt gets about 20% of the remaining tokens and each response about 40%; a round with fewer than 80 tokens left is dropped with all later rounds",
+        "LoRA r=64, alpha=16, dropout 0.05 on q/k/v/o/gate/up/down projections with freeze_layers=0, bf16, max length 2048 in training and 3072 at inference; 10 to 15 hours per run on 4 x A100 40GB",
+        "A 20-split fold scheme of which only one fold was trained, to keep more data for training; how the split was made is not stated",
+        "Post-processing: an empty response_a sets the prediction to [0.04, 0.88, 0.08] for (A, B, tie), an empty response_b to [0.88, 0.04, 0.08], and identical responses to [0.06, 0.06, 0.88]; the values stay away from 0 and 1 because of log loss and label noise",
+        "The write-up reports no CV or leaderboard numbers for single steps"
+      ],
+      "what_didnt_work": [
+        "Llama3 8b and Llama3.1 8b performed much worse than gemma-2-9b-it"
+      ],
+      "stack": ["gemma-2-9b-it", "lora", "pseudo-labeling", "ultrafeedback", "tta", "rule-based-postprocessing", "proportional-truncation"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/r5",
+      "rank": 5,
+      "team": "Team Danube (Psi, dott, Pascal Pfeiffer)",
+      "medal": "gold",
+      "score": "0.98129",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/team-danube-5th-place-solution-team-danube",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Write-up and comments. Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527669"
+        },
+        {
+          "url": "https://www.kaggle.com/code/philippsinger/cool-crab-v44-rev-ff-sub/",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Inference code."
+        }
+      ],
+      "summary": "Pretrained gemma-2-9b on public reward data, mostly UltraFeedback, with binary win/loss labels, then merged the adapter, dropped the head, and fine-tuned on the competition data plus the 33k set. Two copies of the same configuration were trained on the full data for one epoch, one with the A/B order swapped, and blended. The team used no pseudo labeling, no distillation, and no LMSYS-1M data.",
+      "key_points": [
+        "Pretraining on reward data was the largest gain: the write-up says it boosted scores by up to 20 points on CV and the public leaderboard",
+        "The idea came from studying RewardBench: RLHFlow models trained on UltraFeedback-like data did well when fine-tuned",
+        "Binary win/loss labels and all of UltraFeedback were enough; MSE on reward-score differences, other data subsets, and keeping the head had little effect (keeping the head was a tiny bit worse)",
+        "Two models from one configuration, one trained and run on the swapped order, give some diversity, and the write-up describes the swapped one as its TTA; local single-fold log loss about 0.880 for one model and 0.873 for the blend",
+        "Inference in INT8 via bitsandbytes with float16 compute, sorted by length, half of the data on each T4; the final submission used a 4k context for safety on the rerun",
+        "Trained with H2O LLM Studio"
+      ],
+      "what_didnt_work": [
+        "GPTQ and AWQ were much slower than bitsandbytes for this single-token prediction (comment)",
+        "The team did not use the data shared on Kaggle because it was unsure of its source and of where the ties came from (comment)"
+      ],
+      "stack": ["gemma-2-9b", "ultrafeedback", "reward-pretraining", "h2o-llm-studio", "bitsandbytes-int8", "swap-ensemble"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/r9",
+      "rank": 9,
+      "team": "Ebi （no leak） (ebinan92, solo)",
+      "medal": "gold",
+      "score": "0.98280",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Write-up and comments. Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527704"
+        }
+      ],
+      "summary": "Two Gemma2-9b-it LoRA models, the second trained on data with response A and B swapped, plus a Llama3-8b initialized from RLHFlow's pair-preference reward model. About 45k pseudo-labeled pairs from lmsys-chat-1m were added to the Kaggle and 33k data. Inputs are truncated from the left, and inference runs in 8-bit with batch sizes set by token length.",
+      "key_points": [
+        "Public leaderboard steps: single Gemma2 with swap TTA 0.890; a second Gemma2 trained on swapped data and ensembled instead of TTA 0.887; both with chat-1m pseudo labels 0.881 (final 0.9859); adding Llama3 without TTA 0.881 public and 0.9828 final",
+        "Pseudo labels are probabilities on about 45k examples: English, non-redacted lmsys-chat-1m rows, unique prompts, two sampled responses from different models per prompt",
+        "Llama3-8b starts from the RLHFlow pair-preference reward model instead of Llama-3-8B-Instruct",
+        "Left truncation with max length 256 x 6 in training and 256 x 7 at inference; the context holds all user turns and one model's earlier responses",
+        "8-bit instead of 4-bit quantization for speed with no drop in score, merge_and_unload, and dynamic batch size by token length",
+        "Llama3 ran only on samples with 512 or fewer tokens, or 1500 or more, to stay inside the notebook time limit"
+      ],
+      "what_didnt_work": [
+        "TTA was skipped for the final Gemma2 models for lack of time",
+        "Llama3 with TTA alone scored 0.899 on the public leaderboard, behind Gemma2"
+      ],
+      "stack": ["gemma-2-9b-it", "llama3-8b", "rlhflow-pair-preference", "lora", "pseudo-labeling", "lmsys-chat-1m", "left-truncation", "8bit-quantization", "swap-ensemble"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/r13",
+      "rank": 13,
+      "team": "gpt2-chatbot-which-trusted-cv (heartkilla, solo)",
+      "medal": "gold",
+      "score": "0.98392",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/gpt2-chatbot-which-trusted-cv-13th-place-solution-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Thread title: '13th Place Solution: Task-Domain Adaptation, Prompting and Focal Loss'."
+        }
+      ],
+      "summary": "Three-stage adaptation of Llama-3.1-8B-Instruct and Gemma-2-9B-it: full fine-tuning as a binary preference model on about 700k pairs from RLHFlow's datasets, then on about 900k pairs from the lmsys-chat-1m subset of Nectar, then 4-bit QLoRA on the competition data plus the 33k set, toxic-dpo, and HelpSteer2 as a 3-class model. One model is trained on AB order and predicts on BA and the other the reverse; temperature scaling and rule-based post-processing follow.",
+      "key_points": [
+        "Stage 1 (task adaptation) and stage 2 (domain adaptation) are binary preference pretraining with full fine-tuning on about 700k and about 900k pairs; stage 3 is the ternary QLoRA fine-tune",
+        "Prompt strategy worth about 0.01 CV in total: truncation from the left so the end of the conversation is kept, turn-by-turn interleaving of the prompts and both answers, and an appended instruction asking for A, B, or Tie",
+        "rsLoRA gave about 0.02 from the start (r=32, alpha=32 on Q, K, V, O); multi-sample dropout in the head improved validation loss by about 0.005",
+        "Loss is 0.7 x cross-entropy + 0.3 x focal loss, to handle the imbalance in sample difficulty",
+        "Position bias: one model trained on AB predicts on BA and the other the reverse, combined by weighted average",
+        "Post-processing: temperature scaling tuned on validation, 1/3 for each class when a response is null, a 1.05 boost for the other side when one response contains refusal phrases, and class means renormalized to the training distribution",
+        "HelpSteer2 rows were given ties when the helpfulness gap was under 1, tuned to match the competition label distribution"
+      ],
+      "what_didnt_work": [
+        "Pseudo-labeling",
+        "Distillation from Gemma 27B; the author suggests an ensemble of large teachers would have been better",
+        "LoRA weight averaging, SWA, EMA, and stacking",
+        "DoRA, LoftQ, more LoRA target layers, layer freezing, Lion and Sophia optimizers",
+        "TF-IDF + LightGBM and DeBERTa blending",
+        "Label smoothing, AWP and FGM, auxiliary model-classification loss, ArmoRM labels as an auxiliary regression loss",
+        "Arena Hard, MT-Bench, and other extra datasets; language-model pretraining on the prompts",
+        "Unsloth, vLLM, AWQ, and GPTQ gave little speed-up here",
+        "Length-based probability scaling"
+      ],
+      "stack": ["llama-3.1-8b-instruct", "gemma-2-9b-it", "full-finetuning", "qlora", "rslora", "focal-loss", "multi-sample-dropout", "nectar", "helpsteer2", "temperature-scaling", "left-truncation"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/r16",
+      "rank": 16,
+      "team": "Chris Deotte (no leak)",
+      "medal": "silver",
+      "score": "0.98532",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Write-up and author comments. Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527596"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/team-danube-5th-place-solution-team-danube",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Chris Deotte's comment under the rank 5 write-up: his UltraFeedback pretraining did not help; he kept the same head."
+        }
+      ],
+      "summary": "Started from emiz6413's public Gemma2-9B QLoRA notebook (0.941 public) and improved it step by step to 0.885 public: TTA, a larger LoRA on all seven module types, the 33k external set with training on 100% of the data, longer max length, 8-bit inference, two auxiliary heads that predict the model names, and truncation from the left. The labeled data was the only training signal.",
+      "key_points": [
+        "Public leaderboard steps from the public notebook: TTA 0.941 to 0.926; LoRA r=64, alpha=16, no frozen layers to 0.913; all seven modules with alpha=4 to 0.903; 33k external data and 100% of the data to 0.899; max length 2048 to 0.895",
+        "Truncating long text from the left instead of the right: 0.890 to 0.885, which the author calls one of the biggest boosts",
+        "Final LoRA rank 1024 with alpha 4 at lr 2e-4; rank 1024 was about 0.002 better than rank 16",
+        "fp16 LoRA training with 8-bit inference allowed max length 3072 and TTA with two different Gemma2 models (0.894 to 0.891)",
+        "Two auxiliary heads predict model_a and model_b (58 labels each) with weight 0.1 and are discarded at inference: 0.891 to 0.890",
+        "Best single model: CV 0.878, public 0.888"
+      ],
+      "what_didnt_work": [
+        "Llama3.1-405B as a judge in three ways (generating new rows, generating response B and the target, generating targets); the targets had local log loss about 0.95 and the data did not help",
+        "Full fine-tuning with one learning rate for head and backbone gave no CV or leaderboard gain (comment)",
+        "Pseudo-labeling 100k lmsys-1M pairs with soft labels after the competition gave no CV gain (comment)",
+        "UltraFeedback pretraining with the head kept did not help (his comment under the rank 5 write-up)",
+        "LoRA rank below 16 performed poorly"
+      ],
+      "stack": ["gemma-2-9b-it", "lora", "qlora", "auxiliary-heads", "tta", "8bit-inference", "left-truncation", "public-notebook-base"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/r21",
+      "rank": 21,
+      "team": "Human bias",
+      "medal": "silver",
+      "score": "0.98614",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/human-bias-21st-place-pseudo-labels-feature-engine",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527627"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "A team member's comment under the rank 1 write-up: knowledge distillation mostly overfit for them."
+        }
+      ],
+      "summary": "An ensemble of two Gemma2-9b-it models at max length 4096. Targets are 0.5 x the competition label + 0.5 x an out-of-fold soft label, and a selection of the 100k UltraFeedback rows and the 33k set were pseudo-labeled and treated like competition data. One model also reads rounded text statistics written into the prompt. Every strategy was tested only on full runs of 20 hours or more.",
+      "key_points": [
+        "The largest gain came from relabeling the training data with out-of-fold soft labels and pseudo-labeling the external data; no number is given",
+        "Model 1: public 0.90292, old private 0.90803, fit on all data with no local validation. Model 2: public 0.90100, old private 0.90749, local validation 0.898",
+        "Rounded text statistics in the prompt (length, sentence and paragraph statistics, repetition and punctuation density) did better on ties and slightly worse on winner predictions",
+        "The external data (the 33k set and a selection of the 100k UltraFeedback rows) gave some gain but mostly stability between validation and the leaderboard",
+        "Dynamic padding and dynamic batch sizing (about 18% extra speed-up) made 2 x 4096-token inference feasible",
+        "Validation was always fold 0 of a six-fold split, which turned out to be the hardest fold; local validation and the public leaderboard differed by under 0.01",
+        "Public score went from 0.897 to 0.891 on the final day, mostly because long trainings finished"
+      ],
+      "what_didnt_work": [
+        "Iteration speed was the limit: the author says a faster experimentation setup would likely have brought the team closer to gold, and that many ideas of the winning solutions never occurred to them",
+        "Knowledge distillation mostly overfit (a team member's comment under the rank 1 write-up)"
+      ],
+      "stack": ["gemma-2-9b-it", "pseudo-labeling", "soft-labels", "ultrafeedback", "prompt-features", "dynamic-batching"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/r26",
+      "rank": 26,
+      "team": "Dont shake pls",
+      "medal": "silver",
+      "score": "0.98728",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/dont-shake-pls-26th-solution-for-lmsys-chatbot-are",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/lmsys-chatbot-arena/discussion/527591"
+        }
+      ],
+      "summary": "Gemma-2-9B in 4-bit QLoRA, adapted from emiz6413's public training and inference notebooks, trained first on the 21k extra labeled conversations at lr 1e-4 and then on the original data at 1.5e-5. Inputs carry turn-number prefixes and a proportional truncation scheme, and inference uses TTA. Public 0.893, final 0.98728.",
+      "key_points": [
+        "Built on the public Gemma-2-9b 4-bit notebook; the only training signal is the competition data plus about 21k extra labeled conversations",
+        "Sequential training (extra data at 1e-4, then original data at 1.5e-5) after concatenated training showed no gain in CV or leaderboard score",
+        "LoRA r=128 with alpha=128 on q, k, v, o, and gate projections; adamw_hf replaced adamw_8bit; 1 epoch, batch size 12",
+        "A dynamic max-length scheme splits the token budget across prompt and responses in proportion to their lengths; each turn gets a 'prompt N:' or 'response N:' prefix",
+        "The team saw a strong correlation between validation loss and leaderboard loss, with results very sensitive to batch size and learning rate"
+      ],
+      "what_didnt_work": [
+        "Concatenating the extra and the original data gave no gain",
+        "Listed as ideas the team did not test: a dual-model TTA with one model trained on swapped data, 8-bit quantization, and chat-template inputs",
+        "The write-up mentions no pseudo labeling, distillation, reward-model start, or ensemble of different models"
+      ],
+      "stack": ["gemma-2-9b-it", "qlora-4bit", "public-notebook-base", "sequential-training", "tta"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/u1",
+      "rank": null,
+      "team": "jiruidai (GitHub repository; self-reported rank 52 of 1803)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://github.com/jiruidai/LMSYS",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README. The rank and the silver medal are the author's statement; the leaderboard extract stopped at rank 49, so the final rank is not confirmed."
+        }
+      ],
+      "summary": "QLoRA fine-tunes of gemma-2-9b and llama-3.1-8b on the competition data, tuned on a random 20% validation split over learning rate, frozen layers, and prompt length. The two models' predictions are combined with weights tuned on the online leaderboard scores. The README states no external data, pseudo labels, or reward-model start.",
+      "key_points": [
+        "Two instruct models fine-tuned with QLoRA; gemma-2-9b was chosen because its training corpus closely matched the competition data",
+        "A random 20% split served for validation and hyperparameter choice",
+        "Ensemble weights were tuned on the public leaderboard, not on the validation split"
+      ],
+      "what_didnt_work": [],
+      "stack": ["gemma-2-9b", "llama-3.1-8b", "qlora", "leaderboard-tuned-blend"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/u2",
+      "rank": null,
+      "team": "Ashwani (commenter; self-reported 101st)",
+      "medal": "unknown",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Comment under the rank 9 write-up. The rank is the commenter's statement and was not confirmed on the leaderboard; rank 101 of 1,849 would be in the bronze zone."
+        }
+      ],
+      "summary": "A commenter who states a 101st-place finish describes an approach close to rank 9's swap-based ensemble, but without the chat-1m pseudo labels: three models (Llama3, Llama3.1, Gemma2) with token-length limits of 2302, 3072, and 2048. The third model added little.",
+      "key_points": [
+        "Swap-based training and ensembling similar to rank 9, without pseudo labeling on lmsys-chat-1m",
+        "Three instruct backbones (Llama3, Llama3.1, Gemma2) at token limits 2302, 3072, and 2048; the third model added little"
+      ],
+      "what_didnt_work": ["Adding a third model gave little"],
+      "stack": ["llama3-8b", "llama-3.1-8b", "gemma-2-9b", "swap-ensemble"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "lmsys-chatbot-arena/i1",
+      "title": "Distilling the fold logits of Llama3-70B and Qwen2-72B teachers into one Gemma2-9B won by 0.005 over a field that trained 9B models on the hard labels",
+      "category": "knowledge_distillation",
+      "gap_type": "scale_compute",
+      "winners_did": "Rank 1 fine-tuned Llama3-70B and Qwen2-72B with QLoRA in 5 folds on 8 x A100 80G, took their logits over the training set, and trained Gemma2-9B with a KL distillation loss added during fine-tuning (the author mentions at least three losses and names only this one). The LoRA weights of the five student folds were averaged into one adapter, so the submission was a single 8-bit 9B model with TTA.",
+      "field_did": "Rank 16 (silver) trained Gemma2-9B LoRA directly on the human labels and reports CV 0.878 for its best single model, on its own split. Rank 26 did the same from the public notebook. A member of the rank 21 team says knowledge distillation mostly overfit for them. Inside the gold zone, rank 13 distilled from a single Gemma 27B without success and says an ensemble of large teachers would have been better; ranks 2 and 3 could not make gemma-2-27b train well enough to keep it.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The inference limit of 9 hours on two T4s admits 8B-9B models only, and a human vote is a noisy single draw of a preference. Teacher logits from 70B-class models are a smoother and better-informed target than the vote, so the student gets the larger models' judgment without paying for them at inference, and weight averaging keeps five folds inside one model's time budget.",
+      "impact": "Mean of the five per-fold CV values that the write-up lists: Qwen2-72B 0.876, Llama3-70B 0.875, distilled Gemma2-9B 0.867. Final 0.96898; the leaderboard shows 0.97425 for rank 2 and 0.98392 at the gold cutoff. The write-up gives no run of the student without distillation.",
+      "transfer": "When the inference budget caps model size but training compute does not, train the largest models that fit your training hardware as out-of-fold teachers and distill their logits into the deployable size before adding more small models. Use several strong teachers; one mid-size teacher did not work for rank 13.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+          "quote": "the most important aspect is distillation using larger models",
+          "note": "Write-up body; CV table for the teachers and the student. The rank 21 member's remark on distillation is in the comments."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
+          "note": "Rank 16 trains the 9B model on labels only; single model CV 0.878, public 0.888."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/gpt2-chatbot-which-trusted-cv-13th-place-solution-",
+          "note": "List of things that did not work: distillation from Gemma 27B."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["distillation", "KD", "teacher-student", "70b teacher", "soft targets", "lora averaging", "model soup", "inference limit"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/i2",
+      "title": "Soft-labeling 30k to 500k+ extra conversation pairs, many built from LMSYS-1M prompts, with a first-stage model or ensemble and retraining on them",
+      "category": "pseudo_labeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 2 pseudo-labeled 240k pairs (110k from lmsys-1m, 130k from other datasets) with its stage 1 ensemble, trained on them, then fine-tuned again on the labeled data. Rank 3 generated about 500k response pairs from diverse LLMs on LMSYS-1M prompts with vLLM and soft-labeled them with an ensemble of baselines. Rank 9 sampled about 45k two-response pairs from lmsys-chat-1m, and rank 4 pseudo-labeled 30,000 UltraFeedback samples with its single stage 1 model.",
+      "field_did": "Ranks 16 and 26 (silver) trained only on the competition rows plus the 21k deduplicated rows of the public 33k set, as the public notebook did; a commenter who reports 101st place says his approach matched rank 9's except for the chat-1m pseudo labels. The idea was not exclusive to gold and did not work for everyone: rank 21 (silver) pseudo-labeled a selection of the 100k UltraFeedback rows and calls relabeling its largest gain, rank 13 (gold) lists pseudo-labeling as not working, rank 5 (gold) used none, and rank 16 saw no CV gain from 100k soft-labeled lmsys-1M pairs when he tried it after the competition.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Only about 76k labeled battles existed, while the host's public LMSYS-1M set held about a million conversations without paired responses or votes. Pairs built on those prompts are in-domain inputs, and an ensemble's soft label carries the vote distribution, including the tie mass, that a single human vote hides.",
+      "impact": "Rank 3: public 0.880 with pseudo labels against roughly 0.895 without, for the Gemma2 reward model. Rank 9: public 0.887 to 0.881 for two Gemma2 models. Rank 2: single-model validation 0.891 and 0.899 in stage 1 (no TTA) against 0.884 and 0.890 in stage 3; the TTA setting of the stage 3 numbers is not stated.",
+      "transfer": "When unlabeled inputs from the same source as the test set are public (here raw prompts without paired responses or votes), build training pairs from them, label them with the probabilities of your best ensemble, pretrain on them, and finish on the real labels. Size matters: the gains reported here came from 45k to 500k pairs; ranks 2 and 3 labeled theirs with an ensemble.",
+      "ranks": [2, 3, 4, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "quote": "PL was huge for us.",
+          "note": "Mark's part; 0.880 with pseudo labels, roughly 0.895 without."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/rist-pref-no-leak-2nd-place-solution",
+          "note": "Stages 1 to 3 and the 240k pseudo-labeled samples."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "quote": "I only sample two responses to reduce the data volume while still including as many prompts as possible.",
+          "note": "Leaderboard steps 2 and 3; the comment of the 101st-place participant is under this write-up."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/dont-shake-pls-26th-solution-for-lmsys-chatbot-are",
+          "note": "Rank 26 uses labeled data only."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
+          "note": "Author comment: post-competition pseudo-labeling of 100k lmsys-1M pairs gave no CV gain."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/cast-no-leak-4th-place-solution",
+          "note": "30,000 UltraFeedback samples labeled by the stage 1 model, then a new model trained from scratch."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo labels", "PL", "soft labels", "lmsys-chat-1m", "self-training", "synthetic pairs", "vllm", "ultrafeedback"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/i3",
+      "title": "Starting from reward models or pretraining on public preference data such as UltraFeedback, instead of fine-tuning a chat model directly",
+      "category": "pretraining_transfer",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 5 studied RewardBench, saw that RLHFlow models did well when fine-tuned, and pretrained gemma-2-9b on public reward data, mostly UltraFeedback, with binary win/loss labels before the competition fine-tune. Rank 3 fine-tuned from FsfairX-Gemma2-RM and the RLHFlow pair-preference LLaMA3-8B. Rank 2 used ArmoRM-Llama3-8B as one of its two final models, rank 9 initialized Llama3-8b from the RLHFlow pair-preference model, and rank 13 ran two binary pretraining stages on about 700k and about 900k preference pairs. Rank 1 ran one post-pretraining epoch on an extra 3-class dataset.",
+      "field_did": "The public notebook and ranks 16 and 26 (silver) fine-tuned gemma-2-9b-it from the instruct checkpoint, and the self-reported rank 52 repository used gemma-2-9b and llama-3.1-8b the same way. Rank 16 did try UltraFeedback pretraining and says it did not help; he kept the same head and suspects that was the difference, though rank 5 found keeping the head only a tiny bit worse.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Predicting which response a person prefers is the task reward models are trained for, and far more pairwise preference data exists in public than the competition supplied. A backbone that already ranks responses needs the competition data only to learn the Arena population and the tie class.",
+      "impact": "Rank 5: 'up to 20 points on CV and public LB' from reward pretraining (read here as about 0.020 log loss; the write-up gives no unit). No other team isolates the number.",
+      "transfer": "When the task is to predict preference between LLM outputs, check the reward-model leaderboards for backbones and pretrain on public pairwise preference data with a simple win/loss target before fine-tuning on the competition labels. More generally, look for a public model already trained on the closest proxy task before fine-tuning a generic chat model.",
+      "ranks": [1, 2, 3, 5, 9, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/team-danube-5th-place-solution-team-danube",
+          "quote": "boosted our scores by up to 20 points on CV and public LB",
+          "note": "Write-up body. Rank 16's remark that his UltraFeedback pretraining did not help is in the comments."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "quote": "Start fine-tuning from a reward model instead of a chat model",
+          "note": "Raja's part."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/gpt2-chatbot-which-trusted-cv-13th-place-solution-",
+          "quote": "pretraining on large amounts of binary preference data, including synthetic data, could be beneficial"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/dont-shake-pls-26th-solution-for-lmsys-chatbot-are",
+          "quote": "Our final model was developed from the public notebook of Gemma-2-9b in 4-bit"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/rist-pref-no-leak-2nd-place-solution",
+          "note": "ArmoRM-Llama3-8B is one of the two final models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "note": "Llama3-8b starts from RLHFlow's pair-preference reward model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+          "note": "One epoch on the 3-class 'ut' dataset at lr 1e-5 before fine-tuning."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["reward model", "rewardbench", "rlhflow", "armorm", "ultrafeedback", "nectar", "task adaptation", "domain adaptation", "preference pretraining"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/i4",
+      "title": "Removing A/B position bias in training (both orders in one step, or a second model trained on swapped data) instead of only swap TTA on one model",
+      "category": "augmentation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 put every sample and its swapped copy into the same optimizer step (full swap). Ranks 5 and 9 trained a second copy of the same model on data with responses A and B swapped and blended the two, one order per model: rank 9 did so instead of TTA, and rank 5 describes the swapped-order model as its TTA. Rank 13 trained one model on AB and predicted on BA and the other the reverse.",
+      "field_did": "The public notebook shipped with its TTA flag off. Rank 26 (silver) trained on one order, used swap TTA at inference, and lists the dual model trained on swapped data as an idea it did not test. Rank 16 (silver) used TTA with two different Gemma2 models. Swap TTA itself was common in both groups: ranks 3 and 4 used it too.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The label is antisymmetric in the order of the two responses, and a model trained on one order learns a position preference. Swap TTA averages that bias out but doubles the inference cost for the same weights, while a second model trained on the swapped order costs the same time and adds the diversity of another training run.",
+      "impact": "Rank 2: full swap a stable 0.003 better than random swap for gemma2-9b. Rank 9: public 0.890 for one Gemma2 with swap TTA against 0.887 for two Gemma2 models, one trained on swapped data, without TTA. For scale, rank 16 measured 0.941 to 0.926 from turning swap TTA on in the public notebook, and rank 3 about 0.007.",
+      "transfer": "When the input holds two interchangeable items and the label flips with their order, train on both orders for every sample, and when inference time is the limit spend the second forward pass on a model trained on the swapped order instead of on TTA of the same model.",
+      "ranks": [2, 5, 9, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/rist-pref-no-leak-2nd-place-solution",
+          "quote": "Full swap shows a stable 0.003 improvement for gemma2-9b compared to random swap."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "quote": "I simply swap response_a and response_b in all the data before training and train a new model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/dont-shake-pls-26th-solution-for-lmsys-chatbot-are",
+          "note": "List of untested ideas: dual-model TTA with non-swapped and swapped data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
+          "quote": "Use TTA! Change `tta = False` to `tta = True` boosts `LB 0.941 => 0.926`"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/team-danube-5th-place-solution-team-danube",
+          "note": "One run on the original order and one on the swapped order, blended."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/gpt2-chatbot-which-trusted-cv-13th-place-solution-",
+          "note": "AB-trained model predicts on BA and the reverse, combined by weighted average."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "note": "Swap TTA worth about 0.007, depending on the backbone."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["position bias", "order bias", "swap augmentation", "A/B swap", "TTA", "pairwise symmetry", "swap ensemble"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/i5",
+      "title": "Keeping the end of the conversation under truncation instead of the tokenizer's default cut from the right",
+      "category": "input_representation",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 9 and 13 truncated from the left, which keeps the last turns, rank 4 wrote a template that cuts the last round proportionally (about 20% of the remaining tokens for the prompt and 40% for each response), and in one of rank 3's two pipelines (Raja's LLaMA baseline) conversations over 4 turns kept the first 2 and last 2 turns, while his teammate Mark did no such turn selection. Rank 16 (silver) made the same change and measured it.",
+      "field_did": "The public notebook that most of the field started from truncated from the right, as rank 16's wording implies, which removes the end of the input; rank 16 measured the switch to the left. Rank 26 (silver) replaced it with its own proportional scheme, so this gap is against the public baseline, not against the silver teams read.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The voter judges after reading the final responses, and with the prompt first and the two responses after it, right truncation removes response B first. Rank 13 also interleaves the turns, which it says better simulates how a person skims the history.",
+      "impact": "Rank 16: public 0.890 to 0.885 from left instead of right truncation. Rank 13: about 0.01 CV for its whole prompt strategy, of which left truncation is one part.",
+      "transfer": "When inputs exceed the context you can afford and the label depends on the latest part of a sequence, decide explicitly which side to drop and test it early; for paired responses, split the budget so neither response is cut away entirely.",
+      "ranks": [3, 4, 9, 13, 16],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
+          "quote": "One of the biggest boosts came from truncating long text from the beginning",
+          "note": "Shortened quote; step 0.890 to 0.885 in the list of improvements over the public notebook."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/gpt2-chatbot-which-trusted-cv-13th-place-solution-",
+          "quote": "I truncated the input from the left (the start of the conversation)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/cast-no-leak-4th-place-solution",
+          "quote": "it can reasonably truncate the last round of the conversation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "note": "truncation_side = left; 256 x 6 tokens in training and 256 x 7 at inference."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "note": "Raja's baseline keeps the first 2 and last 2 turns; Mark did no turn truncation."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["truncation", "left truncation", "truncation side", "max length", "multi-turn", "token budget", "prompt template"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/i6",
+      "title": "Giving the adapter more capacity than the public QLoRA notebook (r=16, freeze=16): no frozen layers, all linear modules, rank 32 and up, or full fine-tuning",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1, 3 (Mark's model), and 9 put LoRA on all linear layers with r=64, r=64, and r=32 (Gemma2) or 128 (Llama3), rank 4 used r=64 on seven module types with no frozen layers, and rank 2 trained all parameters in BF16 with Kahan summation. Rank 16 (silver) followed the same direction up to rank 1024 with alpha 4 and published each step.",
+      "field_did": "The public notebook used a smaller adapter with frozen layers and fewer target modules, as rank 16's list of changes from it shows, and scored 0.926 with TTA. Rank 26 (silver) raised the rank to 128 on five module types.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "A chat model has to become a calibrated 3-class judge of long paired texts, which is a large change of behavior; a small adapter on a few attention matrices of the upper layers underfits it. Log loss rewards every gain in calibration, so the extra capacity shows directly.",
+      "impact": "Rank 16, public leaderboard: 0.926 to 0.913 from r=64, alpha=16, and no frozen layers; 0.913 to 0.903 from adding the down, up, o, and gate projections at alpha=4; rank 1024 about 0.002 better than rank 16. A commenter there reports 0.923 to 0.903 from full fine-tuning (with TTA and max length 2048), while rank 16 himself got no CV or leaderboard gain from it. Rank 13 reports about 0.02 from rsLoRA.",
+      "transfer": "When a public LoRA baseline exists for a task that changes what the backbone outputs, first sweep adapter capacity (target modules, frozen layers, rank, and the alpha to rank ratio) before changing data or architecture; the public settings are often chosen to fit a free GPU, not to score.",
+      "ranks": [1, 2, 3, 4, 9, 16],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
+          "note": "List of steps from the public notebook: 0.926 to 0.913 to 0.903, and the comment on full fine-tuning."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+          "note": "LoRA on all linear layers, r=64, alpha=128."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/rist-pref-no-leak-2nd-place-solution",
+          "note": "Full-parameter training, no LoRA."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/gpt2-chatbot-which-trusted-cv-13th-place-solution-",
+          "quote": "which provided a significant performance boost of around 0.02 from the start",
+          "note": "On rsLoRA."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "note": "Mark: QLoRA r=64, alpha=16, all linear layers worked best. Raja's baseline: r=32; target layers not stated."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/cast-no-leak-4th-place-solution",
+          "note": "r=64, alpha=16, seven module types, freeze_layers 0."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "note": "All linear layers; Gemma2 r=32, alpha=64; Llama3 r=128, alpha=128."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["lora rank", "lora alpha", "target modules", "freeze layers", "qlora", "full fine-tuning", "rslora", "adapter capacity"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/i7",
+      "title": "8-bit or fp16 inference with length-aware or padding-free batches bought 3k to 4k tokens of context and a second model on two T4s",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 2 ran 7B-9B models in fp16 on two T4s with sequences concatenated without padding and Triton kernels taken from lightllm and lmdeploy, at up to about 4340 tokens. Rank 9 used 8-bit instead of 4-bit quantization for speed, saw no drop in score, and set batch size by token length. Rank 5 ran INT8 with bitsandbytes, sorted by length, and says two models fit at 8k tokens (it submitted 4k). Rank 1 submitted an 8-bit GPTQ model at 2000 tokens and gives no reason for the format. Rank 16 (silver) also moved to 8-bit, and rank 21 (silver) used dynamic padding and batch sizing.",
+      "field_did": "The public notebook ran Gemma-2-9b in 4-bit. Rank 26 (silver) kept 4-bit for a single model and lists 8-bit quantization as an idea it did not test. Inside the gold zone, rank 3 names as a regret that it did not learn in time that 8-bit was faster, which cost it proper TTA on Gemma2, and rank 9 could run its third model only on part of the test set.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 9 hours on two T4s, every saved second converts into a longer context, a swap pass, or a second model, each of which was worth 0.001 to 0.007 log loss here. 4-bit weights are smaller but slower to run than 8-bit, so the default that the public notebook chose for memory was not the fastest one.",
+      "impact": "Rank 16: 8-bit about 10% faster than 4-bit; 0.894 to 0.893 from max length 3072 made possible by 8-bit inference, then 0.893 to 0.891 from TTA with a second Gemma2. Rank 21: dynamic batch sizing about 18% faster on top of dynamic padding. Rank 3: swap TTA worth about 0.007 that it could not fully afford.",
+      "transfer": "When a notebook time limit decides how many models and tokens you can run, benchmark quantization formats for speed and not only memory, sort inputs by length, size batches by token count, and split the data across the GPUs before designing the ensemble.",
+      "ranks": [1, 2, 5, 9, 16, 21],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "quote": "In the case of 8-bit quantization, no decrease in score was observed."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/rist-pref-no-leak-2nd-place-solution",
+          "note": "Sections on training speed and inference: padding-free collation, Triton kernels, fp16 on two T4s."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/team-danube-5th-place-solution-team-danube",
+          "quote": "Sort by length and optimize batch formation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/human-bias-21st-place-pseudo-labels-feature-engine",
+          "quote": "Using Dynamic Batch Sizing gave an additional speed-up of around 18% after using dynamic padding."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/dont-shake-pls-26th-solution-for-lmsys-chatbot-are",
+          "note": "4-bit model; 8-bit quantization listed as untested."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/chris-deotte-no-leak-16th-place-so-close-to-gold-m",
+          "note": "8-bit is 10% faster than 4-bit; it avoided the timeout at max length 3072."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+          "note": "8-bit GPTQ with TTA at length 2000; longer inputs timed out."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "note": "Regret about not finding in time that 8-bit was faster; swap TTA about 0.007."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["8-bit", "4-bit", "bitsandbytes", "gptq", "quantization speed", "dynamic batching", "length sorting", "padding-free", "T4", "time limit"]
+    },
+    {
+      "id": "lmsys-chatbot-arena/i8",
+      "title": "Local validation that tracked the leaderboard closely gave top teams a basis for selecting on CV, and they stayed on top when the test set was replaced after the leak",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 held out 20% with StratifiedGroupKFold grouped by prompt and later retrained its ArmoRM model on all data; rank 1 used 5 folds of the Kaggle data, rank 4 trained only one fold of a 20-split scheme, and rank 3 does not describe its split. Rank 1 calls CV and leaderboard very consistent. Rank 3 calls the relation extremely tight apart from a break in the offset caused by pseudo labels, after which 0.001 CV gains still showed on the leaderboard. A rank 2 member says the high CV/LB correlation was the reason the team spent GPU hours on training. The host then replaced the private test set and reran the submissions, and these teams finished 1st to 3rd.",
+      "field_did": "Not established from a direct source. The self-reported rank 52 repository tuned its blend weights on the public leaderboard, and rank 21 fit one of its two models on all data with no local validation and validated the other on a single fold that turned out to be the hardest. In the leak thread a competitor argues that model selection had become flawed and tascj notes that the leak made the CV/LB correlation unknown. How many teams lost places because their public scores had been tuned to, or contaminated by, the old test set was not found.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The final ranking was computed on unpublished data that no leaderboard feedback had ever touched, and its log loss level differed from the old leaderboard by about 0.10. Only choices made on a local holdout carried over by construction; among the teams read the old public order did carry over, which says the leaderboard had been trustworthy for honest submissions but could not be known to be so at the time.",
+      "impact": "Old public to final score: rank 1 0.876 (with TTA) to 0.96898, rank 9 0.881 to 0.9828, rank 26 0.893 to 0.98728, so log loss rose by about 0.09 to 0.10 for these teams. No source gives a count of teams that moved.",
+      "transfer": "When a leak or a host intervention can change the test set late, pick final submissions on a grouped local holdout and keep one that is safe on run time for a rerun; check early whether small CV gains reproduce on the leaderboard, and scale compute only once they do.",
+      "ranks": [1, 2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/blackpearl-no-leak-1st-place-solution-distill-is-a",
+          "quote": "In my view, the CV and LB in this competition were very consistent"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/discussion/524374",
+          "quote": "The high correlation of CV/LB is the reason we decided to burn GPU hours to train models.",
+          "note": "tascj (rank 2) in the host's thread on the replacement test set."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/in-the-arena-no-leak-3rd-place-solution",
+          "quote": "PL caused a break in our CV/LB correlation, which was otherwise extremely tight",
+          "note": "Mark on the CV/LB relation; the 0.001 remark is about the period with pseudo labels."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/rist-pref-no-leak-2nd-place-solution",
+          "quote": "We used `StratifiedGroupKFold` based on prompt, reserving 20% as a validation set."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/cast-no-leak-4th-place-solution",
+          "note": "20 splits, only one fold trained, to keep more training data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/lmsys-chatbot-arena/writeups/ebi-no-leak-9th-place-solution",
+          "note": "0.881 on the leaderboard before the leak, 0.9828 private."
+        },
+        {
+          "url": "https://github.com/jiruidai/LMSYS",
+          "quote": "Weights were tuned based on online leaderboard scores."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["cv lb correlation", "trust cv", "leak", "test set replacement", "rerun", "submission selection", "stratifiedgroupkfold", "holdout"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "Write-ups at ranks 18, 19, and 22 were not read (the proxy returned an empty page for rank 18; the other two were left out of the fetch budget). No bronze-zone or unmedaled write-up was found: the lowest confirmed rank read is 26 (silver), and the two lower contrast sources (a GitHub README that reports rank 52 and a commenter who reports 101st) have ranks that the leaderboard extract, which stopped at rank 49, could not confirm. All contrast teams with a confirmed rank are therefore silver, one tier below the gold teams. The public notebook itself was not fetched; its settings are known only through the rank 16 and rank 26 write-ups. The leak thread does not say what happened to teams that used the leak or what '(no leak)' in team names certifies, and no source explains why log loss on the replacement test set is about 0.10 higher; the train_test_shift trait rests on that score gap alone. Old public scores of ranks 4, 5, and 13 are not stated in their write-ups. Rank 1's 'ut' dataset was not identified beyond the discussion number the write-up cites. Extraction went through a small model, so quotes may differ from the page in punctuation."
+  }
+}

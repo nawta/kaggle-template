@@ -1,0 +1,736 @@
+{
+  "schema_version": 1,
+  "slug": "nbme-score-clinical-patient-notes",
+  "title": "NBME - Score Clinical Patient Notes",
+  "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes",
+  "year": 2022,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["token_classification"],
+  "traits": [
+    "small_data",
+    "unlabeled_data_available",
+    "noisy_labels",
+    "group_structure",
+    "cv_lb_mismatch",
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "external_data_allowed",
+    "threshold_sensitive_metric"
+  ],
+  "metric": "Medical Board F-Beta (micro-averaged F1 over the character indices of the predicted spans)",
+  "n_teams": 1471,
+  "summary": "Given a patient note written by a medical student and one rubric feature of its clinical case (for example 'diminished appetite'), mark the character spans of the note that express the feature. Only 1,000 notes are labeled (100 for each of 10 cases, 143 features in total) while about 42,000 notes are unlabeled, annotations are inconsistent, and the score is counted per character, so one lost leading character per span is visible on a leaderboard where rank 1 and rank 49 differ by 0.0034.",
+  "baseline": "The field started from yasufuminakama's public DeBERTa baseline: one row per (note, feature text) pair, a binary label per token, 5-fold GroupKFold, plus theoviel's public whitespace post-processing and nbroad's public MLM pretraining notebook. Rank 1 reports that a deberta-v3-large built from these public notebooks scored about CV 0.88 and public LB 0.883. By the end the public material alone reached the silver zone: rank 30 (0.89196) used only public notebooks with AWP and varied heads, and rank 63 (about 0.890 private) blended six MLM-pretrained DeBERTa models without pseudo labels.",
+  "what_separated_top": "Most teams read fine-tuned MLM-pretrained DeBERTa models in the public baseline's pair format (rank 2 skipped MLM on the notes and rank 11 mentions none), so the gap came from the unlabeled notes and from character-level care. All eight gold teams read trained on pseudo labels, from 2,000 to 4,000 samples at rank 5 to about 40,000 notes at rank 7; ranks 7 and 11 produced them within single folds to keep CV free of leakage. The top three added start and end targets, and ranks 2, 4, 7, 9 and 11 wrote their own span-boundary or offset fixes. One gold team instead recast the task as a 143-class head with one pass per note.",
+  "leaderboard_note": "Private scores: rank 1 0.89456, rank 2 0.89432, rank 3 0.89384, gold cutoff (rank 12) 0.89288, rank 30 0.89196, rank 49 0.89118. The bronze cutoff was not read. Several authors mention a shake-up (rank 3 'didn't expect the shake up', rank 9 expected 'a big shake'), but public ranks were not read, so its size is not established.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Top 49 rows; the extract dropped ranks 6, 7, 8, 13 and 24 and showed no team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Task description and the code-competition flag only. The extract showed no metric text, dates, or team count."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 485: 1,471 teams, metric 'Medical Board F-Beta', and the write-up links by rank."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/michaln-18th-place-with-only-kaggle-and-free-colab",
+      "kind": "kaggle_writeup",
+      "access": "search_summary",
+      "note": "Rank 18 (silver). Search summary only: MLM pretraining took deberta-v3-large to 0.887 public / 0.889 private and pseudo labels to 0.888 / 0.890. Not used as evidence for an insight."
+    },
+    {
+      "url": "https://forcelog.hatenablog.com/",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Participant blog. Search summary only: started from nakama's public baseline, DeBERTa-v3-Large CV 0.8810 / LB 0.883 and RoBERTa-Large CV 0.8714 / LB 0.873 in the middle of the competition."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "nbme-score-clinical-patient-notes/r1",
+      "rank": 1,
+      "team": "Ryuichi & currypurin",
+      "medal": "gold",
+      "score": "0.89456",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/ryuichi-currypurin-1st-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/nbme-score-clinical-patient-notes/discussion/323095. Written by currypurin; it does not describe the teammate's models."
+        },
+        {
+          "url": "https://www.docswell.com/s/currypurin/Z8L7L5-2022-05-23-081854",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "currypurin's Japanese slide deck on the same solution, with the score timeline and the LB probing of the test size."
+        }
+      ],
+      "summary": "A weighted blend of six MLM-pretrained DeBERTa models (v3-large, v2-xlarge, large, v2-large) trained with AWP, auxiliary start and end targets, and soft pseudo labels on the unlabeled notes that made up 90% of the training mix. Validation moved from 5-fold GroupKFold to 10-fold StratifiedGroupKFold, and the submission used 5 of the 10 folds plus an all-data model per backbone to fit the time limit.",
+      "key_points": [
+        "Soft pseudo labels on the unlabeled notes, mixed 90% pseudo to 10% train; soft labels beat hard labels on CV and random sampling beat filtering by confidence above 0.95",
+        "Moving from 5-fold GroupKFold to 10-fold StratifiedGroupKFold is called 'a huge improvement'; each model was trained on 5 of the 10 folds plus all data",
+        "MLM pretraining on patient_notes.csv without the train notes: about +0.002 CV in the write-up (about +0.004 in the slides)",
+        "AWP with adv_lr 1.0 and adv_eps 0.01: about +0.002 CV",
+        "Three target channels (span, start, end): a slight CV gain that the author judges effective on the private LB and helpful for the pseudo-label ensemble",
+        "Single models: CV 0.8907 to 0.8925, public 0.8918 to 0.8931, private 0.8911 to 0.8940; blend weights optimized with Optuna on out-of-fold predictions",
+        "The starting deberta-v3-large from two public notebooks scored about CV 0.88 and public LB 0.883; LB probing put the test set at 26,271 to 26,300 rows, about 1,880 notes"
+      ],
+      "what_didnt_work": [
+        "Sentence-shuffle augmentation made CV worse",
+        "Label smoothing loss",
+        "clip_grad_norm_ at 1000 or 10 made CV worse",
+        "Repeating pseudo labeling from the same model improved neither CV nor LB (slides)",
+        "Filtering pseudo labels by confidence and sampling them to match the case mix did worse than random sampling (slides)",
+        "Freezing the embeddings, or the embeddings plus 12 layers, during MLM (slides)"
+      ],
+      "stack": ["deberta-v3-large", "deberta-v2-xlarge", "deberta-large", "deberta-v2-large", "mlm-pretraining", "awp", "pseudo-labeling", "soft-labels", "auxiliary-start-end-targets", "stratifiedgroupkfold", "optuna", "pytorch-lightning"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r2",
+      "rank": 2,
+      "team": "Boring comment",
+      "medal": "gold",
+      "score": "0.89432",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/boring-comment-2-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/nbme-score-clinical-patient-notes/discussion/323085."
+        }
+      ],
+      "summary": "deberta-large and deberta-v3-large backbones first pretrained on SQuAD v2, with a bidirectional GRU or LSTM after the backbone, auxiliary start and end heads, token dropout, and one round of soft pseudo labels trained with a custom loss. The author kept a change only when both CV and the public LB improved and used one global threshold.",
+      "key_points": [
+        "Backbones pretrained on SQuAD v2 with run_qa.py, keeping the best downstream checkpoint of epochs 1 to 3; the author calls it the most important piece and gives no ablation",
+        "One round of soft pseudo labels with a custom loss that ignores pseudo label 0.5 and up-weights confident ones; focal loss beat BCE on pseudo labels; the selected submission scored 0.893 public and 0.894 private",
+        "A single-layer bidirectional GRU or LSTM between the backbone and the heads, five-level multi-sample dropout heads, and a learned combination of all hidden states",
+        "Auxiliary heads for span start and span end, which alone score 0.01 to 0.02 below the token head",
+        "Token dropout: 10% of the note tokens replaced by the mask token, never the feature tokens",
+        "One global threshold for all cases for fear of overfitting per-case thresholds; a model was kept only when both CV and public LB improved",
+        "Lowercasing, expanding FHx, PMHx and SHx, and boundary rules for spaces, newlines and the 'yom'/'yof' age-gender tokens; annotation inconsistencies were left as they are because the test labels are likely as inconsistent"
+      ],
+      "what_didnt_work": [
+        "Adversarial training (FGM, VAT, SIFT, SMART and others): higher CV than the selected submission but lower public and private LB, and slower",
+        "A second round of pseudo labeling gave no CV gain",
+        "Dropout on the feature text lowered CV, possibly because short feature texts can be masked entirely",
+        "A line-feed token added noise to the LB score",
+        "deberta-v2-xlarge and roberta-large were weaker and not in the selected submissions"
+      ],
+      "stack": ["deberta-large", "deberta-v3-large", "squad-v2-pretraining", "bigru", "lstm", "multi-sample-dropout", "pseudo-labeling", "soft-labels", "focal-loss", "token-dropout", "auxiliary-start-end-heads"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r3",
+      "rank": 3,
+      "team": "LakeCity",
+      "medal": "gold",
+      "score": "0.89384",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lakecity-3rd-place-solution-meta-pseudo-labels-kno",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/c/nbme-score-clinical-patient-notes/discussion/322832."
+        },
+        {
+          "url": "https://github.com/rbiswasfc/kaggle-nbme-3rd-place-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Raja Biswas built the solution around the unlabeled notes: MLM-adapted DeBERTa models trained with Meta Pseudo Labels and fine-tuned on the labeled data with SWA, then distilled into a new DeBERTa Large. The final ensemble is only two MPL students and the distilled student, blended on character probabilities with a 0.5 threshold everywhere.",
+      "key_points": [
+        "Meta Pseudo Labels worked best among standard pseudo labeling, contrastive-regularized self-training and MPL; about +0.005 on each of the two CV folds tried",
+        "Two MPL students, each trained on 180k randomly sampled unlabeled examples plus all labeled data",
+        "Distillation into a new DeBERTa Large from the mean of the two students: 0.15 BCE on labels + 0.15 BCE on labeled data with pseudo labels + 0.70 BCE on unlabeled data with pseudo labels",
+        "Three labels per token (inside, start, end of the span) as multi-label token classification",
+        "Ten new prefix tokens such as '[QA CASE=0]' on the feature text to separate similar features of different cases",
+        "Teacher models were left out of the ensemble because they overfit the labeled data; weights and thresholds were not tuned",
+        "Trusted the public LB and trained the final models on all data without folds, after the first fold-based MPL runs took over 12 hours each on Colab"
+      ],
+      "what_didnt_work": [
+        "Weighted Box Fusion lowered the public LB by about 0.002",
+        "Non-Maximum Suppression; simple blending of character probabilities was best",
+        "Tuning model weights and tuning thresholds",
+        "Most post-processing attempts apart from duration rules for single features"
+      ],
+      "stack": ["deberta-large", "deberta-xlarge", "deberta-v2-xlarge", "deberta-v3-large", "mlm-pretraining", "meta-pseudo-labels", "knowledge-distillation", "swa", "layer-reinitialization", "special-tokens", "8-bit-adam", "gradient-checkpointing"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r4",
+      "rank": 4,
+      "team": "Y.Nakama & copasta & hakubishin & Takoi",
+      "medal": "gold",
+      "score": "0.89341",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/nbme-score-clinical-patient-notes/discussion/322799",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The extract did not report a redirect target. The leaderboard row of this team links https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/y-nakama-copasta-hakubishin-takoi-4th-place-soluti, which is probably the same page."
+        }
+      ],
+      "summary": "The team of the author of the main public baseline blended four MLM-pretrained DeBERTa token classification models trained with pseudo labels on a random sample of the unlabeled notes, set one threshold per case inside a narrow range, and applied eight rule-based boundary corrections.",
+      "key_points": [
+        "Eight post-processing rules for span boundaries with their gains in the code comments: pp1 +0.00123, pp7 +0.00050, pp3 +0.00032, pp2 +0.00012, the other four +0.00001 each",
+        "A threshold per case_num searched only inside 0.47 to 0.53 'to avoid overfitting', with a steady gain on the LB",
+        "MLM pretraining: CV +0.002 to 0.003, LB +0.001 to 0.002",
+        "Pseudo labels from a random sample of the about 42K notes, two rounds in the submission; four rounds scored better on the private LB afterwards",
+        "Token models deberta-v3-large (two variants), deberta-v2-xlarge and deberta-v2-xxlarge with SmoothFocalLoss and fc_dropout 0.6, each 0.890 to 0.892 public with post-processing",
+        "A character-level model with a 4-layer GRU head was also trained; a blend of three token models and the character model scored best on private and was not selected"
+      ],
+      "what_didnt_work": [
+        "A threshold per feature_num",
+        "Adding technical terms from the notes to the feature text gave no CV or LB gain",
+        "A third round of pseudo labeling is struck through in the write-up"
+      ],
+      "stack": ["deberta-v3-large", "deberta-v2-xlarge", "deberta-v2-xxlarge", "mlm-pretraining", "pseudo-labeling", "smooth-focal-loss", "char-level-gru", "per-case-threshold", "rule-based-postprocessing", "nltk"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r5",
+      "rank": 5,
+      "team": "合肥，加油！（gsdata）",
+      "medal": "gold",
+      "score": "0.89341",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/gsdata-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322875."
+        }
+      ],
+      "summary": "A blend of five DeBERTa sizes (v1-large to v2-xxlarge) on character probabilities, with 20 epochs of MLM, FGM, multi-sample dropout, pseudo labels for some of the models, and thresholds set per feature and case around a default of 0.47. The team advises 'Trust your CV' and reports that more than 30 of its unselected submissions scored higher on private.",
+      "key_points": [
+        "MLM pretraining for 20 epochs, then 5-fold stratified CV on the public baseline",
+        "Pseudo labels on 2,000 to 4,000 samples with different samples per model and resampling of under-represented case_nums; some models used none",
+        "FGM adversarial training and multi-sample dropout",
+        "Thresholds per feature and case_num (default 0.47, for example 0.54, 0.45 and 0.40 for single features), then spans kept when their mean score is at least 0.5",
+        "The write-up's advice is 'Trust your CV'; the team did not select more than 30 submissions that were better on private"
+      ],
+      "what_didnt_work": [
+        "Pseudo labels improved the public LB but were not robust on private",
+        "Adding models to the ensemble improved the public LB and hurt private",
+        "deberta-v2-xxlarge alone was weak: CV 0.884 and LB 0.883 with 2 folds"
+      ],
+      "stack": ["deberta-large", "deberta-xlarge", "deberta-v2-xlarge", "deberta-v2-xxlarge", "deberta-v3-large", "mlm-pretraining", "fgm", "multi-sample-dropout", "pseudo-labeling", "per-feature-threshold"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r7",
+      "rank": 7,
+      "team": "z-t (team name as it appears in the write-up URL; the leaderboard extract dropped this row)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/z-t-7th-place-solution-get-0-892-in-just-10-minute",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322829."
+        }
+      ],
+      "summary": "The team wrote a new pipeline in which each patient note is one sample and a 143-class head predicts every feature at once, instead of one pass per (note, feature) pair. The team also pretrained on the unlabeled notes and used pseudo labels from an ensemble. Single models reach 0.891 to 0.892 private and five folds of deberta-v3-large infer in about 10 minutes; the submission blends 8 models.",
+      "key_points": [
+        "A 143-class classification head (one class per feature) with each pn_num text as one sample, motivated by the baseline ignoring the relation between features of the same case",
+        "Single models in the new pipeline, CV / public / private: deberta-large 0.895 / 0.892 / 0.891, deberta-v3-large 0.894 / 0.891 / 0.892, roberta-large 0.894 / 0.891 / 0.892, deberta-v2-xlarge 0.8952 / 0.891 / 0.892",
+        "Inference takes about 10 minutes for 5 folds of deberta-v3-large and about 15 minutes for deberta-v2-xlarge",
+        "Pretraining on the unlabeled notes: about +0.005 CV, and it helped the LB",
+        "Pseudo labels for about 40,000 notes from a model ensemble, 100k pseudo examples sampled per epoch, generated from a single fold to avoid CV leakage",
+        "A fix for the first character lost when a word does not begin with a space: +0.001 to 0.002 CV, +0.001 LB",
+        "Trusted CV over the LB because the LB variance was high; six submissions with high CV and a higher private score were not selected"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "deberta-large", "roberta-large", "deberta-v2-xlarge", "mlm-pretraining", "pseudo-labeling", "143-class-head", "note-level-input"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r9",
+      "rank": 9,
+      "team": "LYZD-Fintech",
+      "medal": "gold",
+      "score": "0.89313",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lyzd-fintech-9th-weight-search-and-threshold-modif",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322891."
+        }
+      ],
+      "summary": "A 29-model ensemble of six architectures (four DeBERTa variants, Funnel-Transformer, Electra) with MLM at masking rate 0.30, adversarial training, pseudo labels for the DeBERTa models, CV-searched blend weights, and thresholds changed for a few features. The team expected a shake-up and submitted a conservative threshold setting.",
+      "key_points": [
+        "Thresholds set for some features from text length and F1 trends: +0.001 to 0.002 on private; the team says more settings score higher on private but chose a small number, and says its private score 'can actually reach 0.894' without naming the setting",
+        "Blend weight search on CV: about +0.001; weights leaned on CV because pseudo-label models behaved unevenly on the LB",
+        "DeBERTa models: MLM 0.30, focal loss, 2-fold pseudo labeling, FGM, multiple dropout; single-model public scores 0.886 to 0.890 with post-processing",
+        "Funnel-Transformer (0.883 public) and Electra (0.886 public) with BCE, added special characters for newline, space and tab, FreeLB and SMA, without pseudo labels",
+        "Sorting the inputs several times with different tokenizers to fit 30 models into 9 hours",
+        "Boundary post-processing: move the start back one character when the preceding character is not a space, then forward one when the character at the start is a newline; no gain is stated"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "deberta-large", "deberta-xlarge", "deberta-v2-xlarge", "funnel-transformer", "electra", "mlm-pretraining", "focal-loss", "fgm", "freelb", "pseudo-labeling", "weight-search", "per-feature-threshold"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r11",
+      "rank": 11,
+      "team": "Zacchaeus",
+      "medal": "gold",
+      "score": "0.89289",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/zacchaeus-11th-solution-trust-cv",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched at this address. The index lists it as https://www.kaggle.com/c/nbme-score-clinical-patient-notes/discussion/322804, which returned an empty page through the proxy."
+        },
+        {
+          "url": "https://github.com/Zacchaeus14/nbme",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo gold from 'pure engineering' on the top-rated public baseline: fixes to label creation and tokenizer offsets, 14 backbones trained with the Hugging Face Trainer, and pseudo labels for the unlabeled data produced fold by fold so that CV stayed usable. The final submissions hold 4 and 5 models; the author relied on CV throughout.",
+      "key_points": [
+        "Pseudo labels lifted single-model CV from about 0.88 to about 0.89, for example deberta-large 0.8844 to 0.8930 and roberta-large 0.8823 to 0.8912",
+        "A 14-model ensemble with Optuna-tuned weights made the pseudo labels; each fold's models labeled one fifth of the unlabeled data (about 110k per fold) and models were not blended across folds, to avoid leakage",
+        "Label fix: start_idx = end_idx - 1 in create_label, so a sentence that ends in a key phrase is no longer labeled negative",
+        "Tokenizer fix: trim_offsets=False for RoBERTa-style tokenizers plus a custom fix_offsets, and the baseline's +1 index shift replaced by stripping spaces from the span boundaries",
+        "Submission 1 (4 models): CV 0.8967, public 0.890, private 0.892; submission 2 (5 models): CV 0.8961, public 0.889, private 0.891",
+        "Relied heavily on CV for lack of submissions to probe the LB, although the CV/LB correlation weakened once CV passed 0.89; how the two final blends were picked is not stated"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-large", "deberta-v3-large", "deberta-xlarge", "deberta-v2-xlarge-mnli", "roberta-large", "bart-large", "electra-large", "funnel-large", "ernie-large", "huggingface-trainer", "pseudo-labeling", "optuna", "tokenizer-offset-fix"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r30",
+      "rank": 30,
+      "team": "AambelA_FullY_L0adEd",
+      "medal": "silver",
+      "score": "0.89196",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/aambela-fully-l0aded-30-th-place-simple-solution-e",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322994."
+        }
+      ],
+      "summary": "A solo silver assembled from public notebooks: the public DeBERTa baselines, the public MLM pretraining notebook unchanged, AWP from a public thread, the public whitespace post-processing, and a public ensembling notebook. Diversity came from six head variants on deberta-v3-large, and folds were picked per model by how well their CV and LB agreed.",
+      "key_points": [
+        "Training from the public yasufuminakama and librauee baselines, MLM from nbroad's notebook with its configuration unchanged",
+        "Six head variants on deberta-v3-large for diversity: linear, sum or concatenation of the last 4 layers, LSTM, 1D CNN, 2-layer MLP",
+        "The public post-processing from theoviel's notebook improved the LB by +0.003",
+        "Different folds were chosen for different models by their CV/LB correlation, instead of all folds of every model",
+        "Padding optimization from a public notebook to fit more models into the run time",
+        "The write-up mentions no pseudo labeling and limited GPU access"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "deberta-base", "mlm-pretraining", "awp", "lstm-head", "cnn-head", "public-notebook-blend", "padding-optimization"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r45",
+      "rank": 45,
+      "team": "RB, JV, RS, NR",
+      "medal": "silver",
+      "score": "0.89138",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/rb-jv-rs-nr-solution-rank-46th-with-some-feature-c",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322839. The title says rank 46; the final leaderboard shows the team at rank 45."
+        }
+      ],
+      "summary": "A blend of MLM-pretrained DeBERTa v3 Large and DeBERTa Large models, some trained with pseudo labels, plus one model trained on 27 hand-rewritten feature texts. The team saw pseudo labels inflate its CV and mixed those models with models trained without them.",
+      "key_points": [
+        "Best submission: DeBERTa v3 Large, DeBERTa Large, and DeBERTa v3 Large with pseudo labels",
+        "Pseudo labels led to an overfit CV, so pseudo-label models were mixed with models trained without them",
+        "27 feature texts rewritten by hand after error analysis, for example 'Nausea-or-N' and 'Male-or-M-or-Mr.'; some fold CVs improved strongly but the LB did not follow"
+      ],
+      "what_didnt_work": [
+        "The hand-rewritten feature texts raised fold CV 'dramatically' without a matching LB gain",
+        "Pseudo labeling overfit the CV in this team's setup"
+      ],
+      "stack": ["deberta-v3-large", "deberta-large", "deberta-base", "mlm-pretraining", "pseudo-labeling", "feature-text-rewriting"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/r63",
+      "rank": 63,
+      "team": "zzzzz (nbroad and Kishal Mandal)",
+      "medal": "silver",
+      "score": "0.890 private, 0.889 public (write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/zzzzz-deberta-deberta-deberta-68th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Fetched as https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/discussion/322803. The title says rank 68; the author's repository gives the final rank as 63."
+        },
+        {
+          "url": "https://github.com/nbroad1881/nbme",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README only: final rank 63 of about 1,500 teams, silver, and the link to the write-up."
+        }
+      ],
+      "summary": "The author of the public MLM notebook blended six DeBERTa models (two v1 large, one v2 xxlarge, three v3 large) with equal weights on character spans. The models used MLM pretraining with a corrected fill-mask head, about 120 hand-corrected labels, and edited feature texts, and no pseudo labels; the write-up describes no post-processing.",
+      "key_points": [
+        "No pseudo labels were used; the final score is 0.889 public and 0.890 private",
+        "MLM on all patient notes with a corrected head (hidden states multiplied by the input embeddings), giving 75 to 85% accuracy on masked tokens",
+        "About 120 consistently mispredicted samples relabeled by hand: about +0.003",
+        "Reinitializing the top layers helped the larger models; newline tokens added for v2 and v3 before MLM",
+        "Multi-sample dropout, random masking, and feature text edits such as 'IUD or intrauterine device'"
+      ],
+      "what_didnt_work": [
+        "Listed as not tried: rule-based post-processing by feature, an automated iterative pseudo-labeling loop, lowercasing the all-caps text, CRF, and models other than DeBERTa",
+        "Execution mistakes: models trained on modified feature text received the default text at inference, a v2 xlarge model was left out, and some models were overwritten"
+      ],
+      "stack": ["deberta-large", "deberta-v2-xxlarge", "deberta-v3-large", "mlm-pretraining", "label-cleaning", "layer-reinitialization", "multi-sample-dropout", "feature-text-rewriting"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "nbme-score-clinical-patient-notes/i1",
+      "title": "All eight gold teams read trained on pseudo labels for the unlabeled notes; at rank 11 they lifted two single models by about 0.009 CV",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Every gold team read trained on pseudo labels for the unlabeled patient notes. Rank 1 mixed 90% soft pseudo-labeled data with 10% train data and found that soft labels beat hard ones and that random sampling beat confidence filtering. Rank 2 used one round of soft labels with a loss that ignores pseudo label 0.5. Rank 3 used Meta Pseudo Labels on 180k sampled examples per student. Rank 7 sampled 100k pseudo examples per epoch, and rank 11 labeled the pool with a 14-model ensemble, about 110k rows per fold (it does not say whether the labels were soft). Rank 4 used pseudo labels for all its submitted models, rank 9 for its DeBERTa models only, and rank 5 for some models, on 2,000 to 4,000 samples.",
+      "field_did": "Rank 63 states that no pseudo labels were used and lists an iterative pseudo-labeling loop among the things it did not try; its six-model blend scored 0.890 private. Rank 30 built on public notebooks with MLM and AWP and mentions no pseudo labeling. Rank 45 did use pseudo labels but saw them overfit its CV and diluted those models with models trained without them, so the idea itself was known in the silver zone (a public thread discussed it) and the difference lay in using it at scale and keeping it trustworthy. Against the idea, rank 5 reports that pseudo labels improved its public LB and were not robust on private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Only 1,000 notes are labeled, 100 per case, while about 42,000 notes from the same ten cases are unlabeled. The task is close to matching a short feature phrase against the note, so a model's own confident predictions on new notes add many new surface forms of the same 143 features. Soft labels keep the teacher's uncertainty where the human annotation is itself inconsistent.",
+      "impact": "Rank 11: deberta-large CV 0.8844 to 0.8930 and roberta-large CV 0.8823 to 0.8912 with pseudo labels. Rank 3: about +0.005 on each of two CV folds from Meta Pseudo Labels. Without pseudo labels, rank 63's six-model blend scored 0.890 private, below the private scores of rank 1's single models (0.8911 to 0.8940).",
+      "transfer": "When the labeled set is small and a large unlabeled pool from the same distribution is provided, make pseudo labeling the first large experiment: use soft labels, sample the pool at random instead of filtering by confidence, and let pseudo data dominate each epoch. Compare one and two rounds before investing in more: ranks 1 and 2 saw no gain from repeating it, while rank 4 found after the deadline that four rounds beat two on private.",
+      "ranks": [1, 2, 3, 4, 5, 7, 9, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/ryuichi-currypurin-1st-solution",
+          "quote": "In my experiments, soft labels improved cv score better than hard labels.",
+          "note": "Pseudo-labeling section: 90% pseudo to 10% train, random sampling"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/zacchaeus-11th-solution-trust-cv",
+          "note": "Tables of single-model CV before and after pseudo labeling"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lakecity-3rd-place-solution-meta-pseudo-labels-kno",
+          "quote": "I felt the key to doing well in this competition was to make most out of the unlabelled data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/zzzzz-deberta-deberta-deberta-68th-place-solution",
+          "quote": "No pseudolabels were used for these models.",
+          "note": "Contrast: rank 63, 0.889 public / 0.890 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/boring-comment-2-solution",
+          "quote": "a custom loss that ignores samples with pseudo label 0.5",
+          "note": "Rank 2: one round of soft pseudo labels"
+        },
+        {
+          "url": "https://www.kaggle.com/c/nbme-score-clinical-patient-notes/discussion/322799",
+          "note": "Rank 4: pseudo labeling listed for each submitted model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/gsdata-5th-place-solution",
+          "quote": "some models not used pseudo labels",
+          "note": "Rank 5: 2,000 to 4,000 samples"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/z-t-7th-place-solution-get-0-892-in-just-10-minute",
+          "quote": "we randomly sample 100k PL data and combine with train data on each epoch",
+          "note": "Rank 7"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lyzd-fintech-9th-weight-search-and-threshold-modif",
+          "quote": "2fold pseudo labeling",
+          "note": "Rank 9: listed for the DeBERTa models; Funnel and Electra have 'No pseudo labeling'"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pseudo labeling", "soft labels", "self-training", "semi-supervised", "unlabeled notes", "PL", "small labeled set"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/i2",
+      "title": "Ranks 7 and 11 produced pseudo labels within single folds to keep CV free of leakage, and rank 1 rebuilt its fold split",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 11 let each fold's models label one fifth of the unlabeled data and did not blend models across folds when making pseudo labels, and relied heavily on its CV (its 4-model submission: CV 0.8967, private 0.892). Rank 7 generated its pseudo labels from a single fold to avoid CV leakage and trusted CV over the LB. Rank 1 moved from 5-fold GroupKFold to 10-fold StratifiedGroupKFold, calls that a huge improvement, and optimized blend weights on out-of-fold predictions; neither its write-up nor its slides say how its pseudo labels relate to the folds.",
+      "field_did": "Rank 45 reports that pseudo labels led to an overfit CV and answered by mixing pseudo-label models with models trained without them, instead of removing the leak. In the same write-up a second change (rewritten feature texts) raised fold CV strongly while the LB did not follow, so its CV could no longer rank its options. Rank 30 picked folds per model by how well CV and the public LB agreed.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A teacher trained on all labeled notes, or an ensemble across folds, has seen every validation note, and a student trained on its pseudo labels inherits that knowledge, so the out-of-fold score rises without a real gain. Here the public LB could not arbitrate either: rank 7 calls its variance high and rank 11 saw the CV/LB correlation weaken above CV 0.89. A clean CV was the only signal left for choosing models, blend weights and thresholds. The leak mechanism is stated by ranks 7 and 11; the link to rank 45's result is the surveyor's reading.",
+      "impact": null,
+      "transfer": "When pseudo-labeling with cross-validated teachers, label the unlabeled pool separately per fold with only the models that did not train on that fold's validation data, and train each fold's student on its own pseudo labels. If CV jumps after pseudo labeling while the leaderboard does not move, suspect this leak before blaming the leaderboard.",
+      "ranks": [1, 7, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/zacchaeus-11th-solution-trust-cv",
+          "quote": "models were not blended across folds to avoid leakage",
+          "note": "Pseudo-labeling section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/z-t-7th-place-solution-get-0-892-in-just-10-minute",
+          "quote": "To avoid cv leakage, we used single fold to PL."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/ryuichi-currypurin-1st-solution",
+          "quote": "The change from 10folds to GroupStratifiedKFolds has been a huge improvement for our team."
+        },
+        {
+          "url": "https://www.docswell.com/s/currypurin/Z8L7L5-2022-05-23-081854",
+          "quote": "Optunaで、cvが最大になるように最適化",
+          "note": "Rank 1 slides: 5 to 10 folds, and blend weights optimized on out-of-fold predictions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/rb-jv-rs-nr-solution-rank-46th-with-some-feature-c",
+          "quote": "PLS lead to some how overfitting of cv so we mixed it with Non PLs models to get gain",
+          "note": "Contrast: rank 45"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo label leakage", "out-of-fold", "OOF", "GroupKFold", "StratifiedGroupKFold", "trust CV", "cv inflation"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/i3",
+      "title": "With 0.0034 between rank 1 and rank 49, several gold teams leaned on CV or capped their tuning freedom, and three report that they left better private submissions unselected",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 5 heads its advice 'Trust your CV' and reports more than 30 unselected submissions with a better private score. Rank 7 trusted CV over a high-variance LB and left six higher-scoring submissions unselected. Rank 9 expected a shake-up and chose a small number of per-feature threshold settings although more settings score higher on private; it adds that its private score 'can actually reach 0.894', without naming the setting, against 0.89313 on the leaderboard. Rank 4 limited its per-case threshold search to 0.47 to 0.53 to avoid overfitting. Rank 2 used one global threshold and kept a change only when both CV and the public LB improved. Rank 11 relied on CV because it had few submissions to probe the LB, and does not say how it picked its two final blends.",
+      "field_did": "The lower-ranked write-ups read do not show a team that lost its medal by following the public LB, so the field's side is not established by a source. The nearest evidence is rank 30, which chose folds per model by CV/LB agreement, and rank 45, whose CV gains did not carry to the LB. The rule is also not clean inside the gold zone: rank 3 trusted the public LB, trained on all data without folds, tuned no weights or thresholds, and finished 3rd. Rank 5 found that adding models improved its public score and hurt private.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The gold cutoff (0.89288) and rank 30 (0.89196) are 0.0009 apart, less than what one threshold or weight setting moves, so both the public LB and a tuned CV can be fitted to noise. Restricting the number of tuned quantities kept the gold teams inside the zone, at the price of not picking their best private submission. No source shows that CV selection found the best submission.",
+      "impact": "Rank 9: 0.89313 on the leaderboard against a private score that it says 'can actually reach 0.894'. Rank 11: CV 0.8967 / public 0.890 / private 0.892 and CV 0.8961 / public 0.889 / private 0.891 for its two submissions. Rank 5: more than 30 better private submissions not selected.",
+      "transfer": "When leaderboard gaps between medal tiers are smaller than the effect of one threshold or blend weight, decide in advance on a selection rule (for example CV and public LB must both improve), tune few quantities inside a narrow range, and do not expect any rule to find the best private submission.",
+      "ranks": [2, 4, 5, 7, 9, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/gsdata-5th-place-solution",
+          "quote": "We had not selected 30+ better pb submissions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lyzd-fintech-9th-weight-search-and-threshold-modif",
+          "quote": "We expect a big shake in this game, so we choose to be too conservative"
+        },
+        {
+          "url": "https://www.kaggle.com/c/nbme-score-clinical-patient-notes/discussion/322799",
+          "quote": "We narrow down the range of optimization for 0.47~0.53 to avoid overfitting and there is steady boost on LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/z-t-7th-place-solution-get-0-892-in-just-10-minute",
+          "quote": "So we trust more on our cv but not LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/boring-comment-2-solution",
+          "quote": "I was afraid of overfitting if using different thresholds per cases."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lakecity-3rd-place-solution-meta-pseudo-labels-kno",
+          "quote": "I trusted public LB (I felt public CV has enough examples to be reliable, didn't expect the shake up)",
+          "note": "Counterexample inside the gold zone"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/zacchaeus-11th-solution-trust-cv",
+          "quote": "I had no choice but to trust it, as I had limited submission quota to probe the leaderboard.",
+          "note": "Rank 11, on its CV; the page also lists CV, public and private of the two submissions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/leaderboard",
+          "note": "Final score of rank 9 (0.89313)"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["trust CV", "submission selection", "threshold tuning", "shake-up", "compressed leaderboard", "overfitting public LB", "conservative"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/i4",
+      "title": "One pass per note with a 143-class head, instead of one pass per (note, feature) pair, gave single models at 0.892 private in 10 minutes of inference",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 7 wrote a new pipeline in which each patient note is one sample and the head has 143 outputs per token, one per rubric feature, so the model predicts all features of a note together. Its single models scored 0.891 to 0.892 private (deberta-large, deberta-v3-large, roberta-large, deberta-v2-xlarge) and five folds of deberta-v3-large infer in about 10 minutes.",
+      "field_did": "The public baseline, which the write-ups of ranks 5, 7, 11 and 30 name as their starting point, feeds the feature text and the note as a pair and predicts one binary label per token, so a note is encoded once for each feature of its case. Rank 7 says this baseline is not concerned with the relation between features of the same case. The other gold teams read (ranks 1, 2, 3, 4, 5, 9, 11) kept the pair formulation, so the reframing was not needed for gold. Rank 9 needed input sorting tricks to fit 30 pair models into 9 hours.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "There are only 143 features over 10 cases and the same ones recur in every note of a case, so a fixed output per feature can replace the text query. Predicting all features at once lets the model separate neighboring features of one case, and it cuts inference by roughly the number of features per case, which leaves room for more models or folds inside the time limit. Even roberta-large, which rank 2 found weaker in the pair formulation, reached 0.892 private here.",
+      "impact": "CV / public / private per single model: deberta-large 0.895 / 0.892 / 0.891, deberta-v3-large 0.894 / 0.891 / 0.892, roberta-large 0.894 / 0.891 / 0.892, deberta-v2-xlarge 0.8952 / 0.891 / 0.892. For scale, rank 30's ensemble scored 0.89196 and rank 1's single pair models 0.8911 to 0.8940 private.",
+      "transfer": "When the set of queries is small and fixed (a closed list of rubric items, entity types or questions that recur across documents), try one output channel per query on a single pass over the document before the query-document pair formulation. Check both the score and the inference time it frees.",
+      "ranks": [7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/z-t-7th-place-solution-get-0-892-in-just-10-minute",
+          "quote": "So we coded a new pipeline with 143 (143 features) classification head.",
+          "note": "Section on the new pipeline, with the CV / LB / PB table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/zacchaeus-11th-solution-trust-cv",
+          "quote": "My solution, grounded in pure engineering rather than any secret tricks, stemmed from the top-rated baseline.",
+          "note": "Shows the pair baseline as the common starting point"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/ryuichi-currypurin-1st-solution",
+          "note": "Comparison figure: private scores of rank 1's six models, 0.8911 to 0.8940"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/leaderboard",
+          "note": "Comparison figure: rank 30 at 0.89196"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["problem reframing", "multi-label token classification", "143 classes", "one pass per document", "fast inference", "query as output channel"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/i5",
+      "title": "The top three teams all added span-start and span-end targets next to the per-token span target",
+      "category": "multitask_auxiliary",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 trained three channels (the span target, 1 at the span start, 1 at the span end). Rank 2 added auxiliary heads for span start and span end beside the token head. Rank 3 framed the task as multi-label token classification with inside, start and end labels. Rank 2 blends its token-type probabilities for the final prediction; ranks 1 and 3 do not say which channel their final spans come from.",
+      "field_did": "The public baseline has a single binary target per token. None of the silver write-ups read (ranks 30, 45, 63) mentions a start or end target: rank 30 varied only the head type (linear, LSTM, CNN, MLP) and rank 63 lists its changes without one. Among the gold teams below the top three, ranks 4, 5, 9 and 11 do not describe one either. Whether teams outside the write-ups read used it is unknown.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The metric counts characters, and most remaining errors of a strong model sit at span boundaries. Start and end targets make the model spend capacity on where a span begins and stops. The boundary heads are weak predictors by themselves (rank 2: 0.01 to 0.02 below the token head), so their value is as a regularizer and, for rank 1, as a source of better pseudo labels. The reading that boundaries hold the remaining errors is the surveyor's.",
+      "impact": "No clean ablation. Rank 1: a slight CV gain, judged effective on the private LB and for the pseudo-label ensemble. Rank 2: start and end heads alone score 0.01 to 0.02 below the token head.",
+      "transfer": "When a span task is trained as per-token binary classification and scored per character or by overlap, add start and end channels as auxiliary targets and keep decoding from the inside channel. Expect a small gain per model that also carries into the pseudo labels.",
+      "ranks": [1, 2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/ryuichi-currypurin-1st-solution",
+          "quote": "Checking the PrivateLB scores, it appears that this attempt was effective.",
+          "note": "Section on auxiliary target learning with 3 channels"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/boring-comment-2-solution",
+          "quote": "I therefore inserted a RNN after the backbone last hidden state and before the three classification heads.",
+          "note": "The three heads are token, span start and span end"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lakecity-3rd-place-solution-meta-pseudo-labels-kno",
+          "note": "Task formulation: multi-label token classification with inside, start and end labels"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["auxiliary target", "start end heads", "span boundary", "multitask", "BIO alternative", "3 channels"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/i6",
+      "title": "Gold teams repaired label creation, tokenizer offsets and span boundaries beyond the public whitespace fix, worth 0.001 to 0.002 where 0.0009 separated gold from rank 30",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4 applied eight boundary rules (off-by-one starts, newline starts, digit, hyphen and slash boundaries, words split by the tokenizer, trailing periods). Rank 11 fixed the baseline at the source: label creation (start_idx = end_idx - 1), trim_offsets=False for RoBERTa-style tokenizers, and space stripping in place of the baseline's +1 index shift. Rank 7 fixed the first character lost when a word does not begin with a space. Rank 9 moved a span start back when the preceding character is not a space and forward when the start is a newline, and rank 2 added rules for spaces, newlines and the 'yom'/'yof' tokens.",
+      "field_did": "The public whitespace fix was common knowledge: rank 30 took the post-processing of theoviel's public notebook unchanged and reports +0.003 LB from it, and rank 1 also cites a public whitespace notebook. Below the gold zone the work stopped there or was skipped: rank 63 describes no post-processing and lists rule-based post-processing among the things it did not try, and rank 45 describes none. Not every gold team went further: rank 3 says most of its post-processing attempts failed.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "DeBERTa and RoBERTa tokenizers attach the leading space to a token, so mapping token predictions back to characters gains or loses one character at span starts, and the baseline's fixed +1 shift is wrong for words that do not follow a space (after a newline, a digit or punctuation). Feature spans are short, so one character per span is a measurable share of a character-level F1, and the leaderboard gaps were of the same size as these fixes.",
+      "impact": "Rank 4, from its code comments: pp1 +0.00123, pp7 +0.00050, pp3 +0.00032, pp2 +0.00012, four more rules +0.00001 each (about +0.0022 if the gains add, the surveyor's sum). Rank 7: +0.001 to 0.002 CV and +0.001 LB. Rank 30: +0.003 LB from the public post-processing alone.",
+      "transfer": "When predictions are mapped from tokens back to characters and the metric counts characters, print the predicted and true spans side by side for each tokenizer before tuning models, and fix offsets in label creation and decoding. Then group the remaining boundary errors by the character before and after the span and write one rule per group, measuring each on CV.",
+      "ranks": [2, 4, 7, 9, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/nbme-score-clinical-patient-notes/discussion/322799",
+          "note": "Post-processing code pp1 to pp8 with the gain of each rule in the comments"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/zacchaeus-11th-solution-trust-cv",
+          "quote": "This assumes that all tokens start from spaces, which can cause the first character to be lost.",
+          "note": "On the baseline's +1 index shift"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/z-t-7th-place-solution-get-0-892-in-just-10-minute",
+          "quote": "This only happened the words not begin with a space."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/aambela-fully-l0aded-30-th-place-simple-solution-e",
+          "quote": "It improves LB by +0.003",
+          "note": "Contrast: rank 30 used the public post-processing unchanged"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/zzzzz-deberta-deberta-deberta-68th-place-solution",
+          "note": "Contrast: rank 63 describes no post-processing and lists rule-based post-processing as not tried"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lyzd-fintech-9th-weight-search-and-threshold-modif",
+          "note": "Rank 9: start-shift code under 'Post Process', with no gain stated"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/boring-comment-2-solution",
+          "note": "Rank 2: rules for spaces, newlines and the 'yom'/'yof' tokens"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["offset mapping", "whitespace", "trim_offsets", "span boundary", "character-level F1", "tokenizer bug", "post-processing rules", "off-by-one"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/i7",
+      "title": "Rank 2 pretrained its backbones on SQuAD v2 extractive QA before fine-tuning and skipped MLM on the patient notes, which most other teams read relied on",
+      "category": "pretraining_transfer",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 further pretrained deberta-large and deberta-v3-large on SQuAD v2 with the Hugging Face run_qa.py script, saved checkpoints after epochs 1, 2 and 3, and kept the one that did best downstream. The author calls this the most important piece of the solution and states that MLM on all notes was not used.",
+      "field_did": "The shared recipe at every level was masked language modeling on the patient notes: ranks 1, 3, 4, 5, 7 and 9 in the gold zone and ranks 30, 45 and 63 in silver all used it, mostly from nbroad's public notebook, so MLM did not separate the tiers (rank 4 measures it at CV +0.002 to 0.003, rank 1 at about +0.002). No other write-up read mentions an intermediate supervised task.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The input is a short query (the feature text) and a passage (the note), and the output is the span of the passage that answers the query, which is the structure of extractive question answering. A backbone that has already learned to locate answer spans for a query starts closer to the task than one adapted only to the vocabulary of the notes. The source gives no ablation, so the size of the effect is the author's judgment.",
+      "impact": null,
+      "transfer": "When the task pairs a short query with a passage and asks for spans, try an intermediate fine-tune on a large extractive QA set such as SQuAD v2 before the task fine-tune, and choose the intermediate checkpoint by downstream CV, not by its QA score.",
+      "ranks": [2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/boring-comment-2-solution",
+          "quote": "The most important piece I think was to pretrain my backbones on the Squadv2 dataset."
+        },
+        {
+          "url": "https://www.kaggle.com/c/nbme-score-clinical-patient-notes/discussion/322799",
+          "quote": "MLM pretraining improved CV +0.002~0.003, LB +0.001~0.002.",
+          "note": "The shared MLM recipe and its size"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["intermediate task", "SQuAD", "extractive QA", "task-adaptive pretraining", "MLM", "transfer learning", "run_qa"]
+    },
+    {
+      "id": "nbme-score-clinical-patient-notes/i8",
+      "title": "Meta Pseudo Labels followed by distillation carried a solo three-model ensemble to 3rd, against a 29-model blend at rank 9",
+      "category": "pseudo_labeling",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 3 compared standard pseudo labeling, contrastive-regularized self-training and Meta Pseudo Labels (MPL), and found MPL best. In MPL the student trains only on unlabeled data with the teacher's pseudo labels and is then fine-tuned on the labeled data, with SWA. Two MPL models were each trained with 180k sampled unlabeled examples, and their mean was distilled into another DeBERTa Large with 70% of the loss on unlabeled data. By the author's replies, the ensemble holds the two fine-tuned MPL students and the distilled student; the teacher was left out because it overfit the labeled data.",
+      "field_did": "All other teams read used a fixed teacher: an ensemble labels the pool once or twice and the students train on those labels (ranks 1, 2, 4, 7, 9, 11). They reached the same zone with more models: rank 9 blended 29 models of six architectures and rank 1 six backbones with fold and all-data models. In the silver zone, rank 45's fixed-teacher pseudo labels overfit its CV and rank 63 used none. A public MPL playground notebook by hengck23 existed, so the method was available to the field, and no other write-up read reports using it.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "With 1,000 labeled notes, a fixed teacher passes its errors and its fit to the inconsistent annotations on to the student. In MPL the teacher's labels are corrected by how much they help the student on real labels, and the later distillation averages out the noise of single students. The explanation is the surveyor's reading of the method; the write-up states only that MPL worked best and that the teachers overfit.",
+      "impact": "About +0.005 on each of the two CV folds tried with MPL. Final leaderboard score 0.89384 with three models. The first, fold-based MPL runs took over 12 hours each on Colab.",
+      "transfer": "When a large unlabeled pool exists and plain pseudo labeling has stopped helping, try Meta Pseudo Labels and then distill the students into a fresh model, and consider it especially when compute or the inference limit rules out a large ensemble. Budget for training teacher and student together (mixed precision, gradient checkpointing, frozen lower layers).",
+      "ranks": [3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lakecity-3rd-place-solution-meta-pseudo-labels-kno",
+          "quote": "Among these, MPL worked the best.",
+          "note": "Section on semi-supervised learning and the distillation loss"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/writeups/lyzd-fintech-9th-weight-search-and-threshold-modif",
+          "quote": "We achieve super acceleration by sorting multiple times with different tokenizer(30 models in 9h).",
+          "note": "Scale of a fixed-teacher gold ensemble"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nbme-score-clinical-patient-notes/leaderboard",
+          "note": "Final score of rank 3 (0.89384)"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["meta pseudo labels", "MPL", "knowledge distillation", "teacher student", "semi-supervised", "small ensemble", "solo gold"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "All contrast write-ups read are from the silver zone (ranks 30, 45, 63); no bronze or no-medal write-up was found, so the lower half of the field is known only through the public baseline. The leaderboard extract dropped ranks 6, 7, 8, 13 and 24 and everything below rank 49, so rank 7 has no score or confirmed team name, rank 63 is taken from the author's repository (the write-up title says 68), and the bronze cutoff is unknown. Public ranks were not read, so the size of the shake-up is not established. The overview extract showed no metric text; the gloss of the metric as micro-averaged F1 over character indices and the no-internet rule come from the surveyor's recall, and the team count comes from the index. The rank 4 write-up was read at its old discussion address and its redirect target was not confirmed. The rank 1 write-up covers currypurin's models only. Write-ups for ranks 6, 8, 13, 14, 18, 19, 20, 24 and 28 exist and were not read; rank 18 is known only from a search summary. Quotes passed through a summarizing model and may differ from the page in punctuation."
+  }
+}

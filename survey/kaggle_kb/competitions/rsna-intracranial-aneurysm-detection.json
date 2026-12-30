@@ -1,0 +1,973 @@
+{
+  "schema_version": 1,
+  "slug": "rsna-intracranial-aneurysm-detection",
+  "title": "RSNA Intracranial Aneurysm Detection",
+  "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection",
+  "year": 2025,
+  "kind": "featured",
+  "domains": [
+    "medical_imaging"
+  ],
+  "task_types": [
+    "multilabel_classification",
+    "binary_classification"
+  ],
+  "traits": [
+    "class_imbalance",
+    "noisy_labels",
+    "train_test_shift",
+    "cv_lb_mismatch",
+    "code_competition",
+    "no_internet",
+    "inference_time_limit",
+    "external_data_allowed",
+    "multi_stage_pipeline",
+    "many_targets",
+    "high_resolution"
+  ],
+  "metric": "Mean Weighted Columnwise AUCROC: one ROC AUC per label over 14 labels, with weight 13 on 'Aneurysm Present' and weight 1 on each of the 13 location labels, so the score is the mean of the Aneurysm Present AUC and the average AUC of the 13 locations.",
+  "n_teams": 1147,
+  "summary": "For one head imaging series (CTA, MRA, T1 post-contrast MRI or T2-weighted MRI from 18 sites), predict whether an intracranial aneurysm is present and in which of 13 arterial locations. An aneurysm occupies a tiny part of a whole-head volume, the series differ in modality, orientation, spacing and slice count, and the hidden test set had DICOM tags removed that the training files carry. Submissions ran as notebooks without internet through the provided evaluation API, within a 12-hour limit.",
+  "baseline": "The most accurate public notebook, as the rank 45 recap describes it, sorted the DICOM files by z, resized every series to 32x384x384 and fed it as one 32-channel image to an EfficientNetV2-S with 14 binary outputs; the recap mentions no crop and no use of the aneurysm coordinates. Its URL slug says LB 0.69, and rank 9 quotes it as a 0.69 LB notebook (calling the backbone EfficientNetB2). 0.69 is below the rank 48 private score of 0.71366, so it sat under the part of the silver zone that was read; the bronze cutoff was not read. Other public material that rank 9 cites was a 3D U-Net with a 2D image encoder (hengck23) and a YOLO reverse-engineering notebook (tatamikenn).",
+  "what_separated_top": "Ranks 1 to 7 first cut the volume down to the brain or to the region of its arteries and then spent their resolution there; rank 9, the other gold team read, describes no crop. The gold teams also turned the host's aneurysm centre coordinates into slice-level or voxel-level targets, and ranks 4, 7 and 9 read the final score as a maximum over local predictions (rank 3 as a top-N mean, rank 6 through a sequence model on top of the frame predictions). The ROI finder did not have to be a vessel segmentation: ranks 3 and 4 dropped segmentation and regressed or detected a box instead, where the rank 45 author gave up on the ROI when his segmentation model was inaccurate. Ranks 1 and 2 went further and made vessel segmentation a training task of the classifier's network, with location features pooled inside the vessel masks at rank 1 and corrected and externally extended annotations at rank 2.",
+  "leaderboard_note": "Private scores: rank 1 0.87912, rank 2 0.86732, rank 4 0.84750, rank 12 (last gold) 0.81888, rank 13 (first silver) 0.81766, rank 48 0.71366. The extract omits rows 3, 7 and 8 and stops at rank 48, so the silver cutoff (rank 57 by the medal rule) and the bronze cutoff (rank 114) were not read. Rank 2 says it was first on the public leaderboard (0.90035 public against 0.86727 private for its final ensemble) and reports a consistent gap of 3 to 4 percent between public and private. Rank movement across the field between public and private was not established.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Ranks 1 to 48 with scores, medals and write-up links. Rows 3, 7 and 8 were missing from the extract and no team total was shown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric weights, the four modalities, the code-competition rules (12-hour notebooks, no internet, external data allowed if public) and 1,147 teams."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 95000: 1,147 teams and write-up links for ranks 1 to 9, 11, 15, 18 and 38."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "First page of the discussion list, without thread URLs and with several titles missing. It surfaced a thread 'My Approach (Top 5%/ 57th)' by Wosheng Deng and a stacked U-Net thread by suguuuuu (rank 32), neither of which could be opened because no URL was found."
+    },
+    {
+      "url": "https://www.rsna.org/media/press/2025/2629",
+      "kind": "blog",
+      "access": "fetched",
+      "note": "RSNA press release of 25 November 2025. Source of the team names at ranks 3 (BTYND), 7 (MIC-DKFZ) and 8 (Konni), of the 18 sites, and of the statement that a subset of MRI studies came with 3D segmentations of 13 vascular locations."
+    },
+    {
+      "url": "https://www.kaggle.com/code/yosukeyama/rsna2025-32ch-img-infer-lb-0-69-share",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "The public notebook that rank 9 cites as the 0.69 LB baseline and that the rank 45 recap describes. Known only through those two accounts."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r1",
+      "rank": 1,
+      "team": "tomoon33",
+      "medal": "gold",
+      "score": "0.87912",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/uchiyama33/rsna2025_1st_place",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A coarse-to-fine pipeline of three nnU-Net v2 ResEnc models: one at 1.0 mm isotropic finds a 140 mm ROI, two at fine spacing segment the 13 vessel regions inside it. A 3D classifier at 128x256x256, whose backbone is an nnU-Net pretrained on vessel segmentation (the write-up does not say which of the three), pools decoder features inside each vessel mask to predict the 13 locations and reconstructs a sphere at each annotated aneurysm as an auxiliary task. Four of five folds with left-right flip TTA.",
+      "key_points": [
+        "Pretraining the classifier backbone on vessel segmentation was the most important factor: score 0.902 to 0.794 without it (folds 0 to 2, 96x192x192)",
+        "Auxiliary task of reconstructing a 5-pixel-radius sphere at each annotated aneurysm: 0.876 without the auxiliary segmentation loss",
+        "Location heads use masked pooling of decoder features over each of the 13 vessel regions, with masks from two fine segmentation models (one tuned for recall with Tversky and SkeletonRecall loss): 0.891 without the recall-focused model",
+        "Loss weights 0.1 for locations, 0.05 for Aneurysm Present and 1.0 for the sphere task; all weights at 1.0 gave 0.884 because the classification losses overfit",
+        "Full resolution 128x256x256 scored 0.916 against 0.902 at 96x192x192",
+        "About 60 series excluded for orientation anomalies, corrupted DICOM files or implausible slice spacing; dcm2niix conversion with a gdcmconv retry, and per-class out-of-fold means as the output when segmentation or ROI extraction fails",
+        "Inference about 18 seconds per series on two T4 GPUs"
+      ],
+      "what_didnt_work": [
+        "A single end-to-end 3D classifier with auxiliary heads detected presence but predicted the 13 locations poorly",
+        "A 2-channel input of image plus one mask per label needed 14 forward passes per series and was too expensive",
+        "Higher weights on the classification losses led to overfitting",
+        "Orientation correction from the arrangement of the vessel groups fixed every training case but had no measurable leaderboard effect",
+        "The Location-Aware Transformer (0.902 to 0.896 without) and Focal-Tversky++ (0.899 with Dice) contributed little in the end"
+      ],
+      "stack": [
+        "nnunet-v2",
+        "nnunet-resenc-m",
+        "3d-segmentation",
+        "skeleton-recall-loss",
+        "tversky-loss",
+        "focal-tversky++",
+        "masked-pooling",
+        "dbscan",
+        "dcm2niix",
+        "ema",
+        "adamw",
+        "flip-tta"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r2",
+      "rank": 2,
+      "team": "BraveCoWCoW",
+      "medal": "gold",
+      "score": "0.86732",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://arxiv.org/abs/2606.26706",
+          "kind": "paper",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://github.com/PengchengShi1220/RSNA2025_Intracranial-Aneurysm-Detection",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Two nnU-Net stages: a 2D model segments the vascular region on nine slices (three per axis) to give a tri-axial ROI, and a 3D multi-task nnU-Net at 224x224x224, trained from scratch, segments vessels and aneurysms and classifies the 14 labels. The team rebuilt the annotations: aneurysm masks from the centre coordinates plus manual work, vessel masks merged with TopCoW and TopBrain annotations, and corrected labels. First on the public leaderboard.",
+      "key_points": [
+        "Improved annotations (aneurysm masks, merged vessel masks, label corrections) gave the largest private gain in the ablation: public 0.87056 to 0.88832, private 0.82508 to 0.85718",
+        "Flip TTA: baseline 0.84407 public and 0.81268 private, 0.87056 and 0.82508 with 4x TTA, then 0.89805 and 0.86228 with 8x TTA and left-right flip augmentation with label swapping",
+        "Labels corrected for left/right, supraclinoid/infraclinoid and position mix-ups; external TopCoW data (LargeIA excluded) and TopBrain annotations",
+        "Vessel segmentation as a joint task clearly enhanced aneurysm segmentation and classification (no number given)",
+        "pydicom reading with spacing inferred from slice count after dicom2nifti broke on test series with deleted DICOM fields, a T2 orientation classifier, and no try-except fallback to 0.5",
+        "Two-fold ensemble (fold 0 at 100 epochs, fold 1 at 250 epochs): 0.90035 public, 0.86727 private; encoder and classification head only at inference, about 9 hours on two T4 GPUs"
+      ],
+      "what_didnt_work": [
+        "dicom2nifti failed on test series whose DICOM fields had been deleted"
+      ],
+      "stack": [
+        "nnunet",
+        "2d-roi-segmentation",
+        "3d-multitask",
+        "cross-attention-pooling",
+        "topcow",
+        "topbrain",
+        "label-correction",
+        "flip-tta",
+        "pydicom"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r3",
+      "rank": 3,
+      "team": "BTYND",
+      "medal": "gold",
+      "score": "about 0.85 private per the write-up; the row was missing from the leaderboard extract",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/tamotamo17/RSNA2025-3rd-place-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "YOLOv8n and YOLOv8m detect the vessel region on the middle sagittal and coronal slices, which gives a fixed 90 mm or 120 mm cubic ROI. A 3D ResNet-18 (timm-3d) with reduced strides classifies the crop with a 14-class head on every feature-map position and averages the top-N positions. Eleven such models were ensembled, and a 2.5D EfficientNetV2-S regresses the voxel spacing when the DICOM tags are missing.",
+      "key_points": [
+        "A larger feature map (8^3 to 25^3, by changing stride 2 to 1 in selected convolutions) with a larger input (128^3 to 196^3) raised a single-fold model from LB 0.77 to 0.81",
+        "The 14-class head is attached to each feature-map position, not to the pooled volume, and the top-N scores are averaged",
+        "ROI boxes come from YOLOv8 detectors trained on boxes derived from MIPs of the vessel masks, above 0.95 mAP@0.5; vessel segmentation itself was tried and not used",
+        "Voxel spacing estimated by an EfficientNetV2-S regression (MAE 0.015, 0.020 and 0.071 mm on X, Y, Z) for test series with missing tags: private 0.84 to 0.85",
+        "Ensemble of 11 ResNet-18 models with varied crop sizes, resolutions and strides: 0.86 public, 0.84 private"
+      ],
+      "what_didnt_work": [
+        "Vessel segmentation was not sufficiently robust across cases",
+        "Modality and plane heads as auxiliary losses",
+        "More complicated models: MIL, LSTMs and decoder heads",
+        "The default 4x4x4 feature map did not yield good results"
+      ],
+      "stack": [
+        "yolov8",
+        "3d-resnet18",
+        "timm-3d",
+        "roi-crop",
+        "top-n-pooling",
+        "efficientnetv2-s",
+        "spacing-regression",
+        "weighted-bce"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r4",
+      "rank": 4,
+      "team": "Harshit Sheoran",
+      "medal": "gold",
+      "score": "0.84750",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A 14-day solo run. A DINOv3 ViT regresses patient-level crop bounds from 48 equidistant slices at 128x128, and a 2D CoaT-Lite-Medium at 384x384 classifies every cropped slice with 2.5D input (slices -2, 0, +2), trained on about 2.2k positive slices from the localizer file plus the slices of negative patients. The patient prediction is the maximum over slices, and soft pseudo labels on the remaining, possibly positive slices plus a MaxViT finished the ensemble.",
+      "key_points": [
+        "ROI crop from a regression ViT (MAE 0.027 on normalized coordinates, more than 95% of aneurysm locations kept) after a segmentation model stalled near 0.6 Dice; the author puts the gain from the crop at about 0.7 to 0.8",
+        "Training set of about 545k slices: the roughly 2.2k slices marked in train_localizers as positives and all slices of negative patients",
+        "Rotation of -25 to 25 degrees: CV 0.805 to 0.83, public 0.78 to 0.80, private 0.78 to 0.81",
+        "2.5D stacking of slices -2, 0, +2: CV 0.83 to 0.86, public 0.80 to 0.86, private 0.81 to 0.83",
+        "Soft pseudo-distillation on the remaining about 500k possibly positive slices: CV 0.86 to 0.89, private 0.83 to 0.84",
+        "Max over all slices of a patient at inference, no TTA; CoaT plus MaxViT ensemble CV 0.896, public 0.87, private 0.84"
+      ],
+      "what_didnt_work": [
+        "A segmentation-based ROI stayed below 0.6 Dice in the time available",
+        "Weighted sampling",
+        "A 2.5D plus 1D multi-image pipeline on top did not improve the score"
+      ],
+      "stack": [
+        "dinov3",
+        "coat-lite-medium",
+        "maxvit",
+        "2.5d",
+        "roi-regression",
+        "max-aggregation",
+        "pseudo-labeling",
+        "soft-labels"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r5",
+      "rank": 5,
+      "team": "more CV challenge pls",
+      "medal": "gold",
+      "score": "0.84746",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/hoanghuyen797/RSNA-Intracranial-Aneurysm-Detection",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A 2.5D slice pipeline built on hand-drawn boxes: the team annotated aneurysm bounding boxes around every localizer point and trained YOLOv11x on them, cropped slices to a YOLOv5n brain box, and trained ViT-Large, EVA-Large and a multi-task MiT-B4 FPN at 384 on positive slices that contain a box and all slices of negative series. A second round added pseudo-labeled OpenNeuro TOF-MRA data and relabeled confident negatives.",
+      "key_points": [
+        "Cropping each slice to the detected brain box improved accuracy by about 0.03 to 0.05",
+        "Aneurysm boxes annotated by hand within 10 slices of each localizer point; positive series contribute only the slices that contain a box",
+        "Horizontal flip with left and right labels swapped for the ICA, MCA, ACA and PCom classes: about +0.01",
+        "External Lausanne and Royal Brisbane TOF-MRA sets pseudo-labeled by two models, and negative series scored above 0.9 by both models relabeled positive: MiT-B4 OOF AUC 0.8549 to 0.8629, ViT-L 0.8503 to 0.8558",
+        "Final blend of MiT-B4, ViT-L and EVA-L models: OOF AUC 0.8823, public 0.89"
+      ],
+      "what_didnt_work": [
+        "For lack of time one classification model was trained on nearly all data with 50 series held out, and its epoch was chosen on the public leaderboard"
+      ],
+      "stack": [
+        "yolov11x",
+        "yolov5n",
+        "vit-large",
+        "eva-large",
+        "mit-b4",
+        "fpn",
+        "2.5d",
+        "manual-annotation",
+        "pseudo-labeling",
+        "openneuro"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r6",
+      "rank": 6,
+      "team": "Ian, Theo & Bartley",
+      "medal": "gold",
+      "score": "0.84007",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A four-step 2.5D pipeline: a 3D U-Net crops the skull so that all orientations look alike, a vessel segmentation is used in training only to pick good negative frames, CoAtNet and MaxViT models at 384 classify frames with pooling that keeps left/right information, and a sequence model aggregates the frame predictions. Final CV 0.895, public 0.84, private 0.84.",
+      "key_points": [
+        "Max aggregation of the 2D frame predictions alone gave CV 0.87, the custom sequence model 0.88, the three-model ensemble 0.895",
+        "Frames were sampled deliberately: localizer labels refined by hand into segmentation masks for positive frames, vessel segmentation to choose negatives",
+        "Relative position encoding (rmlp backbones) and a custom pooling that keeps left/right information before the logits, because position distinguishes the 13 classes",
+        "About +0.01 CV each from fixed-ratio ROI cropping, strong augmentation, CutMix or MixUp, horizontal flip with flipped targets, adjacent-frame stacking and spacing-aware frame sampling",
+        "The team did not invest further in a 3D pipeline because of submission runtime instability and because it found its CV concerningly high compared to the leaderboard"
+      ],
+      "what_didnt_work": [
+        "Classifying crops around the segmented vessels did quite poorly",
+        "External OpenNeuro data and axial-to-coronal augmentation did not really help CV and were kept for robustness",
+        "A 3D pipeline (LB 0.79) added less than 0.01 CV with unstable runtime and was left out"
+      ],
+      "stack": [
+        "coatnet",
+        "maxvit",
+        "3d-unet",
+        "skull-crop",
+        "2.5d",
+        "sequence-model",
+        "max-aggregation",
+        "cutmix",
+        "mixup"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r7",
+      "rank": 7,
+      "team": "MIC-DKFZ",
+      "medal": "gold",
+      "score": "0.83 private per the write-up; the row was missing from the leaderboard extract",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/7th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/MIC-DKFZ/kaggle-rsna-intracranial-aneurysm-detection-2025-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A single 3D nnU-Net ResEnc trained from scratch as a 14-channel blob regression: each aneurysm is a distance-transform blob in its location channel, and a TopK (20%) BCE loss trains on the hardest voxels. The volume is cropped to a 200x160x160 mm ROI of the central superior region, and the class probability is the maximum over the channel. No ensemble and no TTA; 0.83 public and 0.83 private.",
+      "key_points": [
+        "Task framed as multichannel blob regression with 13 location channels plus Aneurysm Present as their voxelwise maximum; blob radius 65 voxels chosen on fold 1 from a range of 15 to 95",
+        "Cropping to a fixed ROI gave better performance than whole images and fit the time limit",
+        "Resampling to the median spacing [0.70, 0.47, 0.47] mm; isotropic 1.0 mm substantially worsened results",
+        "No mirroring on the left/right axis, because the labels are side-specific",
+        "Internal validation reached about 0.9 and the leaderboard stayed at 0.83; the 1500-epoch checkpoint was submitted because later ones timed out",
+        "nnDetection scored better on public but worse on private and on internal validation"
+      ],
+      "what_didnt_work": [
+        "nnDetection (Retina U-Net, 1.0 mm isotropic, 8x TTA)",
+        "Isotropic 1.0 mm resampling",
+        "Co-training with external aneurysm datasets did not really help, and some sets (ADAM, Large IA Segmentation) turned out to be disallowed",
+        "Larger patch sizes",
+        "Segmentation masks as auxiliary outputs were not explored because the team joined late, although other teams showed that they help"
+      ],
+      "stack": [
+        "nnunet",
+        "nnunet-resenc",
+        "blob-regression",
+        "topk-bce",
+        "edt",
+        "roi-crop",
+        "sgd",
+        "polylr"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r9",
+      "rank": 9,
+      "team": "Vibes and Genius Trade-Off",
+      "medal": "gold",
+      "score": "0.82300",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/tom99763/9th-place-solution-yolo-RSNA-IAD",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Two YOLO detectors on 2.5D slice triplets at 512 (YOLOv11m and a YOLO with an EfficientNetV2-S backbone) treat the 13 locations as box classes, with the maximum confidence as the series score. A 3D CenterNet built on a 2D slice encoder (Flayer) adds heatmaps with an auxiliary vessel-mask head, and LightGBM, XGBoost and CatBoost stack the 14 outputs of every model with age and sex.",
+      "key_points": [
+        "2.5D triplets without z resampling improved CV by more than 0.02; resizing z to a standard spacing was consistently worse",
+        "Leaderboard probing showed the early YOLO's Aneurysm Present AUROC was only about 0.58, later traced to too few negative samples in training; negatives then contributed 10 evenly spaced slices per series",
+        "YOLO11m combined CV 0.8056, EfficientNetV2-S YOLO 0.8139, both together 0.8322",
+        "Stacking all models in parallel (44 features) beat a series arrangement: 5-fold CV 0.852 against 0.84, private 0.8230 against 0.81 (the leaderboard scores average only 2 folds, because the 5-fold submission was not completed)",
+        "Auxiliary vessel-mask head on the 3D CenterNet: combined CV 0.7748 to 0.7829",
+        "An early blend of three YOLO11m with the public 0.69 notebook scored 0.78 on the leaderboard"
+      ],
+      "what_didnt_work": [
+        "Resizing the z axis to standardize spacing",
+        "ConvNeXtV2 backbone: half precision led to NaN loss",
+        "Filtering YOLO boxes with a 3D vessel segmentation dropped recall a lot",
+        "Wavelet and log-polar transforms of YOLO patches before a classifier",
+        "A keypoint-based dual-graph predictor was good in ensemble CV but too slow and caused timeouts"
+      ],
+      "stack": [
+        "yolov11m",
+        "ultralytics",
+        "efficientnetv2-s",
+        "centernet",
+        "2.5d",
+        "lightgbm",
+        "xgboost",
+        "catboost",
+        "stacking",
+        "dynunet"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r15",
+      "rank": 15,
+      "team": "TakafumiOuchi",
+      "medal": "silver",
+      "score": "0.80592",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/15th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A radiologist's two-stage design without an ROI crop: 2.5D Faster R-CNN detectors (ResNet-50 FPN v2 and ConvNeXtV2-Tiny) propose aneurysm boxes on slices resampled to 0.5 mm in plane and 2.0 mm thickness, and a DeiT-Small transformer aggregates the RoI features with 3D sinusoidal position encoding into the 13 location outputs and the presence output. Two such models were averaged.",
+      "key_points": [
+        "The transformer over RoI features added about 0.012 to 0.021 private over the detector's maximum score (model 1: 0.77517 to 0.78740, model 2: 0.75816 to 0.77955)",
+        "Final two-model ensemble 0.82494 public, 0.80592 private",
+        "Trained on all three anatomical planes so that inference does not depend on orientation, after finding errors in the direction cosine matrix of some volumes",
+        "Horizontal flip with left/right label swapping; all positive slices and 3 to 10 negative slices per series",
+        "Loss 1.0 x location + 0.1 x presence with label smoothing"
+      ],
+      "what_didnt_work": [],
+      "stack": [
+        "faster-rcnn",
+        "resnet50-fpn-v2",
+        "convnextv2-tiny",
+        "deit-small",
+        "2.5d",
+        "roi-features",
+        "3d-positional-encoding"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r18",
+      "rank": 18,
+      "team": "CE²⛰️Toyama🌊",
+      "medal": "silver",
+      "score": "0.79979",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/18th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A 2.5D U-Net with an EfficientNet-B0 encoder segments the vessel classes slice by slice (Dice about 0.66), each connected vessel object becomes a 2D ROI, and an EfficientNet classifier at 224 scores every ROI for an aneurysm. The location score is the ROI probability times the segmentation class probability, aggregated per series by a top-k mean. Local AUC about 0.81, public 0.81, private about 0.80.",
+      "key_points": [
+        "ROIs are bounding rectangles of the vessel-class masks with a margin; about 94% of aneurysm coordinates fall inside a positive ROI",
+        "ROI-level AUC about 0.94, but the score fell after aggregation to the series level, to about 0.81",
+        "Only the last 150 mm along z is used, with at most 200 slices per series",
+        "Three-channel segmentation input beat one channel"
+      ],
+      "what_didnt_work": [
+        "The overall score decreased after series-level aggregation, and several false-positive filters did not help",
+        "A dedicated model for MRI T2 gave no improvement; T2 stayed consistently low",
+        "The authors say they should have used classifiers with spatial context, such as a 2.5D LSTM or a 3D CNN"
+      ],
+      "stack": [
+        "smp-unet",
+        "efficientnet-b0",
+        "efficientnetv2-s",
+        "2.5d",
+        "roi-classification",
+        "top-k-mean"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r38",
+      "rank": 38,
+      "team": "Carlos Calvin",
+      "medal": "silver",
+      "score": "0.73171",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/38nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A 3D U-Net with a ResNet3D backbone predicts 13-channel heatmaps with a Gaussian at each aneurysm coordinate, trained in 5 folds. NMS takes the peaks per channel, the top 3 candidates are kept and lower ones suppressed with an exponent of 1.5, and the series probability is 1 minus the product of (1 - p). CV about 0.75, public 0.73, private 0.73.",
+      "key_points": [
+        "Pivoted from a direct 3D classification model, which had limited success, to a segmentation-style network that regresses heatmaps (no score is given for the switch)",
+        "Series probability from the top candidates as 1 - prod(1 - p_i)",
+        "CV about 0.75 matched public 0.73 and private 0.73"
+      ],
+      "what_didnt_work": [
+        "A direct 3D classification model had limited success"
+      ],
+      "stack": [
+        "3d-unet",
+        "resnet3d",
+        "heatmap-regression",
+        "nms"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/r45",
+      "rank": 45,
+      "team": "monnu",
+      "medal": "silver",
+      "score": "0.71652",
+      "sources": [
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-rsna-intracranial-aneurysm-detectionkonpe-fan-sheng-hui",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "Japanese retrospective deck by the rank 45 author. It describes his own solution, the leading public notebook and the solutions of ranks 1 to 4."
+        }
+      ],
+      "summary": "An EfficientNet-B0 encodes 30 frames of a series, grouped three at a time into 10 three-channel inputs, and an LSTM with mean pooling and a head predicts the 14 labels, with the aneurysm coordinates as an auxiliary task. The deck describes no ROI crop. The author built a vessel segmentation model, found it inaccurate and gave up on using it.",
+      "key_points": [
+        "2D CNN plus LSTM over 30 sampled frames with mean pooling, aneurysm coordinates as an auxiliary target",
+        "The author's summary of the top teams: the idea was simple, ROI extraction followed by classification, and the ROI did not need a vessel segmentation",
+        "Describes the leading public notebook as a 32-channel EfficientNetV2-S on series resized to 32x384x384"
+      ],
+      "what_didnt_work": [
+        "A segmentation model with poor accuracy that was dropped; the author names not looking for another way to use it, or another way to get the ROI, as the regret"
+      ],
+      "stack": [
+        "efficientnet-b0",
+        "lstm",
+        "2.5d",
+        "auxiliary-coordinates"
+      ]
+    }
+  ],
+  "insights": [
+    {
+      "id": "rsna-intracranial-aneurysm-detection/i1",
+      "title": "Crop to the arterial region with whatever localizer is reliable (box regressor, 2D detector, fixed anatomical crop) before classifying, instead of waiting for a good vessel segmentation",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1 to 7 cut the volume to the brain or to the region of its arteries first. Rank 1 used a coarse nnU-Net at 1.0 mm and a 140 mm crop around the largest vessel cluster, rank 2 a 2D nnU-Net on nine slices, rank 3 YOLOv8 on the middle sagittal and coronal slices (above 0.95 mAP@0.5) for a 90 or 120 mm cube, rank 4 a DINOv3 ViT that regresses crop bounds from 48 slices at 128x128 (keeps more than 95% of aneurysm locations), rank 5 a YOLOv5n brain box, rank 6 a 3D U-Net skull crop plus a fixed-ratio crop, and rank 7 a fixed 200x160x160 mm crop of the central superior region. Ranks 3 and 4 tried vessel segmentation for this, found it unreliable (rank 4: about 0.6 Dice) and replaced it with a detector or a regressor.",
+      "field_did": "The leading public notebook resized the whole series to 32x384x384 and classified it as one 32-channel image (LB 0.69). The rank 45 author sampled 30 frames of the uncropped series for a CNN plus LSTM; he had built a segmentation model, dropped it because it was inaccurate, and names this as his regret after seeing that the top teams only needed some way to find the ROI. Rank 9 took gold and describes no crop, working on slices resized to 512x512 with detectors, and rank 15 (silver) likewise ran detectors on resampled slices that a rule crops or pads to 384x384. Rank 18 (silver) did crop ROIs from a 2.5D vessel segmentation, so the idea reached into the silver zone.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "An aneurysm occupies a tiny part of the volume, and a series can extend well below the brain (rank 5 mentions slices that contain lung). Resizing the whole volume to fit memory removes the detail that the classifier needs, while a crop of the arterial region keeps native resolution within the same budget and makes series of different coverage and orientation look alike.",
+      "impact": "Rank 4 puts the gain from its crop at about 0.7 to 0.8. Rank 5: about +0.03 to +0.05 from the brain crop. Rank 1: 0.902 at 96x192x192 to 0.916 at 128x256x256 inside the ROI.",
+      "transfer": "When the finding is tiny relative to a 3D study and coverage varies between scans, build the cheapest localizer that reliably contains the target region (a box regressor on a few downsampled slices is enough) and measure the fraction of targets it keeps. If a segmentation model for the ROI is inaccurate, replace it with a coarser localizer; do not drop the crop.",
+      "ranks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/4th-place-solution",
+          "quote": "I kept the ROI relatively large as I did not want to miss out on aneurisms",
+          "note": "ROI section; the 0.7 to 0.8 figure is from the author's reply in the comments."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/5th-place-solution",
+          "note": "Exp1 brain detection: improves accuracy by about 0.03 to 0.05."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/3rd-place-solution",
+          "quote": "it was not sufficiently robust across cases",
+          "note": "On vessel segmentation, which the team replaced with YOLOv8 boxes."
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-rsna-intracranial-aneurysm-detectionkonpe-fan-sheng-hui",
+          "quote": "精度が悪く活用を諦めてしまったところが反省。",
+          "note": "Rank 45 retrospective: the author's regret about the segmentation model, and his summary that the top teams' idea was ROI extraction followed by classification."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/1st-place-solution",
+          "quote": "The centroid of the largest cluster is used to crop a fixed-size ROI",
+          "note": "140 mm crop; ablation table for 0.902 and 0.916."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/2nd-place-solution",
+          "note": "2D nnU-Net on three slices per axis, nine in total, for the ROI."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/6th-place-solution",
+          "note": "3D U-Net skull crop; the fixed-ratio crop is listed among ideas worth about +0.01 CV."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/7th-place-solution",
+          "note": "ROI of 200x160x160 mm on the central superior region."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/9th-place-solution",
+          "note": "Gold team that describes resizing slices to 512x512 and mentions no crop."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": [
+        "roi",
+        "crop",
+        "region of interest",
+        "circle of willis",
+        "two-stage",
+        "localizer",
+        "3d medical",
+        "small lesion",
+        "resolution"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/i2",
+      "title": "Aneurysm centre coordinates turned into slice-level or voxel-level targets, with the series score often taken as a maximum or top-N mean over local predictions",
+      "category": "problem_framing",
+      "gap_type": "better_execution",
+      "winners_did": "The gold teams trained on where the aneurysm is, not only on the series label. Rank 4 trained a slice classifier on the roughly 2.2k slices marked in the localizer file plus the slices of negative patients and took the maximum over all slices. Rank 5 drew boxes by hand around each coordinate and used only box-bearing slices as positives. Rank 6 refined the coordinates into masks by hand to sample positive frames and got CV 0.87 from max aggregation alone. Rank 7 regressed a distance-transform blob per location channel and read the class probability as the channel maximum. Rank 9 trained YOLO with the 13 locations as box classes and used the maximum confidence. Rank 3 put the 14-class head on every feature-map position and averaged the top-N. Rank 1 reconstructed a sphere at each aneurysm as an auxiliary task.",
+      "field_did": "The leading public notebook mapped the whole resized series to the 14 series labels, and the rank 45 recap mentions no use of the coordinates in it (LB 0.69). Below gold the coordinates were used, but more weakly or with weaker aggregation: rank 45 used them as an auxiliary target of a CNN plus LSTM with mean pooling over 30 sampled frames, rank 38 reports limited success with a direct 3D classifier before it pivoted to coordinate heatmaps, and rank 18's ROI classifier reached AUC 0.94 per ROI but lost score in its top-k mean aggregation to the series (about 0.81).",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "A series label attached to hundreds of slices gives almost no gradient about a lesion that occupies a few voxels. Local targets tell the model which voxels matter, and a maximum over local scores matches the label definition: the series is positive if any location is. With about 2.2k positive slices against hundreds of thousands of negative ones, the choice of which frames to train on decided whether the model learned at all (ranks 4 and 9).",
+      "impact": "Rank 1: 0.902 to 0.876 without the auxiliary segmentation loss. Rank 6: CV 0.87 from max aggregation of frame predictions. Rank 3: LB 0.77 to 0.81 from a larger per-position feature map and input. Rank 9: Aneurysm Present AUROC about 0.58 on the leaderboard while negatives were undersampled.",
+      "transfer": "When a study-level label comes with point annotations of the lesion, convert the points into boxes, blobs or positive-slice lists, train a model that predicts locally, and aggregate with a maximum or top-N. Check the balance of positive and negative local samples before tuning anything else.",
+      "ranks": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9
+      ],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/4th-place-solution",
+          "quote": "On inference, the model predicts on every image for each patient, and final predictions are simply max aggregated"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/7th-place-solution",
+          "quote": "We formulate the task as multichannel blob regression, optimized using a TopK (20%) BCE loss"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/6th-place-solution",
+          "quote": "We heavily optimized 2D-CNN models by training them with cleverly sampled frames."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/9th-place-solution",
+          "quote": "the poor results of early YOLO development were due to an insufficient amount of negative samples"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/38nd-place-solution",
+          "quote": "After spending some time on a direct 3D classification model with limited success",
+          "note": "Rank 38 (silver) on the model it replaced with heatmaps."
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-rsna-intracranial-aneurysm-detectionkonpe-fan-sheng-hui",
+          "note": "Description of the leading public notebook and of the rank 45 CNN plus LSTM."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/1st-place-solution",
+          "note": "Sphere of 5-pixel radius at each annotated aneurysm; 0.876 without the auxiliary segmentation loss."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/3rd-place-solution",
+          "quote": "averaged the top-N scores (Top-N mean) to produce the final class prediction"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/5th-place-solution",
+          "quote": "for positive series I only use slices that contain aneurysm boxes"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": [
+        "localization",
+        "point annotation",
+        "heatmap",
+        "blob regression",
+        "max pooling",
+        "mil",
+        "multiple instance learning",
+        "slice-level labels",
+        "negative sampling",
+        "yolo"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/i3",
+      "title": "Backbone pretrained on vessel segmentation, with segmentation kept as a joint task, instead of a classifier trained from generic weights",
+      "category": "pretraining_transfer",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 took an nnU-Net pretrained on vessel segmentation (the write-up does not say which of its three segmentation models), removed the last decoder block and used it as the classifier backbone, with a sphere at each aneurysm as an auxiliary segmentation target and small weights on the classification losses (0.1 and 0.05 against 1.0). Rank 2 trained one 3D nnU-Net jointly on vessel segmentation, aneurysm segmentation and classification, and reports that vessel segmentation clearly enhanced the other two. Rank 9 added an auxiliary 2D head, supervised by slice-wise vessel masks, to its 3D CenterNet.",
+      "field_did": "In rank 1's ablation the same classifier without the segmentation-pretrained backbone scored 0.794 against 0.902. Among the lower ranks read, rank 45 built a segmentation model and dropped it, rank 18 used a 2.5D segmentation (Dice about 0.66) only to cut ROIs and name the location, and ranks 15 and 38 mention no vessel masks. The idea was not required for gold: ranks 3 and 4 abandoned segmentation, rank 6 used it only to pick negative frames, and rank 7 says it joined too late to try auxiliary masks although other teams had shown that they help.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The host supplied vessel segmentations for a subset of series. Segmenting 13 named arteries teaches the encoder vascular anatomy at voxel resolution from far more supervised voxels than 14 series labels provide, and aneurysms sit on those arteries. Rank 1 found that the classification losses overfit when weighted up, which is why the dense tasks carry most of the gradient.",
+      "impact": "Rank 1, folds 0 to 2 at 96x192x192: 0.902 with pretraining, 0.794 without; 0.876 without the auxiliary segmentation loss; 0.884 with all loss weights at 1.0. Rank 9: 3D CenterNet combined CV 0.7748 to 0.7829 with the auxiliary head.",
+      "transfer": "When dense anatomical masks exist for part of the training set and the target is a sparse study-level label tied to that anatomy, train a segmentation network on the masks first and reuse its encoder and decoder as the classifier, keeping a dense auxiliary loss dominant over the classification loss.",
+      "ranks": [
+        1,
+        2,
+        9
+      ],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/1st-place-solution",
+          "quote": "Pretraining the backbone on the vessel segmentation task was the most important factor.",
+          "note": "Ablation table: 0.902 against 0.794 without backbone pretraining."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/2nd-place-solution",
+          "quote": "Incorporating vessel segmentation clearly enhanced aneurysm segmentation and classification performance."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/7th-place-solution",
+          "note": "Says auxiliary segmentation outputs were not explored for lack of time and that other teams showed they improve performance."
+        },
+        {
+          "url": "https://www.rsna.org/media/press/2025/2629",
+          "note": "A subset of MRI studies included 3D segmentations of 13 vascular locations."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/9th-place-solution",
+          "quote": "converted to slice-wise 2D masks to supervise the auxiliary head",
+          "note": "Combined CV 0.7748 without and 0.7829 with the auxiliary head."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": [
+        "segmentation pretraining",
+        "nnunet",
+        "auxiliary segmentation",
+        "multi-task",
+        "vessel segmentation",
+        "loss weighting",
+        "dense supervision"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/i4",
+      "title": "The 13 location labels predicted from features tied to each vessel region or position, not from one globally pooled vector",
+      "category": "model_architecture",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 pooled decoder features inside each of the 13 vessel masks and fed the 13 region vectors, fused with a global vector, to the location heads. Rank 2 used cross-attention pooling in its multi-task network. Rank 3 attached the 14-class head to every feature-map position. Rank 6 chose backbones with relative position encoding and wrote a pooling layer that keeps left/right information before the logits.",
+      "field_did": "Rank 1's own earlier design, one end-to-end 3D classifier with auxiliary heads, detected presence but predicted the 13 locations poorly. The leading public notebook was of that kind: one pooled vector from the whole resized series to 14 outputs. Silver teams read had their own answers, so this did not split gold from silver by itself: rank 15 added a transformer over RoI features with 3D positional encoding (+0.012 to +0.021 private over the detector's maximum score) and rank 18 multiplied the ROI probability by the segmentation class probability.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Half of the metric is the mean AUC of 13 location labels, many of which are left and right versions of the same artery. A globally pooled vector discards position, so the model can tell that an aneurysm exists without telling where. Side-specific labels also mean a horizontal flip must swap the labels (ranks 2, 5, 6, 15) or be left out (rank 7).",
+      "impact": "Rank 1: 13-location AUC 0.898 and score 0.902 for the final design at 96x192x192; 0.896 without the Location-Aware Transformer on top of the masked pooling. No number is given for the abandoned end-to-end classifier. Rank 5: about +0.01 from horizontal flip with label swapping.",
+      "transfer": "When labels name anatomical sites, including left and right pairs, give each label a feature pooled from its own region or keep the spatial grid up to the head, and make every flip augmentation swap the paired labels.",
+      "ranks": [
+        1,
+        2,
+        3,
+        6
+      ],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/1st-place-solution",
+          "quote": "By providing the classification model with an explicit vessel mask, I give it a detailed map of the vessel structure.",
+          "note": "The abandoned end-to-end classifier is described among the approaches that did not work."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/6th-place-solution",
+          "quote": "position information is very important to distinguish the 13 classes"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/3rd-place-solution",
+          "quote": "We attached a 14-class classification head to each feature map (not whole volume)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/15th-place-solution",
+          "note": "Score table: Faster R-CNN only against Faster R-CNN plus transformer."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/2nd-place-solution",
+          "note": "Lists cross-attention pooling among the enhancements of the multi-task network."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/5th-place-solution",
+          "note": "About +0.01 from the left/right flip with label swapping."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": [
+        "masked pooling",
+        "location head",
+        "left right",
+        "laterality",
+        "positional encoding",
+        "flip label swap",
+        "anatomical labels"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/i5",
+      "title": "Annotations rebuilt by hand and from external vessel datasets (aneurysm masks, merged vessel masks, corrected side labels) before model work",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 2 produced aneurysm masks from the centre coordinates with light manual annotation and an iteratively trained model, merged the provided vessel masks with TopCoW and TopBrain annotations, and corrected labels with left/right, supraclinoid/infraclinoid and position mix-ups. Rank 5 annotated aneurysm boxes by hand, pseudo-labeled two OpenNeuro TOF-MRA sets and relabeled negative series that two models scored above 0.9. Rank 6 refined the localizer labels into masks by hand. Rank 1 excluded about 60 series with orientation anomalies, corrupted files or implausible spacing.",
+      "field_did": "None of the four silver write-ups read (ranks 15, 18, 38, 45) mentions external data, label correction or manual annotation; they trained on the labels as provided. Within gold the value of external data alone was mixed: rank 6 says OpenNeuro data did not really help CV, and rank 7 says co-training with external aneurysm sets did not really help and that some sets were not allowed.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The labels came from many readers at 18 sites, and side-specific location labels are easy to mix up. With rare positives per location, a few wrong labels move a per-label AUC, and dense masks are only as good as the points they are drawn from. In rank 2's table the data step is larger on private than any modeling step.",
+      "impact": "Rank 2: public 0.87056 to 0.88832 and private 0.82508 to 0.85718 from the improved data, both with 4x TTA. Rank 5: OOF AUC 0.8549 to 0.8629 (MiT-B4) and 0.8503 to 0.8558 (ViT-L) after cleaning and external pseudo-labeled data.",
+      "transfer": "When location labels are side-specific and come from many annotators, audit them with a first model (confident disagreements, left/right swaps) and spend manual effort on turning point labels into masks before scaling models. Treat external images as optional and external annotations of the same anatomy as the more valuable part.",
+      "ranks": [
+        1,
+        2,
+        5,
+        6
+      ],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/2nd-place-solution",
+          "note": "Ablation table, row 'Improved data + TTA 4x' against '+ TTA 4x'."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/5th-place-solution",
+          "quote": "For the external data, I generate the series label using prediction of 2 models",
+          "note": "Exp4 and Exp5 against Exp2 and Exp3."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/6th-place-solution",
+          "note": "External data did not really help CV and was kept for robustness."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/7th-place-solution",
+          "note": "Co-training with external aneurysm datasets did not really help."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/1st-place-solution",
+          "quote": "I excluded approximately 60 series due to data quality issues"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": [
+        "label correction",
+        "relabeling",
+        "manual annotation",
+        "topcow",
+        "topbrain",
+        "openneuro",
+        "external data",
+        "label noise",
+        "data-centric"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/i6",
+      "title": "Preprocessing hardened against hidden-test DICOM defects (missing spacing tags, failed conversion, wrong orientation) instead of a silent constant fallback",
+      "category": "data_understanding",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 2 dropped dicom2nifti for pydicom when it broke on test series with deleted DICOM fields, mapped spacing from the slice count (fewer than 45 slices taken as 5 mm, for example), added a T2 orientation classifier, and ran final inference without a try-except fallback to 0.5, which it describes as maximizing robustness. Rank 3 found many missing tags in the test data and trained an EfficientNetV2-S to regress voxel spacing from the pixels. Rank 1 filtered slices by majority size and spacing, retried conversion through gdcmconv, and returned per-class out-of-fold means when a series still failed.",
+      "field_did": "No write-up below gold that was read says how it handled failing test series, so what the field did is not sourced. Rank 2's wording implies that a try-except returning 0.5 was the usual pattern. Rank 7 (gold) kept a try/catch wrapper around inference and suspects it is connected to its unexplained gap between validation (about 0.9) and the leaderboard (0.83). Rank 15 found direction cosine errors and answered by training on all three planes.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "ROI crops in millimetres, resampling and left/right labels all depend on spacing and orientation metadata. A series that fails silently and receives a constant prediction is ranked at random for all 14 labels, and the notebook still completes, so the loss appears only as a lower score that looks like a modeling problem.",
+      "impact": "Rank 3: private 0.84 to 0.85 from estimating voxel spacing for series with missing tags. Rank 2 gives no number for its changes.",
+      "transfer": "In a code competition on raw medical files, assume the hidden set has metadata defects the training set lacks: test the pipeline with tags deleted, derive spacing and orientation from pixels when tags are absent, and count fallbacks on a probe submission instead of returning a constant silently.",
+      "ranks": [
+        1,
+        2,
+        3
+      ],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/2nd-place-solution",
+          "quote": "No try-except fallbacks to 0.5 predictions in final inference",
+          "note": "Also the remark that dicom2nifti broke on test sets with deleted DICOM fields."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/3rd-place-solution",
+          "quote": "we built a model to estimate voxel spacing along the X, Y, and Z axes"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/1st-place-solution",
+          "note": "Preprocessing and fail-safe sections."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/7th-place-solution",
+          "note": "The authors suspect their try/catch wrapper in connection with the validation to leaderboard gap."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": [
+        "dicom",
+        "missing tags",
+        "pixel spacing",
+        "orientation",
+        "fallback",
+        "try except",
+        "robust inference",
+        "hidden test",
+        "preprocessing"
+      ]
+    },
+    {
+      "id": "rsna-intracranial-aneurysm-detection/i7",
+      "title": "Local validation ran about 0.03 to 0.07 above the private score at ranks 4, 6, 7 and 9, and rank 6 treated the gap as a warning",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 removed its 0.5 fallback, saw a consistent 3 to 4 percent gap between public and private, took it as a sign of a different mix of abnormal cases, and reports that public gains came with private gains; it gives no local CV. Rank 7, whose solution is a 3D nnU-Net, reports that nnDetection scored better on public but worse on internal validation and on private. Rank 6 stopped investing in a 3D pipeline because of submission runtime instability and because its CV (0.895 against 0.84 on both leaderboards) was concerningly high. Rank 4 reports CV 0.896 against 0.87 public and 0.84 private, and rank 9 a 5-fold CV of 0.852 against 0.83 and 0.823 for a submission that averaged only 2 folds.",
+      "field_did": "Not established as a difference. The two silver write-ups that report validation show agreement instead of a gap (rank 38: CV about 0.75, public 0.73, private 0.73; rank 18: local about 0.81, public 0.81, private about 0.80), and rank 15 fell from 0.82494 public to 0.80592 private. Within gold, rank 5 chose the epoch of one model on the public leaderboard and still finished fifth. No source read describes a team that lost a medal by following the public leaderboard.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "A stable offset does not reorder models, so CV remained usable for model choice. Its size may matter for another reason. The surveyor's reading, which no source states, is that the gap was larger for pipelines that depend on metadata the hidden test lacks (rank 7 suspects its try/catch wrapper, rank 3 gained 0.01 private by estimating missing spacing), so a CV far above the leaderboard can point to preprocessing failures on test and not only to distribution shift.",
+      "impact": "CV against public and private: rank 4 0.896, 0.87, 0.84; rank 6 0.895, 0.84, 0.84; rank 7 about 0.9, 0.83, 0.83; rank 9 0.852 (5 folds), 0.83, 0.823 (2 folds). Rank 2 final ensemble 0.90035 public, 0.86727 private.",
+      "transfer": "When every strong team's CV sits above the leaderboard by a similar amount, keep choosing models on CV, drop candidates that gain on public alone, and investigate the offset as a test-time failure (missing metadata, fallbacks) before accepting it as distribution shift.",
+      "ranks": [
+        2,
+        4,
+        6,
+        7,
+        9
+      ],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/2nd-place-solution",
+          "quote": "This suggests a differing distribution of abnormal cases between the two test sets."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/6th-place-solution",
+          "quote": "our CV being concerningly high compared to LB"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/7th-place-solution",
+          "note": "nnDetection: better public score, worse private score and internal validation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/38nd-place-solution",
+          "note": "CV about 0.75, public 0.73, private 0.73."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/4th-place-solution",
+          "note": "Score table, ensemble row: CV 0.896, public 0.87, private 0.84."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/rsna-intracranial-aneurysm-detection/writeups/9th-place-solution",
+          "quote": "We were unable to complete the 5-fold submission due to issues encountered on the final day."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": [
+        "cv lb gap",
+        "public private gap",
+        "trust cv",
+        "leaderboard offset",
+        "shake-up",
+        "validation"
+      ]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "Twelve solutions were read: ranks 1 to 7 and 9 (gold) and ranks 15, 18, 38 and 45 (silver). The write-ups of ranks 8 and 11 were not read. No write-up from the bronze zone or below was found; the thread 'My Approach (Top 5%/ 57th)' appeared in the discussion list without a URL and could not be opened, so every contrast team is a silver team and the public baseline is known only through rank 9 and the rank 45 deck, not from the notebook itself. The leaderboard extract lacked rows 3, 7 and 8 (team names from the RSNA press release, scores from the write-ups) and ended at rank 48, so the silver and bronze cutoffs and the public-to-private rank movement of the field are unknown. All pages were read through a small extraction model: quotes may differ in punctuation, the rank 45 deck is a Japanese slide deck read in translation, and details that come from comment sections (rank 4's estimate of the crop gain) are as the extract reported them. Code repositories and the rank 2 paper were not opened. Rank 1 reports no leaderboard ablation, so its numbers are three-fold CV at reduced resolution."
+  }
+}

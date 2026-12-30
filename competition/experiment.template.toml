@@ -1,0 +1,64 @@
+# 実験計画の雛形（nstack の `research` ワークフローと同じ形式）。
+#
+# 使い方:
+#   nstack を使わない場合: このファイルを competition/experiment.toml にコピーして埋める。
+#   nstack を使う場合:     `nstack research init <task> --dir competition` で空の experiment.toml を作り、
+#                          この雛形の内容で埋めてから `nstack research validate <task>` を通す。
+#
+# 評価器の凍結（`make freeze`）は、`utils/evaluator.py` の DEFAULT_FILES、competition/ の下の .py、
+# 作成済みの fold 表を必ず対象にする（下の [evaluator] files に書いていなくても対象になる）。この一覧にファイルを足すと対象が増える（減らすことはできない）。
+#
+# Kaggle での読み替え:
+#   dev split  = 共有 fold での CV（OOF）。試行錯誤はここだけで行う
+#   test split = Leaderboard。提出は1日数回の限られた資源なので、人が承認したときだけ使う
+
+question = ""  # 例: "このコンペで CV 0.85 を超えるには何が効くか"
+hypotheses = [
+  # 外れうる形で、期待する向きも書く。1試行で検証する仮説は1つだけ
+  # "target encoding を fold 内で行うと CV が 0.002 以上改善する",
+]
+baselines = [
+  # 最初に全 fold で回して固定する基準。以後の比較はすべてこれに対して行う
+  # "exp001_baseline/001",
+]
+controls = []
+ablations = []
+seeds = [1, 2]  # 改善幅が fold のばらつきより小さいときは、seed を変えて確かめる
+# 人とエージェントが読む打ち切り条件（コードは読まない）。試行数と時間の上限は、下の [budget] に数で書く
+stop_rule = ""  # 例: "CV 0.85 到達、または 3 試行連続で改善なし"
+
+[metric]
+name = ""        # competition/metric.py の METRIC_NAME と同じにする
+direction = ""   # "minimize" か "maximize"（GREATER_IS_BETTER と一致させる）
+definition = ""  # 公式ページの定義を自分の言葉で。平均の取り方・クリップ・丸めまで書く
+
+[splits]
+train = ""       # 例: "input/<slug>/train.csv（fold != k の行）"
+dev = ""         # 例: "output/folds/default.csv による 5-fold の OOF"
+test = ""        # 例: "Public LB（提出は人が承認）"
+test_locked = true
+
+[statistics]
+test = ""        # 例: "fold ごとの対応のある差"（使わないなら空のまま）
+alpha = 0.05
+correction = ""
+min_effect = ""  # 例: "fold 標準偏差の半分を超える改善だけ採用"
+power_note = ""
+
+# `make loop-start` が max_trials と wall_minutes を読み、どちらかに達すると `make train` が止まる。
+# 正の数でないと始められない。始めたあとに書き換えても、そのループの上限は変わらない
+[budget]
+gpu_hours = 0      # 記録用（コードは読まない）
+max_trials = 20    # 試行数。make train が検査を通った回数（落ちた実行も流し直しも1回。make debug は数えない）
+wall_minutes = 120 # ループを始めてからの時間（分）
+
+[evaluator]
+files = [
+  "competition/metric.py",
+  "utils/cv.py",
+  "utils/folds.py",
+  "utils/artifacts.py",
+  "utils/runner.py",
+  # 作成済みの fold 表（output/folds/*.csv）は、書かなくても対象になる。
+  # コンペ固有の評価コード（後処理やしきい値の決め方など）を足すならここに書く
+]

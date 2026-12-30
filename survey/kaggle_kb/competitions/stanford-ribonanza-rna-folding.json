@@ -1,0 +1,718 @@
+{
+  "schema_version": 1,
+  "slug": "stanford-ribonanza-rna-folding",
+  "title": "Stanford Ribonanza RNA Folding",
+  "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding",
+  "year": 2023,
+  "kind": "research",
+  "domains": ["bio_chem"],
+  "task_types": ["regression", "structure_prediction"],
+  "traits": [
+    "train_test_shift",
+    "noisy_labels",
+    "group_structure",
+    "leak_present",
+    "cv_lb_mismatch",
+    "unlabeled_data_available",
+    "external_data_allowed"
+  ],
+  "metric": "Mean Absolute Error",
+  "n_teams": 755,
+  "summary": "Predict the chemical reactivity of every nucleotide of an RNA sequence under two probes (DMS_MaP and 2A3_MaP), a per-position regression that stands in for structure prediction. The measurements are noisy and come with a signal-to-noise value and a per-position error, the training sequences are short (rank 8 and rank 21 put the longest at 206 to 208 nt), and the host put sequences as long as 457 nt in the private test set. About 13% of the public test sequences were identical to training sequences (rank 1), and the sequences form families of near-duplicates.",
+  "baseline": "The public starting point was iafoss's notebook 'RNA starter 0.186 lb', a plain sequence-only transformer with absolute positional embedding (rank 5 lists replacing it among its changes to that baseline) and 4 folds. Ranks 3 and 16 took their folds from it, ranks 5 and 36 started from its model, and rank 1 credits it for the training process. Rank 36 submitted that architecture: public 0.15669, private 0.20204, far behind rank 47 (0.15634 private). The leaderboard page also lists two unranked host entries, RNAdegformer at 0.14585 and sequence_only_RNAdegformer at 0.15231.",
+  "what_separated_top": "The gold teams read built models that could extrapolate in length and could see long-range pairing: relative, ALiBi or dynamic positional bias in place of absolute positions, and the base-pair probability matrix (BPP) passed through a small 2D CNN and added to the attention scores. They kept the noisy low-SN data with reliability weights, and ranks 4, 5, 7 and 8 added filtered pseudo labels on the test sequences. The public starter and the silver-zone write-ups read used absolute positions, no BPP or a flattened one, or hard SN thresholds, and the starter architecture collapsed on the long private sequences.",
+  "leaderboard_note": "Private scores: rank 2 0.14015, rank 3 0.14037, rank 6 0.14188, gold cutoff (rank 11) 0.14322, rank 12 0.14335, rank 47 0.15634. Rank 1's row and the silver (rank 50) and bronze (rank 100) cutoffs were not in the leaderboard extract. A search summary of the organizers' paper says public and private ranks agreed closely for the top 50. Models with the public starter architecture fell on private: rank 36 measured it at public 0.15669 and private 0.20204, and a public-best blend that included it at public 0.14716 and private 0.18222.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The extract showed 42 rows up to rank 47. Ranks 1, 4, 5, 7 and 16 were missing."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Gave the metric name, 755 teams, 9,814 submissions and the end date Dec 7, 2023. No description of the test split."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 190000. Lists write-ups for ranks 1-8, 10, 11, 15, 16, 18, 19, 21, 36, 37, 44, 46."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/444653",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Host thread by Shujun: 'How to check if your model generalizes to long sequences'."
+    },
+    {
+      "url": "https://daslab.stanford.edu/assets/pdfs/2024_He_bioRxiv.pdf",
+      "kind": "paper",
+      "access": "search_summary",
+      "note": "Organizers' paper (He et al., bioRxiv 2024, doi 10.1101/2024.02.24.581671). The direct fetch returned the PDF as binary without text and bioRxiv answered 429, so only a search summary was read."
+    },
+    {
+      "url": "https://kaggle.curtischong.me/competitions/Stanford-Ribonanza-RNA-Folding",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Third-party notes on the write-ups, seen only in a search summary."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460392",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Listed as the rank 6 write-up. The page came back with the topic deleted and only two comments about using BPP for pretraining."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "stanford-ribonanza-rna-folding/r1",
+      "rank": 1,
+      "team": "vigg (team name as given in the write-up URL; the row was missing from the leaderboard extract)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/vigg-1st-place-solution-transformer-model-with-dyn",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460121"
+        },
+        {
+          "url": "https://github.com/autosome-ru/vigg_ribonanza/",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A 12-layer transformer encoder over nucleotide tokens that predicts DMS_MaP and 2A3_MaP. EternaFold base-pair probability matrices pass through 2D convolution blocks and are added to the 6 attention heads, and Dynamic Positional Bias replaces absolute positions so the model handles longer inputs. The final submission averages 27 models, and predictions for test sequences identical to training sequences were set to zero so that the public score would not reward memorization.",
+      "key_points": [
+        "EternaFold BPPMs computed for every sequence, processed by Conv2D + BatchNorm blocks (some with Squeeze-and-Excitation) and matched to the 6 attention heads",
+        "Dynamic Positional Bias worked better than xPos, ALiBi, rotary and random-shift absolute encodings; absolute positional embedding fails on longer sequences",
+        "Samples weighted by 0.5 * clamp_min(log(sn + 1.01), 0.01) instead of subsetting by SN; SN_filter is embedded as an input and set to 1 at inference",
+        "270 epochs of 1791 batches, one-cycle LR with lr_max 2.5e-3, AdamW wd 0.05, batch size 128, plus an SGD phase of about 15 epochs",
+        "Ensemble of 15 SE-Conv models, 10 plain-Conv models and 2 models trained on length-split data; the 2A3 output adds a dms-to-2a3 model at weight 1/28",
+        "Predictions zeroed for test sequences identical to training sequences (about 13% of the public test) in most submissions",
+        "Simple KFold kept: stricter sequence-identity splits lowered the scores but kept the same relative trends"
+      ],
+      "what_didnt_work": [
+        "Fully convolutional LegNet-style architectures",
+        "Dot-bracket structures from several tools once EternaFold BPPMs were in; other BPPMs (ContraFold, ViennaRNA, RNAsoft, RNAstructure) and averaging BPPMs",
+        "RNA-FM embeddings (only a slight gain over sequence-only), SQUARNA matrix, capR",
+        "Fine-tuning on the public RMDB dataset; 3D structure data",
+        "Absolute positional embedding, random-shift absolute encoding, rotary embedding, ALiBi",
+        "Reverse augmentation (no gain except with xPos), shift augmentation, sliding window",
+        "Pseudo labeling gave a better single model but no gain in the ensemble",
+        "Masking high-error positions and per-sequence SN loss weighting"
+      ],
+      "stack": ["transformer", "eternafold", "bpp-attention-bias", "dynamic-positional-bias", "conv2d", "squeeze-and-excitation", "sample-weighting", "one-cycle-lr", "adamw", "arnie"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r2",
+      "rank": 2,
+      "team": "Hoyeol Sohn",
+      "medal": "gold",
+      "score": "0.14015",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/hoyeol-sohn-2nd-place-solution-squeezeformer-bpp-c",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460316"
+        },
+        {
+          "url": "https://github.com/hoyso48/Stanford---Ribonanza-RNA-Folding-2nd-place-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo Squeezeformer encoder (dim 192, 12 layers, kernel 17) with ALiBi positions and a single GRU layer as head. The provided BPP matrix goes through a shallow 2-layer 2D CNN shared by all layers and is added to the attention matrix as a bias. Trained with SN-weighted MAE for 200 epochs and submitted as a seed ensemble.",
+      "key_points": [
+        "BPP as attention bias: about -0.0025 MAE; a shallow 2D CNN on the BPP matrix: about -0.002 more",
+        "ALiBi positional encoding and convolution in every block",
+        "Weighted MAE with weight = log1p(signal_to_noise).clip(0, 10)",
+        "Single model: 5-fold CV 0.119, public 0.140, private 0.142; seed ensemble: public 0.135, private 0.140",
+        "200 epochs, batch size 256, lr 2e-3 with cosine decay, about 30 hours per model on one RTX 4090",
+        "OpenVaccine-style features (CapR looptype, EternaFold MFE, BPP sum/nzero/max) gave only about -0.0005"
+      ],
+      "what_didnt_work": [
+        "Self-supervised pretraining (Data2Vec and BERT-like): inconsistent gains, dropped for training time",
+        "Large models (dim > 512), even with regularization",
+        "Most augmentations had no effect",
+        "Pseudo labels did not improve CV and were not used",
+        "Several 2D CNNs on the BPP matrix were too slow"
+      ],
+      "stack": ["squeezeformer", "alibi", "bpp-attention-bias", "conv2d", "gru", "weighted-mae", "swiglu", "seed-ensemble", "adamw"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r3",
+      "rank": 3,
+      "team": "ар ен ка",
+      "medal": "gold",
+      "score": "0.14037",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/3rd-place-solution-alphafold-style-twin-tower-arch",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460403"
+        },
+        {
+          "url": "https://github.com/GosUxD/OpenChemFold",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo blend of two independent models. Model 1 is a 14-block Squeezeformer with relative attention and a BPP bias from 2D convolution, trained on clean data plus a synthetic set made by blending model 2 predictions with low-SNR measurements. Model 2 is an AlphaFold-style twin tower (single and pair stacks, triangular multiplicative updates) that uses the sequence only, with no BPP, loop types or post-processing.",
+      "key_points": [
+        "Two strong independent models instead of a large ensemble; the author calls the blend crucial for 3rd place",
+        "Twin-tower model without BPP as a single model: public 0.13706, private 0.14366",
+        "Squeezeformer with BPP bias, trained on clean + synthetic data: public 0.13865, private 0.14256 (0.14265 in the comments)",
+        "Synthetic data: low-SNR samples (0.35 < SNR < 1) blended with model 2 predictions, which doubled the examples and gave 'significant improvements' for model 1",
+        "Model 2 also predicts a confidence estimate and base-pair probabilities as extra heads; pair embeddings use relative 2D positions clipped at 32",
+        "Folds taken from the public iafoss notebook, mostly fold 0; the author reports a stable CV to leaderboard correlation"
+      ],
+      "what_didnt_work": [
+        "MSA input: not helpful because the sequences are synthetic",
+        "Triangular self-attention was left out for memory",
+        "Model 2 shows a larger generalization gap than model 1, cause not found"
+      ],
+      "stack": ["squeezeformer", "alphafold-evoformer", "twin-tower", "triangular-multiplicative-update", "bpp-attention-bias", "relative-positional-encoding", "confidence-head", "synthetic-labels", "adamw"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r4",
+      "rank": 4,
+      "team": "gorna (team name as given in the write-up URL; members tattaka, monnu and ren4yu; the row was missing from the leaderboard extract)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/gorna-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460203"
+        },
+        {
+          "url": "https://github.com/tattaka/stanford-ribonanza-rna-folding-public",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "An ensemble of three model families that all take the EternaFold BPP matrix into attention: a modified RNAdegformer with per-head ALiBi, a 1D conv network with residual BPP attention and Bi-LSTM, and a transformer with BPP attention bias. Models train in two stages (S/N > 0.5, then fine-tune on S/N > 1.0). A head that predicts the per-nucleotide error selects pseudo labels on the test set, and the models are retrained from scratch with them.",
+      "key_points": [
+        "Pseudo labels filtered by the predicted error (sn_pred > 0.75 in stage 1, > 1.0 in stage 2): RNAdegformer CV 0.12087 without, 0.1199 and 0.11976 with",
+        "Best single model (modified RNAdegformer, exp072): CV 0.11976, public 0.13681, private 0.14124",
+        "1D conv + residual BPP attention: CV 0.12161, public 0.13889, private 0.1425; transformer with BPP attention bias: CV 0.12188, public 0.13948, private 0.14267",
+        "Positions come from ALiBi per head or from Conv1D in the FFN, not from a positional embedding",
+        "Two-stage training: 300 epochs on S/N > 0.5, then 15 epochs on S/N > 1.0",
+        "Simple 5-fold KFold"
+      ],
+      "what_didnt_work": [
+        "Conv model: BPP from packages other than EternaFold, distance matrix, structure, BPP feature engineering (max, sum, nb_count), sample weighting by S/N",
+        "Transformer: larger dimension or more layers, UNet-like hierarchical architecture"
+      ],
+      "stack": ["rnadegformer", "alibi", "bpp-attention-bias", "1d-cnn", "bi-lstm", "pseudo-labeling", "error-prediction-head", "two-stage-training", "swiglu", "rmsnorm", "eternafold"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r5",
+      "rank": 5,
+      "team": "R.L.J (team name as given in the write-up URL; members s-rog, ayaanjang and junseonglee11; the row was missing from the leaderboard extract)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/r-l-j-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460250"
+        },
+        {
+          "url": "https://github.com/s-rog/StanfordRibonanza2023",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Three members each improved iafoss's baseline transformer: relative positional bias instead of absolute embedding, Eterna BPP as an attention bias in the first 6 of 12 layers, a bidirectional GRU at the end of every encoder layer, and SN-weighted sampling that brings in lower-SN samples. Two pseudo-label pipelines and flip TTA complete the ensemble. No scores are given.",
+      "key_points": [
+        "Absolute positional embedding replaced by a relative positional bias shared across all 12 layers; ALiBi, dynamic and rotary variants were worse",
+        "BPP added to attention through a 1x1 conv to 6 heads, in the first 6 layers only; cutting from 12 to 6 layers improved CV and long-range knot visibility",
+        "Gaussian noise on the BPP improved CV and long-range knot visibility",
+        "WeightedRandomSampler weighted by SN with a scheduled bias, so lower-SN samples enter training",
+        "Pseudo labels: one pipeline filters by ensemble stdev at quantile 0.75, the other trains train-only, train + pseudo, train-only at lr 2e-3, 2e-4, 2e-5",
+        "ResiDual norm layout gave the best CV and the most stable training; a single-layer bidirectional GRU per encoder layer noticeably helped",
+        "Flip TTA gave a boost although training with flip gave marginally worse CV"
+      ],
+      "what_didnt_work": [
+        "ALiBi, dynamic positional bias and rotary embedding were worse than the relative bias",
+        "A ResidualBPPAttention block between FFN and GRU greatly reduced CV",
+        "Replacing the GRU with a 1D FusedMBConv block improved CV but worsened the leaderboard",
+        "Fewer BPP heads, adding Contra BPP, 3x3 conv on BPP",
+        "Unfiltered pseudo labels in the three-stage pipeline changed nothing"
+      ],
+      "stack": ["transformer", "relative-positional-bias", "bpp-attention-bias", "gru", "residual-norm", "rmsnorm", "weighted-random-sampler", "pseudo-labeling", "flip-tta", "xformers"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r7",
+      "rank": 7,
+      "team": "dis (team name as given in the write-up URL; members DrHB, Iafoss, slime and martynoveduard; the row was missing from the leaderboard extract)",
+      "medal": "gold",
+      "score": "0.14189 (final ensemble, as stated in the write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/dis-7th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460190"
+        }
+      ],
+      "summary": "About 20 models of four designs, all built around the BPP: injection of BPP logits into attention, BPP-based token mixing with a graph transformer, a conv stream on BPP that produces a learnable attention bias, and a dual-stream model. Training uses an error-weighted loss, a sequence-similarity split, flip augmentation with BPP recomputed for the reversed sequence, and pseudo labels on the test set and on the unmeasured sequence ends. The final ensemble scored 0.13604 public and 0.14189 private.",
+      "key_points": [
+        "BPP as an input to attention instead of an auxiliary output cut convergence from 200-250 epochs to several tens of epochs",
+        "Flip augmentation and TTA with BPP computed for the reversed nucleotide order: 10-15 bps CV",
+        "Pseudo-label procedure on test data and sequence ends, pseudo labels weighted as if their error were 0.15: about 10 bps CV; bpp injection model private 0.14375 to 0.14292",
+        "Error-weighted loss w = 1/sqrt(1/6 + err.clip(100)); slime's model uses SN-based loss masking instead of SN filtering, about 10 bps",
+        "MLM pretraining on the competition sequences (slime): about 10 bps CV",
+        "Sequence-similarity split and removal of training data that overlaps the test set (DrHB, Iafoss)",
+        "Best single model (dual stream): public 0.13697, private 0.14296"
+      ],
+      "what_didnt_work": [
+        "External EX data for fine-tuning helped CV and public LB by 5-10 bps but not private LB",
+        "Extra BPP sources (vienna_2, contrafold_2, rnaformerv1, rnafm): nearly negligible",
+        "MLM on a 30M external RNA sequence dataset",
+        "EMA, AWP, Floyd-Warshall distance matrices, 2D U-shape models"
+      ],
+      "stack": ["transformer", "bpp-attention-bias", "rotary-embedding", "alibi", "graph-transformer", "squeeze-and-excitation", "error-weighted-loss", "pseudo-labeling", "mlm-pretraining", "flip-tta", "adamw"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r8",
+      "rank": 8,
+      "team": "Kazuki ** 2 + Dieter",
+      "medal": "gold",
+      "score": "0.14263",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/kazuki-2-dieter-8th-place-solution-kf-part",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460222. This is one member's part of the team solution."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460956",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed",
+          "note": "A teammate's part (onodera), linked from the fetched part."
+        }
+      ],
+      "summary": "The part read describes a model of CNN and GNN layers only, with separate adjacency matrices for BPP, 'chunk' (structure) and 'segment' (bpRNA) built from arnie predictions. Validation is GroupKFold on edit-distance clusters with every seqlen=206 sample in fold 0, training alternates the competition data with RMDB for longer sequences, and two rounds of pseudo labels on the test set follow.",
+      "key_points": [
+        "GroupKFold on clusters of RNA sequence edit distance, because random splits overestimate performance on RNA families",
+        "All the few seqlen=206 samples placed in fold 0 to track performance on longer sequences",
+        "Two rounds of pseudo labels: single model private 0.14299, then 0.14222, then 0.14186 (public 0.14012, 0.13828, 0.13739)",
+        "The blend of all models had the best CV (0.127645) and public score (0.13626) but private 0.14263, worse than the pseudo-labeled single model",
+        "Loss is MAE + MSE weighted by signal-to-noise; the head outputs a 100-dim vector combined by weighted summation over bins",
+        "RMDB data alternated with the competition data to help with longer sequences"
+      ],
+      "what_didnt_work": [
+        "BPP alone needs many GNN layers to cover the whole graph, which led to the chunk and segment adjacency features"
+      ],
+      "stack": ["cnn", "gnn", "legnet", "arnie", "eternafold", "bprna", "group-kfold", "pseudo-labeling", "rmdb", "mae-mse-loss"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r16",
+      "rank": 16,
+      "team": "acwh (team name as given in the write-up URL; the row was missing from the leaderboard extract)",
+      "medal": "silver",
+      "score": "0.14458 (final submission, as stated in the write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/acwh-16th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460545"
+        }
+      ],
+      "summary": "One 18-layer, 512-dim x-transformers model per target with dynamic position bias. Instead of the full BPP matrix it uses per-base Pr(paired) vectors, the BPPM summed along one axis, from four packages, added to the token embedding. The loss weights each base by its reactivity error, and all experiments ran on fold 0 of the public starter's split with no ensemble.",
+      "key_points": [
+        "Dynamic position bias gave the largest change between public and private: public 0.15400 vs 0.15002, private 0.18476 vs 0.14976 (the write-up does not label the two values; the order suggests without, then with)",
+        "Per-base Pr(paired) from CONTRAfold 2, ViennaRNA 2, RNAsoft and EternaFold; the author avoided full BPPMs",
+        "Per-base loss weights exp(-react_error) or exp(-react_error^2): CV gain of about 0.0005 to 0.001",
+        "18 layers against 12: private 0.14517 vs 0.14595",
+        "Train on SN >= 1.0 and reads >= 100, then fine-tune on SN >= 0.2 and reads >= 75",
+        "No ensemble and no pseudo labels; fold 0 only"
+      ],
+      "what_didnt_work": [
+        "ViennaRNA structure features gave nothing once Pr(paired) was included",
+        "Prenorm was worse than postnorm; 24 layers gave no CV gain over 18",
+        "The author lost the final two weeks testing other architectures and never ran full CV folds",
+        "The author did not trust length-extrapolation comparisons made on the training set, so position biases were not compared directly"
+      ],
+      "stack": ["x-transformers", "dynamic-positional-bias", "pr-paired-features", "arnie", "error-weighted-loss", "fastai-one-cycle"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r21",
+      "rank": 21,
+      "team": "CPMP & Bo",
+      "medal": "silver",
+      "score": "0.14664",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/cpmp-bo-21th-solution-esm2-custom-folding-head",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460285"
+        }
+      ],
+      "summary": "A late entry (first submission 10 days before the end) that bet on pretraining: ESM2 backbones (35M, 150M, 650M) trained with MLM on the competition sequences plus about 12M RNA Central sequences of 115 to 457 nt, then a folding head of BPP attention, GRU or LSTM and EfficientNet-style conv blocks. The final ensemble has 15 models (75 folds).",
+      "key_points": [
+        "ESM2 pretrained with MLM on competition data and long RNA Central sequences, because no training sequence is longer than 208 nt",
+        "Folding head adapted from the author's Covid Vaccine model: attention weights set to the BPP values, then a bidirectional GRU or LSTM, chosen over a transformer head for lack of time",
+        "Model quality rose from SN-filtered 'quick start' data to SN >= 0.1 with SN as sample weight",
+        "Best single model (650M LSTM with SN weight): CV 0.12847, public 0.14308; best ensemble: CV 0.12478, public 0.14174",
+        "An auxiliary contact-prediction loss on BPP helped a bit but cost 4x memory and 2x time, so the large models did not use it"
+      ],
+      "what_didnt_work": [
+        "RNA-FM pretrained models were worse than the team's own ESM2 pretraining",
+        "The folding head was started 5 days before the end, with no time to tune a transformer head"
+      ],
+      "stack": ["esm2", "mlm-pretraining", "rna-central", "bpp-attention", "gru", "lstm", "efficientnet-conv-block", "sample-weighting", "huggingface-transformers"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r36",
+      "rank": 36,
+      "team": "qhapaq49",
+      "medal": "silver",
+      "score": "0.15346",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/qhapaq49-36th-solution-cheap-transformers-that-can",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460287"
+        }
+      ],
+      "summary": "Starting from iafoss's starter transformer, the author found with a length-based split that it does not generalize to long sequences, and replaced it with 'cheap transformers' that see fixed-length crops (64, 96 or 128 nt) of the sequence and average the per-position predictions of several crops. No BPP is used.",
+      "key_points": [
+        "The starter architecture: public 0.15669, private 0.20204; it does well in random-fold CV and poorly when validated by sequence length",
+        "Cheap transformers: public 0.15635 / private 0.15661 (len 64), 0.15458 / 0.15445 (len 96), 0.15518 / 0.15625 (len 128)",
+        "A public-best blend that included the starter architecture: public 0.14716, private 0.18222; the submitted crop ensemble: public 0.15271, private 0.15346",
+        "Averaging several crops per position improved CV by about 0.005",
+        "No BPP matrix, which also keeps memory and training time low"
+      ],
+      "what_didnt_work": [
+        "The starter architecture on sequences longer than those seen in training",
+        "Pseudo labeling had little effect on the leaderboard",
+        "The gain from ensembling cut lengths was small"
+      ],
+      "stack": ["transformer", "fixed-length-crops", "sliding-window-inference", "length-based-validation", "pseudo-labeling"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/r44",
+      "rank": 44,
+      "team": "Leandro Bugnon",
+      "medal": "silver",
+      "score": "0.15523",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/leandro-bugnon-44th-place-solution-for-the-stanfor",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/460315"
+        }
+      ],
+      "summary": "A ResNet-style network from the author's secondary-structure work (sincFold): a 1D stage on one-hot sequences, a matmul to a 2D map with BPP as an extra channel, a 2D stage, and a column sum to get per-nucleotide values. Trained only on sequences with SNR > 0.5, validated on cd-hit-est clusters at 80% identity, and submitted as an average of 5 models.",
+      "key_points": [
+        "BPP as an additional 2D input channel; models without BPP were far worse (public LB about 0.16)",
+        "Train and validation split by cd-hit-est clusters at an 80% threshold",
+        "Training on the medoid of each cluster was competitive with the full data and faster; 3 of the 5 final models used medoids only",
+        "The author reports the same public and private score for the best model"
+      ],
+      "what_didnt_work": [
+        "White-noise and flip augmentation",
+        "Using sequences with SNR below 0.5",
+        "Training with the reactivity errors did not converge",
+        "The author did not filter the leaked test sequences and names this as something that should have been done"
+      ],
+      "stack": ["resnet", "2d-cnn", "sincfold", "bpp-input-channel", "cd-hit", "cluster-split"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "stanford-ribonanza-rna-folding/i1",
+      "title": "Relative, ALiBi or dynamic positional bias instead of absolute positional embedding, so the model extrapolates from about 200 nt in training to 457 nt in the private test",
+      "category": "model_architecture",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 used Dynamic Positional Bias after finding absolute embedding, random-shift absolute encoding, rotary and ALiBi worse. Rank 2 used ALiBi, rank 4 ALiBi per head or Conv1D in the FFN with no positional embedding, rank 5 a relative positional bias shared across layers, rank 3 relative attention and relative 2D positions clipped at 32, rank 7 rotary and ALiBi-like encodings. Rank 16 (silver) also used dynamic position bias.",
+      "field_did": "The public starter notebook, which ranks 1, 3, 5, 16 and 36 all cite as a starting point or source of folds, used absolute positional embedding. Rank 36 submitted that architecture and measured public 0.15669 and private 0.20204; a public-best blend that included it went from 0.14716 public to 0.18222 private. How many teams submitted such models is not established.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The host put sequences as long as 457 nt in the private test while training sequences end near 206 nt. Absolute position embeddings beyond the trained range are untrained, so the model fails only on the long sequences, and the public score, which rank 36's numbers show was blind to this, gives no warning.",
+      "impact": "Starter architecture with absolute positions: public 0.15669, private 0.20204 (rank 36). Rank 16 reports public 0.15400 vs 0.15002 and private 0.18476 vs 0.14976 for dynamic position bias, without labeling which value is which.",
+      "transfer": "When the hidden test contains sequences longer than any in training, remove every absolute position signal before tuning anything else: use a relative, ALiBi or dynamic positional bias, or convolutions, and confirm on the longest sequences you have.",
+      "ranks": [1, 2, 3, 4, 5, 7, 16],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/vigg-1st-place-solution-transformer-model-with-dyn",
+          "quote": "To allow better generalization for longer input we implemented Dynamic Positional Bias.",
+          "note": "Architecture section; the list of failed positional encodings is in the section on things that did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/qhapaq49-36th-solution-cheap-transformers-that-can",
+          "quote": "It works very well in cross validation in random fold splitting but gives poor performance",
+          "note": "Score table: Iafoss's architecture public 0.15669, private 0.20204"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/acwh-16th-place-solution",
+          "quote": "Dynamic position bias did show the largest bump of any modification on the public vs. private sets",
+          "note": "Public 0.15400 vs 0.15002, private 0.18476 vs 0.14976; the two values are not labeled"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/r-l-j-5th-place-solution",
+          "quote": "Replace absolute positional embedding with relative positional bias",
+          "note": "In the list of changes to iafoss's baseline"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/444653",
+          "quote": "we have included sequences that are much longer (as long as 457 nt) in the private test set.",
+          "note": "Host thread"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["length generalization", "length extrapolation", "positional encoding", "alibi", "dynamic positional bias", "relative position bias", "absolute positional embedding", "train short test long", "private test shift"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/i2",
+      "title": "The base-pair probability matrix passed through a small 2D CNN and added to the attention scores as a learnable bias",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 added the BPP matrix to attention as a bias and put a shallow 2-layer 2D CNN on it, shared across layers. Rank 1 processed EternaFold BPPMs with Conv2D blocks matched to the 6 attention heads. Rank 3 (model 1), rank 4 (all three model families), rank 5 (1x1 conv to 6 heads, first 6 layers only) and rank 7 (four variants of injection and mixing) did the same in their own ways.",
+      "field_did": "The silver-zone write-ups read used the BPP in weaker forms or not at all. Rank 16 collapsed the matrix to a per-base Pr(paired) vector added to the token embedding. Rank 21 set fixed attention weights to the BPP values ahead of a GRU or LSTM. Rank 44 fed it as an input channel of a 2D ResNet. Rank 36 used no BPP, and the public starter was sequence-only.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Reactivity depends on which bases pair, often far apart in the sequence. A pairing prior placed in the attention bias tells each head where to look from the first layer, and the convolution lets the model reshape that prior instead of taking it as fixed. Rank 7 found that BPP as an input cut convergence from 200-250 epochs to several tens.",
+      "impact": "Rank 2: about -0.0025 MAE from BPP as attention bias and about -0.002 more from the 2D CNN on the BPP. Rank 44: models without BPP reached about 0.16 public; its final ensemble with BPP scored 0.15523 private, and the author says public and private were the same.",
+      "transfer": "When a physics-based or classical tool gives a pairwise prior between sequence positions (contact map, base-pair probabilities, adjacency), add it to the attention logits through a small learnable 2D network before trying it as node features.",
+      "ranks": [1, 2, 3, 4, 5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/hoyeol-sohn-2nd-place-solution-squeezeformer-bpp-c",
+          "quote": "The most crucial part of my solution is how to utilize the bpp matrix.",
+          "note": "The gains of about -0.0025 and -0.002 are stated in the same section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/3rd-place-solution-alphafold-style-twin-tower-arch",
+          "quote": "Learnable BPP’s through 2d convolution are added to the attention scores",
+          "note": "Description of model 1"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/acwh-16th-place-solution",
+          "quote": "My compromise was to consider the global probability of pairing for each base.",
+          "note": "Rank 16 avoided the full BPPM"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/leandro-bugnon-44th-place-solution-for-the-stanfor",
+          "quote": "I trained models without BPP reaching to far worse avg results",
+          "note": "Public LB about 0.16 without BPP"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/qhapaq49-36th-solution-cheap-transformers-that-can",
+          "note": "The cheap transformer uses no BPP matrix"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["bpp", "base pair probability", "attention bias", "pairwise prior", "eternafold", "contact map", "conv2d on pair matrix", "structure prior"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/i3",
+      "title": "Low signal-to-noise samples kept in training with reliability weights instead of being cut by a hard SN threshold",
+      "category": "training_recipe",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 weighted samples by 0.5 * clamp_min(log(sn + 1.01), 0.01) and says this replaced its earlier SN-based subsetting. Rank 2 used MAE weighted by log1p(signal_to_noise).clip(0, 10). Rank 5 sampled with SN weights and a scheduled bias to bring in lower-SN samples. Rank 7 weighted each position by its error and used SN-based loss masking instead of SN filtering. Rank 8 weighted its loss by SN. Rank 21 (silver) saw model quality rise as it moved from filtered data to SN >= 0.1 with SN weights.",
+      "field_did": "Rank 44 trained only on sequences with SNR > 0.5, reports that adding sequences below 0.5 did not help, and could not make training with the errors converge. Among the gold teams, rank 4 also kept hard thresholds (S/N > 0.5, then fine-tuning on S/N > 1.0) and found S/N sample weighting unhelpful in its conv model, so the gap is not uniform.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Much of the training set has low signal-to-noise. A hard filter throws away sequences that still carry signal, while unweighted use lets noisy targets dominate an MAE loss. Weighting by the given reliability keeps the extra sequences and limits their harm.",
+      "impact": "Rank 7 (slime's model): about 10 bps from SN-based loss masking against SN filtering. Rank 16: per-base error weights gave about 0.0005 to 0.001 CV. Ranks 1, 2, 5 and 21 give no number.",
+      "transfer": "When the host gives a per-sample or per-position reliability value, train on nearly everything with a weight that grows slowly with reliability (log or inverse error), and compare that against a hard cut before fixing the training set.",
+      "ranks": [1, 2, 5, 7, 8, 21],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/vigg-1st-place-solution-transformer-model-with-dyn",
+          "quote": "this technique was superseded by weight sampling, which proved itself to be more effective.",
+          "note": "On SN-based subsetting of the training data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/hoyeol-sohn-2nd-place-solution-squeezeformer-bpp-c",
+          "quote": "the primary challenge lies in the inherent noise within the training dataset.",
+          "note": "Loss section gives the weight log1p(signal_to_noise).clip(0, 10)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/dis-7th-place-solution",
+          "note": "Error-weighted loss, and about 10 bps for SN-based loss masking against SN filtering in slime's model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/leandro-bugnon-44th-place-solution-for-the-stanfor",
+          "quote": "the best model used the training data with SNR>0.5",
+          "note": "The list of things that did not work includes sequences with SNR below 0.5 and training with errors"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/gorna-4th-place-solution",
+          "note": "Counter-example among the gold teams: hard thresholds in two stages, and S/N sample weighting listed as not working for the conv model"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["signal to noise", "sn_filter", "sample weighting", "noisy labels", "weighted mae", "error-weighted loss", "loss masking", "reliability weights"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/i4",
+      "title": "Pseudo labels on the test sequences, filtered by predicted error or ensemble spread, gave four gold teams about 0.001 MAE",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4 trained a head that predicts the per-nucleotide error, kept test pseudo labels with sn_pred > 0.75 (stage 1) and > 1.0 (stage 2), and retrained from scratch. Rank 5 filtered pseudo labels by ensemble stdev at quantile 0.75 or wrapped them in a train-only, train + pseudo, train-only schedule. Rank 7 pseudo-labeled the test data and the unmeasured sequence ends and weighted them as if their error were 0.15. Rank 8 ran two rounds.",
+      "field_did": "Without pseudo labels, rank 8's single model scored 0.14299 private and rank 4's RNAdegformer 0.12087 CV. Use in the field was mixed, so this is not a clean gap: rank 36 pseudo-labeled and saw little effect on the leaderboard, ranks 16, 21 and 44 mention none, and ranks 1 and 2 tried pseudo labels and left them out (no ensemble gain for rank 1, no CV gain for rank 2).",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The test set holds many unlabeled sequences, including the long ones that the labeled data lacks, and the labels themselves are noisy, so averaged predictions of a strong ensemble can be cleaner than measurements. Filtering by predicted error or spread keeps the teacher's mistakes out; rank 5 found that unfiltered pseudo labels in one pipeline changed nothing.",
+      "impact": "Rank 8 single model: private 0.14299 to 0.14222 to 0.14186 over two rounds (public 0.14012 to 0.13828 to 0.13739). Rank 4: CV 0.12087 to 0.1199. Rank 7: about 10 bps CV, private 0.14375 to 0.14292 for one model.",
+      "transfer": "When the test inputs are available and cover a region the labeled data lacks (here, longer sequences), pseudo-label them with the ensemble and keep only confident positions, and check the gain on the ensemble as well as on single models, because ranks 1 and 2 saw none there.",
+      "ranks": [4, 5, 7, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/gorna-4th-place-solution",
+          "quote": "For pseudo labels, use sn_pred>0.75 for the 1st stage, sn_pred>1.0 for the 2nd stage, and future=1 only",
+          "note": "RNAdegformer table: exp064 CV 0.12087 without pseudo labels, exp070 0.1199 and exp072 0.11976 with"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/kazuki-2-dieter-8th-place-solution-kf-part",
+          "note": "Results table with rows for scratch, pseudo label 1st and pseudo label 2nd"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/dis-7th-place-solution",
+          "note": "PL procedure about 10 bps CV; bpp injection model 0.14375 private without and 0.14292 with"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/qhapaq49-36th-solution-cheap-transformers-that-can",
+          "note": "Pseudo labeling had little effect on the leaderboard for rank 36"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pseudo labeling", "self-training", "error prediction head", "confidence filtering", "test-set pseudo labels", "noisy student"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/i5",
+      "title": "A length-aware check (long-sequence fold, length split, or the host's mutate-and-map heat map) showed what random folds and the public leaderboard hid",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 8 put every seqlen=206 sample in fold 0 of a cluster-based GroupKFold and reported a separate CV for those sequences. Rank 5 judged changes by CV together with 'long range knot visibility', the visual check on 457 nt sequences that the host proposed. Rank 36 (silver) added a split by length (below and above 177 nt), saw the starter architecture fail on it, and changed the architecture.",
+      "field_did": "Random-fold CV and the public leaderboard both rated the public starter architecture well: rank 36 says it works very well in random-fold CV and measured it at public 0.15669 and a public-best blend with it at 0.14716, against private 0.20204 and 0.18222. Rank 16 says it did not trust length-extrapolation comparisons made on the training set and picked its position bias on prior belief. Ranks 1, 2 and 4 also kept simple KFold for ranking models, so the difference lies in the added length check, not in the fold scheme.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "Random folds and the public score measure in-length accuracy. The private test adds sequences more than twice as long, so a model can look good on both and still fail. Rank 7 saw the same blindness with external EX data, which helped CV and public LB by 5-10 bps and not private.",
+      "impact": "Starter architecture: public 0.15669, private 0.20204; public-best blend that included it: public 0.14716, private 0.18222 (both from rank 36).",
+      "transfer": "When the host says the private test differs along a known axis such as length, build one validation view along that axis (hold out the longest samples, or inspect predictions on a few out-of-range cases) and reject any model that fails it, however good its random-fold CV and public score.",
+      "ranks": [5, 8, 36],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/kazuki-2-dieter-8th-place-solution-kf-part",
+          "quote": "we aggregated all the limited samples with seqlen=206 into fold=0",
+          "note": "Validation section; the results table has a column CV (seqlen=206)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/qhapaq49-36th-solution-cheap-transformers-that-can",
+          "quote": "Therefore, I need another architecture to generalize to long sequences.",
+          "note": "Length-based split and the score table"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/r-l-j-5th-place-solution",
+          "quote": "Augmenting BPP with gaussian noise also improved CV and long range knot visibility.",
+          "note": "Knot visibility is used as a second criterion next to CV"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/discussion/444653",
+          "quote": "A good way to check your model's performance on these long sequences is to visually inspect a subset",
+          "note": "Host thread that proposes the mutate-and-map heat map"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/acwh-16th-place-solution",
+          "quote": "I did not trust performance differences on length extrapolation from the train set alone."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/dis-7th-place-solution",
+          "quote": "EX data was helpful at CV and public LB (5-10 bps boost), but not helpful at private LB"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["validation", "length split", "out-of-distribution validation", "public leaderboard trust", "cv lb mismatch", "mutate-and-map", "pseudoknot", "long sequences", "group kfold"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/i6",
+      "title": "Test sequences identical to training sequences were taken out of the public score before using it to choose models",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 found that about 13% of the public test sequences were identical to training sequences and set its predictions for them to zero in most submissions, so that the public score compared models only on unseen sequences. Rank 7 (DrHB and Iafoss) removed the training data that overlaps the test set and validated on a sequence-similarity split.",
+      "field_did": "Rank 44 did not filter the leaked test sequences and names this as something that should have been done. The other silver write-ups read (ranks 16, 21, 36) do not mention the overlap.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 13% of the public test seen in training, the public score rewards a model that memorizes training sequences. A team that selects on it can prefer the more overfit model, and the private test has no such overlap to reward that.",
+      "impact": null,
+      "transfer": "When test inputs are visible, check them for exact and near duplicates of training inputs before trusting the public leaderboard, and compare models with the duplicated part neutralized or removed.",
+      "ranks": [1, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/vigg-1st-place-solution-transformer-model-with-dyn",
+          "quote": "we zeroed out the predictions for these sequences in most of our submissions",
+          "note": "About 13% of the public test; some submissions were left non-zeroed for comparison"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/dis-7th-place-solution",
+          "note": "Sequence-similarity split and exclusion of training data that overlaps the test set"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/leandro-bugnon-44th-place-solution-for-the-stanfor",
+          "quote": "It would be nice to filter leaked test sequences",
+          "note": "Stated as a missed step"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["train test duplicates", "leak", "memorization", "public leaderboard trust", "duplicate sequences", "model selection"]
+    },
+    {
+      "id": "stanford-ribonanza-rna-folding/i7",
+      "title": "Task-specific transformers trained from scratch with a pairing prior beat a bet on language-model pretraining over external RNA sequences",
+      "category": "pretraining_transfer",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 1, 2 and 7 tested pretrained or self-supervised routes and kept them out of the core: rank 1 found RNA-FM embeddings gave only a slight gain over sequence-only and RMDB fine-tuning none, rank 2 found Data2Vec and BERT-like pretraining inconsistent, and rank 7 found MLM on a 30M external RNA dataset did not help (MLM on the competition sequences gave one member about 10 bps CV). All three spent their effort on how the BPP enters attention.",
+      "field_did": "Rank 21 bet on pretraining: ESM2 backbones up to 650M parameters trained with MLM on competition sequences plus about 12M RNA Central sequences, with a GRU or LSTM folding head, for private 0.14664 against 0.14015 to 0.14322 in the gold zone. The comparison is confounded: the team entered 10 days before the end and started the head 5 days before the end.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The labeled set is large and the sequences are synthetic designs (rank 3 notes MSA carried no evolutionary information), so a model trained from scratch already learns sequence statistics, and what it lacks is the pairing prior that the BPP supplies. That reading is the surveyor's; no source runs the direct comparison.",
+      "impact": null,
+      "transfer": "When the labeled set is large and a domain tool supplies a structural prior, try the prior inside a from-scratch model first and treat sequence language-model pretraining as a later, measured addition.",
+      "ranks": [1, 2, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/vigg-1st-place-solution-transformer-model-with-dyn",
+          "note": "RNA-FM embeddings and RMDB fine-tuning are in the list of things that did not help"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/hoyeol-sohn-2nd-place-solution-squeezeformer-bpp-c",
+          "note": "Self-supervised learning (Data2Vec, BERT-like) listed as inconsistent"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/dis-7th-place-solution",
+          "note": "MLM on a 30M external RNA sequence dataset listed under things that did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/stanford-ribonanza-rna-folding/writeups/cpmp-bo-21th-solution-esm2-custom-folding-head",
+          "quote": "We pretrained ESM2 backbones on competition data and RNA Central long sequences",
+          "note": "Rank 21's approach and its late start"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["esm2", "rna-fm", "mlm pretraining", "foundation model", "rna language model", "from scratch", "external sequences", "rna central"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The leaderboard extract lacked the rows of ranks 1, 4, 5, 7 and 16, so their team names (vigg, gorna, R.L.J, dis, acwh) come from the write-up URLs, which match the team name on every row where both are visible, and rank 1's score was not read. The rank 6 write-up (discussion 460392) is deleted and rank 9 has none. Write-ups of ranks 10, 11, 15, 18, 19, 37 and 46 exist and were not read, as was the second part of rank 8's solution (discussion 460956). No bronze-zone or non-medal write-up was found; the lowest contrast is rank 44, in the silver zone. Medals for the missing rows are derived from Kaggle's rule for 755 teams (gold to rank 11, silver to rank 50). The organizers' paper could not be read (the PDF came back as binary and bioRxiv answered 429), so the statement about low shake-up in the top 50 rests on a search summary. The public starter notebook was not fetched; what it does is taken from ranks 1, 3, 5, 16 and 36. The share and lengths of the public test split, the silver and bronze cutoff scores and any clipping in the metric were not established. Rank 16 does not label which of its paired scores is with dynamic position bias. Quotes came through a small extraction model and may differ in punctuation from the pages."
+  }
+}

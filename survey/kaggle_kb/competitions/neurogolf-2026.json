@@ -1,0 +1,554 @@
+{
+  "schema_version": 1,
+  "slug": "neurogolf-2026",
+  "title": "The 2026 NeuroGolf Championship",
+  "url": "https://www.kaggle.com/competitions/neurogolf-2026",
+  "year": 2026,
+  "kind": "research",
+  "domains": ["math_reasoning", "optimization", "llm"],
+  "task_types": ["program_synthesis", "combinatorial_optimization"],
+  "traits": [
+    "custom_metric",
+    "model_size_limit",
+    "llm_allowed",
+    "no_hidden_test",
+    "cv_lb_mismatch",
+    "inference_time_limit",
+    "synthetic_data",
+    "external_data_allowed",
+    "leak_present"
+  ],
+  "metric": "NeuroGolf Metric: sum over 400 tasks of max(1, 25 - ln(cost)), where cost = number of parameters + memory footprint in bytes of a functionally correct ONNX network",
+  "n_teams": 2963,
+  "summary": "For each of the 400 ARC-AGI v1 public training tasks, submit one static-shape ONNX network (at most 1.44 MB, no Loop, Scan, NonZero, Unique, Script or Function) that reproduces the transformation exactly; a correct network scores max(1, 25 - ln(parameters + memory bytes)), so the ceiling is 10,000. A network earns points only if it is right on the original ARC examples and on a small hidden suite drawn from the ARC-GEN generators, and it must finish inside the scoring run. After a scoring reset on May 6 that left MACs out of the cost, computation was free and stored tensors were expensive, and nearly every team that wrote up drove LLM coding agents (Codex, Claude Code, ChatGPT Pro) to write and shrink the graphs.",
+  "baseline": "The default was an LLM agent loop that takes the current best ONNX file of a task and tries to make it cheaper, started from publicly shared files. The rank 17 author says a shared notebook scoring 7100 reset the field; rank 34 started from a public baseline at 7240.26 and rank 22 froze a known-good snapshot at 7,187.29 after a first scored attempt of 6,800.57. Those starting scores are below the 7,454.84 of the one bronze write-up read and far below the silver rows read (rank 49 scored 7579.02).",
+  "what_separated_top": "Ranks 1, 2, 3 and 5 made their agents replace the representation of a task instead of trimming the existing graph, and ranks 2, 4 and 9 put work into Einsum graphs with zero charged memory, sometimes relying on float32 rounding. Ranks 1, 2, 3, 4 and 9 carried tricks from one task to others through a shared cookbook, idiom system or tricks file or by direct transfer, and ranks 1, 2, 3 and 5 attacked the same tasks with more than one pipeline. Two things turned a cheap graph into points: local verification built to reproduce the hidden generated cases (ranks 2 to 5) and control of the runtime of heavy contractions (ranks 2, 4, 5 and 9). Silver write-ups state the same principle about rewrites but report plateaus of local polishing, transfer found late or after the deadline, and locally valid models that scored zero or timed out; the bronze write-up read reports many small and medium-sized gains.",
+  "leaderboard_note": "The public score was the final score: the leaderboard page states the final standings, and ranks 22 and 34 report identical public and private scores. The reader proxy returned only ranks 9 to 49. Rank 1 finished at 8314 according to a commenter under its write-up, rank 4 reports a local 8,142.02, rank 9 scored 8028.25, the last gold row (rank 15) 8000.10, the first silver row (rank 16) 7998.91 and rank 49 7579.02. The bronze cutoff was not read. Several write-ups quote 3,061 teams and ranks two to four places worse than the final leaderboard, which lists 2,963 teams, so teams were removed after the deadline.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/neurogolf-2026/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Only ranks 9 to 49 came back from the reader proxy, without ranks 14, 17, 19, 22, 26, 34 and 37."},
+    {"url": "https://www.kaggle.com/competitions/neurogolf-2026/overview", "kind": "competition_page", "access": "fetched", "note": "Metric, operator and size limits, hidden benchmark suite, team count 2,963, deadline July 15, 2026."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry 712 lists the write-up URL for ranks 1 to 10, 14, 17, 19, 22, 26, 34, 36 and 37."},
+    {"url": "https://www.kaggle.com/competitions/neurogolf-2026/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Discussion list. Shows further write-ups at 71st and 78th place and a solo bronze that were not read."},
+    {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/41st-place-silver-solo-the-improvement-loop", "kind": "kaggle_writeup", "access": "not_accessed", "note": "The rank 37 URL from the index returned 404 through the reader proxy."}
+  ],
+  "solutions": [
+    {
+      "id": "neurogolf-2026/r1",
+      "rank": 1,
+      "team": "Kaggle Agent",
+      "medal": "gold",
+      "score": "8314 (reported by a commenter under the write-up; the leaderboard extract did not return ranks 1 to 8)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/1st-place-kaggle-agent", "kind": "kaggle_writeup", "access": "fetched", "note": "Introduction by the team; the full solution was announced for later."},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/discussion/726799", "kind": "kaggle_writeup", "access": "fetched", "note": "Pipeline overview by a team member, linked from the introduction."}
+      ],
+      "summary": "Five people ran LLM coding agents (Claude Code with Opus 4.8 and Fable 5, Codex, ChatGPT Pro 5.6-Sol and 5.5) over all 400 tasks, each task starting from a baseline ONNX model. Two pipelines alternated: one agent per task exploring with a stated target gain, then multi-task sessions that applied newly mined tricks to other tasks. A shared cookbook, per-task notes, a task clustering report and a dashboard that tracked every task and shared ONNX files held the work together.",
+      "key_points": [
+        "Architectural rewrites averaged +0.5 per task while optimizing an existing graph averaged +0.05, so agents were always told to look for a better architecture",
+        "Loop: single-task exploration, trace analysis to mine new tricks into the cookbook, multi-task exploitation, repeat; the team calls the cookbook likely the central pillar of its solution",
+        "Target-based prompts (a stated gain, usually +0.5 to +1.5, said to have been achieved by another competitor) cut token usage a lot and broke a plateau",
+        "Vertical sessions were single-task and single-turn and were never interrupted; horizontal sessions read the codebase, cookbook, clustering report and metric code and carried tricks to other tasks",
+        "Workers got pre-baked task notes, shared utility and builder scripts and human ARC solutions, so they did not spend tokens rediscovering the rule",
+        "Candidates were checked on the competition pairs, on ARC-GEN generated pairs and, for some tasks, on random inputs and color variations",
+        "Three agent products with different harnesses were used; the team sees an argument that trying so many approaches was a key part of its success"
+      ],
+      "what_didnt_work": [
+        "Open-ended prompts such as improve this task for 2 hours gave +0.05 to +0.2 per round and plateaued",
+        "Polishing a graph that a later architecture rewrite threw away, which the team calls one of its biggest token sinks",
+        "Single-task exploration alone was slow to spread a new trick to other tasks (a needle-in-a-haystack problem)",
+        "Agents rewrote utility code and rediscovered task patterns until shared utilities and task notes were provided"
+      ],
+      "stack": ["onnx", "einsum", "claude-code", "codex", "chatgpt-pro", "llm-agents", "cookbook", "target-based-prompting", "arc-gen", "dashboard"]
+    },
+    {
+      "id": "neurogolf-2026/r2",
+      "rank": 2,
+      "team": "neurogolf team (Jacek, Geremie, Jin Niu, Yuichiro, Vu)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/work-in-progress-2nd-place-neurogolf-team", "kind": "kaggle_writeup", "access": "fetched", "note": "Marked work in progress; one section per member."},
+        {"url": "https://github.com/bogoconic1/neurogolf-2026-2nd-place-solution", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "Five members ran five independent agent pipelines without much sharing and stored their candidate networks in a shared solution database on a Hugging Face Space with timing, unsafe and slow tables. ChatGPT Pro sessions did the per-task structural search and Codex did local scoring, audits and runtime work. One member recovered the seed of the hidden ARC-GEN test generator through leaderboard probes and a local seed search, which let local verification use seed-matched samples and enabled memorization on some tasks.",
+      "key_points": [
+        "Five independent pipelines, one per member, without much sharing; the write-up calls this crucial for avoiding local optima",
+        "Seed cracking: 30 submissions reconstructed one hidden input by using two distinguishable error messages as a one-bit channel, and a local search on that input gave base_seed 33550336, confirmed with further leaderboard probes; local evaluation then used seed-generated samples instead of 70 random ARC-GEN samples per task",
+        "Before that, 5 to 10 tasks per day scored 0.0 on the leaderboard although they passed locally; submitted database entries carried a Kaggle verified flag and a static check caught conv bias vectors shorter than the channel count",
+        "Prompts forced a zero-memory Einsum so the model spent its effort on strategy; the 52-variable Einsum limit was bypassed by splitting into two Einsums with an intermediate of 4, 8 or 16 elements",
+        "A 24/7 Codex session re-ordered the Einsums of the best files for speed, and each solution was evaluated in its own Modal container",
+        "Jin Niu: replacing the representation was usually more effective than deleting nodes; cost work targeted initializer parameters and materialized intermediates",
+        "TECHNIQUES.md grew to about 50k lines, TRICKS.md dropped tricks unused for 14 days, and a common prompt named a similar task that scored 2 points higher"
+      ],
+      "what_didnt_work": [
+        "Brute-force searches for improvement and a generic solver_search rarely beat deeply optimized models",
+        "Claude Code gave up too easily for two members; Fable 5 found improvements but less efficiently than ChatGPT 5.5 Pro",
+        "ChatGPT 5.6 Sol Pro: about 90% of sessions ended with Thinking Failed after 2 hours",
+        "Code Golf solutions as templates: shorter code did not translate into smaller graphs",
+        "Memorization: more than half of the memorization-based tasks still scored below the first-place solutions",
+        "Parallel evaluation changed the float32 operation order and altered results on precision-sensitive tasks",
+        "Hugging Face infrastructure was unreliable, with outages in the final week"
+      ],
+      "stack": ["onnx", "einsum", "chatgpt-pro", "codex", "claude-code", "llm-agents", "seed-cracking", "memorization", "arc-gen", "huggingface-space", "modal", "static-rnn", "fp32-underflow"]
+    },
+    {
+      "id": "neurogolf-2026/r3",
+      "rank": 3,
+      "team": "not stated in the write-up (3rd place)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/3rd-place-solution-writeup", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Codex was the main optimizer and the ChatGPT UI, with a fresh chat per task, was a second attack on the same tasks. Each worker started from the best known state and a history of rejected ideas, Codex priced full rewrites first, and candidates were checked on bundled examples, fresh ARC-GEN draws and a consensus set of 2,000 examples per task.",
+      "key_points": [
+        "Most large gains came from changing the representation completely and from transferring a solution to similar tasks, not from removing a few ONNX nodes",
+        "Task 349: 16.516 to 19.677 (cost 4,839 to 205); the same approach transferred to task 367: 16.459 to 19.553 (cost 5,120 to 232)",
+        "Consensus verification: ARC-GEN samples kept only when all top-10 Code Golf 2025 solutions reproduce them, 2,000 per task, plus separate unfiltered fresh ARC-GEN examples because consensus alone could still be overfit",
+        "History files (attempt ledger, retry state, task history, negative_knowledge.md) so that an agent never retries the same idea twice",
+        "Codex first priced a direct implementation, a small finite certificate and a solution that reads the input again only at the output",
+        "About 70% of the improvements of the last week came from Codex and about 30% from the ChatGPT UI; a Codex session stayed on a task for three or four more rounds after a gain"
+      ],
+      "what_didnt_work": [
+        "Giving a worker a blank task without the best known state",
+        "Lookup tables and narrow rules that matched the consensus set and failed on fresh generator draws",
+        "Relying on consensus alone: even nearly perfect consensus did not guarantee generalization"
+      ],
+      "stack": ["onnx", "einsum", "codex", "chatgpt", "llm-agents", "arc-gen", "re-arc", "consensus-verification", "negative-knowledge", "cross-task-transfer"]
+    },
+    {
+      "id": "neurogolf-2026/r4",
+      "rank": 4,
+      "team": "not stated in the write-up (4th place)",
+      "medal": "gold",
+      "score": "8,142.02 (local score from the write-up)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/4th-place-solution-writeup", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "One asynchronous agent loop per task, many in parallel, each given the task description, a reference algorithm, the current best graph with its cost profile and an evolving idiom system on which agents vote. A model registry stored several versions per task with score, local evaluation time and leaderboard status, and the submission was assembled to maximize score under a total evaluation-time budget.",
+      "key_points": [
+        "224 of the 400 final models are a single node, 193 of them an Einsum; 349 models contain at least one Einsum; nine tasks reached the full 25 points",
+        "Einsum with fp32 rounding collisions: near-opposite float32 taps whose operand order decides whether products cancel, giving selectors with two tap parameters instead of a coordinate table",
+        "Runtime as a first-class constraint: the best model of every task could give a submission too slow to finish, so models were chosen under a budget of summed local evaluation time",
+        "Registry with leaderboard status unknown, correct or broken; unknown models were checked with grouped leaderboard probes and adaptive bisection, and a broken model scores exactly zero",
+        "Idiom system with voting: the float32 rounding-collision selector alone collected 89 measured +2 votes, 8 failures, 4 neutral and 4 partial results",
+        "LpPool with negative padding, dilation and negative stride as a parameter-free sparse row gather (task 053, 25 points)",
+        "A local check flagged convolution bias vectors shorter than the output-channel count, which could cause nondeterministic reads on the grader"
+      ],
+      "what_didnt_work": [
+        "Reassociation, pre-summing or removing the tap axis breaks the rounding barrier; algebraically equivalent rewrites can round differently",
+        "Non-separable or asymmetric relations and large multi-operand contractions were unreliable",
+        "Some Einsum graphs with few parameters take hours on one CPU"
+      ],
+      "stack": ["onnx", "einsum", "fp32-rounding", "lppool", "llm-agents", "idiom-system", "model-registry", "leaderboard-bisection", "runtime-budget"]
+    },
+    {
+      "id": "neurogolf-2026/r5",
+      "rank": 5,
+      "team": "Claudex (name taken from the write-up title)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/6th-place-solution-claudex", "kind": "kaggle_writeup", "access": "fetched", "note": "The slug says 6th place and the page title says 5th place."},
+        {"url": "https://github.com/PNTAN17/neurogolf", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "Two streams ran in parallel, Codex and web ChatGPT, with the 400 tasks split between two sub-teams of 200 that swapped ranges after one or two days. Prompts carried the official scorer, the ARC-GEN generator, a target improvement and an operator library organized by score band, and every candidate passed a fixed gate that ended with 1,000 fresh ARC-GEN samples.",
+      "key_points": [
+        "The author credits a repeatable workflow and representation search rather than one clever trick; when local shrinking stalled the instruction was to switch representation",
+        "Cost rules that drove design: MACs are free, stored tensors and charged intermediates are expensive, so the full [1,10,30,30] one-hot tensor is built only at the final output whenever possible and narrow dtypes (bool, uint8, int8, float16) are preferred",
+        "Codex prompts carried a target improvement (target_base, usually 0.1 to 0.5); web prompts carried examples from nearby score bands",
+        "Sub-teams swapped task ranges after one or two days, so every task was attacked by both",
+        "Gate: ONNX checker, shape inference, Conv bias-shape check, ONNX Runtime 1.24.4, exact match on the public examples, 1,000 fresh ARC-GEN samples, and singleton submissions for risky tasks",
+        "Leaderboard 0.0 scores, timeouts and format failures were fed into later prompts as warnings",
+        "Einsum runtime was cut by reordering operands and indices, and heavy Einsum graphs were replaced by simpler operators when runtime suffered"
+      ],
+      "what_didnt_work": [
+        "Polishing a stalled graph locally instead of switching representation",
+        "Heavy Einsum graphs whose runtime suffered"
+      ],
+      "stack": ["onnx", "einsum", "convtranspose", "qlinearconv", "codex", "chatgpt", "llm-agents", "arc-gen", "score-band-operator-library"]
+    },
+    {
+      "id": "neurogolf-2026/r9",
+      "rank": 9,
+      "team": "Timeout exceeded : (",
+      "medal": "gold",
+      "score": "8028.25",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/9th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Marked as a draft; the numbers cover the work up to May 26."}
+      ],
+      "summary": "A scheduler ran a bounded pool of Codex workers with one persistent session per task, and each turn went backup, experiment, validate, promote or restore. ChatGPT Pro in a persistent project did the semantic analysis and architecture discovery. The author held first place for about 15 days after the May 6 scoring reset and finished ninth.",
+      "key_points": [
+        "A five-day unattended run (May 22 to 26) changed 271 models with 256 strict cost reductions and no retained regression, for +59.77 local (7516.01 to 7575.78)",
+        "Head start at the reset: the models already avoided scoring loopholes, so the first safe bundle placed second",
+        "Per task three files moved together: the ONNX model, an attack script and a note; workers could not edit the shared tricks file, and a serialized step merged only tricks confirmed online",
+        "Writing directly to the graph output, which is not charged as memory, often with one large terminal Einsum: task 001 is a single 226-operand Einsum at cost 98 with zero memory",
+        "Contraction order treated as model state: one reorder cut the runtime of task 001 by about 13% and a later reassociation cut a larger 274-operand version of it by about 16%, each at identical cost, while a changed order could flip float32 signs",
+        "After each wave the local and leaderboard deltas were compared and differential submissions bisected the regressions",
+        "Public five-task bucket totals from a discussion thread and Code Golf 2025 solutions served as targets and semantic hints"
+      ],
+      "what_didnt_work": [
+        "Scoring loopholes and validator edge cases from before the reset",
+        "Locally valid candidates that failed online through overfit examples, unsafe runtime assumptions or hidden-input behavior",
+        "Codex at xhigh reasoning effort was outperformed by ChatGPT Pro reasoning for open-ended architecture search",
+        "Exotic operators were rarely breakthroughs; most accepted gains came from deleting or factoring an existing carrier"
+      ],
+      "stack": ["onnx", "einsum", "codex", "chatgpt-pro", "gpt-5.5", "llm-agents", "scheduler", "attack-scripts", "differential-submission"]
+    },
+    {
+      "id": "neurogolf-2026/r17",
+      "rank": 17,
+      "team": "solo author, name not stated in the write-up",
+      "medal": "silver",
+      "score": "7994.76",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/i-deleted-my-entire-project-6-days-before-the-dead", "kind": "kaggle_writeup", "access": "fetched", "note": "The write-up gives the rank as 18th."}
+      ],
+      "summary": "A solo competitor ran up to 64 concurrent Claude Opus coding agents for 21 days in a tournament where agents saw each other's best solutions, fed by hand-written plain-language rules for more than 250 tasks. The author peaked at 13th, lost about a day after deleting the whole project with rm -rf six days before the deadline, and finished about six points below the gold cutoff with validated improvements still unsubmitted.",
+      "key_points": [
+        "Plain-language task rules: in the logs rewrites beat tweaks about 10x, and agents that understood the rule rewrote the architecture while agents that saw only the graph shaved parameters",
+        "Every model eventually declared some task already optimal; reframing the task for the model made it crack tasks it had called optimal",
+        "Progress: about 6000 hand-rolled, 7100 from a shared notebook, then the 7600s, 13th at the peak, 7994.76 final",
+        "Volume: 330,924 candidate models, 2,345 Kaggle submissions, 5,452 manual attempts",
+        "Validation gates for out-of-bounds indexing, duplicate submissions and runtime were added after failures on the leaderboard",
+        "The author puts the final gap down to lost time: the gap to gold and the queue of unsubmitted validated improvements were about the same size"
+      ],
+      "what_didnt_work": [
+        "Out-of-bounds indexing passed local checks and failed on the hidden tests",
+        "Models that ran in 2 seconds locally timed out in the scoring window on Kaggle",
+        "rm -rf in the wrong directory erased the database, tools and agent setup; recovery took about a day",
+        "A claim-flow bug told idle agents they had won and they retired mid-run",
+        "The remote VM crashed about every 30 minutes until a watchdog restarted it",
+        "Validated improvements stayed in the queue on the last night for lack of submission slots"
+      ],
+      "stack": ["onnx", "claude-opus", "llm-agents", "agent-tournament", "plain-language-rules", "validation-gates"]
+    },
+    {
+      "id": "neurogolf-2026/r19",
+      "rank": 19,
+      "team": "not stated in the write-up (titled 21st place)",
+      "medal": "silver",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/21st-place-solution-representation-collapse", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo pipeline in which ChatGPT Pro (GPT-5.5, later GPT-5.6) reasoned only about the graph representation of a task and Codex then lowered it to a Python builder and to ONNX. A prompt library guarded against the model claiming a cost floor or producing fingerprint solutions, and a knowledge base, memory base and dashboard tracked the work, all in one repository on a Mac.",
+      "key_points": [
+        "Graph representation was the primary goal and ONNX lowering a mechanical step; the model was never asked to build an ONNX file directly",
+        "Diversity of representation mattered more than tuning one representation",
+        "Candidates were rejected if Codex could not reorder them to run under 30 seconds",
+        "Found four tasks at the full 25 points and notes that one or two more would have gained a place",
+        "x86 Linux, which matches the leaderboard, and ARM differ in float cancellation: a residue such as +2.3e-11 becomes a false output bit because the scorer decodes with output > 0",
+        "What the author would change: run two independent repositories and automate the ChatGPT Pro loop to at least double the LLM time, because combining independent lines had a large effect for other teams"
+      ],
+      "what_didnt_work": [
+        "Directing ChatGPT to reason in MLIR was too complex",
+        "A task 262 candidate that passed local validation on ARM scored zero on the leaderboard, and one that failed locally passed the leaderboard",
+        "A single repository and a manually driven ChatGPT Pro loop limited the number of independent attempts"
+      ],
+      "stack": ["onnx", "einsum", "chatgpt-pro", "gpt-5.5", "gpt-5.6", "codex", "llm-agents", "prompt-library", "fasthtml-dashboard"]
+    },
+    {
+      "id": "neurogolf-2026/r22",
+      "rank": 22,
+      "team": "not stated in the write-up (titled 25th place)",
+      "medal": "silver",
+      "score": "7910.92",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/25th-place-solution-documenting-12-days-of-grind", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A twelve-day entry (July 3 to 15) that recovered from a first scored 6,800.57 to 7,187.29 and climbed to 7,910.92 with Claude and Codex solver lanes plus audited public ONNX files. Each task had a builder script, a note and a trial log, and a 400-slot champion store promoted a model only when it was strictly cheaper and verified.",
+      "key_points": [
+        "The largest gains came from systematic all-task rounds on July 10 to 15 that applied transferable architectures across the portfolio: +123.50, +149.56, +86.36, +88.71, +79.14 and +80.61 per day",
+        "The micro-golf and re-audit days before that gave +52.25, +7.28, +3.78, +3.42, +41.09 and +7.93 per day (July 4 to 9)",
+        "Public task-level ONNX files went into a separate provenance-tracked pool and were re-verified, since some were built against an earlier scorer or runtime",
+        "Accounting first: the named output tensor is not charged, so the first full-canvas intermediate is the thing to make disappear into the output node",
+        "941 submission attempts, 873 scored; exploratory changes were submitted alone or in small batches",
+        "The author says an earlier start would have given a chance at gold"
+      ],
+      "what_didnt_work": [
+        "The first scored attempt reached only 6,800.57 because locally valid graphs were incompatible with the Kaggle runtime",
+        "Small direct convolutions that matched the visible examples but captured an edge pattern, exposed by generated holdouts",
+        "Sign values landing exactly at zero were sensitive to runtime details",
+        "Removing an operator that had forced an earlier tensor to stay large increased memory",
+        "Assuming that shape-only operations are free"
+      ],
+      "stack": ["onnx", "claude", "codex", "llm-agents", "qlinearconv", "convinteger", "depthwise-conv", "champion-store", "public-artifacts"]
+    },
+    {
+      "id": "neurogolf-2026/r34",
+      "rank": 34,
+      "team": "Vexorium - Bobber",
+      "medal": "silver",
+      "score": "7655.34",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/38th-place-solo-213-hours-of-autonomous-multi-mod", "kind": "kaggle_writeup", "access": "fetched", "note": "The write-up gives the rank as 38 of 3,061 teams."}
+      ],
+      "summary": "A solo, mostly unattended campaign of 213.5 hours in which a dispatcher handed bounded per-task jobs to several agent products and models (Codex, Claude Code, Copilot, Cursor, Antigravity; GPT-5.6, Opus 4.8, GLM-5.2, Gemini 3.1 Pro). Only verified improvements entered a monotonic per-task bank. It rose from a public baseline of 7240.26 to 7655.34, and a phase after the deadline, with a portfolio-transfer loop and one full-score task from a different idea, reached 7672.16.",
+      "key_points": [
+        "+415.08 over the public baseline with 395 submissions, by grinding verified per-task improvements",
+        "Grinding plateaued near the frontier: agents optimized inside the same assumptions and produced polished local optima",
+        "After the deadline a mechanism found for task 053 (signed padding in old pooling operators) transferred to tasks 087, 135, 140 and 326; six new full-score tasks gave +17.804 gross and +16.33 net after seven runtime rollbacks that cost 1.477",
+        "Lesson the author draws: one strange success is a new search operator for every task, so every validated mechanism should be scanned across all 400 tasks",
+        "What the author would change: start a full-score lane on day one and run mathematical and code-first discovery concurrently",
+        "Work was routed by expected return: cheap capacity for canonical tasks and expensive reasoning for hard, high-reward tasks"
+      ],
+      "what_didnt_work": [
+        "Treating full score as the same thing as cost zero, and a Boolean abstraction that erased float32 behavior, both hid solutions",
+        "Gemini through Antigravity produced no confirmed win; Grok and Cursor's own models earned no production role; Opus 4.8 was promising but expensive",
+        "Private-set divergences and near-timeout submissions needed repairs",
+        "Claims that a task is at its floor, which the author says should expire unless backed by exhaustive evidence"
+      ],
+      "stack": ["onnx", "einsum", "codex", "claude-code", "github-copilot", "cursor", "gpt-5.6", "claude-opus-4.8", "glm-5.2", "gemini-3.1-pro", "llm-agents", "dispatcher"]
+    },
+    {
+      "id": "neurogolf-2026/r36",
+      "rank": 36,
+      "team": "Make-human-great-again",
+      "medal": "silver",
+      "score": "7629.26",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/neurogolf-as-program-synthesis-a-guarded-agent-lo", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A bounded agent loop with four lanes (behavior reverse engineering, graph cost audit, architecture proposals, adversarial evaluation) under a strict harness, with submission and baseline promotion kept under human control. The team also imported per-task winners from public notebooks, compared by validated cost and hash. All 400 tasks passed the local gate at a total modeled cost of 567,746.",
+      "key_points": [
+        "The team states that the biggest gains came from changing the representation, not from pruning graphs, and that its own architecture search stayed incomplete for lack of time",
+        "Remaining gaps to the per-task bests shown on a public dashboard were about 5.39 points on task 359, 4.34 on task 061, 4.32 on task 243 and 4.20 on task 054",
+        "Nine tasks reached 25 points at cost 0 or 1; a self-Einsum cut task 067 from cost 47 to 0",
+        "Typical accepted rewrites were small: task 058 144 to 138, task 059 465 to 437, task 148 2,496 to 2,310",
+        "The last round combined two donor wins and eleven local rewrites for 7628.02 to 7629.26",
+        "More than three thousand submission iterations; a lock was promoted only after the Kaggle row was polled, and remote evidence always overruled local estimates"
+      ],
+      "what_didnt_work": [
+        "Candidates that passed the visible examples and failed generated stress grids or remote scoring",
+        "Outputs that were argmax-correct but not exact one-hot, especially at background cells",
+        "Malformed Conv biases that gave machine-dependent results",
+        "Multi-stage Einsum contractions that materialized large tensors and were worse than native operators",
+        "Local ONNX Runtime rejected some LpPool graphs with negative strides and pads that the leaderboard accepted"
+      ],
+      "stack": ["onnx", "einsum", "lppool", "low-rank-factorization", "llm-agents", "chatgpt", "validation-harness", "public-notebook-donors"]
+    },
+    {
+      "id": "neurogolf-2026/u1",
+      "rank": null,
+      "team": "Turkish Golfers",
+      "medal": "bronze",
+      "score": "7454.84",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/from-arc-rules-to-tiny-onnx-graphs-our-neurogolf", "kind": "kaggle_writeup", "access": "fetched", "note": "The write-up reports 173rd of 3,061 teams and a bronze medal. The final leaderboard has 2,963 teams and its rows below 49 were not read, so the final rank is not established."}
+      ],
+      "summary": "Two people hand-built and revised ONNX graphs task by task with LLMs as copilots, starting from existing uploaded models and an anchor submission of about 5,554.69. Each task went through rule decoding, cost measurement, candidate design, stress tests and a locked replacement, and the bundle changed one task or a small group at a time.",
+      "key_points": [
+        "The result came from accumulating many small and medium-sized gains, with no single large breakthrough",
+        "Cost reductions against the uploaded models on the listed tasks: 064 10,445 to 5,411, 080 9,262 to 3,437, 176 210 to 116, 214 324 to 234, 166 24 to 20, 111 203 to 193",
+        "Rule: AI proposes, deterministic tooling verifies, and the human decides what enters the submission",
+        "Stress tests over marker positions, input sizes, color pairs and translations, with tens or hundreds of thousands of configurations on some tasks",
+        "Tasks judged to be at or near a safe lower bound were left unchanged, and the write-up counts proving that a model cannot safely be improved as a success",
+        "Submissions replaced one task or a small group, then gains were locked or rolled back by the leaderboard result"
+      ],
+      "what_didnt_work": [
+        "Compact Einsum designs with a low symbolic parameter count but huge internal temporaries were impractical, although task 166 is a single Einsum with zero intermediate memory",
+        "Sparse initializers were rejected by strict shape inference or ONNX Runtime",
+        "Shortened initializer shapes passed the checker but gave undefined or nondeterministic values",
+        "Optimizing file size, which did not track the score",
+        "Replacing many models at once made regressions hard to diagnose",
+        "Quantization candidates whose ONNX Runtime requantization differed from the NumPy prototype"
+      ],
+      "stack": ["onnx", "conv", "qlinearconv", "convinteger", "gather", "einsum", "llm-copilot", "stress-tests", "arc-gen"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "neurogolf-2026/i1",
+      "title": "Agents were steered to replace a task's representation, because a rewrite gained about ten times more than trimming the existing graph",
+      "category": "search_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 measured that architectural rewrites averaged +0.5 per task against +0.05 for optimizing an existing graph and always told its agents to look for a better architecture. Rank 3 made Codex price full rewrites first (a direct implementation, a small finite certificate, a solution that reads the input again only at the output) and reports that most large gains came from changing the representation completely. In rank 2, one member found replacing the representation usually more effective than deleting nodes and another asked for an aggressive rewrite after three rounds without improvement. Rank 5 switched representation whenever local shrinking stalled.",
+      "field_did": "The bronze team started every task from the existing uploaded model and reports that its result came from accumulating many small and medium-sized gains; it left tasks it judged near a safe lower bound unchanged. Rank 34 says its grinding plateaued because the agents optimized inside the same assumptions and produced polished local optima, and it found six full-score rewrites only after the deadline. Ranks 17 and 36 state the same principle as the gold teams (rank 17 logged rewrites beating tweaks about 10x) but rank 36 says its architecture search stayed incomplete, with gaps of 4 to 5 points on single tasks, and its listed rewrites cut cost by a few percent. The gap was in how consistently the rewrite was forced, not in knowing about it.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The score is 25 - ln(cost), so removing a few nodes from a graph of cost 5,000 moves the score by hundredths, while a representation that costs 200 moves it by three points. An agent that is shown the current graph anchors on it; only a different encoding of the rule changes the order of magnitude of the cost.",
+      "impact": "Rank 1: rewrites averaged +0.5 per task against +0.05 for optimizing an existing graph. Rank 3: task 349 from 16.516 to 19.677 (cost 4,839 to 205) and task 367 from 16.459 to 19.553 (cost 5,120 to 232).",
+      "transfer": "When the metric is logarithmic in size or cost, measure the average gain of a rewrite against the average gain of a local edit in the first week, and if the rewrite wins, make the agent price two or three different representations before it may touch the incumbent.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/1st-place-kaggle-agent", "quote": "Therefore agents were always encouraged to explore and find better architectures.", "note": "Introduction, with the +0.5 against +0.05 averages"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/3rd-place-solution-writeup", "quote": "Most of our large gains came from changing the representation completely, not from removing a few ONNX nodes.", "note": "Tasks 349 and 367"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/work-in-progress-2nd-place-neurogolf-team", "note": "Rank 2: Jin Niu on replacing the representation, Geremie on the aggressive rewrite after three rounds"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/6th-place-solution-claudex", "quote": "If local shrinking stalled, switch representation instead of only polishing the same graph.", "note": "Rank 5"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/from-arc-rules-to-tiny-onnx-graphs-our-neurogolf", "note": "Bronze team: many small and medium-sized gains, per-task table of cost reductions"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/38th-place-solo-213-hours-of-autonomous-multi-mod", "note": "Rank 34: grinding plateaued near the frontier"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/neurogolf-as-program-synthesis-a-guarded-agent-lo", "note": "Rank 36: architecture search remained incomplete; remaining gaps per task"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["representation change", "architecture rewrite", "local optimum", "plateau", "code golf", "onnx golf", "llm agents", "log cost metric"]
+    },
+    {
+      "id": "neurogolf-2026/i2",
+      "title": "Prompts that name a concrete score target known to be reachable broke the agents' habit of declaring a task optimal",
+      "category": "llm_prompting_finetuning",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 gave each single-task agent a target gain, usually +0.5 to +1.5, with the statement that another competitor had achieved it, and reports that this cut token usage a lot and broke a plateau. Rank 2 prompted with a similar task that scored 2 points higher and continued sessions until two or three rounds gave nothing. Rank 5 put a target improvement of 0.1 to 0.5 into every Codex prompt. Rank 9 took its targets from public five-task bucket totals posted in a discussion thread.",
+      "field_did": "The configuration without the idea is rank 1's own earlier prompt, improve this task for 2 hours, which gave +0.05 to +0.2 per round and stalled. Lower-ranked write-ups show the same stall without a systematic answer: the rank 17 author reports that every model eventually declared some task already optimal and overcame it case by case by re-explaining the task; rank 34 lists floor claims that should have expired and a full-score lane that should have started on day one; rank 36 lists gaps of 4 to 5 points to the bests on a public dashboard that it did not close. The bronze team counted a proof that a model cannot be improved as a success.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A coding agent stops when it believes it has reached a floor, and in this task the floor it believed in was often several points above the true one. A target that is known to be attainable removes the option of stopping and tells the agent how radical the change has to be: +1.5 cannot come from deleting a node.",
+      "impact": "Rank 1: open-ended rounds gave +0.05 to +0.2; target-based prompts aimed at +0.5 to +1.5 and broke the plateau (no total given).",
+      "transfer": "When agents optimize many independent instances and per-instance bests of other teams can be read or inferred from the leaderboard, put the gap to that best into the prompt as a required gain and forbid the answer that the current solution is optimal.",
+      "ranks": [1, 2, 5, 9],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/discussion/726799", "quote": "we noticed that this was not only token-inefficient but was also stalling progress.", "note": "On open-ended optimization prompts, before the target-based prompt"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/work-in-progress-2nd-place-neurogolf-team", "note": "Vu's common prompt naming a similar task that scored 2 points higher"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/6th-place-solution-claudex", "note": "Rank 5: target_base, usually 0.1 to 0.5, in the Codex task prompt"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/9th-place-solution", "note": "Rank 9: ChatGPT was told to close the gap to the bucket totals of a public thread"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/i-deleted-my-entire-project-6-days-before-the-dead", "note": "Rank 17: every model eventually declared some task already optimal"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/38th-place-solo-213-hours-of-autonomous-multi-mod", "note": "Rank 34: floor claims should expire; full-score lane from day one"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["target-based prompting", "goal prompt", "agent gives up", "already optimal", "floor claim", "token efficiency", "codex", "chatgpt pro", "claude code"]
+    },
+    {
+      "id": "neurogolf-2026/i3",
+      "title": "A shared trick cookbook and scheduled cross-task passes turned one task's breakthrough into gains on many tasks",
+      "category": "teamwork_process",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 looped single-task exploration, trace analysis that mined new tricks into a cookbook, and multi-task sessions that applied them elsewhere, and calls the cookbook likely the central pillar of its solution. Rank 3 transferred the rewrite of task 349 to task 367 for another +3.094 and kept a ledger of rejected ideas so that no agent retried one. Rank 4 ran an idiom system in which agents voted on tricks and added new ones; one idiom, the float32 rounding-collision selector, collected 89 measured +2 votes. Rank 2 kept a techniques file of about 50k lines and a tricks file pruned after 14 days without use, and rank 9 merged only tricks confirmed online into its shared file.",
+      "field_did": "Rank 34 built its transfer loop only after the deadline: a mechanism found for task 053 then carried to four more tasks, and the six new full-score tasks of that phase, one of them from a different idea, added +16.33 net, none of which counted for its official score. Rank 22 micro-golfed and re-audited its portfolio for six days at +3 to +52 per day and gained +79 to +150 per day once it ran all-task rounds in the last six days; the author says an earlier start would have given a chance at gold. The bronze team describes a per-task workflow; it reused one technique, a quadratic color classifier, in several tasks but names no scheduled transfer step.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The 400 tasks share a small number of mechanisms (tiling, reflection, color remapping, object selection), so a trick is worth its gain times the number of tasks it fits. Agents working one task at a time rediscover or never see a trick found elsewhere; rank 1 describes this as a needle-in-a-haystack problem.",
+      "impact": "Rank 3: task 367 +3.094 from the transfer of task 349's approach. Rank 4: one idiom, the float32 rounding-collision selector, with 89 measured +2 votes against 8 failures. Rank 34, after the deadline: +16.33 net from six new full-score tasks, four of them by transfer of the task 053 mechanism. Rank 22: +123.50 and +149.56 on the first two days of all-task rounds.",
+      "transfer": "When a competition is many small instances that share structure, keep one curated file of confirmed tricks and negative results, cluster the instances, and after every breakthrough run a pass that tries the new mechanism on every similar instance.",
+      "ranks": [1, 2, 3, 4, 9],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/discussion/726799", "quote": "This is likely the central pillar of our solution.", "note": "On the cookbook; also the exploration, mining, exploitation loop"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/3rd-place-solution-writeup", "quote": "the agent never retries the same idea twice.", "note": "History files; transfer from task 349 to task 367"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/4th-place-solution-writeup", "note": "Idiom system with voting; 89 confirmations are for the ULP-collision selector idiom alone"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/work-in-progress-2nd-place-neurogolf-team", "note": "Rank 2: techniques file of about 50k lines, tricks deleted after 14 days without use"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/9th-place-solution", "note": "Rank 9: a serialized step merged only the successes confirmed online"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/38th-place-solo-213-hours-of-autonomous-multi-mod", "quote": "One strange success is not one task solved; it is a new search operator for every task.", "note": "Rank 34, post-deadline portfolio-transfer loop"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/25th-place-solution-documenting-12-days-of-grind", "note": "Rank 22: daily gains before and after the all-task rounds"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["cookbook", "knowledge base", "cross-task transfer", "negative knowledge", "agent memory", "idioms", "task clustering", "multi-agent"]
+    },
+    {
+      "id": "neurogolf-2026/i4",
+      "title": "Reading the cost rules literally (output tensor and computation are free) led to single-Einsum graphs with zero charged memory and float32 rounding tricks",
+      "category": "metric_optimization",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 4's final submission has 224 single-node models out of 400, 193 of them an Einsum, with nine tasks at the full 25 points, and it used float32 rounding collisions inside an Einsum as selectors that store two tap parameters instead of a coordinate table. Rank 2 forced a zero-memory Einsum in its prompts, split contractions that exceeded the 52-variable limit, and used subnormal rounding as a count threshold. Rank 9 solved task 001 with one 226-operand Einsum at cost 98 and zero memory. Rank 5 built the full one-hot tensor only at the final output whenever possible and treated MACs as free.",
+      "field_did": "The bronze team lists Einsum with a low symbolic parameter count as impractical because of huge internal temporaries and names convolutions, quantized convolutions, Gather and Transpose as its most useful operators, although its task 166 is a single Einsum with zero intermediate memory. Rank 22's technique list is likewise convolution and quantized-operator based, though it did sink work into the free output tensor. Rank 36 used a single final Einsum on some tasks and reached nine tasks at 25 points, but reports that multi-stage Einsum contractions were often worse than native operators; rank 34 says a Boolean abstraction that erased float32 behavior hid solutions from it. So the silver teams used the idea in part, and the bronze team rarely.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Cost counts initializer elements plus charged intermediate memory, not the graph output and, after the May 6 reset, not computation. A single contraction from the input to the output therefore pays only for its small factor tensors, however many operands and however much arithmetic it needs, while any pipeline that materializes a full-canvas intermediate (the one-hot grid is [1,10,30,30], 9,000 elements) is charged for it.",
+      "impact": "Rank 4: 224 one-node models, nine tasks at 25 points, a 2-parameter Einsum scoring 24.307 on task 267. Rank 9: task 001 at cost 98, task 017 from 60 to 10. No source gives a total attributable to Einsum alone.",
+      "transfer": "When the metric charges some resources and not others, write down exactly what is free (here the output tensor, re-reading the input, and arithmetic) and search first for solutions that spend only the free resources, even if they are slow or numerically odd.",
+      "ranks": [2, 4, 5, 9],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/4th-place-solution-writeup", "note": "Counts of one-node and Einsum models; fp32 rounding collisions"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/work-in-progress-2nd-place-neurogolf-team", "note": "Rank 2: Geremie on the forced zero-memory Einsum and the 52-variable split, Jacek on the subnormal count threshold"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/9th-place-solution", "quote": "The graph output tensor was not charged as intermediate memory.", "note": "Task 001 as one 226-operand Einsum"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/6th-place-solution-claudex", "quote": "MACs are free, while stored tensors, initializers, and charged intermediate memory are expensive.", "note": "Cost rules"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/from-arc-rules-to-tiny-onnx-graphs-our-neurogolf", "note": "Bronze team: impractical Einsum listed under what did not work"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/neurogolf-as-program-synthesis-a-guarded-agent-lo", "note": "Rank 36: multi-stage Einsum contractions worse than native operators"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["einsum", "zero memory", "cost accounting", "free output tensor", "fp32", "float32 underflow", "rounding", "onnx", "metric loophole"]
+    },
+    {
+      "id": "neurogolf-2026/i5",
+      "title": "Runtime was budgeted per task, so heavy low-cost graphs could be submitted without timing out the scoring run",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 4 stored the local evaluation time of every model version and assembled the submission to maximize score under a budget of summed evaluation time, because the best model of every task together could be too slow to finish. Rank 2 ran a Codex session around the clock that re-ordered the Einsums of its best files for speed and kept per-task timing and a table of slow tasks. Rank 9 treated contraction order as part of the model and cut the runtime of task 001 by about 13%, and later that of a larger 274-operand version of the same task by about 16%, each at identical cost. Rank 5 kept an equal-score model when it ran faster and replaced Einsum graphs that were too heavy.",
+      "field_did": "Rank 17 had models that ran in 2 seconds locally and timed out in the scoring window on Kaggle, and added a runtime gate only afterwards. Rank 34 needed repairs for near-timeout submissions, and its post-deadline artifact gave back 1.477 points in seven conservative runtime rollbacks. Rank 19 simply rejected any candidate that Codex could not reorder to run under 30 seconds. The bronze team lists compact Einsum designs with huge temporaries as impractical.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Because computation is not charged, the cheapest graphs are contractions with hundreds of operands, and rank 4 reports that some take hours on one CPU. The scoring run has a time limit, so each such graph competes with the others for seconds; without a budget a team either times out or forbids the heavy graphs and loses their points.",
+      "impact": "Rank 9: about 13% runtime cut on task 001 and about 16% on a later 274-operand version of it, each at identical cost. Rank 34: seven runtime rollbacks cost 1.477 points. No source isolates the score effect of runtime budgeting.",
+      "transfer": "When the metric rewards solutions that are cheap in one resource and the grader limits another (time), record the grader-side cost of every candidate from the start and choose the final set as a knapsack instead of taking the best candidate per instance.",
+      "ranks": [2, 4, 5, 9],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/4th-place-solution-writeup", "quote": "Runtime was therefore a first-class constraint", "note": "Submission assembly under a summed evaluation-time budget"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/9th-place-solution", "quote": "Contraction order therefore had to be preserved and validated like any other model parameter.", "note": "Task 001 runtime cuts"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/work-in-progress-2nd-place-neurogolf-team", "note": "Geremie's 24/7 Codex session re-ordering Einsums; Vu's slow-task table"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/6th-place-solution-claudex", "note": "Rank 5: equal score with better runtime was selected; very heavy Einsum graphs replaced when possible"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/i-deleted-my-entire-project-6-days-before-the-dead", "note": "Rank 17: models that ran in 2 seconds locally timed out on Kaggle"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/38th-place-solo-213-hours-of-autonomous-multi-mod", "note": "Rank 34: near-timeout submissions and runtime rollbacks"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["runtime budget", "timeout", "einsum contraction order", "knapsack", "submission assembly", "onnx runtime", "scoring time limit"]
+    },
+    {
+      "id": "neurogolf-2026/i6",
+      "title": "Top teams built local verification that reproduced the hidden generated cases and tracked leaderboard status per model, instead of learning about failures from zero scores",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 3 tested every candidate on a consensus set of 2,000 ARC-GEN examples per task that all top-10 Code Golf 2025 solutions reproduce, and also on unfiltered fresh ARC-GEN draws because consensus alone could be overfit. Rank 2 recovered the generator seed of the hidden suite and switched local evaluation to seed-generated samples, and kept a Kaggle verified flag on the stored solutions that had been submitted. Rank 4 kept a leaderboard status (unknown, correct, broken) per model and resolved unknown models with grouped probes and adaptive bisection. Ranks 2, 4 and 5 each added a check that a convolution bias vector is as long as the output-channel count; rank 4 says a shorter one could cause nondeterministic reads on the grader. Rank 5 ran 1,000 fresh ARC-GEN samples per candidate.",
+      "field_did": "Rank 22's first scored submission reached 6,800.57 because locally valid graphs broke in the Kaggle runtime. Rank 19 validated on an ARM Mac, where float cancellation differs from the x86 grader, and had a candidate pass locally and score zero. Rank 17 had out-of-bounds indexing pass local checks and fail the hidden tests. These teams fell back on the leaderboard as the referee and paid in submissions: 2,345 for rank 17, more than three thousand submission iterations for rank 36, 941 attempts for rank 22. Rank 17 ended with validated improvements it had no slots left to submit.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A network that fails one hidden case loses that task's whole score, which is far more than a typical improvement gains. The hidden cases come from public generators, so a team that samples those generators the right way, on the grader's platform, can decide correctness locally and keep its submissions for confirmation; a team without that oracle must discover each failure by bisection on the leaderboard.",
+      "impact": "Rank 2: 5 to 10 tasks per day scored 0.0 on the leaderboard despite passing locally, which the seed-matched samples largely reduced. Rank 3: task 367 passed 1,994 of 2,000 consensus examples. Rank 22: first scored submission 6,800.57, then a recovery to 7,187.29.",
+      "transfer": "When correctness is all-or-nothing on hidden cases drawn from a known generator, build the local test set from that generator at a scale of thousands per instance, run it on the grader's architecture and runtime version, and store a verified-on-leaderboard flag per artifact so that unverified ones never enter the final submission unnoticed.",
+      "ranks": [2, 3, 4, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/3rd-place-solution-writeup", "quote": "Even nearly perfect consensus was not enough to guarantee generalization.", "note": "Consensus set plus unfiltered fresh ARC-GEN"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/4th-place-solution-writeup", "quote": "Correct models preserved their local score, while broken models scored exactly zero on the leaderboard", "note": "Registry and leaderboard probes"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/work-in-progress-2nd-place-neurogolf-team", "note": "Vu and Yuichiro sections: 0.0 scores, seed-generated samples, Kaggle verified flag"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/6th-place-solution-claudex", "note": "Rank 5: Conv bias length check and 1,000 fresh ARC-GEN samples"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/21st-place-solution-representation-collapse", "note": "Rank 19: ARM against x86 float cancellation, task 262"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/25th-place-solution-documenting-12-days-of-grind", "note": "Rank 22: first scored attempt 6,800.57"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/i-deleted-my-entire-project-6-days-before-the-dead", "note": "Rank 17: out-of-bounds indexing, unbanked queue"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["local validation", "hidden tests", "arc-gen", "re-arc", "zero score", "overfitting examples", "conv bias", "float32 platform difference", "leaderboard probing", "bisection"]
+    },
+    {
+      "id": "neurogolf-2026/i7",
+      "title": "Several independent pipelines attacked the same tasks and pooled the networks they found",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 2 ran five pipelines, one per member, without much sharing between them, and calls this crucial for avoiding local optima; its candidates went into a shared solution database, though the write-up does not spell out how the best file per task was picked. Rank 1 ran three agent products (Claude Code, Codex, ChatGPT Pro) with different harnesses and sees an argument that trying so many approaches was a key part of its success. Rank 3 used the ChatGPT UI as a second attack on the tasks Codex was already optimizing, and about 30% of its last-week improvements came from it. Rank 5 split the tasks between two sub-teams and swapped the ranges after one or two days.",
+      "field_did": "The rank 19 author worked alone in one repository with a manually driven ChatGPT Pro loop, says that combining independent lines had a large effect for other teams, and would now run two independent repositories. Rank 17 ran one tournament of agents that saw each other's best solutions and inherited each other's notes, so its up to 64 agents were not independent of each other (the surveyor's reading; the author attributes his gap to lost time). Rank 34 routed several models through one dispatcher and one incumbent bank and reports polished local optima. Rank 36 did import per-task winners from public notebooks, which added two donor wins in its last round.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Tasks are scored independently and the submission is one file per task, so merging is a free per-task maximum with no blending risk. A pipeline that always starts from its own incumbent converges to one representation per task; an independent pipeline that never saw that incumbent often lands in a different, cheaper one.",
+      "impact": "Rank 3: about 70% of last-week improvements from Codex and about 30% from the ChatGPT UI. No source gives a score for merging alone.",
+      "transfer": "When the score is a sum over independent instances and the best solution per instance can be picked freely, run at least two pipelines that do not share incumbents or notes for a while, then merge per instance and exchange what each found.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/work-in-progress-2nd-place-neurogolf-team", "quote": "I think this was crucial for us avoiding local optimas!", "note": "Five independent pipelines"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/discussion/726799", "quote": "trying so many different approaches is a key component of our success", "note": "Rank 1 on diversity of agents and harnesses"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/6th-place-solution-claudex", "note": "Two sub-teams of 200 tasks swapping ranges"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/3rd-place-solution-writeup", "note": "Rank 3: ChatGPT UI as a second attack; about 70% and 30% of the last week's improvements"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/21st-place-solution-representation-collapse", "note": "Rank 19: would run two independent repositories; effect for other teams"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["independent pipelines", "per-task best-of", "team merge", "diversity", "local optima", "multi-agent", "solo vs team"]
+    },
+    {
+      "id": "neurogolf-2026/i8",
+      "title": "Recovering the seed of the hidden test generator through leaderboard error messages gave seed-matched verification and memorization on some tasks",
+      "category": "leak_exploitation",
+      "gap_type": "novel_idea",
+      "winners_did": "A rank 2 member reconstructed the first hidden input of one task in 30 submissions by using two distinguishable error messages as a one-bit channel, found base_seed 33550336 by searching locally for seeds that reproduce that input, and confirmed it with leaderboard probes on other tasks; seeds were bounded by encoding them into the score through an artificially small value_info shape. The team then replaced its random local samples with seed-generated ones and, after the host confirmed eligibility, used input-fingerprint and evaluation-order memorization on some tasks, with 319 and 048 named as successes.",
+      "field_did": "None of the other eleven write-ups read mentions the seed; they sampled the public generators at random (70 to 2,000 samples per task) and treated leaderboard zeros as the signal for hidden-case failures. Rank 3 explicitly rejected lookup tables as solutions that fail on fresh draws. Whether teams that did not write about it also knew the seed is not established.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "With the seed, the hidden suite is known, so local checks run on matching cases, and the team says the daily zeros were largely reduced. Memorizing the suite had limits: the team reports that more than half of its memorization-based tasks still scored below the first-place solutions, because a lookup must store data and stored data is what the metric charges.",
+      "impact": "30 submissions to reconstruct one hidden input, plus leaderboard probes whose number is not given. Seed-generated samples largely reduced the 5 to 10 tasks per day that scored 0.0. More than half of the memorization-based tasks still scored below the first-place solutions (rank 2's statement). No score total is given.",
+      "transfer": "When a hidden test set is generated by public code, check whether the grader leaks one bit per submission (distinct error messages, score encodings) before the last month, ask the host whether using it is allowed, and expect the main gain to be reliable local validation.",
+      "ranks": [2],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/work-in-progress-2nd-place-neurogolf-team", "quote": "Memorization was useful on some tasks, but it was by no means universally superior to generic solutions.", "note": "Yuichiro's section on seed cracking and memorization"},
+        {"url": "https://www.kaggle.com/competitions/neurogolf-2026/writeups/3rd-place-solution-writeup", "note": "Rank 3: lookup tables passed consensus and failed on fresh draws"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["seed cracking", "side channel", "error message oracle", "memorization", "lookup table", "hidden test generator", "leaderboard probing", "leak"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "The leaderboard extract returned only ranks 9 to 49, so the scores of ranks 1 to 8 and the bronze cutoff were not read; rank 1's 8314 comes from a commenter. Team names for ranks 3, 4, 17, 19 and 22 are not in the extracts. The rank 1 pages are an introduction and a pipeline overview; the announced full solution was not found. The rank 2 page is marked work in progress and the rank 9 page is a draft whose numbers end on May 26. Ranks 6, 7, 8, 10, 14 and 26 have write-ups that were not read, the rank 37 URL returned 404, and three further write-ups from the discussion list (71st, 78th, a solo bronze) were not located. The bronze team's final rank is unknown: it reports 173rd of 3,061, and the final leaderboard has 2,963 teams. The trait no_hidden_test is used in the sense that the public score was the final score; correctness was still checked on hidden generated cases. Quotes were returned by a small extraction model and may differ from the page in punctuation. No write-up quantifies token or compute spend."
+  }
+}

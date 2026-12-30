@@ -1,0 +1,754 @@
+{
+  "schema_version": 1,
+  "slug": "waveform-inversion",
+  "title": "Yale/UNC-CH - Geophysical Waveform Inversion",
+  "url": "https://www.kaggle.com/competitions/waveform-inversion",
+  "year": 2025,
+  "kind": "research",
+  "domains": ["signal_sensor", "image"],
+  "task_types": ["regression", "image_generation"],
+  "traits": [
+    "synthetic_data",
+    "large_data",
+    "compute_heavy",
+    "unlabeled_data_available",
+    "external_data_allowed",
+    "group_structure",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Mean Absolute Error",
+  "n_teams": 1365,
+  "summary": "Full waveform inversion as supervised learning: predict a 70x70 subsurface velocity map (values 1500 to 4500) from simulated seismic recordings of shape (5 sources, 1000 time steps, 70 receivers), on OpenFWI data from ten families (FlatVel, CurveVel, FlatFault, CurveFault and Style, each in an A and a B variant). The input is the output of a known acoustic wave simulator applied to the target, so anyone who reproduces that simulator can label new data exactly, check any prediction against the measured input, and do both on the test set. The data is large (about 470k samples, roughly 600 GB) and the error concentrates in a few families such as Style_B and CurveFault_B.",
+  "baseline": "Bartley's public notebooks set the default: a U-Net with a pretrained ConvNeXt or CAFormer encoder trained on the OpenFWI pairs as given, with horizontal flip as the only augmentation. The 'CAFormer - Full Resolution Improved' notebook scores 28.81635 private, which is worse than rank 50 (23.64); its exact rank was not read. Rank 45 (silver, 23.1) is that code trained on five backbones (150 to 258 epochs per ConvNeXt or CAFormer run, 50 for InternImage), with a weighted median of submissions as the final entry and no synthetic data.",
+  "what_separated_top": "The top teams got a copy of the host's forward simulator running (their own GPU port or a public notebook's) and used it as an unlimited source of exact supervision: new (velocity, seismic) pairs from augmented or blended velocity maps (ranks 1, 3, 4, 5, 6, 9; 10x or more at ranks 1, 3, 4, 5 and 6), exactly labelled test-like pairs made by simulating their own test predictions (ranks 1 and 6), or direct physics inversion of each test sample from a neural initial guess (ranks 2 and 5). The field trained the public ConvNeXt/CAFormer U-Net on the fixed dataset, where larger models overfit and extra epochs ran out near 23 MAE.",
+  "leaderboard_note": "Private scores (MAE, lower is better): rank 1 6.92, rank 2 7.66, rank 3 8.43, rank 6 8.93, rank 7 10.73, gold cutoff (rank 12) 12.42, rank 21 13.93, rank 22 16.05, rank 49 (still silver) 23.60. The silver cutoff (rank 68 by Kaggle's 5% rule) and the bronze cutoff were not read. No shake-up: the rank 1 write-up notes that no team in the top 28 changed place, and every team that reports both scores (ranks 1, 3, 6, 24, 45) has public and private within 0.1 of each other. Rank 3's leaderboard score comes from a submission with an inference bug; the author reports 7.99 private after the fix, which does not change the rank.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/waveform-inversion/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Read through the reader proxy. Ranks 1 to 6, 9, 10, 12, 14, 15, 20, 22, 24 and 45 and everything past rank 49 were missing from the returned text; the rows shown carry the medal (rank 11 gold, rank 13 silver, rank 49 silver)."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/waveform-inversion/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric, dates (8 April to 30 June 2025), 1,365 teams, 22,838 submissions, CSV submission."
+    },
+    {
+      "url": "https://clist.by/standings/yaleunc-ch-geophysical-waveform-inversion-physics-signal-processing-mean-absolute-error-58867809/",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Third-party mirror of the final standings; source of the scores for the ranks the Kaggle leaderboard extract dropped (ranks 1 to 6, 9, 10, 12, 20, 22, 24). Only ranks 1 to 50 were shown."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 656 at offset 95000 lists 15 write-ups by discussion id (ranks 1, 2, 3, 4, 5, 6, 9, 10, 12, 14, 15, 20, 22, 24, 45)."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/waveform-inversion/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list; many titles were missing from the returned text. It shows a thread 'The solution ranked 68th' (no URL returned, not read)."
+    },
+    {
+      "url": "https://www.kaggle.com/code/brendanartley/caformer-full-resolution-improved",
+      "kind": "kaggle_notebook",
+      "access": "fetched",
+      "note": "Only the page header came back: private score 28.81635, 48 min on T4 x2, inputs are the 'OpenFWI Preprocessed 72x72' datasets. The notebook body was not readable. Ranks 2, 6, 9, 20, 24 and 45 all name this notebook or its ConvNeXt sibling as their starting point."
+    },
+    {
+      "url": "https://www.kaggle.com/code/brendanartley/hgnet-v2-starter",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Earlier starter by the same author on 72x72 preprocessed data; the search summary gives private 61.14. The same summary gives 33.2 for the author's 'ConvNeXt - Full Resolution Baseline'."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "waveform-inversion/r1",
+      "rank": 1,
+      "team": "Harshit Sheoran",
+      "medal": "gold",
+      "score": "6.92",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/harshit-sheoran-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/waveform-inversion/discussion/587388"
+        },
+        {
+          "url": "https://www.kaggle.com/code/harshitsheoran/yale-fwi-vit-architecture?scriptVersionId=248201360",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo win with a plain Vision Transformer and a linear head, no U-Net and no decoder: vit_small_patch14_reg4_dinov2 with RoPE on the seismic input rearranged from (5, 1000, 70) to one 350x350 image, output through a sigmoid scaled to (1500, 4500), MAE loss. It was pretrained on about 4.7M simulated samples (10x the data) made by cropping and affine-warping existing velocity maps, and after every epoch the model's predictions on validation and test were forward-modelled into new training pairs ('Iterative Pseudo'). A 'Top4' version, trained further on CurveFault_B, CurveVel_B, Style_A and Style_B data only, replaces the predictions for those families. About 15 days on 4x RTX 5090.",
+      "key_points": [
+        "Rearranging the (5, 1000, 70) input into a single (1, 350, 350) image instead of resizing to 350x70 moved CV from 46.9 to 32.5",
+        "ViT with a linear head instead of an encoder-decoder; the author found RoPE to be 'the majority of the bottleneck', and ViT + RoPE with DINOv2 weights went under 26 MAE before synthetic data",
+        "Synthetic data: FiveCrop and 5x RandomAffine of existing velocity maps pushed through a public forward-modelling notebook that the author sped up with torch.compile, about 4.7M samples",
+        "Iterative Pseudo: after each epoch predict validation and test (about 95k samples), forward-model the predictions into seismic inputs and train on those pairs in the next epoch",
+        "Top4: the model trained further on four families only: CV 7.5, public/private 7.0/7.0; adding an 896x896 Top4 model: CV 7.28, public/private 6.9/6.9",
+        "The author judged the model 'severely underfitting' and wrote that a larger image size and restarted training could lead to much better scores; the write-up counts 570 epochs with pretraining epochs weighted 10x",
+        "AdamW, LR 1e-4 with cosine annealing to about 1e-5, horizontal flip, flip TTA, EMA; 440k train and 30k validation samples"
+      ],
+      "what_didnt_work": [
+        "Heuristic and diffusion-based generation of new velocity maps",
+        "Base and large backbones in the earlier encoder-decoder variant (CV 28 with small) overfit on the original data",
+        "Regenerating the pretraining data with an exact forward simulation was not done for lack of time"
+      ],
+      "stack": ["vit", "dinov2", "vit_small_patch14_reg4_dinov2", "rope", "eva02", "forward-modeling", "synthetic-data", "pseudo-labeling", "ema", "adamw", "tta", "torch.compile", "timm"]
+    },
+    {
+      "id": "waveform-inversion/r2",
+      "rank": 2,
+      "team": "Jeroen Cottaar",
+      "medal": "gold",
+      "score": "7.66",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/jeroen-cottaar-2nd-place-solution-with-code-refine",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/waveform-inversion/discussion/587950"
+        },
+        {
+          "url": "https://www.kaggle.com/code/jeroencottaar/geophysical-waveform-inversion-2nd-place",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "No model training at all. The author took the unmodified public CAFormer notebook model (28.8) as an initial guess and refined every test sample with regularized full waveform inversion: minimize a prior cost plus the squared misfit between the simulated and the measured seismogram. The work went into a prior and a solver per data family and into custom CUDA kernels for the forward and adjoint simulation. Result 7.6, for about $700 of cloud compute.",
+      "key_points": [
+        "Cost c(x) = p(x) + ||s(x) - m||^2 with p the prior, s the simulated and m the measured seismogram; the public model's output is only the starting point, 28.8 to 7.6",
+        "Priors per family: 1D total variation for FlatVel, 2D total variation for the other layered families with near-flat areas forced exactly flat, and a Gaussian Process prior (squared-exponential kernel, hyperparameters by maximum likelihood on the training set for Style_A, different ones for Style_B) for the Style families",
+        "Solvers per family: one BFGS pass for FlatVel, BFGS then a Gauss-Newton step on the strongest 1073 SVD modes for Style_A, 1500 BFGS iterations plus a second pass for Style_B, three BFGS passes elsewhere",
+        "Public score by family: FlatVel_A+B under 0.1, Style_A 3.4, Style_B 44.4, the others 4.9, so one family carries most of the remaining error",
+        "Custom CUDA kernels: 30 ms forward and 70 ms backward on a V100 in double precision, plus a kernel for the BFGS overhead",
+        "The minimum velocity is an extra free parameter that the prior never penalizes"
+      ],
+      "what_didnt_work": [
+        "A variational auto-encoder as the Style_B prior only saw noise",
+        "Several preconditioners for BFGS and Gauss-Newton gave no benefit",
+        "Improving the deep learning model was not attempted"
+      ],
+      "stack": ["full-waveform-inversion", "bfgs", "gauss-newton", "total-variation", "gaussian-process", "cuda-kernel", "adjoint-method", "caformer", "public-notebook-init"]
+    },
+    {
+      "id": "waveform-inversion/r3",
+      "rank": 3,
+      "team": "tascj",
+      "medal": "gold",
+      "score": "8.43",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/tascj-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/waveform-inversion/discussion/587419"
+        },
+        {
+          "url": "https://github.com/tascj/kaggle-waveform-inversion",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "One eva02_large ViT with RoPE trained on the full OpenFWI data plus 16 passes of simulated data made by blending pairs of velocity maps, using a PyTorch GPU port of a public forward-modelling notebook. Training ran in three stages of rising input resolution with the Muon optimizer, and the final prediction blends the three stage checkpoints. More than 13 TB of storage and about 5.5 days on 4x A100 80G.",
+      "key_points": [
+        "Synthetic data by blending two velocity maps (alpha in [0.3, 0.7]): 8 repeats within the same family and 8 repeats across families, always within the same fold; more data helped consistently",
+        "Switching from AdamW to MuonWithAuxAdam (Muon on all Linear weights except the patch embedding, AdamW on the rest) took a short CurveFault_A run from 9.x to 7.x",
+        "Six source positions (isx = 120, 137, 154, 155, 172, 189) are simulated 'to enable fast hflip augmentation'",
+        "Input (5, 1000, 70) rearranged to (5, 250, 280) and interpolated to a square; the first third of the layers treat each source separately, then the sources are average-pooled; 16-dim patch outputs are pixel-shuffled to 72x72 and cropped to 70x70",
+        "Stage 1: 10 epochs, validation MAE 8.1; stage 2: one epoch at 14*35 input, 7.6; stage 3: one epoch on the validation data; blend 20/30/50, clip to 1500-4500 and round",
+        "After fixing an inference bug (the last seismic row was zeroed in training but not at inference) the submission scores 7.96 public and 7.99 private"
+      ],
+      "what_didnt_work": [
+        "Muon's overhead becomes noticeable at small batch sizes"
+      ],
+      "stack": ["vit", "eva02_large_patch14_clip_224", "rope", "muon", "pixel-shuffle", "forward-modeling", "synthetic-data", "mixup-velocity-blend", "progressive-resizing", "timm"]
+    },
+    {
+      "id": "waveform-inversion/r4",
+      "rank": 4,
+      "team": "greySnow",
+      "medal": "gold",
+      "score": "8.53",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/greysnow-4th-place-solution-for-the-gwi-competitio",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/waveform-inversion/discussion/587500"
+        },
+        {
+          "url": "https://github.com/shlomoron/GWI-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A custom 100M-parameter model that interlaces transformer and MaxViT-style 2D conv blocks, trained for about three weeks on TPU on probably more than 10M self-generated samples. Three models (no flip, all data flipped by exact re-simulation, Style-focused) are combined with per-family weights chosen through a family classifier, and predictions for the non-Style families are rounded and snapped to the dominant value of each layer.",
+      "key_points": [
+        "Probably more than 10M samples generated with a GPU Python simulator (about 13k samples per hour on a T4) on Kaggle and Colab GPUs: first heavy cut-mix across families with scaling and shifting, later the host's own generation method for CurveVel and CurveFault and cut-mix within each Style family",
+        "Exact flipped samples by re-simulating only the central source (the other four map onto each other); training on exact flips beat flip augmentation",
+        "Model: input 288x70x5 patched to 18x18x384, 28 conv + transformer blocks, projected to 70x70; the conv blocks 'help a lot with convergence'",
+        "Loss MAE plus a confidence head trained to predict its own MAE",
+        "A third model focused on Style families improved Style_B by about 2; two flip-variant models ensembled reached 8.7 on the leaderboard",
+        "Validation set of 10K samples, 1K per family, used to set per-family ensemble weights and to measure post-processing; about 10 checkpoints per model are averaged",
+        "Post-processing on validation: clip and round to integers outside the Style families 0.03, snapping grouped values to the most prominent value 0.1; the author says this decided 4th versus 5th place"
+      ],
+      "what_didnt_work": [
+        "Plain flip augmentation with flip TTA was worse than training on exactly re-simulated flips",
+        "Rounding hurts on Style families, which have many more distinct velocity values",
+        "The host's CurveFault generation could not be reproduced exactly"
+      ],
+      "stack": ["vit", "maxvit-conv-block", "tpu", "tensorflow", "forward-modeling", "synthetic-data", "cutmix", "confidence-loss", "family-classifier", "checkpoint-ensemble", "rounding-postprocess", "bfloat16"]
+    },
+    {
+      "id": "waveform-inversion/r5",
+      "rank": 5,
+      "team": "F A M A S",
+      "medal": "gold",
+      "score": "8.66",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/f-a-m-a-s-team-famas-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/waveform-inversion/discussion/587443"
+        }
+      ],
+      "summary": "A five-person team kept the public ConvFormer/CAFormer U-Net and scaled everything around it: eight versions of simulated data at 15x the official size with the hard families heavily oversampled, six models combined family-wise by hill climbing, and a differentiable PyTorch simulator that refines every prediction by gradient descent on the seismic misfit with family-specific regularization.",
+      "key_points": [
+        "Restored the host's simulator (about 0.4 s per sample, so generation was offline) and built augv1 to augv8: CutMix, MixUp, stretches, wave deformations, smooth multiplications, artificial faults, and a Perlin-noise generator for Style_A",
+        "Hard families (CurveFault_B, CurveVel_B, FlatFault_B, Style_A, Style_B) weighted much higher; CurveFault_B was over half of the training set in the last stages; synthetic data always mixed with competition data",
+        "Six ConvFormer/CAFormer U-Nets with single-model CV 10.26 to 12.0; ConvFormer beat CAFormer; raising feature-map resolution (72 to 144) was the first clear gain",
+        "Family-wise hill-climb ensemble routed by a family classifier, about 0.3 to 0.4 CV better than mean or median, except on CurveFault_B, where the median was 0.4 better",
+        "Post-processing by gradient descent through the simulator: TV loss with p < 1 for the layered families, per-pixel LR for Style; estimated gains Style_A 14, Style_B 6, CurveVel_B 2.0, CurveFault_B 1.5, FlatFault_B 1.0, FlatVel_B 0.95, CurveVel_A 0.4",
+        "Compute: 3x8 A100 + 2x4 A100 + 8x L20, plus rented 32x 4090"
+      ],
+      "what_didnt_work": [
+        "Training on synthetic data alone hurt the simpler families",
+        "Online generation was too slow at 0.4 s per sample",
+        "Runtime time-scaling augmentation gave a slight gain and was not used in the final pipeline",
+        "Hill climbing was 0.4 worse than the median on CurveFault_B"
+      ],
+      "stack": ["convformer", "caformer", "unet", "forward-modeling", "synthetic-data", "cutmix", "mixup", "perlin-noise", "hill-climbing", "family-classifier", "differentiable-simulator", "total-variation", "test-time-optimization"]
+    },
+    {
+      "id": "waveform-inversion/r6",
+      "rank": 6,
+      "team": "hyd",
+      "medal": "gold",
+      "score": "8.93",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/hyd-6th-place-solution-summary",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/waveform-inversion/discussion/587460"
+        }
+      ],
+      "summary": "Two models adapted from the public notebooks (ConvNeXtV2-Base and CaFormer-B36) trained for 60 epochs on about 10M simulated samples, then fine-tuned for two epochs on pairs made by forward-modelling their own predictions on the test and validation inputs. The second stage was found in the final hours and was the largest single gain.",
+      "key_points": [
+        "Stage 2 (test-time fine-tuning): predictions of two models with and without horizontal flip on 75,818 test and validation inputs, forward-modelled into about 300k pairs; ensemble public/private 9.9/10.0 to 8.8/8.9, CV 8.1 to 7.6",
+        "About 10M synthetic samples: 40% noise, rotation, scaling and shift of velocity maps, 40% Mixup, 20% DDIM-generated velocity maps",
+        "Inputs downsampled to (5, 500, 70) and stored as float16 to fit storage",
+        "Stage 1 single models: CaFormer CV 9.2, ConvNeXtV2 CV 10.2; after stage 2: 8.6 and 9.0",
+        "Training stopped 30 minutes before the deadline; the author expects more data and training would have helped further"
+      ],
+      "what_didnt_work": [],
+      "stack": ["convnextv2_base", "caformer_b36", "unet", "forward-modeling", "synthetic-data", "mixup", "ddim", "pseudo-labeling", "test-time-finetuning", "float16"]
+    },
+    {
+      "id": "waveform-inversion/r9",
+      "rank": 9,
+      "team": "Dieter",
+      "medal": "gold",
+      "score": "11.48",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/dieter-9th-place-custom-cuda-kernel-for-wave-propa",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo gold in a short time window with the public models unchanged (caformer_b36 and ConvNeXt scaled up to convnextv2_huge). The effort went into making the simulator fast enough to augment on the fly: shift, scale and rotate the velocity target, then re-simulate the seismogram on GPU with PyTorch, torch.compile, batching and a custom CUDA kernel, about 100x faster than the 3 s per target of the CPU code.",
+      "key_points": [
+        "'The main boost in score comes from augmentations': transform the target, then run proper wave propagation to get the matching seismogram",
+        "Simulation sped up about 100x over the original CPU code (3 s per target) so that it runs during training",
+        "Models and hyperparameters copied from the public notebooks; flat LR 0.0005, then 150 more epochs on a cosine schedule with higher sample weights for the difficult families",
+        "Validation split by file into 8 folds; the first week used only CurveFault_B as the hardest yet representative family",
+        "Each run's prediction is the median of its last 10 saved test predictions (one every 3 epochs); about 6 models over 3 folds are averaged"
+      ],
+      "what_didnt_work": [
+        "The author realized only two days before the end that only every second output pixel is scored, which would have halved training time",
+        "Model, fold and weighting choices were made 'by gut feeling' with a single final submission"
+      ],
+      "stack": ["caformer_b36", "convnextv2_huge", "unet", "cuda-kernel", "torch.compile", "forward-modeling", "on-the-fly-simulation", "checkpoint-median"]
+    },
+    {
+      "id": "waveform-inversion/r20",
+      "rank": 20,
+      "team": "CPMP",
+      "medal": "silver",
+      "score": "13.45",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/cpmp-20th-solution-caformer-data-generation",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo entry on the public CAFormer U-Net. The best gains came from forward-modelling the model's own test predictions into extra training pairs, an in-batch cycle-consistency loss on test inputs, a velocity-scaling augmentation with a median over 10 scales at test time, and deep supervision on the family label. The author validated on 20 files taken from a public notebook and lost the link between CV and leaderboard at about 12.",
+      "key_points": [
+        "Generating additional data from test predictions is what the author says worked best: (simulated seismic, predicted velocity) pairs, two or three copies of the test set, some with scaling or cropping applied first",
+        "In-batch method: every 6 training batches one test batch goes model to velocity to simulator to model, and the MAE between the two velocity predictions is back-propagated",
+        "Velocity scaling with alpha in [0.8, 1.2] implemented as stretching or shrinking the seismic data in time; at test time the median over 10 alpha values",
+        "Deep supervision: the family label (10 classes) as a linear-head target on the 9x9 bottleneck feature 'helped quite a bit'",
+        "Extra data with shifted source frequency and location from the host group's generation code gave about 1 on the leaderboard and was slow to train on"
+      ],
+      "what_didnt_work": [
+        "CV on 20 public files stopped correlating with the leaderboard at a CV of about 12; the author says the validation set should have been larger and random",
+        "Ten decoders routed by predicted family (99.55% accurate) improved CV but not the leaderboard",
+        "Back-propagating through the forward model was too slow",
+        "Other backbones, tried only in the last days, did not converge well enough to help"
+      ],
+      "stack": ["caformer", "unet", "forward-modeling", "pseudo-labeling", "cycle-consistency", "velocity-scaling-augmentation", "tta-median", "deep-supervision"]
+    },
+    {
+      "id": "waveform-inversion/r24",
+      "rank": 24,
+      "team": "sshiyu",
+      "medal": "silver",
+      "score": "16.40",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/sshiyu-24th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/waveform-inversion/discussion/587390"
+        }
+      ],
+      "summary": "The public CAFormer U-Net plus one main idea carried through six cycles: predict the test velocity maps with the current best model, forward-model them into a synthetic test set with the public simulator notebook, and train the next model on it. No other synthetic data was generated, but some cycles also used original OpenFWI data or the hard families. Public and private 16.4.",
+      "key_points": [
+        "Six cycles of predict test, simulate, retrain, each initialized from the current best model; the simulator 'is acting as a teacher to the model'",
+        "The forward modelling ran on CPU and had to be split over several instances because it was slow",
+        "The best model for the next cycle was chosen by leaderboard feedback",
+        "LR 1e-4 for stability, constant then cosine schedule"
+      ],
+      "what_didnt_work": [
+        "Mixing the original OpenFWI data or the hard families back into some cycles was, in hindsight, unnecessary",
+        "Many teams passed the author in the final stretch"
+      ],
+      "stack": ["caformer", "unet", "forward-modeling", "pseudo-labeling", "iterative-self-training"]
+    },
+    {
+      "id": "waveform-inversion/r27",
+      "rank": 27,
+      "team": "ymg_aq",
+      "medal": "silver",
+      "score": "17.86246",
+      "sources": [
+        {
+          "url": "https://note.com/ymg_aq/n/n78158f97704a",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Japanese blog post by the author; the rank comes from the leaderboard and the author's embedded tweet."
+        }
+      ],
+      "summary": "CAFormer with a UNet++ decoder and an added edge-smoothing loss, trained on a single GPU where one run over the roughly 600 GB of data took more than a week. Just before the deadline the author optimized the ensemble's output velocity maps directly with a parallelized JAX forward model (the post does not state the objective), which moved the score from 23.8 to 17.8.",
+      "key_points": [
+        "Direct optimization of the predicted velocity maps through a JAX forward model, started a few days before the deadline: 23.8 to 17.8",
+        "With one GPU and week-long runs only a few image-model trials were possible, which is why the author turned to direct optimization",
+        "The author describes ConvNeXt or CAFormer with a U-Net as the recipe of the strong public notebooks"
+      ],
+      "what_didnt_work": [],
+      "stack": ["caformer", "unet++", "edge-loss", "jax", "differentiable-simulator", "test-time-optimization"]
+    },
+    {
+      "id": "waveform-inversion/r45",
+      "rank": 45,
+      "team": "Iwa Iwa",
+      "medal": "silver",
+      "score": "23.1",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/iwa-iwa-45th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/waveform-inversion/discussion/587553"
+        }
+      ],
+      "summary": "Bartley's public code trained longer on the full OpenFWI data with no resizing, no augmentation and no synthetic data: ConvNeXt-Base and -Large and two CAFormers for 150 to 258 epochs per run and Flash InternImage for 50, with a weighted median of 9 submissions as the final entry. Public 23.2, private 23.1. The author names synthetic data and higher resolution as what the top teams had.",
+      "key_points": [
+        "Weighted median of 9 submissions: public 23.2 against 25.7 for the best single model (ConvNeXt-Base, 200 epochs, CV 23.87); simple median 23.4",
+        "On the fixed dataset ConvNeXt-Large was worse than Base (CV 26.08 against 25.58 at 150 epochs) with more overfitting and an earlier plateau",
+        "Hold-out of about 12% taken from the public code tracked the public leaderboard well",
+        "Restarting CosineAnnealingLR from the previous terminal LR was more stable than warm restarts; the author rates scheduling above backbone size",
+        "Speed-ups: torch.compile, fused AdamW, bfloat16 AMP on an RTX 3090 and an A100"
+      ],
+      "what_didnt_work": [
+        "Family-wise weighted means with a 99.5% accurate family classifier did not beat the plain median",
+        "EVA backbones never converged",
+        "Flash InternImage-b: unstable under AMP and about 210 minutes per epoch in FP32",
+        "Training on 100% of the data scored 26.6 to 27.7 public, slightly worse than the 88% split; the author later called that comparison premature because the runs differed in batch size and epochs"
+      ],
+      "stack": ["convnext_base", "convnext_large", "caformer_m36", "caformer_b36", "internimage", "unet", "weighted-median", "torch.compile", "public-notebook-base"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "waveform-inversion/i1",
+      "title": "Rebuilding the host's wave simulator on GPU turned a fixed 470k-sample dataset into about 5M to 10M exactly labelled samples",
+      "category": "synthetic_data_generation",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 1, 3, 4, 5, 6 and 9 made new velocity maps from the existing ones (crops and affine warps at rank 1, blends of two maps at rank 3, cut-mix with scaling and shifting at rank 4, CutMix, MixUp, stretches, artificial faults and Perlin noise for Style_A at rank 5, Mixup and DDIM samples at rank 6, shifts, scaling and rotation at rank 9) and paired them with seismograms from a forward simulator, either their own GPU port or a public notebook's: about 4.7M samples at rank 1, 16 extra passes at rank 3, 'probably more than 10M' at rank 4, 15x the official data at rank 5, about 10M at rank 6. Rank 9 made the simulator about 100x faster than the CPU code (GPU port, torch.compile, batching, then a custom CUDA kernel) so it could run during training. Rank 4 recomputed the central source of each flipped sample so that flips are physically exact, and rank 3 simulated a sixth source position to enable horizontal-flip augmentation.",
+      "field_did": "The public notebooks trained on the OpenFWI pairs as given with horizontal flip as the only augmentation (rank 5 says most public notebooks used flip). Rank 45 trained that code for up to 200 epochs with no augmentation and no synthetic data and ended at 23.1, and writes that synthetic data is where the top teams' gains came from. Ranks 24 and 27 generated no new velocity maps either; rank 24 only simulated its own test predictions.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The input is a deterministic function of the target, so a transformed velocity map plus one simulation is a correct new training pair, whereas an image augmentation applied to the seismogram is not. On the fixed dataset larger models overfit (rank 45's ConvNeXt-Large, rank 1's base and large backbones in its encoder-decoder variant); with simulator data the same models underfit, so data and epochs kept paying. Simulator speed set who could do this: the public code needed seconds per sample on CPU.",
+      "impact": "No clean ablation. Rank 9: 'the main boost in score comes from augmentations'. Rank 3: 'generating more data consistently leads to performance improvements'. Real data only on the public architecture: 23.1 (rank 45); the same architecture family with simulated data: 10.0 at rank 6 before its test-time fine-tuning and 11.5 at rank 9.",
+      "transfer": "When the input is a computable function of the target (a simulator, a renderer, a known degradation), spend the first week reproducing that function fast on GPU, then augment in target space and re-simulate instead of augmenting inputs. Check the reproduction against given pairs before generating at scale, and keep real data in the mix (rank 5 saw synthetic-only training hurt the easy families).",
+      "ranks": [1, 3, 4, 5, 6, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/dieter-9th-place-custom-cuda-kernel-for-wave-propa",
+          "quote": "The main boost in score comes from augmentations.",
+          "note": "Also: generation took 3 s per target on the original code and was not viable on the fly"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/tascj-3rd-place-solution",
+          "quote": "generating more data consistently leads to performance improvements.",
+          "note": "Training data section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/greysnow-4th-place-solution-for-the-gwi-competitio",
+          "quote": "Training on exact flipping was better than flip-augmenting",
+          "note": "Also states more than 10M generated samples"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/f-a-m-a-s-team-famas-5th-place-solution",
+          "quote": "it must be combined with the competition dataset for training",
+          "note": "Data generation section; also says most public notebooks used flip augmentation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/harshit-sheoran-1st-place-solution",
+          "note": "FiveCrop and 5x RandomAffine of velocity maps, about 4.7M samples, simulator sped up with torch.compile"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/iwa-iwa-45th-place-solution",
+          "quote": "My solution is developed based on Bartley's public code.",
+          "note": "Lists no resizing, no augmentation, no synthetic data; names synthetic data and higher resolution as the top teams' sources of gain"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["forward model", "simulator", "synthetic data", "data generation", "physics-consistent augmentation", "exact flip", "openfwi", "vel to seis", "inverse problem", "cuda kernel"]
+    },
+    {
+      "id": "waveform-inversion/i2",
+      "title": "Simulating the model's own test predictions gives exactly labelled test-like pairs, a pseudo-labeling loop without label noise",
+      "category": "pseudo_labeling",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 predicted validation and test after every epoch, forward-modelled the predicted velocity maps into seismograms and trained on those pairs in the next epoch. Rank 6 did the same once as a two-epoch final stage on about 300k pairs and gained about 1.1. Two silver teams built their result on the same loop: rank 24 ran it for six cycles as its main trick, with original OpenFWI data or hard families mixed into some of them, and rank 20 added an in-batch version (model, simulator, model again, MAE between the two predictions).",
+      "field_did": "The public notebooks and rank 45 (23.1) used the test inputs only for inference; rank 27 did not retrain on test-derived pairs either. The loop did not separate gold from silver: ranks 20 and 24 had it, and gold ranks 3, 4, 5 and 9 report no use of it. What it separated was 16.4 and better from the 23 that long training of the public code reached.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A wrong pseudo label normally teaches the wrong mapping. Here the pair (simulate(prediction), prediction) is always a correct pair, and its velocity map lies close to a real test map, so the loop moves the training distribution onto the test distribution at no label-noise cost. Each cycle brings the synthetic test set nearer to the real one.",
+      "impact": "Rank 6: ensemble public/private 9.9/10.0 to 8.8/8.9 and CV 8.1 to 7.6 from two epochs. Rank 24: the public CAFormer architecture reaches 16.4 after six cycles, some of which also used original data; the text gives no score from before the loop. Ranks 1 and 20 give no number.",
+      "transfer": "When the forward process from target to input is known and the test inputs are available, forward-simulate your test predictions and fine-tune on those pairs, iterating a few cycles. Apply the same treatment to the hold-out as to the test set so that validation still measures what the leaderboard measures.",
+      "ranks": [1, 6, 20, 24],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/hyd-6th-place-solution-summary",
+          "quote": "Discovered Stage 2’s significant impact in the final hours (~1.1 LB improvement).",
+          "note": "Score table for stage 1 and stage 2"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/harshit-sheoran-1st-place-solution",
+          "quote": "after every epoch, I predict on my validation and competition’s test set",
+          "note": "Section on Iterative Pseudo"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/sshiyu-24th-place-solution",
+          "quote": "the forward modelling simulation code is acting as a teacher to the model.",
+          "note": "Six cycles; public and private 16.4"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/cpmp-20th-solution-caformer-data-generation",
+          "quote": "Then I back propagate the MAE between vel2 and vel. This is quite effective.",
+          "note": "In-batch method; the write-up also says generating data from test predictions worked best"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/iwa-iwa-45th-place-solution",
+          "note": "Contrast: no pseudo-labeling and no synthetic data, 23.1 private"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pseudo labeling", "self-training", "test-time adaptation", "test-time fine-tuning", "cycle consistency", "forward model", "transductive", "iterative pseudo"]
+    },
+    {
+      "id": "waveform-inversion/i3",
+      "title": "Classical regularized waveform inversion from a neural initial guess took an unmodified public model from 28.8 to 7.6",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 2 trained nothing: it took the public CAFormer notebook's predictions as the starting point and minimized prior cost plus seismic misfit for every test sample with BFGS and Gauss-Newton on custom CUDA forward and adjoint kernels, with a prior per family (1D or 2D total variation for the layered families, a Gaussian Process for Style, with hyperparameters tuned on the training set stated for Style_A). Rank 5 ran gradient descent through a differentiable PyTorch simulator on top of its ensemble, with a TV loss with p < 1 for the layered families. Rank 27 optimized its ensemble's velocity maps directly through a JAX forward model just before the deadline; the post does not state the objective or any prior.",
+      "field_did": "The default was pure learned inversion: the public notebooks, rank 45, and also gold ranks 1, 3, 4, 6 and 9 never compared a prediction with the measured seismogram at inference. Rank 20 tried to back-propagate through the forward model and found it too slow. Rank 27 found the idea just before the deadline and mentions no prior in that step, stopping at 17.8.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The measured seismogram contains the answer up to the ill-posedness of the inversion, and a neural prediction removes most of that ill-posedness by starting the optimizer near the solution. What is left is decided by the prior: piecewise-constant families are recovered almost exactly under total variation (rank 2 scores under 0.1 on FlatVel), while the smooth Style_B family stays at 44.4 even with a tuned GP prior.",
+      "impact": "Rank 2: 28.8 to 7.6 with no training, about $700 of compute. Rank 27: 23.8 to 17.8. Rank 5 estimates per-family gains from post-processing of 14 (Style_A), 6 (Style_B), 2.0 (CurveVel_B), 1.5 (CurveFault_B).",
+      "transfer": "When a differentiable or adjoint-capable forward model exists, treat the network output as an initial guess and optimize each test sample against its own measurement. Budget time for a fast simulator kernel and for a prior per data regime: total variation where targets are piecewise constant, a fitted Gaussian Process or similar where they are smooth.",
+      "ranks": [2, 5, 27],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/jeroen-cottaar-2nd-place-solution-with-code-refine",
+          "quote": "I start with a rough deep learning model that would score 28.8 on the competition metric",
+          "note": "The model is the unmodified public CAFormer notebook; next sentence: refined by FWI to 7.6"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/jeroen-cottaar-2nd-place-solution-with-code-refine",
+          "quote": "FWI is much easier when you start close to the solution.",
+          "note": "Per-family priors, solvers and public scores"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/f-a-m-a-s-team-famas-5th-place-solution",
+          "quote": "use p < 1 for the p-norm to encourage sharp edges.",
+          "note": "Post-processing section with the table of estimated gains per family"
+        },
+        {
+          "url": "https://note.com/ymg_aq/n/n78158f97704a",
+          "note": "Rank 27: direct optimization of the ensemble output with a JAX forward model, 23.8 to 17.8, found just before the deadline"
+        },
+        {
+          "url": "https://www.kaggle.com/code/brendanartley/caformer-full-resolution-improved",
+          "note": "The public starting model, private score 28.81635"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["FWI", "full waveform inversion", "physics-based refinement", "test-time optimization", "BFGS", "Gauss-Newton", "total variation prior", "gaussian process prior", "differentiable simulator", "adjoint", "hybrid ML physics"]
+    },
+    {
+      "id": "waveform-inversion/i4",
+      "title": "Top teams spent training data, models and priors on the few families that held the error, not only family-wise ensemble weights",
+      "category": "data_understanding",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 trained its model further on CurveFault_B, CurveVel_B, Style_A and Style_B data only ('Top4') and substituted that version's predictions for those families. Rank 5 weighted the hard families until CurveFault_B was over half of the training set and built a dedicated Perlin-noise generator for Style_A. Rank 4 trained a third model focused on the Style families. Rank 9 raised sample weights for the difficult families in the last 150 epochs. Rank 2 designed a separate prior and solver per family. Ranks 4 and 5 also routed ensembling and post-processing through a family classifier.",
+      "field_did": "The lower-ranked teams that used family structure used it only at the output: rank 45 tried family-wise weighted means with a 99.5% accurate classifier and found no gain over a median; rank 20 tried ten decoders routed by predicted family, which improved CV but not the leaderboard, and dropped it. The public notebooks train one model on all families uniformly.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The error is very unevenly spread. Rank 2's public score by family is under 0.1 for FlatVel, 3.4 for Style_A, 4.9 for the other layered families and 44.4 for Style_B; if the ten families weigh equally (the surveyor's arithmetic, not a statement in the source), Style_B alone is more than half of that team's total. Reweighting an ensemble cannot fix a family that every member models poorly, while extra data and capacity for that family can.",
+      "impact": "Rank 1: with the Top4 version CV 7.5 and public/private 7.0/7.0 (the score before it is not given). Rank 4: the Style-focused model improved Style_B by about 2. Rank 5: family-wise hill climbing about 0.3 to 0.4 CV over mean or median, except on CurveFault_B, where the median was 0.4 better.",
+      "transfer": "When the data comes in named or easily classified regimes, break the validation score down by regime before anything else. If a few regimes hold most of the error, oversample them in generation and training or train a specialist, and only then tune per-regime ensemble weights.",
+      "ranks": [1, 2, 4, 5, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/harshit-sheoran-1st-place-solution",
+          "note": "Top4 model trained on CurveFault_B, CurveVel_B, Style_A, Style_B; CV 7.5, LB 7.0/7.0"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/jeroen-cottaar-2nd-place-solution-with-code-refine",
+          "quote": "Carefully designed priors for various subsets of the data.",
+          "note": "Public score by family: FlatVel under 0.1, Style_A 3.4, Style_B 44.4, other 4.9"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/f-a-m-a-s-team-famas-5th-place-solution",
+          "note": "Class weighting section: CFB, CVB, FFB, SA, SB weighted much higher; CFB over half the training set in the final stages"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/greysnow-4th-place-solution-for-the-gwi-competitio",
+          "note": "Third model focused on Style families, about 2 better on Style_B; per-family ensemble weights through a classifier"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/iwa-iwa-45th-place-solution",
+          "quote": "Median was already giving a much better score than the mean",
+          "note": "Family-wise weights with a 99.5% classifier did not beat the median"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/cpmp-20th-solution-caformer-data-generation",
+          "note": "Ten decoders routed by predicted family improved CV but not LB"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["per-family", "per-group error analysis", "specialist model", "hard subset", "oversampling", "sample weights", "mixture of experts", "Style_B", "CurveFault_B", "family classifier"]
+    },
+    {
+      "id": "waveform-inversion/i5",
+      "title": "The top three learned solutions dropped the public U-Net for transformer models, two of them a ViT with RoPE fed a re-tiled input",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 re-tiled the (5, 1000, 70) input into one 350x350 image and used a DINOv2 ViT-small with RoPE and a linear head, with no decoder. Rank 3 rearranged the input to (5, 250, 280), used eva02_large with RoPE, processed the five sources separately in the first third of the layers, and decoded with a pixel shuffle. Rank 4 built a 100M-parameter stack of interlaced transformer and conv blocks on 18x18 patches projected straight to 70x70; its write-up does not mention RoPE.",
+      "field_did": "Everyone else read kept the public encoder-decoder: ConvNeXt or CAFormer with a U-Net at gold ranks 5, 6 and 9 and at silver ranks 20, 24, 27 and 45. Rank 45 tried EVA backbones and they never converged; rank 20 tried other backbones in the last days and they did not converge well enough to use. So the architecture was not needed for gold, but the three best learned models all had it.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Rank 1 reports the input layout and the positional encoding as the bottlenecks: resizing the tall 1000x70 traces discards time resolution, while re-tiling keeps it in a square grid a ViT can attend over, and RoPE was 'the majority of the bottleneck'. A plausible reason attention fits (the surveyor's reading, not stated in the sources) is that every receiver trace depends on the whole velocity map, so the mapping is global rather than local and skip connections between input and output pixels carry little. The ViTs also kept improving with more simulated data where the author's larger encoder-decoders had overfit.",
+      "impact": "Rank 1, before synthetic data: going from an input resized to (5, 350, 70) to the 350x350 layout moved CV from 46.9 to 32.5; EVA02-small near 30 after 40 epochs; encoder-decoder 28; ViT + RoPE with DINOv2 weights under 26. Final private scores: ViT-style models 6.92, 8.43 (7.99 after a bug fix) and 8.53 at ranks 1, 3, 4, against 8.66 and 8.93 for the U-Net ensembles with post-processing or test-time fine-tuning at ranks 5 and 6.",
+      "transfer": "When input and output are not pixel-aligned (an inverse problem, a change of domain), do not assume a U-Net: try a plain ViT with rotary position embeddings and a linear or pixel-shuffle head, and re-tile strongly non-square inputs into a square token grid instead of resizing them. If a ViT fails to converge, check input layout and position encoding before giving up on it.",
+      "ranks": [1, 3, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/harshit-sheoran-1st-place-solution",
+          "quote": "RoPE (Rotary Positional Embeddings) was contributing to the majority of the bottleneck",
+          "note": "Also the CV progression 46.9, 32.5, 30, 28, under 26"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/harshit-sheoran-1st-place-solution",
+          "quote": "Vision transformers are secretly segmentation-like regression models:"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/tascj-3rd-place-solution",
+          "note": "Architecture section: ViT with RoPE, eva02_large_patch14_clip_224, pixel shuffle to 72x72"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/greysnow-4th-place-solution-for-the-gwi-competitio",
+          "quote": "interlaced layers of transformers and 2D conv block (it helps a lot with convergence due to bias!)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/iwa-iwa-45th-place-solution",
+          "note": "EVA family never converged; all final models are ConvNeXt, CAFormer or InternImage U-Nets from the public code"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["vision transformer", "ViT", "RoPE", "rotary position embedding", "dinov2", "eva02", "no decoder", "linear head", "pixel shuffle", "input layout", "non-square input", "unet alternative"]
+    },
+    {
+      "id": "waveform-inversion/i6",
+      "title": "With simulator data the models underfit, so the top spent days to weeks of multi-GPU or TPU training, while longer training on the fixed data ended near 23",
+      "category": "compute_scaling",
+      "gap_type": "scale_compute",
+      "winners_did": "Rank 1 trained for about 15 days on 4x RTX 5090, judged the model 'severely underfitting' and wrote that a larger image size and restarted training could lead to much better scores. Rank 3 used more than 13 TB of storage and about 5.5 days of 4x A100 80G in total and says more data and epochs could improve further. Rank 4 trained its roughly 100M-parameter model for about three weeks, on TPU, and generated probably more than 10M samples. Rank 5 used 3x8 A100, 2x4 A100 and 8x L20 plus 32 rented 4090s. Rank 2's physics inversion cost about $700 of cloud compute, which the author calls in line with other top solutions.",
+      "field_did": "Rank 27 had one GPU on which a single run over the roughly 600 GB of data took more than a week, so only a few trials were possible. Rank 45 trained on an RTX 3090 and an A100 on the fixed data, for 150 to 258 epochs per ConvNeXt or CAFormer run and 50 for InternImage, where ConvNeXt-Large overfit and scored worse than Base. Rank 24 ran its simulations on CPU instances. The public CAFormer notebook trains in 48 minutes on two T4s on 72x72 preprocessed data.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Once new labelled data is free, the limit moves from overfitting to how many samples and steps a team can afford, and ranks 1, 3 and 6 each write that more data or longer training would have improved their score further. The same budget without simulator data bought little: on the fixed set the larger model was worse.",
+      "impact": null,
+      "transfer": "When a simulator makes labelled data unlimited, plan for compute and storage early (downcast inputs to float16 or bfloat16, cut the simulation cost per sample) and check whether the model is still underfitting before adding ensemble members. Expect the ranking to track sample-epochs if budgets differ this much.",
+      "ranks": [1, 3, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/harshit-sheoran-1st-place-solution",
+          "quote": "I am severely underfitting, increasing image size and restarting training can lead to much better scores",
+          "note": "About 15 days on 4x RTX 5090"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/tascj-3rd-place-solution",
+          "quote": "More synthetic data and more epochs could further improve the performance",
+          "note": "More than 13 TB of storage, about 5.5 days on A100 SXM 80G x4"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/greysnow-4th-place-solution-for-the-gwi-competitio",
+          "quote": "I generated a lot of additional data (probably more than 10M samples- at some point, I stopped counting).",
+          "note": "About three weeks of training on TPU"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/f-a-m-a-s-team-famas-5th-place-solution",
+          "note": "Compute list: 3x8 A100 + 2x4 A100 + 8x L20 plus rented 32x 4090"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/jeroen-cottaar-2nd-place-solution-with-code-refine",
+          "quote": "This is in line with other top solutions.",
+          "note": "About $700 of cloud compute to develop and run"
+        },
+        {
+          "url": "https://note.com/ymg_aq/n/n78158f97704a",
+          "note": "Rank 27: about 600 GB of training data and more than a week per run on one GPU"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/iwa-iwa-45th-place-solution",
+          "note": "ConvNeXt-Large CV 26.08 against Base 25.58 at 150 epochs, with more overfitting"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["compute", "underfitting", "train longer", "storage", "multi-gpu", "tpu", "float16", "bfloat16", "sample efficiency", "scale"]
+    },
+    {
+      "id": "waveform-inversion/i7",
+      "title": "Rank 3 replaced AdamW with Muon on the ViT's linear weights and went from 9.x to 7.x in a short single-family run",
+      "category": "training_recipe",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 3 trained with MuonWithAuxAdam: Muon for every Linear weight except the patch embedding and AdamW for the remaining parameters, following the KellerJordan/Muon and MoonshotAI/Moonlight code. The author calls it perhaps the biggest takeaway of the competition and notes that no optimizer other than SGD and Adam had helped them for years.",
+      "field_did": "The configuration without the idea is the same model under AdamW, which scored 9.x in the author's short CurveFault_A run. AdamW was the stated optimizer at ranks 1, 4 and 45, and no other write-up read mentions Muon, so the sources show the field on AdamW.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Rank 3's budget was about 12 epochs over a very large synthetic set, so progress per step decided the final score; an optimizer that converges faster on a transformer's linear layers is worth more there than in a regime that trains to a plateau. The mechanism is not analysed in the source.",
+      "impact": "9.x to 7.x in a short run on CurveFault_A only (rank 3); the write-up does not name the metric or the run length. No full-data ablation.",
+      "transfer": "When training a transformer from a very large or unlimited data stream under a fixed step budget, test Muon on the linear weights with AdamW on the rest in a short run on a hard subset. Batch size matters: the author notes Muon's overhead at small batch sizes.",
+      "ranks": [3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/tascj-3rd-place-solution",
+          "quote": "Switching from AdamW to `MuonWithAuxAdam` was a big improvement (9.x -> 7.x).",
+          "note": "Optimizer section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/tascj-3rd-place-solution",
+          "quote": "this was a surprise for me, perhaps the biggest takeaway from this competition."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["muon", "optimizer", "adamw", "MuonWithAuxAdam", "orthogonalized update", "convergence speed", "vit training"]
+    },
+    {
+      "id": "waveform-inversion/i8",
+      "title": "Public and private agreed within 0.1, so the leaderboard was safe to read; the validation mistake was a hold-out of 20 public files",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 held out 30k of about 470k samples, predicted validation and test alike in its pseudo-labeling step, and saw CV 7.28 against 6.9/6.9 on the leaderboard. Rank 4 kept a 10K validation set with 1K per family, set its per-family ensemble weights on it (about 0.1) and measured its post-processing on it (0.1 for snapping values, 0.03 for rounding and clipping). Rank 3 held out 20% and trained on it only in the last stage. Rank 9 split by file into 8 folds and trained about 6 models over 3 of them.",
+      "field_did": "Rank 20 validated on 20 files taken from a public notebook, saw CV stop tracking the leaderboard at about 12, fell back on frequent submissions, dropped a family-routed decoder because it improved CV but not the leaderboard, and names the small non-random validation set as a regret. Rank 24 chose models by leaderboard feedback. Rank 45's 12% hold-out from the public code tracked the leaderboard, and the author still calls the public-private agreement lucky.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Train and test come from the same generators and the test set is large, so the public score was a low-noise estimate and nobody in the top 28 moved on private. The risk was on the local side: decisions per family and gains of about 0.1 need a hold-out large and balanced enough to resolve them, and a hold-out that does not receive the test-derived training data stops measuring what the leaderboard measures. The second point is the surveyor's reading of why rank 20's CV diverged; the author gives no cause.",
+      "impact": "Public/private pairs: 6.9/6.9 (rank 1), 7.96/7.99 (rank 3, fixed submission), 9.9/10.0 and 8.8/8.9 (rank 6), 16.4/16.4 (rank 24), 23.2/23.1 (rank 45). No team in the top 28 changed rank.",
+      "transfer": "When train and test are draws from the same simulator and early public and private-like splits agree, use the leaderboard freely as a second validation set, but still build a random hold-out stratified by data regime and sized to resolve the smallest gain you intend to act on. If you train on test-derived data, give the hold-out the same treatment.",
+      "ranks": [1, 3, 4, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/cpmp-20th-solution-caformer-data-generation",
+          "quote": "my CV did not correlate anymore with LB when I reached a CV of 12 or so.",
+          "note": "The author used 20 files from a public notebook and says the set should have been larger and random"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/harshit-sheoran-1st-place-solution",
+          "note": "440k train and 30k validation; final CV 7.28, LB 6.9/6.9; notes that no team in the top 28 moved"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/greysnow-4th-place-solution-for-the-gwi-competitio",
+          "note": "Validation of 10K samples, 1K per family, used for ensemble weights and to measure post-processing; the write-up gives the post-processing gain as 0.1 in one place and 0.01 in others"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/tascj-3rd-place-solution",
+          "quote": "After fixing the bug, the score is (Public 7.96, Private 7.99).",
+          "note": "MAE 8.1 on 20% validation data in stage 1; stage 3 is one epoch on the validation data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/dieter-9th-place-custom-cuda-kernel-for-wave-propa",
+          "quote": "I simple split the data by file into 8 folds.",
+          "note": "About 6 models over 3 of the 8 folds, for time reasons"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/hyd-6th-place-solution-summary",
+          "note": "Public/private 9.9/10.0 before and 8.8/8.9 after stage 2"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/sshiyu-24th-place-solution",
+          "note": "Public and private 16.4"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/waveform-inversion/writeups/iwa-iwa-45th-place-solution",
+          "note": "Hold-out correlated with public LB; the author warns against too much faith in the public leaderboard and calls the agreement lucky"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["validation", "cv lb correlation", "hold-out", "stratified by family", "no shake-up", "leaderboard trust", "public private agreement"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "Every contrast write-up read is from the silver zone (ranks 20, 24, 27, 45); no bronze or no-medal write-up was found, and the thread 'The solution ranked 68th' was listed without a URL and not read. Write-ups at ranks 10, 12, 14, 15 and 22 exist and were not read. The body of the public CAFormer notebook did not come through the proxy, so the baseline's recipe rests on what ranks 2, 5, 9, 20, 24, 27 and 45 say about it plus the notebook header; the ConvNeXt (33.2) and HGNet (61.14) notebook scores are from a search summary. Scores for ranks 1 to 6, 9, 20 and 24 come from a third-party mirror of the standings because the Kaggle leaderboard extract dropped those rows. The silver and bronze cutoff scores and the rank of the public notebook's 28.8 were not established. Several write-ups (ranks 2, 5, 9, 20) give no clean ablation, and rank 4's reported numbers mix scales in the extract, so only the values that are unambiguous are recorded. That the full OpenFWI data and pretrained backbones count as external data (trait external_data_allowed) rests on write-ups that say they trained on 'full OpenFWI' and on public notebook titles; the rules page was not read. Quotes come through a summarizing reader and may differ in punctuation from the page."
+  }
+}

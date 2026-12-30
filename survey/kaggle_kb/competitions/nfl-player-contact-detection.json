@@ -1,0 +1,654 @@
+{
+  "schema_version": 1,
+  "slug": "nfl-player-contact-detection",
+  "title": "1st and Future - Player Contact Detection",
+  "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection",
+  "year": 2023,
+  "kind": "featured",
+  "domains": ["sports", "video", "multimodal", "signal_sensor"],
+  "task_types": ["binary_classification", "event_detection"],
+  "traits": [
+    "code_competition",
+    "multi_stage_pipeline",
+    "threshold_sensitive_metric",
+    "class_imbalance",
+    "group_structure",
+    "cv_lb_mismatch",
+    "inference_time_limit"
+  ],
+  "metric": "Matthews correlation coefficient",
+  "n_teams": 939,
+  "summary": "For every time step of an NFL play, decide for each pair of players whether they are in contact, and for each player whether he touches the ground. The inputs are two synchronized video views (Endzone and Sideline), helmet boxes, and 10 Hz player tracking data. The tracking data alone gets most of the easy cases, so the difficulty is fusing video with tracking over time on a small set of plays where the same players recur, and binarizing well for MCC.",
+  "baseline": "The public starting points were an XGBoost baseline on tracking features (columbia2131), a notebook of helmet-track features (ahmedelfazouan), and a 2.5D CNN baseline on helmet-centred crops (zzy990106). The rank 45 team combined exactly these: the tabular notebook scored public 0.650 in their hands, the CNN with TTA 0.671, and the two together with a few added features private 0.728, in the lower silver zone. Rank 19 reports that its own tracking-only XGBoost with about 1031 features scored private 0.736.",
+  "what_separated_top": "Ranks 1, 2, 3 and 5 gave the video model long temporal context (tens of frames covering about a second, except that rank 2's best single model used a few widely spaced frames) and fed the tracking data into that model (rank 1 for player-player contact only), so that one end-to-end stage carried most of the signal; ranks 1, 4 and 9 trained a GBDT on the sequence of predictions around each step, while rank 3 used no second stage. Of the silver teams read, ranks 19 (as submitted), 41 and 45 used single-frame or few-frame CNNs on images only, while rank 14 used long clips and still finished in silver. All four kept tracking in a separate GBDT or 1D CNN, and ranks 19 and 41 smoothed with a moving average. One silver team shows that an unreliable fold split stopped it from using the temporal stacking features that ranks 1, 4 and 9 relied on.",
+  "leaderboard_note": "Private scores: rank 2 0.79628, rank 3 0.79558, last gold (rank 11) 0.78167, rank 49 0.72235 (silver ends at rank 50). The rank 1 row and the bronze cutoff were missing from the leaderboard extract. Shake-up was small in the write-ups read (rank 2 public 0.796 and private 0.796, rank 5 0.7902 to 0.7913, rank 41 0.73699 to 0.7302, rank 45 0.724 to 0.728), although rank 3 expected a significant one because of fold variance.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Rows 2 to 49 except 9 and 45. No team total shown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Only the task description came through. Metric and team count are from the index."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry number 537: 939 teams, metric, and the write-up links for ranks 1, 2, 3, 4, 5, 9, 14, 16, 18, 19, 41, 45."
+    },
+    {
+      "url": "https://www.kaggle.com/code/zzy990106/nfl-2-5d-cnn-baseline-inference",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public 2.5D CNN baseline that ranks 5, 9, 19 and 45 name as their starting point."
+    },
+    {
+      "url": "https://www.kaggle.com/code/ahmedelfazouan/nfl-player-contact-detection-helmet-track-ftrs",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public tabular notebook with helmet-track features, used by ranks 5 and 45."
+    },
+    {
+      "url": "https://www.kaggle.com/code/columbia2131/nfl-player-contact-detection-simple-xgb-baseline",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public XGBoost baseline that rank 19 credits."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "nfl-player-contact-detection/r1",
+      "rank": 1,
+      "team": "nvnn",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/nvnn-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/391635. Team name taken from the write-up address, because the leaderboard extract dropped the rank 1 row."
+        }
+      ],
+      "summary": "Three parts: a weak XGBoost on tracking data that removes easy negatives, a 3D action-recognition CNN (resnet50-irCSN from mmaction2) on long frame sequences from both views, and an XGBoost over the sequence of predictions as post-processing. Player-player (PP) and player-ground (PG) contacts have separate models. The PP model also receives the tracking data rendered as an image.",
+      "key_points": [
+        "Action-recognition model resnet50-irCSN (mmaction2), fine-tuned: 18 frames at offsets from -44 to +37 for PP, 23 frames from -54 to +54 for PG",
+        "XGBoost post-processing on the blended probability at 20 neighbouring steps (PP) or 30 steps (PG): about +0.04 CV for PG and about +0.005 CV for PP",
+        "Separate PP and PG models. PP gets Endzone, Sideline and a tracking image drawn with cv2.circle (two team colours, contact players larger and brighter). PG gets the two video views only",
+        "The heads of the players in question are masked with a black or white circle to guide attention, with crops of 10 times the mean helmet box size",
+        "The candidate filter is weak (XGBoost CV about 0.72, by the author's account worse than other teams') and is blended in at 0.2 (PP) or 0.15 (PG)",
+        "One epoch on all available data with a linear schedule, 4 seeds in the final submission"
+      ],
+      "what_didnt_work": [
+        "Tracking data did not improve the PG model",
+        "Simulated tracking images did not improve PG CV"
+      ],
+      "stack": ["resnet50-ircsn", "mmaction2", "3d-cnn", "xgboost", "tracking-image", "helmet-mask", "full-data-training", "seed-ensemble"]
+    },
+    {
+      "id": "nfl-player-contact-detection/r2",
+      "rank": 2,
+      "team": "Team Hydrogen",
+      "medal": "gold",
+      "score": "0.79628",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/team-hydrogen-2nd-place-solution-team-hydrogen",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/391740"
+        }
+      ],
+      "summary": "EfficientNetV2 models on 256x256 crops of both views with five channels, three of which carry tracking values (pair distance, same-team flag, distance travelled), over frames spaced widely in time. The design lets a single stage do most of the work. A LightGBM second stage on the averaged predictions plus tracking lags is blended 50:50 with the smoothed first-stage output.",
+      "key_points": [
+        "Five input channels: grayscale crop, helmet box mask, inter-player distance, same-team flag, distance travelled, with tracking values encoded as uint8",
+        "Longer time steps worked better. The best single model used a step of 24 frames with two steps in each direction",
+        "StratifiedGroupKFold on game_key. Blend with stage 2 CV 0.807, public 0.796, private 0.796. The public score followed CV improvements within a small random range",
+        "Mixup was very useful against quick overfitting. Random frame shifts of +-3 frames in training, +-1 frame shift as TTA for some models",
+        "6 model configurations x 3 seeds, all retrained on the full data (single configurations CV 0.7890 to 0.7989, blend before stage 2 about 0.805)",
+        "Stage 2 LightGBM (stage 1 probabilities, pair distance and lags, step_pct, normalized mean position) helped a lot early. By the end stage 1 was almost on par",
+        "Tracking interpolated from 10 Hz to 60 Hz and missing helmet boxes filled by linear interpolation. No contacts exist beyond about 2 yards"
+      ],
+      "what_didnt_work": [
+        "Linear interpolation of helmet boxes added some noise and false positives, though it caught more contacts in crowded plays",
+        "Stage 2 became much less useful by the end of the competition"
+      ],
+      "stack": ["tf_efficientnetv2_s", "tf_efficientnetv2_b3", "timm", "2.5d-cnn", "tracking-channels", "mixup", "lightgbm", "adamw", "cosine-decay", "full-data-training", "seed-ensemble"]
+    },
+    {
+      "id": "nfl-player-contact-detection/r3",
+      "rank": 3,
+      "team": "Dmytro Poplavskiy",
+      "medal": "gold",
+      "score": "0.79558",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/dmytro-poplavskiy-3rd-place-solution-single-stage-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/392182"
+        }
+      ],
+      "summary": "A single-stage model trained end to end. It runs once per player and step interval and predicts ground contact for that player and contact with up to 7 nearest players. A video encoder processes 224x224 crops centred on the helmet, and a transformer decoder joins the video activations with per-player tracking features. Seven models with different encoders are ensembled.",
+      "key_points": [
+        "Unit of prediction is one player over 16 steps (-7 to +8) with up to 7 players within 2.4 yards, instead of one pair at one step",
+        "Transformer decoder: two rounds of a video-attention layer followed by a player-attention layer over tracking features (helmet position, visibility, team, role, speed, acceleration, distances, relative orientation)",
+        "Single models on private: Convnext large with 2D + 3D conv over 96 frames 0.7915, X-CLIP-B/16 over 64 frames 0.791, Convnext pico with TSM over 384 frames 0.788",
+        "Ensemble on private: best 2 models 0.7925, 6 models retrained on full data 0.7932, 7 models trained on different folds with the two best weighted 3 and 2 times 0.7956 (the best submission)",
+        "Folds made by game. Fold variance was large: a wide-receptive-field model gained about 0.008 on one fold and lost about 0.007 on another, so the author expected a shake-up",
+        "BCE with label smoothing 0.001/0.999, auxiliary outputs (player contact, helmet heatmaps) gave a small gain. AdamW with batch size 1 to 4, 6 to 10 hours per model on an RTX 3090",
+        "Inference with overlapping windows at a 5-step offset, predictions averaged per game, step and pair"
+      ],
+      "what_didnt_work": [
+        "Pre-training the video encoder with auxiliary losses before adding the transformer decoder (the encoder overfit)",
+        "Much more tracking history per player (the transformer encoder overfit)",
+        "Larger models with TSM",
+        "Helmet and player reassignment: about +0.005 on some folds, no clear gain on private (0.7932 against 0.7934)",
+        "Per-frame DETR-style transformer encoding of video activations",
+        "Helmet video activations used directly in the player features"
+      ],
+      "stack": ["convnext-large", "convnext-base", "convnext-pico", "dpn92", "x-clip", "tsm", "2d+3d-conv", "transformer-decoder", "adamw", "label-smoothing", "auxiliary-loss", "end-to-end"]
+    },
+    {
+      "id": "nfl-player-contact-detection/r4",
+      "rank": 4,
+      "team": "Osaka Tigers",
+      "medal": "gold",
+      "score": "0.79378",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/osaka-tigers-4th-place-solution-overall-pipeline-t",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/391761. Overall pipeline and second stage."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391719",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "K_mat's post on his first-stage CNN. The page reports this address as its own."
+        }
+      ],
+      "summary": "Two stages. Several CNNs predict contact from the video, then LightGBM, XGBoost and a NN combine the out-of-fold CNN predictions with tracking and helmet features, and the five second-stage models are averaged. K_mat's CNN is a U-Net that predicts a contact mask per player. The masks of two players are multiplied over the intersection of their boxes and the maximum is the pair score.",
+      "key_points": [
+        "Rolling features (windows of 5, 11 and 21) of the CNN predictions were the most important features. Over 90% of the top 30 features were CNN-related",
+        "K_mat's U-Net runs once per player, not per pair, and is trained end to end with log loss on pair labels through the multiplied masks",
+        "The optimal number of GBDT rounds for MCC was always longer than for AUC, so the GBDTs were trained without early stopping",
+        "Separate thresholds for player-player and player-ground contact",
+        "Pairs with distance above 3 were dropped from training (about 880K rows left) and set to 0 at inference",
+        "Registration errors of the helmet-to-tracking coordinate transform used as features",
+        "One LightGBM alone: public 0.795, private 0.792"
+      ],
+      "what_didnt_work": [
+        "CatBoost",
+        "Residual fit",
+        "Meta-features that did not come from a CNN (logistic regression outputs, k-means features)",
+        "Separate player-player and player-ground models",
+        "1D CNN",
+        "External NFL data",
+        "Focal loss",
+        "Pseudo-labeled data from the previous NFL competition",
+        "Removing noisy labels",
+        "2.5D or 3D CNN (the team says it should have dug more)",
+        "The predicted contact area from the U-Net masks did not help much"
+      ],
+      "stack": ["u-net", "2d-cnn", "lightgbm", "xgboost", "rolling-features", "stacking", "threshold-optimization", "registration-error-features"]
+    },
+    {
+      "id": "nfl-player-contact-detection/r5",
+      "rank": 5,
+      "team": "M T S S",
+      "medal": "gold",
+      "score": "0.79135",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/m-t-s-s-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/392290"
+        }
+      ],
+      "summary": "Stage 1 is a CNN with a TSM module whose per-frame features are concatenated with 10 tracking features and passed through a BiLSTM over sequences of 16 to 64 steps. Stage 2 is LightGBM and XGBoost with the stage 1 logit as the key feature. Six models chosen by forward selection are blended and cut with one threshold.",
+      "key_points": [
+        "Sequence model over 16, 32, 48 or 64 steps: shared CNN backbone with TSM, tracking features concatenated, then BiLSTM",
+        "Per step the image input is +-1 frame around the helmet stacked with a helmet box mask, cropped at 3 times the box and resized to 128x128",
+        "Random frame dropout as augmentation: 40 to 60% of images and 20 to 60% of tracking steps",
+        "Stage 2 GBDT on pairs within distance 2 with the stage 1 logit, public helmet features, group aggregates, and shifts and diffs over +-3 frames. Player1 and player2 swapped copies are averaged",
+        "Forward selection over almost all combinations of backbone and sequence length picked six models (single models CV 0.7881 to 0.7935)",
+        "Final: CV 0.8016, public 0.7902, private 0.7913",
+        "Inference speed: lru_cache for image reads, PyTurboJPEG, Polars"
+      ],
+      "what_didnt_work": [
+        "A voting ensemble was dropped because the single-threshold blend scored better on the leaderboard"
+      ],
+      "stack": ["tsm", "bilstm", "resnext50", "efficientnet-b0", "lightgbm", "xgboost", "forward-selection", "frame-dropout", "pyturbojpeg", "polars"]
+    },
+    {
+      "id": "nfl-player-contact-detection/r9",
+      "rank": 9,
+      "team": "JK",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/jk-9th-place-solution-team-jk",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/392402. The leaderboard extract dropped the rank 9 row, so the team name is from the write-up."
+        }
+      ],
+      "summary": "A stack of four first-stage parts built by different members (GBDTs on tracking and helmet features, a 2.5D/3D CNN plus GBDT, a single-stage NN on images and table features, and one more part described elsewhere) under four LightGBM second-stage models. The second stage takes each model's predictions shifted from -13 to +13 steps, and the average is smoothed with a moving average.",
+      "key_points": [
+        "Second stage: LightGBM x4 on predictions of every first-stage model and sensor data shifted -13 to +13 steps, then moving average",
+        "2.5D/3D CNN part: 15 frames (+-7) from both views plus 64 tracking features, tf_mobilenetv3_small_minimal_100 with a Residual3DBlock, then GBDT on its probabilities: 5-fold CV 0.778, public 0.775, private 0.773",
+        "Single-stage NN part: 10 images of 256x256 (5 frames per view at offsets -4 to +4) plus 54 table features: 3-fold CV 0.771, public 0.759, private 0.760",
+        "Labels split into same-team contact, different-team contact and ground contact",
+        "StratifiedGroupKFold grouped by game_id in the two neural-network parts (no fold scheme is given for the tabular part). Negatives undersampled to 1:5 and resampled every epoch. Mixup at the last layer",
+        "Tabular part: step (frame number) boosts the score a lot, Euclidean distance is the main feature, counts of players within 1, 3 and 5 are good features"
+      ],
+      "what_didnt_work": [
+        "Speed was dropped from the tabular features because it correlates with distance"
+      ],
+      "stack": ["tf_mobilenetv3_small", "2.5d-cnn", "residual-3d-block", "gem-pooling", "lightgbm", "xgboost", "manifold-mixup", "stacking", "moving-average"]
+    },
+    {
+      "id": "nfl-player-contact-detection/r14",
+      "rank": 14,
+      "team": "kurupical",
+      "medal": "silver",
+      "score": "0.77440",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/kurupical-14th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/391609"
+        }
+      ],
+      "summary": "A weighted ensemble of a 3D CNN (r3d_18, CV 0.770), a 2.5D + 3D CNN after Team Hydrogen's DFL solution (CV 0.768), and a LightGBM on about 1,100 tracking and helmet features (CV 0.740). The CNNs see long clips, but as the write-up describes them they take images only, and there is no model over the sequence of predictions.",
+      "key_points": [
+        "3D CNN: torchvision r3d_18 on 63 frames at 20 fps, predicting 19 steps at once, CV 0.770",
+        "2.5D + 3D CNN: legacy_seresnet34 on 123 frames at 20 fps, predicting 3 frames, label smoothing 0.1 to 0.9, CV 0.768",
+        "Three outputs with their own losses: Sideline only, Endzone only, and both concatenated. Separate heads for ground and player contact",
+        "Player boxes painted in 3 colours (ground, same-team contact, different-team contact). Crops keep the aspect ratio at 128x96",
+        "LightGBM on about 1,100 tracking and helmet features, CV 0.740, joined by a weighted ensemble with weights set separately for ground and player contact",
+        "Built tools to inspect wrong predictions and form hypotheses"
+      ],
+      "what_didnt_work": [
+        "Transformers on the top 100 to 400 LightGBM features: about 0.02 CV below LightGBM after hard tuning",
+        "2D then 1D CNN: player contact score matched the 3D models, ground contact score was very poor",
+        "Interpolating bounding boxes",
+        "Label smoothing on the 3D model"
+      ],
+      "stack": ["r3d_18", "legacy_seresnet34", "3d-cnn", "2.5d-cnn", "lightgbm", "label-smoothing", "weighted-ensemble"]
+    },
+    {
+      "id": "nfl-player-contact-detection/r19",
+      "rank": 19,
+      "team": "Otto's Revenge",
+      "medal": "silver",
+      "score": "0.76741",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/otto-s-revenge-result-of-late-submission-2d-cnn-xg",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/394302. Late submissions after the deadline, with an 11-row ablation table of CV, public and private scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391607",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The solution as submitted in the competition. The page reports this address as its own."
+        }
+      ],
+      "summary": "As submitted: XGBoost on about 1031 tracking features prunes candidates, a 3-channel 2.5D tf_efficientnet_b0 scores the images, and a second XGBoost combines the image scores of the current step with the tracking features (public 0.771, private 0.767). After the deadline the author changed the fold split to reduce player duplication, replaced the CNN with a 5-channel 2D CNN in Team Hydrogen's style, and added lag and group features of the stage predictions, which reached private 0.78703 in a late submission.",
+      "key_points": [
+        "As submitted: stage 1 XGBoost alone public 0.748, private 0.736. Stage 3 added +0.023 public and +0.031 private over stage 2",
+        "Pruning by stage 1 score keeps 0.992 recall and drops about 50% of player-player samples and about 75% of player-ground samples before any image is read",
+        "During the competition, adding stage-3 features built from stage-2 scores (shifts, player and pair aggregations) raised CV and lowered the leaderboard: best CV 0.833 against LB 0.754",
+        "After the deadline a fold split with less player duplication fixed the CV to LB correlation, which the author calls one of the largest gains. It made the stage-3 features usable (+0.87% LB)",
+        "Late ablation on private: stage 1 features plus the stage-2 score 0.7738, plus lag and group features of the stage-2 score 0.7773, plus player-anyone and player-ground features 0.7825, plus sequence-level pruning 0.78412, plus a 1D CNN fourth stage 0.78703",
+        "5-channel 2D CNN with numeric features in isolated channels (from Team Hydrogen): +0.54% over the 2.5D model, and inference time fell from 3 to 4 hours to 2 hours",
+        "Helmet marker of uniform noise must be drawn after the common augmentations. Crop of 6 times the helmet size centred slightly below the helmet"
+      ],
+      "what_didnt_work": [
+        "A 5-channel CNN during the competition: best stage-2 AUC, but the final result matched the 3-channel model",
+        "Pseudo labels from the previous NFL competition",
+        "Stage-3 lag and aggregation features under the original fold split (CV up, LB down)",
+        "Adding the helmet marker before the augmentations",
+        "After the deadline: an extra CNN trained on player-anyone labels only tied with group features of the player-player CNN"
+      ],
+      "stack": ["xgboost", "tf_efficientnet_b0", "2.5d-cnn", "2d-cnn", "1d-cnn", "polars", "candidate-pruning", "moving-average", "stacking"]
+    },
+    {
+      "id": "nfl-player-contact-detection/r41",
+      "rank": 41,
+      "team": "Taro_pan",
+      "medal": "silver",
+      "score": "0.73020",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/taro-pan-41st-solution-2d-cnn-1d-cnn-stacking",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/392226"
+        }
+      ],
+      "summary": "Three single-frame 2D CNNs (zoomed out, zoomed in, masked) and a 1D CNN on tracking and helmet positions shifted from -6 to +6 frames, stacked, with a moving average as post-processing. CV 0.740, public 0.73699, private 0.7302.",
+      "key_points": [
+        "2D CNNs take a single frame and predict Endzone and Sideline with the same model",
+        "Temporal information enters only through the 1D CNN on tracking and helmet positions (-6 to +6 frames) and the final moving average",
+        "Group K-fold by game_play, CV 0.740 against private 0.7302"
+      ],
+      "what_didnt_work": [],
+      "stack": ["2d-cnn", "1d-cnn", "stacking", "moving-average"]
+    },
+    {
+      "id": "nfl-player-contact-detection/r45",
+      "rank": 45,
+      "team": "yoyobar, Hao Chen, Chiari Ray, SEVEN (team name not established)",
+      "medal": "silver",
+      "score": "0.728",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/45th-place-solution-the-most-simple-method-to-get-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/nfl-player-contact-detection/discussion/391703. The leaderboard extract dropped the rank 45 row."
+        }
+      ],
+      "summary": "The public tabular notebook with helmet-track features plus the public 2.5D CNN baseline, with the CNN predictions added to the tabular model. The team added trajectory statistics and a step_rate feature. Public 0.724, private 0.728.",
+      "key_points": [
+        "Public tabular notebook 0.650 public, plus trajectory statistics (mean, std, max, min) from the helmet data 0.684, plus step_rate 0.693",
+        "Public 2.5D CNN baseline 0.667 public, with TTA 0.671",
+        "CNN predictions fed into the tabular model: public 0.724, private 0.728",
+        "No post-processing and no validation scheme is described, only leaderboard scores"
+      ],
+      "what_didnt_work": [
+        "The team gave up training the CNN on both original and transformed data because its CNN code had many bugs and there was no time to debug it"
+      ],
+      "stack": ["xgboost", "2.5d-cnn", "public-notebook", "tta", "stacking"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "nfl-player-contact-detection/i1",
+      "title": "Video models that saw about a second of play (16 to 380 frames) instead of one frame or a few neighbours",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 treated the task as action recognition and fine-tuned a 3D resnet50-irCSN on 18 frames spread from -44 to +37 (23 frames from -54 to +54 for ground contact). Rank 2 found that longer time steps worked better and its best single model spaced frames 24 apart, two steps each way. Rank 3 fed 64 to 384 frames per sample to 2D + 3D conv, TSM and X-CLIP encoders. Rank 5 ran a TSM backbone and a BiLSTM over 16 to 64 steps.",
+      "field_did": "Rank 41 used 2D CNNs on a single frame and got its temporal information only from a 1D CNN on tracking data and a moving average. Rank 45 used the public 2.5D CNN baseline unchanged apart from TTA. Rank 19 submitted a 3-channel 2.5D tf_efficientnet_b0. Long context alone did not reach gold: rank 14 used 63 and 123 frame clips in 3D CNNs and finished at 0.7744.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Contact is defined by motion: whether two players close in, collide and stay together, or a player goes down, is often not visible in one frame where helmets overlap in the camera view without touching. A wide window also absorbs the timing offset between the 10 Hz tracking labels and the video frames.",
+      "impact": "No ablation isolates it. Across teams: rank 3's single Convnext large over 96 frames scored private 0.7915, rank 41's stack of single-frame CNNs 0.7302, rank 45's public 2.5D baseline 0.671 public on its own.",
+      "transfer": "When the label is an event in video and a per-frame view is ambiguous, widen the temporal window (sparser sampling over a longer span, or a video backbone) before tuning the image backbone, and check several window lengths on CV.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/nvnn-1st-place-solution",
+          "quote": "I opted to use an action recognition model to address this problem.",
+          "note": "Frame offsets are listed in the model section."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/team-hydrogen-2nd-place-solution-team-hydrogen",
+          "note": "The write-up says longer time steps worked better and gives step size 24 for the best single model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/dmytro-poplavskiy-3rd-place-solution-single-stage-",
+          "note": "Table of models with steps and frames per sample and private scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/m-t-s-s-5th-place-solution",
+          "note": "CNN backbone with the TSM module, then BiLSTM layers, with sequence lengths 16, 32, 48 and 64."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/taro-pan-41st-solution-2d-cnn-1d-cnn-stacking",
+          "quote": "input single frame, predict Endzone & Sideline by same model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/45th-place-solution-the-most-simple-method-to-get-",
+          "quote": "Our method is makeup by a tabular model and cnn model."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["temporal context", "action recognition", "3d cnn", "tsm", "2.5d", "frame sampling", "video classification", "csn", "x-clip"]
+    },
+    {
+      "id": "nfl-player-contact-detection/i2",
+      "title": "Tracking data fed into the video model so that one end-to-end stage carried most of the signal",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 wrote pair distance, the same-team flag and distance travelled into extra image channels, so that it could rely mostly on a single stage. Rank 1 drew the tracking positions as an image and gave it to the 3D CNN for player-player contact. Rank 3 joined per-player tracking features with video activations in a transformer decoder and trained everything end to end. Rank 5 concatenated tracking features with the CNN features before a BiLSTM.",
+      "field_did": "Ranks 14, 41 and 45 kept the modalities apart, as far as their write-ups describe: a CNN on image crops, a separate GBDT or 1D CNN on tracking, and a blend or stack of the scalar outputs. Rank 19 submitted a 3-channel image CNN between two XGBoost stages. Its 5-channel attempt during the competition only matched the 3-channel model, and after the deadline it adopted Team Hydrogen's isolated numeric channels and gained. The two-stage layout itself was not the gap, because rank 4 (gold) also stacked CNN outputs in a GBDT.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The image alone cannot tell which of several overlapping helmets are close in field coordinates, and tracking alone cannot see the contact. A model that receives both can use distance to decide where in the image to look. A late GBDT only sees the CNN's finished scalar and cannot do that.",
+      "impact": "Rank 19 after the deadline: +0.54% from replacing its 3-channel 2.5D CNN with a 5-channel 2D CNN in Team Hydrogen's style. Rank 2 reports its stage 1 almost on par with the stage 2 GBDT by the end (blend CV about 0.805 before stage 2, 0.807 with it).",
+      "transfer": "When a sensor stream and video describe the same event, encode the sensor values inside the vision model (constant channels, a rendered top view, or tokens for a decoder) and measure it against late fusion in a GBDT.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/team-hydrogen-2nd-place-solution-team-hydrogen",
+          "quote": "This has the main advantage that we can mostly rely on a single stage solution"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/dmytro-poplavskiy-3rd-place-solution-single-stage-",
+          "quote": "The approach is single-stage, trained end-to-end with a single model executed per player and step interval"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/nvnn-1st-place-solution",
+          "note": "Tracking rendered with cv2.circle as an input of the PP model. The same input did not help the PG model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/m-t-s-s-5th-place-solution",
+          "quote": "Concatenate features extracted by CNN with tracking features.",
+          "note": "Ten tracking features per step, ahead of the BiLSTM."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/otto-s-revenge-result-of-late-submission-2d-cnn-xg",
+          "quote": "5-channel 2D-CNN gave me notable boost from my original architecture"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391607",
+          "note": "Not-working list: the 5-channel CNN tried during the competition matched the 3-channel model."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["multimodal fusion", "early fusion", "late fusion", "tracking channels", "sensor fusion", "end-to-end", "single stage", "ngs tracking"]
+    },
+    {
+      "id": "nfl-player-contact-detection/i3",
+      "title": "A fold split with recurring players made stacking features look good on CV and fail on the leaderboard",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 used StratifiedGroupKFold on game_key, said the small test set made local validation more important than usual, and saw the public score follow its CV within a small random range (CV 0.807, public and private 0.796). Rank 3 split by game and still found local validation hard to trust, because its long-window models were about 0.008 better on one fold and about 0.007 worse on another. Rank 9 grouped the folds of its two neural-network parts by game_id. Ranks 2 and 9 kept a second stage on the first-stage predictions, while rank 3 had no second stage.",
+      "field_did": "Rank 19 saw CV rise to 0.833 while the leaderboard fell to 0.754 as it added lag and aggregation features of its CNN scores, so it submitted without them and finished at 0.767. Only after the deadline did it find that a fold split with less player duplication restored the correlation and made those features pay. The write-up read does not state how its original folds were grouped. Rank 41 grouped by game_play, which lets plays of one game fall in different folds, and rank 45 reports no validation at all.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The same players and games recur across plays, and a second stage trained on out-of-fold CNN scores inherits any leakage in the first stage's folds. With a leaky split the stacker learns to trust scores that are too good, and the temporal features that were worth the most to the gold teams become unusable.",
+      "impact": "Rank 19: best CV 0.833 against LB 0.754 before the fix. After it, stage-3 features +0.87% LB, and the late submission reached private 0.78703 against 0.76741 as submitted (the 0.78703 also includes the new CNN and other changes).",
+      "transfer": "When a stacking feature raises CV and lowers the leaderboard, suspect the fold grouping before dropping the feature: regroup the folds on the coarsest entity that recurs (game, team, player) and use the same folds in every stage.",
+      "ranks": [2, 3, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/team-hydrogen-2nd-place-solution-team-hydrogen",
+          "quote": "local validation becomes even more important than usual"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/dmytro-poplavskiy-3rd-place-solution-single-stage-",
+          "quote": "models/ideas performing well on one fold may work much worse on another"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/jk-9th-place-solution-team-jk",
+          "note": "StratifiedGroupKFold with groups=\"game_id\" for the CNN part (5 folds) and the NN part (3 folds). No fold scheme is given for the tabular part."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/otto-s-revenge-result-of-late-submission-2d-cnn-xg",
+          "quote": "the fold split with less player duplication drastically improves CV/LB correlation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391607",
+          "quote": "the LB scores decrease as adding more features."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["group k-fold", "cv lb correlation", "leakage", "player duplication", "stacking leakage", "out-of-fold", "fold split", "trust cv"]
+    },
+    {
+      "id": "nfl-player-contact-detection/i4",
+      "title": "A learned model over the window of CNN predictions around each step, not a moving average",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 trained an XGBoost on the blended probability at 20 neighbouring steps for player-player and 30 steps for player-ground contact. Rank 4's most important features were rolling statistics of the CNN predictions over 5, 11 and 21 steps. Rank 9's second stage took every model's predictions shifted from -13 to +13 steps.",
+      "field_did": "Not every gold team did this: rank 2's LightGBM took lags of the pair distance, not of the predictions, and was blended 50:50 with first-stage predictions smoothed over a window of 3, and rank 3 had no second stage. Rank 41 applied a moving average to the stacked output. Rank 45 fed the CNN prediction of the current step into its tabular model and did no post-processing. Rank 19 as submitted gave its final XGBoost only the current step's image scores and smoothed with a moving average. Rank 14 combined its models by a weighted ensemble and describes no step over the sequence.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Contacts last for runs of consecutive steps with characteristic onsets and ends, and the two views are occluded at different moments. A model that sees the whole run of scores can fill occluded steps and remove isolated spikes with weights that depend on the contact type, which a fixed moving average cannot do. Ground contact gained most.",
+      "impact": "Rank 1: about +0.04 CV for player-ground and about +0.005 CV for player-player. Rank 19's late ablation: private 0.7738 to 0.7773 and CV 0.7950 to 0.8038 from adding lag and group features of the stage-2 score.",
+      "transfer": "When per-step predictions belong to a sequence, train a small GBDT on the neighbouring out-of-fold predictions (lags, leads, rolling statistics) and compare it with smoothing. Do it per target type, and only on folds that are grouped soundly.",
+      "ranks": [1, 4, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/nvnn-1st-place-solution",
+          "quote": "This postprocessing method improved my PG CV score by approximately 0.04."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/osaka-tigers-4th-place-solution-overall-pipeline-t",
+          "quote": "rolling features for CNN prediction values are most important in our models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/jk-9th-place-solution-team-jk",
+          "note": "Stage 2: shifted predictions of each model and sensor data, -13 to +13."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/team-hydrogen-2nd-place-solution-team-hydrogen",
+          "note": "Contrast within gold: the second-stage feature list gives lags for the distance between the two players only."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/dmytro-poplavskiy-3rd-place-solution-single-stage-",
+          "note": "Contrast within gold: single-stage, no model over the predictions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/taro-pan-41st-solution-2d-cnn-1d-cnn-stacking",
+          "quote": "Moving average post processing after concat distance > 2 data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/otto-s-revenge-result-of-late-submission-2d-cnn-xg",
+          "note": "Ablation table rows 1 and 2."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["temporal stacking", "lag features", "rolling features", "second stage gbdt", "smoothing", "moving average", "sequence post-processing", "oof predictions"]
+    },
+    {
+      "id": "nfl-player-contact-detection/i5",
+      "title": "Ensembles over seeds, encoders and temporal designs, where the field ran one small CNN or variants of it",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 3 ensembled 7 models with different encoders and temporal designs (Convnext large and base and DPN92 with 2D + 3D conv, X-CLIP, Convnext pico with TSM), trained on different folds, with the two best weighted 3 and 2 times. Its six-model version retrained on the full data scored lower. Rank 2 retrained 6 configurations with 3 seeds each on the full data. Rank 1 trained 4 seeds on all data for one epoch. Rank 5 chose six models by forward selection from almost all combinations of backbone and sequence length.",
+      "field_did": "Rank 19 averaged the five fold models of one tf_efficientnet_b0. Rank 41 stacked three single-frame 2D CNNs that differed in crop. Rank 45 ran one public CNN. None of the three describes retraining on the full data, but that was not common to the gold teams either: ranks 1 and 2 did it, rank 3's best submission did not, and rank 5 blended five fold models of each selected model. Rank 14 did mix two CNN designs and a LightGBM and still ended in silver.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The training set is a small number of plays and the models overfit quickly, so fold-to-fold variance was as large as the differences between ideas. Averaging over seeds or folds and over encoders with different temporal receptive fields reduces that variance.",
+      "impact": "Rank 3 on private: best single model 0.7915, best two 0.7925, six models retrained on full data 0.7932, seven models trained on different folds and weighted 0.7956. Rank 2 on CV: single configurations 0.7890 to 0.7989, blend about 0.805.",
+      "transfer": "When the data is small and fold scores swing by as much as your improvements, spend the last days on more seeds or folds and on models with different temporal designs, treat full-data retraining as an option to test and not as the source of the gain, and plan the inference budget for them early.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/dmytro-poplavskiy-3rd-place-solution-single-stage-",
+          "note": "Table of single models and ensembles with private scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/team-hydrogen-2nd-place-solution-team-hydrogen",
+          "note": "Model table with CV per configuration. 6 configurations x 3 seeds, full data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/m-t-s-s-5th-place-solution",
+          "quote": "Created models for (almost) all combinations of the above, and use Forward Selection"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/nvnn-1st-place-solution",
+          "quote": "In the final submission, I trained the model using all available data with 4 seeds."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391607",
+          "quote": "Because of few samples, I observed the model easy to overfit."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["ensemble", "seed averaging", "full data retraining", "model diversity", "forward selection", "backbone diversity", "variance reduction"]
+    },
+    {
+      "id": "nfl-player-contact-detection/i6",
+      "title": "Predicting per player with the nearby players in view, instead of scoring each pair row alone",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 3 ran one model per player and step interval that outputs ground contact and contact with up to 7 nearest players, with a player-attention layer over all of them. Rank 4's U-Net predicts one contact mask per player and scores a pair by multiplying the two masks over the intersection of the boxes, and its second stage used group statistics over players.",
+      "field_did": "Ranks 41 and 45, and rank 19 as submitted, scored each player pair as an independent row. After the deadline rank 19 added player-anyone and player-ground features, which it took from the rank 6 solution (not read for this record), and gained a little. It notes that the rank 18 team, also silver, used the same idea, so this was not limited to gold.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Contacts cluster in pile-ups: a player who is being tackled touches several opponents and often the ground at once. Knowing that a player is in some contact, and who else is near, resolves which of the overlapping helmets in the crop belong to the contact.",
+      "impact": "Rank 19's late ablation: private 0.7799 to 0.7825 over the rows that add player-anyone and player-ground features (CV 0.8035 to 0.8064). The top teams give no number for it.",
+      "transfer": "When rows are pairs of entities that share a scene, add the per-entity view (any contact for this entity, aggregates over its other pairs) as features or as the unit of prediction.",
+      "ranks": [3, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/dmytro-poplavskiy-3rd-place-solution-single-stage-",
+          "note": "Approach section: predictions for the current player's ground contact and contact with up to 7 nearest players."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/discussion/391719",
+          "quote": "Model is forced to predict contact or not in the intersection area between two players."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/osaka-tigers-4th-place-solution-overall-pipeline-t",
+          "note": "Second stage: max, min and mean of tracking values and max, min and std of CNN predictions, grouped by (play, step) and by pair."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/otto-s-revenge-result-of-late-submission-2d-cnn-xg",
+          "quote": "using player-anyone & player-ground contact information is adopted from Qishen and Bo's solution",
+          "note": "Ablation table rows 3 to 8."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["player-level prediction", "pairwise", "group features", "player-anyone", "set prediction", "attention over players", "u-net mask"]
+    },
+    {
+      "id": "nfl-player-contact-detection/i7",
+      "title": "GBDT length and thresholds chosen for MCC itself: no early stopping, one threshold per contact type",
+      "category": "metric_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4 found that the best number of boosting rounds for MCC was always longer than the best for AUC, trained its GBDTs without early stopping, and binarized with separate thresholds for player-player and player-ground contact. Rank 1 went further and kept separate models and separate post-processing for the two contact types.",
+      "field_did": "No lower-ranked write-up read says how it chose training length or thresholds, and rank 5 (gold) used a single threshold. That most of the field early-stopped on AUC or log loss with one threshold, as public GBDT baselines usually do, is my inference. I did not read the public notebooks.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "MCC is computed after thresholding, so a model that is slightly overfit by AUC can still separate better at the operating point, and the two contact types have different base rates and score distributions, so one cut is not optimal for both.",
+      "impact": null,
+      "transfer": "When the metric is thresholded (MCC, F1), pick the stopping point and the thresholds on the metric, and test a threshold per subgroup when subgroups have different positive rates.",
+      "ranks": [1, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/osaka-tigers-4th-place-solution-overall-pipeline-t",
+          "quote": "the optimal number of rounds for MCC is always longer than AUC."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/nfl-player-contact-detection/writeups/nvnn-1st-place-solution",
+          "quote": "I separate the modeling and training of player-player (PP) and player-ground (PG) contacts."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["mcc", "matthews correlation", "threshold optimization", "early stopping", "per-class threshold", "player-ground"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "Write-ups for ranks 16 and 18 and the rank 6 solution that rank 19 cites were not read. No write-up from the bronze zone or below the medals is listed in the index, so the contrast comes from four silver teams (ranks 14, 19, 41, 45). The public notebooks were not read: the baseline is described from what ranks 5, 9, 19 and 45 say about them and from rank 45's scores. The leaderboard extract dropped the rows for ranks 1, 9 and 45, so the rank 1 team name comes from the write-up address, the rank 1 and rank 9 scores are missing, and the rank 45 team name is not established. The bronze cutoff score was not established. The overview page returned only the task description, so the metric name and the team count come from the index. Quotes passed through the fetch tool's small model and may differ in punctuation."
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "show-each-row-its-siblings-or-predict-the-group-in-one-pass",
+  "title": "Show each row the other rows of its group, or predict the whole group in one pass",
+  "statement": "When the rows to score are members of a group that shares a document, an anchor or a scene (the discourse elements of one essay, the targets of one anchor phrase, the rubric features of one patient note, the player pairs of one play), several top teams build the sample around the group: they append the other members to each row's input, or encode the group once and read out one prediction per member. The row-wise baseline encodes each row alone, so the model cannot compare a row with its siblings, and it pays one forward pass per row.",
+  "applies_when": "Many rows share one key that the test set also has: about 730 anchors with many targets each in US Patent, the marked elements of an essay in Feedback Prize Effectiveness, 143 rubric features over 10 cases in NBME, the pairs of one player in NFL Player Contact Detection. The siblings must be available at inference; in US Patent the list can be built for the unseen test anchors because the test set has the same per-anchor structure. How much the step separated differs across the records. In US Patent all eight gold teams read used the siblings, while the silver teams read fed one pair at a time: rank 10's electra-large scored private 0.8486 without and 0.8534 with the sibling input, one fold of rank 1's deberta-v3-large scored 0.8710 private, and the pair-input ensembles of 14 to 155 models at ranks 27, 31 and 52 scored 0.8641 to 0.8655 (us-patent-phrase-to-phrase-matching/i1). In Feedback Prize Effectiveness every gold team read (ranks 1 to 6) put all elements of an essay into one input, but the silver teams at ranks 14, 23 and 43 moved to it as well after a public token classification kernel showed it, so it separated the medal zone from the baselines these teams started from (log loss 0.608 to 0.589 public for rank 6's deberta-base, whose write-up does not say what input the 0.608 model had, and 0.604 to 0.586 private for rank 43) and not gold from silver; a rank 5 member reports that the entire essay did not work where the joined elements did (feedback-prize-effectiveness/i1). Among the NBME gold teams read, only rank 7 made the change. The others kept one pass per (note, feature) pair. Its single models scored 0.891 to 0.892 private against 0.8911 to 0.8940 for rank 1's single pair models, so that record shows a small inference cost, about 10 minutes for five folds of deberta-v3-large, and no isolated measurement of the score gain from the change (nbme-score-clinical-patient-notes/i4). In NFL contact ranks 3 and 4 predicted per player. Silver rank 19 reports that silver rank 18 used player-anyone and player-ground features, and adding those features to rank 19's pair rows after the deadline raised its private score from 0.7799 to 0.7825 (nfl-player-contact-detection/i6). In the Lux AI 2021 agent competition the group is the board: ranks 1, 4, 5 and 6 output the actions of all units in one pass, where the public notebook ran its model once per unit. The gain described there is a fixed cost per turn that pays for a larger network, and whole-board output alone did not separate gold from silver (lux-ai-2021/i4). In AI4Code, where the markdown cells of a notebook have to be placed among its code cells, the group is the notebook. The public baseline, as the record describes it, was point-wise: one markdown cell plus up to 20 sampled code cells in 512 tokens, one forward pass per markdown cell. Ranks 38 and 41 kept it (at 768 tokens, and with 45 code cells of 10 tokens each), and rank 25 scored markdown-code pairs with a bi-encoder that encoded each cell alone. Rank 1 fed the whole notebook to one deberta-v3-large and predicted a percentile rank for code and markdown cells alike, rank 6 concatenated up to 80 code and 20 markdown cells in training and 100 and 30 at inference, and ranks 2 and 9 encoded each cell alone and let the cell vectors of the notebook interact in transformer layers. The record gives no score for the change, and it lists rank 18, which modelled the whole notebook over per-cell CodeBERT vectors and finished in silver with a model it calls undertrained, so the framing alone was not enough (AI4Code/i1). In Google Fast or Slow the group is the set of configurations of one graph. Rank 1 let the 64 to 128 configurations sampled for a graph attend to each other in every block and reports a large gain for the default collections, without a figure; rank 3 lists its own attention over configurations and features among the things that failed or that it could not evaluate (predict-ai-model-runtime/i3). In The 3rd YouTube-8M Video Understanding Challenge the group is the video and the rows are its 5-frame segments. Rank 6 ran a Transformer and a BiGRU over the whole video and read off a prediction for every five frames, where rank 13 used only the 5 frames within the segment during fine-tuning and left surrounding context to future work. The record gives no score for the change (youtube8m-2019/i6). In VSB Power Line Fault Detection the group is the measurement and the rows are the signals of its three phases. Rank 1 trained on the measurement ID instead of the signal ID, after seeing measurements where all three traces were labeled faulty and only one showed obvious signs. Rank 5 used the three phases as one sample, rank 13 joined the three labels into one 8-class target with a 6-fold permutation augmentation, and rank 38 stacked the phases as image channels with the majority label. Rank 42 trained separate models for each phase, six models for the three phases, to reduce model complexity. The gap is narrow there: the input shape that rank 9 reports for its notebook-derived model (2904 x 160 x 60) already holds one row per measurement, so the public LSTM line seems to have joined the phases as well, and how many teams modelled single signals was not established. The record gives no score for the change (vsb-power-line-fault-detection/i6). In Predicting Red Hat Business Value the rows are activities and the group is their group_1, and the record describes the outcome as belonging to the group and the date, not to the activity. Rank 1 trained its four first-level XGBoost models on one activity per group timeline, the first or the last, with the other activities of the same label aggregated into it, and two activity-level models on top combine their predictions; its group-level models reached about 0.84 AUC in CV before any leak was used. Rank 2 took the 34,224 groups as the objects of the sample and described each by the histogram bins of every feature; his final prediction averages a logistic regression, a kNN and public XGBoost scripts, and the post does not spell out which of them use the group features. Rank 3 kept the model at the activity level and moved to the group afterwards: each prediction is blended at 90% with the most extreme prediction of its group. The two lower-ranked READMEs read describe no group-level model: the bronze author at 186th predicted the test rows from the mean outcome by (group_1, date) and trained XGBoost to fill in the rows without a match, and the repository at about 22% of the leaderboard trained XGBoost and neural networks on one-hot encoded categorical features. The idea was not confined to gold: the rank 19 author added a separate classifier that predicts whether a group is all 0, all 1 or mixed and fed its output to an activity-level XGBoost, which moved from .992914 to .993118. No score is given for the framing alone at ranks 1 and 2 (predicting-red-hat-business-value/i1). For a second stage that reads the first-stage predictions of the group, see the pattern stack-on-the-predictions-of-neighbouring-items-in-the-group.",
+  "how_to_apply": [
+    "Find the key that rows share and that the test set also has (essay, anchor and context, patient note, play), and count the rows per group.",
+    "Append the other members of the group to each row's input as text. US Patent rank 1 wrote anchor[SEP]target[SEP]CPC_TEXT[SEP]targets with the other targets of the same anchor and context, and rank 10 appended them joined by commas.",
+    "Or build one sample per group, mark each member in the sequence, and read out one prediction per member as a pooled span or as token classification. Feedback Prize Effectiveness ranks 1, 2 and 3 marked the elements inside the essay text, and ranks 4 and 6 joined the element texts in order. US Patent rank 8 put all targets of an anchor into one input with an added [TAR] token for each (us-patent-phrase-to-phrase-matching/i2).",
+    "When the queries form a small closed list that recurs across documents, replace the query text by one output channel per query: NBME rank 7 made each patient note one sample with 143 outputs per token.",
+    "When the rows are pairs of entities in one scene, make the entity the unit. NFL contact rank 3 ran one model per player that outputs ground contact and contact with up to 7 nearest players, with attention over the players, and after the deadline rank 19 added player-anyone and player-ground features to its pair rows.",
+    "Split the folds by the group key, and compare with the row-wise model on the same backbone in score and in inference time."
+  ],
+  "anti_pattern": "Keeping one row per pair or per element and adding models to it. In US Patent the silver teams at ranks 23, 27 and 31 stacked or blended 120, 20 and 155 pair-input models, and rank 24 tried to capture the sibling signal with a LightGBM on per-anchor aggregates of out-of-fold predictions, which did not work. In NFL contact ranks 41 and 45 scored each player pair as an independent row.",
+  "domains": [],
+  "categories": [
+    "problem_framing",
+    "input_representation"
+  ],
+  "supporting_insights": [
+    "us-patent-phrase-to-phrase-matching/i1",
+    "feedback-prize-effectiveness/i1",
+    "nbme-score-clinical-patient-notes/i4",
+    "nfl-player-contact-detection/i6",
+    "us-patent-phrase-to-phrase-matching/i2",
+    "lux-ai-2021/i4",
+    "AI4Code/i1",
+    "predict-ai-model-runtime/i3",
+    "youtube8m-2019/i6",
+    "vsb-power-line-fault-detection/i6",
+    "predicting-red-hat-business-value/i1"
+  ],
+  "evidence": [],
+  "tags": [
+    "sibling targets",
+    "group context",
+    "unit of prediction",
+    "one sample per document",
+    "one pass per essay",
+    "token classification over items",
+    "marker tokens",
+    "multi-output head",
+    "per-entity prediction",
+    "row-wise baseline",
+    "listwise input",
+    "list-wise ordering",
+    "notebook cell ordering",
+    "phases of one measurement as one sample",
+    "joint label of the group",
+    "one row per group or per group timeline",
+    "group-level model feeding the row-level model",
+    "グループ入力"
+  ]
+}

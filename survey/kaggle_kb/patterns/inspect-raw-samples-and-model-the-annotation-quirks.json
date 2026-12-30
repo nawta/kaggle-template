@@ -1,0 +1,99 @@
+{
+  "id": "inspect-raw-samples-and-model-the-annotation-quirks",
+  "title": "Look at raw samples, labels and errors until the annotation quirks are known, then model them",
+  "statement": "When labels come from human annotation or from a processing pipeline, top teams inspect raw inputs, labels and model errors, often with a small viewer, and find systematic quirks: offsets, truncated annotations, damaged masks, copied or mis-timed recordings, sensors mounted the wrong way, differences between labs or sources. They then reproduce the quirk where the test set shares it and correct it where it does not. Some lower-ranked write-ups describe no label review, and some teams handled a known quirk only in the training set.",
+  "applies_when": "Image, video, sensor or tracking data with human labels. Data from several labs, sites or sources. Forum folklore of the form 'X does not work on this dataset' without an explanation. A public score that reacts to a geometric tweak. Ground truth that looks odd in a few samples, or wrong in a regular way (spans cut inside a word, shifted by a few characters). One class that scores well out of fold and poorly on the leaderboard, where train and test labels were produced by different processes. A visible test set that comes from another source than the training data. Raw files in a hidden test set that make the notebook fail or fall back to a constant. Training images that are tiles of larger images, with boxes that end at a tile border. A 3D quantity assembled from 2D slices whose order and spacing are read from metadata tags. What the records show: in Contrails a 0.5-pixel offset between masks and imagery explained why flips hurt, and rank 3 names the missed shift as the reason it lost 2nd place. In MABe a forum thread showed that one lab's 25 fps videos carry labels timed as if they were 30 fps; rank 2 rescaled its predicted frames for that data in one final submission (private 0.521 to 0.530), ranks 3 and 4 dropped the videos, and rank 7 left its submission unchanged because it expected the host to fix the video. In Child Mind Sleep States rank 1 flagged the periods where the signal had been copied from another day, as an output filter and as an input feature (CV 0.7699 to 0.7870), and concatenated minute features at the final layer to model the 15-minute bias of the annotated event times (CV 0.8142 to 0.8206). In CMI Detect Behavior rank 6 traced two training subjects to a device worn rotated by 180 degrees, trained a detector and corrected such sequences in the test set: private 0.860 to 0.873 with the public score unchanged at 0.871. In RSNA Knee the report-derived labels carried each site's reporting habit, and silver ranks 32 and 37 added a per-site term in training and dropped it at inference (rank 37: 0.949 / 0.935 to 0.955 / 0.941 with 29 sites), while rank 16 tried a site term on one to three findings and saw no gain. In BirdCLEF 2025 gold teams listened to the training audio and curated it by hand, beyond the automated voice removal that silver teams also ran. In Tweet Sentiment Extraction ranks 2, 4, 5 and 7 worked out that the labeled span is shifted by the number of extra spaces in the raw tweet, removed the shift from the training labels, trained on the clean spans and put the shift back on the predictions with a rule (rank 2: public +0.01, private +0.012; rank 7: about +0.009 on CV and LB). Rank 15, one place short of gold, never found the rule, and rank 48 had a partial rule worth +0.004, so the gap was in finding the rule and in how completely it was modeled. In VinBigData Chest X-ray rank 2 compared each class's public score with its out-of-fold score and found aortic enlargement far lower on the leaderboard. Rank 3 also found this discrepancy (0.712 CV against 0.24 LB). Rank 2 traced it to three radiologists who drew smaller boxes than the others and shifted the edges of every box of that class (public 0.301 to 0.309), and rank 3 replaced its predictions for the class with a detector fine-tuned on the other radiologists' annotations (public 0.290 to 0.310, private 0.284 to 0.294). The correction was not necessary for gold there: ranks 4, 6 and 7 do not report it. In NFL Big Data Bowl speed and acceleration were measured differently in the 2017 season, while the test season is measured like 2018: ranks 1 and 2 replaced speed with 10 times the distance column and adjusted the 2017 acceleration (rank 2: leaderboard error 0.01294 to 0.01271 with the speed fix and to 0.01253 with both), rank 5 used the columns as given and calls that his biggest regret, and rank 6 tried to normalize them in 2017 without a gain. In two further records the quirk sat in the test inputs. In Jigsaw Multilingual Toxic Comment Classification rank 8 noted that the test data, Turkish above all, held many bot comments while the English training data had barely any. Rank 3 used regular expressions, clustering and heuristics to adjust the scores of the around 5 to 10% of comments that looked like bot or template messages (close to +0.001 on the leaderboard), rank 8 averaged the predictions of similar texts for a further minor gain, and silver rank 16 matched popular templates to find bot comments (private 0.9453 to 0.9458). The silver write-ups of ranks 21, 34 and 59 describe no inspection of the test comments. In RSNA Intracranial Aneurysm Detection the defects sat in the DICOM files of the hidden test set: rank 3 found many missing tags in the test data and trained an EfficientNetV2-S to regress voxel spacing from the pixels (private 0.84 to 0.85); rank 2 switched to pydicom when its conversion broke on test series with deleted fields, mapped spacing from the slice count, added a T2 orientation classifier and ran its final inference without a try-except fallback to 0.5; rank 1 retried failed conversions through gdcmconv and returned per-class out-of-fold means when a series still failed. No write-up below gold that was read says how it handled failing test series, so this record gives no contrast with the field; gold rank 7 kept a try/catch wrapper around inference and suspects a link to its unexplained gap between validation (about 0.9) and the leaderboard (0.83). In Google Smartphone Decimeter Challenge 2022 the quirks sat in the measurements of single phone models and in the host's derived table. Rank 1 rebuilt the pseudoranges from gnss_log.txt because device_gnss.csv has missing pseudoranges, added an offset of 600 ms to the XiaomiMi8 Doppler, and replaced the phone-reported uncertainty by an elevation-based error model for SamsungGalaxyS20 and XiaomiMi8. Rank 5 also read gnss_log.txt, because device_gnss.csv had null SignalType and satellite positions, and added a time-delta parameter after finding a discrepancy of about 0.5 s in the XiaomiMi8 pseudorange-rate velocity. The author calls it quite effective on the public leaderboard and adds that the workaround 'is applied to data other than XiaomiMi8'. Rank 6 cleaned up hardware clock discontinuities in its RINEX conversion. None of the three gives a score for these fixes. In the silver write-ups read there, the handling per phone is an offset on the output positions learned from the train ground truth (rank 16 applied a public per-phone bias correction, rank 43 estimated front-back and left-right corrections per phone model for private 2.158 to 2.094), and those of ranks 16, 27 and 43 do not mention the Doppler time offset; rank 27 did estimate blank pseudoranges from timing values. In Global Wheat Detection the quirk came from how the training images had been cut: the 1024 px training crops are tiles of larger photographs, and by the record's account a head on a tile border is labeled as two partial boxes. Rank 2 rebuilt the original images by jigsaw with a public kernel, fused the pairs of boxes that a crop edge had cut in two (found by a coordinate divisible by 1024 and paired by the IoU of the edge segments) and trained on the restored images; it says that this improves the model and gives no number. Rank 9 rebuilt 1,330 puzzle images, could not collect their boxes, trained on pseudo-labeled crops of them (DetectoRS R50 0.7513 to 0.7582 public) and kept all crops of one puzzle in one fold. The gold write-ups of ranks 1 and 5 and the silver write-ups of ranks 30, 34 and 42 do not mention the original images, so the step was not a condition for gold. In Sberbank Russian Housing Market the quirk was wrong addresses, and the write-up of rank 1 cites a post that some addresses were approximate. Rank 1 compared its two members' predictions and found a few addresses with high differences. At Basmannoe the members' mean predictions were about 150,000 and 200,000 RUB per square metre, a leaderboard probe showed a level of about 90,000, and the score improved by .002. Savelki and both Krukovo addresses had identical full_sq values, so the team guessed that 4 addresses were one and gained .0023 on public from a separate model for its 22 apartments. It puts the total of such corrections at about .004. By the record's account none of the other write-ups read (ranks 9, 12, 13 and 21) describes a correction at the level of an address, and rank 12 reports that the organizers' bad-address fix worsened his score from about 0.314 to about 0.3157. In the Second Annual Data Science Bowl the quirks sat in the DICOM tags and in the slice stacks from which a volume is assembled. Rank 3 ordered slices by location and not by acquisition time, took the thickness from the difference between slice locations, dropped slices with a thickness of 100 mm or more and frames that were not present in every slice, allowed for missing slices between base and apex, and writes that this cleaning paid more than the frustum formula. Rank 2 found SliceLocation and SliceThickness unreliable and estimated the spacing by projecting the slices onto the line between the two slices furthest apart. The record gives no score for these steps. The accounts of ranks 34 and 39 describe no use of slice positions: rank 34 took a simple average of the outputs, and rank 39 considered the patient orientation and did not solve it in time. In several of the earlier cases the quirk had been posted in a public thread. What separated teams there was acting on it, and in the MABe and CMI cases acting on it for the test set.",
+  "how_to_apply": [
+    "Build a viewer in a day or two (for example with Streamlit) that shows input, label and prediction together and can be filtered by source or lab.",
+    "Review the worst errors by loss and a random sample per source, write each anomaly down, and repeat the review after each large change of model.",
+    "For each anomaly, decide whether the test labels or test inputs share it. If the labels do, reproduce it in the output (for example a second model that predicts where annotation stops, or the annotators' time grid as an input next to the output head). If the inputs do, detect and correct it at inference: synthesize the error on clean data, train a detector, and flag or fix the affected test samples. If it is a defect of the training set only, clean or mask it.",
+    "Turn unexplained folklore into a hypothesis and test it; a rule such as 'flips hurt here' usually has a cause that can be measured.",
+    "Score your predictions with the host's metric code; a mismatch exposes a misreading of the task.",
+    "Do not assume the host will repair a documented error that also sits in the test set. Measure on CV whether correcting or dropping the affected predictions helps, and give it one of the two final submissions when the public leaderboard cannot show the effect."
+  ],
+  "anti_pattern": "Going straight to larger backbones, hyper-parameter search and ensembles. hirune924 describes this as his dark period: after a first gold he assumed that ensembling many models would be enough, fought with tuning and compute, and missed even silver: 'Kaggleコンペはそんな舐めたプレイで勝てるほど簡単ではありません。'",
+  "domains": [],
+  "categories": [
+    "data_understanding",
+    "data_cleaning_relabeling",
+    "leak_exploitation"
+  ],
+  "supporting_insights": [
+    "google-research-identify-contrails-reduce-global-warming/i1",
+    "MABe-mouse-behavior-detection/i1",
+    "child-mind-institute-detect-sleep-states/i3",
+    "child-mind-institute-detect-sleep-states/i4",
+    "cmi-detect-behavior-with-sensor-data/i4",
+    "rsna-knee-abnormality-detection/i3",
+    "birdclef-2025/i5",
+    "rsna-2024-lumbar-spine-degenerative-classification/i4",
+    "tweet-sentiment-extraction/i1",
+    "vinbigdata-chest-xray-abnormalities-detection/i1",
+    "nfl-big-data-bowl-2020/i2",
+    "jigsaw-multilingual-toxic-comment-classification/i7",
+    "rsna-intracranial-aneurysm-detection/i6",
+    "chaii-hindi-and-tamil-question-answering/i6",
+    "smartphone-decimeter-2022/i4",
+    "hubmap-kidney-segmentation/i3",
+    "global-wheat-detection/i4",
+    "sberbank-russian-housing-market/i6",
+    "second-annual-data-science-bowl/i7"
+  ],
+  "evidence": [
+    {
+      "url": "https://yu4u.hatenadiary.org/entry/2023/01/15/185119",
+      "note": "yu4u's retrospective lists data quirks that decided results. TensorFlow Great Barrier Reef: public test boxes were tighter than training boxes. UW-Madison GI Tract: annotations stop in the lower slices, and the key in his analysis was one model that segments everything plus a second model that estimates where the annotation stops. Sartorius: damaged ground-truth masks had to be reproduced by post-processing at submission time. Recursion: each class appears at most once per plate."
+    },
+    {
+      "url": "https://go-drive-tech.hatenablog.com/entry/2026/01/28/180859",
+      "note": "MABe Challenge gold (rank 6 of 1,413): a Streamlit viewer built in 1 to 2 days showed that the tracked body parts and labels differ considerably between labs, that video lengths vary, and that tracking looks wrong in some videos. Their plan gave 3 days to looking at data and forming hypotheses before any baseline, within a schedule of about two months."
+    },
+    {
+      "url": "https://zenn.dev/hirune924/articles/6519ee83e817a9",
+      "note": "hirune924: after the period of relying on tuning and compute, losing badly made him recover 'the attitude of facing the data of the task to the end'; in the steel competition, thinking the problem through to the end brought a silver."
+    },
+    {
+      "url": "https://github.com/Taiyou/HowToWinDataScienceCompetition/wiki/Week2",
+      "note": "Notes on the Coursera course, week 2, EDA: plot histograms with different bin sizes, check for constant and duplicated features and duplicated rows, check whether the dataset is shuffled, and try to decode anonymized features and guess their types."
+    }
+  ],
+  "tags": [
+    "eda",
+    "viewer",
+    "error analysis",
+    "annotation quirk",
+    "label offset",
+    "truncated annotation",
+    "per-lab differences",
+    "frame rate mismatch",
+    "copied signal",
+    "annotation time grid",
+    "sensor mounted wrong",
+    "site reporting habit",
+    "correct at inference",
+    "label artifact",
+    "span offset bug",
+    "extra spaces",
+    "re-apply the label bug",
+    "per-class cv against leaderboard",
+    "annotator box size",
+    "bot and template comments",
+    "missing dicom tags",
+    "hidden test defects",
+    "silent fallback",
+    "per-device quirks",
+    "time offset between measurement types",
+    "raw log against derived table",
+    "tiled training images",
+    "boxes cut at tile borders",
+    "restore the original images",
+    "wrong addresses",
+    "unreliable dicom tags",
+    "slice order and spacing from positions",
+    "duplicate or misordered slices",
+    "disagreement between two models",
+    "look at the data",
+    "データを見る",
+    "エラー解析"
+  ]
+}

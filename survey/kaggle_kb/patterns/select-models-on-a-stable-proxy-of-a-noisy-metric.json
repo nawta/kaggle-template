@@ -1,0 +1,36 @@
+{
+  "id": "select-models-on-a-stable-proxy-of-a-noisy-metric",
+  "title": "Compare experiments on a stable proxy when the competition metric is threshold-sensitive",
+  "statement": "When the competition metric jumps with small threshold changes or is computed on few samples, experienced competitors compare experiments on a smoother proxy (log loss, AUC, PR-AUC) during development and apply the metric-specific threshold step only at the end. Ranking every experiment by the raw metric follows its noise.",
+  "applies_when": "The metric needs a threshold (MCC, F1, accuracy on imbalanced data) or is evaluated on a small sample, so that two reruns of the same model differ by as much as the improvement you are testing. Check by retraining one model with several seeds and comparing the spread of the metric with the spread of log loss or AUC. Signal from a competition with 50 scored problems and one submission per day: the AIMO-2 winners 'observed substantial variance across our submissions'. In the records: the Amex Default Prediction metric combines a Gini part with a capture rate at the top 4%. Rank 2 made its experiment decisions on ROC AUC, forward feature selection included (threshold 0.0003 AUC), because the Amex metric was too unstable for decisions, and tracked the Amex metric and log loss alongside; rank 11 checked local log loss next to the Amex metric for the same reason. Rank 21 (silver) found that feature selection scored with the full metric did not work and that the Gini part alone worked much better. The practice did not separate gold from silver there (ranks 21 and 45, both silver, used it), and rank 1 scored its folds with the Amex metric itself. The records also hold a limit on the proxy: in NFL Player Contact Detection (MCC), rank 4 found that the best number of boosting rounds for MCC was always longer than the best for AUC and trained its GBDTs without early stopping, so a proxy can stop a model short of the point the metric prefers. Two further records use a smoother measure beside an all-or-nothing score and beside a top-k ranking score. In ARC Prize 2025, where a test output counts only when it is predicted exactly, rank 1 measured the validation loss on augmented versions of the 120 evaluation puzzles, saw a good correlation with the public leaderboard, and showed with it the effect of adding more pretraining data; its page does not say that the loss decided what data to use, and no source ties the validation method to a score. Rank 4 reports 3.33 to 6.67 for one pipeline across seeds, without saying whether the range is public or private. In Coupon Purchase Prediction (MAP@10, near 0.01) rank 2 validated on one week by log likelihood and a confusion matrix, and notes a limit of the proxy: gains carried over to MAP@10 only when they were large enough. The proxy was not the only answer to the noise there, since rank 3 validated by MAP@10 on every fifth week.",
+  "how_to_apply": [
+    "Measure the seed-to-seed spread of the competition metric and of two or three candidate proxies on your CV.",
+    "Choose the proxy whose spread is small and whose ranking of clearly different models agrees with the metric. For binary problems start with log loss or AUC. With extreme class imbalance, where AUC is also hard to use, try PR-AUC.",
+    "Use the proxy for feature selection and hyperparameter search. Use it for early stopping only after checking once that the proxy and the metric peak at about the same training length: NFL Player Contact Detection rank 4 found the optimum for MCC always later than the optimum for AUC and trained without early stopping.",
+    "Keep the true metric with optimized thresholds as a second column in the experiment log, and confirm large decisions on both.",
+    "Fit thresholds once at the end on out-of-fold predictions."
+  ],
+  "anti_pattern": "Accepting or rejecting each feature and hyperparameter by a change in a threshold-sensitive metric that is smaller than its seed noise, which over a long competition steers the pipeline in a random direction.",
+  "domains": [],
+  "categories": ["metric_optimization", "validation_strategy"],
+  "supporting_insights": [
+    "amex-default-prediction/i6",
+    "equity-post-HCT-survival-predictions/i4",
+    "sartorius-cell-instance-segmentation/i7",
+    "nfl-player-contact-detection/i7",
+    "human-protein-atlas-image-classification/i2",
+    "arc-prize-2025/i3",
+    "coupon-purchase-prediction/i6"
+  ],
+  "evidence": [
+    {
+      "url": "https://maku.blog/p/a7p6b2s/",
+      "note": "Reading notes on 'Kaggleで勝つデータ分析の技術'. Bosch Production Line Performance (metric MCC): 'MCC は閾値の最適化が必要で、閾値にセンシティブなので、モデル選択の指標としては不安定'; negatives were so numerous that 'AUC も扱いづらかった'; MCC 'は Precision と Recall の幾何平均 √(precision × recall) で近似することができる', which motivates PR-AUC as the selection metric. Also: 'シンプルにモデル選択のための評価指標を logloss として進めるのも有力'. The notes add that in validation a metric more stable than the competition metric (log loss or AUC for binary classification) may be used."
+    },
+    {
+      "url": "https://arxiv.org/abs/2504.16891",
+      "note": "AIMO-2 winning team's paper: with 'only a single submission per day' and a 50-problem public leaderboard in random order, 'we observed substantial variance across our submissions', and local evaluations sometimes disagreed with leaderboard scores. This shows the size of metric noise on small evaluation sets; the paper does not prescribe a proxy."
+    }
+  ],
+  "tags": ["proxy metric", "mcc", "matthews correlation", "pr-auc", "logloss for model selection", "metric noise", "seed variance", "threshold sensitive", "bosch", "モデル選択", "評価指標", "不安定"]
+}

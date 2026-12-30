@@ -1,0 +1,628 @@
+{
+  "schema_version": 1,
+  "slug": "jigsaw-agile-community-rules",
+  "title": "Jigsaw - Agile Community Rules Classification",
+  "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules",
+  "year": 2025,
+  "kind": "featured",
+  "domains": ["text_nlp", "llm"],
+  "task_types": ["binary_classification"],
+  "traits": [
+    "train_test_shift",
+    "unlabeled_data_available",
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "external_data_allowed",
+    "llm_allowed",
+    "noisy_labels"
+  ],
+  "metric": "Column-averaged AUC (Jigsaw_Rules_AUC)",
+  "n_teams": 2445,
+  "summary": "Predict the probability that a Reddit comment breaks a given subreddit rule. train.csv covers two rules, the hidden test set has six, and each test row carries two violating and two compliant example comments for its rule. The notebook has 12 hours on two T4 GPUs without internet, so any adaptation to the four unseen rules has to be trained inside the submission run.",
+  "baseline": "Public notebooks set the default early: one fine-tuned Qwen2.5-0.5B at inference time on the labelled example comments of test.csv (title LB 0.878), others offered a DeBERTa-v3-base recipe (LB 0.906), a 10-minute triplet-loss plus FAISS retrieval pipeline, and a one-epoch Llama-3.1-8B training notebook. Training on the test examples became the norm; rank 15 calls test-time training effectively mandatory. Where these notebooks finished on the final leaderboard was not established; rank 49 scored 0.92384.",
+  "what_separated_top": "Most write-ups read describe training on the example comments that come with the test rows (rank 2 does not say so); where the write-ups read differ is in how much model fitted into the 12-hour run and how clean the training rows were, and model size alone did not guarantee gold. Ranks 1, 2, 3, 4 and 6 trained 14B-class LLMs, ranks 1 to 3 with Unsloth; ranks 1 to 5 dropped the subreddit field, and ranks 1, 2, 4 and 5 deduplicated, rank 2 with a majority vote on conflicting labels. The silver teams at ranks 15, 37 and 41 ran 4B to 7B LLMs next to encoders, while the one filed at rank 17 also ran 14B-class models; rank 15 spent effort on synthetic data that moved little. Three single ideas have a reported gain of 0.002 to 0.004: pseudo labels on the most uncertain test rows (rank 4), deep mutual learning (rank 6) and per-rule rank normalisation (rank 1, on public in early tests; rank 5 used it too, with no gain recorded here).",
+  "leaderboard_note": "Rank 1 scored 0.9293 private (public 0.9344) by its own write-up; the leaderboard extract lacked rows 1, 2, 7, 17 and 18. Rank 3 scored 0.92871, rank 14 (last gold row in the extract) 0.92678, rank 15 (first silver) 0.92657, rank 49 0.92384. The bronze cutoff was not established. Public scores ran 0.003 to 0.012 above private in the model tables of ranks 1, 3, 4, 6 and 15, with the order of models nearly unchanged; the write-up filed at rank 17 says the team was 11th on public.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Extract returned ranks 3 to 49 without rows 1, 2, 7, 17 and 18, and no team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric, 2,445 teams, 12-hour notebook limit, internet off, public 30% and private 70%."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list. It returned 20 entries, several without a title and most without a URL. It names write-ups at ranks 142 and 147 whose addresses could not be found."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found in the chunk at offset 95000; lists write-ups at ranks 1 to 9, 11, 12, 13, 15 and 17."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/discussion/613328",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Thread 'Why did pseudo label not work?' by c-number, shown as 5th in the competition, with replies from ranks 99, 784 and 985."
+    },
+    {
+      "url": "https://www.kaggle.com/code/neibyr/lb-0-878-train-on-test-data-qwen2-5-0-5b",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "The fetch returned the title '[LB: 0.878] Train on Test data?! Qwen2.5-0.5B', the section headings and the score panel (private 0.87452), not the notebook body. Ranks 1 and 5 cite it as their starting point."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "jigsaw-agile-community-rules/r1",
+      "rank": 1,
+      "team": "author of the 1st place write-up (code notebook under the handle wowfattie)",
+      "medal": "gold",
+      "score": "0.9293 private, 0.9344 public (from the write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Six models fine-tuned inside the submission run on the labelled example comments of test.csv plus train.csv, five of them LLMs from 4B to 14B trained with Unsloth, scored by the log-odds of Yes against No on the next token. Per-rule ranks of each model are normalised to [0, 1] and averaged with weights. There was no local validation: every decision was checked on the public leaderboard.",
+      "key_points": [
+        "Weighted ensemble of Qwen3-14b, Qwen2.5-14b, Qwen3-8b, Qwen3-4b-instruct-2507, llama3.1-8b and Ettin-400M: public 0.9344, private 0.9293",
+        "Singles (public / private): Qwen3-14b 0.9297 / 0.9239, Qwen2.5-14b 0.9287 / 0.9232, Qwen3-8b 0.9272 / 0.9236, Qwen3-4b 0.9258 / 0.9198, llama3.1-8b 0.9257 / 0.9202, Ettin-400M 0.8991 / 0.8944",
+        "Switched from plain PyTorch and transformers, which stopped at 7B, to Unsloth, which fits a 14B model in 16GB of GPU memory",
+        "Dropped the subreddit column before deduplication; the author calls the gain significant and gives no number",
+        "Loss on the Yes or No token only, with the extra chat-template tokens masked out, so one hyperparameter set converged for every model",
+        "Per-rule rank normalisation before blending: public 0.929 to 0.931 in early tests",
+        "One epoch, with the test examples upsampled once; inference sorted by length and run with forward() only over sets of Yes and No token variants"
+      ],
+      "what_didnt_work": [
+        "Plain transformers and PyTorch training could not go beyond 7B models because of memory",
+        "Ettin-400M was far below the LLMs as a single model (0.8944 private), though it stayed in the ensemble"
+      ],
+      "stack": ["qwen3-14b", "qwen2.5-14b", "qwen3-8b", "qwen3-4b-instruct", "llama-3.1-8b", "ettin-400m", "unsloth", "lora", "test-time-training", "yes-no-logits", "rank-normalization"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/r2",
+      "rank": 2,
+      "team": "author of the 2nd place write-up (team name not established)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Four LLMs (phi-4-14b, qwen3-14b, qwen3-8b, qwen25-7b-instruct) fine-tuned in the notebook for one epoch with 4-bit LoRA through Unsloth and blended with fixed weights. The team cleaned the labels first and made every decision on a local stratified holdout, because scores from the five daily submissions fluctuated.",
+      "key_points": [
+        "Label cleaning: rows keyed on body and rule with subreddit ignored, conflicting labels resolved by majority vote, then deduplicated",
+        "Subreddit removed from the prompt, which holds only the rule and the comment with a strict Yes or No instruction",
+        "Local validation on a stratified 10% holdout averaged over three seeds was the anchor for all later decisions",
+        "Two GPU groups trained in parallel through CUDA_VISIBLE_DEVICES; total run 11 hours of the 12 allowed",
+        "Scripts tuned to use 80 to 90 percent of the resources, to avoid out-of-memory failures and timeouts on rerun",
+        "Started from the public notebook jigsaw-llama3-1-8b-instruct-training-one-epoch"
+      ],
+      "what_didnt_work": [
+        "Subreddit as an input: the write-up calls its bias and contamination extremely severe",
+        "Relying on the five daily submissions alone: the same notebook gave fluctuating public scores and sometimes an exception or a timeout"
+      ],
+      "stack": ["phi-4", "qwen3-14b", "qwen3-8b", "qwen2.5-7b-instruct", "unsloth", "lora", "bitsandbytes-4bit", "trl-sfttrainer", "label-cleaning"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/r3",
+      "rank": 3,
+      "team": "Sergio Manuel Papadakis",
+      "medal": "gold",
+      "score": "0.92871",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo entry built on test-time training of as many models as fit in the 12-hour window. A slow group of eight Qwen2.5 and Qwen3 LoRAs, pretrained offline for one epoch and then continued on the test examples, feeds last-token embeddings to LightGBM, XGBoost and SVC; a fast group of bge-base, Qwen3-embedding-0.6b and DeBERTa-v3-small is trained only in the notebook.",
+      "key_points": [
+        "LoRAs pretrained offline for one epoch on the public data, then used as the starting point for test-time training, which the author says improved the fit reached in the notebook",
+        "Pairs of LLMs (public / private): 2x Qwen3-instruct-14b 0.92571 / 0.92049, 2x Qwen2.5-instruct-7b 0.91024 / 0.90637, 2x Qwen2.5-instruct-14b 0.90828 / 0.90248, 2x Qwen3-instruct-8b 0.89598 / 0.88969",
+        "Embeddings of the final 'Violation:' token go to cross-validated LightGBM, XGBoost and SVC instead of reading Yes or No logits",
+        "Fast group (public / private): 2x bge-base-v1.5 with triplet loss 0.90952 / 0.89714, DeBERTa-v3-small 0.89546 / 0.88946, Qwen3-embedding-0.6b with ArcFace 0.88856 / 0.88021",
+        "One model per T4 trained in parallel with Unsloth, inference with vLLM, and the two LoRAs of each small model merged to save time",
+        "Dropped the subreddit column; validated every model and the ensemble on the public leaderboard"
+      ],
+      "what_didnt_work": [
+        "Keeping the subreddit column: unhelpful in both pretraining and test-time training",
+        "Qwen3-embedding with one class per rule",
+        "Qwen3-embedding with '{rule}: {body}' as input did not improve the score"
+      ],
+      "stack": ["qwen3-14b", "qwen2.5-14b", "qwen2.5-7b", "qwen3-8b", "unsloth", "vllm", "lora", "test-time-training", "lightgbm", "xgboost", "svc", "bge-base-en-v1.5", "triplet-loss", "qwen3-embedding-0.6b", "arcface", "deberta-v3-small"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/r4",
+      "rank": 4,
+      "team": "Dream Team",
+      "medal": "gold",
+      "score": "0.92860",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Two AWQ-quantised Qwen-3 models (4B and 14B) read out in a single pass from the next-token logits over '0' and '1'. A smaller first-stage model, which the write-up does not name, scores the test comments, about 8,000 of the most uncertain ones become soft pseudo labels, a 14B model is fine-tuned on the original data plus those rows, and Stage 1 and Stage 2 are blended with weights 0.8 : 0.2.",
+      "key_points": [
+        "Two-stage pseudo labelling on about 8,000 most uncertain test rows with soft labels: the author puts the gain at about 0.004 AUC and calls it decisive for the rank",
+        "Final 0.8 : 0.2 blend: private 0.9286, public 0.93382; second stage alone: private 0.9264, public 0.93111",
+        "Single stage (private / public): Qwen-3 14B with GCE 0.92313 / 0.92909, Qwen-3 14B with CE 0.92309 / 0.92803, Qwen-3 4B with GCE 0.91874 / 0.92482",
+        "Duplicate texts collapsed, with the violation ratio per unique text as a soft target; subreddit removed as misleading",
+        "Short prompt with the comment at the end and inference batched by rule, so the rule prefix stays in the KV cache",
+        "Seed variation was about 0.002 AUC, so smaller gains are not claimed"
+      ],
+      "what_didnt_work": [
+        "Generalized cross-entropy (q = 0.955) raised the public score but changed the private score only marginally",
+        "Moving the instruction to the end of the prompt helped the 4B model by less than the seed noise",
+        "Models of about 32B or more were not pursued because of compute limits"
+      ],
+      "stack": ["qwen3-14b", "qwen3-4b", "awq", "salsa", "single-pass-logits", "generalized-cross-entropy", "soft-labels", "pseudo-labeling", "kv-cache", "test-time-training"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/r5",
+      "rank": 5,
+      "team": "Flash ⚡",
+      "medal": "gold",
+      "score": "0.92855",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/5th-place-solution-diverse-ensemble",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A deliberately diverse stack: LLaMA-3.1 8B and Qwen-3 8B LoRAs trained in the notebook on the test examples, six embedding models with logistic-regression and kNN heads, a zero-shot DeBERTa NLI model adapted per rule, a Qwen 2.5 32B used for inference only with retrieved examples, and two public pipelines. Scores are rank-normalised per rule and each new model is stacked on the existing blend.",
+      "key_points": [
+        "Scores rank-normalised per rule before blending, to remove calibration drift between LLM, NLI and retrieval models",
+        "The two 8B LLMs trained at test time were the strongest singles (0.92084 and 0.91971 on one split, 0.92618 and 0.92314 on the other, as the write-up table lists them)",
+        "Qwen 2.5 32B with GPTQ, inference only: choosing the most similar positive and the least similar negative example per comment gave +0.006 over plain few-shot",
+        "DeBERTa-v3-large zero-shot NLI adapted per rule by updating only biases, the head and LayerNorms on about 25k upsampled pairs",
+        "Subreddit dropped as a noisy signal; exact duplicates removed, leaving under 10k training rows with no measurable drop on the leaderboard",
+        "Validation by what the team calls the 'trust public LB' method; embedding heads used 6-fold CV per rule, and the per-rule ensemble search maximised CV AUC"
+      ],
+      "what_didnt_work": [
+        "Pseudo labelling the test comments and training another model on those labels gave no gain, according to a team member's thread (c-number, shown as 5th in the competition)"
+      ],
+      "stack": ["llama-3.1-8b", "qwen3-8b", "lora", "test-time-training", "vllm", "e5", "bge", "gte", "qwen3-embedding-0.6b", "logistic-regression", "knn", "deberta-v3-large-zeroshot-nli", "qwen2.5-32b", "gptq", "few-shot-retrieval", "triplet-loss", "faiss", "rank-normalization"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/r6",
+      "rank": 6,
+      "team": "ducnh279",
+      "medal": "gold",
+      "score": "0.92781",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo entry that trains three LLM classifiers together by deep mutual learning: Qwen3-14B, Qwen3-8B and Qwen3Guard-Gen-4B each minimise cross-entropy plus a symmetric KL term towards the other peers, all inside the notebook on the test examples. The peers' outputs are then combined in a weighted ensemble.",
+      "key_points": [
+        "Final 3-peer deep mutual learning ensemble: public 0.93237, private 0.92781",
+        "Two-model comparison (public / private): independently trained ensemble 0.929 / 0.925, mutual-learning ensemble 0.932 / 0.927",
+        "Single Qwen3-14B: independent 0.925 / 0.921, with mutual learning 0.929 / 0.925",
+        "LoRA on bitsandbytes-quantised models (lr 2e-4, rank 8, alpha 16) with a new classification head",
+        "Stratified k-fold on rule and label with duplicates removed; the author still trusted the leaderboard more",
+        "Test set split into two halves of similar length distribution, sorted by length, one half per GPU"
+      ],
+      "what_didnt_work": [
+        "Classic logit distillation with temperature: the teacher's softmax outputs are too sharp",
+        "Offline distillation, which covers only 2 of the 6 rules",
+        "Weighted mutual learning with unequal KL weights",
+        "Noisy student training",
+        "MoRA and DoRA, usually worse than plain LoRA",
+        "DDP did not work together with mutual learning"
+      ],
+      "stack": ["qwen3-14b", "qwen3-8b", "qwen3guard-gen-4b", "deep-mutual-learning", "kl-divergence", "lora", "bitsandbytes", "classification-head", "test-time-training"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/r15",
+      "rank": 15,
+      "team": "hasibirok0 / kfsky / Kinosuke",
+      "medal": "silver",
+      "score": "0.92657",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/15th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Seven small and mid-size models chosen for diversity and trained in the notebook on test.csv: Qwen3-4B and Qwen2.5-7B causal LMs, Gemma2-2B, DeBERTa-v3-base, ModernBERT-base and BGE-base classifiers, and an untrained E5 retrieval score, rank-averaged over the whole test set with fixed weights. The team generated 19,000 synthetic comments with large LLMs and kept the subreddit in the input.",
+      "key_points": [
+        "Ensemble public 0.93183, private 0.92657; best single Qwen3-4B few-shot 0.920 / 0.914",
+        "Other singles (public / private): Gemma2-2B 0.914 / 0.906, DeBERTa-v3-base 0.909 / 0.901, BGE-base 0.903 / 0.895, Qwen2.5-7B zero-shot 0.902 / 0.899, ModernBERT-base 0.895 / 0.889, E5-base retrieval 0.887 / 0.877",
+        "19,000 synthetic rows from gpt-oss-120b, Qwen3-235B and Qwen3-Next-80B: DeBERTa-v3-base went from 0.906 to 0.909 public with synthetic pretraining followed by training on test.csv",
+        "Reframing the Qwen3-4B prompt from violation to compliance: public 0.918 to 0.920, reason unclear to the team",
+        "Qwen2.5-7B had to run with fewer steps for run time (0.911 to 0.902) and was kept for diversity",
+        "No local CV; trusted the public leaderboard because the test set has 55k rows and the split is random"
+      ],
+      "what_didnt_work": [
+        "Synthetic data for test-time training: no effect for Qwen3-4B few-shot or the classification models",
+        "EMA",
+        "Optimising the ensemble weights barely changed the score",
+        "Concatenated embeddings reduced by PCA to 1024 dimensions were worse than single models",
+        "DeepSeek-R1-7B, mpnet, ettin and Gemma2-9B rejected for inference time against score",
+        "Step-by-step and chain-of-thought prompts"
+      ],
+      "stack": ["qwen3-4b", "qwen2.5-7b", "gemma-2-2b", "deberta-v3-base", "modernbert-base", "bge-base", "e5-base", "lora", "test-time-training", "synthetic-data", "rank-averaging"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/r17",
+      "rank": 17,
+      "team": "author of the write-up titled '18th Solution(public 11th)' (submission notebook under the handle ebinan92)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/18th-solutionprivate-11th",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The title says 18th and public 11th; the solutions index and Kaggle's page header file it at rank 17."
+        }
+      ],
+      "summary": "Three QLoRA models (Phi-4, Qwen-2.5-14B-Instruct, Qwen3-14B) trained in the notebook with Unsloth and DDP on body and rule, answering Yes or No. Qwen3-32B generated one paraphrase per training body with rule-specific prompts. The write-up gives no scores.",
+      "key_points": [
+        "Three 14B-class LLMs trained with QLoRA through Unsloth with DDP on two GPUs, all inside the submission run",
+        "One paraphrased sample per training body from Qwen3-32B, with separate violation and compliant prompts for each of six rules",
+        "The team was 11th on public by its own title and finished outside gold"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling",
+        "Muon optimizer",
+        "New training data generated with few-shot prompting"
+      ],
+      "stack": ["phi-4", "qwen2.5-14b-instruct", "qwen3-14b", "qlora", "unsloth", "ddp", "paraphrase-augmentation", "qwen3-32b", "test-time-training"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/r37",
+      "rank": 37,
+      "team": "Mastercard AIG",
+      "medal": "silver",
+      "score": "0.92411",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/37th-ranked-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Three independent systems trained on the corpus plus the test example columns and then stacked: three large bi-encoders with triplet loss, three base-size cross-encoders, and a Qwen2.5-7B-Instruct with GPTQ INT4 and LoRA trained on a 15% sample. The write-up lists 9 hours for the LLM and 11 hours for the full ensemble.",
+      "key_points": [
+        "ROC-AUC as the write-up reports it, split not stated: full ensemble 0.929 in 11 hours, LLM 0.920 in 9 hours, embedding ensemble 0.916 in 45 minutes, cross-encoder ensemble 0.912 in 1 hour",
+        "Qwen2.5-7B-Instruct trained on a sampled 15% of the corpus with DeepSpeed ZeRO-2, vLLM inference constrained to Yes or No",
+        "Cross-encoders (ELECTRA-base, RoBERTa-base, DeBERTa-v3-base) with comments that violate another rule relabelled as negatives for the current rule",
+        "Thirteen stacking strategies compared on a holdout of 50 samples per rule, best one picked automatically",
+        "A pipeline optimised after the deadline reached 0.933 in 7 hours"
+      ],
+      "what_didnt_work": [],
+      "stack": ["qwen2.5-7b-instruct", "gptq", "lora", "deepspeed", "vllm", "gte-large", "bge-large-en-v1.5", "e5-large-v2", "triplet-loss", "electra-base", "roberta-base", "deberta-v3-base", "stacking", "test-time-training"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/r41",
+      "rank": 41,
+      "team": "anticipated (leaderboard row 41; the repository names the Kaggle user opennlp and gives the rank as 41)",
+      "medal": "silver",
+      "score": "0.92404",
+      "sources": [
+        {
+          "url": "https://github.com/minxichen321-hue/kaggle-jigsaw-2025-silver-medal",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README only. It gives the rank and the pipeline, no per-model scores and no validation scheme."
+        }
+      ],
+      "summary": "A three-branch blend: Qwen3-4B with few-shot prompts and 4-bit QLoRA (rank 32), GTE-base triplet embeddings scored by distance to the two example-class centres, and a DeBERTa-v3-base classifier with attention pooling, adversarial perturbation, EMA and label smoothing. The example columns are turned into extra supervised rows.",
+      "key_points": [
+        "Blend 0.7 * rank(Qwen3-4B) + 0.5 * rank(DeBERTa-v3-base) + 0.3 * rank(GTE), with ranks taken over the whole prediction set",
+        "Largest model is Qwen3-4B, trained with DeepSpeed ZeRO-2 and run with vLLM on two GPUs with constrained Yes or No output",
+        "DeBERTa-v3-base uses URL semantic features, the last two hidden layers, multi-sample dropout, adversarial perturbation, EMA and label smoothing"
+      ],
+      "what_didnt_work": [],
+      "stack": ["qwen3-4b", "qlora", "deepspeed", "vllm", "gte-base-en-v1.5", "triplet-loss", "deberta-v3-base", "ema", "adversarial-training", "rank-averaging"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "jigsaw-agile-community-rules/i1",
+      "title": "Fitting 14B-class LLMs into in-notebook training with Unsloth or quantised weights, where three of the four silver teams read stopped at 4B to 7B",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Ranks 1, 2, 3, 4 and 6 fine-tuned 14B-class LLMs for a run limited to 12 hours on two T4 GPUs; ranks 1, 3, 4 and 6 describe the rule example comments as training data, and rank 2 speaks only of online fine-tuning on the training data. Rank 1 credits Unsloth with fitting a 14B model in 16GB, rank 2 calls it very suitable for online LoRA fine-tuning and loaded 4-bit weights, and rank 3 used it to train one model per GPU in parallel. Rank 2 ran 11 hours across two GPU groups with scripts tuned to 80 to 90 percent of the resources, rank 3 merged the LoRA pairs of its smaller LLMs to stay within 12 hours, and rank 4 used AWQ-quantised Qwen-3 14B with a single-pass readout.",
+      "field_did": "The public starting notebook trained a Qwen2.5-0.5B on the test examples. The silver teams at ranks 15, 37 and 41 also trained on the example comments but used no LLM above Qwen3-4B or Qwen2.5-7B: rank 15 cut the steps of its 7B model for run time, and rank 37 trained its 7B model on a 15% sample and lists 9 hours for it against 11 hours for the full ensemble. They filled the rest of the blend with encoders and embedding models. The exception is the silver write-up filed at rank 17, which also ran three 14B-class models with Unsloth, so model size alone did not guarantee gold.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Four of the six test rules have no training comments, so the only supervision for them arrives with the test file and all fitting happens inside the run. Under that constraint the 14B models were the best singles in the tables of ranks 1 and 4, so the largest model a team could train and run in 12 hours mattered. Size was not enough by itself: rank 3's Qwen2.5 14B pair scored 0.90248 private, below its Qwen2.5 7B pair at 0.90637.",
+      "impact": "Rank 1 singles, private: Qwen3-14b 0.9239 against Qwen3-4b 0.9198. Rank 4, private: Qwen-3 14B 0.92313 against Qwen-3 4B 0.91874. Rank 15's best single, Qwen3-4B, scored 0.914 private.",
+      "transfer": "When a code competition forces training inside the submission run, first measure the largest model you can fine-tune and infer within the limit with quantised LoRA tooling, and plan the run to about 80 to 90 percent of the budget, before you add small diverse models.",
+      "ranks": [1, 2, 3, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/1st-place-solution",
+          "quote": "The idea is to use positive and negative examples in the test.csv as training data.",
+          "note": "The write-up also says plain transformers could not go beyond 7B and gives the per-model table."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/2nd-place-solution",
+          "quote": "unsloth is very suitable for doing online LoRA fine-tuning within the Kaggle environment"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/3rd-place-solution",
+          "quote": "I fitted as many models as possible during the 12-hour inference window."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/15th-place-solution",
+          "quote": "In this competition, Test-Time Training (TTT) was effectively mandatory",
+          "note": "Model table: the largest LLM is Qwen2.5-7B with reduced steps."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/37th-ranked-solution",
+          "note": "Results table: LLM fine-tuning 0.920 in 9 hours on a 15% sample."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/4th-place-solution",
+          "note": "AWQ base models, single-pass readout, and the 4B and 14B single-stage scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/6th-place-solution",
+          "quote": "Test positive and negative examples, along with their rules, were used for training",
+          "note": "Qwen3-14B with LoRA on bitsandbytes weights, two T4 GPUs, about 5 hours of training and 5 of inference."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/18th-solutionprivate-11th",
+          "note": "The silver exception: three 14B-class models trained with Unsloth during the notebook run."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["test-time training", "TTT", "unsloth", "qlora", "4-bit", "T4", "12 hour limit", "train on test examples", "model size", "14b"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/i2",
+      "title": "Dropping the subreddit field and resolving duplicate comments with conflicting labels before training",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 1, 2, 3, 4 and 5 removed subreddit from the input. Rank 1 excluded it before deduplication, rank 2 keyed rows on body and rule, resolved conflicting labels by majority vote and then deduplicated, rank 4 collapsed duplicate texts and used the violation ratio per unique text as a soft target, and rank 5 removed exact duplicates down to under 10k rows.",
+      "field_did": "The silver team at rank 15 kept the subreddit as context in the common preprocessing of its models, deduplicated only its classification models and left its causal LMs on the duplicated rows. The silver write-ups at ranks 17 and 37 do not mention label cleaning.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The same comment appears under several subreddits and sometimes with opposite labels for the same rule. With subreddit in the key those rows survive deduplication, so the model is trained on contradictions and learns a subreddit prior that does not hold for the unseen rules.",
+      "impact": null,
+      "transfer": "When rows repeat under a metadata field that is not part of the decision, drop that field, key on the decision inputs, and resolve conflicting labels by vote or a soft target before fine-tuning.",
+      "ranks": [1, 2, 3, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/2nd-place-solution",
+          "quote": "fewer but cleaner samples are more valuable than more but noisy samples"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/1st-place-solution",
+          "note": "Data processing section: excluding subreddit before deduplication is called a significant improvement, without a number."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/3rd-place-solution",
+          "quote": "It proved to be unhelpful during both the pretraining and TTT phases."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/15th-place-solution",
+          "note": "Data section: subreddit kept as r/{subreddit}; causal models not deduplicated."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/4th-place-solution",
+          "note": "Subreddit removed as misleading; duplicates collapsed, violation ratio used as a soft target."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/5th-place-solution-diverse-ensemble",
+          "note": "Subreddit dropped as a noisy signal; exact duplicates removed, under 10k rows left."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["deduplication", "label noise", "conflicting labels", "majority vote", "soft target", "subreddit", "metadata leakage"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/i3",
+      "title": "With four of six rules absent from train, ranks 1, 3, 5 and 6 relied on the 30% public leaderboard to judge their models, and it held",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Ranks 1 and 3 validated their models on the public leaderboard, rank 5 followed what it calls the 'trust public LB' method but used cross-validation for its embedding heads and its per-rule ensemble search, and rank 6 built a stratified k-fold on the two local rules but trusted the leaderboard more. Rank 1 argues that generating realistic comments for the unseen rules, which a strong local validation needs, is a nontrivial task and that a random 30% split is an unbiased estimate. Rank 2 went the other way and anchored on a local stratified 10% holdout over three seeds, because in-notebook training made the public score of one notebook fluctuate.",
+      "field_did": "This was common practice and not what split gold from silver: the silver team at rank 15 also ran no local CV and trusted the public leaderboard for the same stated reasons, and rank 37 chose among 13 stacking strategies on a holdout of 50 samples per rule. No write-up read reports a loss from trusting the public score.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "Local folds can only score the two rules in train.csv, while the leaderboard scores all six on a random sample of a 55k-row test set. Per-model tables from ranks 1, 3, 4 and 15 show private 0.003 to 0.012 below public with nearly the same order, so decisions made on public carried over.",
+      "impact": "Rank 1 ensemble: public 0.9344, private 0.9293. Rank 4 final: public 0.93382, private 0.9286. Rank 15 ensemble: public 0.93183, private 0.92657.",
+      "transfer": "When local data cannot represent the test conditions and the public split is a large random sample, use public submissions as the validation set, and keep a small local holdout to detect run-to-run noise when training happens inside the submission.",
+      "ranks": [1, 3, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/1st-place-solution",
+          "quote": "I believe the Public LB is a better choice for validation because of the following:"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/6th-place-solution",
+          "quote": "The LB turned out to be more reliable, so I decided to trust it more for this competition.",
+          "note": "From the author's comment under the write-up."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/15th-place-solution",
+          "note": "Validation section: no CV, public leaderboard only."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/2nd-place-solution",
+          "note": "The counter-example: local holdout as the anchor because public scores of the same notebook fluctuated."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/3rd-place-solution",
+          "quote": "All the models and the final ensemble were validated against the Public LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/5th-place-solution-diverse-ensemble",
+          "note": "'Trust public LB' method; 6-fold CV for the embedding heads and an ensemble search that maximises CV AUC."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/4th-place-solution",
+          "note": "Results table with the final private 0.9286 and public 0.93382."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["trust public LB", "no local CV", "random split", "unseen rules", "leaderboard as validation", "shake-up"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/i4",
+      "title": "Rank-normalising each model's scores within each rule before blending, instead of ranking over the whole test set",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 computed per-rule rankings for each model, scaled them to [0, 1] and then took the weighted average. Rank 5 rank-normalised scores per rule to remove calibration drift between its LLM, NLI and retrieval models.",
+      "field_did": "The silver teams at ranks 15 and 41 also rank-averaged, but over the whole prediction set with one formula, rank divided by N + 1, with no grouping by rule. Rank 37 rank-normalised its three embedding scores and does not describe a per-rule step.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Models trained at test time are calibrated differently for each rule, and the base rate differs between rules. Ranking inside a rule puts all models on one scale per rule before they are mixed, so a model that is shifted on one rule does not distort the blend.",
+      "impact": "public 0.929 to 0.931 in rank 1's early tests",
+      "transfer": "When predictions fall into groups that the metric or the models treat differently, such as one rule or one query each, rank-normalise within the group before you blend models.",
+      "ranks": [1, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/1st-place-solution",
+          "quote": "This postprocessing step provided a consistent improvement."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/5th-place-solution-diverse-ensemble",
+          "note": "Ensembling section: scores rank-normalised per rule."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/15th-place-solution",
+          "note": "Ensemble section: r_model = predictions.rank(method='average') / (len(predictions) + 1)."
+        },
+        {
+          "url": "https://github.com/minxichen321-hue/kaggle-jigsaw-2025-silver-medal",
+          "note": "README: rank_score = prediction.rank(method='average') / (N + 1) over the whole prediction set."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["rank averaging", "per-group rank", "per-rule normalization", "calibration", "auc", "blending"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/i5",
+      "title": "Soft pseudo labels on only the 8,000 most uncertain test comments, then a second-stage 14B model blended with the first stage",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4 scored the test comments with a smaller first-stage model, which the write-up does not name, kept about 8,000 of the most uncertain rows with soft labels, fine-tuned Qwen-3 14B on the original data plus those rows, and blended the Stage 1 and Stage 2 predictions with weights 0.8 : 0.2.",
+      "field_did": "The silver write-up filed at rank 17 lists pseudo labeling under what did not work. Gold teams failed with it too: a member of the rank 5 team pseudo-labelled the test bodies, trained another model on those labels and saw no gain, and rank 6 did not have much luck with noisy student training. In the same thread a rank 99 competitor reports 0.907 to 0.911 with labels from a multi-fold ensemble instead of a single model, and no effect when the idea was applied to some public notebooks.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The author says the pseudo labels add no outside knowledge and instead anchor the relative scores among test samples, which is what AUC measures. Restricting them to uncertain rows and keeping them soft avoids retraining on the confident predictions the model already gets right.",
+      "impact": "Rank 4, private: single-stage Qwen-3 14B 0.92313, final two-stage blend 0.9286; the author puts the two-stage gain at about 0.004 AUC against seed noise of about 0.002.",
+      "transfer": "When plain pseudo labelling on the test set shows no gain, try soft labels on the uncertain subset only, label with a different or stronger model than the one you retrain, and blend the stages before you drop the idea.",
+      "ranks": [4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/4th-place-solution",
+          "quote": "The ~0.004 AUC gain was decisive for rank here"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/18th-solutionprivate-11th",
+          "note": "List of what did not work: pseudo labeling."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/discussion/613328",
+          "quote": "I achieved an improvement from 0.907 to 0.911 using pseudo-labels.",
+          "note": "Reply by DaoHe Liu (rank 99). The opening post by c-number reports no gain."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/6th-place-solution",
+          "note": "Author's comment: noisy student training did not help."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pseudo label", "soft labels", "uncertainty sampling", "two-stage", "self-training", "noisy student", "transductive"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/i6",
+      "title": "Deep mutual learning: co-training the ensemble members with a symmetric KL term instead of training them apart",
+      "category": "knowledge_distillation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 6 trained Qwen3-14B, Qwen3-8B and Qwen3Guard-Gen-4B as one cohort, each with cross-entropy plus a symmetric KL divergence to the other peers (weight 1), and combined their outputs in a weighted ensemble.",
+      "field_did": "The configuration without the idea is the same models trained independently and then ensembled: public 0.929 and private 0.925 against 0.932 and 0.927 for two models, Qwen3-14B and Qwen2.5-14B. Every other write-up read, gold and silver, trained its ensemble members independently, and none mentions mutual learning.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A teacher fine-tuned on these labels gives outputs almost identical to one-hot labels, so classic distillation carries no extra signal, and offline distillation can cover only the two rules available before the run. Peers that learn at the same time exchange soft targets while they are still uncertain, inside the single training pass the time limit allows.",
+      "impact": "Two-model ensemble: public 0.929 to 0.932, private 0.925 to 0.927. Single Qwen3-14B: public 0.925 to 0.929, private 0.921 to 0.925.",
+      "transfer": "When you can afford only one training pass and a teacher's outputs are too sharp to distil, co-train two or three ensemble members with a mutual KL loss.",
+      "ranks": [6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/6th-place-solution",
+          "quote": "Classic logits-based knowledge distillation poses a challenge in this competition",
+          "note": "Score table of independent against mutual-learning models and ensembles."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["DML", "deep mutual learning", "online distillation", "co-training", "kl divergence", "peer learning"]
+    },
+    {
+      "id": "jigsaw-agile-community-rules/i7",
+      "title": "Ranks 1 to 4 describe no generated comments in training, while LLM-generated synthetic comments moved the silver team at rank 15 little",
+      "category": "synthetic_data_generation",
+      "gap_type": "data_advantage",
+      "winners_did": "The write-ups of ranks 1, 2, 3 and 4 describe no synthetic or external comments. Ranks 1, 3 and 4 trained on the provided comments and the rule example comments, rank 4 also on about 8,000 pseudo-labelled test rows, and rank 2 names only the official training data. Rank 3 trained one of its two bge-base models with negated rule texts, which changes the rule and not the comments. Rank 1 calls generating realistic comments for the unseen rules a nontrivial task.",
+      "field_did": "The silver team at rank 15 generated 19,000 synthetic comments with gpt-oss-120b, Qwen3-235B and Qwen3-Next-80B. The data lifted its DeBERTa-v3-base from 0.906 to 0.909 public and had no effect on its best model, Qwen3-4B, or on its other classifiers. The silver write-up filed at rank 17 generated one Qwen3-32B paraphrase per training body and lists data generated with few-shot prompting as not working.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test file already carries real labelled comments for every rule, in the test domain. Generated comments for the unseen rules do not match the real Reddit distribution, so they help a small encoder slightly and add nothing to an LLM that is fine-tuned on the real examples.",
+      "impact": "Rank 15: DeBERTa-v3-base public 0.906 to 0.909 with synthetic pretraining followed by training on test.csv; no effect for Qwen3-4B few-shot.",
+      "transfer": "When real labelled examples from the test domain come with the test data, spend the effort on cleaning them and on model capacity before you generate synthetic text, and test synthetic data on the strongest model, not only on a small one.",
+      "ranks": [1, 2, 3, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/1st-place-solution",
+          "note": "Validation section: generating realistic comments for the four new rules is hard. Data section lists only train.csv and the test.csv examples."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/15th-place-solution",
+          "note": "Synthetic data counts and the list of what did not work."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/18th-solutionprivate-11th",
+          "quote": "Used Qwen3-32B to generate paraphrased additional training data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/2nd-place-solution",
+          "note": "Names only the official training data; no synthetic or external data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/3rd-place-solution",
+          "note": "Dataset built from the rules, bodies and examples; one bge-base version trained with flipped rules."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jigsaw-agile-community-rules/writeups/4th-place-solution",
+          "note": "Original data with the few-shot exemplars used as labels, plus pseudo-labelled test rows; no external data."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["synthetic data", "paraphrase", "llm data generation", "unseen rules", "negative result", "data augmentation"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The leaderboard extract lacked rows 1, 2, 7, 17 and 18, so the team names of ranks 1, 2 and 17 are unknown and their scores come from the write-ups where given. The write-up filed at rank 17 is titled 18th; the rank follows the solutions index and the page header as a search summary reports it. The rank 41 repository names the Kaggle user opennlp and the leaderboard row 41 reads 'anticipated'; that they are the same team was not confirmed. No bronze write-up was read: the discussion list names posts at ranks 142 and 147 without addresses, two guessed addresses returned 404, and the writeups tab returned an error page. Write-ups at ranks 7, 8, 9, 11, 12 and 13 exist and were not read. The public notebook cited as the starting point came back with headings and scores only. The rank 5 per-model table lists the higher number under private, unlike the tables of ranks 1, 3, 4, 6 and 15, so the two columns may be swapped in the extract. The bronze cutoff, the public leaderboard ranks and how the metric averages over rules were not established. Quotes were returned by a small extraction model and may differ in punctuation."
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "id": "adversarial-validation-for-test-like-rows",
+  "title": "Use a train-versus-test classifier to detect shift and to choose test-like validation rows",
+  "statement": "When a classifier or a two-sample test can tell train rows from test rows, some top teams stop relying on plain K-fold alone. They validate, train or fit blend weights on the train rows or groups that look most like the test set, or remove the features that give the difference away, and they check which of the public and private parts their validation resembles.",
+  "applies_when": "Test features are visible. EDA shows feature ranges or category frequencies that differ between train and test, or a target that trends over time. Categorical columns whose values name a point in time, such as software versions and build numbers. The private test is known to be another period, batch or site than the public test. It does not apply to code competitions where the test features are hidden. The records show each use. Choosing rows: in LANL Earthquake Prediction, with 17 training cycles, rank 1 drew subsets of 10 full earthquakes up to 10k times and kept the one whose feature distributions were closest to the test set by KS statistics, and rank 2 trained only on a private-set-like set of 8 segments; rank 15 assumed the private set had the training distribution and still won gold. Screening features: LANL rank 1 kept a feature only if the KS test of train against test gave p > 0.05, and in Data Science Bowl 2019 rank 1 checked its generated features with an adversarial validation truncated the way the test set is. Reading the leaderboard: in Amex Default Prediction rank 11 found train against private separable at AUC 0.99 and public against private at 0.82, weighted the public leaderboard above local CV, and made its second final submission a version without the four most drifting features, which the author says was the better of the two picks on private. Weighting, screening first-level predictions and aligning: in TReNDS Neuroimaging 510 test rows were marked as site 2, and by the record's account an unknown share of the other test rows came from that site too. Rank 7 used adversarial validation predictions as sample weights and says that this brought CV and leaderboard closer (it ended at CV 0.1562 against LB 0.1566 and gives no figure from before). Rank 3 looked at the train and test distributions of its first-level predictions and removed the ones that differed too much, without a number. Rank 1 aligned instead: it added a bias to different columns of the test set that minimizes the Kolmogorov-Smirnov statistic against train, with separate biases for site-2 rows and the rest, and says that this raised its public and private scores significantly, without a number. Of the lower-ranked write-ups read there, rank 30 dropped one feature that differed between train and test, ranks 35 and 47 corrected only for site 2, and rank 54 describes no shift handling. Choosing the preprocessing: in VSB Power Line Fault Detection rank 9 trained a classifier to tell train from test and used its AUC to choose filtering and features: above 0.96 on unfiltered features, below 0.78 after high-pass filtering and DWT denoising, and below 0.70 after dropping features. Its filtered models scored 0.673 to 0.677 private at a local CV of 0.710 to 0.765, and its model without filtering or denoising scored 0.611 private at a local CV of 0.753; the write-up does not say what else differs between these models. By the record's account ranks 26, 38 and 42 also denoised or detrended, and none of them reports a train-versus-test check as the reason. Merging or dropping the values that drift: in Microsoft Malware Prediction the drift sat in categorical columns whose values name a point in time (AvSigVersion, EngineVersion, AppVersion and the OS build fields are on the list of time-dependent features of Giba at rank 6). CPMP, also at rank 6, integer-encoded all version features, split some into sub-features, and merged by hand the values whose frequency differed strongly between train and test, and for his network also the values seen fewer than 10 times in train or in test; he reports an adversarial validation AUC of over 0.98 on the original data and under 0.7 on the processed data. Giba target-encoded each feature on one train month, applied the encoding to the other month, called the feature time-invariant when the two AUCs differed by less than 0.015, dropped the original version columns and kept only minor derived features. Rank 9 removed the version columns from its final model, and rank 18 removed AvSigVersion from most models. No score delta is given for the processing as a whole. By the record's account APTX4869, 2nd on public and 1485th on private, made its public gains with version features, and rank 14, 4th on public, built date differences for nine version variables and says it always suspected that they could overfit. The limits: a detectable shift does not by itself make K-fold useless. In Home Credit Default Risk the adversarial AUC was above 0.98, yet rank 1 used a 5-fold stratified split, ranks 3 and 7 trusted their CV, and rank 2 used test-like rows when fitting its blend weights. Removing the drifting columns was not required for the top either: in Microsoft Malware Prediction rank 2 kept its version columns with a frequency encoding and placed 2nd. Herbarium 2020 is a counterexample for building the split: the training set is long-tailed, the test set caps each species at 10, and rank 10 reports that a train-versus-test discriminator for building a better split did not work. In IEEE-CIS Fraud Detection ranks 1, 2 and 9 screened features on forward-in-time splits with a gap (rank 1 trained one model per feature on the first month, scored it on the last and removed the 19 features that failed) (ieee-fraud-detection/i4). The record's reading is that an adversarial filter measures drift in a feature and not drift in its relation to the target.",
+  "how_to_apply": [
+    "Label train rows 0 and test rows 1, fit a GBDT with cross-validation and read the AUC. A value near 0.5 means no detectable shift.",
+    "Read the feature importance of that classifier to learn what differs (time proxies, IDs, batch effects). Plot those features for train and test, and plot the target over time for trend and seasonality.",
+    "Where the public and private parts can be told apart (for example by day), run the classifier against each. If the private part is easy to separate from train and the public part is not, the public board will not predict the private one.",
+    "Sort train rows by predicted test-likeness and hold out the most test-like share as the validation set. When train holds only a few independent groups, compare the feature distributions of subsets of whole groups with the test set and select or weight the groups that match.",
+    "Drop or re-encode features that separate train from test and carry little signal, then confirm that CV does not get worse. When the test is later in time, also train each feature on the earliest period and score it on the latest, because a feature can drift without its relation to the target changing.",
+    "Consider fitting blend weights on train rows weighted toward the test-like ones, and making one final submission without the few most drifting features."
+  ],
+  "anti_pattern": "Assuming train and test are exchangeable, validating on a random split, and tuning toward a public board that an adversarial check would have shown to be unlike the private set.",
+  "domains": [],
+  "categories": [
+    "data_understanding",
+    "validation_strategy"
+  ],
+  "supporting_insights": [
+    "home-credit-default-risk/i5",
+    "learning-agency-lab-automated-essay-scoring-2/i2",
+    "LANL-Earthquake-Prediction/i3",
+    "LANL-Earthquake-Prediction/i4",
+    "data-science-bowl-2019/i4",
+    "amex-default-prediction/i3",
+    "amex-default-prediction/i4",
+    "ieee-fraud-detection/i4",
+    "open-problems-multimodal/i1",
+    "human-protein-atlas-image-classification/i5",
+    "trends-assessment-prediction/i4",
+    "PLAsTiCC-2018/i5",
+    "microsoft-malware-prediction/i2",
+    "vsb-power-line-fault-detection/i2",
+    "herbarium-2020-fgvc7/i5"
+  ],
+  "evidence": [
+    {
+      "url": "https://qiita.com/Ak_ki/items/12f1679e778dafc3a898",
+      "note": "Multimodal Single-Cell Integration review. Rank 3 ran adversarial validation (a train-versus-test binary classifier). The private rows (day 7) were classified with high accuracy, so the team judged the public board unreliable, used the 10% of training data closest to the private set as validation, and their best CV score was also their best private score."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data",
+      "note": "NVIDIA playbook, 'smarter EDA': check train-versus-test feature distributions because 'distribution shift can cause models to validate well but fail in deployment', and check the target over time for trend and seasonality, which 'can mislead models unless time-aware validation is used'. In the winning solution to Amazon KDD Cup '23 the team found a train-test distribution shift and temporal target patterns, and these shaped the final approach."
+    },
+    {
+      "url": "https://kozodoi.com/talks/slides/Kaggle_2023.pdf",
+      "note": "Nikita Kozodoi, 'Kaggle lessons that work in industry' (2023 slides), lesson 2: set up a validation sample that mimics the target data as closely as possible; 'perform adversarial validation to check split quality' by combining the two data sources and training a classifier to distinguish them. Example on the slide: 85% accuracy on the validation set against 69% on data from a new market."
+    },
+    {
+      "url": "https://github.com/julianyulu/Machine-Learning-Notes",
+      "note": "Notes on the Coursera course: train and test drawn from different distributions is one of the listed causes of a leaderboard score that does not track validation; the remedy named there is to shift predictions by the difference between train and test means, found by leaderboard probing."
+    }
+  ],
+  "tags": [
+    "adversarial validation",
+    "covariate shift",
+    "distribution shift",
+    "train test classifier",
+    "test-like validation",
+    "drift",
+    "ks test",
+    "kolmogorov-smirnov",
+    "test-like training subset",
+    "reweighting",
+    "drifting features",
+    "adversarial predictions as sample weights",
+    "site shift",
+    "shift in first-level predictions",
+    "version features",
+    "time-stamped categoricals",
+    "merge values by train-test frequency",
+    "feature stability across train months",
+    "choose filtering by adversarial auc",
+    "敵対的検証",
+    "分布の違い",
+    "auc 0.5"
+  ]
+}

@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "slug": "chess",
+  "title": "Chess ratings - Elo versus the Rest of the World",
+  "url": "https://www.kaggle.com/competitions/chess",
+  "year": 2010,
+  "kind": "featured",
+  "domains": ["sports", "tabular"],
+  "task_types": ["regression", "forecasting"],
+  "traits": ["small_data", "temporal_split", "tiny_public_lb", "cv_lb_mismatch", "high_shakeup", "custom_metric"],
+  "metric": "Root Mean Squared Error",
+  "n_teams": 252,
+  "summary": "Build a rating system from about 65,000 month-stamped chess game results among roughly 8,000 players (months 1 to 100) and predict the expected score of about 7,800 games in the following five months. The error is an RMSE on scores aggregated per player and month (the winner calls it PM-RMSE). Each player has few games, the public leaderboard used a 20% sample of the hold-out games, and the final standings took each team's best private score over all its entries.",
+  "baseline": "The organizer published benchmark entries for Elo, Glicko, Glicko-2, Chessmetrics and PCA and described them in the forum. In a ChessBase update of 21 September 2010 (162 teams) they stood at public #82, #39, #38, #10 and #66, and seven of the public top ten were Chessmetrics variants. On the final leaderboard the Chessmetrics Benchmark is rank 37 at 0.70866, inside the silver zone. The Elo Benchmark, which the organizer kept as pure Elo on purpose, is not among ranks 1 to 49; its exact final place was not found.",
+  "what_separated_top": "Rank 1 kept one rating per player in the form of Elo, ranks 3, 6 and 7 used Chessmetrics-style ratings, and all four pulled each rating toward the mean rating of the player's own opponents; rank 2 added a similar blend to TrueSkill Through Time. Ranks 1, 3 and 7 weighted the whole history with a smooth recency decay, while rank 2 dropped the first 40 months. The winner says the public leaderboard was dominated by approaches that did not generalize to the private games, and his winning entry was an early, heavily regularized model that he himself had given up because the leaderboard disagreed with his cross-validation.",
+  "leaderboard_note": "Final leaderboard: rank 1 0.69476, rank 2 0.69483, rank 10 (last gold row) 0.69973, rank 37 (Chessmetrics Benchmark) 0.70866, rank 49 (last row the extract returned, silver) 0.71192. The extract omits rank 3 and everything below rank 49, so the bronze cutoff is not established. Public ranks were not read. The winner reports 0.69356 for the same system after a bug fix made after the deadline.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/chess/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 to 49 with entry counts and medals; the row of rank 3 is missing."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Metric, 252 teams, and blog.kaggle.com links for ranks 1, 2, 3, 4, 5 and 9."},
+    {"url": "https://www.kaggle.com/competitions/chess/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Discussion list. The extract gave 17 rows, six of them without a title and most without a URL."},
+    {"url": "https://en.chessbase.com/post/can-you-out-predict-elo-competition-update", "kind": "blog", "access": "fetched", "note": "Organizer's progress update of 21 September 2010: public positions of the benchmarks and the methods of the public top ten."},
+    {"url": "https://www.kaggle.com/c/ChessRatings2", "kind": "competition_page", "access": "fetched", "note": "Follow-up competition. A search summary attributed to this page that the Elo Benchmark finished 141st of 258; the page as read, also under its /overview address, does not say so."},
+    {"url": "https://www.kaggle.com/c/chess/discussion/85", "kind": "kaggle_discussion", "access": "fetched", "note": "Jeff Sonas, the organizer, writes that he used a pure Elo approach for the Elo Benchmark on purpose and that it is already far back on the leaderboard."},
+    {"url": "http://blog.kaggle.com/2010/11/30/how-i-did-it-diogo-ferreira-on-4th-place-in-elo-chess-ratings-competition/", "kind": "blog", "access": "not_accessed", "note": "Rank 4. blog.kaggle.com now redirects every post to the front page of the blog on Medium."},
+    {"url": "https://machinelearningmastery.com/discover-the-methodology-and-mindset-of-a-kaggle-master-an-interview-with-diogo-ferreira/", "kind": "blog", "access": "search_summary", "note": "Interview with the rank 4 author. The direct fetch returned HTTP 403. A search summary says that slow re-convergence of the ratings after each parameter change hampered his tuning."},
+    {"url": "http://blog.kaggle.com/2010/11/23/how-we-did-it-david-slate-and-peter-frey-on-9th-place-in-elo-comp/", "kind": "blog", "access": "not_accessed", "note": "Rank 9 (Old Dogs With New Tricks). Same redirect."}
+  ],
+  "solutions": [
+    {
+      "id": "chess/r1",
+      "rank": 1,
+      "team": "Outis",
+      "medal": "gold",
+      "score": "0.69476",
+      "sources": [
+        {"url": "https://arxiv.org/abs/1012.4571", "kind": "paper", "access": "fetched", "note": "Abstract page of the winner's paper, Yannis Sismanis, December 2010."},
+        {"url": "https://arxiv.org/pdf/1012.4571", "kind": "paper", "access": "fetched", "note": "Full text, eight pages. The fetch tool could not extract the text, so the saved PDF was read page by page."},
+        {"url": "http://blog.kaggle.com/2011/02/08/how-i-did-it-yannis-sismanis-on-winning-the-elo-chess-ratings-competition/", "kind": "blog", "access": "not_accessed", "note": "Redirects to the front page of the blog on Medium."},
+        {"url": "https://www.kaggle.com/competitions/chess/discussion/227", "kind": "kaggle_discussion", "access": "not_accessed", "note": "Thread 'Yannis Sismanis (outis) - 1st place - any detail description ?' from the discussion list."}
+      ],
+      "summary": "Elo++: one rating per player and a logistic curve on the rating difference plus a white advantage, fitted with stochastic gradient descent to a time-weighted squared loss. An L2 term pulls each rating toward the time-weighted average rating of the player's opponents. The two global parameters were set by cross-validation, and the whole system is about 100 lines of R.",
+      "key_points": [
+        "L2 penalty lambda * sum((r_i - a_i)^2), where a_i is the time-weighted average rating of player i's opponents; lambda = 0.77 by cross-validation. The author calls it the major component that separated Elo++ from other techniques",
+        "Every game is weighted by ((1 + t - tmin) / (1 + tmax - tmin))^2 over months 1 to 100, and no game is discarded",
+        "One rating per player and two global parameters: white advantage gamma = 0.2 (about 34.7 Elo points) and lambda",
+        "SGD over shuffled games for P = 50 passes with learning rate ((1 + 0.1P) / (p + 0.1P))^0.602; the neighbour averages are recomputed once per pass",
+        "The winning submission was made less than four weeks after the start; the author then moved away from it because his cross-validation and the leaderboard disagreed",
+        "Private PM-RMSE 0.69477 as scored by Kaggle, 0.69356 after a bug fix made after the deadline"
+      ],
+      "what_didnt_work": [
+        "More complicated models with relaxed regularization, tried after the winning submission; the author calls the switch a bad decision",
+        "Deterministic optimization with L-BFGS-B converged more slowly and tended to overfit more than SGD",
+        "Early stopping on a held-out set gave only minor benefit on top of the L2 term"
+      ],
+      "stack": ["elo++", "logistic-curve", "sgd", "l2-regularization", "neighbor-regularization", "time-weighting", "cross-validation", "r"]
+    },
+    {
+      "id": "chess/r2",
+      "rank": 2,
+      "team": "Jeremy Howard",
+      "medal": "gold",
+      "score": "0.69483",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/jeremy-howard-2nd-place-trueskill-through-time", "kind": "kaggle_writeup", "access": "fetched", "note": "Write-up '2nd place: TrueSkill Through Time'. The surveyor got a CAPTCHA notice and used search summaries; the verifier read the page."},
+        {"url": "http://blog.kaggle.com/2010/11/19/how-i-did-it-jeremy-howard-on-finishing-second/", "kind": "blog", "access": "not_accessed", "note": "Redirects to the front page of the blog on Medium."}
+      ],
+      "summary": "A TrueSkill Through Time system run on monthly results, with the most sensitive parameters tuned by hill climbing, a step taken from the Chessmetrics forum write-up that blends each player's own score with the mean of the player's opponents, and the first 40 months of games removed. The work took 15 days.",
+      "key_points": [
+        "Scores along the way, on data the write-up does not name: 0.724 for a logistic variant with hill-climbed parameters, 0.701 for fitting player scores directly, 0.691 after five days of TrueSkill parameter adjustments, 0.663 after the move to monthly results",
+        "Hill climbing over the parameters that trial and error had shown to be most sensitive",
+        "A weighted average of each player's own score and the mean of the player's opponents, an idea taken from the Chessmetrics forum write-up",
+        "15 days from first look to the write-up, 30 entries"
+      ],
+      "what_didnt_work": [
+        "A weighted-average ensemble of TrueSkill, TrueSkill Through Time and Elo gave no gain; the author's explanation is that one method dominated and the three were too alike"
+      ],
+      "stack": ["trueskill-through-time", "trueskill", "hill-climbing"]
+    },
+    {
+      "id": "chess/r3",
+      "rank": 3,
+      "team": "author of the 3rd place write-up (handle pug, signs as Martin; the index entry names Martin Reichert)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/pug-3rd-place-chessmetrics-variant", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL: https://www.kaggle.com/c/chess/discussion/193"},
+        {"url": "http://www.ratatoek.de/elo_comp_23_test_pl.txt", "kind": "github", "access": "not_accessed", "note": "Perl source linked from the write-up, on the author's own site and not in a repository."},
+        {"url": "http://blog.kaggle.com/2010/11/20/how-i-did-it-martin-reichert-on-3rd-place-in-elo-comp/", "kind": "blog", "access": "not_accessed", "note": "Redirects to the front page of the blog on Medium."}
+      ],
+      "summary": "A Chessmetrics variant written in Perl. The iterative rating is a weighted performance rating on the complete training data of months 1 to 100, padded with the weighted average opponent rating and with a tie to a fixed level of 2300, and the prediction is a linear function of the rating difference.",
+      "key_points": [
+        "Padding toward the weighted average opponent rating with weight 12.5, a tie to the level 2300 with weight 2.5, and 24.5 extra points, all beside the sum of the game weights",
+        "Uses the complete training data of months 1 to 100, not a subset, with game weight (1 / (1 + (100 - month) / 48))^2",
+        "Linear prediction: rating difference with a white advantage of 27.5, divided by 850, plus 0.5, limited to 0 and 1",
+        "The author first tested established methods on the training data and found Chessmetrics the most promising",
+        "The published Perl source carries the number 23 of the submission"
+      ],
+      "what_didnt_work": [],
+      "stack": ["chessmetrics", "time-weighting", "shrinkage", "perl"]
+    },
+    {
+      "id": "chess/r5",
+      "rank": 5,
+      "team": "PEW",
+      "medal": "gold",
+      "score": "0.69586",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/chess/discussion/179", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'final standings based on participants' best (rather than last) entry', with comments by Philipp Emanuel Weidmann (rank 5), Uri Blass (rank 6) and Anthony Goldbloom of Kaggle."},
+        {"url": "http://blog.kaggle.com/2010/11/27/philipp-weidmann-5th-in-the-elo-comp-on-chess-ratings-and-numerical-optimization/", "kind": "blog", "access": "not_accessed", "note": "Redirects to the front page of the blog on Medium."}
+      ],
+      "summary": "The method was not read, because the blog post is gone. In a forum thread before the deadline the author describes his submission practice: he entered more than two weeks late, submitted two entries on most days, and for two weeks had been submitting his best public design with random parameter variations as insurance under the rule that the best entry counts.",
+      "key_points": [
+        "162 entries on the final leaderboard, the most among the 48 rows read",
+        "For two weeks he submitted his public-best design with random variations of the parameters, two entries on most days",
+        "He objects to scoring the best entry with only 20% of the games public and calls the result a guessing competition; he compares early entry to buying lottery tickets"
+      ],
+      "what_didnt_work": [],
+      "stack": []
+    },
+    {
+      "id": "chess/r6",
+      "rank": 6,
+      "team": "UriB",
+      "medal": "gold",
+      "score": "0.69623",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/urib-6th-place-urib-by-uri-blass", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL: https://www.kaggle.com/c/chess/discussion/192. The post is C source code with comments and no prose."},
+        {"url": "https://www.kaggle.com/c/chess/discussion/179", "kind": "kaggle_discussion", "access": "fetched", "note": "Uri Blass comments on the best-entry rule and on his own last weeks."}
+      ],
+      "summary": "Published C code for a Chessmetrics-style iterative rating with shrinkage toward the average opponent rating and toward a weak fixed prior, a linear expected score, and adjustments that use the schedule of the five hidden months. The code validates on rolling five-month hold-outs.",
+      "key_points": [
+        "100 iterations from 2000 for every month, with a triangular game weight 1 - diff/81 months and a color adjustment of 0.03 per game",
+        "Shrinkage toward the average opponent rating with weight 5.9 and toward 2210 with weight 2.2, with a reduction of 12 per game for players below 15 games",
+        "Adjustments from the hidden months: +1.2 rating points per game the player has there, and 0.2 times the change in opponent strength, capped at 12",
+        "Expected score 0.5 + d/850 clipped to 0.1 and 0.970588, where d includes a bonus (white + black - 3100)/40 capped at 50",
+        "Local validation: for each cutoff month 90 to 100 the next five months are hidden and squared error is summed over players with at least 12 games in the 48 months before",
+        "In the forum he says he almost did not work on the problem in the last weeks, and that at some point before that he mainly tuned parameters for the leaderboard; 121 entries"
+      ],
+      "what_didnt_work": [],
+      "stack": ["chessmetrics", "time-weighting", "shrinkage", "rolling-holdout", "test-schedule-features", "c"]
+    },
+    {
+      "id": "chess/r7",
+      "rank": 7,
+      "team": "littlefish",
+      "medal": "gold",
+      "score": "0.69686",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/littlefish-7th-place-littlefish", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL: https://www.kaggle.com/c/chess/discussion/194"}
+      ],
+      "summary": "Relatively simple modifications of Chessmetrics: a recency weight whose time constant depends on the player's number of games, padding toward the average opposition rating, and monthly ratings for all 100 months computed in one iterative process. The best entry was an early one.",
+      "key_points": [
+        "Time constant Tc = 550 / sqrt(number of games of the player, counted over all 100 months); a game n months ago has weight (Tc / (Tc + n))^2",
+        "Padded rating: weighted average of the performance rating (weight sqrt of the weighted game count) and the average opposition rating minus 50 (weight 3)",
+        "Monthly ratings for all 100 months in one iteration started at 2450; a game from month 55 counts for the month 50 rating as much as one from month 45",
+        "The best entry was an early submission that scored poorly on the public leaderboard and was not exceptional in the author's cross-validation",
+        "24 entries; the author says he did not spend much time and was surprised to finish in the top ten"
+      ],
+      "what_didnt_work": [],
+      "stack": ["chessmetrics", "time-weighting", "shrinkage"]
+    },
+    {
+      "id": "chess/r17",
+      "rank": 17,
+      "team": "Jasonb",
+      "medal": "silver",
+      "score": "0.70161",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/jasonb-released-my-source-code-and-analysis", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL: https://www.kaggle.com/c/chess/discussion/185. The author writes that he came 18th; the leaderboard shows rank 17."},
+        {"url": "https://github.com/jbrownlee/ChessML", "kind": "github", "access": "not_accessed", "note": "The repository linked from the post returned HTTP 404."}
+      ],
+      "summary": "A short post that releases the author's code: implementations of several rating systems (elo, glicko, chessmetrics and others) and many attempts at improving them inside an experimentation framework. It gives no method details, scores or lessons.",
+      "key_points": [
+        "Implemented Elo, Glicko, Chessmetrics and other rating systems and tried many modifications of them",
+        "Built an experimentation framework to compare the variants",
+        "50 entries; the post names no variant as the best one"
+      ],
+      "what_didnt_work": [],
+      "stack": ["elo", "glicko", "chessmetrics"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "chess/i1",
+      "title": "Each rating was pulled hard toward the recency-weighted mean rating of the player's own opponents (lambda 0.77 in Elo++)",
+      "category": "domain_knowledge",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 added an L2 penalty lambda * (r_i - a_i)^2 for every player, where a_i is the time-weighted average rating of the player's opponents, recomputed before each SGD pass, and set lambda = 0.77 by cross-validation. Rank 3 padded the Chessmetrics rating with the weighted average opponent rating at weight 12.5 and a tie to 2300 at weight 2.5. Rank 6 shrinks toward the average opponent rating at weight 5.9 and toward 2210 at weight 2.2. Rank 7 averages the performance rating with the average opposition rating minus 50 at weight 3. Rank 2 took from the Chessmetrics forum write-up a weighted average of each player's own score and the average score of the player's opponents, and applied it on top of TrueSkill Through Time.",
+      "field_did": "The idea was available to everyone: rank 1 says similar ideas are in Chessmetrics, the organizer published a Chessmetrics Benchmark, and seven of the public top ten in September were Chessmetrics variants. The Chessmetrics Benchmark as published finished 37th at 0.70866, and the Elo Benchmark is not among ranks 1 to 49. Which constants teams below the gold zone used is not known, because the one silver write-up found (rank 17) lists its rating systems without any detail.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "About 73,000 games are spread over roughly 8,000 players, so a rating fitted to a player's own results alone is noisy. Most games are played in tournaments among players of comparable strength, so the mean rating of a player's opponents is an informative prior for the player. Rank 1 reads the large optimal lambda as a sign of how strong that correlation is in this data.",
+      "impact": "Final leaderboard: 0.69476 for rank 1 against 0.70866 for the Chessmetrics Benchmark at rank 37. Rank 2's score went from 0.663 to 0.660 when it added the opponent average (the write-up does not name the data). Rank 1 gives no ablation of its regularizer.",
+      "transfer": "When each entity has few observations and is matched mostly against similar entities (rating pools, leagues, marketplaces), shrink each entity's parameter toward the weighted mean of its own neighbours instead of toward zero or a global mean, and tune the strength of the shrinkage on a time-split hold-out.",
+      "ranks": [1, 2, 3, 6, 7],
+      "evidence": [
+        {"url": "https://arxiv.org/pdf/1012.4571", "quote": "it is the major component, that separated Elo++ from other techniques in the competition", "note": "Section 3.2 Neighbors; lambda = 0.77 is in section 3.4"},
+        {"url": "https://arxiv.org/abs/1012.4571", "quote": "The major component of Elo++ is a regularization technique that avoids overfitting these ratings.", "note": "Abstract"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/pug-3rd-place-chessmetrics-variant", "note": "Rating formula and the parameter list: weight_opponent_rating = 12.5, weight_tie_to_defined_rating_level = 2.5"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/jeremy-howard-2nd-place-trueskill-through-time", "quote": "I then calculated a weighted average of each player's actual score, and the average of their opponents.", "note": "Rank 2; the step from 0.663 to 0.660"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/littlefish-7th-place-littlefish", "note": "Paragraph on padding"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/urib-6th-place-urib-by-uri-blass", "note": "Constants num_avg = 5.9 and num_weak = 2.2 in the rating function of the code"},
+        {"url": "https://www.kaggle.com/competitions/chess/leaderboard", "note": "Rows of rank 1 and of the Chessmetrics Benchmark at rank 37"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["elo++", "chessmetrics", "padding", "shrinkage", "neighbor regularization", "opponent average", "l2 regularization", "rating system", "paired comparison"]
+    },
+    {
+      "id": "chess/i2",
+      "title": "The winning entry and the 7th place entry were early models that looked weak on the 20% public sample, and the winner soon abandoned the principles of his",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 set his two global parameters by cross-validation and made what became the winning submission less than four weeks after the start. He then abandoned its principles, because his cross-validation and the leaderboard disagreed, and tried more complicated models with weaker regularization, which he calls a bad decision in retrospect. Rank 7 reports that its best entry was an early submission that scored poorly on the public leaderboard and was not exceptional in its own cross-validation. Rank 6's code validates on rolling hold-outs built like the test set: for each cutoff month 90 to 100 the next five months are hidden.",
+      "field_did": "Rank 1 states that during the competition the leaderboard was dominated by approaches that did extremely well on the public sample and did not generalize to the private games. Tuning to the leaderboard reached into the top ten as well: in the forum rank 6 says that at some point he mainly tuned parameters for the leaderboard, before a last few weeks in which he hardly worked on the problem, and rank 5 says he submitted random parameter variations of his public-best design for two weeks. No write-up by a team that fell on the private data was found, and public ranks were not read, so the size of the movement is not established.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "The public score came from a 20% sample of about 7,800 hold-out games, and the metric first aggregates games per player and month, so it rested on few observations. The whole gold zone spans 0.69476 to 0.69973. A model choice made on the public score was therefore mostly a choice on noise, and it pushed even the winner away from the regularized model that generalized.",
+      "impact": "No public-versus-private numbers are in the sources. Rank 1's private score of 0.69477 came from the submission made in the first four weeks.",
+      "transfer": "When the public leaderboard is a small sample of a small test set, build a time-split validation that mirrors the hold-out before the first submission, and do not drop a model that wins there because the leaderboard ranks it low. Keep it as a final candidate.",
+      "ranks": [1, 6, 7],
+      "evidence": [
+        {"url": "https://arxiv.org/pdf/1012.4571", "quote": "The winning submission happened less than four weeks after the competition had started.", "note": "Section 5 Conclusions, last paragraph"},
+        {"url": "https://arxiv.org/pdf/1012.4571", "quote": "I tried more complicated models, while relaxing the regularization efforts.", "note": "Section 5 Conclusions, last paragraph"},
+        {"url": "https://arxiv.org/abs/1012.4571", "quote": "The leader-board was dominated by attempts that did a very good job on a small test dataset", "note": "Abstract"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/littlefish-7th-place-littlefish", "note": "Opening paragraph: the best entry was an early submission with a poor public score"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/urib-6th-place-urib-by-uri-blass", "note": "Validation loop of the code: cutoff months 90 to 100, each followed by five hidden months, scored up to month 100"},
+        {"url": "https://www.kaggle.com/c/chess/discussion/179", "quote": "personally I almost did not work on the problem in the last weeks", "note": "Comment by Uri Blass (rank 6)"},
+        {"url": "https://www.kaggle.com/c/chess/discussion/179", "quote": "the public leaderboard is purely indicative (and that cross validation is important).", "note": "Comment by Anthony Goldbloom of Kaggle"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["public leaderboard overfitting", "cross-validation", "cv vs lb", "small public test set", "shake-up", "time split", "trust cv"]
+    },
+    {
+      "id": "chess/i3",
+      "title": "The final standings took each team's best private score over all entries, and the top ten rows show a median of 81 entries against 20 in the silver zone",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 5 submitted two entries on most days as insurance and, for the last two weeks, random parameter variations of his public-best design (162 entries). Rank 6 made 121 entries and rank 1 made 81. Because every entry counted, rank 1 won with a submission he had stopped believing in, and rank 7 placed with an early one. Gold was also reached with few entries: 30 at rank 2, 24 at rank 7 and 9 at rank 10.",
+      "field_did": "On the leaderboard extract the 39 rows of ranks 11 to 49 have a median of 20 entries, against a median of 81 for the nine top-ten rows returned. No team outside the gold zone describes how it used its submissions, so it is not established that the field submitted less for want of this reasoning, and more entries also mean more work on the problem. That the best entry counted is taken from the forum thread on this rule and from the accounts of ranks 1 and 7. The rules page was not read.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "With no nomination of final entries, each submission is one more draw on the private data at no cost, and a team cannot lose a good private score by choosing badly. In the thread the Kaggle organizer agrees that early entrants gain from more attempts and says that future contests will ask for about five nominated entries.",
+      "impact": "Median entries 81 (top-ten rows) against 20 (ranks 11 to 49), counted from the leaderboard extract. The sources give no score effect.",
+      "transfer": "Read the scoring rule before planning submissions. When every entry counts toward the final score, submit varied versions of a sound model freely. When you must nominate entries, the same habit only fits the public sample, and one slot should go to the simpler model that your own validation prefers.",
+      "ranks": [1, 5, 6, 7],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/chess/discussion/179", "quote": "I must admit I have no interest whatsoever in a guessing competition", "note": "Comment by Philipp Emanuel Weidmann (rank 5), who describes his daily entries with random parameter variations"},
+        {"url": "https://www.kaggle.com/c/chess/discussion/179", "quote": "I agree that those who enter early have an advantage.", "note": "Comment by Anthony Goldbloom of Kaggle, who also announces about five nominated entries for future contests"},
+        {"url": "https://www.kaggle.com/competitions/chess/leaderboard", "note": "Entries column for ranks 1 to 49"},
+        {"url": "https://arxiv.org/pdf/1012.4571", "note": "Section 5: the winning submission was an early one that the author later abandoned"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/littlefish-7th-place-littlefish", "quote": "my best entry is an early one that did pretty badly in the public score", "note": "Rank 7"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["best entry scoring", "no final selection", "number of submissions", "lottery tickets", "submission strategy", "early kaggle rules"]
+    },
+    {
+      "id": "chess/i4",
+      "title": "Ranks 1, 3 and 7 down-weighted old games smoothly over all 100 months instead of cutting them off; ranks 2 and 6 did cut",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 weights each game by ((1 + t - tmin) / (1 + tmax - tmin))^2 and discards none. Rank 3 uses the complete data of months 1 to 100, not a subset, with weight (1 / (1 + (100 - month) / 48))^2. Rank 7 gives each player a time constant Tc = 550 / sqrt(games of that player) and weights a game n months old by (Tc / (Tc + n))^2, where the number of games is counted over all 100 months, so players with few games keep their old games longer; it mentions no cutoff. Two write-ups are exceptions: rank 6 uses a linear weight that reaches zero at 81 months, and rank 2 removed the first 40 months after its validation set had favoured removing 34, which moved its score from 0.659 to 0.658.",
+      "field_did": "Rank 1 writes that many rating systems discard old games as irrelevant. Which entries of the field did so is in no source read: the rank 17 post does not describe its weighting, and the benchmark descriptions in the forum were not read.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Players have few games, so a hard window removes much of the evidence for those who were less active recently, while a squared decay still lets recent form dominate. Rank 1 gives the reason as temporal dynamics: young players improve fast and older players decline.",
+      "impact": null,
+      "transfer": "When each entity has a short history and its strength drifts, weight samples by recency with a smooth decay and tune the shape of the decay before trying a hard cutoff, and consider a slower decay for entities with few observations.",
+      "ranks": [1, 3, 7],
+      "evidence": [
+        {"url": "https://arxiv.org/pdf/1012.4571", "quote": "The scaling worked fine for Elo++, without having to throw-away any games", "note": "Section 3.1 Time Scaling"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/pug-3rd-place-chessmetrics-variant", "quote": "the complete training data from week 1 to 100, and not a subset of these data", "note": "Description of the best submission; the game_weight formula follows"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/littlefish-7th-place-littlefish", "quote": "550 divided by the square root of the number of games by that player", "note": "Paragraph on time weighting"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/jeremy-howard-2nd-place-trueskill-through-time", "quote": "removing the first 34 months was optimal for the validation set", "note": "Counter-example: rank 2 removed the first 40 months"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/urib-6th-place-urib-by-uri-blass", "note": "Counter-example: weight = 1 - diff/max_months with max_months = 81"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["time decay", "recency weighting", "sample weights", "time scaling", "window", "per-player time constant"]
+    },
+    {
+      "id": "chess/i5",
+      "title": "The winner's single rating per player with two global parameters beat the richer models he tried later; ranks 3 and 7 also kept a few constants",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 kept a single rating per player, the basic logistic curve and two global parameters set by cross-validation, in about 100 lines of R. He decided against two ratings per player or rating vectors because more ratings multiply the potential for overfitting, found that L-BFGS-B overfit more than SGD, and found that early stopping added little once the L2 term was in. Rank 3 uses a Chessmetrics formula with six named constants, a 48-month time constant and a linear prediction, and rank 7 describes its changes to Chessmetrics as relatively simple, with three constants (550, 3 and 50). Rank 2 is a counter-example: its hill-climbed logistic variant (0.724) and directly fitted player scores (0.701) scored worse than its TrueSkill starting point (0.696), and it reached second place with TrueSkill Through Time and a series of added steps. It got no gain from an ensemble of TrueSkill, TrueSkill Through Time and Elo.",
+      "field_did": "Rank 1 reports that many approaches tested in the competition showed signs of overfitting, and he counts himself among them: after the early Elo++ entry he moved to more complicated models with weaker regularization, and his best private score stayed with the early entry. ChessBase's update of September lists an ensemble of recursive binary partitioning at public #3, by the team that finished 9th at 0.69947, and the organizer's Glicko-2, Glicko and PCA benchmarks at public #38, #39 and #66 of 162. The rank 17 post lists implementations of elo, glicko and chessmetrics and many attempts at improving them, without results.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "The training set has about 65,000 games for roughly 8,000 players, so every extra parameter per player is estimated from a handful of games, and the private test has only about 6,000 games to reward real structure. Rank 1 concludes that an accurate treatment of the basics matters at least as much as new modeling ideas.",
+      "impact": "Final leaderboard: 0.69476 for Elo++ at rank 1, and 0.69947 at rank 9 for the team that ChessBase described in September as using an ensemble of recursive binary partitioning. The method of that team at the deadline was not read.",
+      "transfer": "When the data gives only a few observations per entity, start from the simplest established model with one parameter per entity, add regularization before adding parameters, and accept added capacity only for a gain on a validation split that mirrors the test.",
+      "ranks": [1, 3, 7],
+      "evidence": [
+        {"url": "https://arxiv.org/pdf/1012.4571", "quote": "introducing more ratings per player, multiplies the potential for overfitting", "note": "Section 1 Introduction"},
+        {"url": "https://arxiv.org/pdf/1012.4571", "quote": "Many approaches tested in the competition showed signs of such an overfitting.", "note": "Abstract, also on the abstract page"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/littlefish-7th-place-littlefish", "quote": "made some relatively simple modifications to the Chessmetrics system", "note": "Opening paragraph"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/pug-3rd-place-chessmetrics-variant", "note": "Parameter list and prediction formula"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/jeremy-howard-2nd-place-trueskill-through-time", "quote": "I tried an ensemble approach (weighted average of TrueSkill, TrueSkill/Time, and ELO), which didn't help.", "note": "Counter-example of rank 2, with the scores of its steps"},
+        {"url": "https://www.kaggle.com/competitions/chess/leaderboard", "note": "Scores of ranks 1 and 9"},
+        {"url": "https://en.chessbase.com/post/can-you-out-predict-elo-competition-update", "note": "Methods of the public top ten and the benchmark positions on 21 September 2010"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["model capacity", "simplicity", "overfitting", "single rating", "logistic curve", "few parameters", "trueskill", "glicko"]
+    },
+    {
+      "id": "chess/i6",
+      "title": "Ratings were fitted to the whole game history at once, with later games informing earlier months, instead of being updated game by game",
+      "category": "problem_framing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 minimizes one loss over all training games with SGD over shuffled games for 50 passes, so the order of the games carries no meaning and time enters only through the weights. Rank 7 computes monthly ratings for all 100 months in one iterative process and counts a game from month 55 for the rating of month 50 as much as a game from month 45. Rank 6 iterates 100 times from a start of 2000, and rank 3 uses an iterative rating formula on the complete training data.",
+      "field_did": "The organizer kept the Elo Benchmark as pure Elo on purpose, as he writes in the forum, and it is not among ranks 1 to 49 of the final leaderboard. That pure Elo updates ratings one game at a time in date order is the standard definition and is not stated by a source read this session. The Chessmetrics Benchmark is itself a rating of this iterative kind and finished 37th, so the offline fit alone does not explain the gold zone.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The task was to predict a fixed hold-out from a fixed history, not to run a live rating list. A global fit uses every game for every player's rating, including games played after the month being rated, where a sequential update has seen only the past and depends on its update constant.",
+      "impact": "Final leaderboard: rank 1 at 0.69476, Chessmetrics Benchmark 37th at 0.70866, Elo Benchmark below rank 49 (0.71192), exact place not found.",
+      "transfer": "When the task is to predict a held-out period from a fixed history, treat the strengths of the entities as parameters of one global fit over all past data with recency weights, and do not replay an online update rule that was designed for live use.",
+      "ranks": [1, 3, 6, 7],
+      "evidence": [
+        {"url": "https://arxiv.org/pdf/1012.4571", "note": "Algorithm 1 and section 3.3: all ratings start at zero and are trained by repeated shuffled passes over the training set"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/littlefish-7th-place-littlefish", "quote": "I'm calculating monthly ratings for all 100 months of the training data in one iterative process.", "note": "Paragraph on monthly ratings"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/urib-6th-place-urib-by-uri-blass", "note": "100 passes over all months; a month's rating uses games from months on both sides of it"},
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/pug-3rd-place-chessmetrics-variant", "quote": "using the iterative rating formula", "note": "Description of the best submission"},
+        {"url": "https://www.kaggle.com/c/chess/discussion/85", "quote": "I used a \"pure Elo\" approach, intentionally.", "note": "Jeff Sonas, the organizer, on the Elo Benchmark"},
+        {"url": "https://www.kaggle.com/competitions/chess/leaderboard", "note": "Ranks 1 to 49 without rank 3; the Chessmetrics Benchmark is rank 37 and no Elo Benchmark row appears"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["batch fit", "global optimization", "retrospective rating", "online update", "elo benchmark", "whole-history rating"]
+    },
+    {
+      "id": "chess/i7",
+      "title": "The 6th place code corrected ratings with the schedule of the hidden months: a bonus per game played there and a term for stronger opposition there",
+      "category": "feature_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 6's published C code adds 1.2 rating points for every game a player has in the five hidden months, and 0.2 times the change in the player's average opponent strength between the past and the hidden months, capped at 12 points. The test file lists who plays whom in each hidden month without the results, so both terms are available at prediction time.",
+      "field_did": "The write-ups of ranks 1, 3 and 7, all in the gold zone, rate players from the results of the training months only and mention no use of the test pairings. Whether teams lower down used the schedule is not established, so this is a difference inside the gold zone and not a measured gap against the field.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The author gives no reason and no score. A plausible mechanism, which is the surveyor's reading, is that players who are active in the hidden months and who meet stronger fields there tend to be improving, so the schedule carries information about a rating change that past results have not yet shown.",
+      "impact": null,
+      "transfer": "When the test file itself shows structure about the future (who plays, how often, against whom), build features from that structure and test them on a hold-out constructed the same way, after checking that the rules allow it.",
+      "ranks": [6],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/chess/writeups/urib-6th-place-urib-by-uri-blass", "note": "In the rating code: a term of 1.2 per game played during the missing months, and an opponent-strength correction multiplied by 0.2 and capped at 12. Read through two extractions of the code, which agree on these constants."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["test set structure", "future schedule", "activity feature", "opponent strength", "pairings", "leak-like feature"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 14,
+    "limitations": "The overview page was not fetched, so the metric name and the team count of 252 come from the index row; a search summary that names the follow-up competition's page says 258, but the page as read does not. The rank 2 write-up was read by the verifier and not by the surveyor, and the scores in it do not say on which data they were measured. The blog.kaggle.com posts for ranks 1, 2, 3, 4, 5 and 9 redirect to the front page of the blog on Medium, the fetch tool cannot reach web.archive.org, and an interview with the rank 4 author returned HTTP 403, so the methods of ranks 4, 5 and 9 were not read. The leaderboard extract has no row for rank 3, so the team name of rank 3 is unknown (author handle pug) and so is its score. The only write-up found below the gold zone is the rank 17 post, which has no method detail and whose repository returns 404, so no insight rests on a lower-ranked write-up and what the field did comes from the winner's statements, the organizer's benchmarks and a ChessBase update. Public ranks, the bronze cutoff and the size of the shake-up were not established. That the final standings used each team's best entry is taken from a forum thread and two write-ups, not from the rules page. The posts of ranks 3 and 6 are formulas and C code read through a small model's extraction, so single constants may be wrong. The discussion list came back with six untitled rows."
+  }
+}

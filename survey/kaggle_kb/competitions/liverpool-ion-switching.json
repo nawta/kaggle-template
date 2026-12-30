@@ -1,0 +1,677 @@
+{
+  "schema_version": 1,
+  "slug": "liverpool-ion-switching",
+  "title": "University of Liverpool - Ion Switching",
+  "url": "https://www.kaggle.com/competitions/liverpool-ion-switching",
+  "year": 2020,
+  "kind": "research",
+  "domains": ["signal_sensor", "time_series", "bio_chem"],
+  "task_types": ["multiclass_classification"],
+  "traits": [
+    "synthetic_data",
+    "leak_present",
+    "train_test_shift",
+    "group_structure",
+    "long_sequences",
+    "class_imbalance",
+    "threshold_sensitive_metric",
+    "cv_lb_mismatch",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Macro F-Score (macro-averaged F1 over the open_channels classes 0 to 10, one prediction per time step)",
+  "n_teams": 2618,
+  "summary": "Predict the number of open ion channels (0 to 10) at every time step of a patch-clamp current signal sampled at 10 kHz, in ten 50-second training batches and test data that changes character every 10 seconds. The open-channel sequences are simulated from hidden Markov models and injected with real electrical noise, so the task is mostly denoising: batches carry an added sine drift, 50 Hz mains noise and small per-batch offsets, and batches differ by channel type (maximum 1, 3, 5 or 10 open channels, plus a type seen only in test). Leak-free scores from rank 3 to rank 49 lie within 0.0011 macro F1.",
+  "baseline": "The common approach was the public Keras WaveNet kernel on Chris Deotte's public 'Data Without Drift' dataset, with shifted random-forest class probabilities as extra input features. The copy of that kernel read here (nxrprime, 32,692 views) shows a private score of 0.94162 and a best version of 0.94397, and the rank 23 author measured his plain WaveNet baseline at CV 0.9388 and LB 0.941. A bronze-medal write-up used this kernel on the public cleaned data with signal scaling only. Rank 49, inside the silver zone, scored 0.94455, and the gold cutoff was 0.94499.",
+  "what_separated_top": "Ranks 1 and 2 found that one private 10-channel test segment is a training segment plus a second 5-channel process, subtracted the known part, and scored 0.985 and 0.958 against 0.9457 for the best leak-free team. Among the leak-free gold teams the gap to the field was signal cleaning beyond the public drift-free dataset (50 Hz mains noise and per-batch offsets in train and test) and use of the generator's structure (10-channel data as a sum of two 5-channel processes, or a composed hidden Markov model), while the field trained the public WaveNet kernel on the public cleaned data. Those leak-free margins are 0.001 macro F1 or less.",
+  "leaderboard_note": "Leaderboard scores (the extract does not say public or private; they match the private scores in the rank 5 and rank 8 write-ups, while the rank 3 write-up gives 0.94584 for its single HMM): rank 1 0.98509 and rank 2 0.95824, both with the leak; rank 3 0.94568, the best leak-free score; rank 5 0.94555; rank 8 0.94539; gold cutoff (rank 15) 0.94499; first silver (rank 16) 0.94495; rank 49 0.94455, with ten teams from rank 40 to 49 tied at 0.94455. The bronze cutoff was not read. Teams that report both numbers scored 0.0011 to 0.0015 higher on public than on private (rank 2 leak-free submission 0.94664 and 0.94529, rank 5 0.94686 and 0.94555, rank 7 0.94683 and 0.94541, rank 8 0.94685 and 0.94539). The rank 1 team expected a large shake-up that did not happen; its title offers '1st (or 16th)' and a member mentions a public rank of 16.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "45 rows came back up to rank 49; ranks 4, 6, 10 and 17 were missing. Ranks 1 to 15 shown as gold, 16 to 49 as silver. No team total and no public or private label."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Only the task text came back: the data is 'simulated and injected with real world noise'. The metric and the team count were not in the extract and are taken from the index."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found in the chunk at offset 570000: 2,618 teams, metric Macro F-Score, write-up URLs for 22 ranks and an 'all solutions' link (discussion/153753, not read)."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list; 6 titles came back and 15 entries had no title. It added no write-up beyond the index."
+    },
+    {
+      "url": "https://www.kaggle.com/code/nxrprime/wavenet-with-shifted-rfc-proba-and-cbr",
+      "kind": "kaggle_notebook",
+      "access": "fetched",
+      "note": "Public baseline kernel named as the base by rank 20 and by the bronze write-up. Inputs 'Data Without Drift' and 'ION-SHIFTED-RFC-PROBA', copied from Sergey Bryansky's notebook, private score 0.94162, best score 0.94397 (V7), 32,692 views. Only the page header was read, not the code."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "liverpool-ion-switching/r1",
+      "rank": 1,
+      "team": "Office Club",
+      "medal": "gold",
+      "score": "0.98509",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/office-club-1st-or-16th-place-short-write-up",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old id discussion/153940. Comments by the host and by other gold teams were read with it."
+        }
+      ],
+      "summary": "A three-step pipeline of LightGBM out-of-fold predictions, removal of 50 Hz noise estimated from the signal minus those predictions, and a WaveNet that starts from the LightGBM guess. The first place comes from a leak: the private 10-channel segment at 570 to 580 s is two 5-channel data sets, one of which equals training rows at 400 to 410 s, which halved the problem for that segment. The team titles the post '1st (or 16th)' and offers it as either rundown.",
+      "key_points": [
+        "Leak: the private segment at 570 to 580 s is the sum of two max-5-channel data sets and one of them matches training time 400 to 410 s, so the known half can be removed",
+        "Clues that led there: a Matlab comment about not working above 5 channels, an unseeded random generator that repeats the same chain at start-up, 50 Hz beats visible in the 10-channel data, and high signal correlations",
+        "50 Hz cleaning named as one large improvement: signal minus LightGBM predictions, indexed mod 200 (every 200th point at 10 kHz), averaged over a few cycles",
+        "Pipeline order: LightGBM out-of-fold predictions, noise removal, WaveNet; only the last step needs a GPU",
+        "A Bayesian HMM inference model with Monte Carlo transition estimates gave almost the same result as LightGBM after good 50 Hz cleaning and was dropped",
+        "The team expected a large leaderboard shake because 'lots of people had the same idea' of adding 5+5 channels; it did not happen"
+      ],
+      "what_didnt_work": [
+        "A real Fourier transform for 50 Hz removal",
+        "The Bayesian HMM model: virtually identical to LightGBM after cleaning, so not used",
+        "A WaveNet pass after strong LightGBM predictions lowered CV for most batch types; only the max-10 set still gained"
+      ],
+      "stack": ["lightgbm", "wavenet", "50hz-noise-removal", "bayesian-hmm", "leak", "stacking"]
+    },
+    {
+      "id": "liverpool-ion-switching/r2",
+      "rank": 2,
+      "team": "Realm of OVERFIT",
+      "medal": "gold",
+      "score": "0.95824",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/realm-of-overfit-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old id discussion/153991."
+        },
+        {
+          "url": "https://github.com/stdereka/liverpool-ion-switching",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README only: two-stage stacking (RFC first layer, WaveNet second layer), hardware and run times. The model description is in summary.pdf, which was not read."
+        },
+        {
+          "url": "https://www.kaggle.com/code/stdereka/2nd-place-solution-preprocessing-tricks",
+          "kind": "kaggle_notebook",
+          "access": "fetched",
+          "note": "Only the section headings came back: extracting and analysing noise, creating new data by synthesis, inverting synthesis (channel reduction), simulating the unknown test group, more group 3, healing batch 7, augmented dataset."
+        }
+      ],
+      "summary": "One WaveNet for all batch types, stacked on random forest class probabilities and trained on several augmented data sets, with flip and random shift augmentation. Models were compared by out-of-fold score on the original training data only. A second submission used a separate model on a reduced signal for test batch 7, where the leaked training channels were subtracted and added back to the prediction.",
+      "key_points": [
+        "Author's statement that preprocessing and augmentation contributed more to the score than model tuning; drift removal was the early breakthrough",
+        "Several augmented training data sets; the notebook headings name synthesis of new data, channel reduction, simulation of the unknown test group and extra group 3 data, and the method was not read",
+        "Validation on the out-of-fold score of the original training data, which the leak does not touch and which correlated with the private score",
+        "Leak-free submission: CV 0.94359, public 0.94664, private 0.94529; the leaderboard score of 0.95824 is the submission that differs only in test batch 7",
+        "Predictions are extremely sensitive to a shift of the signal, so random shift augmentation improved generalization",
+        "The leak was found less than two days before the deadline"
+      ],
+      "what_didnt_work": [
+        "Separate models per batch type had lower CV than one general model",
+        "The HMM approach from a public thread did not help in the final weeks",
+        "The drift problem was not solved; the best models were trained on clean data"
+      ],
+      "stack": ["wavenet", "random-forest", "stacking", "synthetic-data", "shift-augmentation", "flip-augmentation", "leak", "keras"]
+    },
+    {
+      "id": "liverpool-ion-switching/r3",
+      "rank": 3,
+      "team": "Gilles & Kha Vo & Zidmie",
+      "medal": "gold",
+      "score": "0.94568",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/gilles-kha-vo-zidmie-brief-3rd-place-solution-kha-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "By Kha Vo. States 0.94584 private for the single HMM; the leaderboard extract shows 0.94568."
+        },
+        {
+          "url": "https://www.kaggle.com/c/liverpool-ion-switching/discussion/153824",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Leak thread opened by Zidmie of this team, with comments by teammates, by members of the rank 5 and rank 7 teams and by others. The extract did not report a redirected URL."
+        },
+        {
+          "url": "https://medium.com/@gillesvandewiele/334fab86fc85",
+          "kind": "blog",
+          "access": "not_accessed",
+          "note": "Full solution blog linked from the write-up."
+        }
+      ],
+      "summary": "A single hidden Markov model with no trained machine learning model. A 4x4 transition matrix for the one-channel process is optimized directly and the matrices for batch types with more channels are built by combining lower-type processes (20x20, 56x56, 286x286). A customized forward-backward pass, a blend over several differently cleaned signals and an unsupervised per-batch thresholding step complete the pipeline. On the leaderboard the team has the highest score after the two leak teams.",
+      "key_points": [
+        "High-channel batch types are modeled as combinations of lower-type processes: the 4x4 matrix of type 1 becomes 20x20 for type 3, 56x56 for type 4 and 286x286 for type 5",
+        "Customized forward-backward pass that mixes a forward 'memory' into the backward pass; the mixing coefficients and the Gaussian emission on signal minus round(signal) are optimized",
+        "Preprocessing: drift removed, offset and gain adjusted so that signal minus round(signal) equals the noise, sine peaks removed at 50 Hz and small ones near 350 Hz and 1150 Hz",
+        "Unsupervised thresholding per 100,000-point batch: the share of points with |signal - round(signal)| below 0.1 or 0.25 sets the label distribution that the ranked predictions must match",
+        "Single HMM 0.94584 private per the write-up; the public 'authentic modelling' notebook scores 0.94575 private",
+        "Team member Zidmie documented the leak after the deadline: a first exploit scored 0.9543, and a later one that removes the signal instead of the channel counts scored a bit above rank 1"
+      ],
+      "what_didnt_work": [],
+      "stack": ["hmm", "forward-backward", "transition-matrix-optimization", "50hz-noise-removal", "per-batch-thresholding"]
+    },
+    {
+      "id": "liverpool-ion-switching/r5",
+      "rank": 5,
+      "team": "Into the Wild",
+      "medal": "gold",
+      "score": "0.94555",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/into-the-wild-5th-place-solution-with-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old id discussion/154220. Links five notebooks with the code."
+        }
+      ],
+      "summary": "Out-of-fold predictions of a random forest classifier, a LightGBM regressor and an MLP regressor are the only inputs besides the signal to a small WaveNet, and an XGBoost classifier on signal, WaveNet prediction and their difference is a last stage. Everything runs on a teammate's own cleaned data set with drift and noise removed, validated by a group 5-fold over 4,000-step sequences, with an extra 10-channel batch built by summing two 5-channel batches.",
+      "key_points": [
+        "Giba's cleaned data set (drift and noise removed) named as the most important step: without it the team could not get a reliable CV on the public cleaned data",
+        "A new 10-channel training batch from the sum of batches 5 and 8, signal and labels added",
+        "Stack of RFC, LightGBM and MLP out-of-fold predictions into WaveNet; three LGB, RFC, MLP, BiGRU, KNN and SVM models were tried and only three kept",
+        "WaveNet: public 0.94673, private 0.94559; with the XGBoost stage: public 0.94686, private 0.94555",
+        "Flip augmentation at train and test time and sliding-window prediction",
+        "Group 5-fold over 4k sequences for all models including the out-of-fold generation"
+      ],
+      "what_didnt_work": [
+        "Tuning LightGBM raised its CV by about 0.01, but the WaveNet did better on the untuned predictions",
+        "The XGBoost stage raised the public score and left the private score almost unchanged",
+        "Stacking many out-of-fold models overfit on the synthetic, noisy data"
+      ],
+      "stack": ["wavenet", "random-forest", "lightgbm", "mlp", "xgboost", "stacking", "group-kfold", "flip-tta", "keras"]
+    },
+    {
+      "id": "liverpool-ion-switching/r7",
+      "rank": 7,
+      "team": "The Zoo",
+      "medal": "gold",
+      "score": "0.94545",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/the-zoo-7th-place-solution-part-1-removing-noise-f",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Part 1, data cleaning (old id discussion/154011)."
+        },
+        {
+          "url": "https://www.kaggle.com/c/liverpool-ion-switching/discussion/154253",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Model post by Chris Deotte. The extract did not report a redirected URL."
+        }
+      ],
+      "summary": "The team framed the competition as noise removal. After a long cleaning chain (sine drift, a 10-channel offset, outliers, 50 Hz attenuation with a narrow Hann window, minor per-batch offsets in test), one WaveNet on 4,000-step sequences takes two features, the signal and a 'baseline' that is another model's open-channel prediction, so that it can model the noise between them.",
+      "key_points": [
+        "Single WaveNet with input (4000, 2), features signal and baseline, 150 epochs: public 0.94683, private 0.94541",
+        "With the predictions of any model as the baseline the score is 0.946; with baseline = round(signal) it is about 0.930",
+        "Narrow Hann window to attenuate the 50 Hz line noise, width and attenuation bounds grid-searched, attenuation tuned to the signal-to-noise ratio at 50 Hz",
+        "Minor batch offsets, mostly in test, estimated first from old high-scoring predictions and later with a Gaussian mixture with equal spacings and binomial distributions; removing them appeared to have a significant influence on predictions",
+        "Static offset of about -2.69 to -2.76 removed from the 10-channel batches; one training outlier replaced by Gaussian noise and one outlier sequence dropped",
+        "700k annotated rows (3 and 5 channels) from the host's Deep-Channel repository added, with the same cleaning"
+      ],
+      "what_didnt_work": [
+        "Creating additional synthetic training data",
+        "Unequal spacing between the Gaussians",
+        "Kalman filtering",
+        "Removing noise near 1150, 1250, 1450 and 3130 Hz",
+        "Modeling the signal decay rate before the WaveNet",
+        "Unequal scaling of batches",
+        "Single models for each batch type"
+      ],
+      "stack": ["wavenet", "hann-window", "gaussian-mixture", "linear-regression", "50hz-noise-removal", "external-data", "keras"]
+    },
+    {
+      "id": "liverpool-ion-switching/r8",
+      "rank": 8,
+      "team": "fakeplastictrees",
+      "medal": "gold",
+      "score": "0.94539",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/fakeplastictrees-8th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old id discussion/153802."
+        }
+      ],
+      "summary": "A gold solution without a WaveNet. A regression of the drift-cleaned signal on the target defines residual 'noise', which LightGBM (and a small dense net) predicts from lead, lag and rolling features, one model per batch type. The 50 Hz contamination and its harmonics are estimated from that noise per 10-second minibatch and removed, and the 10-channel model is trained with artificial minibatches made by summing pairs of 5-channel minibatches.",
+      "key_points": [
+        "Five models by batch type (m1s, m1f, m3, m5, m10); two regions of excessive noise dropped",
+        "50 Hz contamination estimated from the modeled noise per 10-second minibatch and removed, then harmonics removed where CV agreed: none for m1s and m1f, 2 cycles for m3, 4 for m10, 7 for m5",
+        "Cubic error terms beat plain MSE on CV and public LB, because the error matters mainly near the rounding boundary",
+        "45 artificial 10-channel minibatches from pairs of 5-channel minibatches, a small CV gain",
+        "Final: CV 0.94443, public 0.94685, private 0.94539",
+        "CV order of the best m10 models disagreed with their public order, so the final m10 model is a weighted ensemble of four that was good in CV and, in the author's words, 'fortunately ok on the leaderboards'"
+      ],
+      "what_didnt_work": [
+        "Neural nets: the best was a 2-layer dense net on the LightGBM features",
+        "14 leads and lags in the second-stage noise model; 3 worked better",
+        "Harmonic removal for the one-channel batch types"
+      ],
+      "stack": ["lightgbm", "dense-net", "lag-features", "cubic-loss", "50hz-noise-removal", "per-group-models", "keras"]
+    },
+    {
+      "id": "liverpool-ion-switching/r13",
+      "rank": 13,
+      "team": "Vicens Gaitan",
+      "medal": "gold",
+      "score": "0.94509",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/vicens-gaitan-13th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old id discussion/153863."
+        }
+      ],
+      "summary": "Own cleaning followed by a plain WaveNet. A Gaussian mixture fitted to each 100k-point batch lifts the signal linearly onto fixed levels shared by train and test and gives an unsupervised open-channel probability, which guides an FFT removal of the 50 Hz component and its harmonics. A bag of five WaveNets with different seeds and learning rates on these variables is the final model.",
+      "key_points": [
+        "Gaussian mixture per 100k points, signal lifted so that the mixture means match precalculated fixed levels in train and test; the author calls this micro-drift cleaning the hardest part",
+        "50 Hz AC component and harmonics found by FFT with the mixture probability as a guide, then removed",
+        "LightGBM on time-symmetrical rolling features plus mixture probabilities: about 0.942 public",
+        "Plain WaveNet on the same variables, cross-entropy, no LSTM, batch norm or dropout: 0.946 public and 0.945 private",
+        "Leaderboard about 0.004 above CV after correcting for batch composition",
+        "The author says he missed the 5+5 structure of the 10-channel data"
+      ],
+      "what_didnt_work": [],
+      "stack": ["wavenet", "lightgbm", "gaussian-mixture", "fft", "50hz-noise-removal", "seed-bagging"]
+    },
+    {
+      "id": "liverpool-ion-switching/r19",
+      "rank": 19,
+      "team": "ragnar",
+      "medal": "silver",
+      "score": "0.94488",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/ragnar-19th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old id discussion/153721."
+        }
+      ],
+      "summary": "A single WaveNet with batch normalization and a little dropout on the Kalman-filtered clean data set of the author's public notebook. Features are KMeans cluster one-hots and distances, shifts and rolling statistics, and the test shift is handled by augmentation that adds a constant to the signal.",
+      "key_points": [
+        "Kalman-filtered public clean data set, single WaveNet",
+        "KMeans with 22 clusters, one-hot encoded, plus distance to the nearest centroid and per-cluster kurtosis, skewness and std",
+        "Augmentation by adding a constant to the signal to handle the shift in test; a noise augmentation that in fact added one scalar draw improved CV, which the author calls pure luck",
+        "Learning-rate scheduler as in the public WaveNet, used for early stopping"
+      ],
+      "what_didnt_work": [
+        "A constant learning rate of 0.001 overfit: out-of-fold F1 0.94452 against 0.942 on public and private"
+      ],
+      "stack": ["wavenet", "kalman-filter", "kmeans-features", "offset-augmentation"]
+    },
+    {
+      "id": "liverpool-ion-switching/r20",
+      "rank": 20,
+      "team": "Yurii",
+      "medal": "silver",
+      "score": "0.94481",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/yurii-20th-place-solution-single-model",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old id discussion/153849."
+        }
+      ],
+      "summary": "A single model that extends the public WaveNet kernel with shifted RFC probabilities: a WaveNet branch with a larger receptive field and a branch of two bidirectional GRUs, concatenated before a dense layer, with a combined loss and inference averaged over several sequence lengths. The write-up describes no signal cleaning beyond what the kernel's inputs contain.",
+      "key_points": [
+        "Base is the public kernel 'wavenet-with-shifted-rfc-proba-and-cbr'; features as in the kernel plus rolling-50 features",
+        "Larger receptive field before the wave block improved CV and LB",
+        "Loss: categorical cross-entropy + focal + Tversky, without balancing",
+        "Predictions averaged over group batch sizes 4000, 8000, 10000, 12500, 20000, 25000 and 50000"
+      ],
+      "what_didnt_work": ["Other feature sets did not improve CV"],
+      "stack": ["wavenet", "bi-gru", "focal-loss", "tversky-loss", "public-notebook-base"]
+    },
+    {
+      "id": "liverpool-ion-switching/r22",
+      "rank": 22,
+      "team": "fkubota",
+      "medal": "silver",
+      "score": "0.94478",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/fkubota-22th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old id discussion/154705. Describes one preprocessing step and no model."
+        }
+      ],
+      "summary": "The write-up describes only the step that the author says helped his score most: the two 10-channel training batches sit at a different signal level than the other batches, and he shifted them by constants computed from the labels. For the 10-channel test group, which has no labels, he chose one constant by eye from a density plot.",
+      "key_points": [
+        "Training batch 4 shifted by about 2.7185 and batch 9 by about 2.7229, computed from mean signal against mean open channels",
+        "Test group 4 shifted by a hand-chosen constant of 2.750, set by comparing its KDE plot with the corrected training batch",
+        "The author names this alignment as what worked best for his score; no model, CV or score is described"
+      ],
+      "what_didnt_work": [],
+      "stack": ["offset-alignment", "kde"]
+    },
+    {
+      "id": "liverpool-ion-switching/r23",
+      "rank": 23,
+      "team": "Kun Hao Yeh",
+      "medal": "silver",
+      "score": "0.94476",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/kun-hao-yeh-23th-place-interesting-approach",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old id discussion/153799. Links the notebook wavenet-with-augmentation-2."
+        }
+      ],
+      "summary": "A WaveNet trained with synthetic multi-channel samples: random 4,000-step sequences of the one-channel signal and labels are summed, several at a time, and the mean and variance of each summed signal are rescaled to match the real data of that channel count. This lifted the plain WaveNet by about 0.004 in CV and on the leaderboard.",
+      "key_points": [
+        "Baseline WaveNet: CV 0.9388, LB 0.941; with the augmentation for 5 and 10 open channels: CV 0.9423, LB 0.945",
+        "Samples with up to 5 open channels made by summing five one-channel sequences, then mean and variance adjusted to the original data",
+        "Single model, single fold, without RFC features: about 0.944 public"
+      ],
+      "what_didnt_work": [
+        "Transfer learning from one-channel models to 3, 5 and 10-channel models failed with HMM, random forest and WaveNet"
+      ],
+      "stack": ["wavenet", "synthetic-data", "signal-sum-augmentation"]
+    },
+    {
+      "id": "liverpool-ion-switching/u1",
+      "rank": null,
+      "team": "Alexey Kotlik",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://seedsfrom.space/Ion-Switching-University-Liverpool.html",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Author's own blog. States top 10% and a bronze medal, no exact rank. The first 100,000 of 251,698 characters were read; the rest is mostly an embedded image."
+        }
+      ],
+      "summary": "A bronze-medal solution that follows the public path: Chris Deotte's cleaned train and test files, standard scaling of the signal with the training mean and standard deviation, and the public Keras WaveNet adaptation with a cyclical learning rate and 6-split GroupKFold. The author did no cleaning of his own and names more noise cleaning as the idea to try next.",
+      "key_points": [
+        "Data: the public train_clean.csv and test_clean.csv with drift removed, used as they are",
+        "Model: Keras WaveNet from the public notebooks, 180 epochs, sequences of 4000, cyclical learning rate 0.0025 to 0.005",
+        "GroupKFold with 6 splits over groups of training time ranges",
+        "Observation that a month before the deadline most teams were packed within about 0.0001 and most appeared to use WaveNet",
+        "Names more noise cleaning as the first idea to try later"
+      ],
+      "what_didnt_work": [],
+      "stack": ["wavenet", "keras", "cyclical-lr", "group-kfold", "public-clean-dataset"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "liverpool-ion-switching/i1",
+      "title": "Checking whether a private test segment is a training segment plus a second process, after seeing that 10-channel data is a sum of two 5-channel simulations",
+      "category": "leak_exploitation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 found that the private 10-channel segment at 570 to 580 s (rows 5,700,001 to 5,800,000) is the sum of two max-5-channel data sets and that one of them equals training time 400 to 410 s (rows 4,000,001 to 4,100,000), then removed the known half so that only a 5-channel problem remained. Rank 2 found the same less than two days before the deadline and trained a separate model on the reduced signal of test batch 7, adding the subtracted channels back to its prediction. The cause given in the thread is a Matlab random generator that starts from the same seed in every session.",
+      "field_did": "Many teams knew the first half of the idea and stopped there. Rank 1 says lots of people had the 5+5 idea, and ranks 5, 8 and 23 used it only to synthesize extra training batches. A rank 5 member writes in the leak thread that he tried many group sums for augmentation and then assumed the organizers would simply generate new data. A member of the rank 3 team says in that thread that only two teams expected the private test set to contain a sum with training data; his own team finished on a leak-free submission and reports its exploit scores as later submissions. Rank 13 says he missed the 5+5 structure altogether.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "The 10-channel batches are the hardest part of the data, because ten overlapping channels plus noise blur the levels, and macro F1 weights the rare high-channel classes as much as the common ones. Knowing five of the ten channels exactly turns the hardest private segment into the much easier 5-channel problem. Every leak-free team from rank 3 to rank 49 sits within 0.0011, so no modeling gain was comparable.",
+      "impact": "Rank 1 0.98509 and rank 2 0.95824 with the leak, against 0.94568 for rank 3 without it. Rank 2's leak-free submission scored 0.94529 private. Rank 3's exploit after the deadline scored 0.9543, and a later version a bit above rank 1.",
+      "transfer": "When the data is simulated, and above all when the generator code or its parameters are public, correlate every test segment against every training segment and against sums and differences of training segments early in the competition, and look for reused random seeds. Do not assume the organizers generated fresh data for the private set. Check the rules first: here commenters agreed it was allowed, and the host said the result was not what he wanted.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/office-club-1st-or-16th-place-short-write-up",
+          "quote": "the dataset 570 - 580 is actually composed of two different datasets both of which have maximum 5 open channels.",
+          "note": "Leak section, with the clues that led to it and the statement that lots of people had the 5+5 idea."
+        },
+        {
+          "url": "https://www.kaggle.com/c/liverpool-ion-switching/discussion/153824",
+          "quote": "openchannels(5700001:5800000) = openchannels(4000001 to 4100000) + openchannels of other cat4 data",
+          "note": "Leak thread by the rank 3 team: the relation, the Matlab seed explanation, the post-deadline scores, and comments by members of other gold teams."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/realm-of-overfit-2nd-place-solution",
+          "quote": "The original train data is not corrupted by the leak mentioned above, so it was safe",
+          "note": "Submission 2 differs only in test batch 7; submission 1 scored 0.94529 private."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/vicens-gaitan-13th-place-solution",
+          "note": "The author says he missed the 5+5 structure of the 10-channel data."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["leak", "data leak", "matlab random seed", "train test overlap", "segment correlation", "synthetic data", "simulated data", "5+5 channels", "signal subtraction"]
+    },
+    {
+      "id": "liverpool-ion-switching/i2",
+      "title": "Removing the 50 Hz mains noise with an own estimate from model residuals or a narrow filter, on top of the public drift-free data set",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 subtracted LightGBM predictions from the signal, indexed the residual mod 200 (one 50 Hz cycle at 10 kHz), averaged it over a few cycles and removed it, and calls this one large improvement. Rank 7 attenuated 50 Hz with a narrow Hann window, grid-searched its width and attenuation bounds, and tuned the attenuation to the signal-to-noise ratio at 50 Hz. Rank 8 estimated the 50 Hz contamination from modeled noise per 10-second minibatch and removed harmonics only where CV agreed (none for one-channel types, 2 cycles for m3, 4 for m10, 7 for m5). Rank 13 removed the 50 Hz component and harmonics by FFT guided by a Gaussian mixture probability. Rank 3 removed sine peaks at 50 Hz and near 350 and 1150 Hz. Rank 5 worked on a teammate's data set with drift and noise removed and calls it the most important step.",
+      "field_did": "The bronze write-up trained the public WaveNet on Chris Deotte's public cleaned files, which remove the drift, applied only standard scaling, and names more noise cleaning as the idea to try later. The public baseline kernel takes the 'Data Without Drift' data set as input, and the rank 20 silver write-up builds on that kernel and describes no cleaning. The rank 19 silver team used a Kalman-filtered public data set, a filter that rank 7 tried and dropped. A public kernel on removing electrical pick-up noise existed (rank 2 credits it), so the idea was available and the difference is in doing it carefully.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The labels are simulated and the noise is real, so once the drift is gone the remaining error is noise near the rounding boundaries between channel counts. The 50 Hz component is periodic and can be estimated and removed, which moves points away from those boundaries before any model sees them. Rank 7 states the frame outright: the competition is about removing noise. Generic smoothing such as a Kalman filter also blurs the channel transitions that carry the label.",
+      "impact": null,
+      "transfer": "When a signal competition's labels are simulated and the noise comes from real equipment, look at the spectrum of the residual (signal minus a first model's prediction) for mains frequency and its harmonics and remove them with a narrow filter or a phase-averaged estimate, checking each removed harmonic by CV per data group. Do this before tuning the architecture, and do not stop at a public 'cleaned' data set.",
+      "ranks": [1, 3, 5, 7, 8, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/office-club-1st-or-16th-place-short-write-up",
+          "quote": "One large improvement came from 50Hz cleaning.",
+          "note": "Describes the mod-200 averaging of signal minus LightGBM predictions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/the-zoo-7th-place-solution-part-1-removing-noise-f",
+          "quote": "applying a narrow hann window to attenuate that frequency greatly improved our modeling capabilities",
+          "note": "Cleaning steps; Kalman filtering is in the list of things that did not work."
+        },
+        {
+          "url": "https://www.kaggle.com/c/liverpool-ion-switching/discussion/154253",
+          "quote": "This competition is about removing noise.",
+          "note": "Model post of the rank 7 team."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/fakeplastictrees-8th-place-solution",
+          "note": "50 Hz and harmonic removal per batch type, validated by CV; 'much better results in cv and on the public lb', no numbers."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/into-the-wild-5th-place-solution-with-code",
+          "quote": "we couldn't have reliable CV with Chris' data.",
+          "note": "Statement on the team's own cleaned data set."
+        },
+        {
+          "url": "https://seedsfrom.space/Ion-Switching-University-Liverpool.html",
+          "quote": "There are a few ideas that I'd like to try later on, especially more noise cleaning.",
+          "note": "Bronze write-up: public cleaned files and standard scaling only."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["50 Hz", "mains hum", "line noise", "notch filter", "hann window", "fft", "denoising", "harmonics", "residual averaging", "data without drift"]
+    },
+    {
+      "id": "liverpool-ion-switching/i3",
+      "title": "Aligning the signal level of every 100k-point batch in train and test with an unsupervised Gaussian mixture, where the field applied one constant per batch type",
+      "category": "data_understanding",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 13 fitted a Gaussian mixture to each batch of 100k points and lifted the signal linearly so that the mixture means match fixed levels shared by train and test, and calls this micro-drift cleaning the hardest part. Rank 7 corrected minor batch offsets, mostly in test, first with old high-scoring predictions and later with a Gaussian mixture with equal spacings and binomial distributions, and says this appeared to have a significant influence on predictions. Rank 3 adjusted offset and gain so that signal minus round(signal) equals the noise and set thresholds per 100,000-point batch without labels. Rank 2 measured that predictions are extremely sensitive to a shift and trained with random shift augmentation.",
+      "field_did": "The rank 22 silver write-up corrected only the large level difference of the 10-channel batches: constants of about 2.72 computed from the labels for training batches 4 and 9, and for the unlabeled test group one constant of 2.750 chosen by eye from a density plot. The rank 19 silver team added a constant to the signal as augmentation. The bronze write-up scaled train and test with the training mean and standard deviation and corrected no batch.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A channel count is in effect the signal rounded to a level, so a small constant offset moves a share of the points across a class boundary in a whole 10-second batch. Test batches carry their own small offsets and have no labels, so the correction has to be estimated without supervision, which a mixture of equally spaced Gaussians does because the level spacing is known.",
+      "impact": null,
+      "transfer": "When classes are quantized levels of a continuous signal and the data arrives in recording batches, estimate offset and gain per batch, test included, by fitting a mixture with known equal spacing, and add random offset augmentation so that the model tolerates the remaining error. A single constant per batch type, set from training labels or by eye, leaves the per-batch part uncorrected.",
+      "ranks": [2, 3, 7, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/the-zoo-7th-place-solution-part-1-removing-noise-f",
+          "quote": "careful removal of those minor offsets appeared to have significant influence on the predictions of our models",
+          "note": "Step on minor batch offsets, mostly in test."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/vicens-gaitan-13th-place-solution",
+          "quote": "The most difficult part was to find a good way to clean the signal micro-drifting",
+          "note": "Gaussian mixture per 100k points and linear lift to fixed levels."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/realm-of-overfit-2nd-place-solution",
+          "quote": "Experiments showed that model predictions are extremely sensitive to a shift",
+          "note": "Reason for the shift augmentation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/fkubota-22th-place-solution",
+          "quote": "what needs to be done is immediately apparent when you look at the kde plot.",
+          "note": "Silver: label-based constants for training batches 4 and 9, hand-chosen 2.750 for the test group."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/ragnar-19th-place-solution",
+          "quote": "Added some data augmentation to handle the shift in the test adding a constant to the signal.",
+          "note": "Silver: constant-offset augmentation."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["batch offset", "micro drift", "gaussian mixture", "gmm", "signal alignment", "train test shift", "shift augmentation", "per-batch normalization", "baseline wander"]
+    },
+    {
+      "id": "liverpool-ion-switching/i4",
+      "title": "Synthesizing extra high-channel training batches by summing signal and labels of lower-channel batches",
+      "category": "augmentation",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 5 built a new 10-channel batch by adding signal and labels of 5-channel batches 5 and 8. Rank 8 combined each 5-channel 10-second minibatch with the others into 45 artificial 10-channel minibatches. Rank 2 trained on several augmented data sets of different size and target distribution; the section headings of its preprocessing notebook name data synthesis and a simulation of the unknown test group, without the method being read. Rank 23, a silver team, summed random one-channel sequences and rescaled mean and variance to the real data. Rank 3 put the same structure into the model instead, composing the HMM of a high-channel type from lower-type processes.",
+      "field_did": "The configuration without the idea is a WaveNet trained on the ten original training batches, of which only two are 10-channel: rank 23 measured it at CV 0.9388 and LB 0.941, and it is what the public baseline kernel, the bronze write-up and the rank 19 and rank 20 silver write-ups describe. The idea was not limited to gold teams, since rank 23 used it, and it was not needed for gold: rank 13 says he missed the 5+5 structure, and rank 7 lists creating additional synthetic training data among the things that did not work.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The simulator produces a multi-channel recording as the sum of independent channel processes, so summed batches are valid new samples of the rarest and hardest classes. The two original 10-channel batches give few examples of 6 to 10 open channels, and macro F1 counts each of those classes in full.",
+      "impact": "Rank 23: WaveNet CV 0.9388 to 0.9423 and LB 0.941 to 0.945. Rank 8: a small CV gain. Rank 7: no gain from additional synthetic data.",
+      "transfer": "When the generating process is additive (independent sources summed into one recording), build training samples of the rare high-count classes by summing signal and labels of low-count segments, match mean and variance to real data of that class, and validate only on original data. Expect the gain to shrink once the model and the cleaning are strong.",
+      "ranks": [2, 3, 5, 8, 23],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/kun-hao-yeh-23th-place-interesting-approach",
+          "quote": "After augmenting data for 5\\10 open channels, the wavenet scores cv .9423, lb: .945",
+          "note": "Baseline and augmented scores of the same WaveNet."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/into-the-wild-5th-place-solution-with-code",
+          "quote": "We found it useful to augment a new 10-channel batch by summing 5th and 8th batches",
+          "note": "Data section."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/fakeplastictrees-8th-place-solution",
+          "quote": "the m10 model was comprised of the sum of two separate m5 models",
+          "note": "45 artificial minibatches, small CV gain."
+        },
+        {
+          "url": "https://www.kaggle.com/code/stdereka/2nd-place-solution-preprocessing-tricks",
+          "note": "Section headings only: creating new data by synthesis, simulating the unknown test group."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/the-zoo-7th-place-solution-part-1-removing-noise-f",
+          "note": "Counter-evidence: additional synthetic training data is listed as not working."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["signal summation", "synthetic batches", "mixup-like", "additive process", "rare classes", "10-channel", "data synthesis", "macro f1"]
+    },
+    {
+      "id": "liverpool-ion-switching/i5",
+      "title": "Fitting the generator itself: one hidden Markov model whose transition matrix for many channels is composed from the one-channel matrix, with no trained network",
+      "category": "problem_framing",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 3 optimized a 4x4 transition matrix for the one-channel process directly, built the matrices of the higher batch types by combining lower-type processes (20x20, 56x56, 286x286), ran a customized forward-backward pass with a Gaussian emission on signal minus round(signal), blended the result over several differently cleaned signals and thresholded per batch without labels. The write-up reports no serious overfitting; on the leaderboard the team has the highest score after the two leak teams.",
+      "field_did": "The bronze write-up reports that most participants appeared to use WaveNet and used it itself, as do the silver write-ups at ranks 19, 20 and 23 and the public baseline kernel. Teams that tried an HMM as an add-on did not gain: rank 2 says the public HMM approach did not help in the final weeks, rank 23 failed to transfer one-channel HMMs to more channels, and rank 1 dropped a Bayesian HMM that matched LightGBM after cleaning. None of them describes composing the multi-channel matrix from the one-channel one.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The labels were simulated from Markov models that the host had published, so a model of the same family with the right state structure has almost no capacity to overfit the noise, where stacked networks on a noisy synthetic set do (rank 5 reports that). Composition keeps the number of free parameters at the size of the one-channel matrix even for 10 channels. The margin over the best WaveNet stacks is small, so this is evidence that the framing is competitive and robust, not that it is far ahead.",
+      "impact": "Single HMM 0.94584 private per the write-up; the team's leaderboard score is 0.94568, the highest after the two leak teams. The next leak-free gold teams read here, WaveNet or LightGBM pipelines at ranks 5, 7 and 8, are 0.0001 to 0.0003 behind, and the public WaveNet kernel shows 0.94162 private.",
+      "transfer": "When the targets come from a known parametric simulator, fit that simulator's model family directly (here an HMM with forward-backward) and build complex cases by composing the simple case, before or alongside a neural network. Use it at least as a low-variance member of the final blend and as a check on whether the networks overfit.",
+      "ranks": [3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/gilles-kha-vo-zidmie-brief-3rd-place-solution-kha-",
+          "quote": "The key thing in the modelling process is to decompose the signal of high cat into subprocesses of lower cats.",
+          "note": "Model section; 0.94584 private for the single HMM."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/office-club-1st-or-16th-place-short-write-up",
+          "quote": "bayes was virtually identical to LGBM after good 50Hz cleaning (but free from any machine learning!)",
+          "note": "Rank 1's Bayesian HMM, dropped."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/realm-of-overfit-2nd-place-solution",
+          "note": "The public HMM approach did not help in the final weeks."
+        },
+        {
+          "url": "https://seedsfrom.space/Ion-Switching-University-Liverpool.html",
+          "quote": "The most interesting result though was the revelation of the 3rd place solution",
+          "note": "Bronze write-up: most participants appeared to use WaveNet; the author did too."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/kun-hao-yeh-23th-place-interesting-approach",
+          "note": "Transfer from one-channel models failed with HMM, RF and WaveNet."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["hmm", "hidden markov model", "forward-backward", "transition matrix", "generative model", "simulator", "no neural network", "markov chain composition"]
+    },
+    {
+      "id": "liverpool-ion-switching/i6",
+      "title": "Selecting models on out-of-fold scores of the original training batches, because public-leaderboard gains of 0.0001 did not carry to private",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 trained on synthetic data but compared models only by the out-of-fold score on the original training data, which correlated with the private score. Rank 5 validated every model, out-of-fold generation included, with one group 5-fold over 4,000-step sequences on its own cleaned data, because it could not get a reliable CV on the public cleaned data; its last XGBoost stage gained on public and not on private. Rank 8 saw that the CV order of its 10-channel models disagreed with their public order and submitted a weighted ensemble of four that was good in CV and, in the author's words, 'fortunately ok on the leaderboards'.",
+      "field_did": "No lower-ranked write-up read here says how it chose its submissions, so this side is the surveyor's inference. Two facts point to public-score chasing in the field: ten teams from rank 40 to 49 share the same score of 0.94455, which is what copies of one public submission would produce, and the bronze author observed that teams were packed within about 0.0001 a month before the deadline. The rank 19 silver author reports a model with out-of-fold F1 0.94452 that scored 0.942 on both leaderboards before he added a scheduler.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "Leak-free private scores from rank 3 to rank 49 span 0.0011, less than the 0.0011 to 0.0015 by which every reporting team's public score exceeds its private score. At that resolution a public gain of 0.0001 from one more stacking stage is noise, and stacked out-of-fold features on a noisy synthetic set overfit easily.",
+      "impact": "Rank 5: the XGBoost stage moved public 0.94673 to 0.94686 and private 0.94559 to 0.94555. Rank 2: CV 0.94359, public 0.94664, private 0.94529. Rank 8: CV 0.94443, public 0.94685, private 0.94539. Rank 13: leaderboard about 0.004 above CV.",
+      "transfer": "When the whole medal zone sits within about 0.001 of the metric, fix one grouped CV over the original (not synthesized) data for every stage of a stack, and count an add-on only if it gains in CV as well as on the public leaderboard. Where the two disagree on model order, submit a blend that is good on both.",
+      "ranks": [2, 5, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/into-the-wild-5th-place-solution-with-code",
+          "quote": "This step gave us a nice boost on public LB but, results are almost the same on private leaderboard",
+          "note": "XGBoost stage; also the group 5-fold description."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/fakeplastictrees-8th-place-solution",
+          "quote": "The rank order of my best m10 models in cv seemed to show little in common with the rank order on the public lb",
+          "note": "Choice of the final m10 ensemble."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/realm-of-overfit-2nd-place-solution",
+          "note": "Out-of-fold score on the original training subset used to compare models trained on different synthetic data sets."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/writeups/ragnar-19th-place-solution",
+          "quote": "if i used constant lr of 0.001 the net overfitts badly giving 0.942 public and private leaderboard",
+          "note": "Silver: out-of-fold 0.94452 against 0.942 on the leaderboard."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/liverpool-ion-switching/leaderboard",
+          "note": "Ranks 40 to 49 tied at 0.94455."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["cv vs lb", "public leaderboard overfitting", "group kfold", "out-of-fold", "stacking overfit", "tight leaderboard", "submission selection", "synthetic data validation"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 21,
+    "limitations": "Write-ups for ranks 4, 6, 9, 10, 11, 12, 15, 17 and 18 and the 'all solutions' thread exist and were not read. No write-up from below the medals was found; the contrast side rests on four silver write-ups (ranks 19, 20, 22, 23), one bronze blog whose exact rank is not stated, and the header of one public kernel whose code was not read. The overview extract gave neither the metric nor the team count, so both come from the solutions index. The leaderboard extract stopped at rank 49, lacked ranks 4, 6, 10 and 17 and did not say public or private, so the bronze cutoff and the size of the public-to-private rank movement are unknown. The rank 3 score differs between the leaderboard extract (0.94568) and the write-up (0.94584 for the single HMM). For rank 2 the write-up extract was thin, the preprocessing notebook returned only section headings and summary.pdf was not read, so how its synthetic data sets were built is known only in outline. The rank 3 Medium blog was not read. Whether the '16th' in the rank 1 title is the team's public rank or its estimated leak-free rank was not established. Team names for ranks 2 to 23 come from the leaderboard extract, since most write-ups do not state them. No source gives a number for the effect of 50 Hz removal or of per-batch offset alignment, so insights i2 and i3 carry no impact figure. The field side of insight i6 is inferred. Quotes were extracted by the WebFetch model and are not checked character by character."
+  }
+}

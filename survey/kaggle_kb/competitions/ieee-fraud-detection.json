@@ -1,0 +1,526 @@
+{
+  "schema_version": 1,
+  "slug": "ieee-fraud-detection",
+  "title": "IEEE-CIS Fraud Detection",
+  "url": "https://www.kaggle.com/competitions/ieee-fraud-detection",
+  "year": 2019,
+  "kind": "research",
+  "domains": ["tabular", "finance"],
+  "task_types": ["binary_classification", "anomaly_detection"],
+  "traits": [
+    "class_imbalance",
+    "temporal_split",
+    "train_test_shift",
+    "group_structure",
+    "anonymized_features",
+    "leak_present"
+  ],
+  "metric": "Area Under Receiver Operating Characteristic Curve (AUC)",
+  "n_teams": 6381,
+  "summary": "Predict whether an online card transaction from Vesta's e-commerce data is fraudulent, from about 450 mostly masked columns (C, D, M, V, id) with about 3.5% positives. The test set is later in time than train, with a gap between them, and there is no client or card key. The labels are assigned per account: the rank 1 write-up reports that once a client has fraud the whole account is marked isFraud=1, and that 68.2% of the clients in the private test set never appear in train.",
+  "baseline": "Judging by the write-ups read, the common starting point was LightGBM on frequency-encoded and group-aggregated columns, in the style of Konstantin Yakovlev's public feature-engineering kernels; rank 5 names such a kernel as its base, and rank 76 uses one as the preprocessing of four of its 25 models. Rank 1 reports that this feature set without client identifiers scored 0.9245 on local validation and 0.9485 on the public leaderboard. No private score for it was read, and where it placed is not established; the last leaderboard row read (rank 49, silver) had 0.935365 private.",
+  "what_separated_top": "The top teams noticed that the label belongs to a client and not to a transaction, rebuilt a client key (rank 1 from card1, addr1 and the card start day, transaction day minus D1; the columns differ by team), and used it for group aggregates and for making each client's predictions consistent. Every medal write-up read except the rank 76 README, which gives no feature detail, rebuilt some version of this key, so the surveyor's reading is that within the medal zone the margin came from handling clients absent from train (aggregates in place of the raw key, separate scoring and blending for seen and unseen clients) and from blending models built independently by several members.",
+  "leaderboard_note": "Private AUC: rank 1 0.945884, rank 2 0.944210, rank 5 0.942453, gold cutoff (rank 22) 0.940076, rank 23 (first silver) 0.939770, rank 49 (silver, last row read) 0.935365. The bronze cutoff was not read. Public scores ran about 0.02 above private for every team that reports both (rank 1: 0.9677 public, 0.9459 private; rank 5: 0.964383 public, 0.942453 private), which rank 6 attributes to the larger share of unseen clients in the private part. Rank movement was small: rank 41 writes that the shake-up was less than they expected, and a search summary of the leaderboard gives moves of at most about 40 places among ranks 23 to 49.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 to 9 and 11 to 49 came back from the reader proxy; rank 10 was missing and no team total was shown."},
+    {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/overview", "kind": "competition_page", "access": "fetched", "note": "The proxy returned only the task description and the host (IEEE-CIS with Vesta); no metric or team count."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry 343: 6,381 teams, the metric name, and the list of ranks with write-ups."},
+    {"url": "https://github.com/arunm8489/IEEE-CIS-Fraud-detection", "kind": "github", "access": "fetched", "note": "README of a self-described top 3.5% solution (XGBoost, forward feature selection, UID features). It gives no score and does not say whether the result was in-competition, so it is not listed as a solution."},
+    {"url": "https://medium.com/data-science/ieee-cis-fraud-detection-top-5-solution-5488fc66e95f", "kind": "blog", "access": "not_accessed", "note": "Blog for the repository above; both the direct fetch and the proxy returned HTTP 403."}
+  ],
+  "solutions": [
+    {
+      "id": "ieee-fraud-detection/r1",
+      "rank": 1,
+      "team": "FraudSquad",
+      "medal": "gold",
+      "score": "0.945884 private (0.9677 public)",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111284", "kind": "kaggle_writeup", "access": "fetched", "note": "Part 1 by Chris Deotte: the client idea. The proxy reported this URL as final, without a redirect."},
+        {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/fraudsquad-1st-place-solution-part-2", "kind": "kaggle_writeup", "access": "fetched", "note": "Part 2: validation, feature selection, models, post-processing."},
+        {"url": "https://developer.nvidia.com/blog/leveraging-machine-learning-to-detect-fraud-tips-to-developing-a-winning-kaggle-solution", "kind": "blog", "access": "fetched", "note": "NVIDIA blog co-written by Chris Deotte in 2021 with the feature list, XGBoost parameters and final scores."},
+        {"url": "https://www.kaggle.com/cdeotte/xgb-fraud-with-magic-0-9600", "kind": "kaggle_notebook", "access": "not_accessed"},
+        {"url": "https://www.kaggle.com/kyakovlev/ieee-uid-detection-v6", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "Chris Deotte and Konstantin Yakovlev framed the task as classifying clients (credit cards) the model has never seen, not transactions at a later time. They built a client UID from card1, addr1 and D1n (transaction day minus D1), computed group aggregates over it, and then dropped the UID column so that the model generalizes to new clients. CatBoost, LightGBM and XGBoost were stacked, and each client's predictions were replaced by the client's mean.",
+      "key_points": [
+        "Konstantin's feature set without UIDs: local validation 0.9245, public 0.9485; with UIDs: local validation 0.9377, public 0.9617",
+        "Part 1 advises against feeding the model the UID column or the columns that identify clients directly, because 68.2% of private-test clients never appear in train; the model gets aggregates such as groupby('uid')[C and M columns].agg(['mean']). Part 2 separately describes giving it uid1 and D15n as separate columns, so that it can decide when to combine them",
+        "Adversarial validation between train and test with LightGBM was used to find which columns reveal client identity (card1, addr1, D1)",
+        "Several validation schemes were run side by side: train 4 months, skip 1, predict 1; train 2, skip 2, predict 2; train 1, skip 4, predict 1; GroupKFold by month; a first-75%/last-25% holdout; and the public leaderboard treated as one more holdout",
+        "Time-consistency test: one model per feature trained on the first month and scored on the last; about 5% of features failed (train AUC about 0.60, validation about 0.40) and 19 were removed, including the block V322 to V339",
+        "V columns were grouped by NaN structure and reduced by PCA, correlation or averaging; XGBoost used about 250 features and trained 6 folds in about 10 minutes on GPU",
+        "Single models public/private: CatBoost 0.9639/0.9408, LightGBM 0.9617/0.9384, XGBoost 0.9602/0.9324; the final was LightGBM stacked on CatBoost and XGBoost predictions, plus an equal-weight ensemble, and averaging each client's predictions added 0.001 on the leaderboard"
+      ],
+      "what_didnt_work": [
+        "Adding the script-generated UIDs as model features; the write-up says machine learning did better finding them on its own",
+        "Over- and undersampling for LightGBM and XGBoost; only CatBoost gained, through class_weights=[1, 2.5]",
+        "A neural net (LB 0.9432) was built and left out of the final submission",
+        "Features that failed the time-consistency test"
+      ],
+      "stack": ["catboost", "lightgbm", "xgboost", "gpu-hist", "uid", "group-aggregation", "frequency-encoding", "adversarial-validation", "time-consistency-test", "stacking", "client-mean-postprocessing", "rapids-cudf"]
+    },
+    {
+      "id": "ieee-fraud-detection/r2",
+      "rank": 2,
+      "team": "2 uncles and 3 puppies",
+      "medal": "gold",
+      "score": "0.944210 private (0.9672 public)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/2-uncles-and-3-puppies-2nd-solution-cpmp-view", "kind": "kaggle_writeup", "access": "fetched", "note": "CPMP's part."},
+        {"url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111554", "kind": "kaggle_writeup", "access": "fetched", "note": "The whole-team story by the original three members. The proxy reported this URL as final."}
+      ],
+      "summary": "Three members already in the top 10 merged with CPMP and Giba in the last 10 days. The final is a rank blend of CatBoost, LightGBM and XGBoost models built on many proxy user ID columns, target encoding and transaction-chain features, followed by a rule that overrides predictions for cards already flagged as fraud earlier in time.",
+      "key_points": [
+        "Public score steps for CPMP's LightGBM: 0.942 with frequency encoding and feature selection, 0.952 after UID aggregates, 0.9606 after teammates' target encoding and chain features",
+        "Team steps on public: first solo CatBoost with proxy-user features 0.9606 to 0.9626, 0.9637 with CPMP's shift features and Giba's feature selection, Giba's LightGBM 0.9644, blend about 0.9662, post-processing 0.9672",
+        "One of the two proxy user IDs CPMP aggregated over: (day of TransactionDT minus D1) + card1 + addr1 + P_emaildomain; many different proxy-user columns were kept",
+        "CPMP's validation: four time-based splits with a gap between train and validation months, AUC averaged; a feature was kept only if permuting it did not improve any of the four fold models",
+        "The original members used a holdout with 500,000 train rows, tracked scores for old and new cardholders separately, and late on matched the validation set's old/new mix to the public leaderboard",
+        "CatBoost did better on old cardholders and LightGBM on new users; CatBoost alone overfit slightly on old users",
+        "raw card1 was dropped for its frequency encoding because many of its values appear only in test"
+      ],
+      "what_didnt_work": [
+        "A lag feature, the average of earlier predictions per UID: CV rose sharply and the public score dropped by 0.01",
+        "Pseudo-labeling",
+        "CPMP avoided the UIDs as direct features for fear of overfitting and later calls this a mistake; CatBoost with the UIDs as features gave the team's best submission",
+        "The original members call post-processing a bad idea that overfits, because more than half of their submissions went into calibrating its thresholds by leaderboard probing"
+      ],
+      "stack": ["lightgbm", "catboost", "xgboost", "uid", "target-encoding", "frequency-encoding", "permutation-importance", "time-split-cv", "rank-blend", "postprocessing"]
+    },
+    {
+      "id": "ieee-fraud-detection/r5",
+      "rank": 5,
+      "team": "Lions",
+      "medal": "gold",
+      "score": "0.942453 private (0.964383 public)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/lions-5th-place-solution-lions", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A simple average of four LightGBM models built separately by four members on top of Konstantin's public kernel, each with about 80 user-group features. Users were identified from D1, D3, addr1, P_emaildomain, the product column and C13, and matched across the gap between train and test. Test rows whose label followed from identification or leaderboard probing were overridden to fraud.",
+      "key_points": [
+        "User-group features moved a single LightGBM from LB 0.9519 to 0.9565 and CV 0.9257 to 0.9339",
+        "Base models scored private 0.933088 to 0.938111 and public 0.956396 to 0.960937; their average scored private 0.942453 and public 0.964383, although all four were LightGBM with similar parameters",
+        "The members shared almost no modeling ideas beyond the core user identification, which the author credits for the ensemble gain",
+        "Override to isFraud=1 for 335 test rows of users certain to be fraud in train and 207 rows confirmed by leaderboard probing: about +0.0011 on the private score for both groups together; a reply in the comments puts the gain from the probed rows at about +0.0004 to +0.0005, and the team says it would have had gold without the override",
+        "About 5,448 test rows with known labels were also used for feature selection and for tuning ensemble weights with GPyOpt",
+        "A model trained only on single-transaction users fed its out-of-fold predictions to the LightGBM models as a feature",
+        "Whatever the adversarial-validation AUC of a feature set, a high out-of-fold AUC went with high public and private AUC, so the team stopped avoiding features that separate train from test"
+      ],
+      "what_didnt_work": [
+        "GroupKFold by userID",
+        "Seed averaging had little effect",
+        "Separate models per ProductCD",
+        "Sample weights by transaction count",
+        "Overriding to 0 was avoided because the loss from a wrong 0 is large"
+      ],
+      "stack": ["lightgbm", "uid", "group-aggregation", "groupkfold-by-month", "lda", "svd", "gpyopt", "label-override", "leaderboard-probing", "simple-average"]
+    },
+    {
+      "id": "ieee-fraud-detection/r6",
+      "rank": 6,
+      "team": "The Zoo",
+      "medal": "gold",
+      "score": "0.942391 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/the-zoo-6th-place-solution-the-zoo", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/dott1718/ieee-userid-proxy", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "The team split every validation row into overlap (its user ID also occurs in the training folds) and non-overlap, and optimized blends for the two parts separately: LightGBM plus CatBoost for overlapping customers, LightGBM plus neural networks for new ones. Predictions were then collapsed per customer to one value.",
+      "key_points": [
+        "Monthly time-split CV, chosen as the closest match to the test data, with overlap and non-overlap rows scored separately",
+        "Hill-climbing blends on the mean or geometric mean, one optimized for overlap CV and one for non-overlap CV",
+        "CatBoost with the IDs as categorical variables was excluded from the non-overlap blend for leaking too much; the neural networks added little on the overlap part",
+        "Post-processing: all predictions of a customer under UID6 become one value, usually the 90% quantile; it raised both CV and LB",
+        "The overlap analysis told the team in advance that private scores would be much lower than public, and that the model for non-overlapping customers matters more on private",
+        "Blends varied within a random range on CV and LB, so the final was a rank average of several top blends; a second submission with a UID-split CV scored slightly lower on private"
+      ],
+      "what_didnt_work": [
+        "The authors call feature engineering their weak point",
+        "It was unclear whether LightGBM models pseudo-labeled from overlapping UIDs helped"
+      ],
+      "stack": ["lightgbm", "catboost", "neural-network", "uid", "count-encoding", "monthly-time-split-cv", "hill-climbing", "pseudo-labeling", "quantile-postprocessing", "rank-average"]
+    },
+    {
+      "id": "ieee-fraud-detection/r9",
+      "rank": 9,
+      "team": "AlKo",
+      "medal": "gold",
+      "score": "0.942129 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/alko-9th-place-solution-notes", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "alijs and Konstantin Nikolaev, one of whom led the public leaderboard for a long time, identified users from a per-card date and checked them against the V columns that hold running transaction counts and amounts. One member used the user identity as features and the other for pseudo labels and, sparingly, for post-processing. LightGBM, CatBoost and XGBoost models were blended with CV-chosen weights.",
+      "key_points": [
+        "User identification from '2017-11-30' + TransactionDT - D1, checked with V95 to V97 (previous transaction counts by day, week, month) and V126 to V128 (cumulative amounts)",
+        "More than 100,000 test rows were matched to train transactions of the same user and given that user's label; on local validation over 0.999 of such labels were correct",
+        "Post-processing with the user IDs scored better in CV than target encoding or the card ID as a categorical feature, and still helped models that had user features",
+        "Validation: train on the first 3 months, skip 1, validate on the last 2; greedy forward feature selection by AUC with negative downsampling, models of about 30 to several hundred features",
+        "CV and the public leaderboard agreed on some models that were not better on private, which led to suboptimal ensemble weights and final selections; the author suspects a 2-2-2 split would have served better"
+      ],
+      "what_didnt_work": [
+        "Neural networks scored far below the tree models and did not help the ensemble",
+        "Card ID as a categorical feature and target encoding lost to post-processing in CV",
+        "The post-processing may have been too aggressive, as the author concedes in the comments"
+      ],
+      "stack": ["lightgbm", "catboost", "xgboost", "uid", "pseudo-labeling", "label-propagation", "forward-feature-selection", "time-split-with-gap", "weighted-blend"]
+    },
+    {
+      "id": "ieee-fraud-detection/r23",
+      "rank": 23,
+      "team": "Fraudo Baggins",
+      "medal": "silver",
+      "score": "0.939770 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/fraudo-baggins-the-real-userid-different-from-card", "kind": "kaggle_writeup", "access": "fetched", "note": "The post linked from the rank 23 leaderboard row. It covers only the user reconstruction, not models or validation."}
+      ],
+      "summary": "The post argues that a card ID is not a user ID: one user, and a fraudster in particular, uses several cards. The team first isolated card IDs and then joined card groups into users through transactions that share an amount, a device, a browser or an address-like id field. The models, validation and scores are not described.",
+      "key_points": [
+        "Card groups are linked into users by bridge transactions that share amount, device, browser or id19/id20",
+        "One reconstructed user has 275 transactions of which 231 are fraud; one has 144 rows in the test set",
+        "The grouping is imperfect: a user with 30 transactions has 2 non-fraud ones, which the author reads as a possible aggregation error"
+      ],
+      "what_didnt_work": [],
+      "stack": ["uid", "card-id-reconstruction", "user-linking"]
+    },
+    {
+      "id": "ieee-fraud-detection/r40",
+      "rank": 40,
+      "team": "Public blenders [ods.ai]",
+      "medal": "silver",
+      "score": "0.936576 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/public-blenders-ods-ai-40th-place-solution-my-part", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "One member's part: a user ID from card1, addr1, email and TransactionDT minus D1, many groupby aggregates on it, a teammate's shifting features, and products and differences of every pair of C columns pruned by correlation. The best single LightGBM used about 1,000 features, and the final was a blend of the team's LightGBM and XGBoost models.",
+      "key_points": [
+        "Best single model: LightGBM on 10 unshuffled KFold splits, 0.956 public and 0.932 private",
+        "Shifting features added about 0.0005 to the best single model; C-column interactions about 0.0002 to 0.0003",
+        "The author expects that the other top 1 to 2% teams found the same user ID idea",
+        "The write-up mentions no post-processing, no time-based validation with a gap and no separate treatment of new clients"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "xgboost", "uid", "group-aggregation", "feature-interactions", "correlation-pruning", "kfold-no-shuffle", "blending"]
+    },
+    {
+      "id": "ieee-fraud-detection/r41",
+      "rank": 41,
+      "team": "lets try not to drop 1000 places",
+      "medal": "silver",
+      "score": "0.936384 private (0.9586 public)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/lets-try-not-to-drop-1000-places-41st-place-soluti", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Four members pooled features into LightGBM models, and most of the gain came after training: two reconstructed user IDs were used to hard-set predictions for known fraud and non-fraud users, and leaderboard probes set whole test-only user groups to 1 or 0. The probe results were then fed back as pseudo labels.",
+      "key_points": [
+        "Post-processing with raddar's user ID moved the private score from 0.927 to 0.9297: rows set to 0.93 for fraud users and 0.000001 for non-fraud users",
+        "A second user ID mapped onto the first set rows to 0.99 or 0.0002",
+        "Leaderboard probing: test-only user groups with predictions of 0.15 or more were set to all 1 or all 0, and changes that improved the public score were kept",
+        "Submission 1: public 0.955, private 0.9339; submission 2 (a blend of two members' post-processed models with submission 1): public 0.9586, private 0.9363",
+        "K-fold CV, a per-feature adversarial-validation cutoff of 60% AUC, and final models trained on full train with 1.1 times the fold iteration count, bagged three times"
+      ],
+      "what_didnt_work": [
+        "Probes based on one member's own user ID worsened the public score",
+        "The authors name the lack of model diversity as a weakness: basically only one member trained LightGBM models",
+        "They did not get to refining the user IDs with D3, D4, D5 or V307",
+        "They expected a larger shake-up than occurred and missed gold"
+      ],
+      "stack": ["lightgbm", "uid", "label-override", "leaderboard-probing", "pseudo-labeling", "adversarial-validation", "kfold", "bagging"]
+    },
+    {
+      "id": "ieee-fraud-detection/r43",
+      "rank": 43,
+      "team": "Arturo Garcia",
+      "medal": "silver",
+      "score": "0.936062 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/arturo-garcia-summary-of-my-competition-43rd", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo entry in R: a script that ran for almost three days linked transactions to users from card variables, amount, address, email, D1, D3 and the cumulative V columns, and a single LightGBM used 140 features of which 21 are aggregates by that user ID. Predictions were then blended per user and set to 1 for users whose last train transaction was fraud.",
+      "key_points": [
+        "Post-processing on the final model, two score columns as the write-up gives them: baseline 0.956246 / 0.930972, max by userId 0.957749 / 0.935836, plus 1s for train-fraud users 0.958303 / 0.936062",
+        "Validation by a downsampled last-20% holdout for new features and a month GroupKFold for submissions, with the December fold weighted most",
+        "The final submission was chosen by AUC on the first (December) fold and not by the public score; the best public submission was worse on private",
+        "Averaging the winners' published meta-model predictions by this userId scored 0.0004 above the winners' own post-processing",
+        "Power blending (power 2 or 4) of near-identical LightGBM variants"
+      ],
+      "what_didnt_work": [
+        "Setting non-fraud users to 0 in post-processing made results worse",
+        "The author did not link users who use different cards, which other teams did",
+        "Time spent on the single model left none for new models or proper blending",
+        "A long early search for magic features before recognizing that aggregates by user ID were the answer"
+      ],
+      "stack": ["lightgbm", "r", "uid", "group-aggregation", "groupkfold-by-month", "holdout", "power-blending", "client-max-postprocessing", "label-override"]
+    },
+    {
+      "id": "ieee-fraud-detection/r76",
+      "rank": 76,
+      "team": "[ods.ai] No Fosters for Fraudsters",
+      "medal": "silver",
+      "sources": [
+        {"url": "https://github.com/KovalevEvgeny/kaggle-fraud-detection", "kind": "github", "access": "fetched", "note": "README only. Rank and medal are as the README states them; the leaderboard extract stops at rank 49."}
+      ],
+      "summary": "A LightGBM stacker over 25 first-level models (20 LightGBM and 5 CatBoost) that differ in preprocessing, hyperparameters and random seeds, followed by a post-processing step. Four of the models take their preprocessing from Konstantin Yakovlev's public kernel. The README gives no scores, no validation scheme and no detail of the features or the post-processing.",
+      "key_points": [
+        "20 LightGBM and 5 CatBoost models stacked with LightGBM, then post-processed",
+        "Diversity came from preprocessing variants, hyperparameters and seeds",
+        "Models 1 to 4 use the public kernel ieee-fe-with-some-eda as their preprocessing"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "catboost", "stacking", "seed-variation", "public-kernel-features", "postprocessing"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "ieee-fraud-detection/i1",
+      "title": "Reading the label as a property of the client and rebuilding a client key from card1, addr1 and transaction day minus D1",
+      "category": "problem_framing",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 1, 2, 5, 6 and 9 all rebuilt a client or card identity that the data does not provide. Rank 1 combined card1, addr1 and D1n (transaction day minus D1, the card's start day); one of the two proxies rank 2 (CPMP) aggregated over added P_emaildomain; rank 5 used D1, D3, addr1, P_emaildomain, the product column and C13; rank 9 used a per-card date (TransactionDT minus D1) and checked the resulting users against the V columns that hold running counts and amounts. Aggregates over the key followed: rank 1 shows means of the C and M columns, rank 2 (CPMP) time-interval and amount statistics, rank 5 means of C and V columns plus amount and time-gap statistics. In rank 9 one member used the user identity as features and the other for post-processing and pseudo labels.",
+      "field_did": "The configuration without the idea is frequency encoding and aggregates over single columns such as card1, as in the public feature-engineering kernels; rank 1 reports this exact setup at 0.9485 public. The silver write-ups read (ranks 23, 40, 41, 43) also built user IDs, and rank 40 expects that the top 1 to 2% all found it, so this idea separates the medal zone from the rest of the field and not gold from silver. No write-up from below the silver zone was read.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The host marks every transaction of an account as fraud once the account has a chargeback, so a transaction's label is mostly decided by which client made it. A model that sees only transaction columns cannot tell that two rows come from the same card; aggregates over the rebuilt key give it that.",
+      "impact": "Rank 1: local validation 0.9245 to 0.9377 and public 0.9485 to 0.9617. Rank 5: single LightGBM CV 0.9257 to 0.9339 and LB 0.9519 to 0.9565. Rank 2: public 0.942 to 0.952.",
+      "transfer": "When rows carry no entity key and the label is assigned per entity (account, user, device), work out how the label was assigned and try to rebuild the key from a stable attribute plus a 'time minus elapsed-time' column that stays constant per entity. Check the candidate key by whether the label is constant within its groups.",
+      "ranks": [1, 2, 5, 6, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111284",
+          "quote": "Once a client (credit card) has fraud, their entire account is converted to isFraud=1.",
+          "note": "Part 1 of the rank 1 write-up, which also defines D1n = TransactionDay - D1"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/fraudsquad-1st-place-solution-part-2",
+          "note": "Scores for Konstantin's feature set with and without UIDs"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/lions-5th-place-solution-lions",
+          "note": "Single LightGBM before and after user-group features"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/2-uncles-and-3-puppies-2nd-solution-cpmp-view",
+          "quote": "With these I got 0.952 public LB.",
+          "note": "Rank 2 (CPMP): 0.942 before and 0.952 after aggregates over two user IDs"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/alko-9th-place-solution-notes",
+          "quote": "To check identified users very helpful features were V95, V97, V96",
+          "note": "Rank 9: users identified from TransactionDT - D1, V columns used as a check"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/public-blenders-ods-ai-40th-place-solution-my-part",
+          "quote": "uid by card1, addr1, email and TransactionDT - D1",
+          "note": "Rank 40 built the same key and says other top 1 to 2% teams likely did too"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["uid", "user id", "client id", "card id", "magic feature", "entity reconstruction", "D1", "group aggregation", "label definition", "de-anonymization"]
+    },
+    {
+      "id": "ieee-fraud-detection/i2",
+      "title": "Scoring and modeling clients seen in train and clients new to test as two separate problems",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 measured that 68.2% of private-test clients never appear in train, so it kept the UID column out of the model and fed aggregates over it instead. Rank 6 tagged each validation row as overlap or non-overlap by user ID, optimized one blend per part (LightGBM plus CatBoost for overlap, LightGBM plus NN for non-overlap) and dropped ID-based CatBoost from the non-overlap part. Rank 2 tracked scores for old and new cardholders separately and matched its validation mix to the public leaderboard.",
+      "field_did": "The silver write-ups read report one overall validation score: rank 40 used 10 unshuffled KFold splits on about 1,000 features, rank 41 used K-fold plus leaderboard probing, rank 43 used a month GroupKFold and a last-20% holdout. None of them mentions splitting the score by whether the client is in train. That this absence cost them places is the surveyor's reading; the write-ups do not say so.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "A model that memorizes client identity scores very high on clients it has seen and poorly on new ones. Rank 6 concluded from its overlap analysis that non-overlapping customers score worse, that private scores would therefore be much lower than public, and that the model for new customers matters more on private. One overall score, local or public, hides that and rewards memorization.",
+      "impact": null,
+      "transfer": "When test contains both entities seen in train and new ones, estimate the share of each in the test set, report validation separately for both, and choose features, model families and blend weights per segment. Keep high-cardinality identity columns away from the model that serves the new entities.",
+      "ranks": [1, 2, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111284",
+          "quote": "The challenge in this competition is building a model that can predict unseen clients (not unseen time).",
+          "note": "Part 1 of the rank 1 write-up, with the 68.2% figure"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/the-zoo-6th-place-solution-the-zoo",
+          "quote": "we optimize separately for overlapping and non-overlapping CV.",
+          "note": "Blending section"
+        },
+        {
+          "url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111554",
+          "quote": "CatBoost better perform on old cardholders and Lightgbm on new users",
+          "note": "Rank 2 team story"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/public-blenders-ods-ai-40th-place-solution-my-part",
+          "note": "Rank 40: a single unshuffled 10-fold score, no split by client overlap"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["unseen clients", "overlap", "non-overlap", "new users", "cold start", "segment validation", "entity overlap", "public private gap", "generalization"]
+    },
+    {
+      "id": "ieee-fraud-detection/i3",
+      "title": "Making each client's predictions consistent after modeling, by a per-client mean or quantile and by raising known-fraud clients only",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 replaced every client's predictions with the client's mean, using UIDs built by a separate script that were not given to its models. Rank 6 mostly collapsed each customer to the 90% quantile and names the mean as an alternative. Rank 2 overrode predictions for cards already flagged as fraud earlier in time. Rank 5 overrode 335 rows of train-fraud users and 207 probed rows to 1 and refused to override to 0. Rank 9 gave test rows the train label of the same user as pseudo labels, and used its user IDs in post-processing sparingly because each wrong label costs a lot.",
+      "field_did": "The configuration without the idea is the per-transaction model output. Silver teams used post-processing as well: rank 43 took the per-user max and set users whose last train transaction was fraud to 1, rank 41 hard-set fraud users to 0.93 and non-fraud users to 0.000001 and tuned whole user groups by leaderboard probing, and rank 76 lists an unspecified post-processing step. So the step itself did not separate gold from silver. Rank 43 found that forcing non-fraud users to 0 made results worse, and rank 2's original members regard thresholds tuned by probing as overfitting.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The label is constant per client in almost all cases, so averaging within a client removes per-transaction noise and improves the ranking that AUC measures. The error is asymmetric: a known-fraud client stays fraud, while a client with no fraud so far can still turn fraudulent, so a forced 0 is the risky direction.",
+      "impact": "Rank 1: +0.001 LB. Rank 2: public 0.9662 to 0.9672. Rank 5: about +0.0011 private for both override groups together, of which a reply in the comments puts about +0.0004 to +0.0005 on the leaderboard-probed rows. Rank 41 (silver): private 0.927 to 0.9297. Rank 43 (silver): 0.930972 to 0.936062 in the write-up's second score column.",
+      "transfer": "When the label is constant within a reconstructed group, smooth predictions inside the group (mean or a high quantile) and validate the step locally on a time split. Override in the safe direction only, and do not tune override thresholds on the public leaderboard.",
+      "ranks": [1, 2, 5, 6, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/fraudsquad-1st-place-solution-part-2",
+          "quote": "This PP increased LB by 0.001.",
+          "note": "Post-processing section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/lions-5th-place-solution-lions",
+          "quote": "Since the loss is very large when the one with true value is overridden as 0",
+          "note": "Why only overrides to 1 were made"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/alko-9th-place-solution-notes",
+          "quote": "As each incorrect label in postprocessing makes big damage, I used it very carefully.",
+          "note": "Rank 9"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/arturo-garcia-summary-of-my-competition-43rd",
+          "note": "Rank 43: score table for max by userId and for 1s on train-fraud users; setting non-fraud users to 0 was worse"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/lets-try-not-to-drop-1000-places-41st-place-soluti",
+          "note": "Rank 41: hard-set values in both directions and probing"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["post-processing", "group mean", "prediction smoothing", "label propagation", "override", "leaderboard probing", "client consistency", "quantile"]
+    },
+    {
+      "id": "ieee-fraud-detection/i4",
+      "title": "Selecting features on forward-in-time splits with a gap, including a one-feature-at-a-time consistency test from the first month to the last",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 ran several forward splits with skipped months (train 4, skip 1, predict 1 and others) next to GroupKFold by month, trained one model per feature on the first month and scored it on the last, and removed the 19 features that failed. Rank 2 (CPMP) kept a feature only if permuting it did not improve any of four time-split models with a gap. Rank 9 ran greedy forward selection on a 3-1-2 month split and ended with models of 30 to several hundred features.",
+      "field_did": "Rank 40 trained on about 1,000 features with correlation pruning as the only selection named, on 10 unshuffled KFold splits. Rank 41 filtered features by a per-feature adversarial-validation cutoff and used K-fold. Rank 76 names k-fold notebooks and no selection. A gap was not exclusive to gold: rank 43 (silver) also validated on a late holdout and a month GroupKFold, and rank 5 (gold) used GroupKFold by month without a forward split. Rank 5 also reports that adversarial-validation AUC did not predict leaderboard results.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The test set starts after a gap and runs for months, so a feature whose relation to fraud holds only in neighboring months scores well in shuffled or contiguous folds and fails on test. Testing each feature across the longest time distance available in train removes exactly those features.",
+      "impact": "No before and after score is given for the selection itself. Rank 1 tested 242 features one by one and removed 19; the NVIDIA post then reports 0.9363 AUC on a 75/25 time split for a 216-feature XGBoost before UID aggregates, without explaining the difference from 223.",
+      "transfer": "When test is later than train with a gap, validate with the same gap, and screen features by training on the earliest period and scoring on the latest. Prefer this to an adversarial-validation filter, which measures drift in the feature and not drift in its relation to the target.",
+      "ranks": [1, 2, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/fraudsquad-1st-place-solution-part-2",
+          "quote": "We never trusted a single validation strategy so we used lots of validation strategies.",
+          "note": "Validation and feature selection sections"
+        },
+        {
+          "url": "https://developer.nvidia.com/blog/leveraging-machine-learning-to-detect-fraud-tips-to-developing-a-winning-kaggle-solution",
+          "note": "242 single-feature models trained on the first month and tested on the last; 19 features removed"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/2-uncles-and-3-puppies-2nd-solution-cpmp-view",
+          "note": "Four time-based splits with a gap and permutation-importance selection"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/alko-9th-place-solution-notes",
+          "note": "3-1-2 split and greedy forward selection"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/lions-5th-place-solution-lions",
+          "quote": "Regardless of the value of AUC of Adversarial Validation, if oof is high, pubic and private AUC tend to be high",
+          "note": "Rank 5 on adversarial validation"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["time split", "gap", "time consistency", "feature selection", "permutation importance", "forward selection", "adversarial validation", "temporal drift"]
+    },
+    {
+      "id": "ieee-fraud-detection/i5",
+      "title": "Ensemble diversity from members who built features independently, and from model families that suit different client segments",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 5 averaged four LightGBM models that four members built almost without sharing modeling ideas. Rank 2 grew to five people through merges during the competition and blended CatBoost, LightGBM and XGBoost, noting that CatBoost was better on old cardholders and LightGBM on new ones. Rank 6 blended LightGBM, CatBoost and neural networks per client segment. Rank 1 stacked CatBoost, LightGBM and XGBoost from two members.",
+      "field_did": "Rank 41 names its lack of model diversity as a miss: four members pooled their features and basically only one trained LightGBM. Rank 43, solo, ran one LightGBM, power-blended near-identical variants, and says the single model left no time for other models or proper blending. Rank 76 stacked 25 models that vary preprocessing, hyperparameters and seeds, four of them on the same public kernel, and finished in the silver zone.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With one dominant idea that every strong team had, single models converged to similar scores, and the remaining error came from different feature choices around the client key. Independently built feature sets err on different clients, so their average ranks better than any one of them, while seed and hyperparameter variants of one feature set do not add that.",
+      "impact": "Rank 5: base models private 0.933088 to 0.938111, simple average 0.942453. Rank 2 public: best single model 0.9644, blend about 0.9662.",
+      "transfer": "When a team shares one key idea, keep feature pipelines separate per member until late and blend the results, and check which model family wins on which data segment before fixing blend weights. Do not count seeds or hyperparameter variants as diversity.",
+      "ranks": [1, 2, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/lions-5th-place-solution-lions",
+          "quote": "The effect of averaging was great even though everyone modeled using LightGBM & similar parameters.",
+          "note": "Ensemble section with base and final scores"
+        },
+        {
+          "url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111554",
+          "quote": "The key is diversity!",
+          "note": "Rank 2 team story"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/lets-try-not-to-drop-1000-places-41st-place-soluti",
+          "note": "Rank 41 on lacking model diversity because only one member trained LightGBM"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/arturo-garcia-summary-of-my-competition-43rd",
+          "note": "Rank 43: single model, no time for new models or proper blending"
+        },
+        {
+          "url": "https://github.com/KovalevEvgeny/kaggle-fraud-detection",
+          "quote": "For the final solution, we selected 20 LightGBM models and 5 Catboost models.",
+          "note": "Rank 76 README"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["ensemble", "blending", "team merge", "diversity", "independent features", "catboost", "lightgbm", "segment-specific models"]
+    },
+    {
+      "id": "ieee-fraud-detection/i6",
+      "title": "Giving the model the client key's components and several key granularities instead of one hand-built ID",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 kept its script-built UID for EDA, validation tests and post-processing, and gave the model looser pieces (uid1 and D15n as separate columns) so the trees could decide when to combine them. Rank 2 added many different proxy-user columns (more than 24 new ones) and found that this diversity stabilized CatBoost on new users. Rank 6 used its UID6 together with simpler variants that have fewer unique values.",
+      "field_did": "Rank 40 describes one user ID with many groupby aggregates on it. Rank 43 spent almost three days of compute on one precise user ID and built 21 aggregates on it; that ID was accurate enough to improve the winners' own post-processing by 0.0004 when applied to their published predictions, yet the solution finished 43rd. Rank 23 went further still in linking cards into users and finished in silver. That key granularity explains part of the gap is the surveyor's reading from these cases.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Any single reconstructed key is wrong for some clients, by splitting one client or merging two. Several coarser and finer keys let the model fall back on a coarser group when the fine key has few rows, which is the usual case for clients new to test. A more exact key helps post-processing more than it helps the model.",
+      "impact": null,
+      "transfer": "When an entity key has to be reconstructed, build aggregates on two or three granularities of it and also pass its components as features. Reserve the strictest version of the key for post-processing and for validation diagnostics.",
+      "ranks": [1, 2, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/fraudsquad-1st-place-solution-part-2",
+          "quote": "Machine learning did better finding them on its own.",
+          "note": "On adding script UIDs as features"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/the-zoo-6th-place-solution-the-zoo",
+          "note": "UID6 plus simpler variants with fewer unique values"
+        },
+        {
+          "url": "https://www.kaggle.com/c/ieee-fraud-detection/discussion/111554",
+          "note": "Many proxy-user columns; more diverse ones helped CatBoost on new users"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/arturo-garcia-summary-of-my-competition-43rd",
+          "quote": "I knew that the key to a good score was to be able to single out unique users.",
+          "note": "Rank 43: one precise userId, 21 aggregates, single model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/ieee-fraud-detection/writeups/fraudo-baggins-the-real-userid-different-from-card",
+          "note": "Rank 23: user reconstruction across several cards"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["uid granularity", "proxy user id", "key components", "group aggregation", "entity resolution", "high cardinality"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "No write-up from the bronze zone or below the medals was read, so every contrast is against silver teams (ranks 23, 40, 41, 43, 76) or against the top teams' own ablations; what the field outside the medal zone did is known only through rank 1's score for the feature set without UIDs. The bronze cutoff, the private score of public notebooks and the rank 76 score were not established. Ranks 3, 4 and 7 have no write-up on the leaderboard; the write-ups of ranks 8, 11, 12, 13, 15, 17, 19, 21, 25 and 29 exist and were not read. The overview page gave no metric or team count through the proxy, so both come from the index entry, and the NVIDIA blog and a GitHub README agree on 6,381 teams. A Medium post of a self-described top 5% solution returned HTTP 403. The discussion list returned few titles, and the thread ID it gave for the host's closing post opened an unrelated thread, which is not used. Quotes were returned by the fetch tool's small model and may differ in punctuation from the pages. The two score columns in the rank 43 write-up are unlabeled in the extract; the second matches the team's private leaderboard score."
+  }
+}

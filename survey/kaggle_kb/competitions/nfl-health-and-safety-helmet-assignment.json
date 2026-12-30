@@ -1,0 +1,518 @@
+{
+  "schema_version": 1,
+  "slug": "nfl-health-and-safety-helmet-assignment",
+  "title": "NFL Health & Safety - Helmet Assignment",
+  "url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment",
+  "year": 2021,
+  "kind": "featured",
+  "domains": ["video", "sports", "multimodal"],
+  "task_types": ["object_detection", "tracking", "matching_dedup"],
+  "traits": ["custom_metric", "multi_stage_pipeline", "group_structure", "code_competition"],
+  "metric": "NFL Helmet Identification (index name): weighted accuracy of helmet-to-player assignment. A ground-truth helmet counts as correct when the submitted box with the largest IoU (at least 0.35) carries its player label; helmets in a definitive impact weigh 1000 times more than the others.",
+  "n_teams": 825,
+  "summary": "For every frame of Sideline and Endzone game videos, output helmet boxes and the player label (for example H23 or V7) of each one, by matching what the camera sees to the NGS sensor tracking positions of the players on the field. A frame takes at most 22 boxes, each label at most once, and sideline players are not scored. The hard parts are that the camera pose is unknown and moves, helmets of one team look the same, some tracked players are out of view, and helmets in an impact weigh 1000 times more than the rest and are often partly hidden.",
+  "baseline": "The host supplied baseline helmet boxes (test_baseline_helmets.csv). The public pipeline was its7171's notebook 'NFL Baseline - Simple Helmet Mapping', which maps those boxes to the tracking points frame by frame, and the host's notebook 'Helper Code + Helmet Mapping + Deepsort', which adds DeepSORT on top; rank 11 took over the mapping of the first and rank 4 built up from the second. The page of the host's notebook shows a private score of 0.445, which is below rank 49 (0.598), the last leaderboard row read. A third-party repository measured on selected train samples 0.288 for the 1D helmet mapping alone and 0.446 with pretrained DeepSORT.",
+  "what_separated_top": "A detector of their own and label voting along tracks were not enough: ranks 22 and 25 had both and scored 0.793 and 0.762, against 0.858 at the gold cutoff. Of the eight gold teams read, ranks 1, 2, 3, 4, 5 and 11 added image information beyond box centers (jersey digits for ranks 4 and 5, the team for the other four), and rank 11 ran its tracker forward and in reverse. Ranks 1, 2, 3 and 11 classified the team of each helmet and used it when matching helmets to tracked players, and ranks 1 and 10 learned the image-to-field mapping with a CNN. Ranks 3, 4 and 5 put labels from the track or from past frames into the cost of the per-frame assignment, rank 9 reused the homographies of preceding frames and iterated the voting, rank 11 weighted the votes by the predicted mapping accuracy of each frame, and rank 1 reassigned labels along a track by frequency, tracking confidence and frame distance. Of the silver teams read, ranks 22, 25 and 30 fitted one geometric transform to the box centers per frame and used label votes along the tracks without describing a second assignment pass, and rank 39 estimated a camera pose with an ICP-style method and tracked boxes by IoU.",
+  "leaderboard_note": "Private scores from the leaderboard extract: rank 3 0.904, rank 4 0.888, rank 6 0.875, gold cutoff (rank 11) 0.858, first silver (rank 12) 0.853, rank 22 0.793, rank 30 0.732, rank 39 0.630, rank 49 (last row read) 0.598. The rows for ranks 1, 2, 5, 9, 10 and 21 were missing, and the bronze cutoff was not read. The rank 10 write-up gives 0.86 private. For rank 9 about 0.860 private is derived from its write-up (0.803 plus the 0.057 it attributes to its detector, without saying whether that gain is public or private). Public ranks were not read, so the size of the shake-up is not established. Single teams report movement: rank 30 went from 0.814 public to 0.732 private, rank 4's jersey number model was worth +0.042 on public and -0.002 on private, and rank 5 calls the scores 'highly variable within most of the top positions'. Rank 4 weighs private and public 0.77 to 0.23 when it combines them into one test score.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Fetched twice (also as https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/leaderboard). Ranks 3 to 49 came back without ranks 5, 9, 10 and 21, and ranks 1 and 2 were missing too. Medal text reads silver for every row from rank 12 to rank 49. No team total."},
+    {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/overview", "kind": "competition_page", "access": "fetched", "note": "Returned the evaluation and submission format sections only: metric, the 1000x weight, the IoU threshold of 0.35, the limit of 22 boxes per frame. No team count, timeline or code rules."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry 461 at offset 380000: Featured, 825 teams, metric name, year 2021, and 15 write-up links."},
+    {"url": "https://www.kaggle.com/code/robikscube/helper-code-helmet-mapping-deepsort", "kind": "kaggle_notebook", "access": "fetched", "note": "The host's public notebook 'Helper Code + Helmet Mapping + Deepsort' by Rob Mulla. The extract gave the section headings and the scores shown on the page (Private Score 0.445, Best Score 0.445 for version 5), not the code."},
+    {"url": "https://github.com/qAp/nfl_helmet_assignment_kaggle", "kind": "github", "access": "fetched", "note": "README of a participant whose rank was not read. Pipeline on the baseline helmet boxes with FairMOT. Local validation table: helmet mapping alone 0.288 (1D) and 0.312 (2D), with pretrained DeepSORT 0.446 and 0.459, with finetuned FairMOT 0.513 and 0.520."},
+    {"url": "https://www.kaggle.com/its7171/nfl-baseline-simple-helmet-mapping", "kind": "kaggle_notebook", "access": "not_accessed", "note": "The public baseline notebook by its7171 (tito), linked from the rank 11 write-up and from the repository above. Not fetched."},
+    {"url": "https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285013", "kind": "kaggle_discussion", "access": "not_accessed", "note": "Listed in the index as 'All solutions'. Not fetched."},
+    {"url": "https://www.zhuanzhi.ai/document/86254713c1b669cdded3ca9585614e9c", "kind": "blog", "access": "search_summary", "note": "Chinese article on a top 8% bronze solution. Only the search summary was read: it credits tito's 'NFL Baseline - Simple Helmet Mapping' notebook. Whether it is by the rank 64 team recorded here was not checked."}
+  ],
+  "solutions": [
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r1",
+      "rank": 1,
+      "team": "author of the 1st place write-up (K_mat, handle kmat2019)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-mat-1st-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/284975, which returned the page shell on the first try. The ablation table and the score history are images and were not read. The comments came back with the post."},
+        {"url": "https://www.kaggle.com/kmat2019/nfl-1stplace-inference", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Inference notebook linked from the write-up."}
+      ],
+      "summary": "A pipeline of five learned or fitted modules. A two-stage FCOS-like detector with an EfficientNetV2 backbone finds helmets after the frame is resized so that helmets have a fixed size. A U-Net-based CNN predicts the 2D field position of each helmet from the camera view, and an ICP-style registration aligns these positions with the sensor tracking points. A CNN with ArcFace and pseudo labels predicts which helmets are on the same team, and a simple IoU tracker accumulates the per-frame assignments. Four detectors are ensembled late, on the assignment matrices.",
+      "key_points": [
+        "The author names the mapping and registration modules as the key difference from the public notebooks, and writes that they scored about 0.8 with only helmets.csv",
+        "Image-to-map converter: U-Net-based CNN with inputs RGB, a mask of the target player and a mask of the other players; a global location from the bottleneck plus small residuals from the decoder; attention on the helmet boxes improved accuracy",
+        "Registration: ICP-style alternation of nearest-neighbor search and a least-squares fit of four parameters (x and y translation, rotation, zoom), with steps that remove predictions such as sideline players",
+        "Team classifier: a CNN that predicts a pairwise same-team similarity matrix, about 97% validation accuracy, trained with ArcFace and pseudo labels; team labels improved the score by about 0.02",
+        "Two-stage detector: the first stage predicts the average helmet size and the frame is resized to a higher resolution, the second stage detects helmets of nearly fixed size; single-level, single-anchor, CenterNet-like",
+        "Late ensemble: the weighted average of the models' player-assignment matrices is solved with the Hungarian algorithm; the author says it ensembles multi-frame and multi-model predictions. Reassignment along a track uses frequency, tracking confidence and frame distance, and results far from the target frame 'should not be weighted'",
+        "Each model trained in about 5 hours on Colab and Kaggle notebooks (the high-resolution detector about 7); the pipeline runs faster than 10 frames per second on a GPU"
+      ],
+      "what_didnt_work": [
+        "No failed experiment is listed. The author did not try YOLO and did not compare tanh with ReLU or log-scale with linear outputs",
+        "In the comments the author agrees with a commenter from the 8th place team that matching by geometry fails when helmets of opposite teams are close together, and that team labels are needed there"
+      ],
+      "stack": ["fcos", "efficientnetv2", "centernet-like-detector", "u-net", "image-to-map-regression", "icp", "point-set-registration", "arcface", "pseudo-labeling", "team-classifier", "iou-tracker", "hungarian-algorithm", "wbf", "late-fusion"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r2",
+      "rank": 2,
+      "team": "author of the 2nd place write-up (tito, handle its7171)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/tito-2nd-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285112. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285112. No scores in the text."},
+        {"url": "https://www.kaggle.com/its7171/nfl-centernet", "kind": "kaggle_notebook", "access": "not_accessed", "note": "CenterNet notebook linked from the write-up."}
+      ],
+      "summary": "By the author of the public baseline notebook. YOLOv5 trained on the supplemental photos detects helmets on frames upsampled from 1280 to 1664. The video is aligned to the tracking coordinates with the white lines on the ground, and each helmet is matched to a player by linear assignment over a distance with terms for 2D position, team, predicted player orientation and a learned offset between helmet box and sensor position. A SORT-based tracker links helmets and is forbidden to link across teams.",
+      "key_points": [
+        "Coordinate transformation from the field itself: white lines on the ground are detected with OpenCV and used to correct aspect ratio, trapezoid distortion and rotation",
+        "Team classification without labels: two-stage K-means on helmet pixels (20 representative colors over the video, then clustering helmets by their share of each color), 97% accuracy, 98% after post-processing with the tracking information",
+        "Matching distance with four terms: 2D position, team (home or visitor), an angle penalty from a CenterNet model that predicts the orientation field 'o' of the tracking data, and a learned offset between helmet box and sensor position",
+        "When fewer than 22 players are visible, the tracking data is cropped with a rectangle to drop edge players, and among the candidate removals the one with the smallest distance after linear assignment is kept",
+        "YOLOv5 trained only on the supplemental photos; input upsampled from 1280 to 1664 because small helmets were detected poorly",
+        "SORT instead of an appearance tracker, with the helmet color feature as a step function that prevents a track from crossing teams"
+      ],
+      "what_didnt_work": [
+        "No list of failed experiments. The author reasons that the image-feature distance of modern trackers may not suit the task because helmets of one team look identical"
+      ],
+      "stack": ["yolov5", "centernet", "k-means", "team-classifier", "opencv", "field-line-detection", "perspective-correction", "linear-sum-assignment", "sort", "orientation-prediction"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r3",
+      "rank": 3,
+      "team": "fantastic_hirarin",
+      "medal": "gold",
+      "score": "0.904",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/fantastic-hirarin-3rd-place-solution-yolov5-deepso", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285076. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285076."}
+      ],
+      "summary": "Six stages: YOLOv5l6 and YOLOv5x6 at 1280 with flip TTA, DeepSort, ICP with the Hungarian algorithm from several initial orientations, k-means team clustering on DeepSort features, a second ICP pass whose cost matrix favors the dominant label of each track and the team, and a final Hungarian assignment on the label shares within each DeepSort track. Validation on 24 videos 0.9102, public 0.910, private 0.904.",
+      "key_points": [
+        "Assignment in two passes: the first pass gives each track a dominant label, the second repeats ICP and Hungarian with distances reduced for pairs that agree with that label and with the team cluster",
+        "ICP depends on its start, so several runs with the top/bottom and left/right orientation reversed are made and the one with the smallest total distance between boxes and tracking data is kept",
+        "Outlier tracks and boxes with confidence below 0.5 are removed step by step during ICP, and the outermost boxes are dropped when boxes outnumber tracking points",
+        "Team from helmet color: k-means with two clusters on DeepSort features gives H or V",
+        "Detector trained on frames that include impacts, with sideline helmets excluded; confidence and IoU thresholds lowered because helmets in an impact are often only partly visible",
+        "DeepSort with the repository's ReID weights unchanged; tracks that go unmatched for longer than a set length are removed to reduce false positives",
+        "Local validation on 24 videos (0.9102) agreed with public (0.910) and private (0.904)"
+      ],
+      "what_didnt_work": [],
+      "stack": ["yolov5l6", "yolov5x6", "tta", "deepsort", "icp", "hungarian-algorithm", "k-means", "team-clustering", "two-pass-assignment"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r4",
+      "rank": 4,
+      "team": "NFL 2nd half",
+      "medal": "gold",
+      "score": "0.888",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nfl-2nd-half-4th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285007. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285007. The 2D mappings and the ablation numbers come from the team's comments under the post. A comment by the host and one by the rank 30 author are there too."}
+      ],
+      "summary": "Built up from the host's starter notebook by three members. A YOLOv5 detector replaces the baseline helmets, two different 2D mappings give per-frame labels, a ResNet34 jersey number model overwrites labels when it is confident, and the labels are pooled per track ('cluster ensembling') and then pushed back into a per-frame assignment through a biased distance matrix. A custom tracker built late gave the team's best private score but was left out because it scored lower on public.",
+      "key_points": [
+        "Own YOLOv5: 15 epochs on the extra images at 640, then 5 epochs on every 3rd video frame at 1280 without the V00 and H00 boxes; inference at 1280 with confidence threshold 0.03 and IoU threshold 0.2",
+        "Cluster ensembling: per track, each helmet-label pair gets the score log1p(conf)*conf/sum(conf) and pairs are assigned greedily from the highest score, no label twice; track confidence is the sum of the detection confidences in the track and the top 22 or so are used for 2D matching",
+        "Feedback into the frame: a per-frame linear regression maps tracking x, y to helmet left and top, and 100*match_score is subtracted from the distance matrix for pairs that the cluster ensembling chose",
+        "Two 2D mappings (one homography-based with rotation search, one with linear sum assignment on normalized coordinates) are alternated frame by frame: 0.878 public / 0.857 private, against 0.860 / 0.826 for the homography-based one alone",
+        "Jersey number model: ResNet34 with one head per digit on crops around helmets, with CutMix (40%), synthetic two-digit numbers (20%), grayscale (50%) and color inversion (50%) against overfitting within 2 epochs; high precision and lower recall",
+        "Ablation of the jersey model on the final pipeline: with it 0.883 public / 0.888 private, without it 0.841 public / 0.890 private",
+        "DeepSORT tuned and modified to return unconfirmed boxes; the starter's merge_asof replaced with greedy minimum-distance assignment of tracks to helmets"
+      ],
+      "what_didnt_work": [
+        "The custom tracker (helmet similarity from an ArcFace team model combined with IoU) scored significantly worse on public and was not used, although it was the team's best on private",
+        "The ArcFace team model 'didn't really improve the pipeline'",
+        "The jersey model was very useful early and not significant once the pipeline was strong",
+        "The raw linear-regression distance matrix was very close to plain 2D mapping, hence the bias term",
+        "One member's own 2D mapping was not good enough for the final submission on its own; player height is named as a problem, and a full 3D mapping was a combinatorial problem beyond open-source solvers"
+      ],
+      "stack": ["yolov5", "deepsort", "homography", "linear-sum-assignment", "resnet34", "jersey-number-recognition", "cutmix", "arcface", "cluster-ensembling", "linear-regression", "custom-tracker"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r5",
+      "rank": 5,
+      "team": "author of the 5th place write-up (kl)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/kl-5th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285286. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285286."}
+      ],
+      "summary": "YOLOv5x6 detectors at 1280 and 1472 fused with WBF, a search over rotations and outlier boundaries that minimizes the Euclidean distance under Hungarian assignment, cost scaling by 'gravity' features (jersey digits, an orientation classifier, a direction model, past labels), and DeepSORT with a dynamic program that maximizes the summed IoU between tracks and detector boxes. The author ranks the detector, the Hungarian search and the dynamic program as the most important parts.",
+      "key_points": [
+        "The detector had the most impact: ground-truth boxes gave about 0.958 CV on the training set, so the author treated detection as the bottleneck",
+        "Detector: YOLOv5 from yolov5x6.pt at 1280x720 and at 1472, trained on all boxes in the videos beyond the extra images (118 videos, one pair held out for sanity checks); WBF over both and their horizontal-flip versions with iou_thres 0.35, at most 22 boxes",
+        "Assignment: Hungarian on Euclidean distance with a sweep over rotations and rectangular boundaries that cut outlier tracker points, min-max normalization, then a second pass with dy squared weighted about 0.25 times dx squared",
+        "Later frames: the side is fixed by majority vote over the first 50 frames, and the rotation and boundary searches are limited with past frames",
+        "Gravity features scale the cost: one matching jersey digit 0.7 and two 0.49 (Endzone only), orientation from an 8-class classifier 0.5, direction from a 2.5D CNN 0.7, plus past labels by IoU; they raised the scores before tracking from about 0.75 to 0.8+ and barely moved the scores after tracking",
+        "Standard DeepSORT with low max age and high IoU, then a bitmask dynamic program over tracks and boxes, duplicate-label repair and splitting of long tracks with two large label counts",
+        "One submission with a 10-epoch detector scored 0.912 public / 0.911 private and one with a 34-epoch detector 0.885 private; the full submission ran for about 8 hours or more"
+      ],
+      "what_didnt_work": [
+        "FairMOT (also with a YOLOv5 backbone) and SORT; gravity features inside an IoU tracker",
+        "Homography, cv2 estimateAffinePartial2D or extra ICP on top of the Hungarian minimization",
+        "Tracking first and then using the tracks to help the matching",
+        "Retraining the ReID model with fast-reid: marginal help and a large slowdown",
+        "Intersecting forward and reverse tracking to break tracks; tuning the Kalman filter of DeepSORT",
+        "Matching acceleration and velocity with a 2.5D CNN: extremely poor results",
+        "No team classifier among the gravity features; the author suspects that it would have helped"
+      ],
+      "stack": ["yolov5x6", "wbf", "tta", "hungarian-algorithm", "lapsolver", "rotation-search", "jersey-number-recognition", "orientation-classifier", "2.5d-cnn", "deepsort", "dynamic-programming"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r9",
+      "rank": 9,
+      "team": "author of the 9th place write-up (k_nksm)",
+      "medal": "gold",
+      "score": "0.860 (derived from the write-up: 0.803 private with baseline detections plus the 0.057 that the author attributes to YOLO without naming the split)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-nksm-9th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/284940. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/284940."}
+      ],
+      "summary": "A homography per frame. For the first frame, shape context descriptors of the boxes and of the scaled and rotated sensor points are matched with linear assignment, and the homography is refined in an ICP-like loop with cv2.findHomography over a brute-force grid of rotations and scales. Later frames try the homographies of up to 60 preceding frames. DeepSORT with the host's ReID model then gives each track its most-voted label in an iterative scheme. A YOLOv5x detector replaces the baseline boxes.",
+      "key_points": [
+        "The YOLO detector was the main gain: the score jumped by about 0.1 when it was first added, and the final submission with baseline detections scored 0.803 private / 0.841 public, from which the author concludes that YOLO improved the score by 0.057 (the split is not named)",
+        "First frame: coordinates normalized by the median nearest-neighbor distance, shape context descriptors matched by cosine distance with linear_sum_assignment, homography by cv2.findHomography with LMEDS first and normal estimation once the cost stops improving",
+        "Brute force over rotation in [0, 2 pi] at pi/500 resolution and over x and y scale factors from {0.5, 1.25, 3}; cost is the RMS distance between boxes and transformed tracking points",
+        "Temporal prior on the camera: each frame tries the homographies of up to 60 preceding frames and keeps the best, and adapts the number of false-positive helmets to ignore (one more is accepted if it lowers the cost by 10)",
+        "Second assignment: DeepSORT on the first-pass labels, most-voted label per track with conflicts resolved per frame, then second-most-voted labels, up to 100 iterations, then linear_sum_assignment",
+        "DeepSORT with a short memory: MAX_AGE 2, N_INIT 1, NN_BUDGET 30",
+        "YOLOv5x trained on the 1280 px images for a fixed 20 epochs with default settings and no validation split"
+      ],
+      "what_didnt_work": [
+        "FairMOT, ByteTrack, Tracktor++",
+        "YOLOX as the detector",
+        "Speed, acceleration and orientation data",
+        "Training ReID models with torchreid",
+        "Optimizing a camera matrix for the first frame: it worked to some extent but was trapped in local minima, most of all on videos with many sideline players",
+        "Jersey number detection was not tried"
+      ],
+      "stack": ["yolov5x", "shape-context", "homography", "cv2-findhomography", "icp", "linear-sum-assignment", "deepsort", "label-voting"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r10",
+      "rank": 10,
+      "team": "author of the 10th place write-up (nvnn, solo)",
+      "medal": "gold",
+      "score": "0.86 (private score as the write-up gives it)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nvnn-10th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/284945. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/284945. A short post; the author declined to release code."}
+      ],
+      "summary": "YOLOv5 detects helmets, and a regression network with an EfficientNet-B0 encoder and a U-Net decoder matches each helmet to a tracking point: the input is a 2-channel 256x256 image whose channels the author does not describe (a commenter calls it just a mask), and the output is a 2-channel map that predicts the x and y coordinates, with the loss taken only at pixels where tracking data exist. DeepSORT and SiamRPN tracking on top of the network output raised the score from about 0.70 to 0.86 private.",
+      "key_points": [
+        "The matching is learned: a U-Net with an EfficientNet-B0 encoder takes a 2-channel 256x256 image (a commenter calls it just a mask; the author does not say what the channels hold) and regresses the x coordinate in one output channel and the y coordinate in the other",
+        "L1 loss computed only at pixels where tracking data exists; the real implementation adds a segmentation channel to guide training",
+        "YOLOv5 plus the regression network: CV about 0.7, public 0.68, private 0.7",
+        "Adding tracking (DeepSORT and SiamRPN): CV about 0.9, public 0.85, private 0.86",
+        "The author calls YOLOv5 and DeepSORT popular in public notebooks and discussions and does not describe them"
+      ],
+      "what_didnt_work": [],
+      "stack": ["yolov5", "efficientnet-b0", "u-net", "coordinate-regression", "l1-loss", "deepsort", "siamrpn"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r11",
+      "rank": 11,
+      "team": "D.Imanishi",
+      "medal": "gold",
+      "score": "0.858",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/d-imanishi-11th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285156. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285156. No scores or ablations in the text."}
+      ],
+      "summary": "The mapping of the public baseline notebook with four additions: a YOLOv5l detector at 1280, an own tracker that uses optical flow and runs forward and in reverse, a MobileNet v2 team classifier whose mismatch raises the assignment cost, and an XGBoost model that predicts how accurate the mapping of each frame is, so that every track takes the player with the highest total mapping score.",
+      "key_points": [
+        "Vote weighting by frame reliability: XGBoost predicts the mapping accuracy of a frame from the number of boxes, the number of tracked players, the frame number, the gap to the nearest tracking frame, the view, and the mean and spread of x and y; each track takes the player with the highest total score",
+        "Team classification: MobileNet v2 at 160x160 on helmet crops extended downward to catch the uniform color, trained with cross-entropy on 2 teams per game; the 1280-dimensional features are split into two clusters with K-means",
+        "Team in the mapping cost: a team mismatch increases the distance, and both ways of mapping the two clusters to H and V are tried",
+        "Mapping after its7171's public notebook, with y normalized to 0 to 0.3 instead of 0 to 1 to give x more weight, solved with the Hungarian algorithm",
+        "Own tracker: distance between box corners across frames, next-frame boxes predicted with optical flow, IoU combined with box distance, lost boxes kept for two frames, forward and reverse passes to interpolate boxes",
+        "YOLOv5l at 1280 trained on 9947 images of the images folder, about 1000 images from the 120 training videos for validation, TTA with augment=True"
+      ],
+      "what_didnt_work": [],
+      "stack": ["yolov5l", "tta", "optical-flow", "custom-tracker", "mobilenet-v2", "k-means", "team-classifier", "hungarian-algorithm", "xgboost", "frame-reliability-model"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r22",
+      "rank": 22,
+      "team": "Heligate HCM",
+      "medal": "silver",
+      "score": "0.793",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/heligate-hcm-22nd-place-solution-yolov5l-deepsort-", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285179. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285179. The write-up gives 0.804 as its private score, the leaderboard row 0.793."}
+      ],
+      "summary": "One YOLOv5l detector (three checkpoints ensembled), non-rigid CPD registration of the box coordinates onto the tracking points with a small rotation sweep, Hungarian assignment on point distance, and one round of re-assignment inside each DeepSort track by confidence times feature similarity.",
+      "key_points": [
+        "Registration from a library: non-rigid CPD from probreg, rotations from -45 to +45 degrees in steps of 10, the one with the lowest chamfer distance kept",
+        "Assignment cost is only the distance between helmet coordinates and tracking points; no team, jersey or orientation cue",
+        "Post-processing: within a DeepSort track, each label is scored by the sum of box confidence times cosine similarity of DeepSort features over previous and next frames, and the best label is assigned",
+        "YOLOv5l on about 9k full-resolution images, about 4k images from 10 training videos for validation, ensemble of the 3 checkpoints with the highest mAP",
+        "DeepSort feature extractor with its pretrained weights (ckpt.t7)"
+      ],
+      "what_didnt_work": [
+        "YOLOv5l6 and YOLOv5x were given up because training took too long",
+        "The team's CV score was not high compared with the notebook it selected"
+      ],
+      "stack": ["yolov5l", "checkpoint-ensemble", "cpd", "probreg", "non-rigid-registration", "hungarian-algorithm", "deepsort", "label-voting"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r25",
+      "rank": 25,
+      "team": "Notebook Threw Exception",
+      "medal": "silver",
+      "score": "0.762",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/notebook-threw-exception-25th-place-solution-train", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285153. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285153. No scores in the text."},
+        {"url": "https://www.kaggle.com/coldfir3/nfl-label-assignment?scriptVersionId=77839706", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Label assignment code linked from the write-up."}
+      ],
+      "summary": "Four steps: five yolov5x6 models from 5-fold CV, box fusion with WBF, DeepSort with a ReID model trained on competition crops, and label assignment by gmmreg registration, label averaging along tracks and the Hungarian algorithm.",
+      "key_points": [
+        "Label averaging with the tracking information followed by linear sum assignment was 'by far the most important part' of the label assignment",
+        "Heavy detection: five yolov5x6 models trained with 5-fold CV for 10 epochs at full resolution (about 1 hour per epoch), fused with WBF",
+        "DeepSort ReID trained on competition data as a classifier over 1k+ classes of cropped boxes, which 'boosted LB by a bit'; hyperparameters tuned with WandB Sweeps",
+        "Registration with gmmreg, which the team found much better than probreg"
+      ],
+      "what_didnt_work": [
+        "PointNet for the matching: the network could not learn anything useful",
+        "probreg registration worked but gmmreg was much better",
+        "Classifying the player from the image: too many classes and too much occlusion, the network learned the training set and did not generalize"
+      ],
+      "stack": ["yolov5x6", "5-fold", "wbf", "deepsort", "reid-training", "gmmreg", "point-set-registration", "hungarian-algorithm", "label-voting", "wandb-sweeps"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r30",
+      "rank": 30,
+      "team": "Nanashi & David",
+      "medal": "silver",
+      "score": "0.732",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nanashi-david-30th-place-solution-affine-transform", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285127. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285127."}
+      ],
+      "summary": "No trained model: the offered helmet boxes and standard DeepSORT. Per frame, an affine transformation is fitted by least squares to four box-player pairs, linear sum assignment gives labels, and tracks collect votes until a label has enough of them. Public 0.814, private 0.732.",
+      "key_points": [
+        "The provided boxes and standard DeepSORT, no detector of its own",
+        "Initialization from the outermost boxes: combinations of the 6 outer players per side are tried, a transform is fitted to each, and the one with the lowest assignment cost is kept",
+        "Later frames refit the transform on the most isolated boxes and players",
+        "Tracks vote for labels and are split when they later gather enough votes for another label",
+        "The write-up reports a score of 100% in most cases on the first 20 frames; public 0.814 fell to 0.732 on private"
+      ],
+      "what_didnt_work": [
+        "Later in a play the method had problems with height ('z') when players were on the ground, and tracks then mixed players",
+        "In a comment under the rank 4 write-up the author adds that helmet height was tricky and that wrong assignments corrupted the height estimates of other players"
+      ],
+      "stack": ["baseline-helmet-boxes", "deepsort", "affine-transform", "least-squares", "linear-sum-assignment", "label-voting"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r39",
+      "rank": 39,
+      "team": "Vladimir Zhuravlev",
+      "medal": "silver",
+      "score": "0.630",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/vladimir-zhuravlev-39th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched as https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/discussion/285059. Old address https://www.kaggle.com/c/nfl-health-and-safety-helmet-assignment/discussion/285059. No scores in the text."},
+        {"url": "https://www.kaggle.com/thehemen/nfl-camera-tracking-39th-place", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Notebook linked from the write-up."}
+      ],
+      "summary": "No detector: the raw boxes of test_baseline_helmets.csv. The author estimates the global camera position and rotation with an ICP-style method, with the camera position in spherical coordinates, follows the camera through the play by ICP against the sensor data, and tracks boxes by IoU with a threshold of 0.35.",
+      "key_points": [
+        "Only the baseline boxes, no custom detector and no trained model",
+        "Camera pose instead of a free 2D transform: position in spherical coordinates (r, theta, fi) with r set to the distance to the ball-snap player; the start rotation (90, 180 or 270 degrees) is found with cdist and linear_sum_assignment",
+        "Endzone videos need a choice between two candidate camera positions, because different angles give the same projections",
+        "Outlier detections removed by dropping one outlier first and then by keeping only the main cluster inside the border points",
+        "Simple IoU tracking with a threshold of 0.35"
+      ],
+      "what_didnt_work": [],
+      "stack": ["baseline-helmet-boxes", "icp", "camera-pose-estimation", "linear-sum-assignment", "iou-tracker"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/r64",
+      "rank": 64,
+      "team": "team of the repository owner AlvinAi96 with shaoeric and Leonrain-Liu (team name not read)",
+      "medal": "bronze",
+      "sources": [
+        {"url": "https://github.com/AlvinAi96/kaggle-NLF-helmet-assignment", "kind": "github", "access": "fetched", "note": "README only. The rank comes from the README (heading '64th/833', About line '64th/825', top 8%); the leaderboard extract stops at rank 49. No leaderboard scores in the README."}
+      ],
+      "summary": "A pipeline around DeepSort: frame edges are cropped to remove people outside the field, two DeepSort trackers (one on helmets, one on players) are fused, the side of the camera is predicted per video, and a rotating X/Y mapping gives labels that DeepSort post-processing and fusion then smooth. The README reports 0.23 for the XY mapping on 24 validation videos and 0.529 for DeepSort post-processing and fusion, without saying on which data the second figure was measured.",
+      "key_points": [
+        "XY mapping alone scored 0.23 on 24 validation videos; DeepSort post-processing and fusion are listed with 0.529 (the README does not say on which set)",
+        "Camera side prediction: for Sideline videos by rotating mapping against the original and the mirrored tracking data (59 of 60 videos correct), for Endzone videos by jersey number recognition with OCR (51 of 60 correct)",
+        "Dual DeepSort trackers on helmets and on players, with a fusion strategy",
+        "Frame edge cropping to remove players and spectators outside the field"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deepsort", "easyocr", "rotation-search", "xy-mapping", "frame-cropping"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/i1",
+      "title": "Team membership from helmet color entered the matching, so geometry no longer had to separate opposing players who stand close together",
+      "category": "feature_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1, 2, 3 and 11 classified helmets by team and used the team when matching helmets to tracked players. Rank 1 trained a CNN for a pairwise same-team matrix with ArcFace and pseudo labels (about 97% validation accuracy) and used the team next to the x, y location in the point registration, rank 2 ran a two-stage K-means on helmet pixels (97%, 98% after tracking) and made the team one term of its matching distance, rank 3 ran k-means on DeepSort features and reduced the cost for the matching team in a second ICP pass, and rank 11 clustered MobileNet v2 features and added the mismatch to the distance. Rank 2 also forbade its tracker to link helmets across teams.",
+      "field_did": "The silver and bronze write-ups read (ranks 22, 25, 30, 39 and 64) describe no team cue: their assignment cost is the distance between helmet coordinates and tracking points, and identity information enters only through votes along a track. Not every gold team used it either. Rank 4 trained an ArcFace team model and found it did not really improve its pipeline, rank 5 left it out and suspects it would have helped, and a commenter from the 8th place team writes that his team did not use team assignment.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The two teams line up facing each other, so helmets of opposite teams are often closer to one another than to their teammates, and a small registration error swaps their labels. Helmet color separates exactly these pairs, needs no label beyond H and V, and is the one appearance cue that does not suffer from helmets of a team looking the same.",
+      "impact": "Rank 1: team labels improved the score by about 0.02. The other teams give no number.",
+      "transfer": "When objects must be matched to an external list that carries a group attribute (team, class, side), predict that attribute from the image, even by unsupervised clustering, and add a mismatch penalty to the assignment cost before refining the geometry.",
+      "ranks": [1, 2, 3, 11],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-mat-1st-place-solution", "quote": "Using arcface and pseudo-labeling improved the accuracy.", "note": "Team classifier section; the gain of about 0.02 from team labels is stated in the text, and the author's reply to the 8th place commenter agrees that team labels are needed when opposing helmets are close"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/tito-2nd-place-solution", "quote": "I performed 2-stage K-means clustering using the helmet images.", "note": "Team classification section, 97% then 98% accuracy"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/fantastic-hirarin-3rd-place-solution-yolov5-deepso", "quote": "Helmet boxes were divided into two clusters based on the color of the helmet using k-means.", "note": "Stage 4, used in the cost matrix of stage 5"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/d-imanishi-11th-place-solution", "quote": "The team mapping is used as the cost of distance (the mismatch of the team increases the distance).", "note": "Player mapping section"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/heligate-hcm-22nd-place-solution-yolov5l-deepsort-", "quote": "Then I assign labels to each helmet by using the Hungarian algorithm", "note": "Rank 22: the cost is point distance only"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/kl-5th-place-solution", "note": "Rank 5 lists a team classifier as omitted and suspects it would have helped"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["team classification", "helmet color", "k-means", "arcface", "assignment cost", "hungarian", "home visitor", "side information"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/i2",
+      "title": "A CNN learned the mapping from camera view to field coordinates, in place of a geometric transform searched per frame",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 trained a U-Net-based CNN that predicts the 2D field position of every helmet from the frame (RGB plus masks of the target player and of the other players), and then registered these predicted positions to the sensor points with an ICP-style fit of four parameters. Rank 10 trained an EfficientNet-B0 U-Net that takes a 2-channel 256x256 image (a commenter calls it just a mask; the author does not say what the channels hold) and regresses x and y coordinates in two output channels, with the loss taken only at pixels where tracking data exist.",
+      "field_did": "The public notebooks and the silver teams read fitted a geometric transform to the box centers with a search over start values: rank 22 non-rigid CPD with a rotation sweep, rank 25 gmmreg, rank 30 an affine transform from four outer box-player pairs, rank 39 a camera pose by ICP. Rank 25 tried to learn the matching with PointNet and reports that the network learned nothing useful. Gold ranks 2, 3, 5 and 9 also stayed with geometric fits (field lines, ICP, a rotation sweep, homography), so the learned mapping marks ranks 1 and 10 and is not common to all gold teams.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "A helmet sits above the ground at a height that changes when a player crouches or falls, and the camera pans and zooms, so a single planar transform of box centers has a systematic error and several local optima; ranks 30 and 4 name height as a problem, and rank 9 reports that its attempt to optimize a camera matrix was trapped in local minima. A network that sees the picture can use perspective and player size to place each helmet on the field, which leaves the registration with only a simple rigid fit.",
+      "impact": "Rank 1: the mapping and registration modules scored about 0.8 with only helmets.csv, where the host's public notebook shows 0.445 private. Rank 10: 0.68 public / 0.70 private before tracking.",
+      "transfer": "When detections in an image must be aligned with positions from another sensor and the camera pose is unknown, train a network to predict the sensor-frame coordinates of each object from the image, and keep the classical registration only as a low-parameter refinement.",
+      "ranks": [1, 10],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-mat-1st-place-solution", "quote": "I guess the key difference between my solution and public notebooks is the mapping and registration modules", "note": "Author's statement, with the figure of about 0.8 using only helmets.csv"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nvnn-10th-place-solution", "quote": "Loss is only calculated at the pixels where tracking data exist", "note": "Regression network; CV about 0.7 before tracking"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/heligate-hcm-22nd-place-solution-yolov5l-deepsort-", "quote": "I simply use CPD non-rigid registration from", "note": "Rank 22 registration"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nanashi-david-30th-place-solution-affine-transform", "quote": "Get the transfomation matrix with minimum assignment cost.", "note": "Rank 30 initialization; the same post names the problems with 'z'"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/notebook-threw-exception-25th-place-solution-train", "note": "Rank 25: PointNet could not learn anything useful; gmmreg used"},
+        {"url": "https://www.kaggle.com/code/robikscube/helper-code-helmet-mapping-deepsort", "note": "Private Score 0.445 shown on the notebook page"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["image to map", "bird's eye view", "homography", "point set registration", "icp", "cpd", "coordinate regression", "camera calibration", "sensor fusion"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/i3",
+      "title": "Track consensus was fed back into the per-frame assignment and votes were weighted by frame reliability, instead of one vote after one pass",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 ran ICP and Hungarian twice, the second time with distances reduced for pairs that agree with the dominant label of the track. Rank 4 pooled labels per track with confidence-weighted scores and subtracted 100*match_score from the per-frame distance matrix for the pooled pairs. Rank 5 scaled the cost by past labels and limited the rotation search with earlier frames. Rank 9 tried the homographies of up to 60 preceding frames and iterated the voting up to 100 times. Rank 11 trained XGBoost to predict the mapping accuracy of each frame and summed these scores per track. Rank 1 reassigned labels along a track by frequency, tracking confidence and frame distance, and writes that results far from the target frame should not be weighted.",
+      "field_did": "The silver teams read assigned each frame on its own and then voted once inside a tracker cluster: rank 22 re-assigns the label with the highest sum of confidence times feature similarity, rank 25 averages labels along the track before one linear sum assignment, rank 30 lets clusters collect votes and splits them. The public pipeline applies DeepSORT to the per-frame baseline predictions. None of them describes a second assignment pass or a model of which frames to trust.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Per-frame registration fails on some frames altogether (wrong orientation, players out of view), and a plain majority vote counts those frames like the good ones. Using the consensus as a prior makes the hard frames solvable, and the hard frames are where impacts happen, which weigh 1000 times more in the metric.",
+      "impact": "No team isolates the second pass. Tracking as a whole: rank 10 went from 0.70 to 0.86 private, the rank 64 repository lists 0.23 for its XY mapping on 24 validation videos and 0.529 for DeepSort post-processing and fusion (data set not stated), and a third-party repository went from 0.288 to 0.446 on selected train samples.",
+      "transfer": "When a per-frame matching is aggregated over a track, do not stop at a majority vote: weight the votes by an estimate of how reliable each frame's matching is, and rerun the per-frame matching with the consensus as a prior in the cost.",
+      "ranks": [1, 3, 4, 5, 9, 11],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nfl-2nd-half-4th-place-solution", "quote": "I subtract 100*match_score to bias the matrix towards cluster ensembling output.", "note": "Linear regression step"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-nksm-9th-place-solution", "quote": "I tried homography matrices in 60 preceding frames and selected one with best cost.", "note": "Later frames"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-mat-1st-place-solution", "quote": "Assignment results far from the target frame should not be weighted.", "note": "Tracker and reassignment"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/fantastic-hirarin-3rd-place-solution-yolov5-deepso", "note": "Stage 5 repeats stage 3 with a cost matrix that favors the dominant DeepSort label and the team"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/d-imanishi-11th-place-solution", "note": "Post-processing: XGBoost predicts per-frame mapping accuracy"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/kl-5th-place-solution", "note": "Past labels as a gravity feature; side fixed by majority vote over the first 50 frames"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/heligate-hcm-22nd-place-solution-yolov5l-deepsort-", "quote": "and then re-assign label that has the highest score.", "note": "Rank 22: one vote per track"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/notebook-threw-exception-25th-place-solution-train", "quote": "By far the most important part of this algorithm was label averaging (using tracking information)", "note": "Rank 25"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nvnn-10th-place-solution", "quote": "apply tracking boost my CV to 0.9", "note": "Size of the tracking step for rank 10"},
+        {"url": "https://github.com/AlvinAi96/kaggle-NLF-helmet-assignment", "quote": "deepsort postprocessing and fusion: 0.529", "note": "Rank 64 README; the XY mapping is listed with 0.23 on 24 validation videos"},
+        {"url": "https://github.com/qAp/nfl_helmet_assignment_kaggle", "quote": "Evaluation on selected train samples", "note": "Table heading; 1D mapping 0.288, with pretrained DeepSORT 0.446"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["label voting", "temporal consistency", "two-pass assignment", "track consensus", "tracklet", "frame reliability", "deepsort postprocessing", "temporal prior"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/i4",
+      "title": "An own high-resolution helmet detector replaced the host's baseline boxes; it was needed for gold and did not suffice for it",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Every gold team read used a detector of its own, most of them at 1280 or above: rank 1 a two-stage FCOS-like model whose first stage predicts the average helmet size and resizes the frame by it, rank 2 YOLOv5 upsampled from 1280 to 1664, rank 5 yolov5x6 at 1280 and 1472 with WBF and flip TTA, ranks 3, 4, 9 and 11 YOLOv5 variants at 1280, and rank 10 a YOLOv5 that it says it optimized from public code, at a size it does not state. Rank 3 left the sideline helmets out of training and lowered the confidence and IoU thresholds because helmets in an impact are often only partly visible. Rank 4 left the sideline boxes out of its 1280 fine-tuning stage and ran detection at confidence 0.03 and IoU 0.2, without giving a reason for these values.",
+      "field_did": "Ranks 30 and 39 used only the provided boxes ('Just using boxes offered', 'No custom detector was used'), and so did the public notebook pipeline and the third-party repository read. Ranks 22 and 25 did train YOLOv5 detectors (rank 25 five yolov5x6 models with WBF) and still finished at 0.793 and 0.762, so the detector alone does not explain the distance to gold.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A missed helmet cannot be labeled, and a false or missing box also shifts the registration of all the others. Helmets in an impact are partly hidden and count 1000 times more, so recall at low confidence on small and occluded helmets decides most of the score.",
+      "impact": "Rank 9: its final submission with the baseline detections scored 0.803 private / 0.841 public, from which the author concludes that YOLO improved the score by 0.057 (the split is not named); the score jumped by about 0.1 when the detector was first added. Rank 5: ground-truth boxes gave about 0.958 CV on the training set.",
+      "transfer": "When the host hands out intermediate predictions (boxes, masks, keypoints) together with the labels to train a model for them, measure early how much the final metric gains from perfect intermediate predictions, and retrain that stage at higher resolution before tuning what comes after it.",
+      "ranks": [1, 2, 3, 4, 5, 9, 10, 11],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-nksm-9th-place-solution", "quote": "So I tried training a YOLO detector to suppress this false negative.", "note": "With the ablation 0.803 private / 0.841 public for baseline detections"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nfl-2nd-half-4th-place-solution", "quote": "Training our own model was better than using the baseline helmets", "note": "Helmet detection section"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/kl-5th-place-solution", "quote": "I found that the detector performance greatly impacted my CV.", "note": "Ground-truth boxes about 0.958 CV"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/fantastic-hirarin-3rd-place-solution-yolov5-deepso", "quote": "Since helmets with impact are often only partially visible, I had to set lower thresholds for confidence and iou.", "note": "Stage 1"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/tito-2nd-place-solution", "quote": "I trained YoloV5 with only supplemental photos.", "note": "With the upsampling from 1280 to 1664"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-mat-1st-place-solution", "quote": "2 stage detector to find helmets.", "note": "Rank 1; the first stage predicts the average helmet size"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nvnn-10th-place-solution", "quote": "I just use the public source code and optimize it to this competition.", "note": "Rank 10 on its YOLOv5; no image size given"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/d-imanishi-11th-place-solution", "quote": "Input size:1280x1280", "note": "Rank 11, YOLOv5l trained on 9947 images"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/vladimir-zhuravlev-39th-place-solution", "quote": "No custom detector was used, only raw bboxes from test_baseline_helmets.csv.", "note": "Rank 39"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nanashi-david-30th-place-solution-affine-transform", "quote": "Just using boxes offered and strandard DeepSORT.", "note": "Rank 30"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["yolov5", "baseline boxes", "detector", "high resolution", "small objects", "recall", "upper bound with ground truth", "oracle experiment", "confidence threshold"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/i5",
+      "title": "Rank 3's validation on 24 videos agreed with both leaderboards, while public-only feedback misjudged single components by up to 0.04",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 3 reports a validation score on 24 videos (0.9102; how they were chosen is not stated) and landed at 0.910 public and 0.904 private. Rank 5 computed CV on the training videos, among other things with ground-truth boxes (about 0.958), to find which stage limited the score, and rank 10 reports a CV for each step (0.7, then 0.9 with tracking).",
+      "field_did": "Rank 30 reports a score of 100% in most cases on the first 20 frames and fell from 0.814 public to 0.732 private. Rank 4, a gold team, reports two decisions that the public score got wrong: its custom tracker was its best submission on private and was left out because it scored significantly worse on public, and its jersey number model was worth +0.042 on public (0.841 to 0.883) and -0.002 on private (0.890 to 0.888). Rank 5 writes that it perhaps should have evaluated more carefully: two detectors that differ in training length gave 0.911 and 0.885 private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "An impact helmet weighs 1000 times a normal one, so the score of a test split rests on a small number of frames, and one swapped label in an impact moves it visibly. Differences of a few hundredths on the public split are therefore within noise, and only a validation set with many videos can rank components. That rank 30's drop was caused by its missing validation is this record's reading; the write-up reports the two scores and the result on the first 20 frames.",
+      "impact": "Rank 3: validation 0.9102, public 0.910, private 0.904. Rank 4: jersey model +0.042 public and -0.002 private. Rank 30: 0.814 public to 0.732 private.",
+      "transfer": "When the metric puts a very large weight on rare events, expect the public score to be decided by few samples: build a validation set of whole videos with the official metric, and keep a component only if it helps there.",
+      "ranks": [3, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/fantastic-hirarin-3rd-place-solution-yolov5-deepso", "note": "Validation score on 24 videos 0.9102, public LB 0.910, private LB 0.904"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/kl-5th-place-solution", "quote": "The scores were definitely highly variable within most of the top positions", "note": "Closing remarks, with the 10-epoch and 34-epoch detector scores"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nfl-2nd-half-4th-place-solution", "quote": "Once the pipeline is strong, jersey number model's effect is not very significant.", "note": "Comment with the ablation table; the custom tracker is described in the post"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nanashi-david-30th-place-solution-affine-transform", "note": "Public LB 0.814, private LB 0.732; score of 100% in most cases on the first 20 frames; no validation set is mentioned"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nvnn-10th-place-solution", "quote": "I am able to reach a CV of 0.7 (0.68 public and 0.7 private).", "note": "Rank 10; with tracking CV 0.9, public 0.85, private 0.86. The data behind the CV is not stated"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["local validation", "public vs private", "impact weight", "noisy metric", "shake-up", "trust cv", "ablation"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/i6",
+      "title": "Ensembling at the level of assignments, after matching, instead of fusing boxes before it",
+      "category": "ensembling_stacking",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 ran four detectors through the pipeline and took the weighted average of the models' player-assignment matrices before the Hungarian step. The author says this ensembles multi-frame and multi-model predictions, calls it a late WBF in a comment, and reports it as better than normal WBF. Rank 4 alternated two different 2D mappings frame by frame, so that both feed the per-track label pooling with equal weight.",
+      "field_did": "Ranks 22 and 25 ensembled only the detector: rank 22 three checkpoints of one YOLOv5l, rank 25 five yolov5x6 folds fused with WBF, each followed by one registration and one assignment. Gold rank 5 also fused its detectors at the box level with WBF; rank 3 trained two YOLOv5 models and does not say how it combined them.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Box fusion improves the boxes and leaves a single registration, which can still fail on a frame. Averaging assignment evidence lets a second detector or a second mapping correct a failed registration, and the errors of different mappings are less correlated than the errors of different detector checkpoints.",
+      "impact": "Rank 4: alternating its two 2D mappings gave 0.878 public / 0.857 private, against 0.860 / 0.826 for one of them alone (the score of the other alone is not given). Rank 1 gives no number in the text.",
+      "transfer": "When a pipeline ends in a discrete assignment, run each model through to the cost or vote matrix and average there, and prefer members that differ in the matching stage over more checkpoints of the detector.",
+      "ranks": [1, 4],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-mat-1st-place-solution", "quote": "It works better than normal WBF which ensembles the results of bounding boxes and detection confidences only.", "note": "Ensemble section"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nfl-2nd-half-4th-place-solution", "quote": "Alternating mapping at each frames gives equal weight to both mapping for the final cluster assignment.", "note": "Team comment with the scores of the mappings"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/notebook-threw-exception-25th-place-solution-train", "quote": "We then fused the boxes using WBF", "note": "Rank 25"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/heligate-hcm-22nd-place-solution-yolov5l-deepsort-", "quote": "My submission is the ensemble of 3 checkpoints that have the highest mAP.", "note": "Rank 22"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["late fusion", "wbf", "weighted box fusion", "assignment matrix averaging", "hungarian", "ensemble of mappings", "pipeline ensemble"]
+    },
+    {
+      "id": "nfl-health-and-safety-helmet-assignment/i7",
+      "title": "Motion and IoU trackers with a short memory did the tracking; effort on appearance ReID paid little because helmets of one team look alike",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 1, 2 and 11 describe trackers other than DeepSORT: rank 1 a simple IoU tracker because it is fast and accurate enough, rank 2 one based on SORT with the team as a step function against links across teams, and rank 11 its own tracker with optical flow (it gives no reason for building one). Rank 4 describes a DeepSORT pipeline, but its late custom tracker (team-model similarity combined with IoU), which it set aside for its public score, was its best on private. The gold teams that kept DeepSORT set it to forget fast (rank 9: MAX_AGE 2, rank 5: low max age and high IoU) and found ReID retraining marginal (rank 5) or not working (rank 9). The host comments under the rank 4 post that it was interesting to see teams do better without DeepSORT altogether.",
+      "field_did": "The lower-ranked teams read kept DeepSORT with its appearance features at the center: rank 22 used the pretrained ReID weights and feature similarity for its votes, rank 25 trained the ReID model on 1k+ classes of competition crops for a gain it describes as 'a bit', rank 30 used standard DeepSORT, and the rank 64 team ran two DeepSort trackers. Gold ranks 3, 5, 9 and 10 used DeepSORT as well, so the tracker type does not separate gold from silver; that the appearance model was a poor place to invest is this record's reading of the reports.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "Appearance embeddings separate identities that look different. Here eleven players wear the same helmet, so the embedding can tell at most the team, and a long tracker memory joins tracks of different players of one team after an occlusion. A track that mixes two players poisons every vote taken on it.",
+      "impact": null,
+      "transfer": "When the tracked objects of a class look identical, use the appearance model only for what it can separate (the class), keep the tracker's memory short and its IoU gate strict so that tracks break instead of merging, and spend the effort on re-identifying through the external data.",
+      "ranks": [1, 2, 4, 11],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/tito-2nd-place-solution", "quote": "I introduced the helmet image feature as a step-function to avoid tracking the same person across different teams.", "note": "Tracking section, with the remark that image-feature distance may not suit identical helmets"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/nfl-2nd-half-4th-place-solution", "note": "Custom tracker: best private submission of the team, lower public. Host comment on teams doing better without DeepSORT"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/d-imanishi-11th-place-solution", "quote": "I created my original tracking algorithm.", "note": "Tracking section"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/kl-5th-place-solution", "quote": "Standard deepsort seemed to just work here, and the parameters seemed to indicate that low max age, high iou is preferable.", "note": "Counter-example among gold teams; fast-reid retraining listed as marginal"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/notebook-threw-exception-25th-place-solution-train", "quote": "We trained DeepSort using comp data (which boosted LB by a bit).", "note": "Rank 25"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-mat-1st-place-solution", "quote": "I applied simple IoU tracker because it's fast and enough accurate.", "note": "Rank 1; no comparison with DeepSORT"},
+        {"url": "https://www.kaggle.com/competitions/nfl-health-and-safety-helmet-assignment/writeups/k-nksm-9th-place-solution", "quote": "Training ReID models using torchreid", "note": "Rank 9, listed under what it could not make work; DeepSORT with MAX_AGE 2"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["deepsort", "sort", "iou tracker", "reid", "re-identification", "identical objects", "max age", "id switch", "multi-object tracking", "mot"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 18,
+    "limitations": "The leaderboard extract lacked the rows for ranks 1, 2, 5, 9, 10 and 21 and stopped at rank 49, so the team names of ranks 1, 2, 5, 9 and 10 are the write-up authors' handles, their leaderboard scores were not read (ranks 9 and 10 carry scores from their write-ups), and the bronze cutoff is unknown. The overview returned only the evaluation section: the team count (825) and the year come from the index row, and the code-competition trait rests on the private score shown on the host's notebook page and on rank 5's statement that its submission ran for about 8 hours, not on the rules page; the run-time limit was not read. Rank 64's rank and medal come from its GitHub README, which also gives 833 as the team total in one place. The ablation table and score history of the rank 1 write-up are images and were not read. The write-ups of ranks 21 and 23 and the 'All solutions' thread were not fetched, and the public baseline notebook by its7171 was not fetched, so the description of the public pipeline rests on the host's notebook page (headings and score only), on a third-party README and on what the write-ups say. Public leaderboard ranks were not read. The quotes passed through the extraction model and may differ from the pages in punctuation."
+  }
+}

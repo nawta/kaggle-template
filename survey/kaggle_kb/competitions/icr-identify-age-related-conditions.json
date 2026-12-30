@@ -1,0 +1,559 @@
+{
+  "schema_version": 1,
+  "slug": "icr-identify-age-related-conditions",
+  "title": "ICR - Identifying Age-Related Conditions",
+  "url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions",
+  "year": 2023,
+  "kind": "featured",
+  "domains": ["tabular"],
+  "task_types": ["binary_classification"],
+  "traits": [
+    "small_data",
+    "high_shakeup",
+    "tiny_public_lb",
+    "cv_lb_mismatch",
+    "anonymized_features",
+    "class_imbalance",
+    "custom_metric",
+    "train_test_shift",
+    "code_competition"
+  ],
+  "metric": "Balanced logarithmic loss (the queue index lists it as Weighted Multiclass Loss); lower is better",
+  "n_teams": 6430,
+  "summary": "Predict whether a person has one of three age-related conditions (binary Class) from about 56 anonymized health measurements, with only 617 training rows. A training-only metadata file (greeks) gives the condition type Alpha, three further categorical attributes Beta, Gamma and Delta, and a collection date Epsilon that is missing for part of the train set. Fold scores swung between about 0.05 and 0.4, the public leaderboard was scored on very few rows, and almost any gain in CV or public score could be noise.",
+  "baseline": "Three public starting points recur in the write-ups. (a) datafan07's 'ICR simple EDA baseline': rank 30 reports that the unmodified notebook scored 0.37816 private, which is the score at which ranks 43 to 49 tie, inside the silver zone. (b) aikhmelnytskyy's 'public-krni-pdi-with-two-additional-models', an ensemble of two XGBoost and two TabPFN classifiers that ranks 9 and 15 started from; using greeks Epsilon as a time feature with max+1 for test rows was what rank 2 calls a common approach. (c) The highest public-LB code added probability balancing between class A and B+D+G plus a hard threshold of the form p0[p0 > 0.65] = 1 (described in a third-party repo README), and teams then stacked, tuned, and engineered features against the public score. A third-party README also says a single CatBoost without feature engineering could reach silver.",
+  "what_separated_top": "The gold zone is mostly simple, lightly tuned models: default CatBoost or XGBoost, sometimes with the training-only greeks turned into stacked intermediate targets, and one heavily regularized DNN at rank 1. Ranks 5 and 7 submitted theirs early and kept them, rank 5 after later approaches did not help on public. The field kept improving CV and the public score with thresholding post-processing, hyperparameter search, multi-stage stacking and pseudo labels, and those gains reversed on private (the public first place finished 3618th). Several gold write-ups and many commenters say luck was a large part of the final order, so the transferable part is the risk posture, not a specific model.",
+  "leaderboard_note": "Private balanced log loss: rank 1 0.30626, rank 2 0.32586, rank 4 0.34077, rank 8 0.34858, gold cutoff (rank 22) 0.37093, first silver (rank 23) 0.37160, ranks 43 to 49 tied at 0.37816. Ranks 3, 9 and 28 were missing from the leaderboard extract and the bronze cutoff was not read. Public scores were far lower than private for several teams: rank 1 0.14 public, rank 4 0.16 public and 0.34 private, rank 8 0.19 and 0.34, and a team with 0.11 public scored 0.62 private. The gap was small for the rank 475 CNN (0.36 public, 0.40 private). A commenter reports that the public first-place team finished 3618th on private; rank 40 gained over 3283 positions.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 to 49 through the reader proxy; ranks 3, 9 and 28 were missing. Medals shown: gold to rank 22, silver from rank 23."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry at offset 190000 lists 16 write-up URLs for ranks 1 to 40."},
+    {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/discussion/430781", "kind": "kaggle_discussion", "access": "fetched", "note": "Post-mortem thread 'Things that didn't work could still teach us something' by Tilii (rank 2555), with comments by CPMP and others on the shake-up."},
+    {"url": "https://github.com/fan2goa1/kaggle-ICR", "kind": "github", "access": "fetched", "note": "README fetched from raw.githubusercontent.com. A participant's repo that describes the public baseline, the post-processing of the highest public-LB code, and an unselected best submission that cost a silver medal."},
+    {"url": "https://medium.com/@mohneesh0/292-6431-top-5-icr-identifying-age-related-conditions-kaggle-challenge-writeup-b30263e19562", "kind": "blog", "access": "search_summary", "note": "Rank 292 of 6431 write-up; the search summary says the author refused the thresholding trick and trusted CV over the public leaderboard on 617 rows."},
+    {"url": "https://www.kaggle.com/code/vadimkamaev/postprocessin-ensemble", "kind": "kaggle_notebook", "access": "not_accessed", "note": "The highest-scoring public notebook according to rank 8, who says it appears to use post-processing."},
+    {"url": "https://www.kaggle.com/code/datafan07/icr-simple-eda-baseline", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Public baseline that rank 30 used almost unchanged."},
+    {"url": "https://www.kaggle.com/code/aikhmelnytskyy/public-krni-pdi-with-two-additional-models", "kind": "kaggle_notebook", "access": "not_accessed", "note": "Public XGBoost plus TabPFN ensemble that ranks 9 and 15 started from."}
+  ],
+  "solutions": [
+    {
+      "id": "icr-identify-age-related-conditions/r1",
+      "rank": 1,
+      "team": "room722",
+      "medal": "gold",
+      "score": "0.30626",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430843", "kind": "kaggle_writeup", "access": "fetched", "note": "Write-up 'How on earth did I win this competetion', with comments including CPMP's questions."},
+        {"url": "https://www.kaggle.com/room722/icr-adv-model", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A solo entry with a DNN built on a Variable Selection Network (the idea from arXiv 1912.09363), with very high dropout and no feature scaling. Training was unstable, so each of 10 folds was trained 10 to 30 times and the 2 best models per fold by CV were kept. The final probabilities were reweighted following a public notebook. The author did not use the greeks and calls the win lucky.",
+      "key_points": [
+        "Variable Selection Network DNN: each feature passes through its own linear projection with 8 neurons instead of MinMaxScaler or StandardScaler; standardization made CV worse",
+        "Dropout of 0.75, 0.5 and 0.25 on the three main layers",
+        "10-fold CV, each fold repeated 10 to 30 times, 2 best models per fold kept by CV score; fold scores ranged from 0.25 to 0.05",
+        "A 'hardness to predict' label from a baseline DNN's out-of-fold predictions (1 if y=1 and pred < 0.2, or y=0 and pred > 0.8) was used only for 'better splits during cross-validation', worth 0.02",
+        "Probability reweighting at the end, following SAMUEL's public TabPFN notebook, 'worked really good'",
+        "Missing values filled with the median; public LB 0.14"
+      ],
+      "what_didnt_work": [
+        "Gradient boosting overfit, though the author tuned it little",
+        "The greeks were useless, possibly because they are absent from the test data",
+        "Feature engineering led to overfitting",
+        "Standardizing the features made CV worse"
+      ],
+      "stack": ["dnn", "variable-selection-network", "dropout", "repeated-training", "difficulty-stratified-cv", "probability-reweighting", "median-imputation"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r2",
+      "rank": 2,
+      "team": "Banana Overfit Capybaras",
+      "medal": "gold",
+      "score": "0.32586",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430860", "kind": "kaggle_writeup", "access": "fetched", "note": "Write-up 'Wow and our solution' by opamusora, with comments on the removed rows."},
+        {"url": "https://www.kaggle.com/code/opamusora/main-notebook", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A simple average of CatBoost with default parameters, XGBoost with parameters from a public notebook, and TabPFN, validated with a 4-split StratifiedKFold. The author's distinctive move was to drop every training row whose time (greeks Epsilon) is missing, because those rows formed a cluster far from the rest, and to keep that choice although it lowered CV.",
+      "key_points": [
+        "Removed training rows where time is None; a commenter notes these were about 23% of the train set and all Class 0. The removal lowered CV and was kept anyway",
+        "Time used as a feature with max(time)+1 for test rows, which the author calls a common approach",
+        "CatBoost with default parameters, XGBoost with public-notebook parameters, TabPFN; simple average",
+        "Manual permutation feature importance: dropped any column that made the score even slightly worse, about 20 features",
+        "NaN filled with -100; UMAP followed by KMeans cluster labels gave a small gain",
+        "Simple 4-split StratifiedKFold"
+      ],
+      "what_didnt_work": [
+        "LightGBM consistently lowered CV and was dropped",
+        "Optuna hyperparameter tuning",
+        "Stacking gave little",
+        "Extracting embeddings from TabPFN and fine-tuning TabPFN"
+      ],
+      "stack": ["catboost", "xgboost", "tabpfn", "umap", "kmeans", "permutation-importance", "row-removal", "simple-average"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r3",
+      "rank": 3,
+      "team": "siguo",
+      "medal": "gold",
+      "score": "not read (the rank 3 row was missing from the leaderboard extract; it lies between 0.32586 and 0.34077)",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430978", "kind": "kaggle_writeup", "access": "fetched", "note": "Short write-up; the comments discuss the shake-up."},
+        {"url": "https://www.kaggle.com/code/junyang680/icr-lightgbmbaseline", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A CatBoost model on a cross calculation of all features (ratios in the author's initial idea), with parameters adapted from public notebooks. The author planned to filter these features by correlation but ran out of time and submitted all of them, and was surprised by the result.",
+      "key_points": [
+        "Cross calculation of all features (ratios in the author's initial idea), without any filtering",
+        "CatBoost was one of the two things that mattered, next to the cross-calculated features: a LightGBM on the same features scored 0.22 public and 0.38 private",
+        "The CatBoost model scored 0.21 public",
+        "Parameters came from public notebooks"
+      ],
+      "what_didnt_work": [
+        "LightGBM on the same features: 0.38 private, outside the gold zone"
+      ],
+      "stack": ["catboost", "lightgbm", "feature-ratios", "pairwise-features"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r4",
+      "rank": 4,
+      "team": "Andrej Vetrov",
+      "medal": "gold",
+      "score": "0.34077",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431173", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/andrejvetrov/third?scriptVersionId=131958512", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "The author's third submission: a CatBoostClassifier with no hyperparameter tuning and no feature elimination, on features extended with predicted probabilities of CatBoost models for each value of Alpha, Beta, Gamma and Delta and with a row_id from sorting by Epsilon. Later attempts to add complexity brought no CV gain and less stable results, so the author stopped.",
+      "key_points": [
+        "CatBoost models per value of Alpha, Beta, Gamma and Delta; their predicted probabilities become features of the final CatBoost",
+        "Final CatBoostClassifier without any hyperparameter tuning or feature elimination; 5-fold CV with simple averaging of test predictions",
+        "Missing feature values filled recursively by CatBoostRegressor with default hyperparameters",
+        "Unknown Epsilon filled with its minimum; row_id is the row number after sorting train and test by Epsilon",
+        "The third attempt scored 0.16 public and 0.34 private"
+      ],
+      "what_didnt_work": [
+        "Predicting Epsilon and row_id",
+        "Expanding the feature space with engineered features",
+        "More complicated gap filling",
+        "All three gave no CV improvement and less stable results; the author concluded they only lead to overfitting"
+      ],
+      "stack": ["catboost", "greeks-stacking", "model-based-imputation", "default-hyperparameters"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r5",
+      "rank": 5,
+      "team": "Cihat Emre Çeliker",
+      "medal": "gold",
+      "score": "0.34512",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430907", "kind": "kaggle_writeup", "access": "fetched", "note": "The ablation without greek stacking is in the author's comment."},
+        {"url": "https://www.kaggle.com/code/celiker/icr-5-place-solution/notebook", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A basic CatBoost on the original features plus stacked probabilities from models trained for each of Alpha, Beta, Gamma and Delta, validated with RepeatedStratifiedKFold (5 splits, 5 repeats). The author expected the shake-up, submitted a couple of basic solutions months before the deadline, and kept them.",
+      "key_points": [
+        "Models trained for each of Alpha, Beta, Gamma and Delta, with their probabilities stacked as features: without the greek stacking the private score was 0.4, against 0.34512 with it",
+        "RepeatedStratifiedKFold(n_splits=5, n_repeats=5) with a basic CatBoost",
+        "LightGBM imputer models for every feature; removing them did not change the score",
+        "Submitted basic solutions months before the deadline and did not replace them"
+      ],
+      "what_didnt_work": [
+        "Brute-force feature engineering and other modeling did not improve the public score, so the early solution stayed as the final submission",
+        "The imputers made no difference"
+      ],
+      "stack": ["catboost", "greeks-stacking", "repeated-stratified-kfold", "lightgbm-imputer"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r6",
+      "rank": 6,
+      "team": "Diego Silva",
+      "medal": "gold",
+      "score": "0.34696",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431048", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/diegosilvadefrana/notebooke87ef51e7e/notebook", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "An XGBoost-only soft-voting ensemble. A random forest ranked features by gini importance to drop the less useful ones, Bayesian optimization was run several times to collect several good XGBoost parameter sets, a grid search scored by ROC AUC refined them, and the mean probability of the resulting models is the prediction.",
+      "key_points": [
+        "Feature elimination by random forest gini importance",
+        "Several Bayesian optimization runs give several XGBoost parameter sets; the models are averaged (soft vote)",
+        "GridSearchCV with ROC AUC as the tuning score, chosen because the data is slightly imbalanced and binary",
+        "Missing values filled by linear interpolation with pandas interpolate",
+        "No neural network: the author judged the data too small for a reliable dev set"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "bayesian-optimization", "gridsearchcv", "random-forest-feature-selection", "soft-voting"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r7",
+      "rank": 7,
+      "team": "Manthan Bhagat",
+      "medal": "gold",
+      "score": "0.34752",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431028", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/manthanbhagat/simple-baseline-add-greeks-features/notebook", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A two-stage CatBoost pipeline. Stage one predicts the label-encoded Beta, Gamma and Delta from the features in 5 folds; stage two predicts the multiclass Alpha from all features plus those predictions, and the Class 1 probability is the sum of the B, D and G probabilities. The author made a few submissions early and stopped because a heavy shake-up was expected.",
+      "key_points": [
+        "Beta, Gamma and Delta are highly predictive but given only for train, so they are predicted first and fed to the final model",
+        "Final model is a multiclass CatBoost on Alpha; P(Class 1) = P(B) + P(D) + P(G), P(Class 0) = P(A)",
+        "5-fold multilabel stratified split on the greeks values",
+        "NaN filled with 0, EJ label encoded; no tuning described",
+        "Stopped working on the competition after a few early submissions"
+      ],
+      "what_didnt_work": [],
+      "stack": ["catboost", "greeks-stacking", "multiclass-alpha", "multilabel-stratified-kfold"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r8",
+      "rank": 8,
+      "team": "Clayton Kjos",
+      "medal": "gold",
+      "score": "0.34858",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/clayton-kjos-8th-place-solution-for-the-icr-identi", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Four ensembles of XGBoost and TabPFN predict Class and the Alpha conditions B, D and G separately; the positive probability averages the Class prediction with the max of B, D and G, and the negative one averages it with the min. Missing values are imputed by XGBoost regressors. The author tested Optuna tuning and post-processing and left both out because they made the leaderboard scores worse.",
+      "key_points": [
+        "Predicting each condition (Alpha B, D, G) in addition to Class was 'more effective than predicting class alone'",
+        "XGBoost-regressor imputation instead of the median: public improved by 0.04, private unchanged",
+        "Optuna with 200 trials per model made public and private worse by 0.01 to 0.05",
+        "Post-processing that pushed values toward 0 or 1 took the training score from about 0.5 to about 0.04 and made public and private significantly worse",
+        "Probabilities balanced per model and in aggregate instead of XGBoost class weights; features with importance <= 0 removed iteratively",
+        "The submission scored 0.19 public and 0.34 private; the write-up also mentions 'a better performing notebook (Private 0.33)' that ignored the Class model and used all features"
+      ],
+      "what_didnt_work": [
+        "Optuna hyperparameter tuning: 0.01 to 0.05 worse on public and private",
+        "Fine-tuning XGBoost overfit",
+        "Post-processing toward 0 or 1, and ratio-based post-processing"
+      ],
+      "stack": ["xgboost", "tabpfn", "per-condition-models", "model-based-imputation", "probability-balancing"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r9",
+      "rank": 9,
+      "team": "Anna",
+      "medal": "gold",
+      "score": "not read (the rank 9 row was missing from the leaderboard extract; it lies between 0.34858 and 0.35326)",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430906", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A hedge across two differently built pipelines, motivated by concern about overfitting. Part one follows the public XGBoost plus TabPFN notebook with oversampling and Epsilon as a time feature; part two drops Epsilon, scales the features, selects 40 of them and averages XGBoost and LightGBM over 15 folds. The final blend weights part one 3 and each part-two model 1.",
+      "key_points": [
+        "Part one: two XGBClassifiers and two TabPFNClassifiers, oversampling, Epsilon with Epsilon.max()+1 for test, 5-fold CV picking the best model",
+        "Part two: no Epsilon, feature scaling, 40 selected features, XGBClassifier and LGBMClassifier with a 15-fold ensemble mean",
+        "Weighted mean with weights 3, 1, 1",
+        "The mix of models and preprocessing was chosen because technique effectiveness was hard to judge on so small a dataset"
+      ],
+      "what_didnt_work": [
+        "Post-processing ('obviously!')",
+        "Other models such as tree classifiers and neural networks",
+        "Greeks fields other than Epsilon"
+      ],
+      "stack": ["xgboost", "tabpfn", "lightgbm", "oversampling", "feature-selection", "weighted-blend"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r15",
+      "rank": 15,
+      "team": "Hard Money Sniper",
+      "medal": "gold",
+      "score": "0.36331",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431415", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo entry that started from the public XGBoost plus TabPFN notebook and changed the validation: nested k-fold with StratifiedKFold, keeping the full models of the outer folds instead of the best model of each fold. The ensemble is diverse, uses probability reweighting, trains on greeks Alpha, and leaves Epsilon out because of possible data drift.",
+      "key_points": [
+        "Nested k-fold with StratifiedKFold to simulate a local verification; the full outer-fold models are kept, not the best per fold",
+        "Diverse ensemble with probability reweighting",
+        "greeks Alpha incorporated into training",
+        "Epsilon avoided because of potential data drift"
+      ],
+      "what_didnt_work": [
+        "De-anonymizing the features and deriving new ones did not help the author",
+        "Feature selection by target permutation: rankings by gain and by split did not agree",
+        "Optuna, post-processing and oversampling"
+      ],
+      "stack": ["xgboost", "tabpfn", "nested-cv", "probability-reweighting", "multiclass-alpha"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r30",
+      "rank": 30,
+      "team": "Daikon99",
+      "medal": "silver",
+      "score": "0.37426",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/432084", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "The public 'ICR simple EDA baseline' notebook with one change: the stratified k-fold also stratifies on EJ. The author submitted a few times early, moved to another competition, and did not expect a medal.",
+      "key_points": [
+        "The unmodified public baseline scored 0.37816 private, a silver-level score",
+        "Adding EJ to the stratification of the folds improved private from 0.37816 to 0.37426",
+        "No other change: 'I haven't done anything special'"
+      ],
+      "what_didnt_work": [],
+      "stack": ["public-notebook-baseline", "stratified-kfold"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r40",
+      "rank": 40,
+      "team": "Davide Stenner",
+      "medal": "silver",
+      "score": "0.37719",
+      "sources": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/432726", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/code/stenford23/icr-inference-contrastive-retriever/notebook?scriptVersionId=130640859", "kind": "kaggle_notebook", "access": "not_accessed"}
+      ],
+      "summary": "A contrastive approach adapted from SetFit to compensate for the 617 training rows: a LightGBM classifier takes the absolute feature differences of a pair of rows and predicts whether they share a class. At inference each test row is paired with every training row and the score is prob_1 / (prob_0 + prob_1) over the class-wise means. The author gained over 3283 positions on private.",
+      "key_points": [
+        "Pairwise LightGBM on absolute feature differences, plus pair statistics (share of zero differences, mean, std and median of the differences)",
+        "Training pairs sampled at a 1:5 ratio with duplicates removed; boosting rounds chosen by AUC early stopping",
+        "Each prediction averages 617 pairwise comparisons, which acts as an ensemble",
+        "Stratified CV on the Alpha column"
+      ],
+      "what_didnt_work": [
+        "Metric learning with DNN and TabNet did not beat LightGBM in CV under any loss tried (cosine similarity, MSE, contrastive loss)",
+        "Contrastive learning on the Alpha column",
+        "Weighting individual training observations"
+      ],
+      "stack": ["lightgbm", "contrastive-learning", "pairwise-classification", "setfit-style", "retrieval-inference"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/r475",
+      "rank": 475,
+      "team": "something4kag",
+      "medal": "unknown",
+      "score": "not read; the title's 0.37649 is a post-competition private score",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/something4kag-475-post-0-37649-place-solution-for-", "kind": "kaggle_writeup", "access": "fetched", "note": "The rank is read from the title tag '[475 Post 0.37649]'; the text does not define it. Rank 475 of 6430 would fall in the bronze zone, but the leaderboard extract stopped at rank 49."}
+      ],
+      "summary": "A table-to-image CNN: features are log-transformed, extended with combination columns, weighted PCA and percentile differences, laid out as 16x16 images, and fed to a small three-block CNN with an Alpha head and a Class head, with separate models per EJ value. The author's better CNN (private 0.40326) was not among the final selections because its public score of 0.36 looked disappointing.",
+      "key_points": [
+        "An earlier CNN had CV 0.138855 and public 0.36356 and scored 0.40326 private; it was 'regrettably' not selected as a final submission",
+        "CV improvements of the CNN mostly carried over to private even when public was weak, and its public to private gap was smaller than for many other models",
+        "Post-competition best: private 0.37649, public 0.32110, CV 0.168",
+        "A tabular XGBoost, LightGBM and TabPFN variant based on a public notebook scored 0.48347 private, and 0.42157 with weighted PCA features added",
+        "MultilabelStratifiedKFold on Class, Alpha and Gamma; AdamW, cyclical learning rate, batch size 8"
+      ],
+      "what_didnt_work": [
+        "Epsilon in the CNN data or in the CV splits did not help",
+        "Larger inputs of 25x25 or 28x28, even with more dropout",
+        "More feature combinations, more percentiles and other seeds gave no clear gain"
+      ],
+      "stack": ["cnn", "table-to-image", "weighted-pca", "multilabel-stratified-kfold", "adamw"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/u1",
+      "rank": null,
+      "team": "Definitely didn't use stacking (Muhammad Ahmed, Cody_Null, Mohamed Eltayeb, Reacher)",
+      "medal": "unknown",
+      "score": "selected submissions scored 0.62 and 0.48 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/definitely-didn-t-use-stacking-our-solution-cv-0-1", "kind": "kaggle_writeup", "access": "fetched", "note": "Titled '(Our solution) CV 0.12 - Public 0.11 - Private 0.62'. The team name is taken from the URL slug; the final rank is not stated."}
+      ],
+      "summary": "A team that kept improving CV and public score with a 20-fold, 20-bag StratifiedKFold on Alpha: tuned LightGBM with undersampling, date features, per-disease models, EJ-split models, multi-stage stacking and pseudo labels. Their submission log shows every later submission scoring worse on private than the first (0.43 to 0.73 against 0.38), though not worse at each step, and their first, almost unprocessed LightGBM was their best private score.",
+      "key_points": [
+        "Tuned LightGBM with undersampling 0.7: CV 0.20, public 0.18, private 0.38, the best private of the whole log",
+        "Stacking of LightGBM, SVM and others (first selected submission): CV 0.125, public 0.11, private 0.62",
+        "Pseudo labeling: CV 0.125, public 0.14, private 0.73",
+        "Per-disease models with per-disease feature selection: CV 0.113, public 0.17, private 0.58",
+        "Third-stage stacking: CV 0.09, public 0.14, private 0.63; with EJ split, per-disease models and CatBoost (second selected): CV 0.10, public 0.15, private 0.48",
+        "Date feature: CV 0.144, public 0.14, private 0.43; years in three groups: CV 0.128, public 0.16, private 0.50"
+      ],
+      "what_didnt_work": [
+        "Every later submission scored worse on private than the first, though not worse at each step; the team sums it up as 'the better cv and public, the worse is private'",
+        "Nearest-neighbor target features worsened CV and were not submitted",
+        "Pseudo labeling gave the worst private score, 0.73"
+      ],
+      "stack": ["lightgbm", "svm", "catboost", "multi-stage-stacking", "pseudo-labeling", "undersampling", "per-disease-models", "bagging"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "icr-identify-age-related-conditions/i1",
+      "title": "Gold teams submitted a basic model early and left it alone, while the field iterated against a public leaderboard that ranked in reverse",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Ranks 5 and 7 state that they expected a heavy shake-up and submitted a few basic solutions early (rank 5 'months ago', rank 7 in the 'initial part'). Rank 7 then stopped working on the competition. Rank 5 'forgot about the competition', later tried more approaches, and kept the early solution as final because they did not help on public. Rank 4 finished with its third attempt and abandoned later, more complex variants. Rank 30 took silver with a public baseline changed only in its fold stratification (EJ added), after submitting a few times early and moving to another competition. Rank 9 hedged by blending two differently built pipelines because it could not judge any technique on this data.",
+      "field_did": "The field kept submitting and selected by public score. The u1 team picked its best public submission (public 0.11) and scored 0.62 private, while its first submission scored 0.38. The rank 475 author left out a CNN with private 0.40326 because its public score of 0.36 looked bad, and a third-party repo author lost a silver medal by not selecting the last submission. A commenter reports that the public first-place team finished 3618th on private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 617 training rows and a public leaderboard on very few rows, a balanced log loss that punishes a handful of confident errors made public rank almost uninformative, so every extra submission chosen by public score was a selection on noise. Stopping early removed that selection step entirely.",
+      "impact": "u1: first simple LightGBM 0.38 private versus the selected best-public stack 0.62 private. Rank 475: unselected CNN 0.40326 private. Public rank 1 fell to 3618.",
+      "transfer": "When the train set has a few hundred rows and the public leaderboard is a small slice of a small test set, fix a simple, regularized pipeline early, keep it as one of the two final submissions whatever its public rank, and treat later public gains as noise unless a repeated CV confirms them.",
+      "ranks": [4, 5, 7, 9, 30],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430907", "quote": "Knowing the inevitable shakeup, I submitted couple basic solutions months ago and forgot about the competition."},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431028", "quote": "After doing few submission in initial part of the Competition, I didn't work on it, as heavy shakeup was expected."},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/definitely-didn-t-use-stacking-our-solution-cv-0-1", "quote": "For us, the better cv and public, the worse is private.", "note": "Submission table with CV, public and private per experiment"},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/discussion/430781", "note": "Comment by YaGana Sheriff-Hussaini: the public first-place team is 'now sitting at 3618 in private'"},
+        {"url": "https://github.com/fan2goa1/kaggle-ICR", "quote": "My best submission is my last one but I didn't choose it, which made me lose the silver medal."},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/something4kag-475-post-0-37649-place-solution-for-", "note": "Source of the rank 475 numbers: the unselected CNN with public 0.36356 and private 0.40326"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["shake-up", "public leaderboard overfitting", "early submission", "final submission selection", "small data", "lottery", "trust cv"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/i2",
+      "title": "Hard-threshold post-processing that drove the public leaderboard was tested and rejected by gold teams; only class-prior reweighting survived",
+      "category": "postprocessing",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 8 tested pushing probabilities toward 0 or 1 and dropped it: the training score went from about 0.5 to about 0.04 while public and private got significantly worse. Rank 9 lists post-processing as not working ('obviously!') and rank 15 lists it among the failures. The post-processing that gold teams kept was reweighting the probabilities (ranks 1 and 15) and per-model probability balancing (rank 8).",
+      "field_did": "The highest public-LB code combined probability balancing with a hard rule of the form p0[p0 > 0.65] = 1, and a third-party repo author who studied it notes that the threshold lowers the LB score 'but it is risky'. Rank 8 names the top public notebook as a post-processing ensemble. A commenter in the post-mortem thread says that copying the best private notebooks with their post-processing would not have reached the top 50%.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "Balanced log loss weights each class equally and is unbounded for a confident wrong prediction. Snapping probabilities to 1 gains a little on every correct row and loses a great deal on each wrong one, and on a tiny public set the wrong ones may simply be absent, so the rule looks good on public and fails on private. Reweighting to the metric's implied class prior changes no ranking and adds no extreme values. This mechanism is the surveyor's reading; the sources report the outcome.",
+      "impact": "Rank 8: post-processing took the training score from about 0.5 to about 0.04 and made public and private 'significantly worse' (no number given).",
+      "transfer": "When the metric is a log loss and the public set is small, do not clip or snap probabilities to 0 or 1 on public-LB evidence. Limit post-processing to prior or class-weight calibration that follows from the metric definition, and verify it in repeated CV.",
+      "ranks": [1, 8, 9, 15],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/clayton-kjos-8th-place-solution-for-the-icr-identi", "quote": "this resulted in significantly worse scores on both the public and private data set."},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430843", "quote": "Reweighting the probabilities in the end worked really good."},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430906", "note": "List of what did not work begins with post-processing ('obviously!')"},
+        {"url": "https://github.com/fan2goa1/kaggle-ICR", "quote": "to help us get a lower LB score, but it is risky.", "note": "README describes the highest public-LB code: class A versus B+D+G balancing plus p0[p0 > 0.65] = 1. Third-party description; the notebook itself was not read."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["post-processing", "thresholding", "probability clipping", "balanced log loss", "probability reweighting", "calibration", "public lb probing"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/i3",
+      "title": "Training-only greeks (Alpha, Beta, Gamma, Delta) became intermediate targets whose predicted probabilities fed the final model",
+      "category": "target_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 4 and 5 trained models for each of Alpha, Beta, Gamma and Delta and stacked their predicted probabilities as features of a basic CatBoost. Rank 7 predicted Beta, Gamma and Delta first, then a multiclass Alpha, and summed P(B), P(D) and P(G) into the Class 1 probability. Rank 8 built separate ensembles for Class and for Alpha B, D and G and combined them.",
+      "field_did": "Most of the field predicted the binary Class directly and set the greeks aside because they do not exist for test rows; rank 1 itself calls them useless and rank 9 found no use for any greek other than Epsilon. Where the field did use Alpha, it was not a guarantee: the u1 team's per-disease models with per-disease feature selection improved CV to 0.113 and scored 0.58 private, and a commenter on the rank 7 post says predicting the metadata gave no good private score for them.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Class 1 merges three different conditions, and the greeks describe which one a row belongs to and further properties of the sample. Predicting them gives the final model a supervised, low-dimensional view of that structure that 617 rows of a binary label do not teach. Rank 7 frames it as representation, not new information. The top versions kept the stage simple (default CatBoost, no per-target tuning), which may be why they held up where the u1 variant did not.",
+      "impact": "Rank 5: private 0.4 without greek stacking versus 0.34512 with it. Rank 8 (0.34858) mentions 'a better performing notebook (Private 0.33)' that 'ignored the Class model altogether' and also used all features, so the 0.33 is not a clean ablation.",
+      "transfer": "When the train set carries extra label-like columns that are missing at test time (sub-type, grade, site, annotator fields), train out-of-fold models for them and feed the predicted probabilities to the final model, or predict the finer label and aggregate. Keep that stage untuned on small data.",
+      "ranks": [4, 5, 7, 8],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430907", "quote": "I've just tried without stacking greeks and private score was 0.4. It definitely helped", "note": "Author's comment under the write-up"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430907", "quote": "note: Removing imputers didn't effect the score, so the main strength is stacking greeks."},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431028", "quote": "Saw that Beta, Gamma and Delta have very high predictive capability, but were given only for training data"},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/clayton-kjos-8th-place-solution-for-the-icr-identi", "quote": "I focused first on predicting if someone had a specific Age-Related Condition rather than the class."},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/definitely-didn-t-use-stacking-our-solution-cv-0-1", "note": "Per-disease models: CV 0.113, public 0.17, private 0.58"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["greeks", "privileged information", "train-only metadata", "auxiliary targets", "stacking", "multiclass to binary", "meta features"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/i4",
+      "title": "Default hyperparameters and a single modeling stage beat tuning, multi-stage stacking and pseudo labels on 617 rows",
+      "category": "training_recipe",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 4 used a CatBoostClassifier 'without any tuning of hyperparameters and feature elimination' and stopped adding features and imputation complexity when CV did not improve. Rank 2 ran CatBoost on defaults and found Optuna and stacking of no use. Rank 5 used a basic CatBoost. Rank 8 measured Optuna (200 trials per model) as 0.01 to 0.05 worse on public and private and removed it. Rank 1 found that feature engineering overfit.",
+      "field_did": "The u1 team ran a 20-fold, 20-bag CV and added tuned LightGBM losses, date features, per-disease and EJ-split models, three stacking stages and pseudo labels. CV fell from 0.20 to as low as 0.09 while private rose from 0.38 to between 0.43 and 0.73. Meanwhile an unmodified public baseline scored 0.37816 private, inside the silver zone, so much of the field ended below the notebook it started from.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Each tuning or stacking decision is another fit to the same 617 rows. The out-of-fold score keeps improving because the choices are selected on it, while the model's real variance grows. Heavy bagging did not protect the u1 team, because the leak was in the selection of the pipeline and not in the fold noise.",
+      "impact": "u1: CV 0.20, private 0.38 for the first LightGBM; CV 0.125, private 0.62 for stacking; CV 0.125, private 0.73 with pseudo labels. Rank 8: Optuna 0.01 to 0.05 worse. Rank 30: unmodified public baseline 0.37816 private (silver zone; gold cutoff 0.37093).",
+      "transfer": "When there are fewer than about a thousand rows, start from library defaults, count every pipeline decision made on CV as a degree of freedom, and drop any addition whose CV gain is within the fold-to-fold spread. Avoid pseudo labels and stacked meta-learners unless a nested or repeated CV shows the gain.",
+      "ranks": [1, 2, 4, 5, 8],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431173", "quote": "Final model - CatBoostClassifier without any tuning of hyperparameters and feature elimination"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431173", "quote": "these complications only lead to overfitting and I stopped these attempts."},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/clayton-kjos-8th-place-solution-for-the-icr-identi", "note": "Optuna with 200 trials per model gave public and private scores worse by 0.01 to 0.05"},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/definitely-didn-t-use-stacking-our-solution-cv-0-1", "quote": "We used StratifiedKFold basd on Alpha with 20 folds and 20 bags.", "note": "Submission table"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/432084", "quote": "The private score of this notebook was 0.37816, which is equivalent to a silver medal-worthy score."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["overfitting", "hyperparameter tuning", "optuna", "stacking", "pseudo labeling", "default parameters", "simplicity", "small data", "cv overfitting"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/i5",
+      "title": "The winner was a heavily regularized variable-selection DNN with 10 to 30 restarts per fold, in a field that had ruled neural networks out",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 trained a DNN built on a Variable Selection Network: an 8-neuron linear projection per feature in place of any scaler, dropout of 0.75, 0.5 and 0.25 on the three main layers, 10 folds with each fold trained 10 to 30 times, and the 2 best models per fold kept by CV. No greeks, no feature engineering, median imputation.",
+      "field_did": "Every other write-up read (ranks 2 to 40) used gradient boosting, mostly with TabPFN, and the ones that tried neural networks dropped them: rank 9 lists neural networks as not working, rank 40's DNN and TabNet metric learning never beat LightGBM in CV, and rank 6 judged the data too small for a network's dev set. A commenter in the post-mortem thread says they assumed neural networks would overfit and did not submit one.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The winner's own gradient boosting overfit, while extreme dropout plus averaging many restarts gave a smoother, less confident probability surface, which is what an unbounded log loss rewards on unseen rows. Two other neural approaches in the sources point the same way: the rank 475 CNN had a smaller public to private gap than the same author's tree models, and a commenter's CNN was the only model whose public and private scores matched. The author still calls the win lucky.",
+      "impact": "Rank 1 private 0.30626 against 0.32586 for rank 2 and 0.37093 at the gold cutoff. No ablation of the architecture is given.",
+      "transfer": "When a small tabular problem is scored by log loss and the field converges on boosted trees, keep one heavily regularized network (high dropout, learned per-feature embeddings, many restarts averaged) as an independent candidate and compare its fold-to-fold variance with the trees before discarding it.",
+      "ranks": [1],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430843", "quote": "Huge values of dropout: 0.75->0.5->0.25 for 3 main layers."},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430843", "quote": "a linear projection with 8 neurons for each feature"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430843", "quote": "I was lucky to win, but for me personally that means also that DNN wins"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431048", "quote": "the dataset was too small, so any dev set (in case of using a neural network) would be too biased."},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/432726", "note": "DNN and TabNet metric learning did not beat LightGBM in CV"},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/discussion/430781", "quote": "I'm actually so happy an NN won this one.", "note": "Comment by Lil Gaussy, who assumed neural networks would overfit"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["neural network", "tabular dnn", "variable selection network", "temporal fusion transformer", "dropout", "multi-seed", "restarts", "small data"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/i6",
+      "title": "Folds stratified on more than the target (sample difficulty, greeks, EJ) made model selection less noisy than plain StratifiedKFold on Class",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 labeled each row as hard or not from a baseline DNN's out-of-fold predictions (confidently wrong at 0.2 and 0.8) and used that label only for 'better splits during cross-validation', which 'improved the score by 0.02'; the label never replaced the target. Rank 7 used a 5-fold multilabel stratified split on the greeks. Rank 5 repeated a 5-fold split 5 times. Rank 15 used nested k-fold and kept all outer-fold models instead of the best per fold. Rank 30 added EJ to the stratification of a public baseline.",
+      "field_did": "The public baseline that rank 30 started from did not consider EJ in its stratified split (the write-up does not say which column it stratified on), and fold scores were wildly uneven: rank 1 saw 0.25 to 0.05 across folds, and the post-mortem author saw folds below 0.1 and above 0.4 with standard deviations over 0.1. The idea was not exclusive to the top: that author (rank 2555) also stratified on a difficulty class from several models, cut the fold standard deviation to 0.05 to 0.06, and reports that it did not change the outcome.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "A few hard rows dominate a log loss on 617 samples, so a fold that happens to hold several of them scores many times worse than one that holds none. Spreading them evenly makes fold scores comparable and stops model selection and early stopping from keying on which fold drew the hard rows. It reduces noise in the choice; the rank 2555 account shows it does not by itself produce a good private score.",
+      "impact": "Rank 1: 0.02 from splits that use the hardness label (the write-up says 'the score', not whether CV or leaderboard). Rank 30: private 0.37816 to 0.37426 from adding EJ to the stratification. Rank 2555: fold standard deviation from over 0.1 to 0.05 to 0.06, with no leaderboard benefit.",
+      "transfer": "When fold scores differ by a factor of several because a few rows carry most of the loss, flag rows that a baseline gets confidently wrong out of fold and stratify on that flag together with the target and any known subgroup column. Use the flag only for splitting, not for relabeling.",
+      "ranks": [1, 5, 7, 15, 30],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430843", "quote": "cv somehow worked in this competition!", "note": "Step 6 of the write-up and the author's reply to CPMP: the hardness label improved the score by 0.02"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431028", "quote": "5 fold Multi Label Stratified using Greeks Values"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/432084", "quote": "Due to this modification, the private score improved from 0.37816 to 0.37426."},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431415", "quote": "Simulate a local verification process through Nested k-folds with StratifiedKFold."},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/discussion/430781", "quote": "It was obvious that no matter what we did, fold splits were unreliable.", "note": "Tilii (rank 2555) tried the same difficulty stratification and says 'In the end, it didn't seem to matter.'"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["stratified kfold", "hard samples", "difficulty stratification", "multilabel stratified", "nested cv", "repeated kfold", "fold variance", "adversarial samples"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/i7",
+      "title": "Rank 2 dropped the undated quarter of the training set as an out-of-distribution cluster, against its own CV",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 2 removed every training row whose time (greeks Epsilon) is missing after seeing that those rows formed a cluster far from the rest of the data. A commenter notes they were about 23% of the train set and all Class 0. The removal lowered CV and the author kept it because the points were 'really far from the main cluster'. Rank 15 handled the same drift differently by leaving Epsilon out of the model.",
+      "field_did": "No other write-up read removed these rows. The common approach kept all rows and used Epsilon as a feature with max+1 for test rows (rank 9's first pipeline, and rank 2 itself for the remaining rows), or filled unknown Epsilon with the minimum (rank 4). Experienced commenters under the rank 2 post say they would not have removed rows. The u1 team's date features improved CV to 0.144 and scored 0.43 private, worse than their 0.38 without them.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "If the undated rows come from an earlier collection period with a different population, they are easy negatives that make CV look better and pull the decision boundary toward a regime absent from the test set. Dropping them also raises the positive share of the training data. A commenter's own experiment with undersampling moved public from 0.16 to 0.18 and private from 0.43 to 0.38, the same direction. The author gives no score for the step, and the other gold teams did well without it, so its size is not established.",
+      "impact": null,
+      "transfer": "When a block of training rows lacks a timestamp or sits apart in an embedding plot and is all one class, treat it as a possible older regime: train with and without it, and prefer the version that matches the test period even if CV, which contains those easy rows, says otherwise.",
+      "ranks": [2],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430860", "quote": "removed rows where time is None, I noticed a weird cluster that was far away from all other data", "note": "Comments: vitalykudelya on the 23% all Class 0 share; artemfedorov's undersampling numbers; raddar and Tilii on not daring to remove rows"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431415", "quote": "Avoided using Epsilon from greeks due to potential data drift."},
+        {"url": "https://www.kaggle.com/competitions/icr-identify-age-related-conditions/writeups/definitely-didn-t-use-stacking-our-solution-cv-0-1", "note": "Date feature row of the submission table: CV 0.144, public 0.14, private 0.43"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["row removal", "outlier cluster", "time drift", "epsilon", "covariate shift", "missing timestamp", "undersampling", "umap"]
+    },
+    {
+      "id": "icr-identify-age-related-conditions/i8",
+      "title": "CatBoost near its defaults generalized where LightGBM on the same features did not",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 names CatBoost as one of the two things that mattered: on the same cross-calculated features (ratios in the author's initial idea), its LightGBM scored 0.22 public and 0.38 private, outside gold, while the CatBoost model took third place. Ranks 4 and 7 describe only CatBoost models, rank 5's final model is a basic CatBoost with LightGBM used for imputation, and rank 2 dropped LightGBM from its blend because it consistently lowered CV.",
+      "field_did": "LightGBM and XGBoost were the default learners in the field's pipelines. The u1 team's whole experiment log is built on LightGBM, with CatBoost added only in the last stacking stage, and its best LightGBM result was 0.38 private, the same number rank 3 got from LightGBM. Not every gold team needed CatBoost: ranks 6, 8, 9 and 15 used XGBoost, mostly with TabPFN.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The sources give the outcome, not the mechanism. The surveyor's inference is that CatBoost's ordered boosting and symmetric trees act as stronger built-in regularization than leaf-wise LightGBM on a few hundred rows, so it is less confident on rows unlike the training data, which a log loss rewards. Rank 3's result also shows that feature engineering was not uniformly harmful: brute-force cross features worked with CatBoost while ranks 1 and 4 report that engineered features overfit and rank 5 that later attempts did not help on public.",
+      "impact": "Rank 3: LightGBM on the same features 0.38 private (0.22 public) versus a third-place CatBoost score between 0.32586 and 0.34077.",
+      "transfer": "When the data has a few hundred rows and the metric is a log loss, run CatBoost with default parameters next to LightGBM on identical features before tuning either, and prefer the one with the smaller fold-to-fold spread.",
+      "ranks": [2, 3, 4, 5, 7],
+      "evidence": [
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430978", "quote": "Because my lightgbm model with the same features got 0.22 on public score and 0.38 on private score."},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430978", "quote": "The other is the catboost model"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/430860", "note": "LightGBM was dropped because it consistently lowered CV; CatBoost ran on default parameters"},
+        {"url": "https://www.kaggle.com/c/icr-identify-age-related-conditions/discussion/431028", "quote": "Used MultiClass CatBoost Classifier for all the models"},
+        {"url": "https://github.com/fan2goa1/kaggle-ICR", "quote": "even a single catboost model without any feature engineering could get a silver medal."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["catboost", "lightgbm", "gbdt choice", "default parameters", "feature ratios", "small data", "ordered boosting"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "fable",
+    "sources_fetched": 18,
+    "limitations": "Write-ups for ranks 13, 17, 19 and 28 exist and were not read. Ranks 3, 9 and 28 were missing from the leaderboard extract, so two scores are given as ranges, and the bronze cutoff and the scores below rank 49 were not read. The data page returned no description through the reader proxy, so the test set size and the public/private split were not read this session; the tiny_public_lb trait rests on participants' statements and the surveyor's recall that the hidden test had about 400 rows. The public notebooks (datafan07 baseline, aikhmelnytskyy XGBoost plus TabPFN ensemble, the post-processing ensemble) were not opened; their content comes from write-ups that cite them and from a third-party repo README. The rank of the 'CV 0.12 - Public 0.11 - Private 0.62' team is not stated, and rank 475 is read from a title tag. Many participants, including gold medalists and CPMP, describe the final order as largely random, and the gold write-ups disagree with each other on feature engineering, on using Epsilon, and on whether the greeks help, so every insight here is weaker evidence than its counterpart in a competition with a stable leaderboard. The domain is clinical measurements; taxonomy has no health or clinical tabular value, so only tabular is set."
+  }
+}

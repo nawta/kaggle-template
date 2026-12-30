@@ -1,0 +1,700 @@
+"""設定ファイル・スキル・ドキュメントの整合性テスト。
+
+「文書に書いてあるファイルやコマンドが実在する」「スキルの定義が Claude Code の形式に合っている」
+といった、放っておくと静かに腐る部分を機械で確かめる。
+"""
+
+import fnmatch
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+
+from tools import push_kaggle
+from utils import competition as C
+
+yaml = pytest.importorskip("yaml")
+
+ROOT = Path(__file__).resolve().parent.parent
+SKILLS = sorted(p.parent for p in (ROOT / ".claude/skills").glob("*/SKILL.md"))
+AGENTS = sorted((ROOT / ".claude/agents").glob("*.md"))
+RULES = sorted((ROOT / ".claude/rules").glob("*.md"))
+# 人や機械が読む文書。ここに書かれたパス・コマンド・スキル名が実在するかを確かめる
+DOCS = (
+    [
+        ROOT / name
+        for name in (
+            "AGENTS.md",
+            "CLAUDE.md",
+            "README.md",
+            "KAGGLE_DIRECTION.md",
+            "docs/agentic_kaggle.md",
+            "docs/review4.md",
+            "docs/anti_patterns.md",
+            "docs/hypotheses.md",
+            "docs/experiments.md",
+            "kernel/README.md",
+            "survey/discussion/README.md",
+            "survey/writeups/README.md",
+        )
+    ]
+    + [d / "SKILL.md" for d in SKILLS]
+    + AGENTS
+    + RULES
+)
+
+SKILL_KEYS = {
+    "name",
+    "description",
+    "when_to_use",
+    "argument-hint",
+    "arguments",
+    "disable-model-invocation",
+    "user-invocable",
+    "allowed-tools",
+    "disallowed-tools",
+    "model",
+    "effort",
+    "context",
+    "agent",
+    "background",
+    "hooks",
+    "paths",
+    "shell",
+}
+# 実行時に作られる、または利用者が作るファイル（文書には出てくるが、リポジトリには無くてよい）
+GENERATED = {
+    "competition/experiment.toml",
+    "competition/evaluator.lock.json",
+    "kernel/kernel-metadata.json",
+    "docs/submissions.csv",
+    "docs/solution.md",
+    "survey/notebooks.md",
+    "survey/discussion/discussion_insights.md",
+    "logs/Log_2026-04-18.md",
+}
+EXTERNAL_SKILLS = {"kaggle-discussion-sync", "kaggle-writeup-fetch"}
+
+
+def frontmatter(path: Path) -> tuple[dict, str]:
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("---\n"), f"{path} に frontmatter がありません"
+    head, _, body = text[4:].partition("\n---\n")
+    return yaml.safe_load(head), body
+
+
+# ---- Claude Code の設定 --------------------------------------------------------
+
+
+def test_settings_json_registers_existing_hooks_only():
+    settings = json.loads((ROOT / ".claude/settings.json").read_text())
+    assert set(settings["hooks"]) == {"SessionStart", "PreToolUse", "PostToolUse"}
+    commands = [h["command"] for groups in settings["hooks"].values() for g in groups for h in g["hooks"]]
+    assert len(commands) == 5
+    for command in commands:
+        match = re.search(r"\$CLAUDE_PROJECT_DIR/(\.claude/hooks/\w+\.py)", command)
+        assert match and (ROOT / match.group(1)).is_file(), command
+    matchers = {g.get("matcher") for g in settings["hooks"]["PreToolUse"]}
+    assert matchers == {"Edit|Write|MultiEdit|NotebookEdit", "Bash", "mcp__codex__.*"}
+    assert all(rule.startswith("Bash(") for rule in settings["permissions"]["ask"])
+
+
+def test_text_handed_to_codex_over_mcp_goes_through_the_bash_guard():
+    # KAGGLE_DIRECTION.md は mcp__codex__codex の利用を勧めている。Codex にはフックが効かないので、渡す前に見る
+    groups = json.loads((ROOT / ".claude/settings.json").read_text())["hooks"]["PreToolUse"]
+    bash = next(g for g in groups if g["matcher"] == "Bash")
+    codex = next(g for g in groups if re.fullmatch(g["matcher"], "mcp__codex__codex"))
+    assert codex["hooks"] == bash["hooks"]  # 同じフック、同じ時間切れ、同じ onFailure
+    assert re.fullmatch(codex["matcher"], "mcp__codex__codex-reply")
+    assert not re.fullmatch(codex["matcher"], "mcp__deepwiki__ask_question")
+
+
+def test_guard_hooks_fail_closed_and_every_hook_has_a_timeout():
+    # Claude Code は、フックが落ちたり時間切れになったりすると操作をそのまま通す。
+    # onFailure: block が付いたフックだけは止まる（2.1.295 以降。古い版はこの項目を無視する）
+    hooks = json.loads((ROOT / ".claude/settings.json").read_text())["hooks"]
+    for event, groups in hooks.items():
+        for hook in (h for g in groups for h in g["hooks"]):
+            assert 0 < hook["timeout"] <= 120, hook["command"]  # 既定は 600 秒
+            if event == "PreToolUse":
+                assert hook["onFailure"] == "block" and hook["timeout"] <= 30, hook["command"]
+            else:  # 状態の表示と整形は、失敗しても作業を止めない
+                assert "onFailure" not in hook, hook["command"]
+
+
+def load_guard():
+    spec = importlib.util.spec_from_file_location("guard_bash", ROOT / ".claude/hooks/guard_bash.py")
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    return guard
+
+
+def ask_rules() -> list[str]:
+    return json.loads((ROOT / ".claude/settings.json").read_text())["permissions"]["ask"]
+
+
+def asks_by_rule(command: str) -> bool:
+    return any(fnmatch.fnmatchcase(command, rule.removeprefix("Bash(").removesuffix(")")) for rule in ask_rules())
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "kaggle competitions submit demo -f s.csv -m x",
+        "kaggle c submit demo -f s.csv -m x",
+        "kaggle kernels push",  # 引数なしでも、いまのフォルダを送る
+        "kaggle kernels push -p kernel",
+        "kaggle k push",
+        "kaggle k push -p kernel",
+        "kaggle datasets create",
+        "kaggle datasets create -p tmp/x",
+        "kaggle d create",
+        "kaggle d create -p tmp/x",
+        "kaggle datasets version -p tmp/x -m u",
+        "kaggle d version -p tmp/x -m u",
+        "huggingface-cli upload me/x model.bin",
+        "hf upload me/x model.bin",
+        "make submit-execute",
+        "make push-code-execute",
+        "make push-kernel-execute",
+        "make upload-model-execute",  # DIR と TITLE は環境変数でも渡せる
+        "make upload-model-execute DIR=x TITLE=t",
+        "make loop-stop",  # 自律ループを終えるのは人。終えると、送信の拒否と上限の検査が外れる
+        "python -m tools.loop_guard stop",
+        "python3 -m tools.loop_guard stop",
+        "uv run python -m tools.loop_guard stop",
+        "python tools/loop_guard.py stop",
+    ],
+)
+def test_plain_upload_commands_ask_by_the_settings_alone(command):
+    """フックが動かなくても、素直な書き方の送信コマンドは設定の ask だけで確認が入る。"""
+    assert asks_by_rule(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "kaggle kernels status me/k",
+        "kaggle kernels pull me/k -p x",
+        "kaggle datasets download me/x -p input/ext",
+        "kaggle datasets init -p tmp/x",
+        "kaggle competitions submissions demo",
+        "huggingface-cli whoami",
+        "hf download me/x",
+        "make push-kernel",
+        "make upload-model DIR=x TITLE=t",
+        "make loop-status",
+        "make loop-start",
+        "python -m tools.loop_guard check",
+        "python -m tools.loop_guard status",
+    ],
+)
+def test_settings_do_not_ask_for_reads_and_dry_runs(command):
+    assert not asks_by_rule(command)
+
+
+def test_sending_tools_called_directly_ask_by_the_settings_alone():
+    """フックが「送るツール」とみなすものと、設定の ask が、互いに抜けなく対応している。"""
+    guard = load_guard()
+    stems = [p.stem for p in (ROOT / "tools").glob("*.py")]
+    senders = {s for s in stems if guard.decide(f"python -m tools.{s} x --execute", root=ROOT) is not None}
+    assert senders >= {"submit", "push_kaggle", "upload_model"}
+    for name in sorted(senders):
+        for python in ("python", "python3", "uv run python"):
+            for call in (f"{python} -m tools.{name}", f"{python} tools/{name}.py"):
+                for args in ("--execute", "--execute a.csv -m v3", "a.csv -m v3 --execute", "a.csv --execute -m v3"):
+                    assert asks_by_rule(f"{call} {args}"), f"{call} {args}"
+                assert not asks_by_rule(f"{call} a.csv -m v3"), call  # dry-run は止めない
+    in_rules = {m.group(1) for m in map(re.compile(r"tools[./](\w+).*--execute").search, ask_rules()) if m}
+    assert in_rules == senders
+
+
+def test_every_way_of_sending_something_out_asks_first():
+    """外へ送る make ターゲット（名前の末尾が -execute）は、設定の ask とフックの両方で確認が入る。"""
+    makefile = (ROOT / "Makefile").read_text()
+    senders = set(re.findall(r"^([a-z][\w-]*-execute):", makefile, re.M))
+    assert senders == {"submit-execute", "push-code-execute", "push-kernel-execute", "upload-model-execute"}
+    ask = ask_rules()
+    guard = load_guard()
+    for target in senders:
+        assert any(rule.startswith(f"Bash(make {target}") for rule in ask), target
+        assert guard.decide(f"make {target} FILE=a MSG=b", root=ROOT) is not None, target
+        dry = target.removesuffix("-execute")
+        # 対になる dry-run のターゲットがあり、ARGS で実行に変えられない
+        body = makefile.split(f"\n{dry}:", 1)[1].split("\n\n", 1)[0]
+        assert f"$(call no_execute,{dry})" in body, dry
+    # --execute を受け取るツールは、フックが名前を知っている
+    for tool in (ROOT / "tools").glob("*.py"):
+        if '"--execute"' in tool.read_text(encoding="utf-8"):
+            assert guard.decide(f"python -m tools.{tool.stem} x --execute", root=ROOT) is not None, tool.name
+
+
+def test_dry_run_make_targets_refuse_the_execute_flag(tmp_path):
+    env = os.environ | {"RUNNER": ""}
+    for target, extra in (
+        ("submit", ["FILE=x.csv", "MSG=m"]),
+        ("push-code", []),
+        ("push-kernel", []),
+        ("upload-model", ["DIR=x", "TITLE=t"]),
+    ):
+        for args in ("--execute", '--exe""cute', "--new --execute"):
+            done = subprocess.run(
+                ["make", "RUNNER=false", target, *extra, f"ARGS={args}"],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            # RUNNER=false なので、検査をすり抜けてツールの行まで進むと終了コードは 1 になる
+            assert done.returncode == 2 and "--execute は渡せません" in done.stderr, (target, args, done.stderr)
+    missing = subprocess.run(["make", "RUNNER=false", "submit"], cwd=ROOT, capture_output=True, text=True, env=env)
+    assert missing.returncode == 2 and "FILE=... を指定してください" in missing.stderr
+
+
+def test_dry_run_make_targets_cannot_be_turned_into_sends_through_variables(tmp_path):
+    # 再発防止: `make submit FILE=--execute ARGS=<csv>` や `EXP="x --execute" make push-code` のように、
+    # ARGS 以外の変数に --execute を入れると、dry-run のターゲットから送信できた
+    stub = tmp_path / "runner.sh"
+    stub.write_text('#!/bin/sh\necho "DRY=${KAGGLE_DRY_RUN_ONLY:-}"\nfor a in "$@"; do echo "ARG=$a"; done\n')
+
+    def run(target, *assignments, env=None):
+        done = subprocess.run(
+            ["make", f"RUNNER=sh {stub}", target, *assignments],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env=os.environ | (env or {}),
+        )
+        assert done.returncode == 0, done.stderr
+        lines = done.stdout.splitlines()
+        return [line[4:] for line in lines if line.startswith("ARG=")], [
+            line for line in lines if line.startswith("DRY=")
+        ]
+
+    # FILE は `--` の後ろに置かれ、オプションとしては読まれない
+    args, dry = run("submit", "FILE=--execute", "ARGS=a.csv", "MSG=m")
+    assert dry == ["DRY=1"] and args[-2:] == ["--", "--execute"] and "--execute" not in args[:-2]
+    # EXP は1つの引数として渡る（空白で分かれて別のオプションにならない）
+    args, dry = run("push-code", env={"EXP": "x --execute"})
+    assert dry == ["DRY=1"] and "x --execute" in args and "--execute" not in args
+    args, dry = run("push-code", "EXP=x --execute")
+    assert dry == ["DRY=1"] and "x --execute" in args and "--execute" not in args
+    for target, extra in (("push-kernel", []), ("upload-model", ["DIR=x", "TITLE=t --execute"])):
+        args, dry = run(target, *extra)
+        assert dry == ["DRY=1"] and "--execute" not in args, target
+    # 送るターゲットは、dry-run 専用の印を付けずに --execute を渡す
+    for target, extra in (
+        ("submit-execute", ["FILE=a.csv", "MSG=m"]),
+        ("push-code-execute", ["EXP=exp001_x"]),
+        ("push-kernel-execute", []),
+        ("upload-model-execute", ["DIR=x", "TITLE=t"]),
+    ):
+        args, dry = run(target, *extra)
+        assert dry == ["DRY="] and "--execute" in args, target
+
+
+def test_personal_settings_are_left_in_place():
+    local = json.loads((ROOT / ".claude/settings.local.json").read_text())
+    assert "permissions" in local  # 個人設定は残す方針（消したり書き換えたりしない）
+
+
+def test_mcp_json_has_only_servers_that_need_no_secret():
+    servers = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]
+    assert set(servers) == {"codex", "deepwiki"}
+    assert servers["deepwiki"] == {"type": "http", "url": "https://mcp.deepwiki.com/mcp"}
+    assert "headers" not in json.dumps(servers)
+
+
+def test_env_example_contains_no_values_for_secrets():
+    for line in (ROOT / ".env.example").read_text().splitlines():
+        if re.match(r"^[A-Z_]*(TOKEN|KEY)=", line):
+            assert line.endswith("="), line
+
+
+def test_gitignore_tracks_the_lock_and_ignores_generated_files():
+    def ignored(path: str) -> bool:
+        # --no-index: 追跡済みかどうかに関係なく、.gitignore の規則だけで判定する
+        return subprocess.run(["git", "check-ignore", "-q", "--no-index", path], cwd=ROOT).returncode == 0
+
+    if subprocess.run(["git", "rev-parse", "--git-dir"], cwd=ROOT, capture_output=True).returncode != 0:
+        pytest.skip("git リポジトリではありません")
+    assert not ignored("uv.lock") and not ignored(".nstack/config.toml") and not ignored("docs/results.tsv")
+    assert not ignored("docs/submissions.csv") and not ignored("competition/evaluator.lock.json")
+    for path in ("logs/runs/x.pid", ".nstack/install-manifest.json", ".agents/skills/nstack/SKILL.md", ".env"):
+        assert ignored(path), path
+    for path in (  # 認証情報と、実験フォルダの中にできる実行時の記録
+        "kaggle.json",
+        "experiments/exp001_x/kaggle.json",
+        "access_token",
+        "experiments/exp001_x/wandb/run-1/config.yaml",
+        "experiments/exp001_x/outputs/2027-01-01/x.log",
+        "docs/submissions.csv.a1b2c3.tmp",
+        "input/demo/train.csv",
+        "output/folds/default.csv",
+    ):
+        assert ignored(path), path
+    for path in (".claude/skills/nstack/SKILL.md", ".claude/skills/rstack-research-hillclimb/SKILL.md"):
+        assert ignored(path), path
+    assert not ignored(".claude/skills/kaggle-experiment/SKILL.md")
+
+
+# ---- スキル・エージェント・ルール ---------------------------------------------------
+
+
+def test_expected_skills_exist():
+    names = {d.name for d in SKILLS}
+    assert names == {
+        "review4",
+        "kaggle-kickoff",
+        "kaggle-research",
+        "kaggle-experiment",
+        "kaggle-long-job",
+        "kaggle-score-check",
+        "kaggle-leak-audit",
+        "kaggle-error-analysis",
+        "kaggle-ensemble",
+        "kaggle-submit",
+        "kaggle-code-competition",
+        "kaggle-autoloop",
+        "kaggle-retro",
+        "kaggle-kb",
+    }
+
+
+@pytest.mark.parametrize("skill", SKILLS, ids=lambda d: d.name)
+def test_skill_definition_follows_the_claude_code_format(skill):
+    meta, body = frontmatter(skill / "SKILL.md")
+    assert meta["name"] == skill.name
+    assert set(meta) <= SKILL_KEYS, set(meta) - SKILL_KEYS
+    listing = (meta.get("description") or "") + (meta.get("when_to_use") or "")
+    assert 40 <= len(listing) <= 1536, "説明は一覧表示で 1,536 文字までしか読まれない"
+    assert len((skill / "SKILL.md").read_text().splitlines()) <= 500
+    assert "!`" not in body, "意図しないシェル実行（動的コンテキスト注入）になる書き方が混ざっています"
+    if meta.get("context") == "fork":
+        assert (ROOT / ".claude/agents" / f"{meta['agent']}.md").is_file()
+    if "$ARGUMENTS" in body:
+        assert "argument-hint" in meta
+
+
+def test_irreversible_skills_run_only_when_a_person_calls_them():
+    for name in ("kaggle-submit", "kaggle-autoloop"):
+        meta, _ = frontmatter(ROOT / ".claude/skills" / name / "SKILL.md")
+        assert meta.get("disable-model-invocation") is True, name
+
+
+def test_review_skill_runs_its_own_bundled_script():
+    meta, body = frontmatter(ROOT / ".claude/skills/review4/SKILL.md")
+    assert 'bash "${CLAUDE_SKILL_DIR}/scripts/review4.sh"' in body
+    assert 'Bash(bash "${CLAUDE_SKILL_DIR}/scripts/review4.sh" *)' in meta["allowed-tools"]
+    assert "~/.claude/skills" not in (ROOT / ".claude/skills/review4/SKILL.md").read_text()
+    env = (ROOT / ".claude/skills/review4/reviewers.env").read_text()
+    keys = set(re.findall(r"^([A-Z0-9_]+)=", env, re.M))
+    assert keys == {
+        "CLAUDE_MODEL_1",
+        "CLAUDE_MODEL_2",
+        "CLAUDE_EFFORT",
+        "CODEX_MODEL_1",
+        "CODEX_MODEL_2",
+        "CODEX_REASONING",
+        "CODEX_PROFILE",
+    }
+
+
+def test_model_names_live_only_in_reviewers_env():
+    """モデル名を文書に散らさない（入れ替えのたびに複数ファイルを直すことになるため）。"""
+    pattern = re.compile(r"gpt-\d|claude-(opus|sonnet|haiku)-\d|Opus ?\d|Codex ?\d\.\d")
+    for path in (
+        ROOT / "AGENTS.md",
+        ROOT / "CLAUDE.md",
+        ROOT / "KAGGLE_DIRECTION.md",
+        ROOT / ".claude/skills/review4/SKILL.md",
+    ):
+        assert not pattern.search(path.read_text()), path
+
+
+@pytest.mark.parametrize("agent", AGENTS, ids=lambda p: p.stem)
+def test_auditor_agents_are_read_only(agent):
+    meta, body = frontmatter(agent)
+    assert meta["name"] == agent.stem and len(meta["description"]) > 40
+    assert {"Write", "Edit"} <= {t.strip() for t in meta["disallowedTools"].split(",")}
+    assert "Write" not in meta["tools"] and "Edit" not in meta["tools"]
+    assert "書き換えません" in body
+
+
+@pytest.mark.parametrize("rule", RULES, ids=lambda p: p.stem)
+def test_path_scoped_rules_point_at_real_files(rule):
+    meta, body = frontmatter(rule)
+    assert isinstance(meta["paths"], list) and meta["paths"] and body.strip()
+    for pattern in meta["paths"]:
+        assert any(ROOT.glob(pattern)), f"{rule.name}: {pattern} に一致するファイルがありません"
+
+
+# ---- 外部ツールとの取り決め -------------------------------------------------------
+
+# nstack の config/default.toml（2026-12 時点）のキーと型。知らないキーは nstack がエラーにする
+NSTACK_SCHEMA = {
+    "profile": str,
+    "providers": {
+        "gstack": {"enabled": bool},
+        "pstack": {"enabled": bool},
+        "gbrain": {"enabled": bool},
+        "rstack": {"enabled": bool},
+    },
+    "execution": {
+        "mode": str,
+        "max_parallel_agents": int,
+        "auto_commit": bool,
+        "auto_push": bool,
+        "auto_merge": bool,
+        "auto_deploy": bool,
+        "stale_task_hours": int,
+    },
+    "verification": {"require_tests": bool, "independent_review": str, "require_reproducibility": bool},
+    "memory": {"enabled": bool, "write_policy": str, "project_isolation": bool, "project": str},
+    "budget": {
+        "max_runtime_minutes": int,
+        "max_experiments": int,
+        "max_gpu_hours": int,
+        "max_api_usd": int,
+        "max_tokens": int,
+    },
+}
+
+
+def check_schema(value: dict, schema: dict, prefix: str = "") -> None:
+    for key, item in value.items():
+        path = f"{prefix}{key}"
+        assert key in schema, f"nstack が知らないキー: {path}"
+        if isinstance(schema[key], dict):
+            assert isinstance(item, dict), path
+            check_schema(item, schema[key], path + ".")
+        else:
+            assert type(item) is schema[key], f"型が違います: {path}"
+
+
+def test_nstack_config_uses_only_known_keys_and_never_auto_ships():
+    config = tomllib.loads((ROOT / ".nstack/config.toml").read_text())
+    check_schema(config, NSTACK_SCHEMA)
+    assert config["profile"] == "research"
+    for key in ("auto_commit", "auto_push", "auto_merge", "auto_deploy"):
+        assert config["execution"][key] is False
+    assert config["verification"]["require_reproducibility"] is True
+
+
+def test_experiment_template_has_every_field_nstack_validates():
+    spec = tomllib.loads((ROOT / "competition/experiment.template.toml").read_text())
+    for key in ("question", "hypotheses", "baselines", "controls", "ablations", "seeds", "stop_rule"):
+        assert key in spec
+    assert set(spec["metric"]) == {"name", "direction", "definition"}
+    assert set(spec["splits"]) == {"train", "dev", "test", "test_locked"} and spec["splits"]["test_locked"] is True
+    assert set(spec["statistics"]) == {"test", "alpha", "correction", "min_effect", "power_note"}
+    assert set(spec["budget"]) == {"gpu_hours", "max_trials", "wall_minutes"}
+    assert len(set(spec["seeds"])) >= 2
+    for rel in spec["evaluator"]["files"]:
+        assert (ROOT / rel).is_file(), rel
+
+
+def test_kernel_template_is_valid_json_but_cannot_be_pushed_as_is(tmp_path):
+    meta = json.loads((ROOT / "kernel/kernel-metadata.template.json").read_text())
+    assert meta["enable_internet"] == "false" and meta["is_private"] == "true"
+    comp = C.load_competition(tmp_path) | {"slug": "demo"}
+    errors, _ = push_kaggle.validate_kernel_metadata(meta, ROOT / "kernel", comp)
+    assert any("ユーザー名/ノートブック名" in e for e in errors) and any("雛形" in e for e in errors)
+
+
+def test_inference_script_runs_from_another_folder_like_on_kaggle(tmp_path, unmodified_template):
+    # Kaggle 上と同じ配置: コードは Dataset の展開先にあり、スクリプトは別の作業フォルダから実行される。
+    # このリポジトリの output/（学習結果や fold 表）には左右されないよう、送るファイルだけを写して使う
+    code = tmp_path / "input" / "demo-code"
+    for rel in push_kaggle.collect_code_files(ROOT, ["exp000_sample"]):
+        if rel.parts[0] == "output":
+            continue
+        (code / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, code / rel)
+    before = sorted(p.relative_to(code).as_posix() for p in code.rglob("*") if "__pycache__" not in p.parts)
+    work = tmp_path / "working"
+    work.mkdir()
+    done = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "kernel/inference.py"),
+            "--exp",
+            "exp000_sample",
+            "--run",
+            "001",
+            "--code-dir",
+            str(code),
+            "--output-dir",
+            str(work / "out"),
+        ],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        env={**os.environ, "PYTHONPATH": "", "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert (work / "out" / "submission.csv").read_text().startswith("id,target\n")
+    assert "設定: " in done.stdout and "001.yaml" in done.stdout and "fold 表: " in done.stdout
+    # コードの Dataset は読み取り専用。そこには何も書かない
+    after = sorted(p.relative_to(code).as_posix() for p in code.rglob("*") if "__pycache__" not in p.parts)
+    assert after == before
+
+
+def test_template_tests_do_not_depend_on_this_repository_competition_settings(tmp_path, monkeypatch):
+    # 再発防止: competition.toml に本番の id 列（PassengerId など）を書くと、id 列が "id" のサンプル実験を
+    # 使うテスト（共通の流れ・推論スクリプト）が、提出形式の検査で落ちていた
+    import conftest
+
+    assert C.load_competition() == C.DEFAULTS
+    repo = tmp_path / "repo"
+    (repo / "competition").mkdir(parents=True)
+    (repo / "competition" / "competition.toml").write_text('slug = "real"\n[submission]\nid_column = "PassengerId"\n')
+    load = conftest.settings_loader(lambda root=None: {"slug": "real-file"}, repo)
+    monkeypatch.setattr(C, "project_root", lambda: repo)
+    assert load() == C.DEFAULTS  # 本番の値が書かれたリポジトリでも、暗黙の読み込みは既定値
+    assert load(repo) == {"slug": "real-file"}  # ルートを明示した呼び出しは実物を読む
+    other = tmp_path / "other"
+    monkeypatch.setattr(C, "project_root", lambda: other)
+    assert load() == {"slug": "real-file"}  # ルートを差し替えたテスト（tmp のプロジェクト）も実物を読む
+
+
+def test_shell_scripts_parse_and_are_executable():
+    scripts = [*ROOT.glob("tools/*.sh"), *ROOT.glob(".claude/skills/*/scripts/*.sh")]
+    assert len(scripts) == 3
+    for script in scripts:
+        assert subprocess.run(["bash", "-n", str(script)], capture_output=True).returncode == 0, script
+        assert os.access(script, os.X_OK), f"{script} に実行権限がありません"
+    for hook in ROOT.glob(".claude/hooks/*.py"):
+        assert os.access(hook, os.X_OK), hook
+
+
+# ---- 文書どうしの整合 ------------------------------------------------------------
+
+
+def test_claude_md_imports_agents_md_and_both_stay_short():
+    claude = (ROOT / "CLAUDE.md").read_text().splitlines()
+    agents = (ROOT / "AGENTS.md").read_text().splitlines()
+    assert "@AGENTS.md" in claude
+    assert len(claude) <= 200 and len(agents) <= 220
+    assert 'Git設定: user.name="nawta"' in "\n".join(agents)  # 個人のコミット名義は残す
+    assert "condig" not in "\n".join(claude + agents)
+
+
+def test_review_rules_section_exists_and_is_what_the_review_script_extracts():
+    text = (ROOT / "AGENTS.md").read_text()
+    section = text.split("\n## Code Review Rules\n", 1)[1].split("\n## ", 1)[0]
+    for keyword in ("リーク", "分割", "指標", "OOF", "学習と推論の一致", "テストデータ", "提出"):
+        assert keyword in section
+    awk = subprocess.run(
+        ["awk", "/^## Code Review Rules/{flag=1; next} /^## /{flag=0} flag", "AGENTS.md"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert awk.stdout.strip() == section.strip()
+
+
+def test_design_doc_sections_referenced_from_code_exist():
+    headings = set(re.findall(r"^## (.+)$", (ROOT / "docs/agentic_kaggle.md").read_text(), re.M))
+    sources = [
+        *ROOT.glob("utils/*.py"),
+        *ROOT.glob("tools/*"),
+        *ROOT.glob("competition/*.py"),
+        *ROOT.glob("kernel/*.py"),
+    ]
+    sources += [*ROOT.glob("experiments/*/*.py"), *ROOT.glob(".claude/hooks/*.py")]
+    found = 0
+    for path in sources:
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "docs/agentic_kaggle.md（" not in line:
+                continue
+            for section in re.findall(r"「(.+?)」", line.split("docs/agentic_kaggle.md（", 1)[1]):
+                found += 1
+                assert section in headings, f"{path.name}: 「{section}」という節が設計ドキュメントにありません"
+    assert found >= 25
+
+
+PATH_TOKEN = re.compile(r"`([\w.][\w./-]*\.(?:py|sh|md|toml|json|yaml|yml|tsv|csv|env))`")
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: str(p.relative_to(ROOT)))
+def test_files_mentioned_in_docs_exist(doc):
+    text = doc.read_text(encoding="utf-8")
+    for token in PATH_TOKEN.findall(text):
+        if "/" not in token or token in GENERATED or token.startswith(("output/", "input/", "writeups/", "~")):
+            continue
+        candidates = [ROOT / token, doc.parent / token]
+        assert any(p.exists() for p in candidates), f"{doc.relative_to(ROOT)}: `{token}` が見つかりません"
+
+
+def test_make_targets_mentioned_in_docs_exist():
+    makefile = (ROOT / "Makefile").read_text()
+    targets = set(re.findall(r"^([a-zA-Z][\w-]*):", makefile, re.M))
+    for doc in DOCS:
+        text = doc.read_text(encoding="utf-8")
+        for target in re.findall(r"\bmake (?:RUNNER= )?([a-z][\w-]*)", text):
+            assert target in targets, f"{doc.relative_to(ROOT)}: make {target} は Makefile にありません"
+        # 以前の変数名。uv が環境変数 UV を設定するので RUNNER に変えた
+        assert "make UV=" not in text, f"{doc.relative_to(ROOT)}: make UV= は make RUNNER= に変わりました"
+    documented = set(re.findall(r"^([a-zA-Z][\w-]*):.*## ", makefile, re.M))
+    assert targets - documented == {"default"}, "説明（##）のないターゲットがあります"
+    phony = set(re.search(r"^\.PHONY:((?:.*\\\n)*.*)$", makefile, re.M).group(1).replace("\\", " ").split())
+    assert targets <= phony, f".PHONY に無いターゲット: {sorted(targets - phony)}"
+    assert "$(UV)" not in makefile and "RUNNER ?= uv run" in makefile
+
+
+def test_test_files_named_in_code_and_docs_exist():
+    """モジュールの冒頭に書いた「関連: tests/test_xxx.py」が、実在するテストを指している。"""
+    sources = [
+        p
+        for pattern in ("utils/*.py", "tools/*", "competition/*.py", "kernel/*", "experiments/*/*.py")
+        for p in ROOT.glob(pattern)
+    ]
+    sources += [*ROOT.glob(".claude/hooks/*.py"), *ROOT.glob(".claude/skills/*/scripts/*.sh"), *DOCS]
+    seen = set()
+    for path in sources:
+        if not path.is_file():
+            continue
+        for name in re.findall(r"tests/(test_\w+\.py)", path.read_text(encoding="utf-8")):
+            seen.add(name)
+            assert (ROOT / "tests" / name).is_file(), f"{path.relative_to(ROOT)}: tests/{name} がありません"
+    assert len(seen) >= 12
+
+
+def test_skills_mentioned_in_docs_exist():
+    known = {d.name for d in SKILLS} | EXTERNAL_SKILLS
+    for doc in DOCS:
+        for name in re.findall(r"(?<![\w.])/(kaggle-[a-z-]+)", doc.read_text(encoding="utf-8")):
+            assert name.rstrip("-") in known, f"{doc.relative_to(ROOT)}: /{name} というスキルはありません"
+    table = (ROOT / "AGENTS.md").read_text().split("## 作業の手順（スキル）", 1)[1].split("\n## ", 1)[0]
+    assert set(re.findall(r"\| `([\w-]+)` \|", table)) == {d.name for d in SKILLS}
+
+
+def test_tools_mentioned_in_docs_exist():
+    modules = {p.stem for p in (ROOT / "tools").glob("*.py")}
+    for doc in DOCS:
+        for name in re.findall(r"python -m tools\.(\w+)", doc.read_text(encoding="utf-8")):
+            assert name in modules, f"{doc.relative_to(ROOT)}: tools.{name} はありません"
+
+
+def test_ci_verifies_the_evaluator_freeze():
+    """凍結中の評価器を書き換えた PR が、テストが通るだけで緑にならないようにする。"""
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["check"]["steps"]
+    freeze = next(step for step in steps if "tools.evaluator_lock" in step.get("run", ""))
+    # 凍結の記録ごと書き換えた変更は、前のコミットの記録と比べないと分からない
+    assert freeze["run"] == 'python -m tools.evaluator_lock verify --base "$BASE"'
+    assert freeze["env"] == {"BASE": "${{ github.event.pull_request.base.sha || github.event.before }}"}
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0  # 既定では1コミットしか取らず、前のコミットを読めない
+    assert freeze["if"] == "${{ !cancelled() }}"  # lint やテストが落ちても、評価器の変更は報告する

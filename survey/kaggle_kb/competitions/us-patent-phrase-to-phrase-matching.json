@@ -1,0 +1,1059 @@
+{
+  "schema_version": 1,
+  "slug": "us-patent-phrase-to-phrase-matching",
+  "title": "U.S. Patent Phrase to Phrase Matching",
+  "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching",
+  "year": 2022,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["regression", "ordinal_regression", "matching_dedup"],
+  "traits": [
+    "group_structure",
+    "code_competition",
+    "external_data_allowed",
+    "custom_metric",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Pearson correlation coefficient",
+  "n_teams": 1889,
+  "summary": "Predict the semantic similarity (0, 0.25, 0.5, 0.75 or 1) of two short patent phrases, an anchor and a target, within a CPC classification context. The training set has 36,473 pairs but only 733 unique anchors, each paired with many targets, and the test set holds unseen anchors. The inputs are a few words long, so a model that sees one pair at a time has very little text to work with; human raters agree at about 0.93 Pearson.",
+  "baseline": "The common approach fed one string per pair, anchor [SEP] target [SEP] context text (the CPC code replaced by its title), to a BERT-style regressor, most often deberta-v3-large; rank 7 names a public DeBERTa-v3-large baseline notebook as the origin of its heads, and ranks 40 and 52 cite a public two-model ensemble notebook. Four teams report one deberta-v3-large on this pair input at public 0.835 to 0.842 and private 0.854 to 0.855 (rank 52: 0.8374 and 0.8543; rank 83: 0.8406 and 0.8548; rank 23: public 0.8352, with the pair input inferred because its write-up does not state the input; rank 10 with AWP: public 0.8418). Rank 8 started from public 0.8380 and private 0.8526 with a model it does not describe. Rank 40 says the public two-model ensemble scored public 0.8491, in the public bronze zone. Ensembles without sibling targets ended at private 0.8632 to 0.8663, in the silver zone (ranks 23, 27, 31 and 52 with 14 to 155 models, and rank 83, whose README does not say which models its ensemble holds; for ranks 23, 27 and 31 the pair input is inferred, because their write-ups do not mention sibling targets). The public notebooks themselves were not opened.",
+  "what_separated_top": "All eight gold teams read (ranks 1, 2, 3, 5, 7, 8, 10, 11) put the other targets that share the anchor, and usually the context, into the model input, which the forum called the magic, and so scored each pair against its siblings instead of in isolation. Rank 10 reports a best case of public 0.8418 to 0.8562 for one model, and that single model (private 0.8717) outscored every silver ensemble read, none of which mentions sibling targets, including stacks of 120 and 155 models at private 0.8663 and 0.8652. Ranks 10 and 11 found the idea only in the last days and still took gold. On top of it the leaders added their own steps: a BiLSTM head on a frozen embedding layer (rank 1, ensemble private 0.8745 to 0.8779), a second stage that reads the siblings' out-of-fold scores as text (rank 2), and token classification over all targets of an anchor (ranks 7 and 8).",
+  "leaderboard_note": "Private scores: rank 1 0.8782, rank 3 0.8772, rank 10 0.8750, then a step down to rank 12 at 0.8702 and rank 13 at 0.8700, the last gold row. Silver starts at rank 14 with 0.8692 and rank 49 scored 0.8642; the silver and bronze cutoff scores were not established (the medal rule for 1,889 teams puts them at ranks 94 and 188). Private scores ran about 0.013 to 0.015 above public for the same submission (rank 3: 0.8640 and 0.8772; rank 10: 0.8604 and 0.8750; rank 31: 0.8505 and 0.8652). Movement was moderate and mostly in the silver zone: rank 27 was 72nd on public, rank 52 was 105th, the rank 40 author rose 65 places from the public bronze zone, and rank 8 was 8th on both boards.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The extract shows ranks 3 to 49 with team, score and medal, and drops the rows of ranks 1, 2, 7, 8 and 11. It does not show the team total."
+    },
+    {
+      "url": "https://speakerdeck.com/k951286/kaggle-pppmkonpefan-sheng-hui",
+      "kind": "slides",
+      "access": "fetched",
+      "note": "Japanese retrospective by a member of the 24th-place team. It also summarizes the public kernels and the solutions of ranks 1, 2 and 3. Read in the first survey pass on 2026-12-28 and not re-read in the second pass."
+    },
+    {
+      "url": "https://research.google/blog/announcing-the-patent-phrase-similarity-dataset/",
+      "kind": "blog",
+      "access": "fetched",
+      "note": "The host's dataset announcement: how anchors and targets were generated, the split by anchor, zero-shot baselines, human agreement 0.93, and the Kaggle winner at 0.87 single model and 0.88 ensemble. Read in the first survey pass on 2026-12-28 and not re-read in the second pass."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Lists the write-up threads for ranks 1, 2, 3, 5, 7, 8, 10, 11, 23, 27, 31, 40 and 52. The entry was found at offset 380000."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/315220",
+      "kind": "kaggle_discussion",
+      "access": "search_summary",
+      "note": "Validation thread that the rank 52 write-up links. Known only from a search summary: the shared validation code did not keep an anchor inside one fold, and folds stratified by score and grouped by anchor were proposed."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r1",
+      "rank": 1,
+      "team": "gezi",
+      "medal": "gold",
+      "score": "0.8782 private, 0.8633 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/gezi-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332243. The write-up gives scores as four digits (8782 for 0.8782) and uses PB for the private board."
+        },
+        {
+          "url": "https://github.com/chenghuige/U.S.-Patent-Phrase-to-Phrase-Matching",
+          "kind": "github",
+          "access": "fetched",
+          "note": "The winner's code repository. The README is a list of training commands only. Read in the first survey pass on 2026-12-28 and not re-read in the second pass."
+        },
+        {
+          "url": "https://github.com/chenghuige/U.S.-Patent-Phrase-to-Phrase-Matching/blob/main/projects/kaggle/usp/src/config.py",
+          "kind": "github",
+          "access": "fetched",
+          "note": "Default flags of the training code: input construction, head, loss, adversarial training, folds. Read in the first survey pass on 2026-12-28 and not re-read in the second pass."
+        }
+      ],
+      "summary": "A solo weighted ensemble of seven model types times six runs (five folds plus one full-train model each). The input is anchor[SEP]target[SEP]CPC_TEXT[SEP]targets, where targets are the other targets of the same anchor and context in an order reshuffled at every training step. A BiLSTM header on a frozen embedding layer made the single models strong enough to win, and three extra model types that group the siblings by the CPC sector added a little diversity.",
+      "key_points": [
+        "Sibling input: the other targets grouped by (anchor, context), with the current target excluded, appended after the CPC text; the author calls it the key magic to the gold zone",
+        "BiLSTM header on the encoder with the embedding layer frozen and attention pooling before the fc layer: the 4 x 6 ensemble went from CV 0.8651, public 0.8618, private 0.8745 to CV 0.8666, public 0.8625, private 0.8775, which the author calls the key to winning on private",
+        "Single deberta-v3-large, CV 0.8627: one fold scored public 0.8599 and private 0.8710, the full-train model 0.8604 and 0.8745, five folds 0.8604 and 0.8761",
+        "Tuning mattered per backbone: deberta-v3-large CV 0.858 to 0.861 to 0.8627 with the learning rate (2e-5 much better than 3e-5), and doubling the RNN output dim (1024 to 2048) helped the weaker bert-for-patents and simcse models; ensemble private 0.8775 to 0.8779",
+        "Three more model types group the siblings by (anchor, first letter of the context), the sector: 7 x 6 models, CV 0.8677 to 0.8682, public 0.8629 to 0.8633, private 0.8779 to 0.8782",
+        "Ensemble: min-max scaling per model, then a weighted mean with weights picked by hand to maximize first-level CV (bert-for-patents 0.4, electra 0.3, simcse 0.2 against deberta-v3-large), the full-train model counted twice; a simple mean hurt the leaderboard",
+        "Folds grouped by anchor and stratified by score; Pearson loss worked best; AWP from epoch 2, five epochs, backbone learning rate 2e-5 to 3e-5 and head learning rate 1e-3"
+      ],
+      "what_didnt_work": [
+        "A simple mean of the models hurt the leaderboard score",
+        "Tuning ensemble weights on a 20% hold-out with ten-fold models cost too much, so the weights were set by hand",
+        "Token classification over all targets of an anchor was not tried",
+        "Freezing the embedding layer made little difference by itself; it was kept in the final models",
+        "Target shuffling was not tested enough to give a number; the author remembers a large leaderboard gain"
+      ],
+      "stack": ["deberta-v3-large", "bert-for-patents", "electra-large", "simcse", "bilstm-head", "attention-pooling", "awp", "pearson-loss", "sibling-targets", "target-shuffle", "frozen-embeddings", "weighted-ensemble"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r2",
+      "rank": 2,
+      "team": "Z & T",
+      "medal": "gold",
+      "score": "0.8775 private (from a search summary of the leaderboard; the fetched extract dropped this row)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/z-t-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332234. The write-up reports no leaderboard score. The team name is read from the write-up URL."
+        }
+      ],
+      "summary": "A two-stage transformer pipeline by two members. Stage 1 adds sibling text to the input under three groupings. Stage 2 repeats the groupings and writes each sibling's out-of-fold score next to it as a token. The models are deberta-v3-large, bert-for-patents and deberta-large with MSE loss, FGM and EMA, and a linear regression on out-of-fold predictions sets the ensemble weights.",
+      "key_points": [
+        "Stage 1 adds, in turn, the targets that share the anchor, the targets that share anchor and context, and the anchors that share a context; the second grouping gave the best single model",
+        "Stage 2 uses the same groupings with each sibling's out-of-fold score times 100 written after it ('target1 23'); the author puts the gain at 0.001 or more for a single model",
+        "Training builds the groups from the train set only; inference builds them after concatenating train and test, with out-of-fold scores for train rows and stage 1 predictions for test rows",
+        "FGM (eps 0.1) gave 0.002 to 0.005 CV on a single model and EMA (decay 0.999) gave 0.001 to 0.003",
+        "Five-fold StratifiedGroupKFold grouped by anchor with one seed for all models; the team reports CV and LB perfectly correlated once there were enough models",
+        "Ensemble weights by linear regression on out-of-fold predictions, which the author found much faster than an Optuna search",
+        "A few first-round models were distilled from the ensemble's out-of-fold soft labels, fold by fold to avoid leakage"
+      ],
+      "what_didnt_work": [
+        "BCE loss; a BCEWithLogits variant added diversity early and was dropped once the models were strong",
+        "MLM pretraining",
+        "Post-processing",
+        "More rounds of distillation: later rounds matched the first and distorted CV"
+      ],
+      "stack": ["deberta-v3-large", "bert-for-patents", "deberta-large", "fgm", "ema", "mse-loss", "knowledge-distillation", "two-stage", "oof-as-text", "sibling-targets", "linear-regression-stacking", "stratifiedgroupkfold"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r3",
+      "rank": 3,
+      "team": "S.X.R.D(gsdata)",
+      "medal": "gold",
+      "score": "0.8772 private, 0.8640 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/s-x-r-d-gsdata-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/us-patent-phrase-to-phrase-matching/discussion/332420. The extract did not include the comment thread."
+        }
+      ],
+      "summary": "A stack of 12 text-classification models on the input anchor [SEP] target; target_x1; ...; target_xn; [SEP] context text, where the extra targets share the anchor and the context code. The models vary in CV strategy, concatenation method, backbone and loss.",
+      "key_points": [
+        "Adding the other targets of the same anchor and context moved a single model from 0.84x to 0.85x on the leaderboard; the team calls it the essential part and says it was hard to improve before finding it",
+        "A fixed sibling order gave a similar gain, and a shuffled order scored higher",
+        "Best single model: DeBERTa V3 large with MSE loss, CV 0.8516, public 0.8559, private 0.8675; other backbones by CV: Electra large 0.8483, DeBERTa V1 xlarge 0.8423, DeBERTa V1 0.8385, BERT for Patent 0.8362",
+        "Stacking 12 models: CV 0.8683, public 0.8640, private 0.8772, against 0.8674, 0.8627, 0.8765 for their plain mean",
+        "BCE, MSE and Pearson losses differed little one by one, and mixing them gave ensemble diversity",
+        "Layer-wise learning rates, FGM and EMA together gave 'around 1k~2k improvement' as the write-up puts it",
+        "Folds grouped by anchor (StratifiedGroupKFold or GroupKFold, by member), with CV fairly well correlated with the leaderboard"
+      ],
+      "what_didnt_work": [
+        "Looking up extra text for anchors and targets in the organizer's public patent dataset: only some texts matched and the matches were of little use",
+        "Not tried: pretraining on CPC text, prompt learning, and predicting the scores of the concatenated targets jointly"
+      ],
+      "stack": ["deberta-v3-large", "bert-for-patents", "electra-large", "deberta-xlarge", "deberta-large", "fgm", "ema", "llrd", "sibling-targets", "target-shuffle", "stacking", "stratifiedgroupkfold", "groupkfold"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r5",
+      "rank": 5,
+      "team": "prompt is all you need",
+      "medal": "gold",
+      "score": "0.8766 private",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/prompt-is-all-you-need-5th-solution-prompt-is-all-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332418. A short post: it names no backbone, fold scheme or ensemble, and the author declined to release code."
+        }
+      ],
+      "summary": "A solo prompt-learning solution in the style of PET: the task is written as a cloze prompt and the logit of one label word, YES, is trained with BCE-with-logits toward the similarity score. The input also carries the other targets of the same anchor as a teammate_info field.",
+      "key_points": [
+        "One label word, YES, whose logit is the prediction; the author says turning the multi-label prompt task into a continuous prediction matters more than the template or the verbalizer",
+        "Prompt model against an attention-pooling regressor: CV 0.8485 to 0.8535 and LB 0.8535 to 0.8570 (the write-up does not say which board)",
+        "The targets of the same anchor are joined with ';' and appended: anchor [SEP] target [SEP] teammate_info, which 'improved a lot' with no number given",
+        "The winner comments that he did not use prompting, and that this team's name suggested to him that BERT needs little fine-tuning, which led to his LSTM header on a frozen embedding layer"
+      ],
+      "what_didnt_work": [
+        "A commenter reports that a five-word verbalizer (same, high, medium, low, none mapped to 1, 0.75, 0.5, 0.25, 0) reached only CV 0.82+"
+      ],
+      "stack": ["pet", "prompt-learning", "bce", "sibling-targets", "attention-pooling"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r7",
+      "rank": 7,
+      "team": "vialactea",
+      "medal": "gold",
+      "score": "0.8761 private (from a search summary of the leaderboard; the fetched extract dropped this row)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/vialactea-7th-place-solution-the-power-of-randomne",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332928. The write-up gives no loss, fold count or ablation table, and the extract did not establish the backbones."
+        }
+      ],
+      "summary": "A solo blend of two model families: text models that score one target, mostly with either no sibling targets or a random permutation of up to 20 of them, and token models that score several targets of an anchor in one pass. A linear regression with non-negative coefficients on the full out-of-fold data blends them.",
+      "key_points": [
+        "Text models: anchor [SEP] target [SEP] context [SEP] additional targets, where the additional targets are a random permutation capped at n, with n set mostly to 0 or 20",
+        "Token models: every target gets an encoding; the balanced and hybrid schemes trained much better than the full one, and the final token score is the mean of a simple and a score-weighted average",
+        "Blend: linear regression on all out-of-fold predictions, which beat a simple mean, Optuna weights, Ridge and LightGBM",
+        "Coefficients were restricted to be non-negative, because the unrestricted fit had a higher CV and a lower leaderboard score",
+        "The first simple-mean ensemble already scored 0.8714 private",
+        "The author says CV and LB moved together, and warns that a leaderboard score may not reflect the quality of a solution because many attempts can overfit by chance",
+        "Predictions vary unless inference is seeded; the extract gives public 0.8607, 0.8508 and 0.8610 for the last three submissions of one model"
+      ],
+      "what_didnt_work": [
+        "LightGBM as the blender, markedly worse than linear regression; Ridge slightly worse on CV and LB",
+        "Unrestricted regression coefficients: higher CV, lower LB",
+        "The 'full' encoding for token models and length-weighted token averaging",
+        "Hand-made features added to the head or the MLP",
+        "Using several transformer hidden layers"
+      ],
+      "stack": ["deberta", "token-classification", "sibling-targets", "target-shuffle", "linear-regression-stacking", "nnls"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r8",
+      "rank": 8,
+      "team": "Team N",
+      "medal": "gold",
+      "score": "0.8757 private (from a search summary of the leaderboard; the fetched extract dropped this row)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/team-n-8th-place-solution-predicting-targets-at-on",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332492. Ablations are shown as figures, and the write-up gives no score for the final ensemble."
+        },
+        {
+          "url": "https://www.kaggle.com/code/skraiii/pppm-tokenclassificationmodel-train-8th-place",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "The team's training notebook for the token-classification model."
+        }
+      ],
+      "summary": "The team recast the task as token classification: one input holds an anchor with all its targets, a [TAR] special token marks each target, and the model predicts every anchor-target pair in one pass. Target order is shuffled for every training sample and averaged over two shuffles at inference. Six BCE models, token and text classifiers, are combined by non-negative least squares. The team was 8th on both boards.",
+      "key_points": [
+        "The anchor-wise token model moved the score from public 0.8380 to 0.8535 and from private 0.8526 to 0.8656, which the team calls a huge improvement; the write-up does not describe the earlier model",
+        "Test-time augmentation with two random target orders per anchor: public 0.8535 to 0.8555; more passes did not help",
+        "Targets are shuffled for every training sample so that the model does not memorize the samples",
+        "AWP gave about 0.01 CV for token classification and about 0.005 for text classification; the team found adv_lr more important than adv_eps",
+        "Batch size 2 and learning rate 1e-5 were best for the token model; tuning gave about 0.002 CV",
+        "A text classifier on the CLS attention output had a lower CV and still improved the ensemble",
+        "Four-fold StratifiedGroupKFold by score and anchor; six of about 20 trained models are weighted with scipy's nnls, chosen with about 15 hours left"
+      ],
+      "what_didnt_work": [
+        "More than two TTA passes",
+        "Multi-sample dropout",
+        "Pearson loss, MSE loss (stable, no gain) and mixed losses",
+        "MLM pretraining on about 4 million patent texts",
+        "Back translation through six languages, and swapping anchor and target",
+        "Special tokens per context",
+        "Pseudo labeling",
+        "PatentSBERTa, deberta-v2-xlarge and deberta-v2-xxlarge",
+        "More folds: a small gain at too much compute"
+      ],
+      "stack": ["deberta-v3-large", "token-classification", "awp", "tta", "sibling-targets", "target-shuffle", "special-tokens", "nnls", "bce", "stratifiedgroupkfold"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r10",
+      "rank": 10,
+      "team": "We did it!",
+      "medal": "gold",
+      "score": "0.8750 private, 0.8604 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/we-did-it-10th-place-solution-single-model-public-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/us-patent-phrase-to-phrase-matching/discussion/332273. The text says 11th for the final private score; the leaderboard lists the team at rank 10."
+        }
+      ],
+      "summary": "A four-member team that found the sibling input two days before the deadline. It appended the targets grouped by anchor and context to the input of some models and blended ten models, with and without that input, using Nelder-Mead weights on out-of-fold predictions. Its model table gives the cleanest before-and-after numbers for the idea.",
+      "key_points": [
+        "Sibling input: the targets grouped by anchor + context, joined with commas and appended as anchor [SEP] target [SEP] title [SEP] target_gp; found and applied two days before closing",
+        "Best single model, deberta-v3-large with AWP, MSE and the sibling input on 15 folds: CV 0.8605, public 0.8562, private 0.8717; the team gives public 0.8418 before the sibling input, a run its model table does not list, and says this one model was in the gold zone",
+        "The same comparison on electra-large, 15 folds: CV 0.8381 to 0.8456, public 0.8339 to 0.8406, private 0.8486 to 0.8534; on deberta-v3-large with BCE binning, 10 folds: CV 0.8335 to 0.8463",
+        "AWP: public 0.8394 to 0.8418; ten folds instead of five: public 0.8395 to 0.8435",
+        "Final ensemble of ten models, six of them with the sibling input: CV 0.8721, public 0.8604, private 0.8750; Nelder-Mead weights on out-of-fold files, chosen from more than 90 files by hill climbing",
+        "Loss variants for diversity: MSE, BCE on four binned bits, softmax over five classes with the expected value as output, and MSE plus a correlation term; Mixout and knowledge distillation on some models",
+        "GroupKFold on anchor + context to avoid leakage"
+      ],
+      "what_didnt_work": [
+        "MLM pretraining",
+        "Pseudo labeling on all anchor-target combinations per context",
+        "Random [MASK] noise",
+        "Changing the input order",
+        "Gradient-boosting post-processing",
+        "Adding the title of each CPC subsection, which helped only in some cases",
+        "Concatenating text embeddings for an SVR, as in the PetFinder winner"
+      ],
+      "stack": ["deberta-v3-large", "electra-large", "bert-for-patents", "awp", "mixout", "knowledge-distillation", "sibling-targets", "nelder-mead", "hill-climbing", "groupkfold"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r11",
+      "rank": 11,
+      "team": "xlyhq",
+      "medal": "gold",
+      "score": "0.8744 private (from a search summary of the leaderboard; the fetched extract dropped this row)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/xlyhq-12th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332567. The post is titled 12th place and gives public 13th; the solutions index lists the team at rank 11, and the leaderboard row at rank 12 is another team."
+        }
+      ],
+      "summary": "The team compared four ways to build the input text. Adding CPC subcategory titles (v3) made the input long and redundant, while adding the other targets of the same anchor and context (v4) greatly improved CV and LB. Five backbones trained with EMA and a mixed loss are blended with fixed weights after min-max scaling, and the team reports a smaller gap between CV and leaderboard with StratifiedGroupKFold.",
+      "key_points": [
+        "Input v4 appends target_info, the other targets with the same anchor and context, to anchor [SEP] target [SEP] context text; the team says it greatly improved CV and LB and that it was very lucky to find it, in the last days",
+        "Input v3 added CPC subcategory titles from an external titles file and needed max length 300; it was slower and worse than v4, which the team reads as higher-quality text beating more text",
+        "StratifiedGroupKFold gave a smaller gap between CV and LB and a slightly better score; StratifiedKFold gave a higher offline CV",
+        "CV with v4, five folds: deberta-v3-large 0.8518, bert-for-patents 0.8444, electra-large 0.8376, ernie-large 0.8310, roberta-large 0.8233",
+        "Loss MSE + 1.5 x (1 - Pearson), slightly better than BCE; EMA with decay 0.999, multi-dropout, FGM",
+        "Blend weights 5:2:1:1:1 after min-max scaling, set from offline CV and leaderboard feedback",
+        "An earlier approach stacked out-of-fold predictions of nine smaller transformers plus text statistics with LightGBM, XGBoost and CatBoost; the write-up gives no score for it"
+      ],
+      "what_didnt_work": [
+        "AWP and PGD",
+        "KFold and GroupKFold variants scored worse than StratifiedGroupKFold",
+        "Input v3 with CPC subcategory titles: redundant text and slower training"
+      ],
+      "stack": ["deberta-v3-large", "bert-for-patents", "electra-large", "ernie-large", "roberta-large", "fgm", "ema", "multi-sample-dropout", "sibling-targets", "stratifiedgroupkfold", "cpc-titles"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r23",
+      "rank": 23,
+      "team": "trust luck",
+      "medal": "silver",
+      "score": "0.8663 private",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/trust-luck-24-solution-24-again",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/us-patent-phrase-to-phrase-matching/discussion/332270. The post is titled #24; the leaderboard lists the team at rank 23. The write-up does not state the input format."
+        }
+      ],
+      "summary": "A solo stack of 120 models, counted in the write-up as 20 * 6, combined by one CatBoostRegressor that also sees static text features and the context. The best single model scored public 0.8352, at the level of the pair-input baseline, and the write-up mentions no sibling targets. The author trusted CV and held his place on private.",
+      "key_points": [
+        "120 models, '20 * 6' in the write-up, which does not say what the six are; it lists deberta v1, v2 and v3 in several sizes, funnel, bert-for-patents, electra-large and cocolm-large",
+        "The configurations differ by MSE or BCE loss, reversed anchor and target, dynamic padding and pooling layer",
+        "Second level: one CatBoostRegressor tuned with Optuna on the model outputs plus Jaccard distance, edit distance, duplicated-target flag, length difference, shared-word ratio and the context, which 'helps a lot'",
+        "Stacking beat a simple average by about 0.0012 on CV and LB and 0.0013 on private",
+        "Best single model: deberta-v3-large at public 0.8352; the stack has CV 0.8557",
+        "The full submission ran in about three hours"
+      ],
+      "what_didnt_work": [
+        "The author used no adversarial training (AWP or FGM), by his own comment",
+        "deberta-v2-xxlarge needed a learning rate of 3e-6 to 4e-6 and reached only CV 0.81+ and public 0.8234"
+      ],
+      "stack": ["deberta-v3-large", "deberta-v2-xxlarge", "funnel-transformer", "bert-for-patents", "electra-large", "cocolm-large", "catboost-stacking", "optuna", "edit-distance-features", "mask-augmentation"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r24",
+      "rank": 24,
+      "team": "Golden Kuruton + Chris + monnu",
+      "medal": "silver",
+      "score": "0.8662 private (the leaderboard row at rank 24)",
+      "sources": [
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-pppmkonpefan-sheng-hui",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "Japanese retrospective deck by a member. The author states the rank, 24; the team name and the score are the leaderboard row at that rank, and the deck does not confirm them. Read in the first survey pass on 2026-12-28 and not re-read in the second pass."
+        }
+      ],
+      "summary": "A silver-zone team that did not find the sibling-target input. It built diversity from backbones and losses on the plain pair input and added a neural-network stacker with edit-distance features. Its second-stage LightGBM on per-anchor aggregates of out-of-fold predictions, which the author calls similar to the magic but less direct, did not work. The author concludes that the competition was decided by finding the magic.",
+      "key_points": [
+        "Backbones deberta-v3-large, bert-for-patents, electra-large and the funnel-large family with CCC, MSE and BCE losses",
+        "A neural-network stacker on model outputs plus Levenshtein and Jaro-Winkler distances between anchor and target worked well",
+        "Electra training was unstable; layer-wise learning-rate decay helped somewhat",
+        "Names the miss: a participant with an abnormally high public score appeared about a month before the deadline, and tuning alone could not catch up",
+        "Lesson stated: a discontinuous jump on the public leaderboard should make you suspect a structural trick"
+      ],
+      "what_didnt_work": [
+        "MLM pretraining on US patent abstracts and titles",
+        "Pseudo labeling on external patent data",
+        "A second-stage LightGBM on per-anchor aggregates of out-of-fold predictions",
+        "google-bigbird-patent, a patent-pretrained model",
+        "Removing suspected mislabeled hard examples",
+        "Post-processing that imitated the magic"
+      ],
+      "stack": ["deberta-v3-large", "bert-for-patents", "electra-large", "funnel-transformer-large", "ccc-loss", "nn-stacking", "edit-distance-features", "llrd"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r27",
+      "rank": 27,
+      "team": "calpis10000",
+      "medal": "silver",
+      "score": "0.8655 private, 0.8514 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/calpis10000-27th-place-solution-public-72th",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/us-patent-phrase-to-phrase-matching/discussion/334797. The write-up does not describe the fold scheme and mentions no sibling targets."
+        }
+      ],
+      "summary": "A solo ensemble of 20 models that vary the task (regression with MSE or five-class classification with cross-entropy), the backbone, the pooling head and one preprocessing variant, with weights tuned by Optuna. No single experiment improved CV by itself; the gain came from the ensemble. The author rose from 72nd on public to 27th.",
+      "key_points": [
+        "20 models over eight backbones (deberta-v3-large, bert-for-patents, electra-large, cocolm-large, muppet-roberta-large, two funnel models, roberta-large) with attention pooling or CLS-token heads",
+        "Regression with MSE next to classification with cross-entropy, scored as the expectation over the five score levels",
+        "Best single model: deberta-v3-large regression with attention pooling, CV 0.8294; single-model CVs run from 0.7895 to 0.8294",
+        "Ensemble with Optuna weights: CV 0.8535, public 0.8514, private 0.8655",
+        "One preprocessing variant writes the context as tokens, '[subgrp=A][context=A47]', before the CPC text",
+        "The author credits model diversity: each experiment 'did not improve the CV by itself'"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling, for augmentation or with the test data",
+        "MLM pretraining",
+        "Conv1D and LSTM pooling heads: given up because the models did not learn well"
+      ],
+      "stack": ["deberta-v3-large", "bert-for-patents", "electra-large", "cocolm-large", "muppet-roberta-large", "funnel-transformer-large", "roberta-large", "attention-pooling", "optuna", "classification-head"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r31",
+      "rank": 31,
+      "team": "[Jarvislabs.ai] Gladiator",
+      "medal": "silver",
+      "score": "0.8652 private, 0.8505 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/jarvislabs-ai-gladiator-31st-place-solution-with-c",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332355. The write-up does not spell out the input string beyond the separator and mentions no sibling targets."
+        },
+        {
+          "url": "https://github.com/Gladiator07/U.S.-Patent-Phrase-to-Phrase-Matching-Kaggle",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README of the code repository. It describes how to run the code and gives no scores. Read in the first survey pass on 2026-12-28 and not re-read in the second pass."
+        }
+      ],
+      "summary": "A solo hill-climbing ensemble of 31 experiments on five folds, 155 models, over ten backbones, three losses and several pooling heads. The author calls it very simple next to the top solutions and says it relies on the diversity of the models. An ensemble of only 8 experiments would have reached the same rank.",
+      "key_points": [
+        "31 experiments x 5 folds = 155 models: CV 0.85484, public 0.8505, private 0.8652; 8 experiments (40 models): CV 0.85382, public 0.8504, private 0.8650",
+        "Backbones include deberta-v3-large, deberta-v2-xlarge, deberta-xlarge, bert-for-patents, albert-xxlarge-v2, electra-large, funnel-transformer large and xlarge, and cocolm-large",
+        "MSE, BCE and Pearson losses for diversity (Pearson worked best), with attention, mean, max, mean-max and Conv1D pooling and multi-sample dropout on some models",
+        "Best single model: deberta-v3-large with MSE and multi-sample dropout, CV 0.8348; single-model CVs run from about 0.8098 to 0.8348",
+        "Using '[s]' instead of '[SEP]' in the input raised the baseline CV from 0.81408 to 0.81906",
+        "Hill climbing on out-of-fold predictions after min-max scaling beat a simple average and a second-stage stacker",
+        "StratifiedGroupKFold grouped by anchor and stratified on the score in five bins; the author did not try AWP and notes that many top teams gained from it"
+      ],
+      "what_didnt_work": [
+        "Ordinal regression",
+        "Classification with cross-entropy or weighted cross-entropy",
+        "A simple average of the models",
+        "Second-stage stacking, worse than hill climbing",
+        "A hill-climbing tolerance of 0.0003 against overfitting CV scored lower on private than tolerance 0.0",
+        "The SVR trick from PetFinder was not finished in time"
+      ],
+      "stack": ["deberta-v3-large", "deberta-v2-xlarge", "bert-for-patents", "electra-large", "funnel-transformer-large", "cocolm-large", "albert-xxlarge-v2", "multi-sample-dropout", "attention-pooling", "pearson-loss", "hill-climbing", "stratifiedgroupkfold", "hydra", "wandb"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r40",
+      "rank": 40,
+      "team": "Manthan Bhagat",
+      "medal": "silver",
+      "score": "0.8646 private",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/manthan-bhagat-my-first-non-tabular-competition-an",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/332654. The post is titled 41st place; the leaderboard lists the author at rank 40. It states no input format, fold scheme or loss."
+        }
+      ],
+      "summary": "A solo ensemble built from saved outputs of several BERT variants, where a model stays only if it raises the correlation of the ensemble, with a post-processing step fitted by Nelder-Mead. The ideas come from public notebooks and forum threads, which the author credits. He rose 65 places from the public bronze zone to private silver.",
+      "key_points": [
+        "Correlation-based selection after a forum thread: keep a model if it raises the ensemble's correlation; 10 models gave public 0.8491, the same score as a public two-model ensemble notebook",
+        "Adding electra-large as a backbone, an idea from that notebook, raised the public score to 0.8504",
+        "Post-processing: eight score bands (0.85 and above, 0.75 to 0.85, down to below 0.15), each with a multiplier fitted by Nelder-Mead to maximize Pearson; public 0.8504 to 0.8507, and the author reports 0.0005 or more on private each time",
+        "Rose 65 places from the public bronze zone to private silver"
+      ],
+      "what_didnt_work": [
+        "Most other post-processing attempts did not raise CV, which the author attributes to the correlation metric"
+      ],
+      "stack": ["electra-large", "bert-variants", "nelder-mead", "postprocessing", "forward-selection", "public-notebook-blend"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r52",
+      "rank": 52,
+      "team": "k002r1",
+      "medal": "silver",
+      "score": "0.8641 private, 0.8502 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/k002r1-52nd-place-solution-public-105th",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/us-patent-phrase-to-phrase-matching/discussion/333425. The team name is read from the write-up URL; the members are mipypf, Taro_pan, S.Kota, ktakita and Java_is_a_sparrow."
+        }
+      ],
+      "summary": "A five-member ensemble of 14 or 15 models on the pair input, written as a sentence: anchor ' is ' target ' in ' context text. Diversity comes from nine backbones and from attention, transformer, LSTM, GRU and 1D-CNN heads, combined by ridge regression or Optuna weights. The team rose from 105th on public to 52nd.",
+      "key_points": [
+        "Input written as anchor + ' is ' + target + ' in ' + context_text, with no other targets of the anchor",
+        "Final submissions: ridge over 14 models at CV 0.8518, public 0.8502, private 0.8641, and Optuna weights over 15 models at CV 0.8520, public 0.8506, private 0.8638",
+        "Best single model: deberta-v3-large with an attention head, CV 0.8261, public 0.8374, private 0.8543",
+        "Heads on deberta-v3-large: transformer head CV 0.8135, LSTM 0.8290, GRU 0.8301, 1D-CNN 0.8302 against 0.8261 for attention",
+        "MultilabelStratifiedKFold on anchor and score, from a public folds notebook; BCEWithLogitsLoss chosen for the most reasonable distribution of predictions",
+        "Folds with extremely low CV appeared often and required changing the learning rate and the scheduler"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling on a CPC description dataset",
+        "The 300 most frequent claim words per CPC context: no CV gain, kept for the ensemble",
+        "Levenshtein distance and part-of-speech features",
+        "Focal loss, and the mean of MSE and BCEWithLogits",
+        "AWP",
+        "MLM and PLM pretraining"
+      ],
+      "stack": ["deberta-v3-large", "deberta-v2-xxlarge", "bert-for-patents", "roberta-large", "funnel-transformer-large", "electra-large", "luke-large", "lstm-head", "gru-head", "cnn-head", "ridge-stacking", "optuna", "bce"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r83",
+      "rank": 83,
+      "team": "Vadim Timakin, k_s and Radmir (team name not established)",
+      "medal": "silver",
+      "score": "0.8632 private, 0.8494 public",
+      "sources": [
+        {
+          "url": "https://github.com/vadimtimakin/Patent-Matching-Kaggle",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README with the input pattern, the training settings and a score table per model. The README does not state the rank; rank 83 of 1,889 comes from a search summary of a member's public profile. Read in the first survey pass on 2026-12-28 and not re-read in the second pass."
+        }
+      ],
+      "summary": "A silver-zone ensemble of models from a pool of thirteen backbones, all trained on the plain input anchor [s] target [s] context with StratifiedGroupKFold; the README does not say which models the ensemble holds. The README gives CV, public and private scores for every model: 0.8548 private for the best single model and 0.8632 for the ensemble.",
+      "key_points": [
+        "Input pattern anchor [s] target [s] decoded context, with no other targets of the anchor",
+        "Best single models: deberta-v3-large at CV 0.8287, public 0.8406, private 0.8548, and bert-for-patents at CV 0.8202, public 0.8304, private 0.8440",
+        "Thirteen backbones were trained by one member, including electra-large, funnel-transformer-large, roberta-large, deberta-large and xlnet-large-cased",
+        "Final ensemble: LinearRegression CV 0.8517, public 0.8494, private 0.8632; CatBoost CV 0.8534, public 0.8482, private 0.8632; Nelder-Mead CV 0.8514, public 0.8494, private 0.8627",
+        "StratifiedGroupKFold stratified by score and grouped by anchor, five folds; MSE loss for one member and BCEWithLogits for the others"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "bert-for-patents", "electra-large", "funnel-transformer-large", "roberta-large", "stratifiedgroupkfold", "catboost-stacking", "linear-regression-stacking", "nelder-mead"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r178",
+      "rank": 178,
+      "team": "nbroad1881 and Kishal Mandal (team name not established)",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://github.com/nbroad1881/uspppm",
+          "kind": "github",
+          "access": "fetched",
+          "note": "The README states only the rank and the medal. The points below are read from the file names in the repository listing, not from a description. Read in the first survey pass on 2026-12-28 and not re-read in the second pass."
+        }
+      ],
+      "summary": "A bronze-zone code repository with no write-up. The README gives the result, 178th of 1,889, and nothing about the method; the file list suggests the team spent effort on domain MLM pretraining, a seq2seq formulation, a COCO-LM backbone and dataset cartography.",
+      "key_points": [
+        "Finished 178th of 1,889 teams with a bronze medal",
+        "The repository holds run_mlm.py, which suggests MLM pretraining on domain text",
+        "It also holds train_seq2seq.py, a cocolm folder and cartography.py, which suggest a seq2seq framing, a COCO-LM backbone and dataset cartography were tried"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta", "cocolm", "mlm-pretraining", "seq2seq"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/r232",
+      "rank": 232,
+      "team": "deepak-bhat (team name not established)",
+      "medal": "none",
+      "sources": [
+        {
+          "url": "https://github.com/deepak-bhat/Kaggle-US-patent-phrase-match",
+          "kind": "github",
+          "access": "fetched",
+          "note": "The README states only the rank. The points below are read from the notebook file names. Read in the first survey pass on 2026-12-28 and not re-read in the second pass."
+        }
+      ],
+      "summary": "A repository of notebooks from a team that finished 232nd, in the top 12% and below the medals. The notebook names show the same backbones the gold teams used, with attention heads and a forward-selection ensemble; the README says nothing about the input format.",
+      "key_points": [
+        "Finished 232nd, top 12%, below the bronze cutoff",
+        "Notebooks for DeBERTa-v3-large with CLS, attention-head and custom-head variants, BERT-for-Patents with an attention head and ELECTRA with an attention head",
+        "Ensemble weights chosen by forward selection over fold models"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "bert-for-patents", "electra", "attention-head", "forward-selection"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "us-patent-phrase-to-phrase-matching/i1",
+      "title": "Appending the other targets that share the anchor and context to each input let the model score a pair against its siblings",
+      "category": "input_representation",
+      "gap_type": "novel_idea",
+      "winners_did": "All eight gold teams read used it. Rank 1 wrote anchor[SEP]target[SEP]CPC_TEXT[SEP]targets with the other targets of the same anchor and context. Rank 3 wrote anchor [SEP] target; target_x1; ...; target_xn; [SEP] context text. Rank 10 appended the comma-joined targets of the same anchor and context, rank 11 a target_info field with the same content, and rank 5 a teammate_info field with the targets of the same anchor, not split by context, joined by ';'. Rank 2 added sibling text under three groupings. Ranks 7 and 8 put many targets of an anchor into one token-classification input, and rank 7 also appended a random permutation of siblings, with the cap set mostly to 0 or 20, to its text models.",
+      "field_did": "The silver teams fed one pair at a time and added models instead. Rank 52 wrote the input as anchor ' is ' target ' in ' context text and rank 83 as anchor [s] target [s] context. Ranks 23, 27, 31 and 40 mention no sibling targets, and their best single models sit at the pair-input level (rank 23: public 0.8352; rank 27: CV 0.8294; rank 31: CV 0.8348). Rank 23 stacked 120 such models, rank 31 blended 155 and rank 27 blended 20. Rank 31 calls his solution very simple after reading the top ones. Rank 24 names the miss in its retrospective: it never found the input change, and its attempt to capture the same signal with a LightGBM on per-anchor aggregates of out-of-fold predictions did not work.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "An anchor and a target are a few words each, so a single pair gives the encoder almost no evidence about what the anchor means in this context or where this target stands among the alternatives. Rank 2 states the reason: the targets under one anchor are strongly correlated. The data was built per anchor, about 730 anchors with many targets each, so the sibling list shows the model the anchor's neighborhood and lets it place the current target inside it. The same list can be built for the unseen test anchors, because the test set has the same per-anchor structure.",
+      "impact": "Rank 10 reports public 0.8418 to 0.8562 as its best case (deberta-v3-large with AWP, private 0.8717 with the sibling input; its model table does not list the 0.8418 run, so the fold count of that run is not known). Pairs with and without the sibling input in that table: electra-large CV 0.8381 to 0.8456, public 0.8339 to 0.8406, private 0.8486 to 0.8534; deberta-v3-large with BCE binning CV 0.8335 to 0.8463. Rank 3: a single model from 0.84x to 0.85x on the leaderboard. Rank 8, siblings through token classification: public 0.8380 to 0.8535, private 0.8526 to 0.8656. For scale, one fold of rank 1's deberta-v3-large scored 0.8710 private, while the silver ensembles read, none of which mentions sibling targets, scored 0.8663 (120 models, rank 23), 0.8655 (20 models, rank 27), 0.8652 (155 models, rank 31), 0.8641 (14 models, rank 52) and 0.8632 (rank 83).",
+      "transfer": "When rows come in groups that share a key entity (one query with many candidates, one anchor with many targets) and the test set has the same grouping, put the other members of the group into each row's input before spending time on backbones, losses or a larger ensemble. Check with group-wise folds that the gain is real.",
+      "ranks": [1, 2, 3, 5, 7, 8, 10, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/s-x-r-d-gsdata-3rd-place-solution",
+          "quote": "The essential part of our solution is adding targets with the same anchor to each data sample.",
+          "note": "Input format and the 0.84x to 0.85x single-model gain."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/we-did-it-10th-place-solution-single-model-public-",
+          "quote": "This idea was decisive for getting into the gold medal zone.",
+          "note": "Model table with a 'magic' column: the same models with and without the sibling input."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/z-t-2nd-place-solution",
+          "quote": "The key is that there exits strong correlations between different targets under the same anchor.",
+          "note": "Stage 1 of the 2nd place solution."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/gezi-1st-place-solution",
+          "note": "Input description, called the key magic to the gold zone, and the single-model scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/team-n-8th-place-solution-predicting-targets-at-on",
+          "note": "Public 0.8380 to 0.8535 and private 0.8526 to 0.8656 for the anchor-wise token model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/xlyhq-12th-place-solution",
+          "quote": "This splicing method can greatly improve the cv and lb scores of the model.",
+          "note": "Input v4 with target_info."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/trust-luck-24-solution-24-again",
+          "quote": "My solution is a stacking of 120 models (20 * 6).",
+          "note": "Rank 23: best single model public 0.8352, no sibling targets mentioned. The write-up gives no private score."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/leaderboard",
+          "note": "Rank 23's private score, 0.8663, read by the surveyor."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/prompt-is-all-you-need-5th-solution-prompt-is-all-",
+          "note": "Rank 5: the teammate_info field, built from the targets grouped by anchor only."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/vialactea-7th-place-solution-the-power-of-randomne",
+          "note": "Rank 7: additional targets of the same anchor and context in the text models, and token models that predict several targets at once."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/calpis10000-27th-place-solution-public-72th",
+          "note": "Rank 27: 20 models, private 0.8655, no sibling targets mentioned."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/jarvislabs-ai-gladiator-31st-place-solution-with-c",
+          "quote": "it basically relies on the diversity of models trained.",
+          "note": "Rank 31: 155 models at private 0.8652; the author compares his solution with the top ones."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/k002r1-52nd-place-solution-public-105th",
+          "note": "Rank 52: the input pattern and the score table."
+        },
+        {
+          "url": "https://github.com/vadimtimakin/Patent-Matching-Kaggle",
+          "quote": "anchor + \" [s] \" + target + \" [s] \" + context (decoded)",
+          "note": "Rank 83's input pattern and score table, read in the first survey pass."
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-pppmkonpefan-sheng-hui",
+          "quote": "magicの発見で全てが決まるコンペだった",
+          "note": "Slide 21 of the rank 24 retrospective, read in the first survey pass."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["magic", "sibling targets", "same anchor", "listwise", "group context", "neighbor context", "input construction", "short text matching", "target_info", "teammate_info"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/i2",
+      "title": "Recasting pair regression as token classification scored every target of an anchor in one forward pass",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 8 built one input per anchor that holds all its targets, marked each target with an added [TAR] token, and predicted every anchor-target pair in one pass. Rank 7 trained token models of the same kind, with a balanced or hybrid encoding of the targets, next to its text models and blended both. Ranks 1 and 3 say they did not try it.",
+      "field_did": "The configuration without the idea is one text-classification pass per pair, which rank 8 says probably most competitors used. Every silver write-up read (ranks 23, 27, 31, 40, 52) describes pair-level models, so no source shows the field using it. Rank 8 does not describe the model behind its starting score, but 0.8380 public is the level of a single model on the pair input, so the gain probably includes the gain of seeing the siblings: text classifiers that only append the siblings did as well or better (rank 3's best single model scored 0.8675 private, rank 10's 0.8717), which means the gap to the field is the sibling information and token classification is one way to use it.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Predicting all targets of an anchor jointly makes their scores consistent with each other, which a correlation metric rewards, and each sibling is both context and a supervised output, so one training step carries many labels. Its errors also differ from those of a per-pair model, which is why both families were blended.",
+      "impact": "Rank 8: public 0.8380 to 0.8535 and private 0.8526 to 0.8656 against its score before this input; the write-up does not describe the earlier model. AWP added about 0.01 CV on the token model against about 0.005 on the text model. Rank 7 gives no number for its token models.",
+      "transfer": "When many items must be scored against the same reference and they fit into one sequence, try one input that holds all of them with a marker token per item and a per-item pooled output, and keep a per-pair model for ensemble diversity.",
+      "ranks": [7, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/team-n-8th-place-solution-predicting-targets-at-on",
+          "quote": "We defined anchor-wise input that have multiple targets, so we augmented data by shuffling targets every sample.",
+          "note": "The [TAR] token design, the before and after scores, and the remark that most competitors probably used text classification."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/vialactea-7th-place-solution-the-power-of-randomne",
+          "note": "Token models with balanced, full and hybrid encodings, blended with text models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/gezi-1st-place-solution",
+          "note": "Rank 1 lists token classification over all targets as not tried."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/s-x-r-d-gsdata-3rd-place-solution",
+          "note": "Rank 3 lists joint prediction of the concatenated targets as not tried; its best single text model scored 0.8675 private."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["token classification", "predict targets at once", "special token", "joint prediction", "listwise", "TAR token"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/i3",
+      "title": "Reshuffling the sibling targets at every training step, and averaging two shuffles at inference, added to the sibling input",
+      "category": "augmentation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 shuffled the sibling list at every training step and remembers a large leaderboard gain, with too few tests to give a number. Rank 3 found that a fixed order gives a similar gain and that a shuffled order scores higher. Rank 7 appended a random permutation of up to 20 siblings and titled its write-up 'the power of randomness'. Rank 8 shuffled the targets for every training sample and averaged two differently ordered passes per anchor at inference.",
+      "field_did": "The configuration without the idea is a fixed sibling order and a single inference pass: rank 3 reports the fixed order as similar but lower, and rank 8's single pass scored public 0.8535. No silver write-up read (ranks 23, 27, 31, 40, 52) mentions a sibling list, so those teams had no order to shuffle; no source shows the field using it. Gold ranks 10 and 11 describe the sibling input without mentioning a shuffle.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A fixed order lets the model memorize where the training targets stand in an anchor's list, which rank 8 gives as its reason. Random order makes the sibling list a set, acts as augmentation on a dataset with only 733 anchors, and gives a free test-time augmentation, since each new order is a new view of the same sample.",
+      "impact": "Rank 8: two-shuffle TTA moved the anchor-wise token model from public 0.8535 to 0.8555, and more passes did not help. Ranks 1 and 3 give no number for shuffled against fixed order.",
+      "transfer": "When you add a set of related items to a model input, randomize their order at every step and average a few random orders at inference. Stop at the number of orders where the gain ends, which was two here.",
+      "ranks": [1, 3, 7, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/gezi-1st-place-solution",
+          "quote": "Random shuffle targets during each training step. (did not test enough, I remembered improved a lot on LB)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/team-n-8th-place-solution-predicting-targets-at-on",
+          "quote": "We shuffled the target positions for two times per anchor, just as we did during the training",
+          "note": "TTA section: public 0.8535 to 0.8555; more TTA passes listed as not working."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/s-x-r-d-gsdata-3rd-place-solution",
+          "note": "Fixed order gives a similar gain, shuffled order scores higher."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/vialactea-7th-place-solution-the-power-of-randomne",
+          "note": "Additional targets as a random permutation capped at n, with n 0 or 20."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["shuffle", "permutation augmentation", "tta", "test-time augmentation", "set input", "order invariance"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/i4",
+      "title": "The leaders varied the sibling view across ensemble members, while pair-input ensembles of 14 to 155 models all stopped near 0.865 private",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 added three model types whose siblings are grouped by the CPC sector, the first letter of the context, to its four earlier types: seven types times six runs. Rank 2 trained models under three groupings (targets of the anchor, targets of the anchor and context, anchors of the context). Rank 7 blended models that combine the approaches it describes: text models, mostly with 0 or 20 siblings, and token models. Rank 10 kept six models with the sibling input and four without it in its blend of ten. Rank 3 varied the concatenation method along with backbone, loss and CV strategy.",
+      "field_did": "Diversity in the silver zone meant more backbones, heads and losses over the same pair view. That ranks 23, 27 and 31 used the pair view is inferred, because their write-ups do not mention sibling targets. Rank 23 stacked 120 models (counted as 20 * 6, over DeBERTa variants, funnel, bert-for-patents, electra-large and cocolm-large, differing by loss, reversed anchor and target, padding and pooling), rank 31 blended 155 models over ten backbones, three losses and five pooling heads, rank 27 blended 20 models and says no single experiment improved CV by itself, and rank 52 varied five kinds of head. All ended between 0.8641 and 0.8663 private, and rank 31's 40-model subset scored 0.8650 against 0.8652 for the full 155.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Backbones fine-tuned on the same short pair make correlated errors, so the ensemble saturates: 115 more models gave rank 31 0.0002 private. Changing which siblings the model sees or how they are scored changes the information in the input. The gain from this extra diversity was small next to the gain of the sibling input itself: rank 1's own number for the sector variants is 0.0003 private.",
+      "impact": "Rank 1: sector-grouped variants took the ensemble from CV 0.8677, public 0.8629, private 0.8779 to CV 0.8682, public 0.8633, private 0.8782. Rank 31: 40 models 0.8650 private, 155 models 0.8652. Rank 23: a CatBoost stack of 120 models 0.8663 private. Rank 3: stack of 12 sibling-input models 0.8772 private against 0.8675 for its best single model.",
+      "transfer": "When one input change gives a large single-model gain, make ensemble members from variants of that change (different groupings, with and without it, different output granularity) before adding more backbones. When an ensemble of same-view models stops improving, read that as a sign to change the view, not to add models.",
+      "ranks": [1, 2, 3, 7, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/gezi-1st-place-solution",
+          "note": "Ensemble table: 7 x 6 models with three group-by-sector model types, CV 0.8682, public 0.8633, private 0.8782."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/z-t-2nd-place-solution",
+          "note": "The three stage 1 groupings."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/jarvislabs-ai-gladiator-31st-place-solution-with-c",
+          "quote": "Only 8 experiments ensemble would have also gotten me the same rank",
+          "note": "Rank 31: 155 models against 40 models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/calpis10000-27th-place-solution-public-72th",
+          "quote": "Each of the experiments did not improve the CV by itself, but the ensemble showed an effect.",
+          "note": "Rank 27: 20 models, private 0.8655."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/trust-luck-24-solution-24-again",
+          "note": "Rank 23: what the models of the 120-model stack vary. The write-up gives no private score."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/leaderboard",
+          "note": "Rank 23's private score, 0.8663, read by the surveyor."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/we-did-it-10th-place-solution-single-model-public-",
+          "note": "Rank 10: model table of the final blend, six models with the 'magic' flag and four without."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/s-x-r-d-gsdata-3rd-place-solution",
+          "note": "Rank 3: what its 12 models vary, and the stack against the best single model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/k002r1-52nd-place-solution-public-105th",
+          "note": "Rank 52: heads and backbones varied on the pair input, private 0.8641."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/vialactea-7th-place-solution-the-power-of-randomne",
+          "note": "Text models with n 0 or 20 and token models in one blend."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["ensemble diversity", "input variants", "sector grouping", "context_key", "backbone diversity", "stacking", "ensemble saturation", "diminishing returns"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/i5",
+      "title": "Rank 2 fed the siblings' out-of-fold scores back into the transformer as text in a second stage",
+      "category": "ensembling_stacking",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 trained stage 1 models on the sibling input, then wrote each sibling's out-of-fold score times 100 after it in the input ('target1 23') and retrained, so the stage 2 transformer sees every sibling with a first estimate of its score. At inference the groups are built after concatenating train and test, with out-of-fold scores for train rows and stage 1 predictions for test rows.",
+      "field_did": "Second stages in the silver zone were tabular models on per-pair outputs. Rank 23 stacked its 120 models with a CatBoostRegressor on the model outputs plus edit-distance features and the context, worth 0.0013 private over a simple average. Rank 31 found second-stage stacking worse than hill climbing. Rank 24 tried a LightGBM on per-anchor aggregates of out-of-fold predictions and it did not work. Gold rank 11 describes a tree-model second stage on nine small transformers as an earlier approach and gives no score for it.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Similarity scores inside one anchor are relative to each other. A second stage that reads the first-stage scores of all siblings can correct a pair's score against the anchor's whole distribution, and giving those scores to a transformer next to the phrases keeps the link between each score and its text, which per-anchor aggregates in a table lose. The measured gain was small next to stage 1.",
+      "impact": "Rank 2: 0.001 or more for a single model, by the author's comment; no leaderboard score is reported for either stage.",
+      "transfer": "When predictions within a group depend on each other and the group already sits in the model input, add a second stage that also shows the first-stage out-of-fold predictions of the group members as text. Expect a small gain, and compute the out-of-fold scores with the same folds to avoid leakage.",
+      "ranks": [2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/z-t-2nd-place-solution",
+          "quote": "During inference, the group is performed after concatenating train-set and test-set",
+          "note": "Stage 2 description; the 0.001+ figure is the author's reply in the comments."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/trust-luck-24-solution-24-again",
+          "quote": "The stacking model use a single CatBoostRegressor and use optuna to find the best hyper-parameters.",
+          "note": "Rank 23's second level and its gain over a simple average."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/jarvislabs-ai-gladiator-31st-place-solution-with-c",
+          "note": "Rank 31 lists second-stage stacking as worse than hill climbing."
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-pppmkonpefan-sheng-hui",
+          "note": "Slide 20 of the rank 24 retrospective lists the second-stage LightGBM as not working. Read in the first survey pass."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/xlyhq-12th-place-solution",
+          "note": "The two-stage stacking section, given without a score."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["two-stage", "stage 2", "oof as text", "out-of-fold features", "stacking", "group-level second stage", "transformer stacker"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/i6",
+      "title": "Folds grouped by anchor gave a CV that tracked the leaderboard, and both gold and silver teams used them, so they were a requirement and not the separator",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 grouped folds by anchor and stratified by score, set ensemble weights on CV and saw CV, public and private agree. Rank 2 used five-fold StratifiedGroupKFold by anchor with one seed for every model and reports CV and LB perfectly correlated once it had enough models. Rank 3 used StratifiedGroupKFold or GroupKFold by anchor, rank 8 four-fold StratifiedGroupKFold. Rank 11 reports a smaller gap between CV and leaderboard and a slightly better score with StratifiedGroupKFold, and says the KFold and GroupKFold alternatives did not work well. Rank 7 restricted its blending regression to non-negative coefficients after the unrestricted fit gained on CV and lost on the leaderboard.",
+      "field_did": "The validation code first shared on the forum did not keep an anchor inside one fold, by a search summary of that thread, and rank 11 reports that plain StratifiedKFold gives a higher offline CV. Grouped folds then became the norm: silver ranks 31 and 83 used StratifiedGroupKFold by anchor, rank 52 took its folds from a public notebook, and rank 23 says he trusted CV and held his place. The silver teams' CV tracked the leaderboard too (rank 31: CV 0.8548, private 0.8652), so sound validation did not separate gold from silver here.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The host split the data so that all entries of an anchor stay in one split, and the test anchors are unseen. A fold that shares anchors with its training part measures memorized anchors. With sibling targets in the input the problem grows: under ungrouped folds a validation row's siblings would be training rows with known labels, so the gain of the sibling input could not be measured, and a stage 2 that reads out-of-fold scores would leak.",
+      "impact": null,
+      "transfer": "When the test set contains unseen groups, group the folds by that key from the first experiment, keep one fold assignment for every model you plan to stack, and re-check the split whenever you add features computed across the rows of a group.",
+      "ranks": [1, 2, 3, 7, 8, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/z-t-2nd-place-solution",
+          "quote": "When there are enough models, our CV and LB are perfectly correlated."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/s-x-r-d-gsdata-3rd-place-solution",
+          "quote": "Both StratifiedGroupKFold and GroupKFold can prevent data with the same anchor from leaking to validation set."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/xlyhq-12th-place-solution",
+          "quote": "has a smaller difference between the cv and lb lines, and the score is slightly better",
+          "note": "On StratifiedGroupKFold against StratifiedKFold and other schemes."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/gezi-1st-place-solution",
+          "note": "Fold design and the remark that CV, LB and PB match."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/vialactea-7th-place-solution-the-power-of-randomne",
+          "note": "Non-negative coefficients chosen because the unrestricted fit raised CV and lowered LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/team-n-8th-place-solution-predicting-targets-at-on",
+          "note": "Four-fold StratifiedGroupKFold by score and anchor."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/jarvislabs-ai-gladiator-31st-place-solution-with-c",
+          "note": "Rank 31: StratifiedGroupKFold by anchor; CV-based selection held on private."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/trust-luck-24-solution-24-again",
+          "quote": "I trust CV (.8557) in this competition, and survive in the Private LB."
+        },
+        {
+          "url": "https://github.com/vadimtimakin/Patent-Matching-Kaggle",
+          "quote": "StratifiedGroupKFold (stratified by score, grouped by anchor), 5 folds.",
+          "note": "Rank 83 README, read in the first survey pass."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/discussion/315220",
+          "note": "Search summary of the validation thread: the shared code did not separate anchors; grouped and stratified folds proposed."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["groupkfold", "stratifiedgroupkfold", "anchor leakage", "cv design", "cv lb correlation", "unseen groups", "trust cv"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/i7",
+      "title": "Two gold teams reached the sibling input only in the last days, while silver teams spent the same weeks adding models to the pair input",
+      "category": "data_understanding",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 10 found and applied the sibling input two days before the deadline, which moved its best model from public 0.8418 to 0.8562, and finished with gold. Rank 11 says it was very lucky to find the trick, in the last days. Rank 3 says it was hard to improve until it found the magic. Rank 2 names the observation behind it: the targets under one anchor are strongly correlated, which its write-up ties to the difference between KFold and GroupKFold scores. No write-up read describes a search procedure that led to the idea.",
+      "field_did": "Rank 24 reports that a participant with an abnormally high public score appeared about a month before the deadline, that it kept improving backbones, losses and stacking, and that tuning alone could not catch up; its stated lesson is to suspect a structural trick when the public leaderboard jumps discontinuously. The other silver write-ups read show where the time went instead: 120 models at rank 23, 155 at rank 31, 20 at rank 27, five kinds of head at rank 52. None of them mentions looking at how the rows of an anchor relate to each other.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Tuning and ensembling moved scores by a few thousandths per step here, and whole ensembles of pair-input models stopped near 0.865 private. A gap of 0.01 or more that opens at once cannot come from that and points to information the others' models do not see. The idea was cheap to apply once found: rank 10 needed two days to retrain and reach gold, so the limiting step was noticing, not compute.",
+      "impact": "Rank 10: best single model public 0.8418 to 0.8562 within the last two days, final private 0.8750 at rank 10. Rank 24 gives no numbers.",
+      "transfer": "When one team opens a gap on the public leaderboard that is several times larger than your best tuning step, or when your ensemble stops improving as you add models, stop tuning and list what the rows share with each other (groups, order, duplicates, the generation process) that your input does not yet use. Compare KFold with GroupKFold scores: a large difference says the other rows of a group carry signal.",
+      "ranks": [2, 3, 10, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/we-did-it-10th-place-solution-single-model-public-",
+          "quote": "Our magic was to group the target words per \"anchor + context\" and attach them to the end of each sentence.",
+          "note": "The write-up says this was found two days before closing and gives the 0.8418 to 0.8562 step."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/xlyhq-12th-place-solution",
+          "quote": "We were very lucky to find out the “magic trick”"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/z-t-2nd-place-solution",
+          "note": "The correlation between targets of an anchor and the remark on GroupKFold against KFold; a rank 10 member comments that his team found the same idea two days before the deadline."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/s-x-r-d-gsdata-3rd-place-solution",
+          "note": "Closing remarks: hard to improve until the team found the magic."
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-pppmkonpefan-sheng-hui",
+          "quote": "magicの発見で全てが決まるコンペだった",
+          "note": "Slide 21 (reflections) and the earlier slide on the participant with an abnormally high public score. Read in the first survey pass."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["leaderboard jump", "magic", "reading the leaderboard", "hidden trick", "structural signal", "what I missed", "late discovery", "kfold vs groupkfold"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/i8",
+      "title": "The context that helped was already inside the competition rows; external patent text, MLM pretraining and pseudo labels helped no team that reported on them",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 11 compared input formats: CPC subcategory titles from an external file made the input long and redundant, while the sibling targets from the competition rows greatly improved CV and LB. Rank 3 got little from looking up anchors and targets in the organizer's public patent dataset. Rank 8 lists MLM on about 4 million patent texts, PatentSBERTa, back translation and pseudo labeling as not working, rank 10 lists MLM, pseudo labeling and extra CPC subsection titles, and rank 2 lists MLM.",
+      "field_did": "The silver teams ran the same experiments with the same result and had nothing else to turn to. Rank 52 pseudo-labeled a CPC description dataset, added the 300 most frequent claim words per CPC context and tried MLM, none of which improved CV. Rank 27 lists pseudo labeling and MLM as not working. Rank 24 tried MLM on patent abstracts, pseudo labels on external patent data and a patent-pretrained BigBird, and says no team seemed to have succeeded with external data. The difference is not that the field tried external data and the top did not: the gold teams also found the context inside the rows.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The ratings are relative judgments made per anchor, so the text that explains a score is the set of alternatives the raters saw, not general patent prose. External abstracts add domain vocabulary that deberta-v3-large and bert-for-patents already have, and they say nothing about where a target stands among its siblings.",
+      "impact": null,
+      "transfer": "When the inputs are very short and the labels are relative judgments within a group, look for context among the other rows of the same group before collecting external text, and cap the time spent on domain MLM pretraining and pseudo labeling once a first run shows no gain.",
+      "ranks": [2, 3, 8, 10, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/xlyhq-12th-place-solution",
+          "quote": "selecting higher-quality text for splicing can improve the model",
+          "note": "Input v3 with CPC subcategory titles against v4 with sibling targets."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/s-x-r-d-gsdata-3rd-place-solution",
+          "note": "External lookups in the organizer's public dataset gave little benefit."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/team-n-8th-place-solution-predicting-targets-at-on",
+          "note": "The list of experiments that did not work."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/we-did-it-10th-place-solution-single-model-public-",
+          "note": "The list of experiments that did not work: MLM, pseudo labeling, subsection titles."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/z-t-2nd-place-solution",
+          "note": "MLM listed as not working."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/k002r1-52nd-place-solution-public-105th",
+          "note": "Rank 52: pseudo labeling of the CPC description dataset, word-frequency text and MLM without a CV gain."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/calpis10000-27th-place-solution-public-72th",
+          "note": "Rank 27: pseudo labeling and MLM listed as not working."
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-pppmkonpefan-sheng-hui",
+          "quote": "外部データの活用は効果なし",
+          "note": "Slide 20 of the rank 24 retrospective. Read in the first survey pass."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["external data", "mlm pretraining", "domain pretraining", "pseudo labeling", "negative result", "cpc titles", "context quality"]
+    },
+    {
+      "id": "us-patent-phrase-to-phrase-matching/i9",
+      "title": "Adversarial training (AWP or FGM) gave most gold teams a steady single-model gain that the silver teams read skipped or could not get to work",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 8 measured AWP at about 0.005 CV for text classification and about 0.01 for token classification, and found adv_lr more important than adv_eps. Rank 10 moved a model from public 0.8394 to 0.8418 with AWP. Rank 2 measured FGM with eps 0.1 at 0.002 to 0.005 CV on a single model and EMA at 0.001 to 0.003. Rank 1 started AWP at epoch 2, and rank 3 used FGM with EMA and layer-wise learning rates. Gold rank 11 is the exception for AWP: it reports AWP and PGD as not working and used FGM.",
+      "field_did": "Rank 31 did not try AWP and notes after the competition that many top teams gained from it. Rank 23 used no adversarial training, by his own comment. Rank 52 tried AWP and lists it as not working. Ranks 27 and 40 mention none.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 733 anchors and inputs of a few words, large encoders overfit quickly, and several teams report unstable folds. Perturbing weights or embeddings during training regularizes the model, and the gain stacks with the sibling input: rank 8 measured twice the gain on its sibling-based token model.",
+      "impact": "Rank 8: about +0.005 CV (text classification) and +0.01 CV (token classification) from AWP. Rank 10: public 0.8394 to 0.8418 from AWP. Rank 2: +0.002 to +0.005 CV from FGM and +0.001 to +0.003 from EMA, per single model.",
+      "transfer": "When large encoders are fine-tuned on a small set of short texts, add AWP or FGM once the baseline is stable, and tune the adversarial learning rate before the epsilon. If AWP gives nothing, try FGM before dropping the idea, as rank 11 did.",
+      "ranks": [1, 2, 3, 8, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/team-n-8th-place-solution-predicting-targets-at-on",
+          "quote": "we concluded that `adv_lr` is more important.",
+          "note": "AWP section with the CV gains for both model types."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/we-did-it-10th-place-solution-single-model-public-",
+          "quote": "As with Feedback and NBME, we were able to improve our score with AWP.",
+          "note": "Public 0.8394 to 0.8418."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/z-t-2nd-place-solution",
+          "note": "FGM and EMA gains per single model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/gezi-1st-place-solution",
+          "note": "AWP from epoch 2 in the training recipe."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/jarvislabs-ai-gladiator-31st-place-solution-with-c",
+          "note": "Rank 31: did not try AWP and notes that many top teams benefited from it."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/k002r1-52nd-place-solution-public-105th",
+          "note": "Rank 52: AWP listed as not working."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/trust-luck-24-solution-24-again",
+          "note": "Rank 23: no AWP or FGM, by the author's reply in the comments."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/us-patent-phrase-to-phrase-matching/writeups/xlyhq-12th-place-solution",
+          "note": "Rank 11: AWP and PGD listed as not working, FGM used."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["awp", "fgm", "adversarial training", "adversarial weight perturbation", "ema", "regularization", "adv_lr"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 23,
+    "limitations": "This record was surveyed in two passes on the same day. The first pass could not reach any Kaggle page and read only the 24th-place slide deck, the host's blog post and five GitHub pages; the second pass read, through the reader proxy, the leaderboard and the write-ups of ranks 1, 2, 3, 5, 7, 8, 10, 11, 23, 27, 31, 40 and 52, and did not re-read the first-pass pages, whose notes say so. Every write-up was read as an extraction by a small model, so numbers and quotes may carry small errors and the comment threads were mostly not included. The leaderboard extract shows ranks 3 to 49 only and drops ranks 1, 2, 7, 8 and 11: the private scores of ranks 2, 7, 8 and 11 come from first-pass search summaries (they fit between the neighbouring rows that were read), rank 1's comes from its write-up, and rank 11 itself follows the solutions index because the write-up is titled 12th. The silver and bronze cutoff scores and ranks 50 and below were not seen; the cutoff ranks are derived from the medal rule for 1,889 teams. The competition overview page was not read, so the metric and the team count follow the index, and the limits of the code competition were not established; the trait inference_time_limit of the first pass was removed because ensembles of 120 and 155 models ran within the limits. Rank 24's team name and score are the leaderboard row at the rank the deck's author states. Rank 83's rank comes from a search summary of a member's profile, and ranks 178 and 232 are read from repository file names. Rank 7's backbones and losses, rank 5's backbone and ensemble, and the input strings of ranks 23, 27, 31 and 40 are not stated in what was read: that those four teams did not use sibling targets is inferred from their silence and from single-model scores at the pair-input level. The public notebooks and the forum validation thread were not opened, and no bronze or no-medal team with a real write-up was found. The record holds nine insights, one more than the brief's range, because the adversarial-training gap is named by a silver team as its own miss."
+  }
+}

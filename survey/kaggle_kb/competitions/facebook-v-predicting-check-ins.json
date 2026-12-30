@@ -1,0 +1,654 @@
+{
+  "schema_version": 1,
+  "slug": "facebook-v-predicting-check-ins",
+  "title": "Facebook V: Predicting Check Ins",
+  "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins",
+  "year": 2016,
+  "kind": "recruitment",
+  "domains": ["tabular", "geospatial"],
+  "task_types": ["multiclass_classification", "ranking_retrieval"],
+  "traits": ["large_data", "temporal_split", "synthetic_data", "unlabeled_data_available", "multi_stage_pipeline"],
+  "metric": "MAP@3 (mean average precision at 3)",
+  "n_teams": 1212,
+  "summary": "Predict which of more than 100,000 places a check-in belongs to from only x, y, accuracy and time, on about 29 million training rows and 8.6 million test rows in a 10 km by 10 km area. The test period (153 days) follows the training period (546 days), so the popularity of a place drifts between the two, and the number of classes rules out one global multiclass classifier.",
+  "baseline": "Public scripts cut the map into grid cells and ran a KNN per cell, and ranks 7, 10 and 26 took their KNN models from such scripts or stayed close to them. Rank 10 puts the public KNN script at 0.583, and rank 39 puts two public scripts, whose method the record does not name, at 0.5865 and about 0.58. One single per-cell XGBoost at 0.58685 public finished 130th. The 2nd place README places a train-only score of 0.58973 at rank 85.",
+  "what_separated_top": "The blends built around per-cell XGBoost and KNN models that were read (ranks 7, 10, 13, 20, 26, 28 and 39, some of them with a random forest) reached about 0.60 to 0.61. Ranks 1 to 3 each left that frame: rank 1 scored (check-in, candidate place) pairs with one binary model on 430 features, and ranks 2 and 3 estimated per-place densities and predicted how the popularity of each place moves into the test period, rank 2 by learning from its own predictions on the test rows.",
+  "leaderboard_note": "Private MAP@3: rank 1 0.62279, rank 2 0.62170, rank 3 0.61394, gold cutoff (rank 12) 0.60524, rank 14 (silver) 0.60442, rank 49 0.59739. The bronze cutoff was not read. The winner says the random public/private split of 8.6 million rows made the public standing a confident estimate of the private one, and rank 39 reports public 0.5995 against private 0.5993.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Private leaderboard, ranks 2 to 49. The rows of ranks 1, 5, 6, 13, 17, 23 and 33 were missing from the extract."},
+    {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/overview", "kind": "competition_page", "access": "not_accessed", "note": "Fetched through the proxy, but only the recruiting text came back, without the task description, the metric or the team count."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry at offset 760000: 1,212 teams, metric '-', write-ups for ranks 1, 2, 5, 6, 7, 8, 10, 12, 13."},
+    {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Discussion list. Several rows came back without a title or a URL."},
+    {"url": "https://github.com/alexander-rakhlin/Facebook-V-Predicting-Check-Ins", "kind": "github", "access": "fetched", "note": "Rank 38 (0.60002). The README gives run instructions for 9 single submissions and one blend and names no method, so it is not listed as a solution."},
+    {"url": "https://github.com/tonyzhangrt/facebook-checkin", "kind": "github", "access": "not_accessed", "note": "Rank 12 repository named by the index. The direct fetch returned HTTP 404."}
+  ],
+  "solutions": [
+    {
+      "id": "facebook-v-predicting-check-ins/r1",
+      "rank": 1,
+      "team": "Tom Van de Wiele",
+      "medal": "gold",
+      "score": "0.62279",
+      "sources": [
+        {"url": "https://ttvand.github.io/Winning-approach-of-the-Facebook-V-Kaggle-competition/", "kind": "blog", "access": "fetched"},
+        {"url": "https://github.com/ttvand/Facebook-V", "kind": "github", "access": "fetched", "note": "Short README. It points to the blog post and to an instructions PDF."},
+        {"url": "https://medium.com/kaggle-blog/facebook-v-predicting-check-ins-winners-interview-1st-place-tom-van-de-wiele-5182f815e112", "kind": "blog", "access": "search_summary", "note": "Kaggle winner's interview. Only the search summary was read."}
+      ],
+      "summary": "One binary classifier over (check-in, candidate place) pairs in place of a classifier per grid cell. Nearest neighbours reduce more than 100,000 places to 100 candidates, 15 XGBoost models reduce them to 20, and 100 first-level plus 30 second-level XGBoost models rank the 20 on 430 numeric features. The team name and score come from the 2nd place README, because the leaderboard extract missed the row.",
+      "key_points": [
+        "Framed as a single binary classification over candidate pairs: 100 candidates from the 2,500 nearest neighbours with y weighted 2.5 times x, then top 20 by the mean of 15 XGBoost models on the top 142 features",
+        "430 numeric features. Nearest-neighbour counts over 10 K values and 7 x-y ratio constants were the most important, strongest near K=100 and ratio 2.5",
+        "Chronological validation: the first 408 days are a summary period that feeds features for the last 138 days, a ratio similar to that of the whole train to the 153-day test",
+        "Time features describe the trend of each place: densities in 27 weekly and 27 two-week periods, ARIMA, Holt-Winters and exponential smoothing extrapolations, time between the last check-in and the end of the summary period, smoothed hour and day densities",
+        "Accuracy carried signal only after binning: relative densities for 3 accuracy groups and 32 bins ranked near the top",
+        "100 first-level XGBoost models (depth 11, 500 rounds, feature subsets) and 30 second-level models (depth 7) averaged, with no downsampling in the final approach",
+        "Reached the top of the public leaderboard after three weeks with about 50 features"
+      ],
+      "what_didnt_work": [
+        "21 hand-picked features at the second level added about 0.02% on validation and on the public leaderboard",
+        "Dropping training observations whose true place was outside the top 100 candidates gave slightly worse validation scores",
+        "nnet and H2O neural networks were too biased or too slow at data transfer",
+        "Local validation scored higher than the test for accuracies in 45 to 84, which the author gives as part of the gap between local and leaderboard scores"
+      ],
+      "stack": ["xgboost", "knn-features", "candidate-selection", "binary-classification", "stacking", "time-series-extrapolation"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r2",
+      "rank": 2,
+      "team": "Markus",
+      "medal": "gold",
+      "score": "0.62170",
+      "sources": [
+        {"url": "https://github.com/mkliegl/kaggle-Facebook-V", "kind": "github", "access": "fetched"},
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Markus's posts in the solution sharing thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "A naive-Bayes style generative model in C++ with no tree model: the score of a place is P(x,y|place) times P(day of week|place), P(time of day|place), P(accuracy|place) and P(place). The learner walks the time-sorted test rows, predicts each one and learns from its own prediction, and the final version repeats this for 20 passes. Location densities average kernel histograms with Gaussian mixtures of up to 15 components per place.",
+      "key_points": [
+        "Learning from its own test predictions: single pass trained on train only 0.58973 (rank 85 in the README table), also learning on test 0.60456 (rank 13)",
+        "Averaging the location histogram with a per-place Gaussian mixture (up to 15 components, chosen by AIC) raised the single pass to 0.61047 (rank 6)",
+        "20 passes of learning from predictions, which also use check-ins after time t, reached 0.62036. The submitted file scored 0.62170",
+        "Iterations were stabilised by predicting only the top 25 first-pass candidates, learning from the top 15 predictions with weights from the predicted probability and the validated hit rate of each position, and starting from P(place)^0.3",
+        "Time of day and day of week use periodic histograms with triangular, Gaussian or exponential kernels. Later data weighs more for location and accuracy",
+        "Validation on 32 slices with the last 10 weeks as the test part. The single pass runs in about 90 minutes on a laptop, the Gaussian mixtures took about 40 hours on one core"
+      ],
+      "what_didnt_work": [
+        "Gaussian mixtures for the time of day performed poorly, so they model only (x, y)",
+        "The validation slices reuse Gaussian mixtures fitted on the full train set, which the author names as a leak in his validation"
+      ],
+      "stack": ["c++", "naive-bayes", "histogram-density", "gmm", "self-training", "online-learning", "scikit-learn"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r3",
+      "rank": 3,
+      "team": "Jack (Japan)",
+      "medal": "gold",
+      "score": "0.61394",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Jack's posts in the solution sharing thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "A single naive-Bayes style model with no ensemble: the product of P(x|place), P(y|place), P(time of day|place), P(day of week|place), P(accuracy|place) and a prior P(place) that an XGBoost model predicts for the test period. It runs in about 2 hours on a PC with 8 GB of RAM.",
+      "key_points": [
+        "The prior P(place) for the test period is predicted with XGBoost and not read from the training counts",
+        "Candidates are the places with at least two check-ins in each cell of a rough 100x200 grid",
+        "The distributions of x, y and accuracy weigh recent check-ins more",
+        "No ensemble. The author spent most of his time on estimating the distributions"
+      ],
+      "what_didnt_work": [],
+      "stack": ["naive-bayes", "xgboost", "time-decay"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r5",
+      "rank": 5,
+      "team": "author of the 5th place repository (aikinogard)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://github.com/aikinogard/5th_place_solution_facebook_check_ins", "kind": "github", "access": "fetched"},
+        {"url": "https://blogs.blackberry.com/en/2017/09/predicting-facebook-user-check-ins", "kind": "blog", "access": "search_summary", "note": "Blog post by the same author. Only the search summary was read."}
+      ],
+      "summary": "An unweighted sum of 13 per-cell models of six families (KNN, random forest, extra-trees, five XGBoost, Gaussian naive Bayes, four KDE), built in two weeks. A home-made framework tuned every model by random search on 1% of the map with a time-based validation set and chose the ensemble by greedy search on local MAP@3.",
+      "key_points": [
+        "All model and ensemble selection on the region 5<x<6, 5<y<6 (1/100 of the data) with the last 171,360 minutes as validation, about 20 minutes per evaluation",
+        "Random search logged every configuration with its local score, over grid cell counts, cell borders, the rare-label cutoff and model parameters",
+        "Local MAP@3 of single models: XGBoost 0.5149 to 0.5239, random forest 0.5095, KNN 0.5050, extra-trees 0.4970, KDE 0.4784 to 0.4931, Gaussian naive Bayes 0.4827",
+        "The best XGBoost had max_depth=3, which the author reads as the features being almost independent, and which led him to naive Bayes. KDE followed as an improvement on naive Bayes",
+        "Each model writes its top 10 places with probabilities. The ensemble was picked by greedy search that favours different cell counts and model types"
+      ],
+      "what_didnt_work": [
+        "Bayesian optimization of the soft-voting weights gained only in the 5th digit, so the sum stayed unweighted",
+        "Tophat, linear and cosine kernels did badly in the KDE search",
+        "A single Gaussian per feature in naive Bayes is called not very good, because the distributions are not unimodal"
+      ],
+      "stack": ["xgboost", "knn", "random-forest", "extra-trees", "gaussian-naive-bayes", "kde", "scipy", "scikit-learn", "random-search", "greedy-ensemble-selection", "grid-cells"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r6",
+      "rank": 6,
+      "team": "author of the 6th place write-up (Qingchen)",
+      "medal": "gold",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/qingchen-6th-place-kernel-density-estimation", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Qingchen's comment with the scores of his four model families. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "An ensemble of XGBoost, KNN, random forest and a kernel density model, in which the KDE was by far the best single model at about 0.604 public. The KDE fits one kernel per feature and per place inside grid cells and multiplies the probabilities.",
+      "key_points": [
+        "Per-feature KDE (x, y, log accuracy, day of week, hour, week number) multiplied under an independence assumption: about 0.59",
+        "Time decay, by multiplying with the average check-in date of each place: about 0.595",
+        "A second time model, a KDE over the week number with every test row set to the last training week: about 0.594 alone, 0.602 when combined with the time decay version",
+        "Two grids shifted in x and y: 0.604, against KNN about 0.587 and random forest about 0.584",
+        "Kernel and bandwidth tuned on a validation set. The exponential kernel was slightly better than the Gaussian one"
+      ],
+      "what_didnt_work": [
+        "The Gaussian kernel with Scott's rule was slightly worse than the tuned exponential kernel"
+      ],
+      "stack": ["kde", "xgboost", "knn", "random-forest", "grid-cells", "time-decay", "scikit-learn"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r7",
+      "rank": 7,
+      "team": "Andre Naef",
+      "medal": "gold",
+      "score": "0.61042",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Andre Naef's post in the solution sharing thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "A weighted average of three models: a logistic XGBoost over (check-in, candidate place) pairs, a per-cell XGBoost classifier on four shifted grids, and the public-script KNN on four shifted grids.",
+      "key_points": [
+        "Pair model: 50 rows per check-in (the true place and the 49 nearest other places) on 20% of the train, with distance, density, visitor frequency and sparsity features, public MAP@3 0.58452",
+        "Grid classifier: 25 x-cuts and 100 y-cuts, four instances shifted by a quarter cell, public MAP@3 0.59420",
+        "KNN taken from the public scripts, four shifted instances",
+        "Top 6 places per instance, averaged per model, then a weighted average over the three models"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "knn", "grid-cells", "candidate-pair-model", "shifted-grids", "weighted-average"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r8",
+      "rank": 8,
+      "team": "Mikhail Pershin",
+      "medal": "gold",
+      "score": "0.60833",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Mikhail Pershin's post in the solution sharing thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"},
+        {"url": "https://github.com/pershinmr/kaggle_facebook_v", "kind": "github", "access": "not_accessed", "note": "Repository named by the index."}
+      ],
+      "summary": "KDE models for Pr(place|x) and Pr(place|hour) multiplied with a per-cell XGBoost on an 80x120 grid, then rank-based voting over several prediction files. The best single model scored 0.6060 on the leaderboard.",
+      "key_points": [
+        "Product of the KDE probabilities and the per-cell XGBoost probabilities picks the top 3",
+        "80x120 grid, places with fewer than 10 occurrences dropped, features x, y, ratios of x and y, hour, weekday, month, year, accuracy",
+        "Rank voting with 3, 2 and 1 points per position over the best single model at 0.6060 and four similar submissions gained about 0.0025",
+        "A full prediction cycle took about 60 hours with 6 threads and 20 to 30 GB of RAM"
+      ],
+      "what_didnt_work": [],
+      "stack": ["kde", "xgboost", "grid-cells", "rank-voting"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r10",
+      "rank": 10,
+      "team": "LeonLu",
+      "medal": "gold",
+      "score": "0.60719",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Leon's post in the solution sharing thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "Soft voting over two per-cell XGBoost models on a 25x80 grid and the public KNN script. The XGBoost models use exponential decay sample weights, training rows from beyond the cell border and three grid offsets.",
+      "key_points": [
+        "XGBoost on a 25x80 grid with x, y, accuracy, hour, day of week, week of year and year: public 0.597 with one grid offset, 0.601 with three",
+        "A second XGBoost with sin and cos of the day of week: 0.598 with one offset",
+        "KNN from a public script: 0.583. Soft voting over the top 10 predictions of each model: 0.607",
+        "The author credits the diversity between the XGBoost and the KNN models for the ensemble gain"
+      ],
+      "what_didnt_work": [
+        "A hardware failure lost two sets of predictions before the deadline"
+      ],
+      "stack": ["xgboost", "knn", "grid-cells", "time-decay", "shifted-grids", "soft-voting"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r13",
+      "rank": 13,
+      "team": "author of the 13th place write-up (Zhenjie Zhang)",
+      "medal": "silver",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/zhenjie-zhang-summary-of-things-i-ve-learned-in-ge", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22189"}
+      ],
+      "summary": "A combination of the scaled probabilities of a random forest, an XGBoost and a KNN model, each trained per grid cell and each at 0.58 to 0.59, for 0.605 private. The author lists what the top three did that he did not.",
+      "key_points": [
+        "Three per-cell models at 0.58 to 0.59 each, combined to 0.605 private",
+        "Each model gives its top 6 candidates per row, which beat 3 or fewer",
+        "Probabilities scaled so that the mean probability of the top candidate is the same for every model. This replaced voting weighted by public leaderboard score",
+        "Rare places removed per cell, outlier points removed per place by distance to the place centre, time-based sample weights"
+      ],
+      "what_didnt_work": [
+        "Did not try KDE, naive Bayes, a neural network or an SVM",
+        "Names as not done: adding the predicted places back into the training set (Markus), which he had planned to try next, and shifting the data to predict the future probability of each place (Jack)",
+        "A model per group of places overlapped too much in feature space, ran too slowly and corrupted the combined predictions",
+        "Probability voting without scaling, and weights biased further towards the better models"
+      ],
+      "stack": ["random-forest", "xgboost", "knn", "grid-cells", "time-decay"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r20",
+      "rank": 20,
+      "team": "Jared Turkewitz",
+      "medal": "silver",
+      "score": "0.60330",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_writeup", "access": "fetched", "note": "Opening post of the solution sharing thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "An average of a per-cell XGBoost (40x50 grid, public 0.592) and a per-cell KNN (20x25 grid, public 0.585), for 0.603. A KNN estimate of how common each place is in the test set reweights the probabilities.",
+      "key_points": [
+        "XGBoost 0.592 and KNN 0.585 public, averaged over the top 6 probabilities of each: 0.603",
+        "The ratio of the test to the train frequency of each place, estimated with KNN on the test rows, reweights the probabilities: about +0.004 public",
+        "XGBoost with hour, weekday and year features and sample weights that favour recent rows, 4 days of training on a dual-core laptop",
+        "KNN averaged over shifted hour features to handle the cyclic hour"
+      ],
+      "what_didnt_work": [
+        "Advanced feature engineering did not help the XGBoost model"
+      ],
+      "stack": ["xgboost", "knn", "grid-cells", "time-decay", "test-frequency-reweighting"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r26",
+      "rank": 26,
+      "team": "Mircea Neagovici",
+      "medal": "silver",
+      "score": "0.60192",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/mircea-neagovici-26th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "An ensemble of 8 per-cell models: four XGBoost on two grid layouts, one random forest and three KNN models close to the public scripts. The write-up names no feature beyond the grid layout.",
+      "key_points": [
+        "Two XGBoost models on a 75x75 grid with extended training borders, best 0.58417",
+        "Two XGBoost models on a 100x100 grid where each cell is scored by the four overlapping 2x2 blocks that contain it, best 0.59279",
+        "Three KNN models very similar to the public scripts, and one random forest",
+        "Grid search over cell size, border extension and the rare-place threshold"
+      ],
+      "what_didnt_work": [
+        "A finer 200x200 grid with XGBoost trained on a circle around each cell did not improve the score"
+      ],
+      "stack": ["xgboost", "random-forest", "knn", "grid-cells", "overlapping-grids"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r28",
+      "rank": 28,
+      "team": "Frederik Andersen",
+      "medal": "silver",
+      "score": "0.60148",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Frederik's post in the solution sharing thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "Four XGBoost models and one KNN on a grid of 200 m squares with borders extended by 15 m, on 9 to 11 bucketed coordinate, accuracy and time features.",
+      "key_points": [
+        "Best single XGBoost 0.5933, four XGBoost models 0.5964",
+        "Best KNN 0.5838. Four XGBoost plus one KNN 0.6017",
+        "Features from bucketed coordinates including a 45 degree rotation, bucketed accuracy and time components"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "knn", "grid-cells"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r39",
+      "rank": 39,
+      "team": "Ravi S.",
+      "medal": "silver",
+      "score": "0.59929",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Ravi S.'s two posts in the solution sharing thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "A weighted vote over 24 members: XGBoost with and without KNN features, five KNN models, two public scripts, random forests and an extra-trees model. Public 0.5995, private 0.5993.",
+      "key_points": [
+        "24 members with single scores of 0.575 to 0.59. Weights come from validation MAP@3 and a penalty for similarity",
+        "Adding KNN features to XGBoost did not raise the single score but made those models less correlated, which helped the ensemble",
+        "Two public scripts are members, at 0.5865 and about 0.58"
+      ],
+      "what_didnt_work": [
+        "Stacking with XGBoost gave worse results than the single submissions",
+        "Naive Bayes (no score given) and a simple KDE with likelihood ratios (0.52) were dropped",
+        "Keras CNN (MAP@3 0.4), t-SNE clustering (0.3), stacked RBMs, sklearn extra-trees (0.52), kernel SVM (0.42)"
+      ],
+      "stack": ["xgboost", "knn", "random-forest", "extra-trees", "weighted-voting", "bayesian-optimization", "public-notebook-blend"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r54",
+      "rank": 54,
+      "team": "Radu Stoicescu",
+      "medal": "silver",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Radu Stoicescu's post in the solution sharing thread. The rank comes from the label next to his name in the thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "One random forest and one XGBoost with majority voting over the top 5, plus a multiplier that lowers places whose check-ins start late or end early in the training period.",
+      "key_points": [
+        "The probability of each place is multiplied by (0.5 + normalized first check-in) x (0.2 + normalized last check-in)",
+        "A feature counts neighbouring check-ins within 4 hours before and after the row, which the author calls peeking into the future",
+        "Majority voting over the top 5 of one random forest and one XGBoost"
+      ],
+      "what_didnt_work": [],
+      "stack": ["random-forest", "xgboost", "majority-voting"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/r130",
+      "rank": 130,
+      "team": "syllogismos",
+      "medal": "none",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "syllogismos's post in the solution sharing thread. The rank comes from the label next to his name in the thread. Old URL: https://www.kaggle.com/c/facebook-v-predicting-check-ins/discussion/22078"}
+      ],
+      "summary": "A single per-cell XGBoost on a 40x200 grid with training rows from beyond the cell border, public 0.58685. The author held out the last two days for an ensemble and never used them.",
+      "key_points": [
+        "Single XGBoost, 40x200 grid, public 0.58685, about 3.5 hours on a c4.8xlarge spot instance",
+        "All submissions were single models",
+        "The last two days were held out for ensembling but not used"
+      ],
+      "what_didnt_work": [
+        "Features built from the top 10 predictions (cardinality, median, mode of the time interval) gave no gain"
+      ],
+      "stack": ["xgboost", "grid-cells"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/u1",
+      "rank": null,
+      "team": "author of the write-up 'Solution Sharing: KNN + KDE' (RLin, phoenixlin)",
+      "medal": "unknown",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/phoenixlin-solution-sharing-knn-kde", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "KNN picks 10 or more candidate places and a per-dimension KDE reranks them. The final score is a hand-tuned linear combination of the log popularity of the place, the KNN weight and the KDE log probabilities, and it reached 0.604 on the leaderboard. The page states no rank.",
+      "key_points": [
+        "KNN with a neighbour count that grows with time and votes weighted by exp(-0.5*d^2/10.78): 0.565 to 0.588",
+        "KDE step, with a bandwidth widened for places with few check-ins and periodic features: 0.588 to 0.604",
+        "Periodic features (hour, weekday) are scored by summing the density over the value and its shifts by one period"
+      ],
+      "what_didnt_work": [
+        "One KDE per dimension: the author found late that x and y are highly dependent and says one joint KDE for x and y would be better"
+      ],
+      "stack": ["knn", "kde", "candidate-selection"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "facebook-v-predicting-check-ins/i1",
+      "title": "Learning from its own predictions on the time-sorted test rows moved one model from rank 85 to rank 13, and with a Gaussian mixture 20 passes instead of one moved it from rank 6 to rank 2",
+      "category": "pseudo_labeling",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 let the model predict each test row and then update its per-place statistics with that prediction, so the popularity of every place follows the test period. The final version runs 20 passes, predicts only the top 25 first-pass candidates and learns from the top 15 with weights from the predicted probability and the validated hit rate of each position. Rank 20 used a weaker form: a KNN estimate of the test to train frequency ratio of each place, which reweights the probabilities.",
+      "field_did": "The grid ensembles of ranks 10, 13, 26, 28, 39 and 130 describe no use of the test rows for training, and where they say how they handled time, it is with recency weights or calendar features. Rank 13 names adding the predicted places back into the training set as a trick he had planned to try next.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test covers 153 days after the train, and places gain and lose check-ins over that time. The test rows carry x, y and time, which is enough to see where and when check-ins cluster, so they show the popularity of each place in the period being scored.",
+      "impact": "Rank 2 single pass: 0.58973 trained on train only, 0.60456 also learning on test. 20 passes with the Gaussian mixture: 0.62036 against 0.61047 for one pass. Rank 20: about +0.004 public from test frequency reweighting.",
+      "transfer": "When the test set is large, later in time than the train, and class frequencies drift, estimate the class prior on the test rows themselves, by iterating over confident predictions or by density of the test features, before adding model families.",
+      "ranks": [2, 20],
+      "evidence": [
+        {
+          "url": "https://github.com/mkliegl/kaggle-Facebook-V",
+          "quote": "As it goes through the test data, it line-by-line makes a prediction and then learns from it.",
+          "note": "README, description of the single pass version and the score table with the rank each variant would have had"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing",
+          "note": "Markus's post on stabilising the iterations, Jared Turkewitz's opening post on the test/train probability ratio"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/zhenjie-zhang-summary-of-things-i-ve-learned-in-ge",
+          "note": "Rank 13 names Markus's idea of adding predictions back into the training set as one of the next tricks he had planned to try"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["semi-supervised", "self-training", "transductive", "test-time adaptation", "prior shift", "online learning", "pseudo labels"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/i2",
+      "title": "A per-place density model, the product of location, time-of-day, weekday and accuracy densities, carried ranks 2 and 3 and was rank 6's best single model, while rank 5's KDE models scored below his XGBoost",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 2 and 3 used only a naive-Bayes style product of per-place densities and no tree classifier on the features, and rank 3 used no ensemble at all. Rank 6's KDE version scored about 0.604 public alone, against about 0.587 for his KNN and 0.584 for his random forest. Rank 5 added Gaussian naive Bayes to his ensemble after seeing that his best XGBoost had max_depth=3, and then four KDE models as an improvement on naive Bayes. They served as ensemble members, not as his best single models.",
+      "field_did": "Ranks 13, 20, 26, 28 and 130 stayed with XGBoost, KNN and random forest per grid cell, whose single scores were 0.58 to 0.593. Rank 13 lists KDE and naive Bayes among the things he did not try. Rank 39 tried naive Bayes (no score given) and a simple KDE with likelihood ratios (0.52) and dropped both, so a first attempt at the density model scored below the public scripts.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With four raw features that are close to independent given the place, a density per feature and per place can use every check-in of a place without a cell border, although rank 6 still fitted his inside grid cells. It also separates the prior P(place) from the likelihood, so the prior can be moved to the test period.",
+      "impact": "Rank 6: KDE about 0.604 public against KNN about 0.587, random forest about 0.584 and an XGBoost he calls slightly worse than rank 20's (0.592). Rank 3: 0.61394 private from one such model. Rank 5, local MAP@3: KDE 0.478 to 0.493 and naive Bayes 0.483 against 0.515 to 0.524 for XGBoost. The author of u1: 0.588 to 0.604 from adding the KDE step, which includes a bandwidth that widens for places with few check-ins.",
+      "transfer": "When there are very many classes, few low-dimensional features, and shallow trees already do as well as deep ones, try a generative model with one density per class and per feature, and spend the time on the density estimates (kernel, bandwidth for rare classes, periodic features).",
+      "ranks": [2, 3, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing",
+          "quote": "I spent most of time to estimate distributions, and I never tried ensemble.",
+          "note": "Jack (Japan), rank 3. The same thread has Qingchen's scores per family ('my kde score was by far the best at ~0.604') and Ravi S.'s list of failed models"
+        },
+        {
+          "url": "https://github.com/aikinogard/5th_place_solution_facebook_check_ins",
+          "quote": "This indicates features are almost independent to each other in this dataset.",
+          "note": "README, on the best XGBoost having max_depth=3"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/qingchen-6th-place-kernel-density-estimation",
+          "note": "Score steps of the KDE model from about 0.59 to 0.604"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/zhenjie-zhang-summary-of-things-i-ve-learned-in-ge",
+          "note": "Rank 13 did not implement KDE or naive Bayes"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/phoenixlin-solution-sharing-knn-kde",
+          "note": "u1 on the KDE step, 0.588 to 0.604"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/leaderboard",
+          "note": "Private score of rank 3"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["naive bayes", "kernel density estimation", "KDE", "generative model", "histogram", "many classes", "extreme classification"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/i3",
+      "title": "The top three predicted the popularity of each place in the test period, where the field only down-weighted old training rows",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 predicted the prior P(place) for the test period with an XGBoost model. Rank 1 described the trend of every candidate with densities in 27 weekly and 27 two-week periods, ARIMA, Holt-Winters and exponential smoothing extrapolations and the time between the last check-in and the end of the summary period, and split the train chronologically in a ratio similar to that of train to test. Rank 2 kept P(place, time) and updated it from its own test predictions. Rank 6 combined a time decay multiplier with a KDE over the week number.",
+      "field_did": "Ranks 10 and 20 gave recent training rows a higher sample weight and passed year or week features to a per-cell XGBoost. Rank 13 put time-based weights on his training rows. He names the shifting of the data to predict the future probability of each place (Jack) as an idea he missed. Rank 54 used a fixed multiplier from the first and last check-in of each place.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A place that opened late in the training period, or one that stopped receiving check-ins, has a test-period frequency far from its training share. A recency weight moves the estimate in the right direction, but a model that is trained on (past window, later frequency) pairs learns how far to move it for each place.",
+      "impact": "Rank 6: about 0.59 without a time model, about 0.595 with time decay, 0.602 public with time decay and the week-number KDE combined. The page labels only the last score as public. Ranks 1 and 3 give no ablation.",
+      "transfer": "When the test period follows the train and classes or items appear and fade, build a shifted training set (features from an earlier window, target from the following window) and predict the test-period prior, and do not stop at recency weights.",
+      "ranks": [1, 2, 3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing",
+          "note": "Jack (Japan) on predicting P(place_id) with XGBoost. Markus on relative popularity as P(place_id, time). Leon and Jared Turkewitz on decay sample weights"
+        },
+        {
+          "url": "https://ttvand.github.io/Winning-approach-of-the-Facebook-V-Kaggle-competition/",
+          "note": "Sections on the validation set-up (summary period of 408 days) and on the time features"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/qingchen-6th-place-kernel-density-estimation",
+          "quote": "businesses with later check-ins will have higher probabilities than businesses with earlier check-ins.",
+          "note": "Time decay step, 0.59 to 0.595, and the week-number KDE"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/zhenjie-zhang-summary-of-things-i-ve-learned-in-ge",
+          "note": "Rank 13 on what Jack did and he did not"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["concept drift", "prior shift", "popularity forecast", "time decay", "temporal split", "lagged target", "trend features"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/i4",
+      "title": "The winner ranked 20 candidate places per check-in with one binary model on 430 pair features, where the field trained a multiclass model per grid cell",
+      "category": "retrieval_candidates",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 reduced more than 100,000 places to 100 candidates with the 2,500 nearest neighbours (y weighted 2.5 times x), then to 20 with 15 XGBoost models, and scored each (check-in, candidate) pair with features that combine a summary of the candidate with the observation. Rank 7 had a smaller version as one of three models: 50 rows per check-in on 20% of the train.",
+      "field_did": "The silver and lower write-ups read (ranks 13, 20, 26, 28, 39, 130) describe multiclass XGBoost, KNN or random forest models, mostly one per grid cell. Ranks 13 and 26 dropped rare places, and ranks 26, 28 and 130 trained on rows from beyond the cell border. Rank 20 reports that advanced feature engineering did not help his per-cell XGBoost. Rank 13 writes that he was surprised the winner's approach was computationally feasible.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "A per-cell multiclass model sees only raw coordinates and time, so it has nowhere to put a feature such as the density of this place one year earlier or its count among the K nearest neighbours. A pair model shares one set of weights over all places, has no cell border, and takes any feature of the candidate. The candidate step is what makes it affordable.",
+      "impact": "No ablation in the winner's write-up. Final private scores: rank 1 0.62279 against 0.599 to 0.605 for the per-cell ensembles of ranks 13 to 39. The frame alone did not win: rank 7's 50-candidate pair model scored public 0.58452, below his per-cell XGBoost at 0.59420.",
+      "transfer": "When the label space is too large for one classifier and the default is to partition the data, try candidate generation followed by one binary ranker over (query, candidate) pairs, and put the effort into candidate-level features.",
+      "ranks": [1, 7],
+      "evidence": [
+        {
+          "url": "https://ttvand.github.io/Winning-approach-of-the-Facebook-V-Kaggle-competition/",
+          "quote": "I decided to model the problem with a single binary classification model",
+          "note": "Sections on candidate selection and feature engineering"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing",
+          "quote": "a strong point of this model is its high degree of generalization.",
+          "note": "Andre Naef on his pair model. Jared Turkewitz's opening post on feature engineering not helping the per-cell XGBoost"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/zhenjie-zhang-summary-of-things-i-ve-learned-in-ge",
+          "note": "Rank 13's summary of the winner's approach"
+        },
+        {
+          "url": "https://github.com/mkliegl/kaggle-Facebook-V",
+          "note": "README score table with the winner's 0.62279"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/leaderboard",
+          "note": "Private scores of ranks 20 to 39"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["candidate generation", "two-stage ranking", "learning to rank", "pairwise features", "binary reformulation", "extreme multiclass", "grid cells"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/i5",
+      "title": "A Gaussian mixture over (x, y) per place, averaged with the histogram estimate, was worth seven ranks for the 2nd place model",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 fitted a Gaussian mixture with up to 15 components per place, chosen by AIC, on x and y jointly, and averaged it with his kernel histogram estimate of P(x, y | place). Rank 1's strongest features were neighbour counts under a metric that weighs y 2.5 times x. Rank 5 added KDE models beside his Gaussian naive Bayes, because one Gaussian per feature assumes a unimodal distribution.",
+      "field_did": "The configuration without the idea is rank 2's own single pass with histograms only, 0.60456. Among the others, the author of u1 fitted one KDE per dimension and says that one KDE for x and y together would be better. Rank 6 also multiplied per-feature kernels under an independence assumption. No source shows how many teams modelled x and y jointly.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Check-ins of one place spread far more along x than along y and can form several clusters, so the product of two marginals or a single Gaussian puts mass where the place has no check-ins. With 100,000 places close together, that error decides which of the neighbouring places ranks first.",
+      "impact": "Rank 2 single pass: 0.60456 (rank 13 in the README table) to 0.61047 (rank 6) from averaging with the Gaussian mixture.",
+      "transfer": "When a class-conditional density is the core of the model, check the dependence between the features and the number of modes per class before multiplying marginals, and average a parametric mixture with the non-parametric estimate.",
+      "ranks": [2],
+      "evidence": [
+        {
+          "url": "https://github.com/mkliegl/kaggle-Facebook-V",
+          "quote": "Averaging the computation of P(x, y | place_id) in the previous version with probabilities obtained from fitting",
+          "note": "README, score table: single pass learn also on test 0.60456, with GMM 0.61047"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/phoenixlin-solution-sharing-knn-kde",
+          "quote": "So a better approach should be use only one KDE for X and Y.",
+          "note": "The author's own doubt about a KDE per dimension"
+        },
+        {
+          "url": "https://github.com/aikinogard/5th_place_solution_facebook_check_ins",
+          "note": "README on the unimodal assumption of Gaussian naive Bayes"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing",
+          "quote": "I fitted GMM's with up to 15 components on the train data",
+          "note": "Markus on the mixture size and on AIC"
+        },
+        {
+          "url": "https://ttvand.github.io/Winning-approach-of-the-Facebook-V-Kaggle-competition/",
+          "note": "Rank 1 on the nearest neighbour features and the 2.5 distance ratio"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["gmm", "gaussian mixture", "joint density", "anisotropic distance", "feature dependence", "multimodal distribution"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/i6",
+      "title": "Blending per-cell XGBoost with KNN, with 6 to 10 candidates per model, lifted single models at 0.58 to 0.60 to blends at 0.60 to 0.61, below the top three",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Ranks 5, 6, 7 and 10 blended different model families. Ranks 7 and 10 ran their models on shifted grids and kept the top 6 (rank 7) or top 10 (rank 10) places of each. Rank 10: 0.597 for one XGBoost, 0.601 with three grid offsets, 0.607 for the blend with a second XGBoost and a public KNN at 0.583. Rank 5 summed the top 10 of 13 models of six families, chosen by greedy search over different cell counts and model types. Rank 6 blended XGBoost, KNN, random forest and KDE and does not say how. Rank 8 multiplied KDE and XGBoost probabilities, and rank voting with four similar submissions added about 0.0025 to his 0.6060 single model.",
+      "field_did": "Rank 130 submitted single XGBoost models only (public 0.58685) and never built the ensemble he had held data out for. The silver teams (13, 20, 26, 28, 39) made the same kind of blend from XGBoost, KNN and, in part, random forest or extra-trees, without a density model, and reached 0.599 to 0.605 private. Rank 39's XGBoost stacker was worse than his single submissions, and his final ensemble is a weighted vote.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "MAP@3 pays for the second and third place too, and a per-cell model is weak near its cell border and for places it dropped as rare. A model with other cells or another inductive bias repairs those rows, and more of them when each model passes on more than its top 3. Ranks 1 to 3 at 0.614 to 0.623 show the limit of this route.",
+      "impact": "Rank 10: 0.597 for one model to a final 0.607. Rank 7: best single model 0.59420 public, blend 0.61042 private. Rank 13: 0.58-0.59 singles to 0.605 private. Rank 28: 0.5933 to 0.6017. Rank 20: 0.592 and 0.585 to 0.603. A blend of the winner's file, Markus's file and a few other models, reported in the solution thread, scored 0.62865, against 0.62279 for the winner.",
+      "transfer": "When models are trained on spatial or other partitions and the metric is MAP@k, blend models from shifted partitions and from different families, exchange more than k candidates with probabilities, and scale the probabilities of the models to a common level before voting.",
+      "ranks": [5, 6, 7, 8, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing",
+          "quote": "my score wasn't improving at all.. all my submissions are single models only.",
+          "note": "syllogismos, rank 130. The same thread has the posts of Leon (rank 10), Mikhail Pershin (rank 8), Andre Naef (rank 7), Ravi S. (rank 39) and Larry Freeman's blend of the winner's file, Markus's file and a few other models"
+        },
+        {
+          "url": "https://github.com/aikinogard/5th_place_solution_facebook_check_ins",
+          "quote": "My final submission is an unweighted sum of single models.",
+          "note": "README, ensemble section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/zhenjie-zhang-summary-of-things-i-ve-learned-in-ge",
+          "quote": "Select more than 3 candidates from each model for each sample. I chose 6.",
+          "note": "Rank 13, ensembling section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/qingchen-6th-place-kernel-density-estimation",
+          "note": "Members of rank 6's final ensemble"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/leaderboard",
+          "note": "Private scores of ranks 3, 7 and 20 to 39"
+        },
+        {
+          "url": "https://github.com/mkliegl/kaggle-Facebook-V",
+          "note": "README score table with the winner's 0.62279"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["soft voting", "shifted grids", "grid offsets", "model diversity", "map@3", "top-k candidates", "blending"]
+    },
+    {
+      "id": "facebook-v-predicting-check-ins/i7",
+      "title": "Ranks 1, 2 and 5 tuned on a time-ordered local validation set cut from the last part of the train",
+      "category": "validation_strategy",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 split the train chronologically: features from the first 408 days, training and validation rows from random batches of about 30,000 in the last 138 days, a ratio similar to that of the full train to the 153-day test. Rank 5 made every model and ensemble decision on 1% of the map with the last 171,360 minutes held out, at about 20 minutes per run with every configuration logged. Rank 2 validated on 32 slices with the last 10 weeks as the test part and used them to set the learning weights of his iterations.",
+      "field_did": "Ranks 13, 20, 26 and 28 describe no local validation set. Rank 13 compared ensemble weights by public leaderboard scores, and rank 20 reports public leaderboard scores for his models. Rank 130 held out the last two days and did not use them. Rank 39 did weight his ensemble by validation MAP@3. The leaderboard did not punish this: the public and private parts were a random split of 8.6 million rows, and rank 39 moved from 0.5995 public to 0.5993 private.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The public leaderboard was reliable here, so the gain was not protection against shake-up. Features and priors that depend on the time gap to the scored rows can only be built and tuned on a split with the same gap, and a 20-minute local run allows many more experiments than full-map submissions that took hours or days.",
+      "impact": null,
+      "transfer": "When the test follows the train in time, hold out the last part of the train with the same gap and build features from the part before it. When the data is spatially homogeneous, tune on a small region and confirm on the leaderboard.",
+      "ranks": [1, 2, 5],
+      "evidence": [
+        {
+          "url": "https://ttvand.github.io/Winning-approach-of-the-Facebook-V-Kaggle-competition/",
+          "quote": "The fact that the test data contains 8.6 million records and that it was split randomly",
+          "note": "Validation set-up and the remark on the public leaderboard as an estimate of the private one"
+        },
+        {
+          "url": "https://github.com/aikinogard/5th_place_solution_facebook_check_ins",
+          "quote": "I feel it is very important to have your own framework to do the model selections and ensemble.",
+          "note": "README, validation and model selection"
+        },
+        {
+          "url": "https://github.com/mkliegl/kaggle-Facebook-V",
+          "note": "README, create_slices.py and the validation slices"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/zhenjie-zhang-summary-of-things-i-ve-learned-in-ge",
+          "note": "Rank 13 compared ensemble weights by public leaderboard scores and describes no validation set"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/jared-turkewitz-solution-sharing",
+          "note": "Posts of ranks 20, 28, 39 and 130 on how they scored their models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/facebook-v-predicting-check-ins/writeups/mircea-neagovici-26th-place-solution",
+          "note": "Rank 26 gives scores and does not say how they were measured"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["time-based validation", "holdout", "subsample validation", "public leaderboard trust", "no shake-up", "experiment framework"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 13,
+    "limitations": "The overview page returned only the recruiting text, so the metric (MAP@3) comes from the write-ups and the team count (1,212) from the index row and the winner's blog. The trait synthetic_data comes from the surveyor's recall that the data was simulated. No page read this session says so. The leaderboard extract missed the rows of ranks 1, 5, 6, 13, 17, 23 and 33 and stopped at rank 49: the team name and score of rank 1 come from the 2nd place README, the names for ranks 5, 6 and 13 are the authors' handles, their scores are not recorded, and the bronze cutoff is unknown. The ranks of Radu Stoicescu (54) and syllogismos (130) come from the labels in the solution sharing thread, and their medals from Kaggle's medal rule. The rank of the KNN + KDE write-up by RLin is not stated on its page. Most ranks from 3 to 130 were read as posts in one thread through the small-model extract, so details of single posts may be shortened. Not read: the rank 12 repository (HTTP 404), the rank 8 repository, Jack (Japan)'s simplified notebook, the winner's Kaggle forum thread and the Kaggle blog interviews. Ranks 4, 9 and 11 have no write-up found. Not every unmarked score is a public leaderboard score: rank 5's single-model scores are local MAP@3, rank 6's write-up labels only 0.602 as public, rank 26 does not say how his scores were measured, and the label is not confirmed for rank 28's scores or for rank 10's final 0.607."
+  }
+}

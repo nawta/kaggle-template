@@ -1,0 +1,60 @@
+# lint とテストを回す。学習用の重いライブラリ（torch など）は入れず、
+# 共通コード・ツール・フック・サンプル実験（合成データ）だけを検査する。
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 既定では1コミットしか取らず、下の評価器の検証で変更前のコミットを読めない
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      # ruff は版を固定する（版が変わると整形結果が変わり、コードを触っていないのに lint が落ちるため）。
+      # uv.lock をコミットしたら、下の uv の手順に切り替えて版の管理を uv.lock に任せる
+      - name: Install light dependencies
+        # matplotlib は tests/test_kb_saturation_plot.py が図を実際に描くために要る（無いと、描くテストが飛ばされる）
+        run: pip install numpy pandas scikit-learn click psutil pyyaml hydra-core wandb matplotlib pytest ruff==0.16.9
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Shell syntax
+        run: |
+          for f in tools/*.sh .claude/skills/*/scripts/*.sh; do
+            bash -n "$f"
+          done
+
+      - name: Test
+        env:
+          WANDB_MODE: disabled
+        run: python -m pytest
+
+      # 凍結中の評価器（指標・CV ループ・fold・結果の記録）が書き換えられていたら落とす。未凍結なら何もしない。
+      # 凍結の記録を消したり手で書き換えたりした変更も分かるように、変更前のコミット（PR ならベース、
+      # プッシュなら直前）の記録と比べる。lint やテストが落ちていても、評価器の変更は報告する
+      - name: Evaluator freeze
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python -m tools.evaluator_lock verify --base "$BASE"
+
+      # uv.lock をコミットしたら有効にする
+      # - uses: astral-sh/setup-uv@v10.4.2
+      # - run: uv lock --check

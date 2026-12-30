@@ -1,0 +1,40 @@
+{
+  "id": "feed-interacting-entities-as-an-unordered-set-in-a-relative-frame",
+  "title": "Feed a set of interacting entities to an order-free network in a frame relative to the queried entity, before building aggregate features",
+  "statement": "When each sample is a small set of interacting entities with coordinates (the 22 players of a play, the atoms of a molecule) and the target belongs to one entity or one pair, some top teams give an order-free network (a transformer without positional encoding, convolutions over a pair tensor, pair embeddings summed per entity) the positions relative to the queried entity or between pairs, with few or no hand-built features, and let it learn the interactions. Several lower-ranked teams in both competitions summarized the geometry by hand first, as counts, distances, angles and toolkit descriptors for a dense net or a GBDT.",
+  "applies_when": "The target depends on relations between specific members of the set (which defender can reach the rusher and which blocker is in the way, the 3D geometry around an atom pair), the members have no natural order, and a network can be trained on the data. In NFL Big Data Bowl 2020 ranks 1, 2, 3 and 6 used pairwise or set models, and ranks 34 and 37 and a bronze author fed hand-aggregated features to dense nets. A set model alone was not enough: rank 22 also ran pointwise convolutions and a transformer over the players and finished in silver. Rank 1's full model scored 0.01201 on the public leaderboard against a leaderboard score of 0.0132 for the bronze author's 31 hand-built features, and no source there gives a like-for-like ablation (nfl-big-data-bowl-2020/i1). In CHAMPS rank 2's best single model scored -3.16234 private from x, y, z, atom type and coupling type alone, while LightGBM on engineered features stopped at about -2.0 to -2.25 at ranks 7, 42 and 82 (lower is better). The top was not uniform there: rank 4 used no coordinates at all and an invariant graph of distances, angles and dihedrals, rank 1 kept toolkit features, and rank 3 fed the coordinates together with embeddings of atomic charge, atomic number and distance (champs-scalar-coupling/i2). The two top CHAMPS teams that fed coordinates differ on augmentation: rank 3 handled the missing invariance with random translation and rotation, and rank 2 found rotation augmentation worthless in its final models.",
+  "how_to_apply": [
+    "Name the entity or pair that the target is about (the rusher, the source atom) and express every other entity relative to it, or build features for every pair. NFL rank 1 built a defender-by-offensive-player tensor with 10 relative position and speed features as channels. CHAMPS rank 2 copied each molecule once per source atom and translated it so that this atom sits at the origin.",
+    "Use a network that does not depend on the order of the entities: a transformer without positional encoding (CHAMPS rank 2, and NFL rank 2, which queries it by the rusher), convolutions over the pair tensor (NFL rank 1), an MLP embedding per pair summed per player (NFL rank 6), or attention over atoms and atom pairs with the squared distance subtracted inside it (CHAMPS rank 1, champs-scalar-coupling/i1).",
+    "Start from the geometry and add other inputs only if they pay. NFL rank 1 derived its features only from X, Y, S and Dir, and rank 3 found that non-geometric features add nothing. CHAMPS rank 1 found that dihedral information and bond-level Coulomb terms hurt generalization.",
+    "Where the frame is not canonical, test translation and rotation augmentation and measure it: CHAMPS rank 3 relied on it, and rank 2 found rotation worthless.",
+    "Build this model early, in parallel with the feature-engineered GBDT, and compare single models. CHAMPS rank 7 dropped its LightGBM with 500 to 2000 features per type as the base model after it stopped near -2.0 to -2.1."
+  ],
+  "anti_pattern": "Collapsing the geometry by hand before the model sees it. NFL rank 37 fed about 80 boxed and radial counts of defenders to a dense net and could use the offensive players only as counts, and the bronze author fed 31 aggregated physics features to a feed-forward net and writes that learning the features from the play layout is what he wishes he had done. In CHAMPS rank 42 computed RDKit and OpenBabel features and tried the Karplus equation, which failed because the toolkit angles were inaccurate.",
+  "domains": [],
+  "categories": [
+    "input_representation",
+    "model_architecture",
+    "feature_engineering"
+  ],
+  "supporting_insights": [
+    "nfl-big-data-bowl-2020/i1",
+    "champs-scalar-coupling/i2",
+    "champs-scalar-coupling/i1"
+  ],
+  "evidence": [],
+  "tags": [
+    "permutation invariant",
+    "set input",
+    "pairwise relative features",
+    "relative coordinates",
+    "no positional encoding",
+    "canonical frame",
+    "raw coordinates",
+    "player tracking",
+    "molecule geometry",
+    "end-to-end versus feature engineering",
+    "rotation augmentation",
+    "集合入力"
+  ]
+}

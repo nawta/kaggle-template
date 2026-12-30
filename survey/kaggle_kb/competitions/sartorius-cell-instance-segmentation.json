@@ -1,0 +1,934 @@
+{
+  "schema_version": 1,
+  "slug": "sartorius-cell-instance-segmentation",
+  "title": "Sartorius - Cell Instance Segmentation",
+  "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation",
+  "year": 2021,
+  "kind": "featured",
+  "domains": ["medical_imaging", "image"],
+  "task_types": ["segmentation", "object_detection"],
+  "traits": [
+    "small_data",
+    "noisy_labels",
+    "external_data_allowed",
+    "unlabeled_data_available",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "code_competition",
+    "inference_time_limit",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Mean average precision of instance masks at IoU thresholds 0.50 to 0.95, averaged per image (IntersectionOverUnionObjectSegmentation)",
+  "n_teams": 1505,
+  "summary": "Segment every individual neuronal cell in 704x520 phase-contrast microscopy images of three cell lines (cort, astro, shsy5y). Only 606 images are labeled, the cells are tiny, dense and often touching, predicted masks may not overlap, and the mask annotations are noisy, while the metric counts a prediction as a hit at IoU thresholds up to 0.95. The sponsor also provided 1,972 unlabeled images and the much larger LIVECell dataset from the same modality.",
+  "baseline": "Public notebooks trained one Detectron2 or torchvision Mask R-CNN (mostly R50-FPN) on the 606 labeled images and filtered instances with per-cell-type confidence thresholds and minimum pixel counts; Kaggle lists private scores of about 0.256 to 0.305 for the popular ones (search summaries), below the bronze line of 0.319. In the write-ups read, rank 3 puts an out-of-the-box Detectron model at about 0.28 public and its first, untuned Cellpose model at 0.307 public, a bronze-medal repository logs 0.276 to 0.294 public for Mask R-CNN R50-FPN, and rank 6's own model on original-size images without external data scored 0.320 public. LIVECell pretraining was the widely known next step: with it alone a single Cascade Mask R-CNN scored 0.326 private at rank 36, and rank 7's first-stage Cascade ResNeSt200 0.329 public.",
+  "what_separated_top": "Ranks 1 and 2 reframed the task as detection first: they built ensembles of dedicated box detectors (YOLOX at 1536 input; YOLOv5x6 and EfficientDet-D3), segmented each box with separate crop-level models, and so ensembled on one shared box list; rank 8 added a YOLOv5x detector the same way. The other gold solutions read (ranks 3 to 7) stayed with Mask R-CNN-family models or Cellpose, and each used some of three things: a larger effective resolution (ranks 4, 6 and 7; rank 6 won solo gold with no external data, and 4x4 image slices took it from 0.320 to 0.334 public), one or two rounds of pseudo labels on the unlabeled images (ranks 3, 4, 5 and 7, with variable results at rank 3), and models, anchors or post-processing specialised per cell type (ranks 3 and 4). The silver solutions at ranks 22 and 36 stopped at pretraining on the provided outside data, plus one pseudo-label round at rank 36, on a Mask R-CNN-family model; rank 22 raised the shorter edge only from 800 to 1000, and the rank-36 paper states no input size. The bronze repository mentions neither LIVECell nor pseudo labels, and eleven of its 26 logged Mask R-CNN versions only moved per-class thresholds or minimum pixel counts, judged mainly by the public leaderboard.",
+  "leaderboard_note": "Private leaderboard as fetched (ranks 4 to 49; ranks 1 to 3 and 8 were missing from the extract): ranks 4 and 5 0.351, rank 6 0.350, ranks 7 and 9 0.349, ranks 10 to 12 0.348, rank 13 (last gold) 0.347, rank 14 (first silver) 0.346, rank 22 0.343, rank 36 0.338, rank 49 0.336. Rank 3 reports 0.354 private in its write-up; 0.356 for rank 1 and 0.354 for rank 2 come from search summaries of the leaderboard. The rank-36 paper's figure gives medal lines of 0.347 (gold), 0.331 (silver) and 0.319 (bronze); by Kaggle's medal rule for 1,505 teams the cutoffs are ranks 13, 75 and 150. No source read gives public ranks. Signs of public-leaderboard noise from the write-ups: three single models of rank 6 reached 0.350 private although their public scores differed widely, rank 3's pseudo-label models varied on both leaderboards, and rank 4's mask-extended WBF improved the public score while its ensemble detection model was better on private.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Read through the reader proxy in the second pass. The extract shows ranks 4 to 49 without rank 8, with scores, medals and write-up links; it does not say public or private and gives no team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/discussion/298005",
+      "kind": "index",
+      "access": "fetched",
+      "note": "'All solutions' thread: links for ranks 2 to 9, 11 and 22 and a '64th place (ensembling technique)' post. No statement about the field."
+    },
+    {
+      "url": "https://albumentations.ai/adoption/competitions/kaggle/sartorius-cell-instance-segmentation/",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Read in the first pass of this survey, not re-read. Source of the team count (1,505 teams, 1,984 competitors)."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Read in the first pass, not re-read. Entry found at offset 380000; lists write-ups for ranks 1, 2, 3 (two links), 4, 5, 6, 7, 8, 9, 11, 22 and an 'all solutions' thread."
+    },
+    {
+      "url": "https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/289033",
+      "kind": "kaggle_discussion",
+      "access": "search_summary",
+      "note": "'Best Single Model' thread (first pass, search summary): mmdetection mask_rcnn_r50_fpn baseline 0.284 public; Detectron2 R50-FPN single-fold runs 0.29 to 0.32 public; a plain 5-layer U-Net 0.177."
+    },
+    {
+      "url": "https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/287774",
+      "kind": "kaggle_discussion",
+      "access": "search_summary",
+      "note": "'Let's talk about TTA and Ensembling' thread (first pass, search summary): NMS, WBF, mask averaging and flip unions did not move CV or LB for several participants."
+    },
+    {
+      "url": "https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/281205",
+      "kind": "kaggle_discussion",
+      "access": "search_summary",
+      "note": "'Annotations Are too Noisy for the Metric' thread (first pass, search summary): estimates that the IoU thresholds 0.8 to 0.95, 40% of the metric, are effectively random for cells of about 10x10 px."
+    },
+    {
+      "url": "https://www.kaggle.com/code/julian3833/sartorius-classifier-mask-r-cnn-lb-0-28",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Popular public notebook (first pass, search summary): cell-type classifier plus Mask R-CNN with per-class thresholds; Kaggle lists private 0.285."
+    },
+    {
+      "url": "https://www.kaggle.com/code/vgarshin/detectron2-inference-with-ensemble-and-nms",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Public Detectron2 ensemble notebook (first pass, search summary); Kaggle lists private 0.305."
+    },
+    {
+      "url": "https://www.kaggle.com/code/ctawong/cell-instance-segmentation-detectron2-mask-rcnn",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Public Detectron2 Mask R-CNN notebook (first pass, search summary); Kaggle lists private 0.256."
+    },
+    {
+      "url": "https://github.com/chrise96/Weighted-Masks-Fusion",
+      "kind": "github",
+      "access": "fetched",
+      "note": "Read in the first pass, not re-read. Third-party repository of Weighted Masks Fusion; credits the code and concept to Kaggler Odede of the 8th-place solution. No scores."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/xiuqi-moon-pw-guo-shj-9-place-solution-pretrain-se",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Rank 9 (Xiuqi&Moon&pw&Guo&SHJ, 0.349) write-up, URL from the leaderboard row. Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/297985. Not read."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/deeplive-exe-v2-0-11th-place-solution",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Rank 11 (DeepLive.exe v2.0, 0.348) write-up, URL from the leaderboard row. Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/298038. Not read."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "sartorius-cell-instance-segmentation/r1",
+      "rank": 1,
+      "team": "[Rist] takuoko & tascj",
+      "medal": "gold",
+      "score": "0.356",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/rist-takuoko-tascj-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/discussion/298869 (also https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/298869, which returned only the page header through the proxy). The score 0.356 is from a search summary of the leaderboard; the write-up gives validation mAP only."
+        },
+        {
+          "url": "https://github.com/tascj/kaggle-sartorius-cell-instance-segmentation-solution",
+          "kind": "github",
+          "access": "fetched",
+          "note": "Read in the first pass, not re-read. README of a minimal version of the solution: YOLOX-x detector and UPerNet Swin-T segmentor, each trained on LIVECell and fine-tuned on competition data."
+        }
+      ],
+      "summary": "A box-based pipeline on mmdetection and mmsegmentation: an ensemble of YOLOX detectors at 1536 input produces boxes, and four UPerNets plus two Mask R-CNN mask heads segment each box, with mask probabilities averaged. The team focused mainly on box detection because it judged mask quality to be limited by annotation quality, monitored COCO mAP on a train/val split, pretrained on LIVECell and trained its final models on all training data.",
+      "key_points": [
+        "Detection first: YOLOX 'performed impressively well without hyperparameter tuning'; the detectors use three feature extractors (CB DBS-FPN, EffDet-D7, CSPDarknet-YOLOXPAFPN), 1536 input size and LIVECell pretraining",
+        "Segmentation as a separate model: four UPerNets (Swin or ResNet101), pretrained on LIVECell and fine-tuned on competition data, trained on crops cut from ground-truth boxes with ROIAlign; predictions are pasted back with grid_sample, resized bilinearly and then thresholded, because accurate cropping and pasting matters for instances this small",
+        "Two CB-DBS Mask R-CNNs trained on ground-truth boxes and masks (comparable to training on RPN proposals) receive the ensembled detector boxes in their mask heads at inference; this branch 'only slightly boosted the score', the main mask model is UPerNet",
+        "Final masks are a simple average of probabilities across UPerNets and Mask R-CNN heads; re-ranking instances by box score x mean mask score (over pixels with probability at least 0.5) added 0.01 validation COCO mAP on astro",
+        "Final validation COCO mAP: boxes AP 0.396 (AP50 0.764, AP75 0.364), masks AP 0.362 (AP50 0.767, AP75 0.294; shsy5y 0.328, astro 0.302, cort 0.456)",
+        "A train/val split was kept only to monitor COCO mAP; the team expected high mAP plus proper thresholding to give a high LB score and trained the final models on all training data",
+        "Custom CUDA extensions made SimOTA fit in memory and run fast on LIVECell images with thousands of instances; post-processing is thresholding, overlap removal and dropping instances with few pixels",
+        "Released minimal code (first-pass read of the README): YOLOX-x, 30 epochs on LIVECell then 30 on competition data, and UPerNet Swin-T, LIVECell then 10 epochs"
+      ],
+      "stack": ["yolox", "cbnetv2", "efficientdet-d7", "upernet", "swin", "resnet101", "mask-rcnn", "mmdetection", "mmsegmentation", "livecell-pretraining", "roialign", "simota"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r2",
+      "rank": 2,
+      "team": "nvnn & sheep",
+      "medal": "gold",
+      "score": "0.354",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/nvnn-sheep-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/297988. Write-up and its comments read. The score 0.354 is from a search summary of the leaderboard; the write-up gives no scores."
+        }
+      ],
+      "summary": "Five models: two object detectors (YOLOv5x6, EfficientDet-D3), one crop-level U-Net and two Mask R-CNNs. Boxes from the detectors and the Mask R-CNNs are fused with WBF, then the U-Net and the Mask R-CNN mask head each segment every fused box and their raw masks are combined by weighted average. The team calls the detection model the key to the score and kept tuning and adding detectors.",
+      "key_points": [
+        "nvnn: 'the detection model is the key to have a good score', so the team focused on tuning detection and adding more detectors; sheep's reason is that the mask annotations are broken at a ratio that 'is not low' while the boxes stay correct, so detectors are more reliable than mask heads",
+        "Both detectors are pretrained on LIVECell and the train_semi_supervised images, then fine-tuned on competition data (50 pretraining and 100 fine-tuning epochs on two RTX 3090, per a comment)",
+        "U-Net with an EfficientNet-B5 encoder on single-cell crops resized to a fixed 128x128, predicting the center cell and the neighbour cell as two classes",
+        "Training crops are randomly padded by up to 10% of the cell's width or height",
+        "WBF over three box sources (both detectors and Mask R-CNN), then a weighted average of the U-Net and Mask R-CNN raw masks per fused box; the U-Net alone on crops lost global context, which is why Mask R-CNN was added",
+        "nvnn started with a simpler YOLOv5 plus U-Net pipeline; under reports of failed detect-then-U-Net attempts, a commenter (eagle4) credits the team's strong first stage and nvnn answers that the detection part is very important"
+      ],
+      "what_didnt_work": [
+        "The neighbour-cell class: nvnn says the predicted neighbour cell 'does not help too much'"
+      ],
+      "stack": ["yolov5x6", "efficientdet-d3", "unet", "efficientnet-b5", "mask-rcnn", "wbf", "livecell-pretraining", "pseudo-labeling"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r3",
+      "rank": 3,
+      "team": "Not_experts",
+      "medal": "gold",
+      "score": "0.354",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/not-experts-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/298021. The team's main write-up (Mask R-CNN half, ensembling, final submissions)."
+        },
+        {
+          "url": "https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/297984",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "'Go with the flow (3rd place)' by Slawek Biel, the Cellpose half. Read at this old URL; the page did not report a /writeups/ address. The /competitions/ form of the same thread returned only the page header."
+        }
+      ],
+      "summary": "An ensemble of Detectron2 Mask R-CNN ResNeSt200 models, LIVECell-pretrained, in two flavours (3-class five-fold models and class-specific models with per-class anchors, image sizes, TTA and WBF settings), blended with Cellpose models that predict flow fields toward each cell's center. Pseudo labels from the ensemble gave variable results, so the two final submissions were one ensemble with pseudo-label models and one without; both scored 0.354 private.",
+      "key_points": [
+        "Mask R-CNN ResNeSt200 (Detectron2 ResNeSt fork) with LIVECell weight initialization and multi-size plus hflip training augmentation; the teammate's Mask R-CNN models were the team's strongest submissions",
+        "Two approaches side by side: (A) 3-class models, 5 folds, multi-size inference; (B) class-specific models with class-specific anchor sizes, image sizes, amount of TTA and WBF IoU, combining TTA, WBF, NMS and mask averaging (box TTA: sizes, hflip, vflip; mask TTA: sizes, hflip)",
+        "Cellpose (a U-Net of about 6M parameters that predicts flows to each mask's center) scored 0.307 public with the first model the author trained, without tuning, against about 0.28 for a comparable out-of-the-box Detectron model; after LIVECell pretraining and tuning a single model reached 0.333 public and the best 5-model ensemble 0.335",
+        "Stock Cellpose loads all images into memory, so LIVECell training needed a custom fast.ai data loader and training script; runs lasted 300 to 500 epochs with heavy augmentation and high zoom",
+        "The inference-time cell diameter has a 'huge impact' on Cellpose: after trying a constant per cell type, a range as TTA, Cellpose size models and sizes from a Detectron model, the final chain lets the first model use the size model and each later model recompute the diameter from predicted masks (10 models in the final submission)",
+        "Ensemble configurations, varied within the 9-hour run time limit, moved the score by about 0.002 either way on both leaderboards",
+        "Final submissions were chosen to decrease their correlation: one ensemble with pseudo-label models and one without; both scored 0.354 private"
+      ],
+      "what_didnt_work": [
+        "Pseudo labels from the model ensemble on the unlabeled images: 'quite variable results both on public LB and private LB'; the Cellpose author calls his pseudo-label step inconclusive",
+        "A plain U-Net had been written off early because public U-Net notebooks scored far below Mask R-CNN; the author later concluded U-Net was not an inferior architecture once trained the Cellpose way"
+      ],
+      "stack": ["mask-rcnn", "resnest200", "detectron2", "cellpose", "fastai", "livecell-pretraining", "pseudo-labeling", "wbf", "tta"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r4",
+      "rank": 4,
+      "team": "tereka&yu4u&tk&Yamame",
+      "medal": "gold",
+      "score": "0.351",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/tereka-yu4u-tk-yamame-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/298146."
+        }
+      ],
+      "summary": "A three-part pipeline on the CBNetV2 repository (MMDetection): classify the image's cell type, run instance segmentation models chosen for that cell type, then apply cell-type-specific post-processing. Models are CBNet DBS Cascade R-CNN and HTC ResNeXt-64x4d, pretrained on LIVECell as one class and retrained with pseudo labels on the semi-supervised images; a UNet++ semantic model re-scores instances before overlaps are removed.",
+      "key_points": [
+        "Cell type is decided first by a 3-class CBNet DBS Cascade R-CNN (the type with the most detected cells), because each cell type has its own models and post-processing; it classified the semi-supervised images perfectly in the team's test",
+        "Pseudo labels for the semi-supervised images came from three 1-class CBNet DBS Cascade R-CNN models with the MMDetection config changed per cell type; this 'improved both CV and LB' for all cell types",
+        "Per-type models: shsy5y two CBNet DBS Cascade R-CNN (one retrained with pseudo-labeled shsy5y and cort images); astro one model trained with astro data only; cort two HTC ResNeXt-64x4d plus two CBNet DBS Cascade R-CNN",
+        "The cort models are merged as an 'ensemble detection model': the RPNs of the two-stage models are connected and treated like a single two-stage model (after amirassov's iMaterialist solution); this improved cort and beat mask-extended WBF on private",
+        "Semantic re-rank: a UNet++ semantic model re-scores instances because detector confidence does not reflect mask correctness; outputs of several models are concatenated, sorted by this score and passed through fix-overlap, which improved shsy5y",
+        "Fix-overlap, needed because predictions may not overlap: keep instances above a class-wise threshold, go from highest to lowest score and delete instances mostly covered by area already used; removing small instances helped only shsy5y",
+        "Multiscale training at 1280 to 1792 (astro, cort) and 1280 to 1536 (shsy5y) with horizontal and vertical flips; TTA is multiscale plus horizontal flip",
+        "Broken astro annotations were rebuilt with cv2.findContours and cv2.fillConvexPoly; the write-up names anchor_generator.ratios and rpn_proposal.nms_pre as examples of MMDetection defaults to change to fit the instance shapes and counts"
+      ],
+      "what_didnt_work": [
+        "WBF extended to masks improved the public LB, but the ensemble detection model was better on private",
+        "Ensembling did not help astro, so a single model was used there",
+        "Vertical flip and diagonal flip in TTA",
+        "Splitting the training data by cell type when only the labeled train set was used: all three types together were better until the pseudo-labeled images were added"
+      ],
+      "stack": ["cbnetv2", "cascade-rcnn", "htc", "resnext-64x4d", "unet++", "mmdetection", "pseudo-labeling", "livecell-pretraining", "wbf", "tta"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r5",
+      "rank": 5,
+      "team": "bestfitting",
+      "medal": "gold",
+      "score": "0.351",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/bestfitting-5th-place-solution-maskrcnn-pseudo-lab",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/298081. The pipeline is a nine-step figure with short text; scores are only in an image."
+        }
+      ],
+      "summary": "A solo nine-step pipeline that stacks two model families: a Detectron2 Mask R-CNN is pretrained on LIVECell without its SH-SY5Y cells, fine-tuned on the competition train set plus the LIVECell SH-SY5Y cells, and retrained with pseudo labels on train_semi_supervised; its predictions are then converted to flow and semantic maps and fed as additional input channels to a Cellpose model, which makes the final prediction. The write-up gives no scores in text.",
+      "key_points": [
+        "Stacking instead of blending: Mask R-CNN predictions are turned into flow-x, flow-y and semantic maps and given to Cellpose as extra channels; the rank-3 Cellpose author comments that this looks like a good boost",
+        "LIVECell's SH-SY5Y cells are treated as part of the competition train set: Mask R-CNN and Cellpose are both pretrained on LIVECell without SH-SY5Y and fine-tuned with SH-SY5Y added",
+        "Pseudo labels: predict train_semi_supervised with the fine-tuned Mask R-CNN and fine-tune again on SH-SY5Y cells, the train set and the pseudo labels",
+        "Cellpose inference predicts a mask, takes the median cell diameter and predicts the image again with that diameter",
+        "A rank-3 member notes the author had by far the steepest rising curve in the last week"
+      ],
+      "what_didnt_work": ["Deep Watershed and its variants", "OmniPose"],
+      "stack": ["mask-rcnn", "detectron2", "cellpose", "stacking", "livecell-pretraining", "pseudo-labeling"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r6",
+      "rank": 6,
+      "team": "Carno Zhao",
+      "medal": "gold",
+      "score": "0.350",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/carno-zhao-6th-place-solution-higher-resolution-is",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/297986. Write-up and the author's comments read."
+        },
+        {
+          "url": "https://github.com/CarnoZhao/mmdetection/tree/sartorius_solution",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "Code branch linked from the write-up; not read."
+        }
+      ],
+      "summary": "A solo gold titled 'Higher resolution is all you need': only the labeled train images were used, with no LIVECell and no semi-supervised data. Each 520x704 image is cut into 16 overlapping slices that mmdet models (HTC in the final ensemble) train and test on at 800 to 1333 px, which lifted the public score from 0.320 to 0.334; score- and area-based overlap handling and weighted cluster-NMS brought it to 0.340. Three single models reached 0.350 private.",
+      "key_points": [
+        "Offline slicing with window (208, 281) and stride (104, 140), 16 slices per image; a mask is dropped from a slice if less than 25% of its area remains; test images are sliced the same way and a prediction in the overlap is kept by its box center relative to the overlap midpoint",
+        "Public LB: original images 0.320, 3x3 overlapping slices 0.331, 4x4 overlapping slices 0.334, other tricks 0.340",
+        "Scale search in local cross-validation on the slices: 800 best, 1024 slightly lower, 400 and 600 much worse; training scales (1333,1333) to (800,800) with the mmdet 1x schedule plus 1x SWA",
+        "'It seems that model does not really matter in private LB': Res2Net-101, ResNeXt-101 and DetectoRS-R50 differed a lot on public, yet these three single models reached 0.350 private",
+        "Post-processing from highest to lowest score: class-wise score and pixel-area thresholds, and a mask is removed when more than 20% of it overlaps masks already kept; R-CNN NMS replaced by weighted cluster-NMS with DIoU",
+        "Multiscale test at 1333, 1024 and 800 plus flips; about 2 hours of inference per model, which the author lists as a weakness"
+      ],
+      "what_didnt_work": [
+        "Ensembling: the final three-model HTC ensemble did not improve the public or private LB significantly; a single model was enough",
+        "Scales 400 and 600 on the slices"
+      ],
+      "stack": ["htc", "res2net-101", "resnext-101", "detectors-r50", "mmdetection", "image-slicing", "swa", "cluster-nms", "tta"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r7",
+      "rank": 7,
+      "team": "Train4Ever",
+      "medal": "gold",
+      "score": "0.349",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/train4ever-viettel-dgd-train4ever-7th-place-soluti",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/298002. Gives a public LB score for each of five stages."
+        },
+        {
+          "url": "https://github.com/gallegi/T4E_Sartorius_Cell_InstanceSegmentation",
+          "kind": "github",
+          "access": "fetched",
+          "note": "Read in the first pass, not re-read. README of the team's code release."
+        },
+        {
+          "url": "https://www.kaggle.com/namgalielei/maskrcnn-v21-v16-ensemble-stage2catboost",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "Final submission notebook linked from the write-up; not read."
+        }
+      ],
+      "summary": "Five stages run back to back, each with a public score: architecture baselines (Cascade Mask R-CNN ResNeSt200 with LIVECell pretraining, 0.329), added LIVECell SH-SY5Y images with data cleaning, larger input and an unfrozen backbone (0.336), two rounds of pseudo labels (0.338, 0.340), and a CatBoost false-positive filter on 130 instance features (0.341). The final submission ensembles the round-1 and round-2 Mask R-CNN ResNeSt200 models.",
+      "key_points": [
+        "Stage 1 public LB by architecture: Cascade ResNeSt200 with LIVECell pretraining 0.329, PointRend 0.317, CellPose 0.314, GCNet 0.304, Mask R-CNN Swin 0.292 and 0.291; SCNet, QueryInst, HTC and CBNetV2 were also tried",
+        "Stage 2 (0.329 to 0.336): all LIVECell SH-SY5Y train, valid and test images added as training data; SH-SY5Y images with many false negatives at IoU 0.5, cort images with duplicate annotations and under-annotated cort images removed; shortest edge raised from 800 to 1024 and the whole backbone unfrozen (Detectron2 freezes the first blocks by default)",
+        "Pseudo labels round 1 (0.338): Mask R-CNN ResNeSt200 and PointRend predictions on the semi-supervised set are merged by clustering masks on IoU and voting per pixel inside each cluster; round 2 repeats this with the round-1 models (0.340)",
+        "Ensemble of the round-1 and round-2 ResNeSt200 models with the same IoU-cluster matching gained under 0.1% (still 0.340) and was kept because it 'would be better if a shake-up happens'",
+        "Stage 5 (0.341): CatBoost classifier over 130 features of each predicted instance (confidence, mask pixel scores, area, location, morphology such as solidity and convex hull, overlap and distance to neighbours) removes false positives; trained on one half of the validation set, with hyperopt tuning against the competition metric on the other half",
+        "Batch norm in the ResNeSt200 backbone and FPN was frozen because the batch size was 2"
+      ],
+      "what_didnt_work": [
+        "Stage-1 candidates that were dropped: PointRend (0.317 public), CellPose (0.314), GCNet (0.304) and Mask R-CNN with Swin backbones (0.292, 0.291) against 0.329 for Cascade ResNeSt200",
+        "The two-model ensemble: under 0.1% gain"
+      ],
+      "stack": ["mask-rcnn", "cascade-mask-rcnn", "resnest200", "pointrend", "detectron2", "catboost", "hyperopt", "pseudo-labeling", "livecell-pretraining", "data-cleaning"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r8",
+      "rank": 8,
+      "team": "odede",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/odede-8th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/297998. Short write-up with comments; rank 8 was missing from the leaderboard extract, so the team name is taken from the write-up address and the score is not recorded."
+        },
+        {
+          "url": "https://www.kaggle.com/code/markunys/8th-place-solution-inference",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed",
+          "note": "8th-place inference notebook linked from the write-up; not read."
+        }
+      ],
+      "summary": "A solo gold: Cascade Mask R-CNN with a ResNeXt-152 backbone, pretrained on LIVECell, fine-tuned on competition data and retrained with pseudo labels from the train_semi_supervised images, with training and inference done per cell class. Boxes from the Cascade Mask R-CNN and a YOLOv5x detector are fused with WBF and used to generate masks, and fold masks are merged with WMF, the author's extension of WBF to masks. No scores are given.",
+      "key_points": [
+        "Per-class training and inference: 'I tried to train the model in all classes, but it did not work'",
+        "Three training steps: LIVECell pretraining, fine-tuning on competition data, then fine-tuning on competition data plus pseudo labels predicted on train_semi_supervised",
+        "A YOLOv5x box detector is added to the Cascade Mask R-CNN: boxes of both are fused with WBF and the fused boxes are used to generate the masks",
+        "WMF (WBF applied to masks) ensembles the masks of the folds; the code is ZFTurbo's WBF with the mask part added",
+        "In the comments a competitor (Woprime) calls ensembling multiple box detectors, used by many top solutions, 'a blind spot during the competition'"
+      ],
+      "what_didnt_work": ["One model trained on all three cell classes"],
+      "stack": ["cascade-mask-rcnn", "resnext-152", "yolov5x", "wbf", "weighted-masks-fusion", "livecell-pretraining", "pseudo-labeling", "detectron2"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r22",
+      "rank": 22,
+      "team": "Never ever give up!",
+      "medal": "silver",
+      "score": "0.343",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/never-ever-give-up-22th-place-solution-for-english",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/298030. A short bullet list in English and Chinese with a few author comments; no scores and no ablation."
+        }
+      ],
+      "summary": "A silver solution on mmdetection: Mask R-CNN with a Swin Transformer backbone, pretrained on the outside data the competition provided, with anchor sizes and aspect ratios set per cell type, cosine annealing and SWA. Four models are used, one as a cell-type classifier and three for segmentation, and post-processing is a score threshold, a minimum pixel count and overlap removal. No pseudo labels, dedicated detector or scores are mentioned.",
+      "key_points": [
+        "Mask R-CNN with a Swin Transformer backbone in mmdetection, pretrained on 'outer data provided by this comp'",
+        "Several anchor sizes and aspect ratios that vary by cell type, taken from the distribution of the annotated boxes",
+        "Four models: one classifier and three segmentation models (the write-up does not say whether that is one per cell type)",
+        "The shorter edge is resized from 800 to 1000; augmentation is Resize, Pad, Grid and RandomFlip, with Resize, Pad and flip at test time",
+        "Post-processing: a minimum score per instance (score_thr), a minimum pixel count (min_pixel) and overlap removal in index order",
+        "Cosine annealing schedule and stochastic weight averaging"
+      ],
+      "stack": ["mask-rcnn", "swin", "mmdetection", "swa", "tta"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r36",
+      "rank": 36,
+      "team": "Guo Fenwei",
+      "medal": "silver",
+      "score": "0.338",
+      "sources": [
+        {
+          "url": "https://clausiuspress.com/conferences/LNMLS/MISBP%202022/Y1119.pdf",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Conference paper by the competitor (MISBP 2022), re-read in full in the second pass. The leaderboard row at rank 36 reads 'Guo Fenwei', 0.338."
+        }
+      ],
+      "summary": "A single Cascade Mask R-CNN with a ResNeXt-152-32x8d FPN backbone in Detectron2, trained in three steps: one-class pretraining on LIVECell, three-class training on the competition data with an 80/20 split, and retraining with pseudo labels on the 1,972 unlabeled images. The paper reports 0.326 private without pseudo labels and 0.338 with them, rank 36 of 1,505.",
+      "key_points": [
+        "Pseudo labels on the unlabeled images lifted the private score from 0.326 to 0.338, from just above the bronze line (0.319) to silver (line 0.331; gold 0.347)",
+        "LIVECell pretraining treats all cell lines as one class: 5,000 iterations on 8 RTX 3090 with cosine annealing (max learning rate 0.005), all LIVECell training data, no evaluation set",
+        "Competition stage: 3-class training on 80% of the 606 labeled images with 20% held out, same schedule",
+        "No ensemble, test-time augmentation or post-processing is described"
+      ],
+      "stack": ["cascade-mask-rcnn", "resnext-152-32x8d", "fpn", "detectron2", "livecell-pretraining", "pseudo-labeling"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/r64",
+      "rank": 64,
+      "team": "Unknown (author of the 64th-place ensembling post)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/discussion/298022",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Post that shares one ensembling method with code. The rank comes from the 'all solutions' thread, which lists it as '64th place (ensembling technique)'; the team name and score were not established (the leaderboard extract ends at rank 49), and the medal follows from the rank."
+        }
+      ],
+      "summary": "A post from a team listed at 64th place that shares only its ensembling method: predictions of several instance segmentation models are matched after the fact through a graph whose edges are pairs with high box or mask IoU, and the soft masks of each connected component are averaged and thresholded at 0.5. The models, data and scores are not described.",
+      "key_points": [
+        "Pairwise IoU between the predictions of different models, on boxes or on masks binarized at 0.5; one graph node per prediction and an edge where the IoU passes the threshold",
+        "Each connected component is blended by averaging its members' soft masks and thresholding at 0.5",
+        "IoU thresholds of 0.9 for boxes and 0.7 for masks worked best; matching on masks gave 'a slight boost' over matching on boxes, without numbers",
+        "With more than five models, dropping single-node components (predictions no other model matched) acts as a vote",
+        "The author calls it a first instance segmentation project and asks the top teams to share their ensembling strategies"
+      ],
+      "stack": ["mask-ensemble", "iou-matching", "networkx", "pycocotools"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/u1",
+      "rank": null,
+      "team": "Xinyue Wang",
+      "medal": "unknown",
+      "sources": [
+        {
+          "url": "https://xinyuewangg.com/projects/sartorium/",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Read in the first pass, not re-read. Project page that states 'Kaggle Top 1%'; the exact rank, medal and scores are not given."
+        }
+      ],
+      "summary": "A Cascade Mask R-CNN X152 baseline improved with large-scale training, multi-scale jittering and copy-paste augmentation, several rounds of confidence-screened pseudo labels on unlabeled images, dataset-specific post-processing, and a custom cascade IoU screening that fuses six models across folds and seeds. The page reports a top 1% finish without the exact rank.",
+      "key_points": [
+        "Pseudo-labeling in several rounds: predict on unlabeled images, screen by prediction confidence, add to the training set, repeat",
+        "Naive fusion of instance segmentation models had a negative effect, so the author built a cascade IoU screening method to fuse six models across folds and seeds",
+        "Post-processing tailored to the data (mask screening, overlap removal, small-instance removal) to cut false positives",
+        "Test-time augmentation with flip and resize; multi-scale jittering and copy-paste augmentation in training"
+      ],
+      "what_didnt_work": ["Naive fusion of instance segmentation models"],
+      "stack": ["cascade-mask-rcnn", "x152", "copy-paste", "pseudo-labeling", "tta"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/u2",
+      "rank": null,
+      "team": "Gladiator07 (Atharva Ingle)",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://github.com/Gladiator07/Sartorius-Neuronal-Cell-Segmentation-Kaggle/blob/main/submission_log.md",
+          "kind": "github",
+          "access": "fetched",
+          "note": "Re-read in the second pass. Log of 26 Detectron2 Mask R-CNN R50-FPN versions (v1 to v27, no v17, v25 errored) with CV and public LB. No private score, rank or medal in the file."
+        },
+        {
+          "url": "https://github.com/Gladiator07/Sartorius-Neuronal-Cell-Segmentation-Kaggle",
+          "kind": "github",
+          "access": "fetched",
+          "note": "Read in the first pass, not re-read. Repository described by its owner as a bronze medal solution; the final rank and private score are not given."
+        },
+        {
+          "url": "https://github.com/Gladiator07/Sartorius-Neuronal-Cell-Segmentation-Kaggle/blob/main/cellpose_results.md",
+          "kind": "github",
+          "access": "fetched",
+          "note": "Read in the first pass, not re-read. Cellpose runs from cyto2 weights over five folds with CV and public LB. The file is titled 'Experiments to perform', so the scores are taken as recorded results with that caveat."
+        }
+      ],
+      "summary": "A bronze-medal repository with two tracks: a Detectron2 Mask R-CNN R50-FPN tuned over 26 logged versions (schedulers, learning rates, per-cell-type thresholds and minimum pixel sizes), and Cellpose fine-tuned from the cyto2 weights over five folds. Neither log mentions LIVECell pretraining, pseudo labels, the semi-supervised images, an ensemble or TTA.",
+      "key_points": [
+        "Detectron2 Mask R-CNN R50-FPN: public LB between 0.276 and 0.294 across the logged versions, CV between 0.232 and 0.250",
+        "Eleven versions changed only the per-cell-type score thresholds (for example [.15, .35, .55] to [.25, .50, .65]) or MIN_PIXELS, moving the public score between -0.008 and +0.009",
+        "The best-CV versions (CV 0.25, v16 and v21) scored 0.281 public, while the best public version (0.294, v26) has no CV recorded",
+        "Cellpose from cyto2 weights, 500 or 1,000 epochs with SGD: CV 0.259 to 0.295 and public LB 0.305 to 0.315 per fold, above every Mask R-CNN run in the log (first-pass read)"
+      ],
+      "stack": ["detectron2", "mask-rcnn", "r50-fpn", "cellpose", "cyto2"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/u3",
+      "rank": null,
+      "team": "marquis08",
+      "medal": "none",
+      "sources": [
+        {
+          "url": "https://marquis08.github.io/competition/cell/segmentation/Sartorius/",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "Read in the first pass, not re-read. Short personal recap; states 'TOP 13% (197/1559) as of 2021.12.31', which is before the final leaderboard of 1,505 teams, so the final rank is not established."
+        }
+      ],
+      "summary": "A late entry, about two weeks before the deadline: a single Detectron2 Mask R-CNN with a ResNet-50 FPN backbone initialized from LIVECell pretraining. The author reports rank 197 of 1,559 on 2021-12-31, outside the top 10% needed for bronze; the final rank was not read.",
+      "key_points": [
+        "Detectron2 Mask R-CNN R50-FPN, single model",
+        "LIVECell pretraining is the one item listed under what worked",
+        "Entered about two weeks before the end; no pseudo labels, ensemble or post-processing work is described"
+      ],
+      "stack": ["detectron2", "mask-rcnn", "r50-fpn", "livecell-pretraining"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "sartorius-cell-instance-segmentation/i1",
+      "title": "Putting the effort into an ensemble of dedicated box detectors and segmenting each box with a separate crop-level model, instead of tuning one end-to-end Mask R-CNN",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 trained YOLOX detectors with three feature extractors (CB DBS-FPN, EffDet-D7, CSPDarknet-YOLOXPAFPN) at 1536 input and, as separate models, four UPerNets (Swin or ResNet101) on crops cut from ground-truth boxes with ROIAlign; two Mask R-CNN mask heads also take the ensembled boxes. It says it focused mainly on box detection because mask quality is limited by annotation quality. Rank 2 trained YOLOv5x6 and EfficientDet-D3 detectors, an EfficientNet-B5 U-Net on 128x128 single-cell crops and two Mask R-CNNs; nvnn calls the detection model the key to the score and the team kept tuning and adding detectors, and sheep adds that some mask annotations are broken, at a ratio that 'is not low', while the boxes stay correct. Rank 8 (solo) added a YOLOv5x box detector to its Cascade Mask R-CNN, fused the boxes with WBF and generated the masks from the fused boxes.",
+      "field_did": "Every other solution read ran end-to-end instance segmentation models without a dedicated detector: silver rank 22 (Mask R-CNN Swin in mmdetection), silver rank 36 (one Cascade Mask R-CNN X152), the bronze repository (Mask R-CNN R50-FPN, Cellpose) and the rank-197 blog (Mask R-CNN R50-FPN). Gold ranks 3, 4, 5, 6 and 7 also stayed with Mask R-CNN, Cascade R-CNN, HTC or Cellpose, so the split separates the top two from the rest of the gold zone too. In the comments of the rank-8 write-up a competitor whose rank was not established calls ensembling several box detectors 'a blind spot during the competition'. The idea was not unknown: commenters under the rank-2 post say their own detect-then-U-Net attempts failed (neighbour cells leaking into the masks); one of them (eagle4) credits the team's strong first stage, and nvnn answers that the detection part is very important.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The cells are small, dense and numerous, and both teams judged the mask labels, not the mask model, to cap mask quality, while box labels derived from the same masks stay usable. Once detection is its own problem it can be attacked with the strongest modern detectors at high resolution and judged on COCO box mAP, and the mask model sees a normalized crop of one cell and no longer shares capacity with the detector. A weak detector wastes the second stage, which is what the commenters whose attempts failed ran into.",
+      "impact": "No ablation in the sources. Rank 1's final validation COCO mAP: boxes 0.396, masks 0.362. Private scores of end-to-end pipelines from the leaderboard: 0.351 (ranks 4 and 5), 0.350 (rank 6), 0.349 (rank 7), 0.343 (rank 22), 0.338 (rank 36); rank 3 reports 0.354. Ranks 1 and 2 scored 0.356 and 0.354 per search summaries of the leaderboard.",
+      "transfer": "When instances are small, dense and numerous and box labels are more reliable than mask labels, try detect-then-segment before tuning an end-to-end Mask R-CNN: train the strongest detectors you can at high resolution, fuse their boxes, and train a separate segmenter on crops from ground-truth boxes with jittered edges. Do not judge the idea with a weak detector.",
+      "ranks": [1, 2, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/rist-takuoko-tascj-1st-place-solution",
+          "quote": "We think the mask prediction performance is mainly limited by annotation quality",
+          "note": "Write-up: focus on bbox detection; YOLOX detectors at 1536; UPerNets on ground-truth-box crops; 'similar to the 2nd place solution'."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/nvnn-sheep-2nd-place-solution",
+          "quote": "the detection model is the key to have a good score",
+          "note": "Write-up and comments by nvnn and sheep; commenters report failed detect-then-U-Net attempts."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/odede-8th-place-solution",
+          "quote": "I ensemble the boxes predicted by the cascade mask rcnn and yolov5x with WBF, and use the boxes to generate masks.",
+          "note": "Also the comment by Woprime on multi-detector ensembling as a blind spot."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/never-ever-give-up-22th-place-solution-for-english",
+          "note": "Rank 22 (silver): Mask R-CNN with a Swin backbone, no separate detector."
+        },
+        {
+          "url": "https://clausiuspress.com/conferences/LNMLS/MISBP%202022/Y1119.pdf",
+          "note": "Rank 36 (silver): a single end-to-end Cascade Mask R-CNN, 0.338 private."
+        },
+        {
+          "url": "https://github.com/Gladiator07/Sartorius-Neuronal-Cell-Segmentation-Kaggle/blob/main/submission_log.md",
+          "note": "Bronze repository: Mask R-CNN R50-FPN throughout."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/leaderboard",
+          "note": "Scores of ranks 4 to 7, 22 and 36; ranks 1, 2, 3 and 8 are missing from the extract."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["detect then segment", "two-stage", "top-down instance segmentation", "crop segmentation", "yolox", "yolov5", "upernet", "box-based", "decoupled detection", "tiny objects", "dense instances"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/i2",
+      "title": "Ensembling instance models through a shared box or proposal list, where merging the finished masks of independent models gained 0.002 or less",
+      "category": "ensembling_stacking",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 fused the boxes of YOLOv5x6, EfficientDet-D3 and its Mask R-CNNs with WBF, then let the U-Net and the Mask R-CNN mask head each segment every fused box and combined the raw masks by weighted average. Rank 1 fed its ensembled detector boxes to four UPerNets and two Mask R-CNN mask heads and took a simple average of the mask probabilities. Rank 8 fused Cascade Mask R-CNN and YOLOv5x boxes with WBF and generated masks from the fused boxes. Rank 4 merged its four cort models as an 'ensemble detection model' in which the RPNs are connected and the models act as one two-stage model; it beat mask-extended WBF on private.",
+      "field_did": "Teams that merged the finished instance predictions of independent models report almost nothing from it. Rank 64 (silver) shared exactly that recipe: link predictions of different models whose mask IoU is at least 0.7, average the soft masks of each connected component, and drop unmatched predictions; it gives no scores. The top-1% project page says naive fusion had a negative effect. The same held inside the gold zone: rank 6 writes that its ensemble did not improve public or private significantly, rank 7's IoU-cluster voting ensemble gained under 0.1%, rank 3's ensemble variations moved the score by about 0.002 either way, and rank 4's ensembling did not help astro. Mask-level fusion was not absent at the top: rank 8 also merged fold masks with its WMF.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "End-to-end instance models each propose their own set of instances, so an ensemble must first decide which masks from different models are the same cell, which is ambiguous for touching cells, and the result must still be made free of overlaps. When every mask model is conditioned on the same fused boxes or proposals, the masks are aligned by construction and averaging probabilities is as simple as in semantic segmentation, so adding a model adds signal instead of matching errors.",
+      "impact": "No controlled ablation. Rank 7: mask-IoU cluster ensemble of two models under 0.1% (0.340 public unchanged). Rank 3: ensemble configuration changes about 0.002 either way on both leaderboards. Rank 4: mask-extended WBF better on public, the shared-RPN ensemble better on private, no numbers.",
+      "transfer": "When you need to ensemble instance segmentation models, fix one common box or proposal list first (WBF over detectors, or connected RPNs), make every mask model predict inside it, and average probabilities; expect little from matching and merging finished masks of independent models.",
+      "ranks": [1, 2, 4, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/nvnn-sheep-2nd-place-solution",
+          "quote": "Our solution is an ensemble of 2 object detection model, 1 unet and 2 maskrcnn model",
+          "note": "WBF over three box sources, then weighted average of U-Net and Mask R-CNN raw masks per fused box."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/rist-takuoko-tascj-1st-place-solution",
+          "note": "Ensembled boxes go to the UPerNets and the Mask R-CNN mask heads; simple average of probabilities."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/tereka-yu4u-tk-yamame-4th-place-solution",
+          "quote": "where RPNs are connected and treated like a single two-stage model.",
+          "note": "Ensemble detection model for cort; WBF with masks better on public, worse on private; no ensemble for astro."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/odede-8th-place-solution",
+          "note": "WBF over Cascade Mask R-CNN and YOLOv5x boxes, masks generated from the fused boxes; WMF across folds."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/discussion/298022",
+          "quote": "Using 0.9 iou_threshold for boxes and 0.7 iou_threshold for masks worked best for us.",
+          "note": "Rank 64: graph matching of finished predictions, soft masks averaged per connected component."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/carno-zhao-6th-place-solution-higher-resolution-is",
+          "quote": "Ensemble cannot improve both public and private LB significantly."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/train4ever-viettel-dgd-train4ever-7th-place-soluti",
+          "quote": "Those only boosted less than 0.1% (still 0.340)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/not-experts-3rd-place-solution",
+          "note": "Ensemble configuration changes gave about 0.002 either way on public and private."
+        },
+        {
+          "url": "https://xinyuewangg.com/projects/sartorium/",
+          "quote": "to avoid the negative effect of naively fusing instance segmentation models",
+          "note": "First-pass read."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["wbf", "weighted boxes fusion", "mask ensemble", "instance segmentation ensemble", "mask averaging", "shared proposals", "connected rpn", "nms", "weighted masks fusion", "wmf"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/i3",
+      "title": "LIVECell pretraining was the common ticket into the medal zone, neither sufficient (a rank-197 entry had it) nor necessary (rank 6 won gold without it)",
+      "category": "pretraining_transfer",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 1, 2, 3, 4, 5, 7 and 8 and silver rank 36 all pretrained on LIVECell before the 606 competition images: rank 1 its detectors and UPerNets, rank 2 its detectors (together with the semi-supervised images), rank 3 both Mask R-CNN ResNeSt200 and Cellpose, ranks 4 and 36 with LIVECell collapsed to one class, rank 8 its Cascade Mask R-CNN. Ranks 5 and 7 went one step further and used LIVECell's SH-SY5Y images, the same cell line as the competition's shsy5y class, as training data in the fine-tuning stages: rank 5 pretrains on LIVECell without SH-SY5Y and fine-tunes on the train set plus SH-SY5Y, and rank 7 adds all SH-SY5Y train, valid and test images after removing those with many false negatives.",
+      "field_did": "The popular public notebooks started from COCO or ImageNet weights and trained on the labeled competition images only; Kaggle lists private scores of 0.256 to 0.305 for them (search summaries), under the bronze line of 0.319, and rank 3 puts an out-of-the-box Detectron model at about 0.28 public. The bronze repository's Mask R-CNN log tops out at 0.294 public and its Cellpose runs start from the generic cyto2 weights; neither file mentions LIVECell. Inside the medal zone the idea did not separate anyone: silver rank 22 pretrained on the outside data the competition provided, silver rank 36 reached 0.326 private with LIVECell alone, the rank-197 blog lists LIVECell pretraining with a single R50-FPN, and gold rank 6 used neither LIVECell nor the semi-supervised images.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The competition has 606 labeled images, while LIVECell, by the rank-36 paper's count, has 4,184 training images from the same sponsor, the same kind of microscopy and the same 704x520 image size. In-domain pretraining replaces features learned on natural images, and with noisy labels on few images it supplies most of what a model knows about cell shape. It lifts a default pipeline over the bronze line, and because nearly every medal team had it, the rest of the gap had to come from elsewhere.",
+      "impact": "Rank 36: 0.326 private with LIVECell pretraining and no pseudo labels (bronze line 0.319, silver 0.331). Rank 7: Cascade ResNeSt200 with LIVECell pretraining 0.329 public in stage 1; adding the SH-SY5Y images together with data cleaning, a 1024 short edge and an unfrozen backbone gave 0.336. Rank 3: its first Cellpose model, trained without tuning, 0.307 public; 0.333 as a single model after LIVECell pretraining and tuning. Rank 6: 0.350 private without LIVECell. These compare different teams or bundled changes, not one controlled ablation.",
+      "transfer": "When the host has published a larger dataset in the same modality, pretrain on it first (collapsing classes when they differ), check whether a subset of it is the very same class as a competition class and can be added as training data, and assume the whole medal zone does the same; plan the remaining time for what comes after.",
+      "ranks": [1, 2, 3, 4, 5, 7, 8, 36],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/train4ever-viettel-dgd-train4ever-7th-place-soluti",
+          "note": "Stage 1: Cascade ResNeSt200 with LIVECell pretraining 0.329 public; stage 2: LIVECell SH-SY5Y images, cleaning, 1024 short edge, unfrozen backbone, 0.336."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/bestfitting-5th-place-solution-maskrcnn-pseudo-lab",
+          "quote": "I treat shsy5y cells of LIVECell_dataset_2021 as a part of train set data.",
+          "note": "Author's comment under the write-up."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/not-experts-3rd-place-solution",
+          "quote": "Weight initialization from Livecell pretraining"
+        },
+        {
+          "url": "https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/297984",
+          "note": "Out-of-the-box Detectron about 0.28 public; the first Cellpose model he trained, untuned, 0.307, and 0.333 as a single model after LIVECell pretraining and tuning."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/odede-8th-place-solution",
+          "quote": "I pretrained models on LIVECell dataset and finetuned with competition data."
+        },
+        {
+          "url": "https://clausiuspress.com/conferences/LNMLS/MISBP%202022/Y1119.pdf",
+          "quote": "without the boost of pseudo-label technique (0.326) can surpass the bronze benchmark",
+          "note": "Section 5 and Figure 4b; the 0.326 model is pretrained on LIVECell as one class."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/carno-zhao-6th-place-solution-higher-resolution-is",
+          "note": "Rank 6 used only the train images: no LIVECell, no semi-supervised data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/never-ever-give-up-22th-place-solution-for-english",
+          "quote": "pre-trained model: by using outer data provided by this comp"
+        },
+        {
+          "url": "https://github.com/Gladiator07/Sartorius-Neuronal-Cell-Segmentation-Kaggle/blob/main/submission_log.md",
+          "note": "Bronze repository: Mask R-CNN R50-FPN public LB 0.276 to 0.294; LIVECell not mentioned."
+        },
+        {
+          "url": "https://marquis08.github.io/competition/cell/segmentation/Sartorius/",
+          "quote": "Pretrained from LIVEcell data",
+          "note": "First-pass read. Rank 197 of 1,559 as of 2021-12-31 lists this under what worked."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["livecell", "in-domain pretraining", "external data", "transfer learning", "sponsor dataset", "class-agnostic pretraining", "sh-sy5y", "table stakes"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/i4",
+      "title": "Pseudo-labeling the 1,972 unlabeled images was worth 0.012 private for a silver single model and 0.004 public over two rounds at gold level",
+      "category": "pseudo_labeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 36 predicted masks on the unlabeled images with its trained model and retrained with them added (0.326 to 0.338 private). Rank 7 ran two rounds: predictions of Mask R-CNN ResNeSt200 and PointRend on the semi-supervised set were merged by clustering masks on IoU and voting per pixel, and the retrained model went from 0.336 to 0.338 public, then 0.340 after a second round with the round-1 models as teachers. Rank 4 generated pseudo labels with three 1-class CBNet DBS Cascade R-CNN models, one config per cell type, and reports CV and LB gains for all cell types. Ranks 5 and 8 each added one pseudo-label round to a LIVECell-pretrained model, and rank 2 pretrained its detectors on LIVECell and the semi-supervised images. Rank 3 trained models on merged pseudo labels from its ensemble.",
+      "field_did": "The configuration without the idea is the same model trained on LIVECell and the labeled images only: 0.326 private at rank 36, just above the bronze line, and 0.336 public at rank 7. The bronze repository's log, the rank-197 blog and the silver rank-22 write-up do not mention pseudo labels or the semi-supervised images, and the public notebooks listed here trained on labeled images only as far as the search summaries show. The gain was not universal at the top: rank 3 reports quite variable results on both leaderboards and hedged its final picks, rank 6 won gold without the unlabeled images, and rank 1's write-up does not mention pseudo labels.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "There are more than three times as many unlabeled images as labeled ones, from the same instrument and cell lines as the test set. With noisy human masks on few images, a LIVECell-pretrained model's predictions on in-distribution images add training signal that is about as consistent as the labels themselves, and merging the predictions of two different architectures before retraining filters part of each teacher's errors.",
+      "impact": "Rank 36: 0.326 to 0.338 private (+0.012), from bronze level to silver. Rank 7: 0.336 to 0.338 public after round 1 and 0.340 after round 2. Rank 4: CV and LB improved for all cell types, no numbers. Rank 3: variable on public and private, no numbers.",
+      "transfer": "When the organizer ships unlabeled images from the test distribution and labels are few and noisy, run a pseudo-label round with your best model before growing the ensemble, merge the predictions of two different teachers, consider class-specific teachers when the classes look very different, and keep one final submission without pseudo-label models because one gold team found the gain unstable.",
+      "ranks": [2, 3, 4, 5, 7, 8, 36],
+      "evidence": [
+        {
+          "url": "https://clausiuspress.com/conferences/LNMLS/MISBP%202022/Y1119.pdf",
+          "quote": "after applying the pseudo-label technique, this model reaches an mAP@.5:.95 score 0.338",
+          "note": "Section 5 and Figure 4b: 'No PL' 0.326, final 0.338; 1,972 unlabeled images per Section 2."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/train4ever-viettel-dgd-train4ever-7th-place-soluti",
+          "quote": "The ensembling technique was to match IOU by mask to create different clusters",
+          "note": "Stages 3 and 4: 0.336, 0.338, 0.340 public."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/tereka-yu4u-tk-yamame-4th-place-solution",
+          "note": "Pseudo labels from three 1-class models 'improved both CV and LB' for all cell types."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/bestfitting-5th-place-solution-maskrcnn-pseudo-lab",
+          "quote": "Step 3: Predict the train_semi_supervised dataset and used them as pseudo labels."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/odede-8th-place-solution",
+          "note": "Inference on train_semi_supervised for pseudo labels, then fine-tuning on competition data plus pseudo labels."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/not-experts-3rd-place-solution",
+          "quote": "These models had quite variable results both on public LB and private LB"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/nvnn-sheep-2nd-place-solution",
+          "note": "Detectors pretrained on LIVECell and the train_semi_supervised images."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/never-ever-give-up-22th-place-solution-for-english",
+          "note": "Rank 22 (silver): no pseudo labels mentioned."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["pseudo labels", "semi-supervised", "self-training", "train_semi_supervised", "unlabeled images", "noisy labels", "teacher merging", "two rounds"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/i5",
+      "title": "Re-scoring instances with mask-aware signals before removing overlaps, instead of filtering on detector confidence with tuned thresholds",
+      "category": "postprocessing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 4 trained a UNet++ semantic segmentation model and used it to re-score instances, because the confidence of the instance model does not reflect mask correctness; outputs of several models are concatenated, sorted by this score and then passed through overlap removal. Rank 1 re-ranked instances by box score times mean mask score over the pixels with probability at least 0.5. Rank 7 trained a CatBoost classifier on 130 features of each predicted instance (confidence, mask pixel scores, area, morphology, overlap with and distance to neighbours) on half of its validation set, tuned it with hyperopt against the competition metric on the other half, and used it to remove false positives.",
+      "field_did": "The common recipe was a per-cell-type confidence threshold and a minimum pixel count applied to the raw model score, then overlap removal in score order. Silver rank 22 lists exactly that (score_thr, min_pixel, overlap removal by index order). The bronze repository's log shows eleven versions that only moved those thresholds or MIN_PIXELS, for changes between -0.008 and +0.009 on the public LB. Rank 36's paper describes no post-processing. Gold rank 6 also kept the raw scores with class-wise thresholds and an overlap rule, so re-scoring was not required for gold.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric is TP/(TP+FP+FN) per image at ten IoU thresholds up to 0.95, so every kept instance with a mediocre mask costs precision at the high thresholds. Predictions may not overlap, so the score also decides which mask keeps the contested pixels when overlaps are removed from highest to lowest score. A box classification score says whether a cell is there, not whether its mask is tight.",
+      "impact": "Rank 1: +0.01 validation COCO mAP on astro from box score x mean mask score. Rank 7: 0.340 to 0.341 public from the CatBoost filter. Rank 4: the re-ranked multi-model fix-overlap 'improved shsy5y score', no numbers.",
+      "transfer": "When the metric punishes false positives at high IoU and overlaps must be resolved by score, build an instance score that reflects mask quality (mean mask probability, agreement with a semantic model, or a second-level model on instance features) before spending submissions on confidence thresholds; expect a gain of about 0.001 to 0.01, not a jump.",
+      "ranks": [1, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/tereka-yu4u-tk-yamame-4th-place-solution",
+          "quote": "the confidence score of the instance segmentation model does not reflect the correctness of the mask",
+          "note": "Semantic re-rank with UNet++ and the fix-overlap ensemble."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/rist-takuoko-tascj-1st-place-solution",
+          "note": "Reranking: instance score = box score x mean mask score; +0.01 validation COCO mAP for astro."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/train4ever-viettel-dgd-train4ever-7th-place-soluti",
+          "quote": "Using hyperopt lib with objective function was the competition metrics on the second half of the valid set.",
+          "note": "Stage 5: CatBoost on 130 features, 0.341."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/never-ever-give-up-22th-place-solution-for-english",
+          "note": "Rank 22: score_thr, min_pixel and overlap removal by index order."
+        },
+        {
+          "url": "https://github.com/Gladiator07/Sartorius-Neuronal-Cell-Segmentation-Kaggle/blob/main/submission_log.md",
+          "note": "Versions v9 to v24: eleven threshold-only or MIN_PIXELS-only changes."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/carno-zhao-6th-place-solution-higher-resolution-is",
+          "note": "Rank 6: class-wise score and area thresholds on raw scores, 20% overlap rule."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["mask scoring", "rescoring", "re-ranking", "second-level model", "catboost", "false positive filtering", "semantic rerank", "confidence threshold", "overlap removal"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/i6",
+      "title": "Training and running separate models, pseudo-label teachers, anchors and ensembles per cell type instead of one 3-class model with per-class thresholds",
+      "category": "data_understanding",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4 first decided the image's cell type with a 3-class detector, then ran models chosen for that type: two CBNet DBS Cascade R-CNN for shsy5y (one retrained with pseudo-labeled shsy5y and cort images), an ensemble of two HTC ResNeXt and two CBNet DBS Cascade R-CNN for cort, and a single astro-only model for astro, whose broken masks it rebuilt with cv2.findContours and cv2.fillConvexPoly; its pseudo-label teachers were 1-class models with the MMDetection config changed per type (the write-up names anchor ratios and rpn nms_pre as examples of defaults to change, not as per-type settings). Rank 8 trained and ran inference per class after a model for all classes 'did not work'. Rank 3 ran class-specific models with class-specific anchor sizes, image sizes, amount of TTA and WBF IoU next to its 3-class models.",
+      "field_did": "One 3-class model for all images, with the cell type used only to pick a confidence threshold and a minimum pixel count: silver rank 36's single 3-class Cascade Mask R-CNN and the bronze repository work this way, as does the public classifier plus Mask R-CNN notebook (search summary). Silver rank 22 sits in between: anchor sizes and ratios varied by cell type and it used one classifier with three segmentation models, without saying whether that is one per type. Per-type models were not required for gold either: rank 6 used 3-class models with class-wise thresholds. Rank 4 adds a caveat: with the labeled train set alone, training on all three types together was better, and the per-type split paid only once pseudo-labeled images were added.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The three cell lines differ in size, shape, density and label quality (astro cells are large and irregular with broken masks; cort and shsy5y cells are small). Detector defaults such as anchor ratios and the number of proposals kept are set for COCO and do not fit hundreds of small instances per image, and the best architecture and ensemble differed per type: ensembling helped cort and failed on astro. The image-level cell type is easy to predict, so routing costs almost nothing.",
+      "impact": null,
+      "transfer": "When an image belongs to one of a few visually distinct sub-populations that can be identified reliably, evaluate per sub-population and allow different models, anchors, proposal counts and ensembles for each; split the training data per sub-population only when each has enough data (here, after pseudo-labeling), and check the labels of the worst sub-population before modeling it.",
+      "ranks": [3, 4, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/tereka-yu4u-tk-yamame-4th-place-solution",
+          "quote": "Each cell type has different instance segmentation models and post-processing, so classification is necessary.",
+          "note": "Per-type models, astro mask repair, MMDetection default tips, and the note that mixing types was better on train data alone."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/odede-8th-place-solution",
+          "quote": "I tried to train the model in all classes, but it did not work, so I trained and inferenced with each class."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/not-experts-3rd-place-solution",
+          "quote": "Class specific parameters and hyperparameters (anchors size, image sizes, amount of TTA, wbf IOU)"
+        },
+        {
+          "url": "https://clausiuspress.com/conferences/LNMLS/MISBP%202022/Y1119.pdf",
+          "note": "Rank 36: one 3-class model for all cell types."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/never-ever-give-up-22th-place-solution-for-english",
+          "quote": "Four models ensemble: One model for classifier and the rest for segmentation",
+          "note": "Rank 22: anchors vary by cell type; whether the three segmentation models are one per type is not stated."
+        },
+        {
+          "url": "https://github.com/Gladiator07/Sartorius-Neuronal-Cell-Segmentation-Kaggle/blob/main/submission_log.md",
+          "note": "Per-cell-type thresholds and MIN_PIXELS on one model."
+        },
+        {
+          "url": "https://www.kaggle.com/code/julian3833/sartorius-classifier-mask-r-cnn-lb-0-28",
+          "note": "Search summary: public notebook with a classifier and per-class thresholds, private 0.285."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["per-class models", "cell type", "astro", "cort", "shsy5y", "label repair", "anchor ratios", "mmdetection defaults", "rpn nms_pre", "specialist models", "image-level routing"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/i7",
+      "title": "Selecting on local COCO mAP or cross-validation, treating public-leaderboard differences of a few thousandths as noise, and hedging the two final picks",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 kept a train/val split to monitor COCO mAP, expected high mAP plus proper thresholding to carry over to the leaderboard, and trained its final models on all training data. Rank 6 chose its scales in local cross-validation and observed that three models whose public scores differed a lot (Res2Net-101, ResNeXt-101, DetectoRS-R50) all reached 0.350 private. Rank 3 saw ensemble variations move both leaderboards by about 0.002 and pseudo-label models vary, so it picked two decorrelated final submissions, one with pseudo-label models and one without; both scored 0.354 private. Rank 7 kept an ensemble that gained under 0.1% as a hedge against a shake-up and tuned its CatBoost filter on a held-out half of the validation set. Rank 4 reports that mask-extended WBF improved the public score, but that its ensemble detection model was better on private.",
+      "field_did": "The bronze repository judged 26 versions of one Mask R-CNN R50-FPN mainly by the public LB: its best-CV versions (0.25) scored 0.281 public, its best public version (0.294) has no CV recorded, and eleven threshold-only or MIN_PIXELS-only versions moved the public score between -0.008 and +0.009. In the forum (search summaries), one thread estimated that label noise makes the IoU thresholds 0.8 to 0.95, 40% of the metric, effectively random for cells of about 10x10 px, and participants distrusted TTA gains of 0.001 to 0.002 for the same reason. No lower-ranked write-up with a known rank discusses validation, so the contrast rests on the bronze repository's log.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test set has roughly 240 images split between public and private, and the metric is a hard-decision precision averaged per image at IoU up to 0.95 on noisy masks of tiny cells, so a single image with few cells can move the score. COCO mAP pools all instances of the validation set and ranks them by score, so it is smoother and does not depend on the confidence threshold, which can be tuned last.",
+      "impact": "Rank 6: three single models of different architectures at 0.350 private despite very different public scores. Rank 3: ensemble variations about 0.002 either way; both hedged final submissions 0.354 private. Bronze repository: threshold-only changes between -0.008 and +0.009 public.",
+      "transfer": "When the competition metric is a per-image hard-decision score on noisy labels and the test set is a few hundred images, select models on a smoother pooled proxy such as COCO mAP over the validation set, tune thresholds last, count public differences of a few thousandths as zero, and make the two final submissions differ in the component you trust least.",
+      "ranks": [1, 3, 4, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/rist-takuoko-tascj-1st-place-solution",
+          "quote": "high mAP and proper thresholding would give a high LB score",
+          "note": "Train/val split to monitor COCO mAP; final models trained on all training data."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/carno-zhao-6th-place-solution-higher-resolution-is",
+          "quote": "It seems that model does not really matter in private LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/not-experts-3rd-place-solution",
+          "quote": "To decrease correlation of final submissions, we choose one ensemble with some pseudolabels models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/train4ever-viettel-dgd-train4ever-7th-place-soluti",
+          "note": "The ensemble 'would be better if a shake-up happens'; CatBoost tuned on the second half of the validation set."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/tereka-yu4u-tk-yamame-4th-place-solution",
+          "note": "WBF with mask improved the public LB; the ensemble detection model was better on private."
+        },
+        {
+          "url": "https://github.com/Gladiator07/Sartorius-Neuronal-Cell-Segmentation-Kaggle/blob/main/submission_log.md",
+          "note": "v16 and v21 best CV 0.25 with public 0.281; v26 best public 0.294 without CV; threshold-only versions v9 to v24."
+        },
+        {
+          "url": "https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/281205",
+          "note": "Search summary of the label-noise thread."
+        },
+        {
+          "url": "https://www.kaggle.com/c/sartorius-cell-instance-segmentation/discussion/287774",
+          "note": "Search summary: gains of 0.001 to 0.002 distrusted given metric noise."
+        },
+        {
+          "url": "https://clausiuspress.com/conferences/LNMLS/MISBP%202022/Y1119.pdf",
+          "note": "Section 2: roughly 240 test images."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["coco map", "proxy metric", "public lb overfitting", "metric noise", "label noise", "threshold tuning", "model selection", "cv vs lb", "submission hedging", "shake-up"]
+    },
+    {
+      "id": "sartorius-cell-instance-segmentation/i8",
+      "title": "Enlarging the 704x520 images far beyond framework defaults, by overlapping 4x4 slices or 1280 to 1792 px inputs, was worth 0.014 public and carried one solo gold without external data",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 6 cut every image into 16 overlapping slices (window 208x281, stride 104x140) and trained and tested mmdet models (Res2Net-101, ResNeXt-101 and DetectoRS-R50; the final ensemble is HTC) on the slices at 800 to 1333 px; its public score went from 0.320 on original images to 0.331 with 3x3 slices and 0.334 with 4x4 slices, and it won gold with the labeled train images only. Rank 1 ran its detectors at 1536 input. Rank 4 trained multiscale at 1280 to 1792 (astro, cort) and 1280 to 1536 (shsy5y). Rank 7 raised the shortest edge from 800 to 1024 inside its stage-2 bundle (0.329 to 0.336 public).",
+      "field_did": "The configuration without the idea is rank 6's own model on original images, 0.320 public, about the bronze line. A short edge of 800 is the Detectron2 default that rank 7 started from. A moderate enlargement did reach the silver zone: rank 22 resized the shorter edge from 800 to 1000. No silver or bronze solution read sliced the images or went beyond about 1000 px; the rank-36 paper and the bronze repository's log do not state an input size, so for those two the absence is not established.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The cells are a few pixels to a few tens of pixels wide, and the metric asks for IoU up to 0.95. On a feature pyramid with stride 4 or more and a fixed-size mask head, such an instance covers only a handful of feature cells, so box and mask edges cannot be placed precisely. Enlarging the input gives every cell more feature cells; slicing does this without exceeding GPU memory or the model's usual training scales. Rank 6 found 800 px on a 208x281 slice best and 400 and 600 much worse, and saw that at this resolution the architecture hardly mattered on private.",
+      "impact": "Rank 6 public LB: 0.320 on original images, 0.331 with 3x3 overlapping slices, 0.334 with 4x4 overlapping slices, 0.340 after other tricks; single models about 0.350 private. Rank 7: 0.329 to 0.336 public for a bundle that includes the short edge going from 800 to 1024.",
+      "transfer": "When objects are tiny relative to the image and the metric rewards tight masks, test strong upscaling or overlapping slices before changing the architecture or adding data: search the scale in local CV, slice offline when memory limits the input size, drop masks that a slice cuts below about a quarter of their area, and resolve predictions in slice overlaps by box center. Budget the inference time, which here was about 2 hours per model.",
+      "ranks": [1, 4, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/carno-zhao-6th-place-solution-higher-resolution-is",
+          "quote": "When using original images, my public LB was 0.320.",
+          "note": "Author's comment; the write-up is titled 'Higher resolution is all you need' and gives 0.331 (3x3 slices), 0.334 (4x4 slices), 0.340 (other tricks)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/rist-takuoko-tascj-1st-place-solution",
+          "note": "Detectors at input size 1536."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/tereka-yu4u-tk-yamame-4th-place-solution",
+          "note": "Multiscale training at 1280 to 1792 (astro, cort) and 1280 to 1536 (shsy5y)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/train4ever-viettel-dgd-train4ever-7th-place-soluti",
+          "note": "Stage 2: shortest edge raised from 800 to 1024."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/sartorius-cell-instance-segmentation/writeups/never-ever-give-up-22th-place-solution-for-english",
+          "quote": "I use the Resize() to resize the shorter edge from 800 to 1000",
+          "note": "Rank 22 (silver), author's comment."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["high resolution", "image slicing", "tiling", "upscaling", "small objects", "sahi", "input size", "multiscale training", "slice inference"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 24,
+    "limitations": "Second pass of a survey whose first pass met a blocked reader proxy. In the second pass the write-ups of ranks 1, 2, 3 (both posts), 4, 5, 6, 7, 8 and 22, the 64th-place ensembling post, the 'all solutions' thread and the leaderboard were read through the proxy, and the rank-36 paper and the bronze repository's submission log were read again directly (15 pages; two more proxy calls returned only a page header and were repeated at the thread's other address). Nine further sources marked fetched were read only in the first pass and are noted as such: the rank-1 and rank-7 code READMEs, the bronze repository's front page and Cellpose results, the top-1% project page, the rank-197 blog, the Weighted-Masks-Fusion repository and the two index pages. Pages are read through a small model, so quotes may differ from the page in punctuation, and a detail the model left out may exist on the page. The write-ups of ranks 9 and 11 were not read. The forum threads and public notebooks are known only from first-pass search summaries, so the description of the public baseline rests partly on them. The leaderboard extract lacks ranks 1 to 3 and 8 and stops at rank 49: the scores of ranks 1 and 2 come from search summaries, rank 8's score and leaderboard name and the team name and score at rank 64 were not established, and rank 64 itself comes from the 'all solutions' thread. The medal score lines come from the rank-36 paper's figure. No bronze or non-medal write-up with a confirmed final rank was found: the bronze repository gives no rank or private score, the top-1% page no rank, and the rank-197 blog predates the final leaderboard. Public ranks and shake-up were not established. The second rank-3 thread was read at its old address because the page did not report a /writeups/ address. The trait no_internet was left out because no source read states it; inference_time_limit rests on rank 3's mention of a 9-hour run time limit."
+  }
+}

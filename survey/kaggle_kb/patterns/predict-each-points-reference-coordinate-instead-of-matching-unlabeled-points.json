@@ -1,0 +1,42 @@
+{
+  "id": "predict-each-points-reference-coordinate-instead-of-matching-unlabeled-points",
+  "title": "Have a network predict each point's coordinate or index in the reference frame, instead of matching unlabeled detections by a geometric search",
+  "statement": "When points found in an image have to be put into correspondence with a known reference (player positions from a field sensor, the lines of a printed grid), some top teams train a network that outputs for each point its coordinate or its index in the reference frame, so that at most a small fit or a vote remains (a fit of four parameters at NFL rank 1, a majority vote at PhysioNet rank 4). The alternative detects unlabeled points and afterwards searches for the transform or the matching. In both records other top teams did otherwise (geometric fits at NFL gold ranks 2, 3, 5 and 9, the public grid-point stages at PhysioNet ranks 1, 2 and 3), so this is one route and not a requirement.",
+  "applies_when": "Detections in a camera image must be aligned with positions from another sensor while the camera pose is unknown, or an image with a regular reference pattern (a grid, a ruler, a checkerboard) must be unwarped non-rigidly. Two competitions show the rule, each through two teams. In NFL Helmet Assignment rank 1 trained a U-Net-based CNN that predicts the 2D field position of every helmet from the frame and then registered the predicted positions to the sensor points with an ICP-style fit of four parameters; its mapping and registration modules scored about 0.8 with only helmets.csv, where the host's public notebook shows 0.445 private. Rank 10 trained an EfficientNet-B0 U-Net that regresses x and y coordinates in two output channels and scored 0.68 public / 0.70 private before tracking. Gold ranks 2, 3, 5 and 9 stayed with geometric fits, so the learned mapping marks ranks 1 and 10 and is not common to all gold teams. On the geometric side silver rank 30 fitted an affine transform from four outer box-player pairs, and rank 9 reports that its attempt to optimize a camera matrix was trapped in local minima (nfl-health-and-safety-helmet-assignment/i2). In PhysioNet ECG image digitization rank 10 trained a multilabel U-Net that segments each of 54 vertical and 42 horizontal grid lines under its own label and maps every pixel to its undistorted position. Its earlier rectifier (a 2-channel U-Net for vertical and horizontal lines, then the intersections, then moved Delaunay triangles) stayed in the 18 dB range on the public LB, and the new one reached the 21 dB range. Rank 4 predicted grid intersections and then a vertical-line index (55 classes) and a horizontal-line index (43 classes) with a majority vote within 6 px at each intersection, and states no gain. Most teams read there did not build a rectifier from scratch: ranks 1, 2, 3, 13, 21, 24, 27 and 97 used or built on the public grid-point stages, so this was a gap only among teams with their own pipeline (physionet-ecg-image-digitization/i7). RSNA 2024 lumbar spine is a counterexample for the case in which metadata gives the transform: ranks 1, 2, 3 and 6 carried the disc levels from the sagittal series to the axial slices through the DICOM geometry; rank 4 reached gold with a learned level classifier on axial slices instead (rsna-2024-lumbar-spine-degenerative-classification/i5).",
+  "how_to_apply": [
+    "Look at where the geometric pipeline fails before replacing it. In the NFL record rank 9 reports that its camera-matrix optimization was trapped in local minima.",
+    "Give every point a target in the reference frame: regress the reference coordinates per pixel, with the loss taken only at pixels where the reference is known (NFL rank 10), or classify the index of each grid line (PhysioNet ranks 10 and 4).",
+    "Consider giving the network the picture beside the detected points: the inputs of NFL rank 1 were RGB plus masks of the target player and of the other players. The record does not show that the picture is needed: rank 10 fed a 2-channel image whose content its author does not state and which a commenter calls just a mask.",
+    "Keep the classical step behind the network small: an ICP-style fit of four parameters at NFL rank 1, a majority vote within 6 px at PhysioNet rank 4.",
+    "Compare with the geometric pipeline on the competition metric, and where the metadata gives the transform, start from the geometry."
+  ],
+  "anti_pattern": "Detecting unlabeled points and searching for a transform or a matching afterwards, without testing a network that labels the points. The first rectifier of PhysioNet rank 10 took unlabeled line intersections and stayed in the 18 dB range; in the NFL record silver rank 30 fitted an affine transform to four box-player pairs.",
+  "domains": [
+    "image",
+    "video",
+    "document_ocr"
+  ],
+  "categories": [
+    "problem_framing",
+    "model_architecture"
+  ],
+  "supporting_insights": [
+    "nfl-health-and-safety-helmet-assignment/i2",
+    "physionet-ecg-image-digitization/i7",
+    "rsna-2024-lumbar-spine-degenerative-classification/i5"
+  ],
+  "evidence": [],
+  "tags": [
+    "registration",
+    "correspondence",
+    "camera to field mapping",
+    "learned coordinate regression",
+    "grid line index classification",
+    "dewarping",
+    "rectification",
+    "homography",
+    "icp",
+    "point set matching",
+    "対応付け"
+  ]
+}

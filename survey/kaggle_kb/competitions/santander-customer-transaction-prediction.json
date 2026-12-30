@@ -1,0 +1,387 @@
+{
+  "schema_version": 1,
+  "slug": "santander-customer-transaction-prediction",
+  "title": "Santander Customer Transaction Prediction",
+  "url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction",
+  "year": 2019,
+  "kind": "featured",
+  "domains": ["tabular", "finance"],
+  "task_types": ["binary_classification"],
+  "traits": [
+    "anonymized_features",
+    "synthetic_data",
+    "leak_present",
+    "cv_lb_mismatch",
+    "class_imbalance",
+    "unlabeled_data_available"
+  ],
+  "metric": "area under the ROC curve",
+  "n_teams": 8751,
+  "summary": "Predict which bank customers will make a specific transaction from 200 anonymized numeric variables, with 200,000 train rows, 200,000 test rows and about 10% positives. The variables are nearly uncorrelated, so ordinary feature interactions gave nothing and public models stalled near 0.901 AUC. The remaining signal was in how often each value occurs within its column, and half of the test rows were synthetic rows that had to be excluded before that signal reached the leaderboard.",
+  "baseline": "Public kernels trained LightGBM or Naive Bayes on the 200 raw columns, later with class-wise shuffle augmentation (jiweiliu's lgb-2-leaves-augment kernel), and sat near 0.901 public according to the search summaries read. A team that stayed on this path reports AUC 0.89987 and place 1238 of 8802, outside the medals. A public kernel by YaG320 listed the fake test rows and the public/private split during the competition. In the sources read, notebooks with the value-count features appear only after the deadline.",
+  "what_separated_top": "The medal teams read, except rank 10, whose write-up names no counts, found that the count of each value within its column predicts the target and that the counts only work when the 100,000 synthetic test rows are left out; the field kept training on the raw 200 columns near 0.901. Inside the medal zone, gold teams used the independence of the variables in the model itself (an NN on 200 (value, count) pairs with shared weights, one long-format LightGBM, a product of per-variable odds), while the silver teams read fed the same counts as 400 to 600 flat columns to GBDT blends and stopped near 0.9225 to 0.9228.",
+  "leaderboard_note": "Private AUC: rank 3 0.92467, rank 7 0.92435, rank 10 0.92421, rank 27 0.92283 (last gold by the medal rule for 8,751 teams), rank 28 0.92281, rank 49 0.92175. The rows for ranks 1, 2, 5, 8, 9, 12 and 16 were missing from the leaderboard extract; rank 1 reports 0.92546 private for its NN alone. The bronze cutoff was not read: one search summary places a 0.90383 submission in the top 10%, another places 0.89987 at 1238 of 8802. Public scores ran slightly above private for the teams that report both (rank 10: 0.92502 public, 0.92421 private); no write-up read reports a shake-up.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "This URL returned no rows through the reader proxy; the old form https://www.kaggle.com/c/santander-customer-transaction-prediction/leaderboard returned ranks 3 to 49 without ranks 5, 8, 9, 12 and 16."},
+    {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/overview", "kind": "competition_page", "access": "fetched", "note": "Metric, dates (2019-02-13 to 2019-04-10), 8,751 teams and 104,129 submissions. The queue index gives 9,038 teams."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "19 write-up links for ranks 1 to 37."},
+    {"url": "https://www.cnblogs.com/fugeny/p/10702812.html", "kind": "blog", "access": "fetched", "note": "Chinese third-party recap of the rank 1, 2 and 3 solutions by a participant who joined in the last days and gives no own rank."},
+    {"url": "https://www.kaggle.com/c/santander-customer-transaction-prediction/discussion/88888", "kind": "kaggle_discussion", "access": "search_summary", "note": "Post-deadline 'magic' thread: frequency features on all rows left public at 0.901, excluding fake rows gave 0.913."},
+    {"url": "https://www.linkedin.com/pulse/winning-13th-place-kaggles-magic-competition-corey-levinson", "kind": "blog", "access": "search_summary", "note": "Rank 13 member's recap: 0.912 local CV from count features against a leaderboard stuck at 0.901 until fake rows were dropped."},
+    {"url": "https://medium.com/analytics-vidhya/analyzing-machine-learning-model-errors-on-santander-customer-transaction-prediction-problem-d59cad403e7c", "kind": "blog", "access": "search_summary", "note": "Claims top 10% at 0.90383 with LightGBM on 200 raw plus 200 frequency features."}
+  ],
+  "solutions": [
+    {
+      "id": "santander-customer-transaction-prediction/r1",
+      "rank": 1,
+      "team": "Wizardry (fl2o, Silogram)",
+      "medal": "gold",
+      "score": "row missing from the leaderboard extract; the write-up reports its NN alone at 0.92687 public and 0.92546 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/wizardry-1-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL /c/santander-customer-transaction-prediction/discussion/89003. The team name is taken from the URL slug."}
+      ],
+      "summary": "Two models on 600 features: the 200 raw variables, 200 categorical 'has one' features with five uniqueness categories, and 200 'not unique' features in which unique values are replaced by the column mean, all counted on train plus real test rows. An NN passes each variable's features through one shared set of weights into an embedding and combines the 200 embeddings with attention-like weights; a LightGBM uses class-wise shuffle augmentation. Both use pseudo labels, and the final is a 2.1 to 1 blend of NN and LightGBM.",
+      "key_points": [
+        "The signal is the count of each value, above all whether a value is unique: train-only 'has one' features gave about 0.910 LB, adding the 'not unique' features about 0.914",
+        "Uniqueness over train plus test gave CV above 0.92 but did not transfer to the leaderboard until the fake test rows were identified with a public kernel; then LightGBM reached about 0.921 LB",
+        "NN: the features of every variable share one set of weights, the 200 embeddings are averaged with weights from a second network, then a dense output layer; fast.ai, batch norm, small dropout, one-cycle for 15 epochs at learning rate 0.01",
+        "NN private 0.92497, and 0.92546 with pseudo labels (5,000 top and 3,000 bottom test rows); LightGBM 0.92522 public and 0.92332 private with pseudo labels (2,700 top and 2,000 bottom)",
+        "Shuffle augmentation: positives duplicated and shuffled 16 times and negatives 4 times for LightGBM; for the NN, feature values are shuffled within each class on the fly per batch",
+        "Stratified 10-fold CV with several seeds; final blend weights 2.1 NN to 1 LightGBM, about 0.927 public",
+        "Commenters noted that 'has one' categories 1 and 2 leak the target; the author's answer is to exclude each sample's own target"
+      ],
+      "what_didnt_work": [
+        "Uniqueness features computed on train plus all test rows, before the fake rows were removed",
+        "Feature selection, the author's first plan, led nowhere"
+      ],
+      "stack": ["neural-network", "weight-sharing", "attention", "fastai", "one-cycle", "lightgbm", "count-encoding", "uniqueness-features", "shuffle-augmentation", "pseudo-labeling", "fake-test-removal"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/r2",
+      "rank": 2,
+      "team": "ONODERA, akiyama, Kei Harada (team name not shown in the sources read)",
+      "medal": "gold",
+      "score": null,
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/2nd-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL /c/santander-customer-transaction-prediction/discussion/88939. The page text holds only the explanation of the odds step and the comments."},
+        {"url": "https://raw.githubusercontent.com/KazukiOnodera/santander-customer-transaction-prediction/master/py/990_2nd_place_solution_golf.py", "kind": "github", "access": "fetched", "note": "Condensed solution script linked from the README of https://github.com/KazukiOnodera/santander-customer-transaction-prediction."}
+      ],
+      "summary": "One LightGBM that treats all variables as the same variable. The script drops the synthetic test rows, builds four count features per variable on train plus real test, stacks 185 variables into one long frame of about 37 million rows with a variable id, and multiplies the per-variable predictions as odds. The write-up text explains why odds, and not probabilities, are the right quantity to multiply under conditional independence.",
+      "key_points": [
+        "Real test rows are those with at least one value that is unique within test in some column; rows with no unique value are synthetic and are dropped before counting",
+        "Four counts per variable on train plus real test: the exact value and the value rounded to 2, 3 and 4 decimals after standardization",
+        "Long format: for each of 185 variables a block of (value, 4 counts, variable id), stacked to about 37 million rows; 101 columns are multiplied by -1 first and 15 variables are dropped",
+        "One LightGBM per fold with the variable id as a categorical feature: learning rate 0.005, 64 leaves, 1,600 rounds, 10 stratified folds assigned per original sample so that all rows of a sample share a fold",
+        "Combination: start from prior odds 1/9 and multiply by 9p/(1-p) for every variable whose out-of-fold AUC is at least 0.5",
+        "The odds product needs only conditional independence given the target; the product of P(Y=1|x_i) also depends on P(x_1)P(x_2)/P(X)"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "long-format", "count-encoding", "rounded-count-encoding", "naive-bayes", "odds-product", "fake-test-removal"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/r3",
+      "rank": 3,
+      "team": "Rock, Physics, Science!",
+      "medal": "gold",
+      "score": "0.92467",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/rock-physics-science-3rd-place-solution-summary-an", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL /c/santander-customer-transaction-prediction/discussion/88902. A summary post; the detailed kernel it promises was not read."}
+      ],
+      "summary": "The team started from per-feature Naive Bayes, moved to LightGBM, and blended with a neural network instead of a linear blend. The blender is a 4-layer Conv1D network over out-of-fold predictions, count features, density features, deviation features and the raw inputs, with the stride of the first layer equal to the number of features per variable.",
+      "key_points": [
+        "The team's reading of the data: each column is independent and uncorrelated",
+        "Counts improved CV, but the leaderboard did not move until the fake test rows were removed; the team names the two together as its \"breakthrough to 0.901\"",
+        "Per-feature training alone gave little; LightGBM is what passed 0.92",
+        "NN blender: 4 Conv1D layers, first-layer stride equal to the 4 features per variable; the first try moved the team to 5th on the public leaderboard",
+        "A third-party recap describes the same solution as about 800 features (unique counts, smoothed density and their ratio), LightGBM at 0.9225 LB, Lasso pruning and an average of 7 CNNs"
+      ],
+      "what_didnt_work": [
+        "Counts computed with the fake test rows included",
+        "Training a model on each feature independently gave little improvement",
+        "Linear blending was replaced by the NN blender"
+      ],
+      "stack": ["lightgbm", "naive-bayes", "conv1d", "nn-blender", "count-encoding", "density-features", "fake-test-removal"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/r5",
+      "rank": 5,
+      "team": "KKM (KazAnova, Marcus Lin, khyeh)",
+      "medal": "gold",
+      "score": null,
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/kkm-5th-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL /c/santander-customer-transaction-prediction/discussion/88897. The team name is taken from the URL slug. Comments from ranks 17, 58 and 180 are on the same page."},
+        {"url": "https://www.kaggle.com/c/santander-customer-transaction-prediction/discussion/88929", "kind": "kaggle_writeup", "access": "not_accessed", "note": "The team's second post, on the NN architecture and the augmentation."}
+      ],
+      "summary": "About 200 count features, one per variable, counted on train plus real test rows, with an augmentation that samples random values per column together with their counts from train plus real test rows. The strongest model is an NN with input shape (200, 2), one channel for the value and one for its count. Pseudo labels and an NN stacker add the last gains.",
+      "key_points": [
+        "Count of each value over train plus real test; with the fake rows included the uplift on the public leaderboard disappears",
+        "LightGBM with count features about 0.914; with count-consistent augmentation (positives x20, negatives x2) about 0.920",
+        "NN with Input(shape=(200,2)) reached 0.924 public with augmentation and was the strongest model",
+        "LightGBM transforms: MinMaxScaler to (-4, 4), then X^count or count^X with the count clipped to [1, 3]; X^-3 helped a bit",
+        "Pseudo labeling about +0.0005; stacking about +0.001, with an NN as the best stacker",
+        "The author states that the top solutions mainly exploited leakage"
+      ],
+      "what_didnt_work": [
+        "A separate model for each column did not work well",
+        "Counts computed with the fake rows included"
+      ],
+      "stack": ["neural-network", "lightgbm", "count-encoding", "shuffle-augmentation", "pseudo-labeling", "stacking", "fake-test-removal"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/r7",
+      "rank": 7,
+      "team": "The Zoo",
+      "medal": "gold",
+      "score": "0.92435",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/the-zoo-7th-place-the-zoo", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL /c/santander-customer-transaction-prediction/discussion/89023. Scores are written as 912, 920 and so on, read here as 0.912, 0.920."}
+      ],
+      "summary": "A hill-climbed weighted blend of about 400 per-feature models in several families (LightGBM, logistic regression, splines, KDE, Naive Bayes, NN-derived features), a pivot LightGBM over all features stacked into one column with a feature id, a full LightGBM on 400 or 600 flat features, and an NN with a dense block per feature. Counts use train plus non-fake test rows. The submission with the best CV, 0.927, was also the best on private.",
+      "key_points": [
+        "Progress on the leaderboard: full LightGBM with fixed counts 0.912, each feature fitted separately and multiplied about 0.920, hyperparameter tuning 0.922, adding the NN 0.924",
+        "Pivot LightGBM (all features as one feature plus a feature-id indicator) had the best CV of the single models, 0.926",
+        "Per-feature early stopping reached 0.93 in CV and did poorly in what the team calls the \"splitout test\" (read here as a holdout) or on the leaderboard, so the team mostly tuned by giving every per-feature model the same hyperparameters",
+        "NN: a dense block per feature with dropout 0.8 and a final combining layer; NN-Boost fits a LightGBM on the 512 NN-derived features of each of the 200 variables",
+        "Unique and non-unique values are modeled separately; the full LightGBM gets unique and non-unique masks as extra features",
+        "The team counted with the fake rows at first and calls the public kernel on fake test data a hit in the face",
+        "Stuck at 0.924 for about a month before reaching 0.925"
+      ],
+      "what_didnt_work": [
+        "Per-feature early stopping: good CV, poor \"splitout test\" or leaderboard scores",
+        "Pseudo tagging: CV gains with little leaderboard gain, dropped; the team writes that it should have used it more",
+        "Train augmentation for the per-feature models; no working method for test augmentation",
+        "A LightGBM variant that combines feature and count per boosting round was too weak for the blend",
+        "Single-feature NNs were too weak",
+        "Many further features, none of which helped"
+      ],
+      "stack": ["lightgbm", "per-feature-models", "pivot-lightgbm", "neural-network", "naive-bayes", "kde", "splines", "logistic-regression", "hill-climbing", "count-encoding", "fake-test-removal"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/r10",
+      "rank": 10,
+      "team": "jacobkie",
+      "medal": "gold",
+      "score": "0.92421",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/jacobkie-10th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Team jacobkie made 23 entries. A single NN with input shape (200, 2) and in-class shuffle augmentation scored 0.9239 public and 0.9232 private; the final is a simple ensemble of a few such NNs trained with different positive to negative ratios in the augmentation.",
+      "key_points": [
+        "Single NN with (200, 2) input and in-class shuffle augmentation: 0.9239 public, 0.9232 private",
+        "Ensemble of a few NNs that differ in the positive/negative augmentation ratio: 0.92502 public, 0.92421 private",
+        "No LightGBM in the final ensemble"
+      ],
+      "what_didnt_work": [
+        "The author's LightGBM never passed 0.922; the author believes it would still have helped the ensemble through low correlation with the NNs"
+      ],
+      "stack": ["neural-network", "shuffle-augmentation", "count-encoding"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/r29",
+      "rank": 29,
+      "team": "Wearecoming",
+      "medal": "silver",
+      "score": "0.92278",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/wearecoming-30th-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL /c/santander-customer-transaction-prediction/discussion/88956. The title says 30th; the final leaderboard shows rank 29."}
+      ],
+      "summary": "A simple average of XGBoost and LightGBM, 20 seeds each, on 601 flat features: the 200 raw variables, two sets of 200 in which values unique at threshold 1 or 2 are replaced by NaN, counted on train plus non-fake test rows, and a null count. The author writes that the team missed gold.",
+      "key_points": [
+        "A teammate's version with separate unique-value lists for train and test scored 0.906 LB; rebuilding the lists on train plus non-fake test rows moved it to 0.922",
+        "The author noticed that the number of unique values per column differs between train and test and reads the signal as values the organizer imputed",
+        "Features built from the fake test rows did not help and were dropped",
+        "5-fold stratified CV; per fold all positive rows are duplicated and 200,000 rows are added per label",
+        "Feature selection (Boruta, target permutation, recursive elimination) removed a handful of variables",
+        "Final: simple average of XGBoost and LightGBM, 0.924 public, 0.92278 private"
+      ],
+      "what_didnt_work": [
+        "De-normalizing the variables to recover original values",
+        "About three weeks of experiments before the uniqueness features, none of which helped"
+      ],
+      "stack": ["xgboost", "lightgbm", "uniqueness-features", "upsampling", "seed-averaging", "boruta", "fake-test-removal"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/r37",
+      "rank": 37,
+      "team": "we're out",
+      "medal": "silver",
+      "score": "0.92247",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/we-re-out-38-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL /c/santander-customer-transaction-prediction/discussion/88967. The title says #38; the final leaderboard shows rank 37."}
+      ],
+      "summary": "CatBoost on frequency-encoded variables with augmentation and stacking. The post lists the team's versions in order: frequency encoding from train only with 1 added for test rows (0.904), frequency encoding on train plus test after removing the fake rows (0.914), raw features replaced by the median where the frequency is 1 (0.922), then augmentation and stacking (0.923 to 0.924). The team's NN was left out of the final blend by mistake.",
+      "key_points": [
+        "Version history: 0.904 with train-only frequency encoding, 0.914 after removing fake test rows, 0.922 with unique values replaced by the median, 0.923 to 0.924 with augmentation and stacking",
+        "The team's NN had CV 0.9224 and was not added to the final stacking and blending",
+        "The shared augment-catv2 kernel shows the core method and, in the authors' words, might overfit a little"
+      ],
+      "what_didnt_work": [
+        "The team forgot to give its NN a weight in the final stacking and blending"
+      ],
+      "stack": ["catboost", "frequency-encoding", "shuffle-augmentation", "stacking", "fake-test-removal"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/u1",
+      "rank": null,
+      "team": "bigbrownbag (Medium publication)",
+      "medal": "none",
+      "score": "0.89987 (from a search summary)",
+      "sources": [
+        {"url": "https://medium.com/bigbrownbag/learning-from-kaggle-santander-customer-transaction-prediction-9786ca135e5c", "kind": "blog", "access": "search_summary", "note": "The page returned HTTP 403 directly and timed out through the reader proxy. The post reports place 1238 of 8802 before the final leaderboard."}
+      ],
+      "summary": "A post-competition review by a team that plateaued at AUC 0.89987, top 14% and outside the medals. Known here only from a search summary: the authors name the value-count features and the removal of fake test rows as what they missed.",
+      "key_points": [
+        "AUC plateaued at 0.89987, short of the level needed for the top 10%",
+        "The authors name value counts, which LightGBM does not see in the raw columns, as the missing feature",
+        "They note that a lower number of unique values per column in test than in train was the hint for fake rows, and that counting works only after those rows are removed"
+      ],
+      "what_didnt_work": [
+        "The team did not find the count features or the fake rows during the competition"
+      ],
+      "stack": ["lightgbm"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "santander-customer-transaction-prediction/i1",
+      "title": "The count of each value within its own column, and whether the value is unique, carried the signal that the raw 200 columns hid",
+      "category": "feature_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "The medal teams read (ranks 1, 2, 3, 5, 7, 29, 37) added per-variable frequency features; rank 10 names no counts itself but uses the (200, 2) input and refers to the rank 5 write-up for it, where the two channels are the value and its count. Rank 1 built 200 'has one' categorical features with five uniqueness categories and 200 'not unique' features with unique values replaced by the mean. Rank 2 used four counts per variable (exact value and the value rounded to 2, 3 and 4 decimals). Rank 5 used one count per variable. Rank 29 replaced unique values with NaN at two thresholds, and rank 37 replaced a value by the column median when its frequency is 1.",
+      "field_did": "Public kernels and the teams outside the medals trained LightGBM or Naive Bayes on the 200 raw columns, added class-wise shuffle augmentation, and stayed near 0.901 public. A top-14% team (AUC 0.89987) names the value counts as its miss; that post was read only as a search summary. Rank 29 spent about three weeks on other experiments, none of which helped, before it found the uniqueness features.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The variables are nearly uncorrelated, so no interaction feature helps, and a tree that splits on value ranges cannot tell a value that occurs once from one that occurs several times. Unique and repeated values have different target rates, so the frequency is new information for every one of the 200 variables.",
+      "impact": "Rank 1: about 0.910 LB with train-only 'has one' features and about 0.914 with the 'not unique' features added. Rank 5: LightGBM with counts about 0.914 LB. Rank 29: 0.906 LB with uniqueness features from separate train and test lists, 0.922 once the lists were built on train plus real test rows (no score without uniqueness features is given).",
+      "transfer": "When features are anonymized, numeric with limited precision and nearly uncorrelated, compute per-column value counts and uniqueness flags during EDA and test them as features before trying interactions. Compare the number of unique values per column between train and test in the same pass.",
+      "ranks": [1, 2, 3, 5, 7, 10, 29, 37],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/wizardry-1-solution", "quote": "The \"magic\" is about count of values, especially the fact that some are unique.", "note": "Opening of the write-up, with the 0.910 and 0.914 LB steps"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/wearecoming-30th-solution", "quote": "lb score skyrocketed from 0.906 to 0.922", "note": "Rank 29; the 0.906 version already used uniqueness features, built from separate train and test lists"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/kkm-5th-place-solution", "quote": "Count of unique values of all features, of train + real test data together."},
+        {"url": "https://medium.com/bigbrownbag/learning-from-kaggle-santander-customer-transaction-prediction-9786ca135e5c", "note": "Search summary only: a team at 0.89987 names the count features as what it missed"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["magic feature", "count encoding", "frequency encoding", "value counts", "unique values", "anonymized features", "0.901 plateau"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/i2",
+      "title": "Counts were computed on train plus the 100,000 real test rows only, after the synthetic half of the test set was identified",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 1, 2, 3, 5, 7, 29 and 37 all state that they removed the fake test rows before counting. Rank 2's script marks a test row as real when at least one of its values is unique within test in some column, and drops the rows with no unique value. Rank 1 identified the rows with a public kernel; rank 7 writes that it found them itself a few hours after the counts, and rank 3 saw the need to remove them after rereading the forum. Ranks 1, 3 and 7 first saw counts raise CV without a matching leaderboard gain.",
+      "field_did": "The configuration without the step, as the medal teams describe their own earlier versions: counts over train plus all test rows gave rank 1 a CV above 0.92 that did not reach the leaderboard, and rank 37's first version (train-only frequencies, plus 1 for test rows) scored 0.904. The list of fake rows was in a public kernel during the competition, so the field had access to it. Search summaries of a post-deadline thread and of a top-14% team's review describe scores stuck at 0.901 with counts on all rows, or without the step at all.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A synthetic row is assembled from values of real test rows, so it raises the count of every value it copies. Counts that include those rows no longer tell unique values from repeated ones on the real test rows, and counts from train alone have a different scale on test.",
+      "impact": "Rank 1: LightGBM about 0.914 LB to about 0.921 once the fake rows were identified. Rank 37: 0.904 to 0.914. Rank 3 names the counts together with the removal as its \"breakthrough to 0.901\" and gives no separate score for the removal. Rank 7: full LightGBM 0.912 with the corrected counts. Rank 29: 0.906 to 0.922 LB when the unique-value lists were rebuilt on train plus real test rows.",
+      "transfer": "When a feature built from train plus test improves CV and leaves the leaderboard flat, check whether part of the test set is synthetic or duplicated (for example, rows with no unique value in any column) before discarding the feature. Compute frequency features only on rows that are real.",
+      "ranks": [1, 2, 3, 5, 7, 29, 37],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/the-zoo-7th-place-the-zoo", "quote": "Only count for train + nonfake test data"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/rock-physics-science-3rd-place-solution-summary-an", "quote": "we had to remove fake test when doing so", "note": "Counts improved CV; the leaderboard moved only after the removal"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/we-re-out-38-solution", "quote": "just remove test fake then use train + test to get freq encode", "note": "The 0.914 version, after the 0.904 version"},
+        {"url": "https://raw.githubusercontent.com/KazukiOnodera/santander-customer-transaction-prediction/master/py/990_2nd_place_solution_golf.py", "quote": "# Samples which have unique values are real the others are fake", "note": "Code comment in the rank 2 script"},
+        {"url": "https://www.kaggle.com/c/santander-customer-transaction-prediction/discussion/88888", "note": "Search summary only: public 0.901 with frequencies on all rows, 0.913 after excluding fake rows"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["fake test rows", "synthetic test data", "leak", "cv lb mismatch", "frequency encoding", "train test difference", "adversarial rows"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/i3",
+      "title": "Gold teams built the independence of the 200 variables into the model: shared weights over (value, count) pairs, one long-format LightGBM, or a product of per-variable odds",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 passed each variable's features through one shared set of weights and combined the 200 embeddings with attention-like weights; this NN scored 0.92546 private against 0.92332 for the team's LightGBM. Rank 2 stacked 185 variables into one frame of about 37 million rows with a variable id, trained one LightGBM, and multiplied the per-variable predictions as odds. Rank 5 used an NN with input shape (200, 2), value and count per variable; rank 10 used the same input shape, referring to the rank 5 write-up for it, and reached 0.9232 private with one such model. Rank 7 fitted each feature separately and multiplied the results, and added a pivot LightGBM and a per-feature NN.",
+      "field_did": "The silver teams read had the same count features and fed them as flat columns to GBDTs. Rank 29 averaged XGBoost and LightGBM on 601 flat features (0.92278). Rank 37 used CatBoost with stacking and left its NN out of the final blend (0.92247). In the comments under the rank 5 write-up, a rank 180 competitor reports XGBoost at 0.911 private and a rank 58 competitor an NN with (400, 1) input at 0.89. Rank 10's own flat LightGBM never passed 0.922.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With variables that are independent given the target, the best score is a sum of per-variable log odds. A flat GBDT on 400 columns spends splits on interactions that do not exist and learns each variable's value-to-count relation from that variable alone. Sharing one function across variables gives every parameter 200 times more data and keeps each count tied to its own value.",
+      "impact": "Rank 7 on the leaderboard: flat LightGBM with counts 0.912, per-variable fits multiplied about 0.920, tuned 0.922, with the NN 0.924. Rank 1: NN 0.92546 private against LightGBM 0.92332 private. Rank 5: NN 0.924 public against LightGBM about 0.920.",
+      "transfer": "When EDA shows that the features are uncorrelated and each carries a little signal, model each feature together with its derived features through a shared or per-feature sub-model and combine the outputs as log odds. Try an NN with input shape (n_features, channels) and a long-format GBDT with a feature id before adding more flat GBDTs to a blend.",
+      "ranks": [1, 2, 5, 7, 10],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/kkm-5th-place-solution", "quote": "NNs perfomed better than lightgbms, but needed an input shape of Input(shape=(200,2)).", "note": "Comments from ranks 58 and 180 are on the same page"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/wizardry-1-solution", "quote": "This ensure that every feature is treated in the same way.", "note": "On the shared weights of the NN"},
+        {"url": "https://raw.githubusercontent.com/KazukiOnodera/santander-customer-transaction-prediction/master/py/990_2nd_place_solution_golf.py", "quote": "# treat each var as same", "note": "Long-format frame and the odds product with prior 1/9"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/2nd-place-solution", "quote": "this use only conditional independence.", "note": "Why odds and not probabilities are multiplied"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/the-zoo-7th-place-the-zoo", "note": "Leaderboard steps 0.912, 0.920, 0.922, 0.924"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/jacobkie-10th-place-solution", "quote": "my lightgbm model never break 0.922."},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/wearecoming-30th-solution", "quote": "The final submission set(lb 0.924) is made by the simple average of xgboost and lightgbm.", "note": "Silver, flat features"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/we-re-out-38-solution", "quote": "what a pity that we forget add weight of our nn to our stacking/blending models", "note": "Silver"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["weight sharing", "independent features", "naive bayes", "log odds", "long format", "pivot", "nn 200x2", "per-feature model", "conditional independence"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/i4",
+      "title": "Class-wise shuffle augmentation moved each value together with its count",
+      "category": "augmentation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 5 used an augmentation it calls similar to the public lgb-2-leaves-augment kernel, sampling random values per column together with their counts from train plus real test, with positives multiplied by 20 and negatives by 2. Rank 1 duplicated and shuffled positives 16 times and negatives 4 times for LightGBM and shuffled feature values within each class on the fly for the NN. Rank 10 ensembled NNs trained with different positive to negative ratios.",
+      "field_did": "The shuffle augmentation itself was public: jiweiliu's lgb-2-leaves-augment kernel applied it to the raw columns, and the search summaries put that approach near 0.901. Silver rank 29 also upsampled, duplicating positives and adding 200,000 rows per label, so the technique was not exclusive to gold. What rank 5 adds is the count carried with the value; ranks 1 and 5 also report separate multipliers per class. Rank 7 used train augmentation rarely.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "Because the variables are independent given the class, recombining column values inside a class yields valid new rows and multiplies the rare positives. The count is a property of the value, so a shuffled value with a count from another row would break the feature that carries the signal.",
+      "impact": "Rank 5: LightGBM about 0.914 to about 0.920 LB (public or private not stated) with the count-consistent augmentation.",
+      "transfer": "When features are independent given the target, augment by shuffling each column within a class and keep every derived feature of a value (count, rank, encoding) attached to that value. Tune the positive and negative multipliers separately.",
+      "ranks": [1, 5, 10],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/kkm-5th-place-solution", "quote": "What made all the difference is combining all previous 1,2.", "note": "Said in the augmentation item; items 1 and 2 are the fake test rows and the count features; ratios x20 and x2"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/wizardry-1-solution", "note": "16 times for target 1 and 4 times for target 0; per-batch shuffle for the NN"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/jacobkie-10th-place-solution", "quote": "single model of NN with input shape (200, 2) and in class shuffle augmentation"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["shuffle augmentation", "oversampling", "upsampling positives", "class imbalance", "independent features", "tabular augmentation"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/i5",
+      "title": "Pseudo labels on the most and least likely real test rows gave about 0.0005 at a leaderboard decided in the fourth decimal",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 added 2,700 top and 2,000 bottom test rows as pseudo labels for LightGBM and 5,000 top and 3,000 bottom for the NN. Rank 5 reports about +0.0005 from pseudo labeling.",
+      "field_did": "Rank 7 tried pseudo tagging, saw CV gains with little leaderboard gain, dropped it, and writes afterwards that it should have used it more. The two silver write-ups read (ranks 29 and 37) do not mention pseudo labels.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Train has 200,000 rows and the real test rows add another 100,000 from the same distribution. From rank 3 to rank 27 the private scores span 0.0018, so a gain of 0.0005 is several places.",
+      "impact": "Rank 1: NN private 0.92497 to 0.92546 with pseudo labels. Rank 5: about +0.0005.",
+      "transfer": "When test rows come from the same distribution as train and the top of the leaderboard is separated in the fourth decimal, add the highest- and lowest-scored test rows as pseudo labels and judge the gain on a holdout, since a public-leaderboard difference of that size is hard to read.",
+      "ranks": [1, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/wizardry-1-solution", "note": "Pseudo-label counts for LightGBM and the NN, and the NN private scores with and without them"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/kkm-5th-place-solution", "note": "Pseudo labeling about +0.0005"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/the-zoo-7th-place-the-zoo", "note": "Pseudo tagging dropped after CV gains without leaderboard gain; named as something the team should have used more"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo labeling", "self-training", "test rows as training data", "small gains"]
+    },
+    {
+      "id": "santander-customer-transaction-prediction/i6",
+      "title": "With 200 per-variable models, one shared hyperparameter set and a holdout beside CV kept the validation honest",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 7 writes that early stopping each variable separately reaches 0.93 in CV but does badly in what it calls the \"splitout test\" (read here as a holdout) or on the leaderboard, and that it therefore mostly tuned by giving every per-feature model the same hyperparameters; its best-CV submission (0.927) was its best private submission. Rank 2's script uses a fixed 1,600 rounds for all variables and assigns folds per original sample, so that all 185 long-format rows of a sample fall in one fold. Rank 1 used stratified 10-fold CV with several seeds.",
+      "field_did": "The configuration without the idea is tuning or early-stopping each of the 200 models on its own, which rank 7 tried first. No source read shows how many teams in the field did this. A commenter under the rank 5 write-up reports .95 AUC against .75 on the leaderboard without naming leakage as the cause, and commenters under the rank 1 write-up point out that target-dependent uniqueness categories leak unless each sample's own target is excluded.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Two hundred separate stopping decisions on 200,000 rows are two hundred chances to fit fold noise, and the errors accumulate in the product of odds. Features that depend on counts and on the target can also leak a row's own label into its features, which inflates CV in the same direction.",
+      "impact": "Rank 7: per-feature early stopping about 0.93 CV with poor \"splitout test\" or leaderboard scores (no number given); final blend CV 0.927, private 0.92435.",
+      "transfer": "When a solution consists of many small per-feature or per-group models, fix one hyperparameter set and one round count for all of them, keep a holdout outside the CV folds, and assign folds per original sample when the data is reshaped to long format. When a feature uses the target of rows that share a value, exclude the row's own target.",
+      "ranks": [1, 2, 7],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/the-zoo-7th-place-the-zoo", "quote": "with doing 200 models, it is very very easy to overfit."},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/the-zoo-7th-place-the-zoo", "quote": "we mostly tuned hyperparas by taking the same one for each model."},
+        {"url": "https://raw.githubusercontent.com/KazukiOnodera/santander-customer-transaction-prediction/master/py/990_2nd_place_solution_golf.py", "note": "Fixed 1,600 rounds; folds assigned per sample and mapped back to the long frame"},
+        {"url": "https://www.kaggle.com/competitions/santander-customer-transaction-prediction/writeups/wizardry-1-solution", "note": "Comments on target leakage in the 'has one' categories and the author's fix"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["overfitting cv", "early stopping", "holdout", "per-feature models", "group folds", "target leakage", "trust cv"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 13,
+    "limitations": "The leaderboard extract lacks the rows for ranks 1, 2, 5, 8, 9, 12 and 16, so the scores of ranks 1, 2 and 5 were not read, and the team names of ranks 1 and 5 come from the write-up URL slugs. Medals are derived from the 8,751 teams on the overview page (gold to rank 27, silver to rank 437, bronze to rank 875); the queue index gives 9,038 teams. The rank 2 write-up page holds only the explanation of the odds step, so that solution is described from the team's condensed script, which has no scores and no pseudo labeling. The rank 3 write-up read is a short summary. No write-up below the silver zone could be fetched: two Medium posts returned HTTP 403 or a block page, so the bronze cutoff, the 0.901 plateau of the public kernels and the account of a top-14% team rest on search summaries. The public kernels themselves were not read. Rank 4, 8, 9 and ranks 12 to 28 have write-ups that were not read."
+  }
+}

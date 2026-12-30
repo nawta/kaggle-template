@@ -1,0 +1,634 @@
+{
+  "schema_version": 1,
+  "slug": "make-data-count-finding-data-references",
+  "title": "Make Data Count - Finding Data References",
+  "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references",
+  "year": 2025,
+  "kind": "research",
+  "domains": ["text_nlp", "llm"],
+  "task_types": ["token_classification", "binary_classification"],
+  "traits": [
+    "code_competition",
+    "no_internet",
+    "external_data_allowed",
+    "llm_allowed",
+    "noisy_labels",
+    "small_data",
+    "leak_present",
+    "cv_lb_mismatch",
+    "high_shakeup",
+    "threshold_sensitive_metric",
+    "multi_stage_pipeline",
+    "long_sequences"
+  ],
+  "metric": "82370_MDC_Global_F1 (micro F1 over unique (article_id, dataset_id, type) tuples)",
+  "n_teams": 1282,
+  "summary": "Find every research-data citation (dataset DOI or repository accession ID) in the full text of scientific papers given as PDF and XML, and tag each as Primary (data generated for the study) or Secondary (reused data). The score is F1 over (article_id, dataset_id, type) tuples, so a correct mention with the wrong type costs both a false negative and a false positive. Training labels were few, incomplete (some articles marked Missing) and revised during the competition, and the host drew the labelled mentions from the public Data Citation Corpus and Europe PMC text-mined terms.",
+  "baseline": "The public starting points named by the rank 24 team were a Qwen baseline notebook (yeoyunsianggeremie), a logit-restriction notebook (aerdem4) and a regex solution (mccocoful): regex extraction of DOI and accession candidates from the parsed text, then zero-shot Qwen2.5 for Primary or Secondary. Teams that stayed with regex candidates finished in the silver zone (rank 20, rank 24 at 0.64284, rank 40 at 0.58515). The rank 5 write-up reports a CPU-only notebook (mccocoful/mdc-cpu-submission) with corpus-based family filtering at public 0.82 and private 0.70, about the level of rank 16; when that notebook became public was not established.",
+  "what_separated_top": "The gold teams whose write-ups were read (ranks 1 to 5) relied on the same public corpora the labels were built from, the Data Citation Corpus or DataCite and the Europe PMC text-mined terms. Ranks 1, 2, 4 and 5 took candidate mentions from them, ranks 1, 2 and 4 then kept only IDs present in the article text, and rank 3 checked its regex candidates against them. They spent their effort on which repository families count and on the Primary or Secondary call, using dataset and article metadata, family rules and a language model on the text (at rank 1 for accession IDs only). Among the silver write-ups read, ranks 20, 24 and 40 kept regex extraction for their candidates while ranks 13 and 15 also started from the corpora, and ranks 13 and 24 typed with a zero-shot LLM and let the public leaderboard guide their choices, which scored about 0.09 higher than private for the winner's final solution.",
+  "leaderboard_note": "Private: rank 1 0.79732, rank 2 0.78648, rank 4 0.76788, gold cutoff (rank 12) 0.73197, rank 13 0.73164, rank 15 0.72799, then a cliff to rank 16 at 0.69469 and rank 49 at 0.57632. The bronze cutoff was not established. Public scores ran far above private: the winner's final solution scored 0.890 public and 0.797 private, and the rank 15 author titles the post a shake-down.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Rows for ranks 1 to 49; ranks 3, 5, 6 and 20 were missing from the extract."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric definition, 1,282 teams, 9 hour notebook limit, internet disabled, public external data allowed."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found in the chunk at offset 95000; lists write-ups for 19 ranks."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Thread list only. It shows a 94th place (Regex + SciBERT) and a 124th place solution thread, but the extract gave no thread URLs."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "make-data-count-finding-data-references/r1",
+      "rank": 1,
+      "team": "Ali | Kea",
+      "medal": "gold",
+      "score": "0.79732 private, 0.890 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Read through https://www.kaggle.com/c/make-data-count-finding-data-references/writeups/1st-place-solution after the /competitions/ form returned an empty body."
+        },
+        {
+          "url": "https://www.kaggle.com/code/keakohv/mdc-1st-place-solution-catboost-and-qwen/notebook?scriptVersionId=262235918",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Two separate pipelines merged into one submission. DOI candidates come from Data Citation Corpus V4.1 (source DataCite) and are typed by a blend of 6 CatBoost models on metadata features only; accession candidates come from the corpus (source eupmc) plus the original Europe PMC text-mined mappings and are typed by zero-shot Qwen2.5-Coder-32B on a context snippet. Accession IDs are predicted only for articles with no DOI prediction.",
+      "key_points": [
+        "Candidates from the Data Citation Corpus and Europe PMC, kept only if the ID appears in the PDF or XML text: DOI mention F1 0.9350 on non-missing train DOIs (302 TP, 19 FP, 23 missed)",
+        "No accession IDs for articles that already have a DOI prediction; the author says this gave a leaderboard boost and went against the public discussion",
+        "DOI type from metadata only (title, author and year similarity between dataset and article from Crossref and DataCite, publisher, journal, repository, DOI count per article) with CatBoost, 6 folds stratified by type and grouped by article: type OOF F1 0.87, triple-match OOF F1 0.82",
+        "Accession type by zero-shot Qwen2.5-Coder-32B AWQ in vLLM with output constrained to A or B, then majority vote of the type within each family per article",
+        "Local validation used an adjusted F1 that leaves out sparsely labelled (Missing) articles: train F1 0.720 basic versus 0.889 adjusted, against 0.890 public",
+        "Family list (31 corpus eupmc families, a filtered ENA subset, 27 families from the Europe PMC mapping) chosen with train experiments and leaderboard submissions",
+        "DOI-only scored 0.362 public and 0.350 private, accession-only 0.754 and 0.664, the full solution 0.890 and 0.797"
+      ],
+      "what_didnt_work": [
+        "Qwen for DOI type was worse than CatBoost, with or without metadata and context, also as a reviewer of CatBoost predictions",
+        "DataCite relationship types such as IsSupplementTo for DOI type (not explored thoroughly)",
+        "Article context features for DOI type",
+        "A more elaborate Qwen prompt, article metadata in the accession prompt, a prompt written in Chinese",
+        "OCR-based PDF parsing as in Marker: better text but too slow",
+        "Adding DataCite DOIs directly to the corpus candidates: 100% recall but more false positives in local CV",
+        "Predicting accession IDs for articles that already had DOI predictions",
+        "A metadata-enriched prompt for BioSample IDs scored the same on public and 0.001 lower on private than forcing them to Primary"
+      ],
+      "stack": ["catboost", "qwen2.5-coder-32b", "awq", "vllm", "pymupdf", "data-citation-corpus", "europe-pmc-text-mined-terms", "crossref", "datacite", "logits-processor", "zero-shot"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/r2",
+      "rank": 2,
+      "team": "Mohsin and Nikhil",
+      "medal": "gold",
+      "score": "0.78648",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Stage 1 joins the article IDs with the Data Citation Corpus (v2) and the DataCite public data file for DOIs and with Europe PMC TextMinedTerms for accession IDs, then filters by repository and by presence in the text. Stage 2 types the mentions with heuristics, a MedGemma-4B LoRA for DOIs on BM25-selected context, and BiomedBERT classifiers. The authors state that the heuristics alone were enough for a gold medal.",
+      "key_points": [
+        "Joining the corpus with article IDs gives 100% recall for DOIs and for accession IDs; detection validation F1 0.964 for DOIs and 0.98 for accessions, ignoring type",
+        "Heuristic typing with no model scored 0.869 public and 0.739 private: SAMN and EMDB are Primary, the earliest paper citing a dataset is Primary and later ones Secondary, isSupplementTo means Primary, more than 4 DOIs of one repository means Secondary",
+        "Adding a MedGemma-4B LoRA for DOI type on the context around the first match plus the top 3 BM25 chunks scored against the dataset abstract, and keeping only the isSupplementTo rule: 0.880 public and 0.784 private",
+        "Dropped accession IDs in any article where a DOI candidate was present, and dropped repositories figshare, CCDC, hepdata, hgnc, gca, go, rrid and IDs containing a colon",
+        "A rule for SAMN IDs in online-only tables: +0.003 public, +0.004 private",
+        "BiomedBERT classifiers with the target ID replaced by a marker token and other IDs masked, trained on competition labels plus rdmpage's corrected labels"
+      ],
+      "what_didnt_work": [
+        "Time spent on an NER model for detection, which turned out not to be required",
+        "A single model for both ID kinds",
+        "Larger contexts for DOIs, which overfit",
+        "Fold training was unstable: one fold converged at epoch 2 and another not within 10 epochs",
+        "An accession type model with OOF 0.91 that scored much lower on the leaderboard (bug or overfitting, not resolved)"
+      ],
+      "stack": ["medgemma-4b", "lora", "biomedbert", "bm25", "data-citation-corpus", "datacite-public-data-file", "europe-pmc-text-mined-terms", "rule-based"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/r3",
+      "rank": 3,
+      "team": "Matheus Pedroza & Eduardo Rocha de Andrade (team name not shown in the leaderboard extract)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Simple regexes and rules extract candidates from the PDF text (XML as fallback), checked against the 2024 DataCite dump with a few extra entries from the Europe PMC mined terms. Rules type the easy cases and a 6-fold DeBERTa-v3-large ensemble types the rest, trained with gradient clipping and weight EMA.",
+      "key_points": [
+        "The team treated type classification as the most important part, because a true citation with the wrong type counts as one FN and one FP while a missed citation counts once",
+        "Rules first: all dryad DOIs and SAMN accessions are Primary, a DOI whose title or author list is close to the paper's (edit distance) is Primary, accessions cited more than 5 times in Europe PMC and DOIs with 5 or more citations are Secondary",
+        "The rest goes to 6 DeBERTa-v3-large models (StratifiedGroupKFold by type, grouped by article) on about 1k characters of context, the first 500 characters of the article, and both titles",
+        "Gradient clipping and weight EMA made the small-data fine-tuning stable; the ensemble was reported as significantly better than a zero-shot model",
+        "Removed known false-positive families (figshare DOIs, GCA_, HGNC, rs IDs); when an article has both accessions and DOIs, one kind is dropped and this gave a leaderboard boost"
+      ],
+      "what_didnt_work": [
+        "Fine-tuning larger LLMs such as Qwen2.5 7B with a classification head was very unstable",
+        "A zero-shot model was worse than the DeBERTa ensemble",
+        "Other retrieval approaches were less reliable than simple regexes"
+      ],
+      "stack": ["deberta-v3-large", "ema", "gradient-clipping", "stratifiedgroupkfold", "regex", "datacite", "europe-pmc-text-mined-terms", "crossref", "rule-based"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/r4",
+      "rank": 4,
+      "team": "[NVIDIA] Raja & Ahmet & David",
+      "medal": "gold",
+      "score": "0.76788",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/rbiswasfc/mdc-4th-place-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Candidates come from Data Citation Corpus v3.0 and PMC TextMinedTerms with a regex fallback and LLM filtering. One fine-tuned Qwen 2.5 classifier types both DOIs and accessions, warmed up on synthetic labels that a tool-calling agent produced on Europe PMC open-access articles, and run as a cascade from 14B to 32B to 72B.",
+      "key_points": [
+        "Moved the team's original regex extraction to a fallback once the corpora were found to give near perfect recall with high precision",
+        "Synthetic type labels from a tool-calling agent (keyword and semantic search over the article) on the Europe PMC open-access subset, used to warm up Qwen 2.5 before fine-tuning on competition labels",
+        "Cascade at inference: Qwen-2.5-14B first, uncertain cases (about 50% of DOI and 20% of accession cases) to 32B, the hardest 10% to 72B",
+        "Context built from the first 1400 characters, snippets around each mention, data availability sections, snippets with other DOIs, and table headers and footers",
+        "Accession IDs dropped when the article has DOI mentions in its data availability section or the summed Primary DOI probability exceeds 0.8",
+        "At most 24 mentions per article in the fine-tuning mix, dataset IDs masked with placeholder tokens, EMA of checkpoints, pseudo labels from Qwen-2.5-72B for ensemble diversity"
+      ],
+      "what_didnt_work": [
+        "The original regex-based candidate extraction as the main source, kept only as a fallback behind the corpus-based one (no explicit list of failures in the write-up)"
+      ],
+      "stack": ["qwen2.5-14b", "qwen2.5-32b", "qwen2.5-72b", "model-cascade", "synthetic-labels", "tool-calling-agent", "ema", "pseudo-labeling", "data-citation-corpus", "europe-pmc-text-mined-terms"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/r5",
+      "rank": 5,
+      "team": "cm391 (author handle; team name not shown in the leaderboard extract)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/5th-place-by-standing-on-the-shoulders-of-giants",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/mccocoful/mdc-cpu-submission",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Harvests all candidate IDs from Data Citation Corpus v3 and Europe PMC text-mined terms, filters them by repository family against the train labels, and types DOI and SAMN IDs with Qwen2.5-32B and Qwen3-32B prompts that carry dataset metadata and author-overlap guidance. The final submission is a majority vote of the two LLM outputs and a CPU-only family-filtering submission.",
+      "key_points": [
+        "The author dates the real start of the competition to the release of the Data Citation Corpus v3 as a candidate source",
+        "A CPU-only submission with corpus candidates and family filtering scored 0.82 public and 0.70 private",
+        "Context taken from the XML structure: the container holding the ID, every place its tag-id is referenced, and only the table row containing the ID",
+        "Metadata gathered only for DOI and SAMN IDs, the kinds that are roughly half Primary; most other accessions are Secondary",
+        "Kept a final DOI-versus-accession filter that did not improve the public leaderboard because CV supported it"
+      ],
+      "what_didnt_work": [
+        "Early work on finding every possible accession ID, which the author says was not the point of the competition"
+      ],
+      "stack": ["qwen2.5-32b", "qwen3-32b", "awq", "majority-vote", "data-citation-corpus", "europe-pmc-text-mined-terms", "xml-parsing"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/r13",
+      "rank": 13,
+      "team": "RB, NB, BD",
+      "medal": "silver",
+      "score": "0.73164",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/13th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Two pipelines with zero-shot Qwen2.5 32B in vLLM: DOIs start from the Data Citation Corpus with GROBID-parsed article fields, accession IDs start from Europe PMC text-mined terms on the provided XML only. The team finished one rank below gold and reports an unselected submission at 0.742 private.",
+      "key_points": [
+        "Candidates also started from the Data Citation Corpus and Europe PMC text-mined terms, with GO, HGNC, GCA and DOI-like Europe PMC entries excluded",
+        "Excluding figshare and hepdata citations improved the public leaderboard by 0.004",
+        "The write-up states the rule that an article with a DOI citation cannot have an accession ID citation, and that the 0.742 private submission tied to it was not selected because it did not help on the public leaderboard",
+        "Typing stayed zero-shot with Qwen2.5 32B after fine-tuning failed"
+      ],
+      "what_didnt_work": [
+        "Direct regex approach without external data",
+        "Fine-tuning the classifier",
+        "Qwen 72B and 14B models",
+        "Labeling open-access data with GPT OSS",
+        "Fixing DOI versioning such as a trailing .v1"
+      ],
+      "stack": ["qwen2.5-32b", "vllm", "grobid", "zero-shot", "data-citation-corpus", "europe-pmc-text-mined-terms"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/r15",
+      "rank": 15,
+      "team": "idk",
+      "medal": "silver",
+      "score": "0.72799",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/shake-down-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Uses the DataCite corpus and Europe PMC data plus full DataCite, BioSample and GSE metadata, extracts each paper's authors and title with Grobid, and decides Primary or Secondary with an LLM in a multi-stage process built on author matching. The author describes the result as a shake-down caused by how accession families were typed.",
+      "key_points": [
+        "Candidates also started from the DataCite corpus and Europe PMC data, with metadata added",
+        "Author-name matching was extended from DOIs to accession IDs as a hedge; the author says the method did well on both CV and the public leaderboard and still calls this a mistake",
+        "The author suspects GSE handling was the main reason for the drop"
+      ],
+      "what_didnt_work": [
+        "The priority given to accession numbers: marking all SAMN as Primary or excluding GSE entirely might have won, according to the author",
+        "Author-name matching for accession IDs"
+      ],
+      "stack": ["grobid", "llm", "datacite", "europe-pmc", "biosample-metadata", "author-matching"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/r20",
+      "rank": 20,
+      "team": "Kawchar Husain (author; team name not shown in the leaderboard extract)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/20th-place-solution-regex-qwen-deberta-for-mdc",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Regex extraction for both ID kinds with no corpus lookup at inference. A fine-tuned DeBERTa filters false positives, a QLoRA-tuned Qwen2.5-3B with span pooling types accession IDs, and a chain of Qwen models extracts the paper title and authors and decides DOI type from author overlap and context cues.",
+      "key_points": [
+        "All accession candidates come from regex only; the corpus and Europe PMC data were not used in the submission",
+        "Training labels were a consensus of GPT-5, Qwen3-30B-thinking, Qwen2.5-72B and LLaMA-70B over corpus v3.0 and v4.1 data",
+        "DOI type decided in order: data or not, author overlap if authors are available, context cues, else none"
+      ],
+      "what_didnt_work": [
+        "Using Data Citation Corpus v3 in the submission lowered the leaderboard score; the author suspects the cleaning step",
+        "Fine-tuning Light-R1 for DOIs was planned and not finished because of label issues"
+      ],
+      "stack": ["regex", "deberta", "qwen2.5-3b", "qlora", "qwen2.5-14b", "light-r1-14b", "qwen3-4b", "llm-consensus-labels"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/r24",
+      "rank": 24,
+      "team": "RegExperts",
+      "medal": "silver",
+      "score": "0.64284",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/25th-place-solution-summary",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The URL slug says 25th; the page title and the final leaderboard say 24th."
+        }
+      ],
+      "summary": "Built on the public Qwen baseline, logit-restriction and regex notebooks. Large hand-written regexes extract DOI and accession candidates, the MDC corpus v4.1 is used only as a post-filter, and zero-shot Qwen2.5 AWQ models classify body versus reference text and Primary versus Secondary.",
+      "key_points": [
+        "Regex patterns derived from the train data, with prefix filters; all valid DOIs from the first stage set to Primary",
+        "Zero-shot Qwen2.5 32B with logit restriction for DOI type, with separate prompts for body and reference text",
+        "The author relied on the public leaderboard because the training set gave little other guidance"
+      ],
+      "what_didnt_work": [
+        "PDB-style strings and patterns like P or Q followed by 5 digits caught many IDs and many false positives",
+        "Accession experiments were run in batches, so the team could not tell which change helped",
+        "LLM filtering of accession false positives with context was about breakeven and was dropped"
+      ],
+      "stack": ["regex", "qwen2.5-32b", "qwen2.5-7b", "awq", "zero-shot", "logit-restriction", "public-notebook-base"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/r40",
+      "rank": 40,
+      "team": "Imdadul hasan hamim",
+      "medal": "silver",
+      "score": "0.58515",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/41th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The URL slug says 41th; the final leaderboard rank is 40."
+        }
+      ],
+      "summary": "DOI candidates from regex on the PDF text are kept only if they match the Data Citation Corpus, then an LLM classifies them. Accession IDs come straight from regex and are classified without a corpus lookup.",
+      "key_points": [
+        "Matching regex DOIs against the Data Citation Corpus was more reliable than LLM filtering of DOIs",
+        "Accession IDs extracted by regex only; Europe PMC text-mined terms are not mentioned"
+      ],
+      "what_didnt_work": [
+        "LLM filtering of accession IDs did not improve on direct classification"
+      ],
+      "stack": ["regex", "llm", "data-citation-corpus", "pdf-text"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "make-data-count-finding-data-references/i1",
+      "title": "Candidate mentions were looked up in the public corpora the labels came from, not extracted from the text with regex and an LLM filter",
+      "category": "external_data",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 1, 2 and 4 looked up each article in the Data Citation Corpus for DOIs and in Europe PMC text-mined terms for accession IDs, then kept only IDs that also appear in the PDF or XML text. Rank 5 built one table of article and dataset IDs from the same two sources; its write-up states a text-presence check only for a DOI pipeline it quotes from another participant. Rank 4 moved its own regex extraction to a fallback behind this lookup, and rank 3 checked its regex candidates against the DataCite dump and Europe PMC entries. Ranks 13 and 15 in the top of the silver zone also started from these sources, so the lookup alone did not decide gold.",
+      "field_did": "Rank 20 used regex only for accession IDs and regex plus LLM for DOIs, and saw the leaderboard score fall when the corpus was tried. Rank 24 wrote large regexes from the train data and used the corpus only as a post-filter. Rank 40 matched DOIs against the corpus but took accession IDs from regex alone. The public baseline notebooks named by rank 24 were regex plus zero-shot Qwen.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The host built the labels from these corpora, so a lookup reproduces the labelling process: near 100% recall with few false positives. Regex over PDF text loses IDs to line breaks and catches look-alike strings, and every false positive lowers the micro F1. The winner estimated a mix of roughly 70% accession IDs to 30% DOIs, so teams with regex-only accessions lost the most there.",
+      "impact": "Rank 2: 100% recall after the join, detection F1 0.964 for DOIs and 0.98 for accessions ignoring type. Rank 1: DOI mention F1 0.9350. Private scores: 0.797 to 0.732 for ranks 1 to 12 against 0.643 for rank 24 and 0.585 for rank 40.",
+      "transfer": "When the host says, or the data suggests, that labels were produced by an existing public pipeline or database, find that source and join against it before building an extractor, then spend the effort on filtering what the join returns.",
+      "ranks": [1, 2, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/1st-place-solution",
+          "quote": "Relying on EUPMC and DataCite as dataset mention sources outperformed any pure regex or other extraction approach.",
+          "note": "Summary of findings"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/2nd-place-solution",
+          "quote": "Joining data citation file with training article_ids, gives 100% recall for DOIs.",
+          "note": "Stage 1, DOIs"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/4th-place-solution",
+          "quote": "near perfect recall with high precision",
+          "note": "Candidate extraction"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/5th-place-by-standing-on-the-shoulders-of-giants",
+          "quote": "all accessions are contained within Europe PMC and DCCv3",
+          "note": "Candidate table of article_id and dataset_id"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/leaderboard",
+          "note": "Scores of ranks 1, 12, 24 and 40"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/20th-place-solution-regex-qwen-deberta-for-mdc",
+          "quote": "I gave a try to use corpus 3 in submission but unfortunately my LB score decreses.",
+          "note": "Author's reply in the comments; accessions were regex only"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/41th-place-solution",
+          "quote": "Extract accession IDs directly from the text using regular expressions.",
+          "note": "Accession pipeline"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["data citation corpus", "europe pmc", "text-mined terms", "label source", "lookup join", "regex", "candidate generation", "datacite", "accession id", "doi"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/i2",
+      "title": "Articles with a DOI prediction got no accession-ID predictions, against the advice in the public discussion",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 predicted accession IDs only for articles without a DOI prediction and reports a leaderboard boost from it. Rank 2 dropped accession IDs in any article with a DOI candidate. Rank 4 dropped them when DOIs appear in the data availability section or the summed Primary DOI probability exceeds 0.8. Rank 5 kept a DOI-versus-accession filter on the strength of CV although the public leaderboard did not move. Rank 3 also reports a boost from keeping only one kind per article, but its write-up as extracted says the DOI was the kind ignored.",
+      "field_did": "Rank 1 says the public discussion pointed the other way, so teams following it predicted both kinds for the same article. Rank 13 states the rule in its write-up but reports that the related submission, 0.742 private and above the gold cutoff, was not selected because it did not improve the public leaderboard; the team finished at 0.73164, one rank below gold.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "The labelled set almost never holds both kinds for one article, which reflects how the labels were assembled from two separate sources. Every accession ID predicted in a DOI article is then a false positive under micro F1.",
+      "impact": "Rank 1: DOI-only 0.350 private, accession-only 0.664, combined with the exclusion 0.797; no separate ablation of the rule. Rank 13: 0.742 private for the unselected submission against 0.73164 for the final one.",
+      "transfer": "When labels come from several sources or annotation passes, tabulate which label kinds co-occur per document in the train set, and turn a near-absent co-occurrence into a hard exclusion rule even when the public leaderboard does not reward it.",
+      "ranks": [1, 2, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/1st-place-solution",
+          "quote": "Contrary to public discussions, not predicting any accession ids for articles that got DOI predictions",
+          "note": "Summary of findings; the sentence continues that this gave a leaderboard boost"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/2nd-place-solution",
+          "note": "Stage 1, accession IDs: dropped accession numbers in any article where a DOI candidate was present"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/4th-place-solution",
+          "quote": "We removed accession IDs when a given article had DOI mentions in the data availability",
+          "note": "Inference rules"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/5th-place-by-standing-on-the-shoulders-of-giants",
+          "quote": "this did not improve LB but I trusted CV.",
+          "note": "Final filter that removes accession IDs when certain DOI families are matched"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/3rd-place-solution",
+          "quote": "we found that ignoring the DOI gave a boost on LB",
+          "note": "Articles where both accessions and DOIs are found"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/13th-place-solution",
+          "quote": "If an article has DOI citation, it cannot have Accession Id citation",
+          "note": "The extract ties this rule to the 0.742 private submission that was not selected; the exact wording of that link is ambiguous in the extract"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["mutual exclusion", "label co-occurrence", "post-processing rule", "false positives", "doi", "accession id", "micro f1"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/i3",
+      "title": "Dataset and article metadata carried much of the Primary versus Secondary call for DOIs: alone at rank 1, as rules alongside a text model at ranks 2 and 3",
+      "category": "feature_engineering",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 typed DOIs with CatBoost on metadata only (title, author and year similarity between the DataCite dataset record and the Crossref article record, publisher, journal, repository, DOI count per article) and found Qwen worse even with article and dataset metadata plus a context snippet. Rank 2 reached 0.739 private with rules alone: earliest citing paper is Primary, isSupplementTo is Primary, many DOIs of one repository are Secondary. It then added a MedGemma-4B LoRA on the context and dropped the DOI rules except isSupplementTo, which gave 0.784. Rank 3 put title and author edit-distance rules and citation-count rules before its DeBERTa ensemble.",
+      "field_did": "Rank 24 set every valid DOI from its first stage to Primary and typed the rest with zero-shot Qwen2.5 32B on body or reference text. Rank 40 typed DOIs with an LLM on the text. Ranks 15 and 20 did use author overlap, but through chained LLM calls that first extract the authors from the paper, and rank 15 names its extension of author matching to accession IDs as a mistake.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Whether the authors of a paper created a dataset is mostly a fact about authorship and dates, which the DataCite and Crossref records state directly. The surrounding sentence often does not say it, and with a few hundred labelled DOIs a model on long context overfits. A wrong type costs twice under the tuple F1.",
+      "impact": "Rank 1: DOI type OOF F1 0.87 and triple-match OOF F1 0.82 with CatBoost. Rank 2: rules only 0.869 public and 0.739 private, above the gold cutoff of 0.73197; 0.880 public and 0.784 private once a MedGemma-4B LoRA replaced the DOI rules except isSupplementTo.",
+      "transfer": "When the label asks for a relation between a document and an external entity, pull structured metadata for both sides and test simple overlap features and rules before prompting an LLM with the passage.",
+      "ranks": [1, 2, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/1st-place-solution",
+          "quote": "Most important features in Catboost were title similarity and authors similarity features.",
+          "note": "DOI type classification"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/1st-place-solution",
+          "quote": "Qwen was worse in classifying dataset DOI type than Catboost",
+          "note": "What did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/2nd-place-solution",
+          "quote": "No model required to get a gold medal!",
+          "note": "Stage 2 heuristics, 0.869 public and 0.739 private; the MedGemma step with 0.880 and 0.784 is in the same write-up"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/3rd-place-solution",
+          "quote": "The remaining citations were then classified using a Deberta-v3 Large ensemble.",
+          "note": "Rules on title, authors and citation counts come first"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/leaderboard",
+          "note": "Rank 12, the last gold rank, at 0.73197"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/25th-place-solution-summary",
+          "quote": "At this stage, all valid DOI's obtained are set to Primary.",
+          "note": "Stage 1 of the rank 24 pipeline"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["author overlap", "title similarity", "metadata features", "catboost", "crossref", "datacite", "primary secondary", "rules beat llm", "heuristics"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/i4",
+      "title": "Rank 1 rebuilt local scoring around the incomplete labels, and rank 5 followed CV where the public leaderboard showed no gain",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 scored locally with an adjusted F1 that leaves out sparsely labelled (Missing) articles, and grouped the folds of its DOI type model by article. It used leaderboard submissions as well: to find out whether an accession family is in the public test set, and together with train experiments to choose which families to keep. Rank 5 kept a filter that did not move the public leaderboard because CV supported it. Rank 2 also probed the leaderboard to see whether a few small repositories affected the score.",
+      "field_did": "Rank 13 passed over a 0.742 private submission because it did not improve the public leaderboard and missed gold by one rank. Rank 24 says the training set gave no usable guidance, steered by the public leaderboard, and ran accession changes in batches so single effects could not be read. Rank 15 extended author matching to accession IDs as a hedge; it says the method did well on both CV and the public leaderboard and still blames that choice for its shake-down.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Unlabelled true mentions in Missing articles turn correct predictions into local false positives, so the plain train F1 penalises exactly the recall that the leaderboard rewards. Without a corrected local score the only feedback was a public leaderboard whose family mix differed from private.",
+      "impact": "Rank 1: train F1 0.720 basic versus 0.889 adjusted, against 0.890 public and 0.797 private. Rank 13: 0.742 private unselected versus 0.73164 final, with the gold cutoff at 0.73197.",
+      "transfer": "When training labels are known to be incomplete, score local validation only on the documents or label kinds that are fully annotated, and read leaderboard submissions next to that local score instead of on their own.",
+      "ranks": [1, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/1st-place-solution",
+          "quote": "Grouping by articles is important because the test set also has new articles and we need to imitate that.",
+          "note": "Validation section; the adjusted F1 table is in the same write-up"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/5th-place-by-standing-on-the-shoulders-of-giants",
+          "quote": "this did not improve LB but I trusted CV.",
+          "note": "Final DOI and accession filter"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/13th-place-solution",
+          "note": "The 0.742 private submission that was not selected because it did not work on the public leaderboard"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/25th-place-solution-summary",
+          "quote": "I am, in all honesty, a little disappointed at the quality of the training set we received for this competition",
+          "note": "Closing remarks; the author relied on the public leaderboard"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/shake-down-solution",
+          "quote": "performed well on both CV and LB",
+          "note": "Rank 15 on its method before the shake-down"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/leaderboard",
+          "note": "Rank 12 at 0.73197 and rank 13 at 0.73164"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["adjusted f1", "missing labels", "incomplete annotation", "group k-fold", "leaderboard probing", "trust cv", "submission selection", "shake-down"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/i5",
+      "title": "Each repository family got its own keep-or-drop decision, and ranks 2, 3 and 4 also fixed the type of whole families",
+      "category": "data_understanding",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 chose 31 corpus families, a filtered ENA subset and 27 Europe PMC families with train experiments and leaderboard submissions, and set each accession type to the majority of the model's predictions within its family per article, without forcing any family to a type. Rank 2 dropped figshare, CCDC, hepdata, hgnc, gca, go, rrid and colon-style IDs, fixed SAMN and EMDB to Primary, and added a rule for SAMN in online-only tables. Rank 3 fixed dryad and SAMN to Primary and removed figshare, GCA_, HGNC and rs IDs. Rank 4 set nine families such as cath, alphafold and pfam to Secondary from synthetic label statistics.",
+      "field_did": "Rank 24 added broad patterns (PDB-style strings, P or Q plus 5 digits) that brought many false positives and changed several patterns per submission. Rank 15 typed accession families by author matching and says that marking all SAMN as Primary or excluding GSE entirely might have won. Rank 13 did drop GO, HGNC, GCA, figshare and hepdata, so the coarse filters were known in the top of the silver zone.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The labels cover only some repositories and each family is close to single-typed, so one family decision moves tens of tuples at once. Families that Europe PMC mines but the labels ignore are pure false positives, and a family typed the wrong way loses twice per tuple.",
+      "impact": "Rank 2: SAMN online-only rule +0.003 public and +0.004 private; dropping extra repositories +0.001 private with no public change. Rank 13: excluding figshare and hepdata +0.004 public.",
+      "transfer": "When predictions fall into a few dozen source families with near-constant labels inside each, make the family the unit of analysis: measure precision and the label prior per family on train, and change one family per submission.",
+      "ranks": [1, 2, 3, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/1st-place-solution",
+          "note": "Accession-ID pipeline: family lists, majority type per family and article"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/2nd-place-solution",
+          "note": "Stage 1 repository drops and the SAMN online-only rule with its score deltas"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/3rd-place-solution",
+          "quote": "We also had to ignore a few different accession and DOIs that were always false positives",
+          "note": "Also the rule that dryad DOIs and SAMN accessions are primary"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/4th-place-solution",
+          "quote": "This was informed by stats from the synthetic labels, where they were predominantly secondary.",
+          "note": "Nine accession families assumed Secondary"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/13th-place-solution",
+          "quote": "exclude figshare and hepdata citations (Improves public LB by 0.004)",
+          "note": "Rank 13 filters"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/shake-down-solution",
+          "quote": "perhaps marking all SAMN as primary or excluding GSE entirely could have won me the competition",
+          "note": "Rank 15 on its own miss"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/25th-place-solution-summary",
+          "note": "PDB-style and P/Q patterns gave many false positives; experiments were run in batches"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["repository family", "accession prefix", "per-family prior", "samn", "biosample", "gse", "false positive filter", "one change per submission"]
+    },
+    {
+      "id": "make-data-count-finding-data-references/i6",
+      "title": "Ranks 3 and 4 made supervised type classifiers work on a few hundred labels with EMA, gradient clipping and synthetic warm-up labels",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 trained 6 DeBERTa-v3-large folds with gradient clipping and weight EMA and reports the ensemble as significantly better than a zero-shot model. Rank 4 warmed up Qwen 2.5 on type labels that a tool-calling agent generated on Europe PMC open-access articles, capped mentions at 24 per article, averaged checkpoints with EMA, and ran a 14B to 32B to 72B cascade. Rank 1 won with zero-shot Qwen for accession IDs, so a fine-tuned classifier was not required for gold.",
+      "field_did": "Rank 13 lists fine-tuning the classifier and labelling open-access data with GPT OSS as not working and stayed with zero-shot Qwen2.5 32B. Rank 24 used zero-shot Qwen2.5 only. Rank 20 did not finish its planned DOI fine-tune because of label issues. Rank 2 in the gold zone also reports unstable folds and an accession model whose OOF 0.91 did not transfer.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The type decision is where the tuple F1 charges double, and the competition labels were too few and too noisy for a plain fine-tune to converge. Smoothing the weights and adding in-domain synthetic labels turned an unstable fine-tune into a usable one.",
+      "impact": null,
+      "transfer": "When a fine-tune on a few hundred noisy labels diverges between folds, add gradient clipping and weight EMA and warm up on agent-generated labels from the same document source before falling back to zero-shot prompting.",
+      "ranks": [3, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/3rd-place-solution",
+          "quote": "We found two very important tricks to stabilize the training: adding gradient clipping and model/weight EMA.",
+          "note": "Type classification"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/4th-place-solution",
+          "note": "Synthetic labels from a tool-calling agent, mention cap of 24, EMA, cascade"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/13th-place-solution",
+          "note": "List of things that did not work: fine-tuning the classifier, labelling open-access data"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/make-data-count-finding-data-references/writeups/2nd-place-solution",
+          "quote": "Data was too less to train a stable classification model.",
+          "note": "Stage 2 classifiers"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["ema", "gradient clipping", "small data fine-tuning", "synthetic labels", "tool-calling agent", "model cascade", "deberta-v3-large", "qwen", "zero-shot versus fine-tune"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 14,
+    "limitations": "Write-ups for ranks 6 to 12, 22 and 27 exist and were not read. No bronze-zone or unmedalled write-up was read: the discussion list shows a 94th place and a 124th place solution thread, but the extract gave no URLs and two guessed write-up URLs returned 404. All contrast teams are therefore silver (ranks 13, 15, 20, 24, 40). The leaderboard extract lacked ranks 3, 5, 6 and 20, so those scores are missing and the team labels for ranks 3, 5 and 20 are author names from the write-ups or search summaries. The bronze cutoff and public ranks were not established. Most write-ups give no ablation, so several impacts rest on end scores. The rank 3 extract says the DOI is ignored when an article has both kinds, the reverse of ranks 1, 2 and 4; this could not be resolved. The rank 13 sentence linking the DOI-excludes-accession rule to its unselected 0.742 submission is ambiguous in the extract. Whether the public notebook mccocoful/mdc-cpu-submission (0.82 public, 0.70 private per the rank 5 write-up) was public before the deadline was not established. Quotes passed through the fetch tool's small model and may differ in punctuation."
+  }
+}

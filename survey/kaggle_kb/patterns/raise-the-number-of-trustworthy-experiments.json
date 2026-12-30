@@ -1,0 +1,77 @@
+{
+  "id": "raise-the-number-of-trustworthy-experiments",
+  "title": "Engineer the loop so that many trustworthy experiments run per day",
+  "statement": "Once the validation can be trusted, top teams treat the number of high-quality experiments as their main lever. They cut the cost of each run (GPU dataframes and models, a one-epoch debug mode, a reused code base, coding agents that write the experiment code) and iterate on cheap hardware, saving large compute for the final runs.",
+  "applies_when": "The feature-build-train-evaluate loop takes more than a few minutes, the competition lasts weeks, and competitors share the same libraries. It presupposes a validation scheme that has been checked; fast experiments on an untrusted score only overfit faster. In the records: in OTTO, rank 3 built each co-visitation matrix in under a minute with cuDF on 4x V100 and tried hundreds of them, and a rank 2 member says he could not have managed his experiments without cuDF and cuML. In M5, rank 7 ran its three validation windows on a three-store subset to increase training speed. In Understanding Clouds from Satellite Images, where the masks are scored at 350 x 525, rank 3 resized the images once before training (to 384 x 576), which brought an epoch of resnet34-FPN, validation included, to about 1 minute on a 2080Ti; the author of a middle-rank post puts 80% of his team's bottleneck on slow implementations and 20% on long training and says the team tried few of the ideas it had planned. That the short epochs are what made rank 3's many steps possible is the record's reading and not the team's statement. In G-Research Crypto Forecasting rank 2 generated its features with Numba, built for fast feature testing, and calls the fast submission kernel a side effect; no score effect is given. In IEEE's Signal Processing Society - Camera Model Identification rank 5 trained six architectures on 224x224 crops with an epoch of 8 minutes, and rank 1, which trained at 512, calls that crop its biggest flaw because smaller crops allow faster training at almost the same accuracy; rank 2's ablation there found that accuracy rose with crop size. The records also set a limit on agent-run volume. In BirdCLEF+ 2026, rank 1 used a coding agent for the software and kept the modeling decisions, and rank 4 used one for a single bounded piece (+0.007 public). A rank 96 campaign run by an agent made its largest gain by forking the strongest public notebook (0.897 to 0.942 public), and a rank 1935 author who delegated most tasks to the agent kept improving local CV without moving the leaderboard.",
+  "how_to_apply": [
+    "Time the full loop and remove the largest cost first: move feature code from pandas to cuDF or Polars, train GBDTs on GPU, add a debug mode that finishes in one epoch or on a subsample (for a backtest, a subset of series or groups that still covers every validation window).",
+    "Start each competition from a reusable code base or template so that day one already has a working pipeline.",
+    "Log every experiment with its configuration and CV score, and save its out-of-fold and test predictions, good or bad.",
+    "Develop on local or small GPUs and rent large ones only for the final training runs.",
+    "If you use coding agents, keep the human as director: the human picks the ideas, states the completion condition and agrees a plan first; the agent writes and runs the code; acceptance is by CV, with unchanged outputs as the test for pure speed-ups.",
+    "Use out-of-fold predictions and error analysis from the log to choose the next ideas."
+  ],
+  "anti_pattern": "Slow, hand-run experiments whose outputs are not saved, so that the last week goes into retraining models for the ensemble; or a high volume of experiments judged on a validation score nobody has checked against the leaderboard.",
+  "domains": [],
+  "categories": [
+    "teamwork_process",
+    "efficiency_engineering"
+  ],
+  "supporting_insights": [
+    "otto-recommender-system/i4",
+    "m5-forecasting-accuracy/i1",
+    "birdclef-2026/i8",
+    "otto-recommender-system/i6",
+    "asl-fingerspelling/i8",
+    "feedback-prize-english-language-learning/i5",
+    "happy-whale-and-dolphin/i4",
+    "understanding_cloud_organization/i7",
+    "talkingdata-adtracking-fraud-detection/i1",
+    "trackml-particle-identification/i7",
+    "g-research-crypto-forecasting/i5",
+    "sp-society-camera-model-identification/i7"
+  ],
+  "evidence": [
+    {
+      "url": "https://developer.nvidia.com/blog/the-kaggle-grandmasters-playbook-7-battle-tested-modeling-techniques-for-tabular-data",
+      "note": "NVIDIA playbook: the 'biggest lever' is 'the number of high-quality experiments we can run'; the authors optimize the whole pipeline for speed, not only training, with GPU drop-in replacements for pandas and Polars and GPU backends for XGBoost, LightGBM and CatBoost. The two foundations named for all seven techniques are fast experimentation and careful validation."
+    },
+    {
+      "url": "https://developer.nvidia.com/blog/winning-a-kaggle-competition-with-generative-ai-assisted-coding/",
+      "note": "Chris Deotte (NVIDIA), first place in the March 2026 Playground churn competition (playground-series-s6e3) with three LLM agents in a human-in-the-loop workflow: 850 experiments, 'over 600,000 lines of code', and a final 'four-level stack of 150 models, selected from 850'. Rule given: 'For each experiment, good or bad, always save the OOF and test prediction to disk.' He names two historical bottlenecks, writing code for new experiments and executing them; GPUs have largely solved the second and 'LLM agents now address the first problem'."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/playground-series-s5e6/writeups/chris-deotte-1st-place-fast-gpu-experimentation-wi",
+      "note": "Chris Deotte, Playground S5E6 rank 1: 'My process is very iterative.' 'Model OOF and EDA, CV scores, and submission scores inform how I proceed.' The final ensemble of 9 model types was built from roughly 300 sets of predictions."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-competitive-machine-learning-2022/",
+      "note": "ML Contests 2022 quotes Christof Henkel: 'since I already had a good code base from previous computer vision competitions I could focus on solving the actual problem.' The report notes that repeat winners reuse code across competitions."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-competitive-machine-learning-2023/",
+      "note": "ML Contests 2023: winners often experimented on local consumer GPUs and used stronger cloud GPUs for the final training runs. Kirill Brodt, with five earlier first or second places solo, spent about 10 to 40 hours per solution (9h45m to 41h45m)."
+    },
+    {
+      "url": "https://mlcontests.com/state-of-machine-learning-competitions-2024/",
+      "note": "ML Contests 2024 quotes hyd, a two-time solo Kaggle winner: 'Polars is significantly faster than Pandas. All my feature engineering experiments are now written using Polars.'"
+    },
+    {
+      "url": "https://go-drive-tech.hatenablog.com/entry/2026/01/28/180859",
+      "note": "MABe Challenge gold: GitHub Copilot and Gemini CLI wrote feature implementations, module additions and speed and memory optimizations; the humans designed the baseline and the pipeline strategy. Practices listed: start from a debug mode that runs in one epoch, state the completion condition, agree a plan before implementation, and check behaviour (identical outputs after a speed-up) instead of reading all generated code."
+    }
+  ],
+  "tags": [
+    "experiment velocity",
+    "iteration speed",
+    "gpu acceleration",
+    "cudf",
+    "polars",
+    "code base reuse",
+    "coding agents",
+    "llm assisted",
+    "debug mode",
+    "実験サイクル",
+    "高速化"
+  ]
+}

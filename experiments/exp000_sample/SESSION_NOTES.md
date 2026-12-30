@@ -19,10 +19,11 @@
 
 ### ファイル構成
 
-- `run.py`: メイン実行スクリプト
+- `pipeline.py`: 実験の本体（データの読み方・特徴量・モデル。合成データに Ridge 回帰）
+- `run.py`: Hydra の入口（設定の読込と wandb の記録）
 - `config.yaml`: Hydra 設定
-- `exp/000.yaml`: デフォルト設定
-- `exp/001.yaml`: サンプル設定変更
+- `exp/000.yaml`: 動作確認用（fold 0 だけ）
+- `exp/001.yaml`: 全 fold を回す設定
 
 ### 重要な知見
 
@@ -41,6 +42,8 @@
 ### コマンド履歴
 
 ```bash
-uv run python -m experiments.exp000_sample.run
+make debug EXP=exp000_sample                       # 1 fold だけ・wandb 無効
 uv run python -m experiments.exp000_sample.run exp=001
+make train EXP=exp000_sample NUM=001               # バックグラウンドで全 fold
+make results                                       # 台帳を更新
 ```

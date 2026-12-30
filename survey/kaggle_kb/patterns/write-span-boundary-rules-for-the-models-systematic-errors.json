@@ -1,0 +1,24 @@
+{
+  "id": "write-span-boundary-rules-for-the-models-systematic-errors",
+  "title": "In span extraction, fix offsets at the source and write a rule for each systematic boundary error, instead of keeping the public decoding",
+  "statement": "When a span task is scored by character or word overlap, several gold teams go past the decoding and the whitespace fix of the public notebooks: they correct label creation or tokenizer offsets at the source, or they add rules for systematic boundary errors of their models (a start that is one character off, a span start on a newline, a span broken in two, a span length that misses the overlap test). Several lower-ranked write-ups keep the public decoding, some with tuned thresholds, or describe no post-processing.",
+  "applies_when": "Token-level models whose predictions are mapped back to characters or words, a metric that counts characters or accepts partial overlap, and gaps between ranks of the size of these fixes. NBME: rank 4 applied eight boundary rules (off-by-one starts, newline starts, digit, hyphen and slash boundaries, words split by the tokenizer, trailing periods) whose gains its code comments list as +0.00123, +0.00050, +0.00032, +0.00012 and four times +0.00001; rank 7 fixed the first character lost when a word does not begin with a space (+0.001 to 0.002 CV, +0.001 LB); rank 11 fixed label creation, set trim_offsets=False for RoBERTa-style tokenizers and stripped spaces in place of the baseline's +1 index shift; ranks 2 and 9 added rules for spaces and newlines. Rank 30 took the post-processing of a public notebook unchanged (+0.003 LB from it), ranks 45 and 63 describe none, and by the record 0.0009 separated gold from rank 30 (nbme-score-clinical-patient-notes/i6). Feedback Prize 2021: rank 2 applied three groups of rules to each model before fusion, in falling order of effect on CV: repair of broken spans, discourse-specific rules such as at most one Lead per essay, and span length adjustment, which it ties to the metric's 50% overlap rule. Together they gave about +0.008 CV, tuned on local CV, and the team says that comparing predictions with the ground truth by eye helped. Ranks 26 and 33 kept the decoding of the public notebooks and tuned its thresholds, and rank 55's thresholds per essay topic raised its score slightly (feedback-prize-2021/i8). Rules do not separate by themselves: in Feedback Prize 2021 gold rank 10 used rules of the public kind and silver rank 15 extended every span by one word on each side, and NBME rank 3 says most of its post-processing attempts failed. A learned stage is the other route: in Tweet Sentiment Extraction ranks 1 and 3 used no post-processing and let character-level models learn the boundary noise, rank 1 with character-level networks stacked on out-of-fold transformer probabilities and the raw text, and rank 48, which had added a hand-written offset rule, concluded afterwards that modeling the offset was more effective; by the record, gold ranks 2, 4, 5 and 7 there handled the same noise with rules (tweet-sentiment-extraction/i2).",
+  "how_to_apply": [
+    "Print predicted and true spans side by side for each tokenizer before tuning models, and group the differences by the character before and after the span.",
+    "Fix what can be fixed at the source first: label creation, the tokenizer's offset settings (trim_offsets=False for RoBERTa-style tokenizers at NBME rank 11), and space stripping in place of a fixed index shift.",
+    "Write one rule per remaining group of errors and measure each rule alone; NBME rank 4's eight rules range from +0.00123 to +0.00001.",
+    "Where the metric accepts partial overlap, test adjustments of the span length (Feedback Prize 2021 rank 2).",
+    "When members are fused as spans, apply the rules to each model before the fusion, as Feedback Prize 2021 rank 2 did before WBF.",
+    "Compare with a small character-level second stage on out-of-fold probabilities and the raw text (Tweet Sentiment Extraction rank 1)."
+  ],
+  "anti_pattern": "Taking the decoding and the whitespace fix of the public notebook as given and tuning only its minimum lengths and probabilities, without reading predictions next to the labels.",
+  "domains": ["text_nlp"],
+  "categories": ["postprocessing", "metric_optimization", "data_understanding"],
+  "supporting_insights": [
+    "nbme-score-clinical-patient-notes/i6",
+    "feedback-prize-2021/i8",
+    "tweet-sentiment-extraction/i2"
+  ],
+  "evidence": [],
+  "tags": ["span post-processing", "boundary rules", "offset mapping", "trim_offsets", "whitespace fix", "character-level f1", "overlap threshold", "broken spans", "span length adjustment", "token to character", "character-level second stage", "後処理", "スパン抽出"]
+}

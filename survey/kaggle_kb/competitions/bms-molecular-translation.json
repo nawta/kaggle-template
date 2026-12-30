@@ -1,0 +1,705 @@
+{
+  "schema_version": 1,
+  "slug": "bms-molecular-translation",
+  "title": "Bristol-Myers Squibb – Molecular Translation",
+  "url": "https://www.kaggle.com/competitions/bms-molecular-translation",
+  "year": 2021,
+  "kind": "featured",
+  "domains": ["bio_chem", "image", "document_ocr"],
+  "task_types": ["seq2seq_generation"],
+  "traits": [
+    "synthetic_data",
+    "large_data",
+    "train_test_shift",
+    "cv_lb_mismatch",
+    "custom_metric",
+    "external_data_allowed",
+    "unlabeled_data_available",
+    "compute_heavy",
+    "multi_stage_pipeline"
+  ],
+  "metric": "Levenshtein Mean",
+  "n_teams": 874,
+  "summary": "Translate a rendered image of a chemical structure into its InChI string, scored by the mean Levenshtein distance between the predicted and the true string. About 2.4M training images and 1.6M test images were synthetic renders, the test images carried more salt-and-pepper noise than the training images, and long InChI strings of large molecules produced most of the remaining error. The host also gave about 10M extra InChI strings without images.",
+  "baseline": "The shared starting points were Y. Nakama's ResNet + LSTM-with-attention starter and tokenizer (LB 7.06 as run by the rank 13 team), a TensorFlow TPU EfficientNet + LSTM baseline (its title gives LB 16.92), hengck23's publicly shared TNT/ViT transformer code and inference script (LB about 3.10 as run by the rank 13 team), and nofreewill's RDKit normalization notebook. Rank 49 scored 1.369, so these baselines as published sat far outside the silver zone. The public notebooks themselves were not fetched, and the bronze cutoff was not established.",
+  "what_separated_top": "Ranks 5, 6, 7, 10, 13 and 27 checked predictions with RDKit and swapped invalid strings for the output of another model or route, and rank 47 swapped unconfident predictions for a valid one from another model. Gold ranks 3, 6, 7, 8 and 10 each added one or more of three things: transformer-decoder captioners that reached about 0.75 to 0.8 as single models (ranks 3, 7 and 8, with 15 to 50 long epochs stated at ranks 3 and 8), training with the salt-and-pepper noise found in the test images (ranks 3 and 6), and a repair step beyond falling back to another captioner's string (rank 3 reranked every beam candidate of five models by validity and ensemble loss, rank 10 patched invalid rows with atom-detection and OCR routes). Of the lower silver teams, rank 47 kept CNN-LSTM models and used validity only as a fallback after majority voting, and rank 50 trained a ViT captioner, describes no noise handling, and applied RDKit normalization only.",
+  "leaderboard_note": "Private leaderboard (about 75% of the test data): rank 1 SIMM DDDC 0.51921, rank 2 0.53461, rank 3 kyamaro 0.53934, rank 11 (last gold) 0.62773, rank 13 0.62926, rank 20 0.70886, rank 49 1.36924. The bronze cutoff was not established. Shake-up was small: rank 6 reports very little shake-up and rank 47 reports public 1.32 against private 1.31.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/bms-molecular-translation/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Private leaderboard. The extract dropped the rows of ranks 4, 7, 8, 12, 15, 18, 47 and 50 and ended at rank 49."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 442 at offset 475000: 874 teams, metric Levenshtein Mean, write-up links for ranks 3 to 50. No link for ranks 1 and 2."
+    },
+    {
+      "url": "https://www.kaggle.com/c/bms-molecular-translation/discussion/243792",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Thread that collects solution links with author handles. It starts at 3rd place."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/gpu-is-tired-4th-place-solution",
+      "kind": "kaggle_writeup",
+      "access": "not_accessed",
+      "note": "Old URL: https://www.kaggle.com/c/bms-molecular-translation/discussion/243787. Fetched three times under three addresses. One returned the competition landing page, the other two returned only one sentence and a beam search code class, without the write-up text."
+    },
+    {
+      "url": "https://analyticsindiamag.com/ai-trends/winning-solutions-from-kaggles-molecular-translation-hackathon",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Third-party recap. The search summary confirmed the podium (SIMM DDDC, Zootropolis, kyamaro) and 874 teams. It gave no method for ranks 1 and 2."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "bms-molecular-translation/r3",
+      "rank": 3,
+      "team": "kyamaro",
+      "medal": "gold",
+      "score": "0.53934",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/kyamaro-3rd-place-solution-brief-summary",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/bms-molecular-translation/discussion/243932"
+        }
+      ],
+      "summary": "Three phases: train image captioners, generate candidate InChIs by beam search from five models, then rerank all candidates. Each candidate is checked with RDKit MolFromInchi and scored with the cross-entropy or focal loss averaged over the models, and the list is sorted valid first, then lowest loss. The team credits salt-and-pepper noise augmentation with solving the gap between CV and the leaderboard, although its table still shows CV 0.65 against LB 0.84 for the model trained with noise.",
+      "key_points": [
+        "Reranking beam candidates of five models by RDKit validity and then by model-averaged loss: single models were around LB 0.8 to 0.9, the reranked result LB 0.54",
+        "The test images had more salt-and-pepper noise than train. EfficientNet-B4 decoder-only model at 416x736: LB 0.87 without noise, 0.84 with noise augmentation, 0.77 with noise plus denoise, and 0.73 with pseudo labeling alone (no noise, no denoise)",
+        "Larger input was better: decoder-only model at 300x600 CV 0.78 / LB 0.96, at 416x736 CV 0.67 / LB 0.87",
+        "Five captioners over four encoder families: Swin + BERT decoder, Transformer-in-Transformer + BERT decoder, EfficientNet-v2 followed by ViT + BERT decoder, two EfficientNet-B4 + Transformer decoder models",
+        "Best single model (EfficientNet-B4 + Transformer decoder, 416x736, batch 128, 50 epochs, focal loss, pseudo labeling) took about 10 days on TPU and reached LB 0.74",
+        "Focal loss beat cross-entropy. Plain resizing to a fixed size worked better than keeping the aspect ratio"
+      ],
+      "what_didnt_work": [
+        "Atom and bond object detection with YOLOv5, to rebuild the InChI as in the DACON 1st place solution or as extra input channels",
+        "MLM pre-training on extra_approved_InChIs.csv",
+        "Pointwise rank learning of InChI candidates (real/fake classification and Levenshtein distance prediction with beam-search fakes as negatives)"
+      ],
+      "stack": ["swin-transformer", "tnt", "efficientnet-v2", "vit", "efficientnet-b4", "bert-decoder", "transformer-decoder", "beam-search", "rdkit", "reranking", "focal-loss", "salt-and-pepper-noise", "pseudo-labeling", "tpu", "catalyst"]
+    },
+    {
+      "id": "bms-molecular-translation/r5",
+      "rank": 5,
+      "team": "All Data Are Ext",
+      "medal": "gold",
+      "score": "0.57197",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/all-data-are-ext-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/bms-molecular-translation/discussion/243943"
+        }
+      ],
+      "summary": "CNN encoders at 384x384 and 512x512 with Transformer decoders of 12 to 16 layers and no Transformer encoder, over five backbones. Training used noise injection on the decoder input: ground-truth characters were randomly replaced and the replaced positions were left out of the loss. The models were ensembled in the decode phase, then predictions were normalized with RDKit and invalid strings were repaired.",
+      "key_points": [
+        "Handling invalid predictions is named the most crucial trick for going under 0.6: LB 0.62 for the ensemble, 0.60 after RDKit normalization, 0.57 after repairing 8,000 of about 14,000 invalid rows",
+        "Repair used three methods: single-model predictions, a top-12 ensemble search, and top-2 alternatives for the numeric parts of the chemical formula",
+        "Noise injection: ground-truth characters randomly replaced with other characters during training, replaced characters ignored in the loss",
+        "Backbones EfficientNet B3, B5, B7, ResNet200D and eca-nfnet-l0, each with a 12 to 16 layer Transformer decoder",
+        "Rendered about 1 to 2 million extra images with RDKit from the host's roughly 10 million extra InChI strings"
+      ],
+      "what_didnt_work": [
+        "The RDKit-rendered extra images did not bring much improvement. The team kept them because they did not hurt",
+        "Not all invalid rows were repaired because time ran out"
+      ],
+      "stack": ["efficientnet-b3", "efficientnet-b5", "efficientnet-b7", "resnet200d", "eca-nfnet-l0", "transformer-decoder", "noise-injection", "rdkit", "synthetic-images", "decode-time-ensemble", "pytorch-ddp"]
+    },
+    {
+      "id": "bms-molecular-translation/r6",
+      "rank": 6,
+      "team": "Let the 1024 A100s Bloom",
+      "medal": "gold",
+      "score": "0.57363",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/let-the-1024-a100s-bloom-6th-place-solution-genera",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/bms-molecular-translation/discussion/245704. The old address returned the competition landing page, the write-up address returned the text."
+        }
+      ],
+      "summary": "EfficientNet (B5, B7, V2-M, V2-L) encoders with 3 to 6 layer transformer decoders plus a B7 + LSTM model, trained on DGX machines with salt noise, edge cropping and oversampling of long InChI strings. A rotation detector fixed the orientation of test images. The final blend took 20+ predictions ordered by local CV and used, for each image, the first valid InChI.",
+      "key_points": [
+        "Blending the LSTM model with transformer-based models gave up to 0.2 on CV/LB, the largest gain the team states",
+        "Probability blending became unwieldy, gave a minimal boost across models, and was dropped. The blend picks the first RDKit-valid InChI among 20+ predictions ordered by local CV",
+        "A rotation detector for the test set made CV and LB correlate. Local OOF and LB were within 0.01, so the team relied mostly on LB",
+        "Most validation errors came from strings longer than 150 characters, so long InChIs were oversampled (thresholds 100, 150, 200, 250)",
+        "Salt noise augmentation (addSaltNoise, SNR 0.99) and a 25 pixel crop of every edge in training and inference",
+        "Blending about 6 checkpoints of the best single model (B7, 3 decoder layers) gave about 0.04",
+        "One fold of an 80/20 split, then 96/4 in the last week. One epoch took 2 to 12 hours"
+      ],
+      "what_didnt_work": [
+        "Harder augmentation: VFlip, HFlip, Rotate, RandomLines",
+        "Pseudo labeling",
+        "Denoising and line closing with OpenCV (fastNlMeansDenoising, dilation, erosion)",
+        "Probability blending across models",
+        "Fine-tuning separate models for small and large images, or for short (<150) and long InChI strings",
+        "Training more rotation detectors",
+        "TTA was not used. The team lists it as something it wishes it had done"
+      ],
+      "stack": ["efficientnet-b5", "efficientnet-b7", "efficientnetv2-m", "efficientnetv2-l", "transformer-decoder", "lstm", "salt-noise", "rotation-detector", "oversampling", "checkpoint-blending", "rdkit", "dgx"]
+    },
+    {
+      "id": "bms-molecular-translation/r7",
+      "rank": 7,
+      "team": "author of the 7th place write-up (tanulsingh077, write-up address names 'hungry for gold')",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/hungry-for-gold-7th-place-solution-my-first-gold-a",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/bms-molecular-translation/discussion/243779"
+        }
+      ],
+      "summary": "Built on hengck23's shared transformer baseline: two ViT-384 Base encoders and a Swin-384 encoder with vanilla transformer decoders, ensembled by averaging logits at each decoding step. RDKit normalization labeled each prediction, invalid ones were replaced with predictions of six other models, and hard voting over 11 submissions handled what remained.",
+      "key_points": [
+        "The author names analysis of all submissions and of validation InChIs as the most important step: failures were on very long molecules and noisy images",
+        "Label smoothing and Cutout took the ViT from about LB 1.27 to LB 0.77 (CV 0.85)",
+        "Progressive resolution 224, 384, 448 with the Lookahead optimizer and manually decreased learning rates",
+        "Logit-level ensemble of three models at each time step: CV 0.71, LB 0.66. After RDKit post-processing with replacement from other models: CV 0.66, LB 0.60",
+        "TNT fine-tuned on images with InChI length above 150: CV 1.09 to 0.99, not tested on LB for lack of time",
+        "Swin (LB 0.96) beat TNT (LB 1.07) under the same recipe"
+      ],
+      "what_didnt_work": [
+        "448 resolution with label smoothing and Cutout did not work well and was left out of the final ensemble",
+        "Beam search was not implemented for the transformer models",
+        "Logit ensembling only worked on the last day, after earlier failed attempts"
+      ],
+      "stack": ["vit-base-384", "swin-transformer", "tnt", "transformer-decoder", "efficientnet-gru", "efficientnet-lstm", "lookahead", "label-smoothing", "cutout", "progressive-resizing", "logit-ensemble", "hard-voting", "rdkit"]
+    },
+    {
+      "id": "bms-molecular-translation/r8",
+      "rank": 8,
+      "team": "author of the 8th place write-up (charmq, solo, write-up address names 'charm')",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/charm-8th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/bms-molecular-translation/discussion/244078"
+        }
+      ],
+      "summary": "A solo entry with two architectures, Swin Transformer at 384x384 and an enlarged patchwise TNT based on hengck23's code, trained on about 13M images of which about 10M were rendered from extra_approved_InChIs.csv. Eight models were combined by a weighted average of probabilities at each decoder step, and beam search was run only on the test images where the models disagreed.",
+      "key_points": [
+        "Long training at scale: Swin 15 epochs at about 20 hours per epoch on 8x V100, TNT 20 epochs at about 12 hours per epoch. Single models CV 0.80, LB about 0.8",
+        "Eight-model ensemble by per-step weighted probability average: CV 0.60, LB 0.63. The total weight of Swin and of TNT was kept equal",
+        "Beam search with beam size 16, written on the last day from fairseq's sequence generator and applied to about 20k test images where predictions disagreed: LB 0.60",
+        "The loss on the extra rendered data was poor early and improved validation scores only after long training",
+        "TNT with embed_dim 768 and in_dim 48, larger than TNT-B",
+        "RDKit validation from nofreewill's shared code. Its gain shrank as the models improved"
+      ],
+      "what_didnt_work": [
+        "A generative model trained on competition InChIs that produced 8M more molecule images did not improve CV",
+        "An object detection model for atoms and bonds, with boxes overlaid on the input, did not improve CV",
+        "TTA with rotation and flip"
+      ],
+      "stack": ["swin-transformer", "tnt", "transformer-decoder", "synthetic-images", "probability-ensemble", "beam-search", "fairseq", "rdkit"]
+    },
+    {
+      "id": "bms-molecular-translation/r9",
+      "rank": 9,
+      "team": "Translate Chemistry Together",
+      "medal": "gold",
+      "score": "0.61069",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/translate-chemistry-together-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Three members trained different encoders (EfficientNetV2, EfficientNet-B3, ViT, CaiT, Swin, hybrid CNN-transformers) with three different tokenizers, so the ensemble had to work on output strings. A ResNet50 classifier fixed one recurring difference in the InChI, and models fine-tuned on long InChIs re-predicted the longest test strings.",
+      "key_points": [
+        "A string-level ensemble of weak models (0.74 to 0.90 each) reached about 0.67, the main gain",
+        "Fine-tuning only on InChIs longer than 180 characters, predicting the 100k longest test InChIs with TTA and ensembling those: 0.65 to 0.61",
+        "A ResNet50 3-class classifier (no m0/m1, m0, m1) to fix m0/m1 differences in the InChI: 0.67 to 0.65",
+        "Larger BPE vocabularies learned better in a small-scale ResNet34 test: 42-character tokens 9.7, BPE-64 8.9, BPE-128 8.01, BPE-256 6.9",
+        "Progressive pseudo labeling on the test data, keeping only valid InChIs",
+        "Several augmentation sets split between the members, with random border crop (5 to 20 px) and RandomRotate90 among the operations. Random noise, random line removal and a random pixel threshold of 200 to 250 were in one of the sets",
+        "Resize with PIL, because many CV libraries resize poorly"
+      ],
+      "what_didnt_work": [
+        "No failed experiment is listed. The write-up notes that plain rescaling distorts features and that keeping the aspect ratio makes features very small on large images"
+      ],
+      "stack": ["efficientnetv2", "efficientnet-b3", "vit", "cait", "swin-transformer", "transformer-decoder", "bpe-tokenizer", "t5-relative-position", "pseudo-labeling", "string-level-ensemble", "resnet50", "tta", "pil"]
+    },
+    {
+      "id": "bms-molecular-translation/r10",
+      "rank": 10,
+      "team": "InChI=1S/C2H6/c1-2/h1-2H3",
+      "medal": "gold",
+      "score": "0.61643",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/inchi-1s-c2h6-c1-2-h1-2h3-10th-solution-private-0-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Part one by hengck23 (TNT/ViT/CaiT ensemble). Old URL: https://www.kaggle.com/competitions/bms-molecular-translation/discussion/243766"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/discussion/243809",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Part two (OCR, molecule builder, object detection). The page reported this address and no /writeups/ address."
+        }
+      ],
+      "summary": "Part one is an ensemble of five patch-based transformers (three ViT, one TNT at 384, one CaiT at 240) that scored 0.71. Part two patched its invalid outputs with routes that do not caption: EfficientDet-D3 detection of atoms, atom groups and bonds fed to a custom molecule builder, and super-resolution followed by the molvec OCR tool. The patch replaced 7,679 invalid InChIs and moved the LB score from 0.71 to 0.61.",
+      "key_points": [
+        "Replacing 7,679 of about 9,800 invalid InChIs (0.48% of the test set) with OCR or builder output: LB 0.71 to 0.61, about 21 Levenshtein distance per substitution",
+        "EfficientDet-D3 at 896x896 on 691k images, with boxes for atoms, atom groups and bonds taken from Indigo SVG output: mAP 0.87. On hard validation molecules the builder cut the distance by about 25 even when the molecule was wrong",
+        "Tiered rules decide when a patch is accepted: formula matches the ViT prediction, edit distance to it below 10, or OCR and builder agree. Last, all OCR results for big and extra-big images are taken regardless of distance",
+        "For an image with an invalid InChI, perturb the image (random shift and scale) and infer again, up to 5 times: local CV 0.78 to 0.76",
+        "The leaderboard score correlates with the number of RDKit-invalid predictions, which can stand in for a submission",
+        "Inference on 1.6 million test images took about 7 hours on one RTX8000"
+      ],
+      "what_didnt_work": [
+        "Pure OCR stayed at a distance of about 5 on noised images. The first molvec submission scored about 80",
+        "Heuristic OCR and the super-resolution route fail on complex cross-bond structures",
+        "The detector fails on images with a dimension above 896 and was an almost last-minute model"
+      ],
+      "stack": ["vit", "tnt", "cait", "transformer-decoder", "efficientdet-d3", "indigo", "molvec", "ocr", "super-resolution", "unet", "fastai", "rdkit", "molecule-builder"]
+    },
+    {
+      "id": "bms-molecular-translation/r13",
+      "rank": 13,
+      "team": "MFL Eindhoven",
+      "medal": "silver",
+      "score": "0.62926",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/mfl-eindhoven-13th-place-team-a-story-from-a-kaggl",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A team that grew by merges and scored 0.62 from single models no better than LB 1.37. It combined models that predict InChI, SMILES and SELFIES with three merge scripts: keep RDKit-valid molecules across submissions, rerun every epoch's checkpoint on invalid molecules only, and vote among valid strings that disagree. It missed gold at the last moment.",
+      "key_points": [
+        "Single models were weak: InChI transformer LB 1.37, SMILES EfficientNet-B1 + LSTM 1.89, ResNeSt + GRU on SMILES 2.03, SELFIES transformer 2.52, hengck23's shared transformer 3.10",
+        "Merging took the score from about 4.0 to 7.0 (single models) to 3.50 ('Gold Rush', keep RDKit-valid molecules), 3.30 (per-epoch inference on invalid molecules), about 2.00 (voting plus minimum distance), then 1.16, 0.99, 0.78 and 0.62 as members with new models joined",
+        "The average error on valid molecules was 0.8 on validation, so validity-only merging could not go below 0.8",
+        "The merge gains more from diverse models, so the team sought models with other molecular representations",
+        "The public ResNet + LSTM starter scored LB 7.06 and was too slow"
+      ],
+      "what_didnt_work": [
+        "Pseudo labeling improved single models but not the merged score",
+        "The team lacked a strong single InChI model and says it needed one"
+      ],
+      "stack": ["efficientnet-b1", "lstm", "resnest", "gru", "transformer", "smiles", "selfies", "rdkit", "voting", "ohem", "pseudo-labeling", "tpu"]
+    },
+    {
+      "id": "bms-molecular-translation/r24",
+      "rank": 24,
+      "team": "Stas Sl",
+      "medal": "silver",
+      "score": "0.88456",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/stas-sl-24th-place-using-molecular-graph-and-atom-",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo entry trained in one Google Colab notebook that predicts a molecular graph instead of the InChI string: element, chirality, isotope and xy-coordinates for each atom plus an adjacency matrix, with RDKit rebuilding the molecule and its stereochemistry. A small string model covered the cases where the graph came out broken. Extra molecules were rendered with EPAM Indigo, which the author found to produce the competition's images apart from the noise.",
+      "key_points": [
+        "Graph prediction gave about 95% exact matches on validation against somewhat below 90% for string prediction",
+        "Stereo accuracy per stereocenter went from almost 50% with direct string prediction to almost 100% by recovering stereo with RDKit from predicted 2D coordinates",
+        "Small models: EfficientNet-B0 encoder (about 4M parameters) and a 6-layer decoder (about 5M) at 512x512 for the graph, EfficientNet-B3 at 384x384 for the string",
+        "96% of final predictions came from the graph model and 4% from the string model. Public LB 0.88, no beam search",
+        "About 10M extra molecules rendered with EPAM Indigo, which also supplied the atom coordinates"
+      ],
+      "what_didnt_work": [
+        "The graph model predicts broken molecules with missing bonds for under 1% of molecules, and those give very large distances",
+        "The author wanted to remove any atom order from the target and did not manage it"
+      ],
+      "stack": ["efficientnet-b0", "efficientnet-b3", "transformer-decoder", "molecular-graph", "adjacency-matrix", "rdkit", "indigo", "synthetic-images", "colab"]
+    },
+    {
+      "id": "bms-molecular-translation/r27",
+      "rank": 27,
+      "team": "Alexander Soare",
+      "medal": "silver",
+      "score": "0.90197",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/alexander-soare-27th-place-key-highlights-in-60-se",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo entry with a ViT encoder and a TNT encoder, each with 8 transformer decoder layers, fed only the image patches that contain ink. It trained with salt-and-pepper augmentation and RDKit-rendered images, then post-processed with normalization, a cascade to the next model when an InChI was invalid, and an agreement rule.",
+      "key_points": [
+        "Cascading (if the InChI is invalid, take the next best model's InChI) is called a huge improvement",
+        "Salt-and-pepper augmentation, especially pepper",
+        "Feeding only relevant patches to the encoder, an idea from hengck23, sped up training a lot",
+        "RDKit-rendered images let the training vocabulary grow",
+        "Pseudo labeling for 2 epochs and the agreement rule (use the InChI that models 2, 3 and 4 share) each gave a tiny improvement"
+      ],
+      "what_didnt_work": [
+        "Splitting the transformer decoder in two, one for the chemical formula and one for the rest",
+        "Whether the 3x3 convolution input adaptors helped stayed inconclusive"
+      ],
+      "stack": ["vit", "tnt", "transformer-decoder", "patch-selection", "salt-and-pepper-noise", "rdkit", "synthetic-images", "pseudo-labeling", "cascade-fallback"]
+    },
+    {
+      "id": "bms-molecular-translation/r47",
+      "rank": 47,
+      "team": "author of the 47th place write-up (Nikita Kozodoi, solo)",
+      "medal": "silver",
+      "score": "1.31 private, 1.32 public (from the write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/nikita-kozodoi-47th-place-solution-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/bms-molecular-translation/discussion/243845"
+        }
+      ],
+      "summary": "An ensemble of seven CNN-LSTM encoder-decoder models with EfficientNet encoders, trained on one Quadro RTX 6000 with a single 80/20 split stratified by molecule length and 3M extra RDKit-rendered images. Predictions were normalized with RDKit, combined by majority voting, and unconfident ones were replaced by a valid prediction of another model.",
+      "key_points": [
+        "Seven EfficientNet + LSTM models, beam search with k=5 on most of them, majority voting",
+        "3M extra images rendered with RDKit from extra_approved_InChIs. Each epoch used all train images plus 1M random extra images",
+        "Augmentation: thicker lines by cv2 morphology, small ShiftScaleRotate, cropping of large empty borders, rotating test images that are taller than wide",
+        "Unconfident predictions replaced by the lowest-CV model that gave an RDKit-valid prediction",
+        "Very little shake-up: public 1.32, private 1.31"
+      ],
+      "what_didnt_work": [
+        "Switching to transformers was planned and started only a few days before the deadline, without the resources to train a large model",
+        "Predicting the InChI parts (formula, /c, /h) with separate models was planned and not done",
+        "Adding image metadata (resolution, height to width ratio) as input was planned and not done",
+        "The author had the deadline two days late in the calendar and found out about 10 hours before the end"
+      ],
+      "stack": ["efficientnet", "lstm", "cnn-lstm", "beam-search", "rdkit", "synthetic-images", "majority-voting", "pytorch", "neptune"]
+    },
+    {
+      "id": "bms-molecular-translation/r50",
+      "rank": 50,
+      "team": "author of the 50th place write-up (affjljoo3581, write-up titled 'jarvislabs.ai')",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/jarvislabs-ai-50th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/competitions/bms-molecular-translation/discussion/243820"
+        }
+      ],
+      "summary": "One ViT encoder with the original transformer decoder, treated as machine translation. It was pretrained at 224x224 on about 12M images, including RDKit renders of extra_approved_InChIs.csv, and finetuned at 384x384 on the 2.4M original images. Inference used greedy search and RDKit normalization. The write-up describes no ensemble.",
+      "key_points": [
+        "Large model (24 encoder layers made by stacking a copy of the 12, 6 decoder layers): CV 0.74, LB 1.44. Base model after finetuning: CV 0.83, LB 1.55",
+        "RDKit normalization from nofreewill's public notebook improved the score to 1.37",
+        "Pretraining at 224x224 on about 12M images (5 epochs for the large model), then 15 finetuning epochs at 384x384",
+        "Greedy search instead of beam search, because inference for the large model already took about 7 hours",
+        "The author says the entry barely held the silver medal"
+      ],
+      "what_didnt_work": [
+        "apex AMP with DDP did not work correctly on 8 GPUs, so native AMP and DeepSpeed ZeRO were used there",
+        "Beam search was not used because of inference time"
+      ],
+      "stack": ["vit", "transformer-decoder", "synthetic-images", "pretraining", "greedy-decoding", "rdkit", "apex", "deepspeed"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "bms-molecular-translation/i1",
+      "title": "Reranking every beam candidate of five models by RDKit validity and then by ensemble-averaged loss, instead of falling back to the next model's top-1 string",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 generated candidate InChIs by beam search from five captioners, checked each candidate with RDKit MolFromInchi, scored each with the cross-entropy or focal loss averaged over all models, and sorted valid first and lowest loss second. Rank 5 also searched for a valid string instead of only borrowing one: single-model predictions, a top-12 ensemble search, and top-2 alternatives for the numeric parts of the formula.",
+      "field_did": "Most of the silver teams read used the validity check as a fallback over finished predictions. Rank 27 cascaded to the next best model's InChI when one was invalid. Rank 47 took a majority vote and replaced unconfident predictions with a valid one from another model. Rank 13 merged submissions by keeping RDKit-valid molecules and observed that valid molecules still had an average error of 0.8, a floor this kind of merge cannot pass. Rank 50 used greedy search and RDKit normalization and describes no ensemble or fallback. Gold ranks 6 and 10 also used first-valid chains, so the fallback itself did not separate the medal tiers.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A valid InChI is not always the right one. A fallback only changes rows where the first model is invalid, while a rerank by the likelihood of all models also corrects valid but wrong strings and chooses among many candidates for each image. Invalid outputs were mostly long molecules with large distances, so each repaired row moved the mean a lot.",
+      "impact": "Rank 3: single models around LB 0.8 to 0.9, reranked result LB 0.54. Rank 5: LB 0.60 to 0.57 from repairing 8,000 of about 14,000 invalid rows.",
+      "transfer": "When the output has a formal validity checker (chemical strings, code, structured formats) and the metric is a per-sample edit distance, keep the n-best lists of every model, filter them by validity, and rescore each candidate with every model, instead of chaining fallbacks over top-1 predictions.",
+      "ranks": [3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/kyamaro-3rd-place-solution-brief-summary",
+          "quote": "One of the key parts of our solution is reranking.",
+          "note": "Phase 3 of the write-up. It also gives the single-model range LB 0.8 to 0.9 and the final LB 0.54."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/all-data-are-ext-5th-place-solution",
+          "quote": "Handling invalid predictions (most crucial trick for going under 0.6).",
+          "note": "LB 0.62, 0.60, 0.57 for ensemble, normalization, repair."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/alexander-soare-27th-place-key-highlights-in-60-se",
+          "quote": "Cascading = if the inchi was invalid, try the next best model's inchi. Huge improvement!",
+          "note": "Rank 27, the fallback form."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/mfl-eindhoven-13th-place-team-a-story-from-a-kaggl",
+          "quote": "So even if we found all valid molecules, 0.8 was the top score we could reach.",
+          "note": "Rank 13 on the limit of validity-only merging."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["rerank", "n-best", "beam search", "rdkit", "validity check", "MolFromInchi", "invalid predictions", "fallback", "cascade", "edit distance"]
+    },
+    {
+      "id": "bms-molecular-translation/i2",
+      "title": "Tracing the CV to leaderboard gap to salt-and-pepper noise in the test images and training with that noise",
+      "category": "augmentation",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 3 struggled with the gap between CV and LB, found that the test images had more salt-and-pepper noise than train, and added that noise as augmentation plus a denoise step. Rank 6 added salt noise (SNR 0.99), cropped 25 pixels from every edge, and trained a rotation detector to fix test orientation, after which CV and LB correlated. Rank 9 had random noise, random line removal and a random pixel threshold in one of the augmentation sets that its members split between them.",
+      "field_did": "Rank 50 reports CV 0.74 against LB 1.44 for its large model and CV 0.83 against LB 1.55 for its base model, describes no augmentation or noise handling, and put its effort into pretraining on about 12M images, RDKit renders among them. Rank 47 augmented with thicker lines, small rotations and border crops and added 3M RDKit renders, with no noise injection. Rank 27, also silver, did use salt-and-pepper augmentation, so the finding had reached part of the silver zone.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The train and test images came from the same renderer but the test set was noisier, so a captioner trained on the cleaner images lost accuracy on test in a way local CV did not show. Rank 3 says that noise augmentation solved the gap, but its own table shows only a small step from noise alone and a larger one once denoising was added. Pseudo labeling on its own helped that model more than either. At rank 6 the rotation fix is what the team credits for the CV to leaderboard correlation.",
+      "impact": "Rank 3, EfficientNet-B4 decoder-only model at 416x736: CV 0.67 / LB 0.87 without noise, CV 0.65 / LB 0.84 with noise augmentation, CV 0.825 / LB 0.77 with noise plus denoise. For comparison, pseudo labeling without noise gave CV 0.67 / LB 0.73. Rank 50, which describes no noise handling: CV 0.74, LB 1.44.",
+      "transfer": "When local CV is far better than the leaderboard score on an image task with synthetic data, compare train and test images for corruption (noise, rotation, borders) before changing the model, and reproduce the test corruption as training augmentation.",
+      "ranks": [3, 6, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/kyamaro-3rd-place-solution-brief-summary",
+          "quote": "we solved the gap between CV and LB by adding augmentation of the salt and pepper noise during training.",
+          "note": "Also the table of the EfficientNet-B4 models with CV and LB for each setting."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/let-the-1024-a100s-bloom-6th-place-solution-genera",
+          "quote": "Train a rotate detector. And fix the orientation in the test set.",
+          "note": "Preprocessing list: rotation detector, 25 pixel crop, addSaltNoise(SNR=0.99)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/jarvislabs-ai-50th-place-solution",
+          "note": "Rank 50 reports CV and LB side by side (0.74 / 1.44 and 0.83 / 1.55) and no noise handling."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/alexander-soare-27th-place-key-highlights-in-60-se",
+          "quote": "Salt and pepper (especially pepper) augmentation for the win!",
+          "note": "Rank 27, a silver team that used it."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["salt and pepper noise", "train test shift", "domain gap", "cv lb gap", "noise augmentation", "denoise", "rotation detector", "synthetic renders"]
+    },
+    {
+      "id": "bms-molecular-translation/i3",
+      "title": "Transformer-decoder captioners reached about 0.75 to 0.8 as single models, at ranks 3 and 8 after 15 to 50 long epochs, where a CNN-LSTM ensemble stayed at 1.3",
+      "category": "compute_scaling",
+      "gap_type": "scale_compute",
+      "winners_did": "Rank 3 trained EfficientNet-B4 + Transformer decoder at 416x736 for 50 epochs, about 10 days on TPU, and reached LB 0.74 with one model. Rank 8 trained Swin-384 and an enlarged TNT for 15 and 20 epochs at about 20 and 12 hours per epoch on 8x V100 and reached about LB 0.8 per model. Rank 7 reached LB 0.76 to 0.77 with ViT-384 and a vanilla transformer decoder after progressive resizing, label smoothing and Cutout.",
+      "field_did": "Rank 47 trained seven EfficientNet + LSTM models on one Quadro RTX 6000 and scored 1.31 after ensembling. The author lists the switch to transformers as planned, started it a few days before the deadline, and had too little time and compute to train a heavy model. Rank 13 lists four LSTM or GRU models at LB 1.89 to 3.89 and three transformers at LB 1.37 to 2.52. Rank 50 did train a ViT with a transformer decoder, for 5 pretraining epochs on about 12M images and 15 finetuning epochs at 384x384 with greedy decoding, and scored LB 1.44, so the architecture alone was not enough.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 2.4M training images the captioners kept improving for many epochs. Rank 8 notes that the loss on extra data was poor early and helped only after long training, and rank 27 names patience as a lesson. Merge and repair steps started from the single-model score: teams that started at 0.8 ended near 0.6, and rank 50 went from 1.44 to 1.37. Rank 13 is the exception, since it merged models no better than LB 1.37 down to 0.62.",
+      "impact": "Single-model LB 0.74 (rank 3), 0.76 to 0.77 (rank 7), about 0.8 (rank 8), against 1.31 private for a seven-model CNN-LSTM ensemble (rank 47) and 1.44 for a single ViT with greedy decoding (rank 50).",
+      "transfer": "When an image-to-sequence competition has millions of synthetic training images, plan for a transformer decoder and many long epochs from the start and check the compute budget in the first weeks. A switch of architecture in the last week comes too late.",
+      "ranks": [3, 7, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/kyamaro-3rd-place-solution-brief-summary",
+          "note": "Camaro's section: EfficientNet-B4 + Transformer decoder, 416x736, 50 epochs, about 10 days on TPU, best single LB 0.74."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/charm-8th-place-solution",
+          "quote": "I used hyper parameter embed_dim=768, in_dim=48 for TNT and this is larger than TNT-B.",
+          "note": "Also epochs, hours per epoch on 8x V100, and single-model LB about 0.8."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/hungry-for-gold-7th-place-solution-my-first-gold-a",
+          "quote": "we were able to achieve (lb 0.77 ) with the same ViT model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/nikita-kozodoi-47th-place-solution-code",
+          "quote": "My solution is an ensemble of seven CNN-LSTM Encoder-Decoder models.",
+          "note": "The list of things not done names the switch to transformers."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["image captioning", "transformer decoder", "cnn-lstm", "long training", "tpu", "swin", "tnt", "vit", "single model strength", "compute"]
+    },
+    {
+      "id": "bms-molecular-translation/i4",
+      "title": "Error analysis showed that long InChI strings caused most of the loss, so top teams oversampled them or fine-tuned on them",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 6 found that most validation errors came from strings longer than 150 characters and oversampled long InChIs at thresholds 100, 150, 200 and 250. Rank 9 fine-tuned only on InChIs longer than 180 characters, predicted the 100k longest test InChIs with TTA, and ensembled those predictions. Rank 7 traced its invalid outputs to long InChIs and fine-tuned TNT on lengths above 150.",
+      "field_did": "Rank 13 lists 'Train with only longer sequences' among its early experiments and gives no outcome. The write-ups of ranks 24, 27 and 47 describe no training aimed at long strings. Rank 47 used molecule length only to stratify its split, and lists separate models for the parts of the InChI as planned and not done. One caution from the top: rank 6 reports that separate fine-tuned models for short and long strings did not work, while oversampling did.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The metric is a mean edit distance, and a failed long molecule costs tens of characters while most short molecules are already exact. A small share of long, hard images therefore carried most of the remaining score.",
+      "impact": "Rank 9: 0.65 to 0.61 from long-InChI fine-tuning and a targeted ensemble. Rank 7: CV 1.09 to 0.99 for TNT fine-tuned on length above 150, not tested on LB.",
+      "transfer": "When the metric sums errors per character or token, break validation error down by target length early. If a long tail dominates, oversample it or fine-tune on it and spend extra inference (TTA, more models) only on that tail.",
+      "ranks": [6, 7, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/translate-chemistry-together-9th-place-solution",
+          "quote": "We observed that our models tend to make a more wrong prediction for long InChIs.",
+          "note": "Section on long-InChI fine-tuning, 0.65 to 0.61."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/hungry-for-gold-7th-place-solution-my-first-gold-a",
+          "quote": "we fine-tuned our best tnt model on images having INCHi length greater than 150"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/let-the-1024-a100s-bloom-6th-place-solution-genera",
+          "note": "Oversampling of long InChI strings, and the failed short/long split models in the list of what did not work."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/mfl-eindhoven-13th-place-team-a-story-from-a-kaggl",
+          "quote": "Train with only longer sequences",
+          "note": "Rank 13, silver: an item in its list of early experiments, without an outcome."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["long sequences", "error analysis", "oversampling", "length-targeted fine-tuning", "hard examples", "long tail", "levenshtein"]
+    },
+    {
+      "id": "bms-molecular-translation/i5",
+      "title": "Blending models of different families and tokenizers, on the output strings where probability averaging was impossible or unwieldy",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 6 found that adding a B7 + LSTM model to transformer-based blends gave up to 0.2, dropped probability blending because it became unwieldy and gave a minimal boost, and picked the first valid InChI among 20+ predictions ordered by CV. Rank 9 combined models with three different tokenizers (Y. Nakama's public tokenizer, BPE-512, BPE-1024) and several encoder types through a string-level ensemble. Rank 8 averaged probabilities per decoder step and kept the total weight of Swin and of TNT equal. Rank 3 reranked across four encoder families.",
+      "field_did": "Rank 47 ensembled seven models of one family (EfficientNet + LSTM) by majority voting and scored 1.31. Rank 50 describes no ensemble. Rank 24 used two models, with 4% of predictions from the second. Rank 13, the first team outside gold, is the exception that shows the mechanism: it merged InChI, SMILES and SELFIES models whose best single score was 1.37 and reached 0.62.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Most images were already predicted exactly, so the score depended on a few hard images. Models of the same family fail on the same images. A different decoder, tokenizer or target representation fails on other images, and the RDKit check tells which of the outputs to keep.",
+      "impact": "Rank 6: up to 0.2 on CV/LB from blending LSTM with transformer models. Rank 9: single models 0.74 to 0.90, ensemble about 0.67. Rank 8: single models about LB 0.8, eight-model ensemble LB 0.63.",
+      "transfer": "When models emit sequences and the error sits in a small set of hard samples, build ensemble members that differ in decoder type, tokenizer or target representation, and merge on the output strings with a validity check when the probabilities cannot be averaged.",
+      "ranks": [3, 6, 8, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/let-the-1024-a100s-bloom-6th-place-solution-genera",
+          "quote": "blending lstm with transformers-based models did particularly well"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/translate-chemistry-together-9th-place-solution",
+          "quote": "we needed to come with an ensembling strategy because everyone was using different tokenizers"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/charm-8th-place-solution",
+          "quote": "It seems important to set total weight of SwinTransformer and TNT equally."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/mfl-eindhoven-13th-place-team-a-story-from-a-kaggl",
+          "quote": "Our algorithm gets more benefit from diverse models, so we always took this into account.",
+          "note": "Rank 13, silver."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/nikita-kozodoi-47th-place-solution-code",
+          "note": "Rank 47: seven models of one family, majority voting, private 1.31."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["ensemble diversity", "string-level ensemble", "lstm plus transformer", "tokenizer", "bpe", "smiles", "selfies", "voting", "heterogeneous ensemble"]
+    },
+    {
+      "id": "bms-molecular-translation/i6",
+      "title": "Patching the captioner's invalid outputs with a second route built on chemistry tools: atom and bond detection with a molecule builder, and OCR after super-resolution",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 10 kept its five-transformer ensemble as the main model and, only for images whose InChI was invalid, used the output of two other routes: EfficientDet-D3 at 896x896 detecting atoms, atom groups and bonds (boxes derived from Indigo SVG renders) feeding a custom molecule builder, and super-resolution followed by the molvec OCR tool. Tiered rules (formula match, edit distance to the transformer prediction below 10, agreement between OCR and builder) decided when to accept a patch, and a last rule took all OCR results for big and extra-big images regardless of distance.",
+      "field_did": "The other write-ups repaired invalid outputs with more captioners: rank 27 cascaded to the next model, rank 47 took a valid prediction from another model, rank 13 reran every epoch's checkpoint on the invalid molecules. Rank 24 made a structural route (graph prediction) its main model for 96% of predictions and finished at 0.88, because under 1% of broken graphs gave very large distances. Gold ranks 3 and 8 tried atom and bond detection as the main route or as extra input and dropped it.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The captioners failed on large, complex molecules, where an input downscaled to 384 pixels loses detail and every captioner fails alike. A detector at high resolution with a builder gives an independent answer for those images, and even a wrong but valid molecule is far closer in edit distance than a broken string.",
+      "impact": "LB 0.71 to 0.61: 7,679 of about 9,800 invalid InChIs replaced (0.48% of the test set), about 21 Levenshtein distance less per substitution.",
+      "transfer": "When an end-to-end model fails on a subset that a validity check can identify, build an independent route from domain tools for that subset only and gate it with agreement rules, instead of replacing the main model or adding more models of the same kind.",
+      "ranks": [10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/discussion/243809",
+          "quote": "on average each substitution reduces Levenshtein distance by 21",
+          "note": "Part two of the rank 10 write-up, section on merging with the ViT ensemble."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/discussion/243809",
+          "quote": "patch deep learning predictions for what it doesn't work well."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/inchi-1s-c2h6-c1-2-h1-2h3-10th-solution-private-0-",
+          "quote": "1x TNT with image size 384 and 1x CAIT with image size 240",
+          "note": "Part one of the rank 10 write-up: the five-transformer ensemble, the 10th place, and part two at public/private 0.62/0.61."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/stas-sl-24th-place-using-molecular-graph-and-atom-",
+          "quote": "sometimes it can predict broken molecules with some bonds missing in the middle",
+          "note": "Rank 24, graph prediction as the main model."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["object detection", "efficientdet", "molecule builder", "ocr", "molvec", "indigo", "super-resolution", "hybrid pipeline", "invalid inchi", "fallback route"]
+    },
+    {
+      "id": "bms-molecular-translation/i7",
+      "title": "Corrupting the decoder's ground-truth input characters during teacher forcing and leaving the corrupted positions out of the loss",
+      "category": "training_recipe",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 5 trained its CNN + Transformer decoder models with noise injection: ground-truth characters fed to the decoder were randomly replaced with other characters, and the replaced characters were ignored in the loss.",
+      "field_did": "No other write-up read, at any rank, describes corruption of the decoder input. Where the training objective is stated it is plain teacher forcing with a changed loss (focal loss at rank 3, label smoothing at rank 7). Rank 27 mentions that team's noise injection only as the inspiration for a decoder split that failed. The write-ups do not say how the wider field trained, so this contrast rests on absence.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The write-up explains that once one character is wrong, the predictions after it fail more often, and that noise injection forces the model to predict correctly after an earlier mistake. It calls the method a very old regularization technique and gives no score gain for it.",
+      "impact": null,
+      "transfer": "When an autoregressive decoder must emit long exact strings and errors cascade after the first mistake, try replacing a random share of the teacher-forcing input tokens and mask those positions in the loss. Measure it with an ablation, because this source gives none.",
+      "ranks": [5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/all-data-are-ext-5th-place-solution",
+          "quote": "randomly replacing GT characters with other characters during training"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/all-data-are-ext-5th-place-solution",
+          "quote": "The replaced characters are ignored in the calculation of the loss"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["noise injection", "teacher forcing", "exposure bias", "token corruption", "scheduled sampling", "decoder regularization"]
+    },
+    {
+      "id": "bms-molecular-translation/i8",
+      "title": "One hold-out split, the public leaderboard and the count of invalid predictions were enough for validation once train and test images were aligned",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 6 planned 5 folds, trained one fold of an 80/20 split (96/4 in the last week), and relied mostly on the leaderboard after its out-of-fold and leaderboard scores came within 0.01. It names the large synthetic image dataset as the reason that was safe. Rank 10 observed that the leaderboard score follows the number of RDKit-invalid predictions on the test set and proposed that count as an estimate in place of submissions.",
+      "field_did": "The validation scheme itself did not separate the ranks: rank 47 also used a single 80/20 split, stratified by molecule length, and saw public 1.32 against private 1.31. What differed is whether CV and leaderboard agreed. Rank 50 reports CV 0.74 against LB 1.44 and leaves the gap unexplained, while rank 6 fixed the rotation of the test images and got the two scores within 0.01. Rank 3 traced its gap to noise in the test images and narrowed it, with CV 0.65 against LB 0.84 left for the model trained with noise.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test set had 1.6M images and the training set 2.4M, so a single hold-out split and the public leaderboard were both stable, and shake-up was small. The risk was a systematic difference between train and test images, which folds do not detect and a comparison of CV with the leaderboard does.",
+      "impact": "Rank 6: out-of-fold and LB within 0.01. Rank 47: public 1.32, private 1.31. Rank 10 part one: public/private 0.73/0.74 and 0.71/0.71.",
+      "transfer": "When train and test are both very large and training one fold takes days, spend the compute on one hold-out split instead of k folds, first confirm that hold-out and leaderboard scores agree, and track a label-free signal on the test predictions (here the share of invalid strings) between submissions.",
+      "ranks": [6, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/let-the-1024-a100s-bloom-6th-place-solution-genera",
+          "quote": "we decided to mostly rely on our LB score for validation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/inchi-1s-c2h6-c1-2-h1-2h3-10th-solution-private-0-",
+          "quote": "we note that lb score is correlated to the number of invalid inchi (verified from rdkit)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/nikita-kozodoi-47th-place-solution-code",
+          "note": "Rank 47: single 80/20 split stratified by length, public 1.32 and private 1.31, 'a very minimal shakeup'."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/bms-molecular-translation/writeups/jarvislabs-ai-50th-place-solution",
+          "note": "Rank 50: CV 0.74 against LB 1.44 for the large model."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["hold-out", "single fold", "trust lb", "low shake-up", "invalid count", "label-free proxy", "cv lb correlation", "large test set"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "Ranks 1 (SIMM DDDC) and 2 have no write-up in the index, in the thread that collects solutions, or in the search results, so the record says nothing about how the two best teams worked. The 4th place write-up came back three times without its text and was not used. Ranks 12, 15 and 18 have write-ups that were not read. The leaderboard extract dropped the rows of ranks 4, 7, 8, 12, 15, 18, 47 and 50, so the teams of ranks 7, 8, 47 and 50 are named by author handle and the scores of ranks 7, 8 and 50 are missing. The metric and the team count (874) come from the index row, because the overview page was not fetched. Medals: the extract shows gold through rank 11 and silver through rank 49, and the rank 50 author says the entry barely held silver, so ranks 47 and 50 are recorded as silver although 5% of 874 teams is 43. The bronze cutoff and the score of the median team were not established. The public notebooks were not fetched: the baseline comes from what the rank 3 and rank 13 write-ups say about them. The rank 5 write-up gives no CV scores and no number for its noise injection. Scores quoted as LB in write-ups are public leaderboard scores unless marked otherwise."
+  }
+}

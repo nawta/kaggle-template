@@ -1,0 +1,568 @@
+{
+  "schema_version": 1,
+  "slug": "second-annual-data-science-bowl",
+  "title": "Second Annual Data Science Bowl",
+  "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl",
+  "year": 2016,
+  "kind": "featured",
+  "domains": ["medical_imaging", "video"],
+  "task_types": ["regression", "segmentation"],
+  "traits": ["small_data", "two_stage", "custom_metric", "external_data_allowed", "noisy_labels", "multi_stage_pipeline"],
+  "metric": "Continuous Ranked Probability Score (CRPS) over a cumulative distribution on 0 to 599 mL, for the systolic and the diastolic volume of each case",
+  "n_teams": 192,
+  "summary": "Estimate the end-systolic and end-diastolic volume of the left ventricle from cardiac MRI studies (30-frame cine sequences in short-axis, 2-chamber and 4-chamber views) and submit each as a cumulative distribution over 0 to 599 mL. Only volumes were given as labels, for 500 training patients (700 after stage 1), while the measurement that cardiologists make is a contour per slice. Slice locations and thicknesses in the DICOM headers were unreliable, some studies had few or badly placed slices, and the accounts of ranks 1 to 3 trace much of their error to a few patients.",
+  "baseline": "The public starting points were an end-to-end CNN that regresses the volume distribution from the slices (Marko Jocic's Keras tutorial and Bing Xu's mxnet sample), the organizers' Fourier-based tutorial for locating the ventricle, a deep learning tutorial with a fully convolutional segmentation network (rank 1 says its Sunnybrook-trained networks follow it), and a forum model that used only age and sex (0.036023). The rank 39 author (bronze) lists about 0.039 for the mxnet sample and about 0.033 for the Keras sample, without naming the set. The two teams in this record that extended the end-to-end starters, ranks 34 and 39, finished at 0.02030 and 0.02122, below the gold cutoff of 0.01261 by a wide margin.",
+  "what_separated_top": "Ranks 1 and 3 measured the ventricle the way a cardiologist does: they trained on images they had labeled by hand (rank 1 together with the Sunnybrook contours), segmented every short-axis slice, integrated the areas into a volume, and then calibrated that volume on the training cases; rank 3 also took the uncertainty from its errors on them (rank 5 also trained on its own hand labels, and rank 9 on an annotated training set). Of the silver and bronze accounts read, ranks 11, 16, 34 and 39 regressed the volume without segmentation, ranks 34 and 39 from the starter scripts, and ranks 11 and 39 report overfitting. The top three also built fallbacks for the few patients on which the main pipeline failed, and ranks 2 and 3 rebuilt the slice spacing. Rank 2 reached the score of rank 3 without contour labels, with an ensemble that includes patient models with the truncated-cone volume formula inside the network; it trained about 250 models and retrained the 44 best for stage 2.",
+  "leaderboard_note": "Final (stage 2, 440 test patients): rank 1 0.00948, rank 2 0.01012, rank 3 0.01013, rank 10 (last gold) 0.01261, rank 38 (last silver) 0.02116, rank 49 0.02321 (bronze, last row read). The final leaderboard ranks only the 192 teams that submitted in stage 2; a rank 5 comment says that stage 1 had more than 700 teams. The winner says that the stage 1 and final boards were consistent. Stage 1 ranks were not read.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "49 rows came back, ranks 1 to 49 without rank 19, with medals. No team total."},
+    {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/overview", "kind": "competition_page", "access": "fetched", "note": "Task, CRPS formula, timeline of the two stages, 192 teams."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry read at offset 760000. It lists write-ups at ranks 1, 2, 2, 3, 16, 19 and gives 773 teams."},
+    {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Partial capture: 9 thread titles, 4 with addresses. It shows '75th place with all R and classic techniques' (Otto Perdeck) and 'Quantile Regression Forest' without addresses."},
+    {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/discussion/19459", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'Final leaderboard position': who is ranked on the final board, with comments by ranks 1, 3, 5, 26, 106, 118, 169 and Kaggle staff."},
+    {"url": "https://www.kaggle.com/c/second-annual-data-science-bowl/discussion/18375", "kind": "kaggle_discussion", "access": "search_summary", "note": "Forum model from the age and sex DICOM tags, 0.036023. Known from a search summary and from the rank 1 write-up, which links it."},
+    {"url": "https://github.com/udibr/DSB2", "kind": "github", "access": "fetched", "note": "Rank 19 per the index. The README is an index of notebooks (FCN model, segmentation, cropping, fusing) and describes no method, so no solution entry was written."}
+  ],
+  "solutions": [
+    {
+      "id": "second-annual-data-science-bowl/r1",
+      "rank": 1,
+      "team": "Tencia & Woshialex",
+      "medal": "gold",
+      "score": "0.00948 (0.009485 per the repository)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/tencia-woshialex-summary-of-our-method", "kind": "kaggle_writeup", "access": "fetched", "note": "The post came back without its comments."},
+        {"url": "https://github.com/woshialex/diagnose-heart", "kind": "github", "access": "fetched", "note": "README only. The model documentation PDF in the repository was not read."},
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/discussion/19459", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by woshialex on the consistency of the two boards."}
+      ],
+      "summary": "An average of 10 small fully convolutional networks segments the left ventricle in every short-axis slice, and the volume is the sum of area times thickness. The networks were trained on the Sunnybrook contours plus about 200 hand-labeled images that the team added. Simple models fitted on cases 1 to 700 correct the systematic error, and the average of three simpler models covers the cases where the short-axis segmentation fails.",
+      "key_points": [
+        "Per-slice segmentation with 10 small fully convolutional networks that differ in architecture, input size or preprocessing, cropped around a preliminary ventricle center found from temporal variance",
+        "Training data: Sunnybrook contours plus about 200 hand-labeled images added by the team, which it says improved the network significantly",
+        "Batch normalization and a modified Sorensen-Dice objective in place of binary cross-entropy 'helped enormously'",
+        "Correction V_pred = V - beta * sqrt(V) fitted on the training cases, which beat a linear fit",
+        "Fallbacks when the short-axis CNN fails: sex-age model (about 0.036), single-slice model (about 0.015), 4-chamber model on hand-labeled images (about 0.017), and their average (about 0.013)",
+        "Ensembling moved the best single network from about 0.0096 to 0.0093 on the train set; fixing one validation prediction moved the score from about 0.0102 to 0.0098",
+        "Full model 0.00936 on train plus validation and 0.009485 on test; two model versions alone give 0.00970 and 0.00986 in a quarter of the time"
+      ],
+      "what_didnt_work": [
+        "A Fourier-based segmentation method (about 0.016) was dropped early as more complicated and worse than the CNN",
+        "More model capacity did not improve the result",
+        "No test-time augmentation for lack of time; the authors suspect it would have helped"
+      ],
+      "stack": ["fully-convolutional-network", "fcn", "dice-loss", "batch-normalization", "sunnybrook", "hand-labeling", "theano", "lasagne", "sex-age-model", "model-averaging"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/r2",
+      "rank": 2,
+      "team": "kunsthart",
+      "medal": "gold",
+      "score": "0.01012",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/kunsthart-blog-post-on-how-to-get-second-place-app", "kind": "kaggle_writeup", "access": "fetched", "note": "Old address: https://www.kaggle.com/c/second-annual-data-science-bowl/discussion/19519. The body of the post did not come back; the comments did, among them those of team members jburms and 317070 and of the rank 1 and rank 19 authors."},
+        {"url": "https://irakorshunova.github.io/blog/heart", "kind": "blog", "access": "fetched", "note": "The team's write-up. The older address irakorshunova.github.io/2016/03/15/heart.html returned 404."},
+        {"url": "http://blog.kaggle.com/2016/04/13/diagnosing-heart-diseases-with-deep-neural-networks-2nd-place-ira-korshunova/", "kind": "blog", "access": "not_accessed", "note": "Address from the index."},
+        {"url": "https://github.com/317070/kaggle-heart", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "End-to-end networks without any contour label. Classical image processing (Fourier analysis and a Hough circle vote across slices) finds the ventricle, VGG-style single-slice, 2-chamber and 4-chamber models predict a volume distribution, and patient models combine up to 25 slices through a truncated-cone formula inside the network. About 250 models were trained with CRPS as the loss and combined by two strategies: one re-optimizes the ensemble for a patient that some models decline, the other falls back to a robust ensemble for outliers.",
+      "key_points": [
+        "No hand labeling: the region of interest comes from the heartbeat frequency in a Fourier analysis and a Hough circle vote over all short-axis slices, with manually tuned thresholds",
+        "Patient model: per-slice outputs are combined with a truncated-cone volume formula, with the slice spacing estimated from the image positions because SliceLocation and SliceThickness were unreliable; best single patient model 0.0105 local validation against 0.0157 for the best single-slice model",
+        "The network outputs a Gaussian (mu, sigma) or a 600-way softmax and is trained on CRPS directly, which worked best among the error functions tried",
+        "Handling a handful of outlier patients made the difference between 0.0148 and 0.0132 on the leaderboard; in one of the two ensembling strategies, patients on which a patient-model ensemble and a robust ensemble differ by more than 0.02 CRPS get the robust ensemble",
+        "About 250 models in four groups (slice, patient, 2ch, 4ch); the 44 best were retrained twice for stage 2, once per submission, in 6 days on 14 GPUs; ensemble 0.0110 on the public board",
+        "Test-time augmentation helped the single-slice models 'hugely'; a team member puts a single model without it at about 0.0107 and says most of the compute went into robustness that did not look entirely necessary in the end",
+        "The local validation set of 83 patients had fewer outliers than the public set and was not a good estimate for the patient models"
+      ],
+      "what_didnt_work": [
+        "A VGG-like network per slice followed by an RNN overfit badly",
+        "Patient models did poorly on patients with fewer than 5 short-axis slices and where the region of interest was wrong",
+        "In hindsight the team thinks that labeling data by hand and training a network for the region of interest would have been the better approach"
+      ],
+      "stack": ["vgg-16", "crps-loss", "gaussian-output", "truncated-cone-layer", "hough-circle-transform", "fourier-roi", "test-time-augmentation", "per-patient-ensemble", "theano", "lasagne", "adam"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/r3",
+      "rank": 3,
+      "team": "Julian de Wit",
+      "medal": "gold",
+      "score": "0.01013",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/julian-de-wit-3rd-place-quick-summary", "kind": "kaggle_writeup", "access": "fetched", "note": "With comments by the author, Wei Dong (rank 9) and woshialex (rank 1)."},
+        {"url": "https://juliandewit.github.io/kaggle-ndsb/", "kind": "blog", "access": "fetched"},
+        {"url": "https://github.com/juliandewit/kaggle_ndsb2", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "A single U-net segments the left ventricle on images scaled to real size, trained only on contours that the author drew himself on about 100 competition patients. Slice areas are integrated into volumes after extensive cleaning of the slice metadata, a gradient booster corrects the residual error, and the spread of the errors at similar heart sizes gives the width of the submitted distribution. No ensemble and no external data.",
+      "key_points": [
+        "Hand labels with the author's own tool: frames 1 and 12 of about 100 patients, roughly 2,000 images at about one patient per minute; Sunnybrook was not used because its cases looked much simpler than the competition data",
+        "One U-net in MXNet on 180x180 crops scaled by pixel spacing with CLAHE, batch normalization after every convolution, a logistic loss instead of RMSE, elastic deformations as the most effective augmentation",
+        "Slice cleaning mattered more than the volume formula: slices ordered by location and not by acquisition time, thickness from location differences, slices with a thickness of 100 mm or more dropped, patients with 3 slices predicted from age and sex averages",
+        "Calibration: a gradient boosting regressor on the residual with the raw estimate, age, sex, angle, slice thickness and slice count, with the segmenter trained in 5 folds so that the calibration does not overfit; about 0.0005 on the leaderboard and 1 mL of MAE",
+        "Uncertainty: the standard deviation of the errors of predictions with similar volume (windows of 30 to 60 cases) goes into the CDF",
+        "Final error about 9 mL MAE; simple ensembling added little; a few patients, some with labels that are 'plain wrong', caused most of the loss (patient 429 alone 89 mL)"
+      ],
+      "what_didnt_work": [
+        "Simple ensembling did not add much",
+        "The frustum approximation gave only a small gain",
+        "More layers gave diminishing returns and more filters gave nothing",
+        "Choosing systole and diastole by the largest and smallest slice area was less stable than by total volume",
+        "Calibration features such as segmentation uncertainty, biggest slice and number of dropped slices were less useful than the DICOM features",
+        "Active learning was dropped for fear of appearing to target the test set",
+        "The author regrets competing alone: he fell to 16th on the board a week before the end"
+      ],
+      "stack": ["u-net", "mxnet", "hand-labeling", "clahe", "elastic-deformation", "batch-normalization", "gradient-boosting", "residual-calibration", "single-model"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/r5",
+      "rank": 5,
+      "team": "Ryan Munion",
+      "medal": "gold",
+      "score": "0.01088",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/ryan-munion-some-outputs-of-my-model", "kind": "kaggle_writeup", "access": "fetched", "note": "A short post with example outputs and two failure cases; the promised blog post was not found."},
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/discussion/19459", "kind": "kaggle_discussion", "access": "fetched", "note": "The author's comment on the number of teams before and after stage 2."}
+      ],
+      "summary": "The author located the left ventricle from the intersection of the 4-chamber and 2-chamber views, labeled 200 hearts by hand, bootstrapped those labels to all 700 labeled hearts, and trained a spatially sparse network that outputs volume estimates at 1 mm intervals along the long axis of the ventricle.",
+      "key_points": [
+        "200 hearts labeled by hand, then used to bootstrap labels for hearts 1 to 700",
+        "Region of interest from the cross-section of the 4-chamber and 2-chamber views",
+        "A spatially sparse network gives a volume estimate per 1 mm along the long axis; the author reused the architecture because he knew it and had little time",
+        "Failure cases shown: a poor region of interest, and a last short-axis slice more than 10 mm from the end of the heart"
+      ],
+      "what_didnt_work": [
+        "The author first evaluated on hearts 501 to 700 three days before posting and says the method has a lot of room for improvement"
+      ],
+      "stack": ["spatially-sparse-cnn", "hand-labeling", "label-bootstrapping", "long-axis-views"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/r9",
+      "rank": 9,
+      "team": "Wei Dong & Yuanfang Guan",
+      "medal": "gold",
+      "score": "0.01164 (0.011645 per the repository)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/wei-dong-yuanfang-guan-pure-c-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "A short introduction to the binary release; no method description."},
+        {"url": "https://github.com/aaalgo/adsb2", "kind": "github", "access": "fetched", "note": "README only. It describes the release and the order of the submit files, not the method."}
+      ],
+      "summary": "A C++ pipeline with Caffe models for the bounding box and the contour of the ventricle, trained on an annotated training set (the README does not say who made the annotations). The models were frozen at the stage 1 deadline, and a set of submit files in priority order covers the lines on which the best variant gives no valid number.",
+      "key_points": [
+        "Caffe 'bound' and 'contour' models (a fully convolutional network submodule), trained with the annotated training set only, picked at iterations 562000 and 450000",
+        "Models frozen at model submission and not retrained for the final test set",
+        "Submit files in priority order (ws_full1, ws_full0, ws_one, ws_cli); lines with NaN or Inf in the top file are replaced from the next one",
+        "Shipped as a binary release that reproduces 0.011645 with minimal dependencies"
+      ],
+      "what_didnt_work": [],
+      "stack": ["caffe", "fully-convolutional-network", "bounding-box-model", "contour-model", "c++"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/r11",
+      "rank": 11,
+      "team": "Tim Hochberg",
+      "medal": "silver",
+      "score": "0.01325",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/tim-hochberg-11th-place-quick-summary", "kind": "kaggle_writeup", "access": "fetched", "note": "Only one reply of the author with the network code came back, not the body of the post."}
+      ],
+      "summary": "An end-to-end CNN in Lasagne that takes 62 input layers per patient, 30 time frames from a central region of the heart, 15 from each end region, and the spacing between the end slices and the central slice, and predicts the systolic and diastolic outputs in two heads. No segmentation.",
+      "key_points": [
+        "Input of 62 layers: 60 frames from three regions of the slice stack (30 central, 15 from each end at random even or odd time points) and the spacing between the regions",
+        "Five convolution blocks with 16, 32, 48, 96 and 192 filters and leaky rectifiers, then separate systole and diastole heads with a 384-filter convolution, dropout 0.5 and a dense sigmoid layer",
+        "The author wanted 8 regions, but beyond three the overfitting outweighed the gain in resolution",
+        "The author calls segmenting the individual slices 'really a better approach'"
+      ],
+      "what_didnt_work": [
+        "More than three regions of the slice stack: overfitting overwhelmed the gain"
+      ],
+      "stack": ["end-to-end-cnn", "lasagne", "leaky-relu", "dropout", "direct-volume-regression"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/r16",
+      "rank": 16,
+      "team": "nagadomi",
+      "medal": "silver",
+      "score": "0.01401",
+      "sources": [
+        {"url": "https://github.com/nagadomi/kaggle-ndsb2", "kind": "github", "access": "fetched", "note": "README only; it gives no layer details and no scores."}
+      ],
+      "summary": "A hybrid network of a CNN and an MLP in Torch that predicts the volume from only 3 short-axis slices, without segmentation and without hand labels.",
+      "key_points": [
+        "Only 3 short-axis slices per patient go into the network",
+        "A hybrid of CNN and MLP predicts the actual volume",
+        "No segmentation and no hand labeling, as the README states",
+        "Trained on 8 EC2 g2 instances"
+      ],
+      "what_didnt_work": [],
+      "stack": ["torch", "cnn-mlp-hybrid", "direct-volume-regression"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/r34",
+      "rank": 34,
+      "team": "Florian Muellerklein",
+      "medal": "silver",
+      "score": "0.02030",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/florian-muellerklein-34th-place-solution-end-to-en", "kind": "kaggle_writeup", "access": "fetched", "note": "With comments by Ertuka (rank 39) and Alex Risman (rank 86)."},
+        {"url": "http://florianmuellerklein.github.io/DSB/", "kind": "blog", "access": "not_accessed"}
+      ],
+      "summary": "A single end-to-end network built on Marko Jocic's Keras tutorial. The author joined with a month left, relied heavily on the public starter scripts, changed the convolutions to zero padding so that the feature maps keep their size, and averaged the outputs.",
+      "key_points": [
+        "The code is 'pretty much just Marko's Keras tutorial' with the author's changes",
+        "Zero padding so that stacked convolutions do not shrink the image before the pooling layers do",
+        "The outputs are combined by a simple average",
+        "No hand labels and no external data are mentioned"
+      ],
+      "what_didnt_work": [],
+      "stack": ["keras", "end-to-end-cnn", "direct-volume-regression", "public-starter-script"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/r38",
+      "rank": 38,
+      "team": "Saket Kunwar",
+      "medal": "silver",
+      "score": "0.02116",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/saket-kunwar-38th-place-blog-summary", "kind": "kaggle_writeup", "access": "fetched", "note": "Two sentences and a link to the blog."},
+        {"url": "http://saketkunwar.blogspot.com/2016/03/ndsb2.html", "kind": "blog", "access": "fetched"}
+      ],
+      "summary": "A VGG-16 segmentation network trained on Sunnybrook and fine-tuned on 600 hand-labeled images gives hypercolumn features, and an LSTM over the sequence of up to 18 slices regresses the 600-step CDF. The segmentation was not turned into a volume by geometry. Three LSTMs trained on different subsets were combined.",
+      "key_points": [
+        "Region of interest from the Fourier tutorial on the middle slice only, then a 128x128 crop at uniform pixel spacing",
+        "VGG-16 trained on Sunnybrook with shift and rotation augmentation and fine-tuned on 600 hand-labeled images, 200 each from apex, base and middle slices",
+        "Hypercolumns from the network with K-means (k=2) separate the blood pool from the wall and the papillary muscle",
+        "An LSTM over per-slice features (18 x 1024) ends in a 600-unit sigmoid layer trained on the volumes converted to CDFs",
+        "Three LSTMs, two on overlapping halves of 278 training samples and one on the original validation set, did better than one model on all the data"
+      ],
+      "what_didnt_work": [
+        "Time-distributed dense layers converged fast but overfit heavily",
+        "Stacked LSTM layers, plain dense layers and 1-D convolutions were no better than the single LSTM",
+        "The author says the preprocessing lacked outlier handling, the 128x128 crop was too small for large diastolic blood pools, and the hand labels wrongly counted the epicardium as blood pool"
+      ],
+      "stack": ["vgg-16", "hypercolumns", "k-means", "lstm", "sunnybrook", "hand-labeling", "keras", "cdf-regression", "test-time-augmentation"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/r39",
+      "rank": 39,
+      "team": "Ertuka",
+      "medal": "bronze",
+      "score": "0.02122",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/florian-muellerklein-34th-place-solution-end-to-en", "kind": "kaggle_discussion", "access": "fetched", "note": "Ertuka's comment in the rank 34 thread. The comment does not say on which set its scores were measured."}
+      ],
+      "summary": "The author started from the public mxnet and Keras samples, added a region of interest from an adapted Fourier tutorial, and moved to a VGG-like end-to-end model. Overfitting stopped the progress above 0.02.",
+      "key_points": [
+        "Score steps as the author lists them: mxnet sample about 0.039, Keras sample about 0.033, cropping to 20 cm squares around the region of interest about 0.025, one more layer about 0.0227, a VGG-like model about 0.022",
+        "The Fourier tutorial was adapted to the 30 time frames; a few slices on which it failed were skipped",
+        "More dropout and L2 did not stop the overfitting, so the score never went under 0.02"
+      ],
+      "what_didnt_work": [
+        "Higher dropout and L2 regularization against overfitting",
+        "Using the patient orientation from another forum post was considered and not solved in time"
+      ],
+      "stack": ["keras", "mxnet", "end-to-end-cnn", "vgg-like", "fourier-roi", "public-starter-script"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "second-annual-data-science-bowl/i1",
+      "title": "Segmenting every short-axis slice and integrating the areas, where the field regressed the volume end to end from the starter scripts",
+      "category": "problem_framing",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 segmented the left ventricle in each short-axis slice with 10 small fully convolutional networks and summed area times thickness. Rank 3 did the same with one U-net. Ranks 1 and 3 then treated the volume as a measured quantity to be corrected (see i3 and i4). Rank 9 trained a bounding-box model and a contour model in Caffe; its README does not say how the volume is computed from them.",
+      "field_did": "Rank 34 (silver) submitted Marko Jocic's end-to-end Keras tutorial with small changes, and rank 39 (bronze) went from the mxnet and Keras samples to a VGG-like regressor and could not get under 0.02 because of overfitting. Rank 16 (silver) regressed the volume from 3 slices without segmentation, and rank 11 (silver) fed 60 frames and the spacing between three regions to one CNN and writes afterwards that segmenting the slices is the better approach. Rank 38 (silver) did train a segmentation network but passed its features to an LSTM instead of computing a volume from the masks. Rank 2 is the exception at the top: end to end, without contour labels, at 0.01012 (see i6).",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 500 to 700 labeled patients, a network that maps a stack of image sequences to two numbers has very little supervision, and the authors at ranks 11 and 39 report overfitting. A contour gives a label for every pixel of every labeled image, and the step from areas to a volume is geometry that needs no training data. The error that remains is small and systematic enough to be corrected by a simple model.",
+      "impact": "Final CRPS 0.00948 (rank 1) and 0.01013 (rank 3) with segmentation, against 0.01325 (rank 11), 0.01401 (rank 16), 0.02030 (rank 34) and 0.02122 (rank 39) for end-to-end regression. These are leaderboard scores of different teams and no controlled comparison.",
+      "transfer": "When the target is a physical quantity that experts derive from a contour or a count, and labeled cases number in the hundreds, predict the intermediate structure per image and compute the target by geometry, even if that structure has to be labeled first.",
+      "ranks": [1, 3, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/tencia-woshialex-summary-of-our-method",
+          "quote": "The CNNs can detect the contour amazingly well for high-quality images.",
+          "note": "Description of the fully convolutional networks and the volume as the sum of area times thickness."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/julian-de-wit-3rd-place-quick-summary",
+          "note": "One U-net for pixel-wise segmentation, pixels counted per slice and integrated over the slices."
+        },
+        {
+          "url": "https://github.com/aaalgo/adsb2",
+          "quote": "Our caffe models included in the submission are trained with annotated training set only.",
+          "note": "The 'bound' and 'contour' models of rank 9."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/tim-hochberg-11th-place-quick-summary",
+          "quote": "segmenting the individual slices is really a better approach",
+          "note": "Reply of the rank 11 author."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/florian-muellerklein-34th-place-solution-end-to-en",
+          "quote": "its pretty much just Marko's Keras tutorial with the changes that I outlined in my post.",
+          "note": "Rank 34 author; the comment of rank 39 with the score steps is in the same thread."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/leaderboard",
+          "note": "The final scores of ranks 1, 2, 3, 11, 16, 34 and 39."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["segmentation vs regression", "end-to-end", "left ventricle", "cardiac MRI", "volume estimation", "fcn", "u-net", "intermediate target"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/i2",
+      "title": "Training images labeled by hand, because the only labels given were two volumes per patient",
+      "category": "data_cleaning_relabeling",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 added about 200 hand-labeled images to the Sunnybrook contours and says this improved the network significantly (its pages do not say from which set the images came); it also labeled 4-chamber images for a fallback model. Rank 3 drew contours on frames 1 and 12 of about 100 patients (roughly 2,000 images, about a minute per patient) and left Sunnybrook out because its cases looked much simpler than the competition data. Rank 5 labeled 200 hearts and bootstrapped the labels to all 700, without saying what a label consists of. Rank 9 trained its models with an annotated training set only; its README does not say who made the annotations.",
+      "field_did": "Rank 16 states that its method needs no segmentation and no hand labeling, and the accounts of ranks 34 and 39 describe work on the starter scripts and mention no contour labels. Rank 2 writes that many other contestants labeled by hand while it did not, and in hindsight would have labeled data for the region of interest. Labels alone did not carry a team: rank 38 labeled 600 images, counted the epicardium as blood pool by mistake, and did not compute volumes from its masks.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The only public contours were those of the external Sunnybrook set, which rank 3 judged much simpler than the competition data, and rank 1 reports a significant gain from adding its own labels to them. A few hundred contours on competition images give pixel-level supervision from the test domain at a cost of hours. Rank 2 writes that hand labeling was allowed in the first stage, on the training set only; rank 3 stopped short of active learning so as not to appear to target the test set.",
+      "impact": null,
+      "transfer": "When the given label is much coarser than the structure a model must find and the rules allow manual annotation of training data, spend the first days labeling a few hundred images from the competition data, and label them consistently so that a later calibration step can remove the systematic error.",
+      "ranks": [1, 3, 5, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/tencia-woshialex-summary-of-our-method",
+          "quote": "We manually added to the training image set some additional images (in total ~200 images).",
+          "note": "Said to improve the performance of the network significantly. The 4-chamber images are described as hand labeled."
+        },
+        {
+          "url": "https://github.com/woshialex/diagnose-heart",
+          "quote": "they are combined with the sunnybrook data to train the CNN networks",
+          "note": "Rank 1 README, on the hand-labeled data."
+        },
+        {
+          "url": "https://github.com/aaalgo/adsb2",
+          "quote": "Our caffe models included in the submission are trained with annotated training set only.",
+          "note": "Rank 9 README."
+        },
+        {
+          "url": "https://juliandewit.github.io/kaggle-ndsb/",
+          "note": "Hand labeling of about 100 patients with the author's own tool, and the reason for leaving Sunnybrook out."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/ryan-munion-some-outputs-of-my-model",
+          "quote": "I hand labeled 200 of the hearts and then used that data to bootstrap to the entire 1-700 hearts."
+        },
+        {
+          "url": "https://irakorshunova.github.io/blog/heart",
+          "quote": "Unlike many other contestants, we performed no hand-labelling.",
+          "note": "Rank 2 on what other contestants did; 'no hand-labelling' is in bold in the post."
+        },
+        {
+          "url": "https://github.com/nagadomi/kaggle-ndsb2",
+          "quote": "is not used segmentation techniques, is not needed hand-labelings.",
+          "note": "Rank 16 README."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["hand labeling", "manual annotation", "contours", "sunnybrook", "label bootstrapping", "weak supervision", "annotation tool"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/i3",
+      "title": "A calibration model on the residual and an error spread that depends on heart size turn the measured volume into the submitted CDF",
+      "category": "metric_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 regressed the residual of its volume estimate with a gradient booster on the estimate, age, sex, slice angle, slice thickness and slice count, trained the segmenter in 5 folds so that this correction would not overfit, and set the width of each distribution from the standard deviation of the errors among predictions of similar volume. Rank 1 corrected the volume with V_pred = V - beta * sqrt(V), fitted on cases 1 to 700, which beat a linear fit. Rank 2 let the network output mu and sigma, or a 600-way softmax in some single-slice models, and trained on CRPS directly.",
+      "field_did": "The lower-ranked write-ups read describe no calibration of the volume and no model of the error. Rank 38 trained a 600-unit sigmoid layer on the volumes converted to CDFs, and rank 34 averaged the outputs of the tutorial network. What the starter scripts did for the distribution was not read.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "CRPS rewards a distribution whose width matches the real error, and the error of a volume estimate grows with the size of the heart. Hand-drawn training contours also differ systematically from the protocol behind the given volumes, so the raw volume is biased in a way that a small model on the training cases can remove.",
+      "impact": "Rank 3: the calibration step gave about 0.0005 on the leaderboard and 1 mL of MAE. Rank 1 and rank 2 give no number for this step.",
+      "transfer": "When the metric scores a predictive distribution and the pipeline yields a point estimate, fit a small out-of-fold model for the residual on metadata, and take the width of the distribution from the errors of cases with a similar predicted value instead of one global sigma.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://juliandewit.github.io/kaggle-ndsb/",
+          "quote": "On the leaderboard the calibration step provided a boost in the score of around 0.0005",
+          "note": "Calibration section, with the features of the gradient booster."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/julian-de-wit-3rd-place-quick-summary",
+          "quote": "Use the stdev in the errors (sliding window over heart size) and plug that in a CDF to generate predictions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/tencia-woshialex-summary-of-our-method",
+          "note": "The correction V_pred = V - beta * sqrt(V) and the remark that it beats simple linear fitting."
+        },
+        {
+          "url": "https://github.com/woshialex/diagnose-heart",
+          "quote": "It uses case 1-700 to fit the following simple models, and generates the final submission file.",
+          "note": "Rank 1 README."
+        },
+        {
+          "url": "https://irakorshunova.github.io/blog/heart",
+          "quote": "we found optimising CRPS directly to work best.",
+          "note": "Rank 2 on the outputs of its networks and the loss."
+        },
+        {
+          "url": "http://saketkunwar.blogspot.com/2016/03/ndsb2.html",
+          "note": "Rank 38: the LSTM ends in a 600-unit sigmoid layer trained on volumes converted to CDFs."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["crps", "calibration", "residual model", "heteroscedastic", "uncertainty", "cdf", "probabilistic regression", "gradient boosting"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/i4",
+      "title": "Fallback models and outlier detection for the handful of patients on which the main pipeline fails",
+      "category": "postprocessing",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 kept a sex-age model (about 0.036), a single-slice model (about 0.015) and a 4-chamber model (about 0.017) and used their average (about 0.013) whenever the short-axis CNN failed. Rank 2 let each model decline patients it was not built for, such as those with too few short-axis slices, and used two ensembling strategies: one re-optimized the ensemble for the single patient without the models that declined, the other sent patients on which a patient-model ensemble and a robust ensemble disagreed by more than 0.02 CRPS to the robust one. Rank 3 predicted patients with 3 slices from age and sex averages. Rank 9 produced submit files in priority order and filled invalid lines from the next file.",
+      "field_did": "The rank 38 author names missing outlier handling as what the preprocessing lacked. Rank 39 skipped the slices on which the region-of-interest code failed. The other lower-ranked write-ups read mention no fallback.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "CRPS is an average over a few hundred patients, and a wrong region of interest or a study with too few slices gives an error many times the typical one. Rank 1 credits rank 2 with the finding that much of the error came from a few cases, and rank 3 found single patients with errors near 89 mL. A weaker model that never fails badly is worth more on those cases than the best model.",
+      "impact": "Rank 2: 0.0148 to 0.0132 on the leaderboard from handling a handful of outlier patients. Rank 1: about 0.0102 to 0.0098 from fixing a single validation prediction.",
+      "transfer": "When the metric averages over a few hundred cases and the pipeline has stages that can fail, look at the per-case errors early, keep a cheap model that needs fewer inputs for every failure mode, and decide by a rule such as disagreement between two model families which cases get the fallback.",
+      "ranks": [1, 2, 3, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/tencia-woshialex-summary-of-our-method",
+          "note": "The fallback models with their scores, the single fixed validation prediction, and the credit to kunsthart."
+        },
+        {
+          "url": "https://irakorshunova.github.io/blog/heart",
+          "note": "Ensembling section: models that decline patients, the 0.02 CRPS disagreement rule, and 0.0148 against 0.0132."
+        },
+        {
+          "url": "https://juliandewit.github.io/kaggle-ndsb/",
+          "quote": "This patient alone was responsible for a 89ml error.",
+          "note": "Patient 429; patients with 3 slices predicted from age and sex averages."
+        },
+        {
+          "url": "https://github.com/aaalgo/adsb2",
+          "note": "Order of the submit files and the replacement of NaN or Inf lines."
+        },
+        {
+          "url": "http://saketkunwar.blogspot.com/2016/03/ndsb2.html",
+          "quote": "The preprocessing could have been greatly improved, with addition of more outliers handling",
+          "note": "Rank 38 on what it missed."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["outliers", "fallback model", "failure cases", "robust ensemble", "per-case error analysis", "sex-age model", "model disagreement"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/i5",
+      "title": "A pipeline that reruns end to end inside the one-week second stage, where three quarters of the stage 1 field left no ranked submission",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 documents a rerun in which the user appends the validation rows to the training file by hand and a script fits the correction models on cases 1 to 700 and writes the submission; it reports 0.00936 on train plus validation against 0.009485 on test. Rank 2 retrained its 44 best models twice in 6 days on 14 GPUs, about 3 days per submission, and used its two submissions for two ensembling strategies. Rank 9 froze its models at model submission, did not retrain them for the final test set, and shipped a binary release that reproduces its score. Rank 3 trained its U-net on the whole set in about 5 hours and predicted 1,140 patients in about an hour.",
+      "field_did": "The rank 5 author writes that more than 700 teams were on the board before stage 2 and fewer than 200 after it. A participant who was in the top 10% of the stage 1 board writes that he had very limited time to work on the project in the week of stage 2 and finished 169th, and another did not upload a model and fell off the board. Kaggle staff answered that the final ranking counts stage 2 only.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Models had to be uploaded by the stage 1 deadline, and the final score came only from predictions on 440 new patients made within a week. A result on the stage 1 board had no weight, so a pipeline that could not be rerun on new studies was worth nothing, and one that could be retrained with the 200 released labels gained 40% more training patients.",
+      "impact": "More than 700 teams on the stage 1 board, 192 on the final leaderboard. Rank 1: 0.00936 on train plus validation, 0.009485 on test.",
+      "transfer": "In a two-stage competition with a model freeze, script the whole path from raw data to submission before the freeze, time one full run, and plan how the labels released for the second stage enter training and calibration.",
+      "ranks": [1, 2, 3, 9],
+      "evidence": [
+        {
+          "url": "https://github.com/woshialex/diagnose-heart",
+          "quote": "The full model gives a score on the train+validation set 0.00936, and test score 0.009485.",
+          "note": "The README also describes appending validate.csv to train.csv and fitting on cases 1 to 700."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/kunsthart-blog-post-on-how-to-get-second-place-app",
+          "note": "Comment by 317070 on 6 days of retraining on 14 GPUs, about 3 days per submission."
+        },
+        {
+          "url": "https://irakorshunova.github.io/blog/heart",
+          "quote": "we chose to only train our 44 best models, according to our ensembling scripts.",
+          "note": "Rank 2 on the second round: retraining with 200 more labels and one ensembling strategy per submission."
+        },
+        {
+          "url": "https://github.com/aaalgo/adsb2",
+          "quote": "These pre-trained models are frozen at model submission and are not to be retrained for the final test set."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/julian-de-wit-3rd-place-quick-summary",
+          "note": "The author's reply on training and prediction time."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/discussion/19459",
+          "quote": "Before stage 2 this competition had 700+ teams. Now it is less than 200 teams.",
+          "note": "Comment by Ryan Munion (rank 5). Ben Alpert (169th) and Icedragon describe their own stage 2 in the same thread."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["two-stage", "model freeze", "reproducibility", "retraining", "stage 2", "pipeline automation", "final leaderboard"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/i6",
+      "title": "A truncated-cone volume formula inside the network lets an end-to-end model use all slices of a patient without contour labels",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 built patient models that take up to 25 short-axis slices and combine the per-slice outputs with the truncated-cone formula and slice spacings computed from the DICOM positions. The models were often initialized from trained single-slice models, which helped against overfitting; they output mu and sigma, and are trained on CRPS. Augmentation keeps areas intact or adjusts the label when it zooms, and the frames are rolled along the time axis.",
+      "field_did": "None of the other end-to-end accounts read describes a volume formula inside the network; rank 11 gave it the spacing between regions as an extra input. Rank 34 averaged the per-slice outputs of the tutorial network. Rank 16 used 3 slices. Rank 11 fed frames from three regions of the stack to one CNN and found that more regions only added overfitting. Rank 2's own single-slice models, which resemble this setup, reached 0.0157.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The volume is a sum over slices of areas times spacings. With that sum fixed in the architecture, the network only has to learn something like an area per slice, and the volume label supervises all slices at once. A free-form network has to learn the integration from a few hundred patients and overfits first.",
+      "impact": "Rank 2: best single-slice model 0.0157 local validation, best single patient model 0.0105 local validation; the ensemble of slice, 2-chamber and 4-chamber models scored 0.0131 on the public board and the ensemble with patient models 0.0110.",
+      "transfer": "When the target is a known function of per-part quantities (a sum, an integral, a ratio) and only the total is labeled, put that function into the network as a fixed layer over shared per-part subnetworks, and initialize the subnetworks from a model trained on single parts.",
+      "ranks": [2],
+      "evidence": [
+        {
+          "url": "https://irakorshunova.github.io/blog/heart",
+          "quote": "combines the areas of consecutive cross-sections of the heart using a truncated cone approximation",
+          "note": "Patient models section, with the validation scores of the single-slice and patient models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/tim-hochberg-11th-place-quick-summary",
+          "quote": "overfitting overwhelmed any potential gains due to increased resolution.",
+          "note": "Rank 11 on using more than three regions of the slice stack."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/florian-muellerklein-34th-place-solution-end-to-en",
+          "quote": "Combining the the outputs it was just a simple average.",
+          "note": "Rank 34 author's reply."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["structured output layer", "geometric prior", "inductive bias", "weak supervision", "truncated cone", "frustum", "multi-instance"]
+    },
+    {
+      "id": "second-annual-data-science-bowl/i7",
+      "title": "Slice order, spacing and validity rebuilt from DICOM positions instead of trusting SliceLocation and SliceThickness",
+      "category": "data_understanding",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 ordered slices by location and not by acquisition time, took the thickness from location differences, dropped slices with a thickness of 100 mm or more and frames that were not present in every slice, allowed for missing slices between base and apex, and writes that this cleaning paid more than the frustum formula. Rank 2 estimated the spacing by projecting the slices onto the line between the two slices furthest apart, because SliceLocation and SliceThickness were unreliable, and brought all images to one resolution in millimetres. Rank 1 rotated all cases to one orientation.",
+      "field_did": "The accounts of ranks 34 and 39 describe no use of slice positions: rank 34 took a simple average of the outputs, and rank 39 considered the patient orientation and did not solve it in time. Rank 16 took 3 slices. Rank 11 gave the spacing between its three regions to the network as an input. Bringing images to a physical scale was done in the field as well: rank 38 converted them to a uniform pixel spacing, and rank 39 cropped 20 cm squares.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "A volume integrated from slices is wrong by the same factor as the spacing, and duplicate, misordered or far-off slices add or remove whole sections of the heart. These errors hit single patients hard and look like outliers in the score, so they cannot be averaged away by a better network.",
+      "impact": null,
+      "transfer": "When a 3D quantity is assembled from 2D slices, derive order and spacing from the position and orientation tags of the images, check them per case for gaps, duplicates and repeats, and do this before tuning the model.",
+      "ranks": [2, 3],
+      "evidence": [
+        {
+          "url": "https://juliandewit.github.io/kaggle-ndsb/",
+          "quote": "It was much more beneficial to put extra effort in the data cleaning process.",
+          "note": "Section on slice handling and the comparison with the frustum approximation."
+        },
+        {
+          "url": "https://irakorshunova.github.io/blog/heart",
+          "note": "Patient models section: spacing from the projection of slice positions, SliceLocation and SliceThickness unreliable."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/florian-muellerklein-34th-place-solution-end-to-en",
+          "note": "Rank 34 on the simple average, and the comment of rank 39."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/second-annual-data-science-bowl/writeups/tencia-woshialex-summary-of-our-method",
+          "quote": "We rotated the images so all the cases are aligned to the same direction.",
+          "note": "Rank 1; the write-up describes no cleaning of slice positions."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["dicom metadata", "slice spacing", "slice ordering", "data cleaning", "pixel spacing", "image orientation", "3d from 2d"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 20,
+    "limitations": "The team count (192) is the one on the overview page and counts only teams with a stage 2 submission; the index row gives 773, and a rank 5 comment says that stage 1 had more than 700 teams. The leaderboard extract held ranks 1 to 49 without rank 19, so the bronze cutoff was not read and stage 1 ranks are unknown; whether ranks shook up between the stages rests on the winner's remark that the boards were consistent. No write-up was found for ranks 4, 6, 7, 8 and 10. Several pages came back thin: the rank 2 thread without the body of its post (the team's blog was read instead), the rank 11 thread with only one reply of the author, the rank 9 write-up and README without a method description, the rank 16 README without layer details or scores, and the rank 5 post as a short note. The rank 19 README is an index of notebooks, so rank 19 has no solution entry. The model documentation PDFs of ranks 1 and 2, the repositories of ranks 2 and 3 and the rank 34 project page were not read. The discussion list returned 9 titles; the threads '75th place with all R and classic techniques' and 'Quantile Regression Forest' appeared without addresses and were not read, so no write-up from the middle of the bronze zone or below it is in the record apart from a rank 39 comment. The public tutorials (Fourier-based tutorial, deep learning tutorial, the Keras and mxnet samples) were not read; what they did is taken from the write-ups that cite them, and the sex-age forum model from a search summary. The scores in the rank 39 comment do not name the set they were measured on. The trait external_data_allowed rests on the rank 38 blog, which says the rules allowed Sunnybrook, and on rank 1's use of it. The number of patients that rank 3 labeled is 100 in the blog, while the forum summary reads as all training patients; the blog figure is used. How rank 1 produced the width of its distributions was not read."
+  }
+}

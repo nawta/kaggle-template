@@ -1,0 +1,793 @@
+{
+  "schema_version": 1,
+  "slug": "benetech-making-graphs-accessible",
+  "title": "Benetech - Making Graphs Accessible",
+  "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible",
+  "year": 2023,
+  "kind": "featured",
+  "domains": ["document_ocr", "image"],
+  "task_types": ["seq2seq_generation", "object_detection", "multiclass_classification"],
+  "traits": [
+    "train_test_shift",
+    "synthetic_data",
+    "small_data",
+    "external_data_allowed",
+    "code_competition",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "multi_stage_pipeline",
+    "cv_lb_mismatch"
+  ],
+  "metric": "Benetech Mixed Data Type Matching Score",
+  "n_teams": 608,
+  "summary": "Recover the underlying data series (x and y values) from images of five chart types: vertical bar, horizontal bar, line, scatter and dot. The training set held about 60,000 generated charts and only 1,118 charts extracted from real documents, while the test set held extracted charts only, and a chart scores zero when the number of predicted points is off by one. Scatter plots, with dozens of points each, were a small part of the public score and a large part of the private score.",
+  "baseline": "The public starting point was Nicholas Broad's (nbroad) Donut notebooks, an end-to-end image-to-text model for every chart type that scored 0.44 on the public leaderboard; he later shared matcha-base checkpoints, which a search summary of his thread puts at 0.65 public. Ranks 1, 3 and 40 start from that notebook or its output format, and rank 2 credits it. A plain Matcha fine-tune plus a scatter detector, with only public synthetic data added, reached 0.74 public and 0.47 private (rank 40, silver). The private placing of the unmodified notebook was not established.",
+  "what_separated_top": "Ranks 1 to 5 have two things in common: charts they generated themselves, and a separate model or pipeline for scatter plots. They built their own chart generators on top of the host's data to train the end-to-end model (MatCha or DePlot), and ranks 4 and 5 describe extending them from error analysis on real charts. Ranks 1, 3, 4 and 5 took scatter plots out of that model and solved them with a separate point detector (at 960 to 1280 pixels on the cropped plot area at ranks 1 and 4), which carried 0.28 to 0.30 of a private score of 0.69 to 0.72 where the total is known. Of the silver teams read here, ranks 14 and 40 also used MatCha with a scatter detector, while ranks 13, 20 and 28 used detection and OCR pipelines without an end-to-end model for the values. None of the five names a chart generator of its own: rank 40 added public synthetic charts, and ranks 14, 20 and 28 added data from ICDAR or the ICPR 2022 CHART dataset. The only one that reports a private scatter score (rank 28) reached 0.19.",
+  "leaderboard_note": "Private scores: rank 1 0.72 (from the write-up), rank 3 0.71, rank 4 0.69, rank 7 0.67, rank 10 0.66, rank 11 (last gold) 0.61, rank 12 (first silver) 0.61, rank 49 0.45. The bronze cutoff was not established. The six teams read whose public and private totals are both known all lost score from public to private: ranks 1, 3 and 4 went from 0.86-0.87 to 0.69-0.72, rank 7 from 0.86 to 0.67, rank 28 from 0.66 to 0.49, rank 40 from 0.74 to 0.47. Per chart type, scatter contributed 0.09-0.10 of the public score and 0.28-0.30 of the private score for ranks 1, 3, 4 and 5, while at rank 1 line fell from 0.32 to 0.13 and vertical bar from 0.39 to 0.26. Rank 3 writes that it dropped only 2 spots and that any team at 0.86+ public could have won.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "44 rows of ranks 3 to 49 came back. The rows of ranks 1, 2, 5, 6 and 13 were missing, and the page gave no team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Only the data conventions came back (chart types, histograms scored as categorical x). The metric definition, the team count and the dates were not in the extract."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Read at offset 285000. Gives the metric name, 608 teams, and write-ups for ranks 1, 2, 3, 4, 5, 6, 7, 13, 14, 20, 28, 40."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list. Nine titled threads came back, among them the pinned 'Update on acceptable licenses for datasets/pre-trained models' (discussion 417668, 57 comments)."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/398234",
+      "kind": "kaggle_discussion",
+      "access": "search_summary",
+      "note": "Nicholas Broad's Donut baseline thread. The search summary says a later comment of his puts Matcha at 0.65 against 0.44 for Donut on the public leaderboard."
+    },
+    {
+      "url": "https://www.kaggle.com/code/nbroad/donut-infer-lb-0-44-benetech",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public baseline notebook, linked from the rank 2 write-up. The public score 0.44 is in its name."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/discussion/418431",
+      "kind": "kaggle_discussion",
+      "access": "not_accessed",
+      "note": "'Chart-specific scores and finetuning process | solution summary' by Benedikt Droste, rank unknown. The proxy returned the page shell without the post."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "benetech-making-graphs-accessible/r1",
+      "rank": 1,
+      "team": "yumeneko (name from the write-up URL; the leaderboard row was missing from the extract; author handle kashiwaba)",
+      "medal": "gold",
+      "score": "0.72 private, 0.86 public (from the write-up)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/yumeneko-1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/benetech-making-graphs-accessible/discussion/418786"
+        },
+        {
+          "url": "https://www.kaggle.com/code/kashiwaba/benetech-1st-place-inference",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://github.com/KASSII/benetech_1st_place_train",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo two-step pipeline: a chart-type classifier, then DePlot end-to-end for bar, line and dot charts and a detection pipeline for scatter (CACHED for label boxes, DePlot for label text, YOLOX-l for the points). DePlot was first trained on all chart types with about 120k images, then fine-tuned again for vertical bar and line. The data was the host's set with noisy generated images removed, manually corrected ICDAR charts, and about 65k self-generated synthetic charts.",
+      "key_points": [
+        "Scatter by object detection instead of DePlot: public 0.06 / private 0.13 became public 0.10 / private 0.30 (YOLOX-l, input 1280, 50 epochs, about 12.5k images cropped to the plot area)",
+        "Chart-type-specific fine-tuning from the all-chart DePlot model (two more runs for vertical bar, one for line): public 0.78 to 0.81, private 0.53 to 0.55",
+        "Data work: about 100 generated images with noisy annotations removed; 1,406 annotated ICDAR images rechecked by hand; 1,903 unannotated ICDAR images pseudo-labeled with DePlot and manually corrected; about 65k self-generated charts (histograms, multi-line labels, bars with error bars) plus 10k from brendanartley's dataset",
+        "DePlot needed changes to train at all: the ground truth was rewritten to DePlot's own table format without the chart type, and the axes of horizontal bars were swapped to DePlot's convention and swapped back at inference",
+        "Chart classifier: convnext_large_384 and swin_large_patch4_window12_384 averaged, about 78k training and 4k validation images",
+        "Final per-type private scores: scatter 0.30, vertical bar 0.26, line 0.13, horizontal bar 0.01, dot 0.01"
+      ],
+      "what_didnt_work": [
+        "DePlot for scatter was not accurate enough whatever the author tried",
+        "Swapping Donut for DePlot without changing the ground-truth format did not train well",
+        "Chart-type-specific training for horizontal bar made CV worse, which the author puts down to the small amount of extracted data",
+        "Dot charts were not trained further because only generated dot data existed and they could not be validated",
+        "EasyOCR for label reading was considered and not adopted (rotation support, tuning effort)"
+      ],
+      "stack": ["deplot", "pix2struct", "yolox-l", "cached", "convnext-large", "swin-large", "adafactor", "synthetic-data", "pseudo-labeling", "icdar"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r2",
+      "rank": 2,
+      "team": "Hallstatt (name from the write-up title; the leaderboard row was missing from the extract)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/hallstatt-2nd-place-solution-updated-with-code-lin",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/benetech-making-graphs-accessible/discussion/418430"
+        },
+        {
+          "url": "https://github.com/rbiswasfc/benetech-mga",
+          "kind": "github",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://www.kaggle.com/code/conjuring92/a05-mga-split-pipe",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "The only top solution read that used no detector: image-to-text models fine-tuned from google/matcha-base for every chart type. Phase 1 adapted the backbone on about 700k self-generated synthetic plots, and phase 2 trained separate scatter and non-scatter models on synthetic charts plus real charts repeated 8 or 16 times. The write-up reports no scores.",
+      "key_points": [
+        "About 700k self-generated matplotlib plots (100k horizontal bar, 100k vertical bar and histogram, 100k dot, 200k line, 200k scatter), with underlying data from WikiTables (25%) and synthetic XY data (75%); the author says most of the competition time went into this dataset",
+        "Phase 1 mix: competition synthetic 60k x3, competition extracted 1.1k x16, the 700k self-generated plots, 25k from brendanartley's dataset",
+        "Phase 2: separate models for scatter and non-scatter, each trained on synthetic charts at x1 (41k of 49k samples for scatter, 68k of 87k for non-scatter) plus real charts repeated 16 times (scatter) or 8 times (non-scatter): extracted, about 1,100 single-series ICDAR images, about 700 Wikimedia Commons screenshots that were pseudo-labeled and manually corrected",
+        "Resolution was raised between phases: max_patches 2048 in phase 1, 4096 for non-scatter and 3072 for scatter in phase 2; AWP for the scatter model, EMA and gradient clipping in all phases",
+        "The output template states chart type, number of points, x-span and y-span before the values",
+        "Blur, noise, color and downscale augmentation was added because the extracted images were repeated many times"
+      ],
+      "what_didnt_work": [],
+      "stack": ["matcha-base", "pix2struct", "synthetic-data", "wikitables", "awp", "ema", "oversampling", "pseudo-labeling", "icdar"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r3",
+      "rank": 3,
+      "team": "CamemBert",
+      "medal": "gold",
+      "score": "0.71 private, 0.87 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/camembert-3rd-place-solution-matcha-object-detecti",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/benetech-making-graphs-accessible/discussion/418420"
+        }
+      ],
+      "summary": "A chart-type classifier routes each image to one of three pipelines: YoloX point detection plus CACHED for 'the other useful elements' for scatter, detection and clustering for dot plots, and an ensemble of four Matcha-base models for bars and lines. The team trained on generated data, including its own matplotlib charts, and used all extracted charts as validation because it judged the public leaderboard leaky.",
+      "key_points": [
+        "The team calls the public leaderboard leaky and the private set a different source, so it validated on all extracted charts while training on generated data only; Matcha and the classifiers were refit on all extracted data at the end",
+        "Charts generated with matplotlib from the values and text of the train set were 'the most valuable boost' (no number given)",
+        "Scatter: YoloX-m and YoloX-l ensembled with NMS, CACHED for 'the other useful elements', then interpolation with post-processing against OCR and detection errors: CV 0.67, public about 0.09, private 0.28",
+        "Four Matcha models with voting on the number of outputs and on categorical values and averaging of continuous values: +0.01 public; checkpoints after epoch 1 were averaged as a model soup",
+        "Dot plots: detect points, cluster them, map clusters to x-labels, and read the height of the uppermost point instead of counting points; validated on 20 images from Google Images, and probing put the test set at 100 to 125 dot plots",
+        "Matcha details: extra histogram chart type, extra cross-entropy loss on the chart type, decimal places fixed from the value range"
+      ],
+      "what_didnt_work": [
+        "Counting detected points for dot plots was not robust to detection mistakes",
+        "Retraining with ICDAR data in the last three days gave +0.01 public and nothing on private",
+        "Other ground-truth formats were worse than the nbroad Donut format without the prompt token",
+        "Yolo-v7 had to be replaced by YoloX after the first rule change, and matching its performance took about a week"
+      ],
+      "stack": ["matcha-base", "yolox", "cached", "nfnet-l2", "model-soup", "voting-ensemble", "matplotlib", "synthetic-data"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r4",
+      "rank": 4,
+      "team": "monnu & someya",
+      "medal": "gold",
+      "score": "0.69 private, 0.86 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/monnu-someya-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/benetech-making-graphs-accessible/discussion/418604. That form returned the page shell without the post; the writeups address from the leaderboard row returned the text."
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-benetechkonpezhen-rifan-ri",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "Recap deck in Japanese by a member of the 4th place team (Ikuya Tachimatsu). Fetched directly. It also summarizes the solutions of ranks 1 and 2."
+        }
+      ],
+      "summary": "DePlot end-to-end for bar, line and dot charts and a two-step YOLOX-x detector for scatter (plot area at 640, then points at 960 on the crop), with MatCha reading the axis minimum and maximum. The team's stated focus was data generation: 130,000 self-made matplotlib charts whose patterns came from analysing errors on the extracted charts and ICDAR.",
+      "key_points": [
+        "A cycle of finding error patterns on extracted charts and ICDAR and adding them to the generator: lines with no value on some tick labels, JPEG compression, symbols such as $ % comma and period, extended digits for small values, labels split across lines",
+        "DePlot data per epoch sampled by source: 1,000 competition generated (of 50,000), all 953 extracted, 1,000 ICDAR (of 4,177), 1,000 from brendanartley's 500k dataset, 2,000 own synthetic (of 120,000), 100 own histograms (of 10,000); 50 epochs, learning rate 2e-4",
+        "Scatter: plot-area detection with YOLOX-x at 640, point detection with YOLOX-x at 960 on the crop, trained on competition data plus 538 ICDAR scatter plots: public 0.09, private 0.29",
+        "The deck says that raising the image size improved accuracy a lot, and that adding multi-series charts with only the first series as ground truth helped",
+        "Own synthetic data helped line charts most, where it matters whether the line sits on a tick label",
+        "The deck reports, from another participant's probing, that about 60% of the private test set was scatter against under 20% of the training data"
+      ],
+      "what_didnt_work": [
+        "Predicting the corners of the plot area instead of the axis minimum and maximum",
+        "DETR and DETA instead of YOLOX (YOLOX was clearly better)",
+        "Blending models",
+        "The author did not probe the leaderboard for the chart-type shares and names this as a miss"
+      ],
+      "stack": ["deplot", "matcha", "yolox-x", "efficientnet-b0", "matplotlib", "synthetic-data", "icdar", "error-analysis"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r5",
+      "rank": 5,
+      "team": "QALN (name from the write-up URL; the leaderboard row was missing from the extract)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/qaln-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/benetech-making-graphs-accessible/discussion/418477"
+        },
+        {
+          "url": "https://www.kaggle.com/code/qdv206/benetech-5th-place-inference",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Matcha-base trained in three stages (chart classifier, all-chart series extraction, per-group fine-tunes) on synthetic charts from a modified chart-synthesizer, with a separate scatter pipeline of CACHED tick detection, a rotation classifier, a vietocr reader and a Mask R-CNN marker detector. After each training round the team found the low-scoring patterns on real charts and generated more of them.",
+      "key_points": [
+        "Repeating 'find low-scoring patterns on the validation set, add them to the generator' raised the public score from 0.74 to 0.82",
+        "Separate scatter pipeline (CACHED outputs, MobileNetV2 rotation classifier, vietocr with a ResNeXt50 encoder, Mask R-CNN with a CoaT backbone): scatter 0.09 public, 0.28 private, 'the key for us to survive the private test set'",
+        "Stage 3 fine-tunes per group for 5 epochs with more synthetic data: +50k vertical bar, +5k histogram and +5k dot; +50k horizontal bar; +200k line; +30k scatter",
+        "Validation was the extracted competition charts plus ICDAR, which also showed which patterns to emulate",
+        "Matcha settings: max patches 2048, max length 512, first 4 encoder layers frozen, Adafactor, histograms as a separate type mapped back to vertical bar, rounding that depends on the range of each series"
+      ],
+      "what_didnt_work": [
+        "Using the stage 2 extraction model as the chart classifier: adding a lot of synthetic data lowered classification accuracy, so a separate classifier stage was added",
+        "A simple CNN classifier was slightly worse than Matcha",
+        "Matcha handled scatter plots poorly"
+      ],
+      "stack": ["matcha-base", "chart-synthesizer", "cached", "mask-rcnn", "coat", "vietocr", "mobilenetv2", "adafactor", "synthetic-data"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r6",
+      "rank": 6,
+      "team": "DD (name from the write-up URL; the leaderboard row was missing from the extract; authors christofhenkel and darraghdog)",
+      "medal": "gold",
+      "score": "0.87 public (from the write-up); private score not in the extract",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/dd-6th-place-solution-deplot-unet-postprocessing",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/benetech-making-graphs-accessible/discussion/418466"
+        },
+        {
+          "url": "https://www.kaggle.com/code/christofhenkel/benetech-6th-place-dd/notebook",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A four-seed blend of one DePlot model for all chart types, with a U-Net that counts scatter points and corrects the number of points DePlot emits. The team added real charts from a commercially available subset of PubMed articles, pseudo-labeled and manually reviewed, and gives a public-score ablation from 0.71 to 0.87.",
+      "key_points": [
+        "Scatter post-processing: a U-Net (EfficientNet-B7 encoder) with NMS predicts the point count; extra DePlot points are dropped and missing ones filled with the mean: +0.05 public at 512x512, +0.01 for 768x768, +0.01 for three U-Nets",
+        "Input size 1024 to 2048 patches: +0.03 public",
+        "External real data from PubMed (about 8,000 bar and line samples pseudo-labeled and manually reviewed, about 1,000 scatter samples completed by hand): +0.02 public",
+        "Numerical labels were rounded to buckets (about 5 between tick labels, or about 40 over the data range) so that the target is learnable",
+        "Inner ensembling: decoder predictions of the four seeds are averaged at each greedy decoding step (+0.01); a second decoder learns the reversed sequence as an auxiliary loss",
+        "Trained on all extracted data and about 20% of the generated data chosen by difficulty; pretraining on brendanartley's 500k images, full fit and Pixeldropout gave +0.01 each"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deplot", "pix2struct", "unet", "efficientnet-b7", "nms", "pixeldropout", "seed-blend", "pseudo-labeling", "pubmed"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r7",
+      "rank": 7,
+      "team": "Thanh Hau Nguyen",
+      "medal": "gold",
+      "score": "0.67 private, 0.86 public, CV 0.871",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/thanh-hau-nguyen-7th-place-solution-no-external-da",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/thanhhau097a/bmga-submission-0-86",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A solo gold without external or self-generated data and without an end-to-end model: a chain of a chart classifier, text detection and recognition, object detectors for ticks, scatter points and bars, and segmentation for lines, joined by geometric rules. The author chose this because an end-to-end baseline trained on the host data alone performed poorly.",
+      "key_points": [
+        "Host data only: the extracted set was split 50/50 into training and validation, all generated data went into training, and the final weights were retrained on all data",
+        "CV 0.871 on 559 extracted files and public 0.86, but private 0.67",
+        "Values come from geometry: labels and ticks are paired by IoU along the x direction, bar tops are projected onto the y axis and interpolated between the two nearest ticks",
+        "Rules for the hard cases: a bar chart is a histogram when the segmented bars cover more than 95% of the span between the first and last bar; horizontal bars are rotated and handled as vertical; y-label values are kept as the longest increasing sequence to absorb OCR errors",
+        "Pretrained DePlot was kept as a fallback and fired on one of the 559 CV files"
+      ],
+      "what_didnt_work": [
+        "An end-to-end baseline (Donut, DePlot, Matcha are named) trained on the host data only did not perform well",
+        "The pretrained text recognizer drops spaces, which needed a separate word detector"
+      ],
+      "stack": ["efficientnetv2-s", "object-detection", "segmentation", "text-detection", "ocr", "rule-based", "deplot"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r13",
+      "rank": 13,
+      "team": "author of the 13th place write-up (Liam Nguyen, handle namgalielei; the write-up URL starts with 'the-nam'; the leaderboard row was missing from the extract)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/the-nam-13th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/benetech-making-graphs-accessible/discussion/418321"
+        }
+      ],
+      "summary": "A modular pipeline on the host data only: a U-Net with an auxiliary head for plot area and chart type, PaddleOCR for text, Mask R-CNN for bars, scatter points and dots, a U-Net++ for lines, and rule-based association of data to ticks. The author lists external data, more detector types and generative (end-to-end) models as things there was no time to try.",
+      "key_points": [
+        "U-Net with an eca_nfnet_l1 backbone predicts the plot bounding box by segmentation and the chart type with an auxiliary head, three folds ensembled",
+        "PaddleOCR ppOCRv3: MobileNetV3-DBNet text detection fine-tuned on competition data, pretrained recognition, each crop read unrotated and rotated by 90 degrees and the more confident result kept",
+        "Mask R-CNN ResNet50 for bars, scatter points and dots; U-Net++ with EfficientNet-B5 for lines, with line masks labeled semi-automatically by OpenCV thresholding",
+        "No external or synthetic data"
+      ],
+      "what_didnt_work": [
+        "Not tried for lack of time, by the author's own list: external datasets, a wider range of detection and instance segmentation models, generative models"
+      ],
+      "stack": ["unet", "eca-nfnet-l1", "paddleocr", "mask-rcnn", "unet++", "efficientnet-b5", "rule-based"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r14",
+      "rank": 14,
+      "team": "penguin46",
+      "medal": "silver",
+      "score": "0.60 private",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/penguin46-14th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "MatCha-base (Pix2Struct) for non-scatter charts trained on a small mostly real set, and for scatter a YOLOX detector at image size 480 followed by template matching of the marker and a parameter-free robust regression from tick positions to values. The training data list names no self-generated synthetic data.",
+      "key_points": [
+        "Pix2Struct training data was small: 1,118 extracted, 999 generated, and ICDAR (1,286 labeled plus 2,988 pseudo-labeled or hand-labeled)",
+        "Scatter: YOLOX at im_size 480 finds points and axis text; the most confident point becomes a template that is matched over the image, and candidates are placed greedily when they reduce the L2 error against the original image; 0.51 on extracted scatter",
+        "Axis calibration by the median of slopes and intercepts over all pairs of points, chosen because RANSAC and Huber need scale parameters that overfit a small dataset",
+        "Chart classifier ResNet18d with 0.995 accuracy on extracted data",
+        "MatCha settings: max_patches 2048, max_length 512, lr 1e-5"
+      ],
+      "what_didnt_work": [],
+      "stack": ["matcha-base", "pix2struct", "yolox", "template-matching", "robust-regression", "resnet18d", "icdar", "pseudo-labeling"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r20",
+      "rank": 20,
+      "team": "want to be competition expert",
+      "medal": "silver",
+      "score": "0.53 private",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/want-to-be-competition-expert-20th-place-solution-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/benetech-making-graphs-accessible/discussion/418389"
+        },
+        {
+          "url": "https://github.com/SamratThapa120/benetech-making-graphs-accessible",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A four-week solo entry with no end-to-end model: one YOLOv7-X detects axis labels, the chart box and the data points for every chart type and also gives the chart type, a fine-tuned EasyOCR reads the labels, and values come from linear interpolation between label positions.",
+      "key_points": [
+        "Point coordinates for detector training were computed from the host annotations by interpolating tick coordinates against label values; inference inverts the same mapping",
+        "The ICPR 2022 CHART dataset raised OCR accuracy from 84% to 89%",
+        "Heuristics: drop points outside the chart box, restrict label positions relative to the box, and take tick positions from the label box centers because label detection was more precise than tick detection",
+        "The author says the approach works relatively well for scatter compared with Donut"
+      ],
+      "what_didnt_work": [
+        "About 25% of predictions score 0 because the number of predicted points does not match, mostly one or two missed points on non-scatter charts",
+        "End-to-end models such as Donut were not tried for lack of time"
+      ],
+      "stack": ["yolov7-x", "easyocr", "linear-interpolation", "rule-based", "icpr-2022-chart"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r28",
+      "rank": 28,
+      "team": "\"compleX\"[::-1]",
+      "medal": "silver",
+      "score": "0.49 private, 0.66 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/complex-1-28th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A pipeline of ResNet34 classifiers, one FasterRCNN (ResNet50-FPN) detector per element type, Donut for rotated x tick labels only, and PaddleOCR plus TrOCR for text, with a lot of post-processing. Extra images came from the ICPR 2022 CHART dataset with boxes added by scripts or by hand; no synthetic data is mentioned.",
+      "key_points": [
+        "Per chart type, public / private: scatter 0.06 / 0.19, line 0.26 / 0.08, vertical bar 0.33 / 0.20, horizontal bar 0.01 / 0.01, dot 0.00 / 0.01",
+        "FasterRCNN ResNet50-FPN detectors for bars, line points, tick marks and tick labels, and one combined model for scatter points and dots",
+        "The size of the boxes made from point annotations had a big effect: 18px for line points, 16px for scatter points and tick marks, 2px margin on tick labels",
+        "TrOCR for single-line text, PaddleOCR to split multi-line text, Donut only on patches below the x axis with rotated labels"
+      ],
+      "what_didnt_work": [],
+      "stack": ["faster-rcnn", "resnet50-fpn", "resnet34", "donut", "paddleocr", "trocr", "icevision", "fastai", "icpr-2022-chart"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/r40",
+      "rank": 40,
+      "team": "Expensive AC",
+      "medal": "silver",
+      "score": "0.47 private, 0.74 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/expensive-ac-40th-place-solution-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/code/alejopaullier/benetech-matcha-train-0-74",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "One Matcha-base model for vertical bar, horizontal bar, line and dot charts and, for scatter, an EfficientDet point detector with Donut reading the axis labels. The data was the host's images plus about 5k public generated images per chart type. The write-up tracks progress by public leaderboard score, from 0.20 to 0.74, and the team finished at 0.47 private.",
+      "key_points": [
+        "Public leaderboard path: 0.20, 0.47 (post-processing of Donut outputs), 0.50, 0.56 (a vanilla Matcha that finally trained), then 0.61, 0.64, 0.69, 0.71, 0.74",
+        "Scatter: EfficientDet with a tf_efficientnetv2_s backbone, boxes above p 0.22 kept, about 50% exact-match on scatter plots; a second EfficientDet finds the plot area and values come from cross-multiplication with the axis limits",
+        "Extra data was brendanartley's code-generated images, about 5k per chart type; it helped every type except scatter",
+        "max_patches raised from 512 to 1024; Matcha first trained on 75% of the extracted images with 25% held out, then on all of them"
+      ],
+      "what_didnt_work": [
+        "Separate models per chart type",
+        "Adding 10k or 25k instead of 5k generated images per chart type: gains plateaued, which the author puts down to the low variance of the generated images",
+        "Balanced sampling and oversampling of extracted images",
+        "max_patches 1536: no gain for more VRAM and time",
+        "Color augmentations, other pretrained weights (statista, chartqa, plotqa), separate Matcha models for the x and y axis, Weighted Boxes Fusion, a larger detector backbone"
+      ],
+      "stack": ["matcha-base", "donut", "efficientdet", "efficientnetv2-s", "onecyclelr", "public-synthetic-data"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "benetech-making-graphs-accessible/i1",
+      "title": "Scatter plots were solved by a separate point detector instead of the end-to-end model, and scatter carried 0.28 to 0.30 of the private score at ranks 1, 3, 4 and 5",
+      "category": "problem_framing",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1, 3, 4, 5 and 7 took scatter out of the end-to-end model and detected the points: YOLOX-l at input 1280 on plot-area crops (rank 1), YoloX-m and YoloX-l ensembled with NMS (rank 3), YOLOX-x at 640 for the plot area and at 960 for the points (rank 4), Mask R-CNN with a CoaT backbone (rank 5), an unnamed object detector (rank 7). For the axes, ranks 1 and 5 took label positions from CACHED, rank 3 used CACHED for 'the other useful elements', rank 4 read the axis minimum and maximum with MatCha, and rank 7 detected the ticks with another object detector. Rank 6 kept DePlot for the values and used a U-Net to fix the number of points. Rank 2 is the exception with a dedicated Matcha scatter model.",
+      "field_did": "The configuration without the idea is the end-to-end model for scatter, which is what the public Donut and Matcha notebooks did for every chart type: for rank 1, DePlot on scatter scored public 0.06 and private 0.13. The silver teams read here did detect scatter points, but with generic or low-resolution detectors: FasterRCNN ResNet50-FPN at rank 28 (scatter 0.19 private), EfficientDet with about 50% exact match at rank 40, YOLOX at image size 480 with template matching at rank 14.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A chart scores zero unless the number of points is exactly right, and scatter plots hold dozens of small, overlapping markers that a text decoder miscounts. Scatter was also a far larger part of the private set than of the public set, so a weakness that cost little on the public leaderboard decided the final ranking.",
+      "impact": "Rank 1: scatter by DePlot public 0.06 / private 0.13, by detection public 0.10 / private 0.30. Rank 28's detector reached 0.19 private on scatter.",
+      "transfer": "When one class of inputs needs an exact count of many small objects and the metric gives no partial credit for a wrong count, route that class to a detector at high resolution on a crop instead of asking a sequence model to enumerate the objects.",
+      "ranks": [1, 3, 4, 5, 6, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/yumeneko-1st-place-solution",
+          "quote": "Only scatter was not accurate enough with Deplot no matter how I tried",
+          "note": "Scatter section, with the scores for DePlot and for object detection"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/qaln-5th-place-solution",
+          "quote": "is the key for us to survive the private test set",
+          "note": "About the separate scatter pipeline; scatter 0.09 public, 0.28 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/camembert-3rd-place-solution-matcha-object-detecti",
+          "quote": "This proved to be ideal for this competition as object detection compensated for end-to-end weaknesses."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/complex-1-28th-place-solution",
+          "note": "Per-chart-type table: scatter 0.06 public, 0.19 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/monnu-someya-4th-place-solution",
+          "note": "YOLOX-x at 640 for the plot area and at 960 for the points on the crop; scatter 0.09 public, 0.29 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/dd-6th-place-solution-deplot-unet-postprocessing",
+          "note": "DePlot values with a U-Net that predicts the number of scatter points"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/thanh-hau-nguyen-7th-place-solution-no-external-da",
+          "quote": "Detect scatter points using object detection models.",
+          "note": "Ticks are found by another object detection model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/hallstatt-2nd-place-solution-updated-with-code-lin",
+          "note": "The exception: a dedicated Matcha scatter model"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["scatter plot", "point detection", "yolox", "exact count", "hybrid pipeline", "end-to-end vs detection", "chart to table"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/i2",
+      "title": "Own chart generators, extended at ranks 4 and 5 in a loop of error analysis on real charts, on top of the host's generated set and public synthetic data",
+      "category": "synthetic_data_generation",
+      "gap_type": "data_advantage",
+      "winners_did": "Ranks 1 to 5 each wrote a generator: about 65k charts at rank 1, about 700k at rank 2 (with WikiTables as a source of values), matplotlib charts from the values and text of the train set at rank 3, 130,000 at rank 4, and a modified chart-synthesizer at rank 5. Ranks 4 and 5 describe the loop: train, find the patterns that score low on extracted charts and ICDAR, generate many charts with those patterns, repeat.",
+      "field_did": "Rank 40 (silver) added only brendanartley's public code-generated images, about 5k per chart type, saw no gain from 10k or 25k, and explains the plateau by the low variance of those images. Rank 14 trained Pix2Struct on 999 generated and about 5,400 real charts, and its data list names no generator of its own. Ranks 13, 20 and 28 used no synthetic data beyond the host's, and rank 13 lists external data among the things it had no time for.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test set was extracted real charts, the host's 60,000 generated charts were not diverse enough to generalize, and only 1,118 extracted charts came with labels. More copies of the same generator add nothing, as rank 40 found; charts that reproduce the specific failure patterns of real ones (a line that starts off a tick, symbols in labels, multi-line labels, blur) do.",
+      "impact": "Rank 5: public 0.74 to 0.82 from repeating the loop. Rank 3 calls its matplotlib charts the most valuable boost, without a number.",
+      "transfer": "When labeled real data is scarce and the input can be rendered from code, write your own generator early and extend it from the errors on a held-out real set; adding more samples from an unchanged generator stops helping quickly.",
+      "ranks": [1, 2, 3, 4, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/qaln-5th-place-solution",
+          "quote": "We made the rise from 0.74 to 0.82 public LB simply by repeating this process multiple times."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/camembert-3rd-place-solution-matcha-object-detecti",
+          "quote": "The most valuable boost we got by generating additional charts using matplotlib."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/monnu-someya-4th-place-solution",
+          "quote": "Our key focus of this competition is data generation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/expensive-ac-40th-place-solution-code",
+          "quote": "if there is not that much variance in additional generated images no matter how many images you add",
+          "note": "List of things that did not work: 5k, 10k and 25k extra generated images per chart type"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/the-nam-13th-place-solution",
+          "note": "The author's list of things there was no time to try includes external datasets"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/yumeneko-1st-place-solution",
+          "quote": "I generated about 65k synthetic data myself."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/hallstatt-2nd-place-solution-updated-with-code-lin",
+          "note": "About 700k self-generated plots by type; 25% of the values from WikiTables"
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-benetechkonpezhen-rifan-ri",
+          "quote": "間違いやすいパターンを見つけ、データに追加するサイクルが効いた",
+          "note": "Rank 4 recap deck: the cycle of finding error patterns and adding them to the data"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["synthetic data", "data generation", "matplotlib", "error analysis", "data-centric", "chart synthesizer", "sim-to-real"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/i3",
+      "title": "The number of points was predicted or corrected separately, because a wrong count zeroes the chart",
+      "category": "metric_optimization",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 6 predicted the scatter point count with a U-Net and NMS and then dropped or filled DePlot's outputs to match it. Rank 3 took a vote among four Matcha models on the number of outputs before averaging values, and for dot plots read the height of the top point instead of counting points. Rank 2 made the model state the number of points at the start of its output template.",
+      "field_did": "Rank 20 reports that about 25% of its predictions score zero because the number of points is off, mostly by one or two points on non-scatter charts, and had no correction step. Rank 40 patched lengths after the fact by taking the longer of the x and y series and filling with the mean.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric compares series only when their lengths match, so one missed or extra point costs the whole chart, however accurate the values are. A count obtained from a second model or from a vote is more reliable than the length of one decoded sequence.",
+      "impact": "Rank 6: +0.05 public from U-Net count post-processing on scatter. Rank 3: +0.01 public from the four-model vote.",
+      "transfer": "When the metric gives zero for a prediction of the wrong length, treat the length as its own prediction target: estimate it with a separate model or a vote and force the output to that length.",
+      "ranks": [2, 3, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/dd-6th-place-solution-deplot-unet-postprocessing",
+          "quote": "For scatter plots we used a U-Net (EfficientNet-B7 encoder) + non maximum suppression (NMS)",
+          "note": "Ablation list of public scores: scatter post-processing with U-Net at 512x512 +0.05"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/camembert-3rd-place-solution-matcha-object-detecti",
+          "quote": "Counting points is not really robust to detection mistakes",
+          "note": "Dot plots; the ensembling section describes voting on the number of outputs"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/want-to-be-competition-expert-20th-place-solution-",
+          "quote": "about 25% of the predictions made by the model automatically get scored 0, because of mismatching number of predictions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/hallstatt-2nd-place-solution-updated-with-code-lin",
+          "note": "Output template: the number of x and y points follows the chart type and precedes the values"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["all-or-nothing metric", "sequence length", "point count", "voting", "unet counting", "post-processing"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/i4",
+      "title": "One model trained on all chart types first, then fine-tuned per chart type or chart group",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 trained DePlot on all chart types and then ran further fine-tunes for vertical bar and for line. Rank 2 adapted matcha-base on about 900k mostly synthetic images and then trained a scatter and a non-scatter model on smaller mixes of about 49k and 87k samples, in which real charts were repeated 16 and 8 times but synthetic charts still made up most of the samples. Rank 5 trained an all-chart model for 10 epochs and then four group models for 5 epochs each with added synthetic data for that group.",
+      "field_did": "Without the second phase, rank 1's all-chart model scored public 0.78 and private 0.53. Rank 40 (silver) kept one Matcha model for all non-scatter types and lists separate models per chart type and oversampling of extracted images among the things that did not help. The idea was not required for gold: rank 6 used a single DePlot for all chart types.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The synthetic mix teaches the reading skill, but the test charts are real and each chart type fails in its own way. A second phase on one group lets the model specialize without losing what the first phase learned, and a larger share of real charts in it, as at rank 2, moves the model toward the test distribution; rank 5 added synthetic charts of the group instead. Where a group had too little real data (horizontal bar at rank 1) the second phase hurt.",
+      "impact": "Rank 1: public 0.78 to 0.81 and private 0.53 to 0.55 from chart-type-specific fine-tuning.",
+      "transfer": "When most training data is synthetic and the test data is real, finish with a fine-tune on oversampled real samples per sub-type, and skip the sub-types that have too few real samples to validate the step.",
+      "ranks": [1, 2, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/yumeneko-1st-place-solution",
+          "quote": "The scores for vertical_bar and line were slightly improved by this method.",
+          "note": "Specific Chart-type Train, with the scores before and after"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/hallstatt-2nd-place-solution-updated-with-code-lin",
+          "quote": "I created separate models for scatter and non-scatter plots",
+          "note": "Datamix tables: real charts at x8 and x16, synthetic charts at x1"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/qaln-5th-place-solution",
+          "quote": "finetune separate models for 5 epochs with each chart type group",
+          "note": "After 10 epochs on all chart types; lists the synthetic charts added per group"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/expensive-ac-40th-place-solution-code",
+          "note": "List of things that did not work: separate models per chart type, oversampling of extracted images"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["two-phase training", "staged fine-tuning", "domain adaptation", "oversampling", "per-class models", "synthetic to real"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/i5",
+      "title": "Larger inputs than the public default: 2048 to 4096 patches for the image-to-text model and 960 to 1280 pixels for the scatter detector",
+      "category": "input_representation",
+      "gap_type": "scale_compute",
+      "winners_did": "Rank 6 moved DePlot from 1024 to 2048 patches. Rank 2 trained at 2048 patches and fine-tuned at 4096 (non-scatter) and 3072 (scatter). Rank 5 used 2048. For scatter detection rank 1 ran YOLOX-l at 1280 and rank 4 YOLOX-x at 960 on the plot crop, and the rank 4 deck says the larger image size improved accuracy a lot.",
+      "field_did": "Rank 40 (silver) raised max_patches from 512 to 1024 and stopped there, reporting that 1536 gave no gain for more VRAM and time. Rank 14 ran its scatter detector at image size 480, though its MatCha model already used 2048 patches.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Tick labels and scatter markers are a few pixels wide, so reading values to the precision the metric rewards needs resolution. The gain shows only when the rest of the pipeline is good enough to use it, which may be why rank 40 saw none at 1536.",
+      "impact": "Rank 6: +0.03 public from 1024 to 2048 patches.",
+      "transfer": "When the answer depends on small text or small markers, test a doubling of the input size on your best model before concluding that resolution does not help, and budget the training time for it.",
+      "ranks": [1, 2, 4, 5, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/dd-6th-place-solution-deplot-unet-postprocessing",
+          "note": "Ablation list of public scores: 1024 to 2048 tokens +0.03"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/hallstatt-2nd-place-solution-updated-with-code-lin",
+          "note": "Training table: max_patches 2048 in phase 1, 4096 and 3072 in phase 2"
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-benetechkonpezhen-rifan-ri",
+          "quote": "特に画像サイズを上げると精度が大きく向上した",
+          "note": "Rank 4 recap deck, scatter point detection"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/expensive-ac-40th-place-solution-code",
+          "note": "max_patches raised from 512 to 1024; 1536 listed as no gain"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/yumeneko-1st-place-solution",
+          "note": "YOLOX-l at input size 1280 on plot-area crops"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/qaln-5th-place-solution",
+          "quote": "Max patches 2048, max length 512."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["resolution", "max_patches", "pix2struct", "image size", "small objects", "compute"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/i6",
+      "title": "Real extracted charts were kept as the validation set and steered the work; rank 3 also called the public leaderboard leaky",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 3 states that the public leaderboard is leaky and that the private set comes from other sources, so it trained on generated data and validated on all extracted charts. Rank 5 validated on extracted charts plus ICDAR and used the low-scoring patterns to decide what to generate. Rank 4 judged its generated data on extracted charts and ICDAR. Rank 7 held out half of the extracted charts (CV 0.871 on 559 files).",
+      "field_did": "Rank 40 held out 25% of the extracted images at first, but its write-up tracks every step by public leaderboard score, from 0.20 to 0.74, and it finished at 0.47 private. The write-ups of ranks 13 and 20 state no validation scheme, rank 14 gives scores on extracted charts without describing a split, and rank 28 has a section on validation schemes that consists of diagrams, which were not read. No source read shows how the wider field validated.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The test set held only extracted charts and, as rank 3 puts it, the private part came from other sources than the public part, so a score on generated charts or on the public leaderboard overstated progress. A real-chart validation set did not predict the private score either (rank 7: CV 0.871, private 0.67), but it pointed the data work at real failure patterns instead of at the public set.",
+      "impact": "No ablation. Public to private: 0.87 to 0.71 at rank 3 and 0.86 to 0.69 at rank 4, against 0.74 to 0.47 at rank 40; the difference has other causes as well.",
+      "transfer": "When the training set is mostly synthetic and the test set is real, validate only on the real part, even if it is small, and use it for error analysis; expect the absolute score to move on private if the private data comes from other sources.",
+      "ranks": [3, 4, 5, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/camembert-3rd-place-solution-matcha-object-detecti",
+          "quote": "Public LB is leaky, we need to create models that generalize to new data sources."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/qaln-5th-place-solution",
+          "quote": "If the model struggles with certain plot patterns, we can generate a large number of plots with these patterns"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/thanh-hau-nguyen-7th-place-solution-no-external-da",
+          "note": "Extracted set split 50/50; best CV 0.871, public 0.86, private 0.67"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/expensive-ac-40th-place-solution-code",
+          "note": "Progress reported as public leaderboard scores from 0.20 to 0.74"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/monnu-someya-4th-place-solution",
+          "quote": "The generated graphs were evaluated using the competition dataset (extracted) and the ICDAR dataset.",
+          "note": "Also gives the totals 0.86 public and 0.69 private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/leaderboard",
+          "note": "Private score of rank 40: 0.47"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["validation", "public lb trust", "leaky leaderboard", "real vs synthetic validation", "shake-up", "distribution shift"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/i7",
+      "title": "Leaderboard probing could measure the chart-type shares of the test set; rank 3 did it for dot plots only, and ranks 3 and 4 regret not having probed more",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 3 probed the leaderboard and estimated 100 to 125 dot plots in the test set; its dot pipeline was validated on 20 images from Google Images. The rank 4 deck reports that another participant's probing put scatter at about 60% of the private test set, against under 20% of the training data.",
+      "field_did": "The rank 4 author did not probe, although it was possible, and names this as a miss that bears on strategy for anyone aiming at the top. Rank 3 did not probe for scatter and writes that this would have been helpful. Rank 1 left dot plots at the all-chart model because they could not be validated. No source read says how many teams probed.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Each chart type needed its own pipeline and its own data, so effort had to be divided among types. The shares in the test set differed strongly from the shares in the training set, and for scatter the public and private shares differed as well, so only a measurement could show where the effort would pay.",
+      "impact": null,
+      "transfer": "When the test set mixes sub-tasks that need separate pipelines and the submission format allows it, submit one sub-task at a time early to measure each share, and divide the remaining time by those shares.",
+      "ranks": [3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/camembert-3rd-place-solution-matcha-object-detecti",
+          "note": "Validation section: the team estimated 100 to 125 dots in the test set via probing"
+        },
+        {
+          "url": "https://speakerdeck.com/k951286/kaggle-benetechkonpezhen-rifan-ri",
+          "quote": "LB probingは可能だったのにできなかった",
+          "note": "Rank 4 recap deck, reflections; the next line reads 戦略に大きく関わるので、上位狙うならやるべきだった"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["lb probing", "test set composition", "class shares", "effort allocation", "scatter share"]
+    },
+    {
+      "id": "benetech-making-graphs-accessible/i8",
+      "title": "Extra real charts, pseudo-labeled and then corrected by hand, added a little on top of synthetic data and did not separate gold from silver",
+      "category": "external_data",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 rechecked 1,406 annotated ICDAR charts and pseudo-labeled 1,903 unannotated ones with DePlot before correcting them by hand. Rank 2 labeled about 700 Wikimedia Commons screenshots the same way and added about 1,100 ICDAR charts. Rank 6 took about 9,000 charts from a commercially available subset of PubMed articles, pseudo-labeled them, and reviewed or completed them by hand. Rank 4 sampled 1,000 of 4,177 ICDAR charts per epoch.",
+      "field_did": "Without the external real data rank 6 scored 0.02 lower on the public leaderboard, and rank 3's late ICDAR retraining gave +0.01 public and nothing on private. The silver teams read are mixed: rank 14 also trained on ICDAR with 2,988 pseudo-labeled or hand-labeled charts, ranks 20 and 28 used the ICPR 2022 CHART data for OCR and detectors, rank 13 names external data as untried, and rank 40 used none.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Real charts are the test domain, so every labeled real chart is worth more than a generated one, but the public sets were small and close to what the host had already extracted. The measured gains (+0.01 to +0.02 public) were smaller than those of the generator loop at rank 5 (+0.08 public) and of the scatter detector at rank 1 (+0.04 public, +0.17 private).",
+      "impact": "Rank 6: +0.02 public from external data. Rank 3: +0.01 public and no private gain from ICDAR retraining.",
+      "transfer": "When a public dataset from the test domain exists, add it with pseudo labels and a manual pass, but do not expect it to replace targeted synthetic data; measure its gain before spending labeling days on it.",
+      "ranks": [1, 2, 4, 6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/dd-6th-place-solution-deplot-unet-postprocessing",
+          "note": "Ablation list of public scores: external data +0.02"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/hallstatt-2nd-place-solution-updated-with-code-lin",
+          "quote": "I used pseudo labelling, followed by manual correction, to generate the annotations."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/camembert-3rd-place-solution-matcha-object-detecti",
+          "note": "ICDAR retraining in the final three days: +0.01 public, nothing on private"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/penguin46-14th-place-solution",
+          "note": "Training data list: ICDAR 1,286 labeled plus 2,988 pseudo-labeled or hand-labeled"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/yumeneko-1st-place-solution",
+          "note": "1,406 annotated ICDAR images rechecked by hand; 1,903 unannotated ones pseudo-labeled with DePlot and corrected"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/benetech-making-graphs-accessible/writeups/monnu-someya-4th-place-solution",
+          "note": "Data table: ICDAR, 1,000 samples per epoch from 4,177"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["icdar", "external data", "pseudo labeling", "manual correction", "pubmed", "wikimedia", "small gain"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "The overview page returned only the data conventions, so the metric name and the team count (608) come from the index row, and the metric definition was not read; the all-or-nothing rule on the number of points is taken from the rank 4 deck and the rank 20 write-up. The leaderboard extract lacked the rows of ranks 1, 2, 5, 6 and 13: their team names (yumeneko, Hallstatt, QALN, DD, the-nam) come from the write-up URLs or titles, and the private scores of ranks 2, 5, 6 and 13 stay unknown. Every contrast write-up is from the silver zone (ranks 13 to 40); the index lists no write-up below rank 40, so nothing was read from the bronze zone or below, and the bronze cutoff was not established. The public Donut and Matcha baselines were not fetched; their scores come from the notebook name and a search summary. The figure of about 60% scatter in the private set is second-hand (the rank 4 deck citing another participant's probing). Rank 3 calls the public leaderboard leaky and mentions two rule changes without explaining them in the extract; the pinned thread on acceptable licenses was not read. Thread 418431 (a solution summary of unknown rank) returned a page shell. Quotes come from a small extraction model and may differ from the pages in punctuation."
+  }
+}

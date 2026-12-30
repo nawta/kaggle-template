@@ -1,0 +1,778 @@
+{
+  "schema_version": 1,
+  "slug": "tensorflow2-question-answering",
+  "title": "TensorFlow 2.0 Question Answering",
+  "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering",
+  "year": 2020,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["qa_reasoning", "token_classification"],
+  "traits": [
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "external_data_allowed",
+    "threshold_sensitive_metric",
+    "class_imbalance",
+    "long_sequences",
+    "large_data",
+    "tiny_public_lb",
+    "high_shakeup",
+    "multi_stage_pipeline"
+  ],
+  "metric": "micro F1 over long and short answers together (NQMicroF1)",
+  "n_teams": 1233,
+  "summary": "For each real user question and a full Wikipedia page from Google's Natural Questions, predict the long answer (one of the page's HTML candidates), the short answer (token span, YES or NO), or leave either blank. A prediction counts only when its token indices match a label exactly, a prediction where no answer exists is a false positive, and long and short answers go into one micro F1, so the decision to leave an answer blank carries a large part of the score. Inference ran in a notebook without internet, in under 3 hours on GPU, on a hidden test set.",
+  "baseline": "The common starting point was bert-joint, the organizers' BERT-large model for Natural Questions with span heads and an answer-type classifier, shared as a public notebook with a trained checkpoint (prokaj's 'bert-joint-baseline-notebook', which ranks 9 and 44 name as their base). A PyTorch reimplementation on GitHub puts the TensorFlow baseline at 0.57 to 0.58 public. Forks of it reached the bronze zone: rank 91 (0.62319) ran a fork without fine-tuning any model, and rank 66 (0.62633) fine-tuned bert-joint with the paper's 2% negative sampling and changed inference flags and thresholds.",
+  "what_separated_top": "Ranks 3 and 7 found bert-joint hard to beat; ranks 4, 6, 7 and 9 built on it and rank 3 kept its preprocessing. Gold teams trained their own models from stronger pretrained weights: whole-word-masking BERT-large (ranks 1, 2, 4, 7 and 9), RoBERTa-large (ranks 3 and 8) or ALBERT-xxlarge (rank 1), with fine-tuning on SQuAD or SQuAD 2.0 first at ranks 1 (its large models), 2, 3 (two of its three models), 6 and 7. Six of the eight gold teams read here changed how no-answer examples were sampled: more of them (ranks 2, 6, 7, 9) or harder ones (ranks 1 and 8). Rank 7 selected models and thresholds on the full NQ dev set, ranks 1 and 3 also validated on NQ dev, and ranks 6 and 8 took their thresholds from it. The bronze teams read here forked the public kernel with the default sampling or with no fine-tuning, and a team that was 3rd on the public leaderboard with post-processing rules built on answer-type logits fell to 21st.",
+  "leaderboard_note": "Rank 1 scored 0.71705, rank 2 0.71684, rank 3 0.70436. Gold cutoff (rank 12) 0.68578, first silver (rank 13) 0.68467, rank 49 0.63650. The bronze teams read here scored 0.62633 (rank 66) and 0.62319 (rank 91); the bronze cutoff was not established. Shake-up: the rank 21 team was 3rd on the public leaderboard (0.71 public, 0.67 private), the rank 7 team was 24th on public in the final week according to a member's comment, and rank 6 went from 0.71 public to 0.69 private. Rank 7 states that the public leaderboard held 346 examples.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "46 rows of ranks 1 to 49 came back. Ranks 4, 6 and 7 were dropped. No team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric definition, 1,233 teams, GPU notebooks under 3 hours, internet off, external data allowed, closed 2020-01-22."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Read at offset 570000. Lists write-ups for ranks 1, 2, 3, 4, 6, 7, 8, 9, 13, 17, 21, 23, 27, 30, 31, 44, 47 and a list of all solutions. Gives 1,240 teams."
+    },
+    {
+      "url": "https://www.kaggle.com/c/tensorflow2-question-answering/discussion/128832",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "'TF2.0 QA Medal Solutions' by Miyabon: rank, score and link of each medal write-up. Source of the scores of ranks 4, 6 and 7 and of the final ranks and scores of the two bronze write-ups (66th and 91st). It summarizes no approach."
+    },
+    {
+      "url": "https://github.com/ceshine/kaggle-tf2qa",
+      "kind": "github",
+      "access": "fetched",
+      "note": "README of a PyTorch reimplementation of the baseline: 'roughly same performance as the Tensorflow baseline', 0.57~0.58 public."
+    },
+    {
+      "url": "https://www.kaggle.com/prokaj/bert-joint-baseline-notebook",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "The public bert-joint notebook that ranks 9 and 44 name as their starting point. Its author placed 6th."
+    },
+    {
+      "url": "https://www.kaggle.com/code/mmmarchetti/tensorflow-2-0-bert-yes-no-answers",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Public notebook on the bert-joint baseline input. A search summary gives its best score as 0.59639. Nothing in this record rests on it."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "tensorflow2-question-answering/r1",
+      "rank": 1,
+      "team": "Guanshuo Xu",
+      "medal": "gold",
+      "score": "0.71705",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/guanshuo-xu-1st-place-solution-with-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127551. The extract gave a summary without verbatim quotes."
+        }
+      ],
+      "summary": "A solo PyTorch solution that trains on the long-answer candidates provided with the data, not on sliding windows of the page, and samples one negative candidate per document per epoch. Negatives for the final models are drawn in proportion to the probability a first model gives them (hard negative sampling). Five models (one BERT-base, two BERT-large WWM, two ALBERT-xxlarge v2) are averaged at word level, with BERT-base proposing the candidates that the large models score. The winning submission lowered both answer thresholds by 0.2 by hand.",
+      "key_points": [
+        "Hard negative sampling: a model trained with uniform sampling predicted the whole training set, and the normalized probabilities of the negative candidates were used to sample negatives for the later models. The author says this greatly improved performance and did not record the gain",
+        "Training unit is the provided long-answer candidate; each epoch samples one negative candidate per document",
+        "BERT-base proposes candidates so that the large models score only a subset; the five-model kernel ran in about an hour against a 3-hour limit",
+        "NQ dev with nq_eval.py, long F1 / short F1: BERT-base 0.618 / 0.457, BERT-large 0.679 / 0.541, ALBERT-xxl 0.700 / 0.555, ensemble 0.731 / 0.582",
+        "Lowering the long and the short threshold by 0.2 moved the ensemble from 0.66 public / 0.69 private to 0.71 / 0.71; the author calls the result unbelievable and did no systematic threshold tuning",
+        "Token probabilities are mapped to word level so that models with different tokenizers can be averaged after softmax, ALBERT weighted slightly higher",
+        "A 5-class answer-type head (no_answer, long_answer_only, short_answer, yes, no) plus span heads as in the baseline paper; long score is 1 - P(no_answer); the 9 HTML tags of the data were added as tokens; large models were tuned on SQuAD first"
+      ],
+      "what_didnt_work": [
+        "Uniform negative sampling gave unsatisfactory results",
+        "RoBERTa underperformed, possibly because of an implementation issue",
+        "XLNet did not run with the provided SQuAD code"
+      ],
+      "stack": ["pytorch", "huggingface-transformers", "bert-base-uncased", "bert-large-uncased-wwm", "albert-xxlarge-v2", "hard-negative-sampling", "candidate-level-training", "cascade", "squad-pretraining", "threshold-tuning"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r2",
+      "rank": 2,
+      "team": "DeepThought",
+      "medal": "gold",
+      "score": "0.71684",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/deepthought-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127333. The comments include statements by members of the rank 3 and rank 7 teams."
+        },
+        {
+          "url": "https://github.com/see--/natural-question-answering",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A single TF 2.0 model, BERT-large WWM fine-tuned on SQuAD, treated like SQuAD 2.0 with one more head: start and end logits for the short answer and a softmax over tokens that points at the opening HTML tag of the long answer, or at [CLS] when there is none. The author raised the share of empty-answer training windows to match the full dataset and names this as the main difference from other solutions. It also won the TF 2.0 prize.",
+      "key_points": [
+        "Empty-answer ratio set close to that of the full dataset, roughly as many empty samples as samples with a long answer; the very low ratio of the bert-joint paper could not reach a good score",
+        "Backbone on the leaderboard (public or private not stated): bert-large-uncased about 0.70, whole word masking about 0.72, WWM fine-tuned on SQuAD about 0.73",
+        "Local validation on a fixed holdout with a reimplemented metric: 0.563 on the full set (about 3,500 empty and 3,000 non-empty questions) against 0.722 on the non-empty questions only",
+        "Long answer needs one output only, the opening tag of the HTML box; the loss weights long and short equally, ((start + end) / 2 + long) / 2, and fixing a bug in this weighting raised public and private scores",
+        "2 epochs (1 to 4 tried), a little over 2 hours on TPU; HTML tags as custom tokens helped a bit",
+        "Submissions were locked about a week before the deadline"
+      ],
+      "what_didnt_work": [
+        "The very low empty-answer ratio from the bert-joint paper",
+        "RoBERTa-large scored about the same as bert-large-uncased (about 0.70), below the WWM BERT models",
+        "The author advises against early stopping on validation and says the sampling ratios matter more"
+      ],
+      "stack": ["tensorflow2", "huggingface-transformers", "bert-large-uncased-wwm-squad", "tpu", "negative-sampling", "single-model", "html-tokens"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r3",
+      "rank": 3,
+      "team": "in pytorch we trust",
+      "medal": "gold",
+      "score": "0.70436",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/in-pytorch-we-trust-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127339"
+        }
+      ],
+      "summary": "Three RoBERTa-large models in PyTorch that keep the organizers' bert-joint preprocessing, two of them fine-tuned on SQuAD 2.0 first. The team reworked how window predictions are aggregated into one span and how blanks are decided: a four-way threshold per model found by grid search, then a majority vote over the three thresholded models.",
+      "key_points": [
+        "Start and end token predictions of every window are mapped back to the original answer into an answer length x answer length heatmap, restricted (for example short spans under 30 tokens), and the argmax gives the span",
+        "Four thresholds per model (long type, short type, start, end) from a 4D grid search refined with scipy.optimize.minimize; the best submission used quantiles of the thresholds, not the values fit on dev",
+        "Voting over thresholded models beat blending before thresholding on public and private, although blending was better on validation",
+        "Three variants: pretrained weights with stride 128 and 5 answer types; SQuAD 2.0 weights with stride 192 and 2 answer types; the same plus an extra linear layer before the span heads",
+        "lr 1e-5, batch 16, plain Adam, 1 epoch; 24 to 35 hours per model on 2 to 3 GTX 1080Ti",
+        "Three large models fit the kernel through test stride 224, fp16 and multiprocessing of pre- and post-processing",
+        "The original NQ dev set was the validation set, with a very high leaderboard correlation according to the authors"
+      ],
+      "what_didnt_work": [
+        "About 99% of the preprocessing and target experiments scored below the bert-joint baseline, so its preprocessing was kept",
+        "ALBERT, GPT-2, BERT and XLNet did not match roberta-large; SpanBERT was second at some distance",
+        "Thresholds fit directly on dev were beaten by the quantile version",
+        "Blending predictions before thresholding was worse on the leaderboard"
+      ],
+      "stack": ["pytorch", "pytorch-lightning", "huggingface-transformers", "roberta-large", "squad2-pretraining", "threshold-search", "majority-voting", "fp16"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r4",
+      "rank": 4,
+      "team": "author of the 4th place write-up (Tony Xu, handle tonyxu)",
+      "medal": "gold",
+      "score": "0.70025",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127371",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page reported no /writeups/ address. The leaderboard extract dropped this row; the score is from the medal solutions thread."
+        }
+      ],
+      "summary": "A bert-joint model in the TF 1 Estimator framework with no text preprocessing. A teacher built from a weighted combination of WWM BERT-large (0.8) and BERT-large (0.2) is fine-tuned in two steps and then distilled into a BERT-large student, which scores above the teacher. The author calls knowledge distillation the key part.",
+      "key_points": [
+        "Teacher dev 0.7022; student after distillation dev 0.7137 and private 0.69; after fine-tuning only the classifier dev 0.7118, public 0.70, private 0.70",
+        "Teacher training in steps: full fine-tune at lr 3e-5, then BERT frozen and the classifier fine-tuned at lr 1e-5",
+        "Weighted averaging of the two models' weights gave a higher validation score than averaging outputs, concatenation or multiplication",
+        "WWM BERT-large uncased was the best single model among XLNet, BERT-large cased and uncased, SpanBERT cased and WWM BERT-large",
+        "Negative sampling rates 0.02, 0.04 and 0.06 were tried; the write-up does not say which was kept"
+      ],
+      "what_didnt_work": [
+        "Test-time augmentation",
+        "Replacing answers with those of similar questions",
+        "Converted SQuAD and HotpotQA data",
+        "Every cased model was worse than its uncased version",
+        "Adversarial training could not be implemented in the TF 1 Estimator framework"
+      ],
+      "stack": ["tensorflow1", "bert-joint", "bert-large-uncased-wwm", "bert-large-uncased", "knowledge-distillation", "weight-averaging"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r6",
+      "rank": 6,
+      "team": "author of the 6th place write-up (handle prokaj; the write-up address names the team 'prvi')",
+      "medal": "gold",
+      "score": "0.69474",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/prvi-6th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127521. The leaderboard extract dropped this row; the score is from the medal solutions thread."
+        }
+      ],
+      "summary": "A single BERT model by the author of the public bert-joint notebook, trained on TPU from a fork of the baseline script with changed pre- and post-processing. It processes the whole document, keeps 4% of the negative segments, adds a bilinear 'cross' head over start and end positions, and takes the maximum vote for each span over all segments that contain it.",
+      "key_points": [
+        "Kept 4% of the negative examples and the very long answers that do not fit in one segment; the whole document is processed, so the baseline's max_contexts limit is not used",
+        "Short-span logit is the sum of start, end and a bilinear cross head over pairs of positions, with impossible spans masked before the softmax; the short-span loss is the negative log of the total probability of the positive spans",
+        "Per segment the best long and short spans get the segment's answer-type probabilities; the votes are maximized over all segments that contain the span; thresholds come from NQ dev",
+        "The baseline's special tokens such as [ContextId=..] and [Paragraph=0] were removed and simplified HTML tags kept",
+        "Fine-tuned on SQuAD 2.0 first with the same settings, then 2 epochs on NQ at lr 2.5e-5, batch 64",
+        "0.71 public, 0.69 private"
+      ],
+      "what_didnt_work": [],
+      "stack": ["tensorflow2", "tpu", "bert-large", "bert-joint", "squad2-pretraining", "negative-sampling", "bilinear-span-head", "single-model", "html-tokens"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r7",
+      "rank": 7,
+      "team": "author of the 7th place write-up (handle boliu0; the write-up address names the team 'JB')",
+      "medal": "gold",
+      "score": "0.69196",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/jb-7th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127259. The leaderboard extract dropped this row; the score is from the medal solutions thread."
+        },
+        {
+          "url": "https://github.com/boliu61/tf2qa",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "An average of three models from the official joint-BERT implementation in TensorFlow 1.15 on TPUs, with WWM BERT-large uncased, changed negative sampling and SQuAD 2.0 pre-tuning. The team selected checkpoints, models, thresholds and ensemble weights on the whole NQ dev set of 7,830 examples and distrusted both the 1,600-example dev subset and the 346-example public leaderboard.",
+      "key_points": [
+        "Validation on the whole dev set (7,830 examples) only; dev00 (1,600 examples) and the public leaderboard (346 examples) were judged too unstable",
+        "Negative sampling of 1% of answerable and 4% of unanswerable windows against the official 2% for both: about +1 F1",
+        "WWM pretrained weights give a big boost; best single model (WWM, negative sampling, SQuAD 2.0 pre-tuning) dev 64.7 (long 69.5, short 57.8)",
+        "Yes/no thresholds tuned on dev that override the span prediction: about +0.5 dev F1; max_contexts raised from 48 to 80 or 100 at inference: about +0.3 F1",
+        "Ensembles of three models by averaging candidate span probabilities: dev 66.8 and 67.0, private 0.69 for both; a fourth model did not help",
+        "Five parallel sessions per variation with different batch sizes and learning rates, checkpoints every 500 or 1,000 steps",
+        "The team calls the official joint-BERT surprisingly hard to beat"
+      ],
+      "what_didnt_work": [
+        "The TF 2.0 pipeline scored significantly lower than TF 1.15",
+        "Attention-over-attention",
+        "Sentence order shuffling, stride and max_contexts variants and the cased vocabulary helped only sometimes",
+        "A fourth model in the ensemble"
+      ],
+      "stack": ["tensorflow1", "tpu", "bert-joint", "bert-large-uncased-wwm", "squad2-pretraining", "negative-sampling", "probability-averaging", "threshold-tuning"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r8",
+      "rank": 8,
+      "team": "[ods.ai] Oleg Platonov",
+      "medal": "gold",
+      "score": "0.68916",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/ods-ai-oleg-platonov-8th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127545"
+        }
+      ],
+      "summary": "RoBERTa-large on single top-level long-answer candidates, with a binary answerability classifier for the long answer and a span predictor whose end token is conditioned on the start token. About 152k positive and over 12 million negative examples were cut to 160k negatives, with hard negatives oversampled by TF-IDF similarity to the question. YES/NO answers are never predicted.",
+      "key_points": [
+        "Each top-level long-answer candidate is one example; negatives are downsampled from over 12 million to 160k, hard ones oversampled by TF-IDF similarity between question and candidate, with a different negative subset per epoch",
+        "End token predicted conditioned on the start token, as in XLNet; the author says it significantly improves span prediction",
+        "Thresholds for long and short answers chosen on the official NQ dev set; the short answer is predicted only when the long answer passes its threshold",
+        "Three models (2 to 5 epochs) summed at logit level; all three and the ensemble scored 0.68 private",
+        "For the time limit the ensemble scored only the first N candidates per question; the author thinks N was too small and proposes scoring all candidates with one model and the top ones with the others"
+      ],
+      "what_didnt_work": [
+        "Predicting YES/NO answers lowered the total score",
+        "SQuAD 2.0 pretraining helped early experiments and hurt the final models; the author suspects a bug after the output layer change",
+        "A classifier for whether a candidate contains a short answer did not improve dev",
+        "The ensemble with a small candidate limit did not beat the single models on private"
+      ],
+      "stack": ["pytorch", "huggingface-transformers", "roberta-large", "candidate-level-training", "tfidf-hard-negatives", "start-conditioned-end", "adamw", "mixed-precision"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r9",
+      "rank": 9,
+      "team": "Anastasia Karpovich",
+      "medal": "gold",
+      "score": "0.68878",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/anastasia-karpovich-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/128278"
+        }
+      ],
+      "summary": "A single bert-joint model built on prokaj's public notebook and Google's bert_joint code, retrained in TF 2.1 on TPU from WWM BERT-large with ten times the paper's share of no-answer examples. Post-processing adds a rule for nested list candidates and a linear regression over nine logits as an answer verifier.",
+      "key_points": [
+        "Tfrecords generated with include_unknowns=0.2, ten times more no-answer examples than in the original paper",
+        "WWM BERT-large, 1 epoch, batch 128, lr 5e-5, 4 to 5 hours on TPU",
+        "Linear regression over 9 logits (5 answer-type logits, CLS start and end, span start and end) as answer verifier",
+        "When a top-level and a nested candidate both contain the short answer and the nested one starts with an Li tag, the nested one is chosen; the author estimates it is right about 70% of the time",
+        "Thresholds 1 and 1 locally, 2 and 2 for the submission, with no big effect on the leaderboard"
+      ],
+      "what_didnt_work": [],
+      "stack": ["tensorflow2", "tpu", "bert-joint", "bert-large-uncased-wwm", "negative-sampling", "answer-verifier", "linear-regression", "single-model"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r13",
+      "rank": 13,
+      "team": "TRIMORPH",
+      "medal": "silver",
+      "score": "0.68467",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/trimorph-brief-summary-of-13th-place-solution-hide",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127350"
+        }
+      ],
+      "summary": "Four BERT-family models (one DistilBERT, two ALBERT-large, one BERT-large WWM) from three members with separate pipelines, blended by a LightGBM model over per-candidate scores and meta-features. DistilBERT prescoring lets the other models skip low-scored windows and candidates. The team finished one place below gold.",
+      "key_points": [
+        "LightGBM blends the models: per candidate it takes every model's scores plus features such as answer length and relative position and predicts whether the candidate holds an answer",
+        "Best single model about 0.64 on local dev (BERT-large), best blend about 0.67 on dev and 0.68 on the leaderboard",
+        "Window smoothing: logits near a window edge are combined linearly with those of the neighboring window, +0.01 to +0.02",
+        "DistilBERT prescoring for speed",
+        "SWA gave about 0.015 to one member's models and none to minor gains to the others",
+        "One member's model works on long-answer candidates and predicts start and end jointly with an attention-like layer"
+      ],
+      "what_didnt_work": [
+        "No ALBERT variant, xxlarge included, beat BERT-large for one member",
+        "SWA gave little for two of the three members"
+      ],
+      "stack": ["pytorch", "distilbert", "albert-large", "bert-large-uncased-wwm", "lightgbm", "stacking", "swa", "window-smoothing", "cascade"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r17",
+      "rank": 17,
+      "team": "SiriusElf",
+      "medal": "silver",
+      "score": "0.67598",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/siriuself-17th-place-solution-bert-disjoint-kernel",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127241"
+        }
+      ],
+      "summary": "A single WWM BERT-large uncased model retrained with the start and end logit loss only, without the answer-type loss ('bert-disjoint'). Blanks are decided by two thresholds tuned on dev with nq_eval, and YES/NO questions are given up. The author attributes the result to removing the answer-type loss and nothing else.",
+      "key_points": [
+        "Answer-type loss removed in training and the answer-type output ignored at inference; public 0.65, private 0.67",
+        "Thresholds for long and short answers tuned on the dev set with nq_eval",
+        "Checkpoint at 15,000 steps (about one epoch) of a 2-epoch schedule, batch 32, lr 2e-5",
+        "The author argues that YES/NO examples are only 1 to 3% of the training data, so the answer-type head is weak and post-processing that leans on its logits is risky"
+      ],
+      "what_didnt_work": [
+        "An ALBERT-xxlarge yes/no verifier added about 1 point on dev and nothing on the leaderboards",
+        "The author started late and spent a long time on ALBERT, which was too slow"
+      ],
+      "stack": ["tensorflow", "bert-large-uncased-wwm", "bert-joint", "span-only-loss", "albert-xxlarge", "answer-verifier", "threshold-tuning", "single-model"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r21",
+      "rank": 21,
+      "team": "稳住，我们能赢",
+      "medal": "silver",
+      "score": "0.67207",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/21th-place-solution-puzzlingly-shaking-from-public",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/128140. The comments include the rank 17 author's explanation of the drop."
+        },
+        {
+          "url": "https://github.com/mikelkl/TF2-QA",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Two RoBERTa-large and four ALBERT-xxlarge joint models, pretrained on SQuAD by the team, with a long chain of post-processing rules built on the answer-type logits and null thresholds. The rules were measured on an offline dev set of 1,600 examples and on the public leaderboard. The team was 3rd on public with 0.71 and 21st on private with 0.67.",
+      "key_points": [
+        "Public 3rd place, private 21st; the authors report a 4% drop on private and say they are still puzzled after reading the top solutions",
+        "Rules on answer type as measured on the public leaderboard: output YES/NO directly when the answer type says so (+6%), output long and short spans conditionally on the answer type (+8%), a span score that subtracts CLS and answer-type logits (+2.12% dev, +2% public)",
+        "Short-answer ensemble by voting over 2 RoBERTa and 4 ALBERT models: dev 67.569% (+2.635%), public 71% (+5%), private 67%",
+        "Negative sampling until positives and negatives are 1:1: +2.248% dev F1; long null threshold: +3.491% long F1 on dev",
+        "The offline dev set was 1,600 examples",
+        "In the comments the rank 17 author suggests the heavy use of answer-type logits overfit dev and the public leaderboard; the authors answer that they used these logits in three places and will check"
+      ],
+      "what_didnt_work": [
+        "TF-IDF paragraph selection gave +1.8% on dev and -1% on the public leaderboard",
+        "The gains measured on the public leaderboard did not carry over to private"
+      ],
+      "stack": ["roberta-large", "albert-xxlarge", "squad-pretraining", "tfidf-paragraph-selection", "answer-type-rules", "voting", "threshold-tuning"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r44",
+      "rank": 44,
+      "team": "Good answer!",
+      "medal": "silver",
+      "score": "0.64195",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/good-answer-45th-solution-my-journey-and-learnings",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127258. The title says 45th; the final leaderboard shows rank 44."
+        }
+      ],
+      "summary": "A bert-joint model that starts from prokaj's public kernel and is retrained from bert-large-uncased, one epoch on SQuAD and one epoch on NQ at lr 3e-5. The author compared model outputs with the ground truth on the NQ dev set in a modified NQ browser and set the thresholds by hand from that analysis.",
+      "key_points": [
+        "Retrained bert-joint instead of using the shared checkpoint; the author believes whole word masking gave 1 to 2 points over the available bert-joint checkpoint",
+        "1 epoch SQuAD then 1 epoch NQ at lr 3e-5; other learning rates and 1 to 3 epochs were not better",
+        "Thresholds set by hand after inspecting dev predictions against the labels",
+        "The author was 54th on public the day before the end and finished in the silver zone"
+      ],
+      "what_didnt_work": [
+        "A bi-LSTM over the bert-joint outputs to learn the post-processing rules was dropped for lack of time",
+        "Other learning rates and epoch counts"
+      ],
+      "stack": ["tensorflow2", "bert-joint", "bert-large-uncased", "squad-pretraining", "manual-thresholds", "single-model"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r66",
+      "rank": 66,
+      "team": "author of the rank 66 write-up (handle vanle73; the write-up address names the team 'F2')",
+      "medal": "bronze",
+      "score": "0.62633",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/f2-rank68-the-simplest-idea-to-get-the-first-medal",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127257. The title says rank 68; the medal solutions thread gives the final rank as 66th with 0.62633."
+        }
+      ],
+      "summary": "A fork of the bert-joint baseline notebook, fine-tuned on one 1080Ti by a newcomer to question answering with about a month of time. The changes the author lists are flags and two score thresholds.",
+      "key_points": [
+        "Flags: include_unknowns=0.02 (the paper's share of no-answer windows), max_contexts=130, doc_stride=128, max_seq_length=512, n_best_size=50, max_answer_length=60",
+        "Thresholds changed to short_answer_score < 7.5 and long_answer_score < 1.5",
+        "The author calls fine-tuning the bert-joint model the simplest way to get started"
+      ],
+      "what_didnt_work": [
+        "Converting the TF 2.0 code to PyTorch gave no better result"
+      ],
+      "stack": ["tensorflow2", "bert-joint", "public-notebook-fork", "single-model"]
+    },
+    {
+      "id": "tensorflow2-question-answering/r91",
+      "rank": 91,
+      "team": "author of the rank 91 write-up (handle rohitagarwal; the write-up address names the team 'TensorFlowed')",
+      "medal": "bronze",
+      "score": "0.62319",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/tensorflowed-rank-93-solution-or-how-you-can-still",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old URL: https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127220. The title says rank 93; the medal solutions thread gives the final rank as 91st with 0.62319."
+        },
+        {
+          "url": "https://www.kaggle.com/rohitagarwal/rank-93-solution-fork-of-bert-joint-14-changes-37",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A team of four that fine-tuned no model. They ran a fork of a public bert-joint kernel and reached the bronze zone after about 90 submissions. The write-up does not describe what the fork changed.",
+      "key_points": [
+        "No model fine-tuning: the team says it lacked the time, skill and resources",
+        "The kernel is a fork of a public bert-joint notebook",
+        "About 90 submissions"
+      ],
+      "what_didnt_work": [],
+      "stack": ["tensorflow2", "bert-joint", "public-notebook-fork", "no-fine-tuning"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "tensorflow2-question-answering/i1",
+      "title": "Gold teams trained on far more, or harder, no-answer examples than the 2% of the bert-joint paper",
+      "category": "training_recipe",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 set the share of empty-answer windows close to that of the full dataset, about as many empty samples as samples with a long answer, and names this as the main difference from other solutions. Rank 9 generated its data with include_unknowns=0.2, ten times the paper's value. Rank 6 kept 4% of the negative segments and rank 7 kept 1% of the answerable and 4% of the unanswerable windows. Ranks 1 and 8 chose harder negatives instead: rank 1 sampled negative candidates in proportion to the probability a first model gave them, and rank 8 oversampled negatives by TF-IDF similarity to the question.",
+      "field_did": "The rank 66 bronze team fine-tuned bert-joint with include_unknowns=0.02, the value of the paper, and the rank 91 bronze team trained nothing and ran a fork of the public kernel. Rank 2 reports that the paper's very low ratio could not reach a good score. The idea was not limited to gold: the rank 21 silver team sampled negatives to 1:1 and measured +2.248% dev F1.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric counts a prediction where no answer exists as a false positive, and rank 2's holdout held about 3,500 questions without an answer against 3,000 with one (0.563 on all of them, 0.722 on the answerable ones). The no-answer decision therefore carries a large part of the score. That a model which sees few or easy negatives separates the two cases badly is the surveyor's reading of these numbers, not a statement of the write-ups.",
+      "impact": "About +1 F1 on dev for rank 7 (1% / 4% against 2% / 2%). Rank 1 says hard negatives greatly improved the result and recorded no number.",
+      "transfer": "When most windows or candidates of an extractive task hold no answer and a wrong answer costs as much as a missed one, treat the negative sampling rate and the hardness of the negatives as the first hyperparameters to tune, before the architecture.",
+      "ranks": [1, 2, 6, 7, 8, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/deepthought-2nd-place-solution",
+          "quote": "I changed the empty answer ratio so that it is similar to the full dataset.",
+          "note": "The author presents this as the main difference from other solutions."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/jb-7th-place-solution",
+          "quote": "1% for answerable and 4% unanswerable seem to be better",
+          "note": "Negative sampling item, about 1 F1 point."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/anastasia-karpovich-9th-place-solution",
+          "quote": "Tfrecords generated with include_unknowns=0.2 (10 time more examples without answer than in original paper)."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/guanshuo-xu-1st-place-solution-with-code",
+          "note": "Hard negative sampling from the predictions of a uniformly sampled first model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/prvi-6th-place-solution",
+          "quote": "I kept 4 % of the negative examples"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/ods-ai-oleg-platonov-8th-place-solution",
+          "quote": "sampling more of those negative examples that have high TF-IDF similarity between the question and the candidate"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/21th-place-solution-puzzlingly-shaking-from-public",
+          "quote": "Sample negative features till 1:1",
+          "note": "Preprocessing table, dev f1 +2.248%."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/f2-rank68-the-simplest-idea-to-get-the-first-medal",
+          "note": "List of flags with include_unknowns=0.02."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["negative sampling", "hard negatives", "include_unknowns", "no-answer ratio", "unanswerable questions", "null answers", "natural questions", "bert-joint"]
+    },
+    {
+      "id": "tensorflow2-question-answering/i2",
+      "title": "Retraining bert-joint on whole-word-masking or SQuAD-tuned weights instead of running the shared checkpoint",
+      "category": "pretraining_transfer",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 compared three starting weights for the same model: bert-large-uncased about 0.70 on the leaderboard, whole word masking about 0.72, WWM fine-tuned on SQuAD about 0.73. Rank 7 says WWM weights give a big boost and pre-tuned its best single model on SQuAD 2.0. Ranks 1, 3 and 6 also fine-tuned on SQuAD or SQuAD 2.0 before NQ (rank 1 its large models, rank 3 two of its three models), with ALBERT-xxlarge (rank 1) and RoBERTa-large (rank 3) as the strongest backbones. The rank 44 silver team did the same on a small scale and believes, without a measurement, that WWM gave 1 to 2 points over the shared bert-joint checkpoint.",
+      "field_did": "The rank 91 bronze team fine-tuned no model and ran a fork of the public bert-joint kernel. A PyTorch reimplementation puts the TensorFlow baseline at 0.57 to 0.58 public. Rank 66 fine-tuned bert-joint on one 1080Ti; its write-up does not name the starting weights.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The model code was shared and hard to improve (rank 3 reports that about 99% of its preprocessing and target experiments scored below the baseline), so the starting weights were one of the few levers left. The exception is rank 8, where SQuAD 2.0 pretraining hurt the final models; the author suspects a bug introduced while changing the output layer.",
+      "impact": "Leaderboard about 0.70 to 0.72 to 0.73 for rank 2 across the three starting weights (public or private not stated). Rank 44 believes WWM gave 1 to 2 points and reports no measurement.",
+      "transfer": "When a strong shared baseline ships with a trained checkpoint, retrain it from the best available pretrained weights and add a fine-tuning stage on the closest public dataset before touching the architecture. Measure the intermediate stage again after any change to the output layer.",
+      "ranks": [1, 2, 3, 6, 7, 44],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/deepthought-2nd-place-solution",
+          "note": "Comparison of bert-large-uncased, WWM and WWM fine-tuned on SQuAD."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/jb-7th-place-solution",
+          "note": "List of what helped: pretrained weights and negative sampling always help."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/guanshuo-xu-1st-place-solution-with-code",
+          "quote": "The Bert large and Albert models had been tuned on the SQUAD data before training."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/in-pytorch-we-trust-3rd-place-solution",
+          "quote": "initialized with roberta-large weights, then pretrained on Squad2.0",
+          "note": "Said of the second and third of the three models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/prvi-6th-place-solution",
+          "quote": "Before training on nq data, I fine tuned the BERT model on squad 2.0 dataset"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/ods-ai-oleg-platonov-8th-place-solution",
+          "quote": "I suspect that while changing the output layer architecture I might have introduced some bugs.",
+          "note": "On why SQuAD 2.0 pretraining harmed the final models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/good-answer-45th-solution-my-journey-and-learnings",
+          "quote": "Trained a new bert-joint model, starting with bert-large-uncased"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/tensorflowed-rank-93-solution-or-how-you-can-still",
+          "quote": "We didn't have the time, skill or resources to fine-tune our model"
+        },
+        {
+          "url": "https://github.com/ceshine/kaggle-tf2qa",
+          "quote": "This model gives roughly same performance as the Tensorflow baseline",
+          "note": "README: 0.57~0.58 public score."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["whole word masking", "wwm", "squad 2.0", "intermediate fine-tuning", "bert-large", "roberta-large", "albert-xxlarge", "public checkpoint"]
+    },
+    {
+      "id": "tensorflow2-question-answering/i3",
+      "title": "Selecting everything on the full 7,830-example NQ dev set, not on a 1,600-example subset or the 346-example public leaderboard",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 7 chose checkpoints, models, thresholds and ensemble weights on the whole dev set of 7,830 examples and judged the 1,600-example dev00 subset and the public leaderboard of 346 examples too unstable. A member says in a comment on the rank 2 write-up that the team was 24th on public in the final week; it finished 7th. Ranks 1 and 3 also validated on NQ dev, and rank 2 locked its submissions about a week before the deadline.",
+      "field_did": "The rank 21 silver team measured its post-processing rules on an offline dev set of 1,600 examples and on the public leaderboard, kept rules worth +6%, +8% and +2% public, and fell from 3rd on public (0.71) to 21st on private (0.67). It also saw one change gain 1.8% on dev and lose 1% on public. The rank 17 author suggests in the comments that the heavy use of answer-type logits overfit dev and the public leaderboard.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 346 public examples a few dozen answers move the public score by several points, so rules chosen by public gains fit noise. YES/NO answers are 1 to 3% of the training data according to rank 17, so rules on the answer-type logits rest on very few examples.",
+      "impact": "Rank 21: 0.71 public to 0.67 private, public 3rd to private 21st. Rank 7: public 24th to private 7th.",
+      "transfer": "When the public leaderboard holds a few hundred examples and a labeled dev set many times larger exists, select models, thresholds and post-processing on the full dev set, and distrust any rule whose gain shows mainly on the leaderboard.",
+      "ranks": [1, 3, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/jb-7th-place-solution",
+          "quote": "So we rely solely on the whole dev set (7830 examples) for validation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/21th-place-solution-puzzlingly-shaking-from-public",
+          "quote": "We carefully read other top solutions, and still puzzling for the 4% drop of private LB",
+          "note": "Table of gains per rule on dev and public; the comments hold the rank 17 author's explanation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/siriuself-17th-place-solution-bert-disjoint-kernel",
+          "quote": "it'd be a disaster if you over-rely on the answer type logits for post-processing."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/deepthought-2nd-place-solution",
+          "note": "Comment by a rank 7 team member: the team locked its submissions early and was 24th on public in the final week."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/guanshuo-xu-1st-place-solution-with-code",
+          "quote": "The validation set (the dev) is the standard dataset provided in the NQ dataset"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/in-pytorch-we-trust-3rd-place-solution",
+          "quote": "we used the dev set of the original NQ dataset as our validation set and had a very high lb correlation"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/leaderboard",
+          "note": "Rank 21 is shown with a change of 18 places down, which matches 3rd on public."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["shake-up", "small public leaderboard", "dev set", "overfitting post-processing", "answer type logits", "trust cv", "nq dev"]
+    },
+    {
+      "id": "tensorflow2-question-answering/i4",
+      "title": "A small model proposed candidates so that an ensemble of large models fit the 3-hour kernel",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1 let BERT-base score every candidate and ran two BERT-large and two ALBERT-xxlarge models on the proposed subset only, so the five-model kernel ran in about an hour. The rank 13 silver team did the same with DistilBERT prescoring in front of two ALBERT-large and one BERT-large model.",
+      "field_did": "Rank 8 fit its three RoBERTa-large models by scoring only the first N long-answer candidates of each question, thinks N was too small, saw no gain over its single models on private (0.68 for all), and names the cascade as what it should have done. Rank 7 stopped at three models and rank 3 fit three by a wider test stride (224) and fp16. Ranks 2, 6 and 9 placed in gold with one model, so an ensemble was not required.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A Wikipedia page yields many windows or candidates and most hold no answer, so a cheap model can discard most of them and the time saved pays for larger and more models. Cutting the input by position, as rank 8 did, drops answers that come late in the page.",
+      "impact": "Rank 1 on NQ dev, long F1 / short F1: best single model (ALBERT-xxl) 0.700 / 0.555, ensemble 0.731 / 0.582, in about one hour of kernel time. Rank 8: single models and truncated ensemble all 0.68 private.",
+      "transfer": "When inference time is limited and most candidates are easy negatives, score all candidates with the smallest model and run the large models on its top candidates. Do not truncate the input by position to save time.",
+      "ranks": [1, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/guanshuo-xu-1st-place-solution-with-code",
+          "note": "Models section: BERT-base proposes candidates, kernel inference about an hour, dev table per model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/trimorph-brief-summary-of-13th-place-solution-hide",
+          "quote": "In order to speedup inference, we used distilbert model for candidate prescoring."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/ods-ai-oleg-platonov-8th-place-solution",
+          "note": "The author says the candidate limit N was probably too small and proposes scoring all candidates with one model and the top ones with the others."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["cascade", "candidate prescoring", "two-stage inference", "time limit", "ensemble under constraints", "distilbert", "bert-base proposer"]
+    },
+    {
+      "id": "tensorflow2-question-answering/i5",
+      "title": "Thresholds fit on NQ dev did not carry over to the hidden test; rank 1 won on a hand shift of both thresholds",
+      "category": "postprocessing",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 submitted a version of its ensemble with the long and the short threshold lowered by 0.2 by hand. It scored 0.71 on public and private and is the winning submission; the author says the thresholds were changed arbitrarily in the last two or three submissions and calls the result unbelievable. Rank 3 calls thresholding very important for the score, used quantiles of its thresholds in place of the values fit on dev, and applied thresholds per model before a majority vote, which beat blending before thresholding on the leaderboard although blending was better on validation.",
+      "field_did": "Without the shift, rank 1's ensemble with its tuned thresholds scored 0.66 public and 0.69 private, about the score of rank 7. Fitting the thresholds on NQ dev was the common practice among the write-ups read: ranks 6, 7, 8 and 17 report it, and rank 44 set them by hand from dev analysis. Rank 9 compared thresholds of 1 and 1 with 2 and 2 and saw no big influence on the leaderboard score.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A blank and an answer are scored in one micro F1, so the threshold sets the balance of false positives and missed answers for the whole test set. The overview says the private test set is unique to the competition. That its answer rate differs from NQ dev is the surveyor's inference from the size of the gain; no source measures it.",
+      "impact": "0.66 public / 0.69 private to 0.71 / 0.71 for rank 1 by lowering both thresholds by 0.2. The gap between rank 1 and the gold cutoff is 0.031.",
+      "transfer": "When the metric depends on a blank-or-answer threshold and the test set may have a different answer rate than the validation set, spend the second final submission on a shifted threshold, and prefer threshold forms that depend less on the validation scores, such as quantiles.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/guanshuo-xu-1st-place-solution-with-code",
+          "quote": "In my last 2-3 submission, I arbitrarily played with the thresholds.",
+          "note": "Tuned ensemble 0.66 public / 0.69 private, thresholds lowered by 0.2 give 0.71 / 0.71. A comment by the author adds that lowering them by 0.1 gave 0.70 public."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/anastasia-karpovich-9th-place-solution",
+          "quote": "didn't have big influence on leaderboard score",
+          "note": "Thresholds of 1 and 1 compared with 2 and 2."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/leaderboard",
+          "note": "Rank 1 0.71705, rank 12 (last gold) 0.68578."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/in-pytorch-we-trust-3rd-place-solution",
+          "quote": "While 2. preformed better on our val set, 1. performed better on public and private LB",
+          "note": "1 is voting over thresholded models, 2 is blending before thresholding."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["threshold", "null threshold", "no-answer threshold", "final submission choice", "hedging", "quantile threshold", "micro f1"]
+    },
+    {
+      "id": "tensorflow2-question-answering/i6",
+      "title": "Span scores were combined across overlapping windows instead of read from each window alone",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 mapped the start and end token predictions of every window back to the original answer, built an answer length x answer length heatmap with restrictions such as short spans under 30 tokens, and took its argmax. Rank 6 gave each segment's best spans the segment's answer-type probabilities and took the maximum vote over all segments that contain the span, with a bilinear head that scores start and end jointly. The rank 13 silver team mixed the logits near a window edge with those of the neighboring window.",
+      "field_did": "Rank 3 says the step from window predictions to one answer was where it saw a lot of room for improvement over the baseline, while its other preprocessing experiments lost to the baseline. The rank 66 bronze fork lists only flags and two thresholds as its changes to bert-joint, and rank 91 trained nothing.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "A long page is cut into overlapping windows, and a span near a window edge is predicted with little context on one side. Rank 13 names bad start and end probabilities at window edges as the problem its smoothing addressed.",
+      "impact": "About +0.01 to +0.02 for window smoothing according to rank 13, which does not name the model it was measured on. Ranks 3 and 6 give no number.",
+      "transfer": "When long documents are scored in overlapping windows, aggregate the token logits over all windows that cover a position before choosing a span, and check the predictions at window edges.",
+      "ranks": [3, 6, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/in-pytorch-we-trust-3rd-place-solution",
+          "quote": "Thats where we spent some time because we saw a lot of room for improvement.",
+          "note": "Section on aggregating window predictions into a heatmap."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/prvi-6th-place-solution",
+          "quote": "These votes were maximized over all segments containing the given span."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/tensorflow2-question-answering/writeups/trimorph-brief-summary-of-13th-place-solution-hide",
+          "quote": "The trick addressed bad predictions of start/end probabilities on the window edges."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["sliding window", "doc stride", "window aggregation", "span decoding", "window smoothing", "long documents", "heatmap"]
+    },
+    {
+      "id": "tensorflow2-question-answering/i7",
+      "title": "Distilling a weight-averaged teacher into a BERT-large student that scored above the teacher",
+      "category": "knowledge_distillation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 4 built a teacher from a weighted combination of WWM BERT-large (0.8) and BERT-large (0.2), fine-tuned it in two steps, and distilled it into a BERT-large student. The student reached dev 0.7137 against 0.7022 for the teacher, and the author calls distillation the key part of the solution.",
+      "field_did": "None of the other 13 write-ups read reports distillation. The rank 13 team used DistilBERT only as a prescoring model. Teams that wanted more than one model's knowledge ran ensembles inside the time limit (ranks 1, 3, 7, 8, 13, 21).",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The student is one model, so it costs a single model's inference time. The write-up gives no mechanism for the student beating its teacher.",
+      "impact": "Dev 0.7022 (teacher) to 0.7137 (student); private 0.69 after distillation and 0.70 after fine-tuning the classifier, where dev fell slightly to 0.7118.",
+      "transfer": "When the inference limit leaves room for one large model only, distill a combined or ensembled teacher into a student of the same size and compare the student with the teacher on the validation set.",
+      "ranks": [4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/tensorflow2-question-answering/discussion/127371",
+          "quote": "I believe knowledge distillation is the key part in my solution.",
+          "note": "Table of dev, public and private scores for teacher and student."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["knowledge distillation", "teacher student", "self-distillation", "weight averaging", "single model", "bert-large"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "fable",
+    "sources_fetched": 19,
+    "limitations": "Ranks 5, 10, 11 and 12 have no known write-up. The write-ups of ranks 23, 27, 30, 31 and 47 were not read (fetch budget). The leaderboard extract dropped the rows of ranks 4, 6 and 7 and stopped at rank 49: the team names of ranks 4, 6 and 7 are unknown (handles and write-up addresses are given instead), their scores and the final ranks and scores of the two bronze write-ups (66 and 91, whose titles say 68 and 93) come from the 'TF2.0 QA Medal Solutions' thread, and the team names of ranks 66 and 91 are unknown. The rank 4 thread reported no /writeups/ address. n_teams is the 1,233 of the overview page; the index row says 1,240. Medals of ranks 66 and 91 follow the thread and Kaggle's medal rule; the bronze cutoff score was not established. The survey's extract of the rank 1 write-up returned a summary without verbatim quotes. The verifier later added quotes from that write-up to i2, i3 and i5; its evidence entries in i1 and i4 still carry notes only. The size of the public leaderboard (346 examples) rests on the rank 7 write-up alone. The public baseline score (0.57 to 0.58) rests on the README of a third-party reimplementation; the public bert-joint notebook itself and the rank 91 kernel were not read, so what the rank 91 fork changed is unknown. No third-party recap of the competition was found in one web search. Quotes come through a small extraction model and may differ from the page in punctuation."
+  }
+}

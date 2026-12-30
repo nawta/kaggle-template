@@ -1,0 +1,740 @@
+{
+  "schema_version": 1,
+  "slug": "czii-cryo-et-object-identification",
+  "title": "CZII - CryoET Object Identification",
+  "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification",
+  "year": 2025,
+  "kind": "featured",
+  "domains": ["3d_point_cloud", "bio_chem", "medical_imaging"],
+  "task_types": ["object_detection", "keypoint_pose", "segmentation"],
+  "traits": [
+    "small_data",
+    "group_structure",
+    "class_imbalance",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "cv_lb_mismatch",
+    "high_resolution"
+  ],
+  "metric": "F-beta with beta = 4 on predicted particle centres (a hit lies within 0.5 of the particle radius), micro-averaged across tomograms, weight 1 for the three easy particle types and 2 for the two hard ones",
+  "n_teams": 931,
+  "summary": "Find the 3D centre coordinates of five kinds of protein complex in cryo-electron tomograms of 184x630x630 voxels. Only 7 labeled tomograms were given for training, the hidden test set held about 485 tomograms that a notebook had to process in 12 hours without internet, and the recall-heavy F4 metric with a tight distance threshold made thresholds and post-processing matter. External and simulated data were allowed, and most top teams report that they did not help.",
+  "baseline": "The host's MONAI 3D U-Net example and the public notebook 'baseline-unet-train-submit' (fnands) segmented spheres around each particle and took connected-component centroids with cc3d. Two other public lines were hengck23's 3D U-Net with a 2D image encoder and slice-wise YOLO with merging of nearby detections. Single U-Nets of this kind scored about 0.70 to 0.745 on the public leaderboard in the write-ups read (0.70x to 0.73x for the rank 26 models, 0.744 for the smallest rank 8 U-Net), which is at or below the last silver rows extracted (0.743 at rank 49). A search summary gives 0.617 private for the public YOLO11 baseline notebook.",
+  "what_separated_top": "Almost everyone trained a small U-Net on sphere or heatmap targets, so the gap came from what surrounded the model: ranks 1 and 4 made inference fast enough (TensorRT and reduced-resolution outputs, with half precision at rank 4) to run larger ensembles over about 485 test tomograms, ranks 3 and 8 predicted on sliding windows larger than the training patch, and gold teams averaged many folds or seeds (rank 5 trained every seed on all 7 tomograms). Rank 1 added a second model family, an anchor-free point detector, and merged it with its segmentation models after matching the two score distributions. Of the silver write-ups read, rank 43 submitted one model and rank 26 averaged a few, none mentions model export, half precision or reduced-resolution outputs, and two of them judged models on voxel-level proxies (rank 26 on one held-out tomogram, rank 43 with IoU in a 4-fold split).",
+  "leaderboard_note": "Private scores from the leaderboard extract: rank 3 0.78351, rank 4 0.78306, rank 5 0.78252, rank 11 (last gold) 0.77176, rank 12 (first silver) 0.77154, rank 49 0.74327. The extract dropped ranks 1, 2 and 13. The rank 2 write-up gives 0.78381 and 0.78283 private for its two selected submissions, and a search summary shows 0.78759 private on the rank 1 team's published inference notebook. The bronze cutoff was not established. Shake-up was small: the rank 8 and rank 26 write-ups both say the split produced minimal movement, rank 3 scored 0.783 on both, rank 5 went from 0.7798 public to 0.7825 private, and the rank 2 ensembles went from about 0.794 public to about 0.783 private.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Read through the reader proxy. The extract shows ranks 3 to 49 and drops ranks 1, 2 and 13."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric definition, 931 teams, 12-hour notebook limit, internet off, external data allowed."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found in the chunk at offset 95000. Lists write-ups for ranks 1-13, 22, 23, 26, 32, 33, 43."
+    },
+    {
+      "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/563862",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "A thread with a table that compares the published solutions by model, loss, patch size and ensemble. The proxy returned the rows without column headers, team names or scores, and without the author's name."
+    },
+    {
+      "url": "https://www.kaggle.com/code/christofhenkel/cryo-et-1st-place-solution",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Rank 1 inference notebook. The search summary shows a private score of 0.78759."
+    },
+    {
+      "url": "https://www.kaggle.com/code/itsuki9180/czii-yolo11-submission-baseline",
+      "kind": "kaggle_notebook",
+      "access": "search_summary",
+      "note": "Public YOLO11 baseline. The search summary shows a private score of 0.61744."
+    },
+    {
+      "url": "https://www.kaggle.com/code/fnands/baseline-unet-train-submit",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public U-Net baseline that the rank 2, 8 and 26 write-ups name as their starting point."
+    },
+    {
+      "url": "https://www.kaggle.com/code/hengck23/3d-unet-using-2d-image-encoder",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public notebook that the rank 3, 4 and 22 write-ups build on."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "czii-cryo-et-object-identification/r1",
+      "rank": 1,
+      "team": "Daddies",
+      "medal": "gold",
+      "score": "0.78759 private on the team's published inference notebook, from a search summary; the leaderboard extract dropped the row",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/daddies-1st-place-solution-segmentation-with-partl",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Segmentation and ensembling part by christofhenkel. Old address: https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561510"
+        },
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561440",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Object detection part by bloodaxe. The page reported this address and no /writeups/ address."
+        },
+        {
+          "url": "https://github.com/ChristofHenkel/kaggle-cryoet-1st-place-segmentation",
+          "kind": "github",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://github.com/BloodAxe/Kaggle-2024-CryoET",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Two model families built separately and merged late. One member trained MONAI FlexibleUnet segmentation models (ResNet34 and EfficientNet-B3 encoders, from scratch) with the loss on the penultimate decoder map and a 256:1 weighted cross-entropy on single-voxel targets. The other trained anchor-free 3D point detectors on SegResNet and DynUnet backbones with a stride-2 class map and centre offsets. The class maps were blended after per-class rank matching of their value distributions, then went through max-pool NMS and per-class thresholds. The detectors ran in TensorRT, and the segmentation models were exported via jit or TensorRT.",
+      "key_points": [
+        "Each member alone reached the top 5 on the leaderboard, and the merged ensemble went straight to rank 1",
+        "Segmentation: a 'partly' U-Net whose loss sits on the penultimate feature map (96^3 input, 48^3 output), weighted cross-entropy over 7 classes with positive voxels at weight 256 and background at 1, single-voxel targets in place of Gaussian heatmaps. Six such checkpoints ran in under 2 hours and were enough for 7th place by themselves",
+        "Detection: varifocal loss on the class map and an IoU-style loss exp(-mse/(2*radius^2)) on offsets. One fold scored 0.752 LB against about 0.740 for the author's earlier heatmap baseline",
+        "Stride-2 outputs ran about 50% faster than stride 1 for a loss of 0.002 LB, and TensorRT gave about a 200% speedup over torch.jit, which paid for a larger ensemble on two T4 GPUs",
+        "Per-class rank matching puts segmentation and detection maps on one distribution before they are averaged",
+        "7-fold (segmentation) and 5-fold (detection) CV split by experiment, with per-class thresholds refit on out-of-fold predictions. Adding flipped and rotated copies of the validation tomograms smoothed the F-beta curve used to pick thresholds",
+        "The unscored beta-amylase class was kept as a target because it helps the model tell it from beta-galactosidase"
+      ],
+      "what_didnt_work": [
+        "External and simulated data",
+        "Tversky and Dice losses, and deep supervision on lower-level outputs",
+        "Box-size regression: negligible gain because particles of one type have the same size",
+        "Mixup, copy-paste and random erasing for the detector (CV up, LB down)",
+        "2.5D models, 3D HRNet, ConvNeXt, knowledge distillation, Gaussian noise, anisotropic scale jitter",
+        "Combining strides 2 and 4 gave nothing over stride 2 alone"
+      ],
+      "stack": ["monai", "flexibleunet", "resnet34", "efficientnet-b3", "segresnet", "dynunet", "anchor-free-detection", "varifocal-loss", "weighted-cross-entropy", "mixup", "rank-matching", "tensorrt", "onnx", "centernet-nms"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r2",
+      "rank": 2,
+      "team": "luoziqian & Lion",
+      "medal": "gold",
+      "score": "0.78381 private for the better of the two selected submissions, from the write-up; the leaderboard extract dropped the row",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/luoziqian-lion-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561568"
+        },
+        {
+          "url": "https://github.com/GWwangshuo/Kaggle-2024-CZII-Pub",
+          "kind": "github",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://github.com/luoziqianX/CZII-CryoET-Object-Identification-2nd-luoziqian",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "An ensemble of 7 to 10 lightweight 3D segmentation models of different families (UNet3D, VoxResNet, VoxHRNet, SegResNet, DynUNet, DenseVNet, UNet2E3D, 873K to 14.2M parameters) trained on sphere masks at 0.4 to 0.5 of the particle radius. Predictions were averaged with TTA, thresholded at 0.15 for every class to favour recall, and turned into centroids with cc3d and a cluster-size filter. Models were chosen by public leaderboard score.",
+      "key_points": [
+        "Light models won: models with many parameters and transformer-based models overfit and scored worse",
+        "VoxResNet, VoxHRNet and DenseVNet were unstable until their normalization and activation layers were changed to follow MONAI's UNet (InstanceNorm3d and PReLU). A figure over 5 runs compares that UNet with a BatchNorm3d and ReLU version (no numbers)",
+        "The 12 single models listed scored 0.738 to 0.775 public and 0.730 to 0.767 private, the selected 7-model ensemble 0.79391 public and 0.78283 private, the 10-model ensemble 0.79355 and 0.78381",
+        "One low threshold (0.15) for all classes. The same ensemble at 0.23 scored lower on public (0.79094) and higher on private (0.78641)",
+        "Loss was Tversky plus cross-entropy (Lion) or Dice plus Tversky plus a small cross-entropy term (Luoziqian), with class-balanced crops through RandCropByLabelClassesd"
+      ],
+      "what_didnt_work": [
+        "Synthetic data",
+        "A second-stage classifier",
+        "Heavy transformer-based models and larger models in general"
+      ],
+      "stack": ["monai", "unet3d", "voxresnet", "voxhrnet", "segresnet", "dynunet", "densevnet", "instance-norm", "tversky-loss", "dice-loss", "cc3d", "tta"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r3",
+      "rank": 3,
+      "team": "ONCE UPON A MOON",
+      "medal": "gold",
+      "score": "0.78351",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/once-upon-a-moon-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561417, which returned only the page shell through the proxy."
+        }
+      ],
+      "summary": "A 3D U-Net with a ResNet101 encoder from segmentation_models_pytorch_3d at default settings, trained with plain cross-entropy over all 7 classes on masks at half the particle radius, with EMA. The final submission averages 4 of 7 fold models with flip and rot90 TTA and takes centroids with cc3d.",
+      "key_points": [
+        "Trained on (64, 128, 128) patches and predicted on (64, 256, 256) windows, about +0.001 public",
+        "Used the other reconstructions of each tomogram (denoised, wbp, ctfdeconvolved, isonetcorrected) as augmentation, with flips, x/y swap, copy-paste and mixup",
+        "ResNet101 was the best encoder on the public leaderboard, against the trend to small models in the other gold write-ups",
+        "0.783 on both public and private. One model scored 0.773 public and 0.770 private",
+        "Seven folds of ResNet101 trained in under 4 hours on one RTX 4090",
+        "The author says the 7 tomograms are too few to always trust local CV"
+      ],
+      "what_didnt_work": [
+        "Pretraining on the host's external data",
+        "Ensembling with U-Nets on ResNet34 or ResNet10 encoders",
+        "Raising augmentation probability from 0.5 to 0.75 (no CV gain)",
+        "Copy-paste and mixup gave no CV gain on the one fold tested, though public LB improved"
+      ],
+      "stack": ["segmentation-models-pytorch-3d", "3d-unet", "resnet101", "cross-entropy", "ema", "cc3d", "tta", "mixup", "copy-paste"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r4",
+      "rank": 4,
+      "team": "yu4u & tattaka",
+      "medal": "gold",
+      "score": "0.78306",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561401",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page reported this address and no /writeups/ address."
+        },
+        {
+          "url": "https://speakerdeck.com/tattaka/czii-cryoet-object-identification-can-jia-zhen-rifan-rijie-fa-gong-you",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "Recap deck in Japanese by team member tattaka: task, public notebook approaches, the team's timeline and speedups, and a summary of ranks 1 to 3."
+        },
+        {
+          "url": "https://arxiv.org/abs/2502.13484",
+          "kind": "paper",
+          "access": "search_summary",
+          "note": "The team's paper, '2.5D U-Net with Depth Reduction for 3D CryoET Object Identification'."
+        },
+        {
+          "url": "https://github.com/tattaka/czii-cryo-et-object-identification-public",
+          "kind": "github",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://github.com/yu4u/kaggle-czii-4th",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "The task was framed as keypoint detection by 3D Gaussian heatmap regression, as in pose estimation. Seven 2.5D U-Nets with 2D image encoders (four on ConvNeXt Nano, three on ResNetRS-50) pool along depth between stages and were trained with a class-balanced MSE loss. Peaks come from max-pool NMS with kernel 7 and per-class thresholds. Inference was made about 6 times faster, and methods and inference parameters were chosen on the public leaderboard because CV did not correlate with it.",
+      "key_points": [
+        "CV served only as a sanity check and for checkpoint selection. Methods, thresholds, TTA and window steps were tuned on the public leaderboard",
+        "About 6x faster inference than the first notebook: GPU post-processing 1.5x, fp16 on two T4s 1.5x, multithreading 2x, multiprocessing with TensorRT 1.4x. The first single-model submission took 11 hours and scored 0.71",
+        "Balanced MSE weights the positive term by the heatmap value and the negative term by one minus it, and divides each by the sum of its own weights",
+        "Depth is reduced by pooling the 2D encoder's stage outputs. Strided 3D convolutions in that place degraded the score",
+        "Adding the second member's model did not improve the ensemble at first. The team put this down to different threshold behaviour and changed its loss to MSE",
+        "In the ConvNeXt Nano models, a pixel-shuffle head from the stride-4 map replaced a full-resolution decoder to save memory and time",
+        "The offset between annotation and voxel coordinates is 1.0, not the 0.5 proposed in a discussion, which the team checked in an EDA notebook"
+      ],
+      "what_didnt_work": [
+        "Tuning the parameters of the ground-truth heatmap did not improve CV",
+        "A two-stage model that crops and classifies detections improved CV and not LB",
+        "A plain 3D U-Net at full resolution cost too much memory and compute"
+      ],
+      "stack": ["2.5d-unet", "convnext-nano", "resnetrs-50", "timm", "gaussian-heatmap", "balanced-mse", "pixel-shuffle", "joint-pyramid-upsampling", "tensorrt", "fp16", "max-pool-nms"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r5",
+      "rank": 5,
+      "team": "Youssef Ouertani",
+      "medal": "gold",
+      "score": "0.78252",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/youssef-ouertani-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561580, which returned only the page shell through the proxy."
+        }
+      ],
+      "summary": "A solo solution with a DeepFinder-style 3D segmentation network of 1.44 MB (channels 28, 32, 36), trained with label-smoothing cross-entropy on very small sphere labels. The final model is 4 seeds trained on all 7 tomograms, with flip and rotation TTA, per-class thresholds and connected components.",
+      "key_points": [
+        "A 1.44 MB model: larger models overfit quickly and scored worse",
+        "Four seeds trained on all 7 tomograms, with no held-out data in the final models",
+        "Sphere labels with radius log2(given radius) * 0.8",
+        "Inference on 128^3 patches with TTA of 3 flips and 3 rotations, then removal of components smaller than 1/7 of the trained mask",
+        "0.7798 public and 0.7825 private"
+      ],
+      "what_didnt_work": ["A multicascade network", "Larger models"],
+      "stack": ["deepfinder", "3d-unet", "label-smoothing", "cross-entropy", "seed-ensemble", "tta", "connected-components"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r8",
+      "rank": 8,
+      "team": "I Cryo Everyteim",
+      "medal": "gold",
+      "score": "0.77612",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/i-cryo-everyteim-8th-place-solution-for-the-czii-c",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561515"
+        },
+        {
+          "url": "https://github.com/IAmPara0x/czii-8th-solution",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Small MONAI 3D U-Nets, the same family as the public baseline, pretrained on six of the host's synthetic tomograms and trained with DiceCE on 128^3 patches. The folds of each configuration were averaged in weight space into four model soups, which predict on 160x384x384 windows with Gaussian blending and geometric TTA. Post-processing uses per-class thresholds, a distance-transform watershed to split touching particles, and blob-size limits.",
+      "key_points": [
+        "Inference windows of (160, 384, 384) in place of (128, 128, 128): 0.77464 to 0.78022 public and 0.76604 to 0.77612 private",
+        "Pretraining on six synthetic tomograms gave about +0.01 LB",
+        "A model soup over the folds of one configuration scored 0.762 public against 0.759 for one model, at the inference cost of one model",
+        "Gaussian-weighted sliding-window blending gave about +0.002 LB",
+        "7-fold leave-one-tomogram-out CV, with out-of-fold scores typically 0.01 to 0.02 above the public leaderboard",
+        "The last models also trained on the denoised, ctfdeconvolved and isonetcorrected reconstructions"
+      ],
+      "what_didnt_work": [
+        "Stronger augmentation, CutMix and MixUp",
+        "A 2D U-Net (0.636 LB)",
+        "Ensembling with YOLO (about 0.73 LB alone) in the final solution",
+        "Bigger and deeper U-Nets",
+        "Cross-entropy as the only loss",
+        "Generating data with ControlNet and Stable Diffusion (mode collapse)"
+      ],
+      "stack": ["monai", "3d-unet", "dicece-loss", "model-soup", "synthetic-pretraining", "sliding-window", "watershed", "cucim", "ema", "tta"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r11",
+      "rank": 11,
+      "team": "MNISTery",
+      "medal": "gold",
+      "score": "0.77176",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/mnistery-11th-place-solution-batch-normalization-a",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561837"
+        },
+        {
+          "url": "https://www.kaggle.com/code/jeroencottaar/czii-11th-place-solution",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "An ensemble of 32 U-Nets with a mixture of ResNet-style architectures and BatchNorm in every normalization layer, trained with different seeds for 2200 epochs each with no selection on CV or leaderboard, and averaged before the softmax with no TTA. Post-processing adds a small 2D classifier on z-summed crops that rejects false positives of the two hard classes, and K-means that splits large ribosome clusters.",
+      "key_points": [
+        "BatchNorm in place of instance normalization: the author says it clearly improves score and training stability and makes predictions consistent across window positions (no numbers)",
+        "32 models with different seeds and a mixture of ResNet-style architectures, with no selection, because CV on 7 tomograms gave almost no usable conclusions",
+        "A 2D classifier (3 fully connected layers with dropout) trained on the U-Net's true and false positives filters beta-galactosidase and thyroglobulin candidates better than cluster size does",
+        "K-means splits large, elongated ribosome clusters into several predictions, which suits a metric that favours recall",
+        "Loss is weighted cross-entropy plus Tversky with alpha 0.5 and beta 8",
+        "The author names as a miss that the team did not use its submissions to tune the classifier's decision boundary on the public leaderboard"
+      ],
+      "what_didnt_work": [
+        "Augmentations other than 90-degree rotations about Z and flips along Y",
+        "Deciding on architecture and hyperparameters from CV"
+      ],
+      "stack": ["monai", "3d-unet", "batchnorm", "tversky-loss", "cross-entropy", "seed-ensemble", "2d-classifier", "k-means", "connected-components"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r22",
+      "rank": 22,
+      "team": "Moyashii",
+      "medal": "silver",
+      "score": "0.76130",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/moyashii-22nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A lightly modified version of hengck23's public 2D-3D U-Net, pretrained on DS-10441 and fine-tuned on the competition set with BCE plus 2x Tversky on sphere masks at 0.5 or 0.6 of the particle radius. Centroids from cc3d are merged across models with a WBF-style NMS, and a 2D classifier on z-averaged 'minislabs' removes false positives.",
+      "key_points": [
+        "Mask radius ablation on CV: x0.9 0.6484, x0.8 0.7340, x0.7 0.7645, x0.6 0.7807, x0.5 0.7727, x0.4 0.7675",
+        "Merging centroids across models with WBF-based NMS gave +0.003 to +0.005",
+        "A 2D classifier on minislabs for apo-ferritin and ribosome gave +0.003 to +0.005",
+        "The best single model scored 0.737 / 0.730"
+      ],
+      "what_didnt_work": ["Pretraining on DS-10441 did not improve the leaderboard score and only shortened fine-tuning"],
+      "stack": ["2d-3d-unet", "bce", "tversky-loss", "cc3d", "wbf", "2d-classifier", "pretraining"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r26",
+      "rank": 26,
+      "team": "Andrei Zamfir",
+      "medal": "silver",
+      "score": "0.75991",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/andrei-zamfir-26th-solution-3d-unet-ccl-with-morph",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561483"
+        }
+      ],
+      "summary": "MONAI 3D U-Nets on 184^3 windows, trained with Tversky losses on sphere masks at half the particle radius, with one tomogram (TS_99_9) held out for the whole competition. Models and TTAs are averaged, and thresholds and a morphological operation per particle type were tuned with Optuna on a voxel-level F-beta before connected-component labeling.",
+      "key_points": [
+        "Dilating all binary masks before connected-component labeling raised the leaderboard score by about 0.010 to 0.015",
+        "Single models scored 0.70x to 0.73x on the public leaderboard",
+        "Validation was one tomogram, and the local Dice, IoU and voxel F-beta correlated only loosely with the leaderboard",
+        "The author calls the public and private split sound, with minimal leaderboard changes",
+        "Named regrets: tunnel vision on one stage of the pipeline, and too little GPU to develop the custom loss"
+      ],
+      "what_didnt_work": [
+        "Imitating the missing-wedge artifact with affine transforms",
+        "A custom recall-based loss, kept only for ensemble diversity"
+      ],
+      "stack": ["monai", "3d-unet", "tversky-loss", "optuna", "morphology", "connected-components", "tta"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r33",
+      "rank": 33,
+      "team": "Code Hacker",
+      "medal": "silver",
+      "score": "0.75506",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/code-hacker-33-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The proxy returned only part of the page: the inference and post-processing code and one reply. A search summary of the same page adds that the pure 3D U-Net scored 0.722 public and 0.726 private, and 0.757 and 0.755 once YOLO was ensembled in."
+        }
+      ],
+      "summary": "A MONAI 3D U-Net ensemble with TTA on 128^3 sliding windows with 0.25 overlap and Gaussian blending, combined with a 2D YOLO model according to a search summary of the page. Post-processing takes the argmax, labels components with cc3d and filters them by voxel count and by spatial compactness.",
+      "key_points": [
+        "Sliding-window inference at the training size of 128x128x128 with overlap 0.25",
+        "Argmax over 7 channels, then cc3d, then a filter on clusters whose spread along any axis exceeds 40% of the expected particle radius",
+        "From a search summary: 0.722 public and 0.726 private for the 3D U-Net alone, 0.757 and 0.755 with YOLO added"
+      ],
+      "what_didnt_work": ["A stricter filter on voxel count (over 250) and per-class aspect ratio lowered the score"],
+      "stack": ["monai", "3d-unet", "yolo", "cc3d", "sliding-window", "tta"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/r43",
+      "rank": 43,
+      "team": "perdigao1",
+      "medal": "silver",
+      "score": "0.74739",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/perdigao1-43rd-solution-using-the-mednext-fork-wmc",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "One small MedNeXt-style model (WMCSFB with GRN and spherical Fourier-Bessel initialisation) trained on 64^3 particle-centred and random crops with a class-weighted Tversky loss on masks at 1/3 of the particle radius. Inference argmaxes 160^3 patches, takes connected-component centroids and clusters them with DBSCAN. The write-up mentions no ensemble.",
+      "key_points": [
+        "Effort went into architecture exploration: MedNeXt, WMCSFB, complex-valued and quaternion U-Nets",
+        "Tomograms TS_5_4 and TS_69_2 were left out of training because including them seemed to hurt, as in many public notebooks, so the model saw 5 of 7 tomograms",
+        "Validation was a 4-fold StratifiedKFold with IoU as the metric (the page does not say what is split)",
+        "Larger model variants did not help",
+        "The author saw predictions that looked better than the annotations, or annotations that seemed to be missing"
+      ],
+      "what_didnt_work": [
+        "A custom LeopardGecko approach and the Wollny 3D U-Net",
+        "Complex-valued and quaternion 3D U-Nets (about 0.5 public)",
+        "Larger variants of the model",
+        "Other training schedules after the first training step"
+      ],
+      "stack": ["mednext", "wmcsfb", "convnext", "tversky-loss", "dbscan", "connected-components"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "czii-cryo-et-object-identification/i1",
+      "title": "TensorRT export, half precision and reduced-resolution outputs turned an 11-hour single model into a multi-model ensemble with TTA over about 485 test tomograms",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 1's detection author predicted at stride 2 instead of full resolution, ran the final inference in TensorRT and split the test set over two T4 GPUs, with an ensemble of 10 detectors; the segmentation author exported his models via jit or TensorRT, which he says allowed a slightly larger ensemble. Rank 4 made its notebook about 6 times faster (GPU post-processing, fp16 on two T4s, multithreading, multiprocessing with TensorRT). Its recap says the first speedups made ensembling possible, and the final submission has 7 models, of which the ConvNeXt Nano ones use a pixel-shuffle head from the stride-4 map.",
+      "field_did": "Rank 4's own first submission shows the unoptimised cost: one model took 11 of the 12 allowed hours. None of the silver write-ups read (ranks 22, 26, 33, 43) mentions model export, half precision or reduced-resolution outputs. Rank 43 submitted one model, and rank 26 averaged a few full 3D U-Nets on 184^3 windows.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The hidden test set was about 70 times larger than the training set and had to be processed in 12 hours on two T4 GPUs, so the size of the ensemble and the amount of TTA were bounded by throughput. With 7 training tomograms single models were noisy, and averaging more of them was the most reliable gain.",
+      "impact": "Rank 1: TensorRT about 200% faster than torch.jit, stride 2 about 50% faster than stride 1 for -0.002 LB. Rank 4: about 6x faster than its first notebook (1.5 x 1.5 x 2 x 1.4).",
+      "transfer": "When a code competition has a large hidden test set and a fixed run time, measure inference time on the first submission and spend early effort on export (TensorRT or ONNX), fp16, both GPUs and coarser output maps, before adding models.",
+      "ranks": [1, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561440",
+          "quote": "Predicting smaller feature maps has a massive impact on model throughput.",
+          "note": "Stride ablation and the TensorRT section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/daddies-1st-place-solution-segmentation-with-partl",
+          "note": "Export to jit or TensorRT gave about a 200% speedup and allowed a larger ensemble"
+        },
+        {
+          "url": "https://speakerdeck.com/tattaka/czii-cryoet-object-identification-can-jia-zhen-rifan-rijie-fa-gong-you",
+          "quote": "推論しなければいけないサンプル数が多いため、効率的なモデル作成・推論の高速化を行いensembleをうまく作るのが上位入賞の鍵？",
+          "note": "Summary slide: with so many samples to infer, efficient models, fast inference and a well-built ensemble were probably the key to a top place. The timeline slide gives the 11-hour first submission, and another slide the speedup factors."
+        },
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561401",
+          "note": "Rank 4 write-up: TensorRT, two T4 GPUs, the pixel-shuffle head, and four plus three models in the final submission"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["tensorrt", "onnx", "fp16", "inference speed", "stride 2 output", "t4x2", "throughput", "12 hour limit", "ensemble size"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/i2",
+      "title": "Rank 1 merged an anchor-free 3D point detector with U-Net segmentation after matching their per-class score distributions by rank",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "One member of rank 1 chose point detection (SegResNet and DynUnet backbones, class map plus centre offsets, varifocal loss) on purpose, because he expected most teams to use segmentation and wanted diversity for a merge. The other trained segmentation U-Nets. They sorted the voxel values of both class maps per class and replaced one model's values with the other's at the same rank, averaged the maps, and ran one peak-detection step.",
+      "field_did": "The rank 11 author writes that the core of most solutions was a U-Net, and every other write-up read (ranks 2, 3, 5, 8, 11, 22, 26, 43) is one family of segmentation or heatmap U-Nets. Teams that mixed families did so at the level of coordinates or dropped the mix: rank 8 gave up its YOLO plus U-Net ensemble, rank 22 merged centroids with WBF, and rank 4's second model did not improve the ensemble, which the team put down to different threshold behaviour and answered by changing its loss to MSE.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "Models of one family trained on the same 7 tomograms make correlated errors. A detector and a segmenter fail differently, but their outputs live on different scales, so a plain average and a shared threshold do not work. Rank matching makes the maps commensurable without retraining.",
+      "impact": "Each half alone was top 5 on the leaderboard and the merge was rank 1 (no scores given). One detection fold scored 0.752 LB against about 0.740 for the same author's heatmap baseline.",
+      "transfer": "When most of the field uses one formulation, build the second formulation in parallel and blend at the map level. If the two outputs have different distributions, align them by rank or quantile per class before averaging and thresholding.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561440",
+          "quote": "Alone, we were able to get into Top-5, but when merged jumped immediately to the Top-1.",
+          "note": "The same post explains the choice of detection over segmentation for diversity"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/daddies-1st-place-solution-segmentation-with-partl",
+          "note": "Ensembling section: per-class rank matching of the two feature-map distributions before blending"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/mnistery-11th-place-solution-batch-normalization-a",
+          "note": "States that, as in most solutions, the core is a U-Net"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/i-cryo-everyteim-8th-place-solution-for-the-czii-c",
+          "note": "Lists the YOLO ensemble under what did not work"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["rank matching", "histogram matching", "quantile alignment", "heterogeneous ensemble", "point detection", "anchor-free", "team merge", "model diversity"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/i3",
+      "title": "With 7 training tomograms, gold teams scored whole held-out tomograms with the competition F4 or tuned on the large public leaderboard, not on voxel proxies from one tomogram",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 ran 5-fold and 7-fold CV split by experiment, scored the competition F4 with per-class thresholds refit on out-of-fold predictions, and added flipped and rotated validation copies to smooth the threshold curve. Its segmentation author found that the mean F4 over 7 folds correlated with the leaderboard, while its detection author still saw a gap in absolute level. Rank 8 used leave-one-tomogram-out CV, which correlated well with the public leaderboard and was typically 0.01 to 0.02 higher. Rank 4 went the other way: it kept CV for a sanity check and checkpoint choice and picked methods, thresholds, TTA and window steps on the public leaderboard. Rank 2 chose the models of its final submission by public leaderboard score.",
+      "field_did": "Rank 26 held out the single tomogram TS_99_9 for the whole competition and tracked Dice, IoU and a voxel-level F-beta, which followed the leaderboard only loosely. Rank 43 validated with IoU in a stratified 4-fold. Neither measured particle-level F4 on several whole tomograms. The rank 11 author, at the edge of gold, names not tuning on the public leaderboard as the team's miss.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric counts particle centres within half a radius with recall weighted 16 times over precision, so it depends on thresholds and post-processing that voxel overlap does not see. One validation tomogram gives a jagged threshold curve. The hidden test set was large and the public and private parts agreed, so the public score was a low-variance measurement, more reliable than any 7-tomogram CV.",
+      "impact": null,
+      "transfer": "When the training set has under ten independent units and the public leaderboard covers far more, evaluate the end-to-end competition metric on every fold, refit thresholds on pooled out-of-fold predictions, and let the leaderboard arbitrate between methods. First check that public and private come from the same distribution.",
+      "ranks": [1, 2, 4, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561401",
+          "quote": "We used CV only to confirm that the metric produced was somewhat reasonable and for selecting checkpoints.",
+          "note": "Rank 4, validation section"
+        },
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561440",
+          "quote": "I found that extending validation set by using flipped and 90-degree rotated studies lowers the CV score",
+          "note": "Rank 1 detection part. The sentence goes on to say the F-beta curve becomes smoother for threshold selection."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/luoziqian-lion-2nd-place-solution",
+          "quote": "We select the models with the best public leaderboard scores for the final submission.",
+          "note": "Rank 2"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/andrei-zamfir-26th-solution-3d-unet-ccl-with-morph",
+          "quote": "I have only validated on TS_99_9 and trained on the other 6 samples throughout the whole competition",
+          "note": "Rank 26, which also reports loose correlation between local Dice, IoU, voxel F-beta and the leaderboard"
+        },
+        {
+          "url": "https://speakerdeck.com/tattaka/czii-cryoet-object-identification-can-jia-zhen-rifan-rijie-fa-gong-you",
+          "quote": "CVが当てにならないのでひたすらLBでチューニング",
+          "note": "Rank 4 recap: CV could not be relied on, so the team tuned on the leaderboard throughout, including thresholds, TTA and window steps"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/daddies-1st-place-solution-segmentation-with-partl",
+          "quote": "Using mean of f4-score of all 7 folds had some good correlation with LB.",
+          "note": "Rank 1 segmentation part: 7 folds split by experiment, thresholds recalibrated on out-of-fold predictions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/i-cryo-everyteim-8th-place-solution-for-the-czii-c",
+          "quote": "correlated well with the public leaderboard score, typically 0.01 to 0.02 points higher",
+          "note": "Rank 8, trained on all tomograms except one"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["trust lb", "cv lb correlation", "leave-one-tomogram-out", "oof thresholds", "f-beta", "small validation set", "public leaderboard tuning"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/i4",
+      "title": "Sliding windows two to three times wider than the training patch at inference were worth about 0.01 for rank 8",
+      "category": "tta_inference",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 8 trained on 128^3 patches and predicted on (160, 384, 384) windows with Gaussian blending. Rank 3 trained on (64, 128, 128) and predicted on (64, 256, 256). Rank 11 chose BatchNorm partly because it kept predictions consistent across window positions.",
+      "field_did": "The configuration without the idea is inference at the training patch size. The rank 33 code predicts on 128x128x128 windows with 0.25 overlap, and a comment under the rank 8 write-up reports grid artifacts at patch borders in the public baseline notebook. Not every lower team did this: rank 43 trained on 64^3 and predicted on 160^3.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "A fully convolutional network sees more true context and fewer padded borders in a large window, and a tomogram of 184x630x630 then needs few seams. Particles cut by a window border are the ones a small-window pipeline misses or splits, and the metric punishes missed particles most.",
+      "impact": "Rank 8: (128,128,128) to (160,384,384) moved public 0.77464 to 0.78022 and private 0.76604 to 0.77612. Rank 3: about +0.001 public from 256 instead of 128 in-plane.",
+      "transfer": "When a convolutional model is trained on crops of a larger volume or image, test inference on the largest window that fits memory before adding models. Check that the normalization layers behave the same at the larger size.",
+      "ranks": [3, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/i-cryo-everyteim-8th-place-solution-for-the-czii-c",
+          "quote": "One of the greatest findings was making the inference in patches as large as possible",
+          "note": "Inference section, with the public and private scores of both window sizes"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/once-upon-a-moon-3rd-place-solution",
+          "quote": "I train the model with input size (64, 128, 128), but inference with (64, 256, 256)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/code-hacker-33-place-solution",
+          "note": "Inference code: sliding window with ROI 128x128x128 and overlap 0.25"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/mnistery-11th-place-solution-batch-normalization-a",
+          "quote": "making inference consistent across window positions",
+          "note": "Rank 11, said of BatchNorm"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["sliding window", "inference patch size", "train-test resolution", "roi size", "border artifacts", "gaussian blending"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/i5",
+      "title": "Gold teams averaged many folds or seeds, rank 5 with all 7 tomograms in training, where ranks 26 and 43 left the same tomograms out of every model",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 5 trained 4 seeds of a 1.44 MB network on all 7 tomograms with no hold-out. Rank 11 trained 32 models with different seeds, a mixture of ResNet-style architectures, with no selection on CV or leaderboard. Rank 8 averaged the folds of each configuration in weight space into model soups. Rank 1 ensembled one detector per fold for each of two backbones (10 models) with its segmentation checkpoints, and rank 3 used 4 of 7 folds.",
+      "field_did": "Rank 43 submitted a single model trained on 5 of the 7 tomograms, having dropped TS_5_4 and TS_69_2 as many public notebooks did. Rank 26 trained on 6 tomograms with TS_99_9 held out throughout and averaged models that each scored 0.70 to 0.73 on public.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Seven tomograms give high variance between runs, so one checkpoint is a noisy draw and each tomogram left out removes about a seventh of the particles. Averaging seeds or folds removes that variance without any model selection that such a small validation set could not support.",
+      "impact": "Rank 8: a soup over the folds of one configuration scored 0.762 public against 0.759 for a single model. Rank 2, with an ensemble of different architectures: the 12 single models it lists scored 0.730 to 0.767 private, its 10-model ensemble 0.78381 private.",
+      "transfer": "When the training set is a handful of independent units and CV cannot rank variants, stop selecting: fix one small recipe, train it on all the data with many seeds or folds, and average. A weight-space soup keeps inference cost at one model.",
+      "ranks": [1, 3, 5, 8, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/youssef-ouertani-5th-place-solution",
+          "quote": "The final model consists of 4 seeds of the above architecture, trained on all 7 volumes."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/mnistery-11th-place-solution-batch-normalization-a",
+          "quote": "No selection on CV or LB; we just train 32 times with different seeds."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/i-cryo-everyteim-8th-place-solution-for-the-czii-c",
+          "note": "Model soup section and the 0.759 to 0.762 public comparison"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/perdigao1-43rd-solution-using-the-mednext-fork-wmc",
+          "note": "Single model, tomograms 5_4 and 69_2 excluded"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/andrei-zamfir-26th-solution-3d-unet-ccl-with-morph",
+          "note": "Trained on 6 tomograms with TS_99_9 held out"
+        },
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561440",
+          "quote": "My final object ensemble is 5 models (folds) of OD SegResNet and 5 models of OD DynUnet.",
+          "note": "Rank 1 detection part"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/once-upon-a-moon-3rd-place-solution",
+          "quote": "My best solution is 4 fold(7 KF) average ensemble of backbone res101.",
+          "note": "Rank 3"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/luoziqian-lion-2nd-place-solution",
+          "note": "Rank 2 tables of single-model and ensemble scores, public and private"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["seed ensemble", "model soup", "weight averaging", "full-data training", "small data variance", "fold ensemble", "no model selection"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/i6",
+      "title": "Point-like targets with a class-balanced voxel loss (cross-entropy at 256:1, or MSE with separately normalised positive and negative terms) replaced Dice and Tversky on sphere masks for ranks 1 and 4",
+      "category": "loss_function",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1's segmentation models predict single-voxel targets with a cross-entropy that weights positive voxels 256 and background 1, on the penultimate decoder map, and the author calls loss design the most important aspect. Rank 4 regresses Gaussian heatmaps with an MSE whose positive term is weighted by the heatmap value and divided by the sum of those values, and whose negative term is weighted by one minus that value and divided likewise. Both read particles as peaks by max-pool NMS: rank 4 with kernel 7, and rank 1 in the detection author's post-processing (kernel 3, then a greedy NMS), which the blended segmentation and detection maps go through.",
+      "field_did": "The configuration without the idea is an overlap loss on sphere masks followed by connected components, which rank 1 tried (Tversky, Dice) and reports as no help. The silver write-ups read all trained that way: rank 22 with BCE plus 2x Tversky, ranks 26 and 43 with Tversky. Gold ranks 2, 8 and 11 also used Dice or Tversky mixes, and rank 8 found cross-entropy alone worse, so the idea separates ranks 1 and 4 from the default and is not shared by the whole gold zone.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The metric asks for a centre within half a radius and rewards recall, so the model needs a sharp, well-ranked peak per particle more than an accurate blob outline. A peak target with a heavy positive weight gives a confidence map that can be thresholded per class and blended across models, and touching particles stay separate without watershed or cluster splitting.",
+      "impact": null,
+      "transfer": "When the labels are points and the metric matches by distance, try a centre-point or small-heatmap target with a strongly class-balanced voxel loss and peak NMS before tuning overlap losses and connected-component rules.",
+      "ranks": [1, 4],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/daddies-1st-place-solution-segmentation-with-partl",
+          "quote": "positive pixels are weighted by 256 and background has weight 1",
+          "note": "The same section says Tversky and Dice were tried and did not help, and that the Gaussian heatmap is not needed"
+        },
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561401",
+          "quote": "Ultimately, we implemented a simple MSE-based loss function to balance positive and negative samples"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/moyashii-22nd-place-solution",
+          "note": "Loss: BCE + 2x TverskyLoss on sphere masks"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/i-cryo-everyteim-8th-place-solution-for-the-czii-c",
+          "note": "Counter-evidence: cross-entropy as the only loss is listed as not working"
+        },
+        {
+          "url": "https://www.kaggle.com/c/czii-cryo-et-object-identification/discussion/561440",
+          "quote": "Centernet-like NMS to remove duplicate detections",
+          "note": "Rank 1 post-processing of the class maps, also applied after the merge"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["weighted cross entropy", "balanced mse", "heatmap regression", "centernet", "point targets", "tversky", "dice", "keypoint detection", "class imbalance"]
+    },
+    {
+      "id": "czii-cryo-et-object-identification/i7",
+      "title": "Two gold teams name the normalization layer as their main stability fix, in opposite directions (InstanceNorm for rank 2, BatchNorm for rank 11)",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 2 met fluctuating scores and poor convergence with VoxResNet, VoxHRNet and DenseVNet, saw that MONAI's UNet uses InstanceNorm3d and PReLU, and changed the normalization and activation layers accordingly, which made the models more stable. Its figure compares MONAI's UNet with InstanceNorm3d and PReLU against BatchNorm3d and ReLU over 5 runs. Rank 11 replaced the instance normalization of its U-Net with BatchNorm and reports a clearly better score, steadier training and predictions that no longer depend on window position.",
+      "field_did": "None of the silver write-ups read (ranks 22, 26, 33, 43) compares normalization layers or names one as a stability fix. Rank 43 mentions the GRN layer that its MedNeXt-style model takes from MedNeXt version 2.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "3D patches force batch sizes of 1 to 4, where batch statistics are noisy, and instance statistics change with the content and size of each window. Which failure is worse depends on batch size, patch size and architecture, so the default of a library is not safe in either direction. The two reports disagree, and neither gives numbers.",
+      "impact": null,
+      "transfer": "When training 3D models on small batches of patches and predicting with sliding windows of another size, treat the normalization layer as a hyperparameter and compare instance, batch and group normalization early, looking at run-to-run stability as well as the score.",
+      "ranks": [2, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/luoziqian-lion-2nd-place-solution",
+          "quote": "By modifying the normalization and activation layers accordingly, we achieved more stable model performance."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/czii-cryo-et-object-identification/writeups/mnistery-11th-place-solution-batch-normalization-a",
+          "quote": "This significantly improves score and training stability.",
+          "note": "Said of BatchNorm in place of instance normalization"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["batchnorm", "instancenorm", "prelu", "normalization layer", "training stability", "small batch", "3d unet"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 17,
+    "limitations": "The leaderboard extract dropped ranks 1, 2 and 13 and stopped at rank 49, so the team names of ranks 1 and 2 come from the write-up addresses, the rank 1 score comes from a search summary of the team's notebook, and the bronze cutoff is not established. The team count comes from the overview page. No write-up from the bronze zone or below was listed or found, so every contrast is gold against silver (ranks 22, 26, 33, 43). The rank 33 page came back in part (inference code and one reply), and its scores come from a search summary. Ranks 6, 7, 9, 10, 12, 13, 23 and 32 were not read; they appear only as rows of the comparison table in discussion 563862, which the proxy returned without headers or author. The public baseline notebooks were not opened, and their content is taken from the write-ups that build on them and from the rank 4 recap deck. The figure of about 485 test tomograms comes from that deck. The WebFetch model paraphrases, so quotes are as it reported them."
+  }
+}

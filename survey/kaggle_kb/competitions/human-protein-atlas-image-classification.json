@@ -1,0 +1,719 @@
+{
+  "schema_version": 1,
+  "slug": "human-protein-atlas-image-classification",
+  "title": "Human Protein Atlas Image Classification",
+  "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification",
+  "year": 2019,
+  "kind": "featured",
+  "domains": ["image", "medical_imaging", "bio_chem"],
+  "task_types": ["multilabel_classification"],
+  "traits": [
+    "class_imbalance",
+    "threshold_sensitive_metric",
+    "external_data_allowed",
+    "leak_present",
+    "cv_lb_mismatch",
+    "train_test_shift",
+    "group_structure",
+    "high_resolution"
+  ],
+  "metric": "Macro F-Score (macro F1 over 28 classes)",
+  "n_teams": 2172,
+  "summary": "Predict which of 28 subcellular protein localization classes appear in a four-channel (red, green, blue, yellow) fluorescence microscopy image; 31,072 training and 11,702 test images, each with 1 to 6 labels. The classes are extremely imbalanced (Rods and rings has 11 training images) and macro F1 weights every class equally, so a handful of rare-class images and the decision thresholds moved the score more than the backbone did. About 78,000 public HPAv18 images were allowed as external data, they overlapped with the test set, and several top teams report that they could not build a stable CV.",
+  "baseline": "Nearly every team fine-tuned an ImageNet backbone on 512x512 images with BCE or focal loss and added the public HPAv18 images: in the organizers' survey of 56 teams, 44 used ResNet, DenseNet or Inception and 34 used binary cross-entropy. Public kernels gave about 0.40 to 0.46 on the public leaderboard (an InceptionV3/Xception Keras kernel on 299x299 RGB scored 0.397 for the rank 171 author, and a pretrained ResNet34 RGBY kernel carries 0.460 public in its address). That recipe at 512x512 with HPAv18, a four-backbone average and a fixed threshold of 0.2 reached the silver zone (rank 29, private 0.545); a five-model majority vote with thresholds searched on validation reached bronze (rank 171, private 0.505 as the author reports).",
+  "what_separated_top": "Rank 1 won by 0.02 with one idea the write-ups read from other teams do not have: a metric-learning model trained on antibody IDs whose nearest neighbours in train and HPAv18 replaced the classifier's labels on about 1,000 test images (0.03+ by the author's account). Below that the gaps are small (rank 2 0.5715, rank 15 0.5540) and the organizers call the top teams only marginally better than most; what ranks 1, 3 and 5 share is that they chose checkpoints by quantities steadier than validation macro F1 (loss, or the F1 of class 0), and ranks 1 and 3 set thresholds by class-ratio matching. Rank 1 used the public leaderboard as another validation set but not to tune rare-class counts, while silver rank 28 set ensemble weights and thresholds on the public leaderboard and fell from 16th to 28th.",
+  "leaderboard_note": "Private scores: rank 1 0.593 (organizers' paper), rank 2 0.57152, rank 4 0.56766, gold cutoff (rank 14) 0.55408, first silver (rank 15) 0.55402, rank 49 0.53628. Silver and bronze cutoffs were not read. The public leaderboard used 29% of the test set. Models that report both scores lost 0.03 to 0.08 from public to private (rank 12's best single model 0.628 public and 0.553 private, rank 3's 512 ResNet34 0.574 and 0.500). Rank 28 was 16th on the public leaderboard.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Rows for ranks 2 to 49 came back; the rows of ranks 1, 3 and 5 and the team total did not."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry number 299: 2,172 teams, metric Macro F-Score, write-up links."
+    },
+    {
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6976526/",
+      "kind": "paper",
+      "access": "fetched",
+      "note": "Organizers' analysis of the competition (Nature Methods). Source of the team names and scores of ranks 1, 3 and 5, the survey of 56 teams, the 148 leaked test images and the 29% public split."
+    },
+    {
+      "url": "https://www.kaggle.com/iafoss/pretrained-resnet34-with-rgby-0-460-public-lb",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "Public kernel that rank 1 names as the origin of its classifier head. Only the address and its title were seen."
+    },
+    {
+      "url": "https://zhuanlan.zhihu.com/p/54734559",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Retrospective titled as 9th place. The search summary says a BN-Inception and Xception 5-fold single model stopped near 0.601 public for lack of compute."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "human-protein-atlas-image-classification/r1",
+      "rank": 1,
+      "team": "bestfitting",
+      "medal": "gold",
+      "score": "0.593 (organizers' paper)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The page reports no /writeups/ address. The score table is an image and was not read. Team name from the organizers' paper."
+        }
+      ],
+      "summary": "A DenseNet121 classifier trained with focal plus Lovasz loss on random crops of high-resolution images, without oversampling, with checkpoints chosen by focal loss on the whole validation set and thresholds set by matching class ratios. On top of it, a ResNet50 metric-learning model trained with ArcFace on antibody IDs found nearest neighbours of test images in train and HPAv18, and their labels replaced the classifier's output where a distance threshold was met. The author says a single model or a single fold plus metric learning was enough for first place.",
+      "key_points": [
+        "Metric learning with antibody ID treated like a face ID (ResNet50, ArcFace s=30.0 m=0.5, 50 epochs); nearest-neighbour labels replaced about 1,000 to 1,300 test predictions for 0.03+",
+        "Validation metric is focal loss over the whole validation set because F1 is sensitive to thresholds; the public leaderboard, scored with class ratios set to the train set's, served as another validation set",
+        "Final labels come from matching predicted class ratios: one submission to the public test set with rare classes held at train ratios, the other to the average of the train and public test ratios",
+        "Removed about 6,000 duplicates from HPAv18 with the hash method that had exposed the test leak",
+        "DenseNet121 with a head of concat pooling, two BatchNorm and Dropout 0.5 blocks and two linear layers; focal plus Lovasz loss; Adam from 30e-5 with step decay to 1e-5 after epoch 40",
+        "Random 512x512 crops from 768x768 images or 1024x1024 crops from 1536x1536; inference takes the max over random crops and 4 seeds",
+        "Mean and std for normalization computed on train plus test because the train, test and HPAv18 distributions differ"
+      ],
+      "what_didnt_work": [
+        "Macro F1 soft loss: the batch is small and some classes are rare",
+        "Oversampling was not used",
+        "Features of the classification CNN for nearest-neighbour search were not good enough, which led to the dedicated metric-learning model",
+        "Network structures from multi-label classification papers gave no improvement",
+        "Adding or removing 2 to 5 rare-class samples to raise the public score, which the author calls a dangerous way"
+      ],
+      "stack": ["densenet121", "resnet50", "arcface", "metric-learning", "focal-loss", "lovasz-loss", "nearest-neighbour-label-transfer", "random-crop", "hpav18-external-data", "pytorch"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r3",
+      "rank": 3,
+      "team": "pudae",
+      "medal": "gold",
+      "score": "0.570 (organizers' paper)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/pudae-3rd-place-solution-with-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/77320. Team name from the organizers' paper."
+        },
+        {
+          "url": "https://github.com/pudae/kaggle-hpa",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A weighted average of three models, a 512x512 ResNet34 5-fold ensemble and single-fold 1024x1024 InceptionV3 and SE-ResNeXt50, trained with focal loss on official plus HPAv18 data. The author could not build a stable CV and instead used rules that did not depend on validation macro F1: stop when the F1 of class 0 falls, and set each class threshold so that the share of positive predictions is close to the share of positive labels.",
+      "key_points": [
+        "Per-class thresholds chosen so the share of positive predictions on validation is close to the share of positive examples; most threshold-search methods failed",
+        "Early stopping on the F1 of class 0, because checkpoints with the best validation macro F1 gave poor leaderboard scores",
+        "1024x1024 models with global average pooling replaced by a learned weighted average of per-location logits; 1024 InceptionV3 single fold scored private 0.549 against 0.500 for the 512 ResNet34 5-fold ensemble",
+        "pHash and aHash kept duplicate images out of different splits; 1/10 holdout for ensembling and 5 folds on the rest; official labels win over external ones on conflict",
+        "Per-image mean and std normalization because the statistics of official and external images differ",
+        "Random search over augmentation policies in the style of AutoAugment; the organizers report it raised one score from 0.477 to 0.499",
+        "Weight averaging over the last 10 checkpoints and 8x TTA"
+      ],
+      "what_didnt_work": [
+        "Selecting checkpoints by best validation macro F1",
+        "Global average pooling at 1024x1024",
+        "Most threshold-search methods",
+        "More trained models did not improve the ensemble",
+        "The author could not make CV stable and says he cannot be sure which of his methods were effective"
+      ],
+      "stack": ["resnet34", "inceptionv3", "se-resnext50", "focal-loss", "autoaugment-random-search", "weighted-pooling-head", "checkpoint-averaging", "tta", "phash", "hpav18-external-data", "pytorch"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r4",
+      "rank": 4,
+      "team": "Wienerschnitzelgemeinschaft",
+      "medal": "gold",
+      "score": "0.56766",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/wienerschnitzelgemeinschaft-part-of-4th-place-solu",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "One member's part of the solution. The team's overall summary of how about 25 models were combined was not found."
+        },
+        {
+          "url": "https://christofhenkel.github.io/dieters-blog-v2/posts/2022-09-07-chapter-2.html",
+          "kind": "blog",
+          "access": "search_summary",
+          "note": "A member's later account. The search summary repeats the ResNet34 with an auxiliary segmentation loss on the downsampled green channel."
+        }
+      ],
+      "summary": "A team ensemble of about 25 models that the member describes as built on diversity. His part is a GAPNet with a pretrained ResNet18 backbone and SE blocks trained with weighted BCE plus F1 loss, and a dual-loss ResNet34 whose auxiliary head segments the downsampled green channel per class. Members used different frameworks and CV schemes on purpose.",
+      "key_points": [
+        "Adding two dual-loss ResNet34 variants (0.603 public each) to four 5-fold GAPNets (0.609 public together) gave 0.618 public",
+        "The auxiliary segmentation loss on the green channel acts as a regularizer (supervised attention) at bearable compute cost",
+        "GAPNet rebuilt on a pretrained ResNet18 with SE blocks before the pooling layers; one 5-fold model at 512 RGB with HPAv18 scored 0.602 public after thresholding",
+        "Early experiments on 256x256 RGB for fast iteration, then 512x512 with HPAv18",
+        "Diversity by design: about 25 models, Keras and PyTorch, different CV schemes across members"
+      ],
+      "what_didnt_work": ["RGBY input gave no improvement over RGB"],
+      "stack": ["gapnet", "resnet18", "resnet34", "se-block", "weighted-bce", "f1-loss", "auxiliary-segmentation-loss", "cosine-annealing", "keras", "hpav18-external-data"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r5",
+      "rank": 5,
+      "team": "vpp",
+      "medal": "gold",
+      "score": "0.566 (organizers' paper)",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/vpp-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/77731. Team name from the organizers' paper."
+        }
+      ],
+      "summary": "A 10-fold ensemble of Inception-v3, Inception-v4 and Xception trained in two stages, 512 first and then 650 or 800 from the TIFF images, with MultiLabelSoftMarginLoss, SGD and a weighted random sampler. Models were selected by loss, and per-class thresholds were tuned on the validation sets.",
+      "key_points": [
+        "Two-stage training: 512 from ImageNet weights, then 650 or 800 from the stage-one weights, slightly better than a fixed size",
+        "Checkpoints selected by loss instead of F1",
+        "Five models trained on the five fixed crops (crop5) instead of random cropping",
+        "MultilabelStratifiedShuffleSplit with 10 folds of 8% validation each; WeightedRandomSampler with class weights from 1.0 to 19.24",
+        "Four-channel input; a 128-dimensional FC layer added after global pooling",
+        "Per-class thresholds tuned on validation to maximize F1, starting from 0.15"
+      ],
+      "what_didnt_work": [
+        "Input sizes of 1024 and above, which forced a small batch",
+        "3-channel input",
+        "Focal loss",
+        "TTA",
+        "C3D",
+        "DecisionTree, RandomForest and SVM",
+        "DenseNet, SENet and ResNet were worse than the Inception family"
+      ],
+      "stack": ["inception-v3", "inception-v4", "xception", "multilabel-soft-margin-loss", "sgd", "weighted-random-sampler", "progressive-resizing", "iterative-stratification", "hpav18-external-data", "pytorch"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r7",
+      "rank": 7,
+      "team": "Guanshuo Xu",
+      "medal": "gold",
+      "score": "0.56335",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/guanshuo-xu-7th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo weighted average of 10 models (ResNet18 and ResNet34 at 1024x1024, ResNet34 and InceptionV3 at 768x768) on RGB with HPAv18, plain BCE and no resampling. The pooling head concatenates attention-weighted average, global max and global standard-deviation pooling, and the output probabilities of some of the easier duplicate test images are averaged.",
+      "key_points": [
+        "Averaging the output probabilities of duplicate test images, some of the easier ones, found by pair-wise correlation on the four channels separately, gave 0.004 to 0.005 on the leaderboard",
+        "Global average pooling replaced by concat of attention-weighted average pooling, global max pooling and global std pooling, then two FC layers",
+        "High resolution with small backbones: 3 ResNet18 and 3 ResNet34 at 1024, 2 ResNet34 and 2 InceptionV3 at 768",
+        "Plain BCE with no special sampling; augmentation is per-channel contrast, rotate, scale, shear and shift",
+        "Thresholds about 0.2, with 0.3 for some frequent classes; ensemble weights from the author's view of each model type plus some public leaderboard feedback"
+      ],
+      "what_didnt_work": [
+        "Lowering the thresholds of the five rarest classes to 0.1 and 0.05 was slightly worse on public and also worse on private",
+        "The author says optimal thresholds depend on the models and on luck"
+      ],
+      "stack": ["resnet18", "resnet34", "inceptionv3", "bce", "attention-pooling", "std-pooling", "test-duplicate-averaging", "image-correlation", "hpav18-external-data"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r8",
+      "rank": 8,
+      "team": "One More Layer (Of Stacking)",
+      "medal": "gold",
+      "score": "0.56309",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/one-more-layer-of-stacking-8-place-solution-writeu",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "An ensemble of 14 fast.ai models, mostly 512x512 RGB with HPAv18 (SE-ResNeXt50 at 256, 512 and 768; InceptionV4, BN-Inception and Xception at 512), stacked class by class, with LightGBM on model probabilities plus image metadata for most classes and linear models with voting for classes with few positives. Validation is a holdout of the 8K training samples most similar to the test set, and its gap to the leaderboard was stable with 0.01 precision.",
+      "key_points": [
+        "Adversarial-style validation: a simple NN ranked training samples by similarity to the test set and the top 8K became the holdout; the team tried to avoid duplicates between train and holdout and placed all leaked HPA images in validation",
+        "The gap between local validation and the leaderboard was stable with 0.01 precision; the size of the gap is not given",
+        "Stacking with LightGBM for most classes (features: class probabilities plus brightness, blurriness and size) in a folds-inside-folds scheme; linear stacks with voting for small classes",
+        "External labels taken from the HPA website because subcellular_location.tsv and the XML files were not accurate",
+        "Focal loss and LSEP loss, LR finder, cyclic LR with long cycles first and short cycles last, differential learning rates",
+        "Average of 32 TTAs; brightness, D4 and wrap augmentation. A member comments that brightness augmentation mattered because leaked pairs differ in shift and brightness"
+      ],
+      "what_didnt_work": [
+        "RGBY training; the yellow channel was not very helpful",
+        "Mixup and sample pairing",
+        "Complex network heads",
+        "Large architectures (NASNet, SENet-154) within 4 GTX 1080 Ti",
+        "One-vs-all models and models on subsets of similar classes",
+        "Classifiers over bottleneck features",
+        "Complex augmentations such as green-channel modifications"
+      ],
+      "stack": ["se-resnext50", "inceptionv4", "bn-inception", "xception", "fastai", "focal-loss", "lsep-loss", "cyclic-lr", "lightgbm-stacking", "adversarial-validation", "tta", "hpav18-external-data"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r11",
+      "rank": 11,
+      "team": "Ten Epochs",
+      "medal": "gold",
+      "score": "0.55700",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/ten-epochs-11th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/77289",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "A teammate's post on the F1-loss models and the test-image replacement. The page reports no /writeups/ address."
+        },
+        {
+          "url": "https://github.com/Gary-Deeplearning/Human_Protein",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "An ensemble of 5-fold BCE models (ResNet18/34, BN-Inception, Inception-v3, Xception, SE-ResNeXt50 at 512 with HPAv18) with a teammate's SE-ResNeXt50 and ResNet18 trained on a custom F1 loss, one global threshold of 0.205, and replacement of poor-quality test images by their near-duplicates. The team left its best private model out of the final blend because its public score was low.",
+      "key_points": [
+        "Custom F1 loss with a BCE term for classes absent from the batch and predictions clamped at 0.01, ensembled with the BCE models",
+        "The single SE-ResNeXt50 with F1 loss scored 0.562 private (0.606 public), above the final ensemble (0.557), and was excluded for its public score; the ResNet18 with 0.612 public scored 0.536 private",
+        "About 300 pairs of similar test images found and the poor-quality image of each pair replaced by the good one, about +0.002",
+        "One threshold of 0.205 for all classes after a threshold search did not help",
+        "Rare classes oversampled and augmented more often; NAdam with layer-wise learning rates; 12 TTA transforms",
+        "Best single BCE model with 5 folds 0.597 public"
+      ],
+      "what_didnt_work": ["Searching for optimal thresholds; the team fell back to 0.205"],
+      "stack": ["se-resnext50", "resnet18", "resnet34", "bn-inception", "inception-v3", "xception", "f1-loss", "bce", "nadam", "oversampling", "test-duplicate-replacement", "tta", "hpav18-external-data"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r12",
+      "rank": 12,
+      "team": "Arm",
+      "medal": "gold",
+      "score": "0.55541",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/arm-12th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Eleven models (9 ResNet50, 2 DenseNet121) at 1024x1024 RGB in float16 with heavy augmentation and BCE, varied by seed, yellow channel, class balance, leak data and crops. Instead of averaging or stacking, 'expert' models were chosen for specific classes and the other models could add only their most confident predictions. The author says he fell on the private leaderboard mainly because of rare classes.",
+      "key_points": [
+        "Removing duplicates by comparing image channels with imagehash was essential for a validation set that could set class thresholds",
+        "Expert models for specific classes (yellow-image model for classes 6 and 7, crop model for large classes such as 0 and 25) plus one-vote top predictions from the others, with non-expert thresholds raised by T + (1 - T) * 0.3",
+        "A learned gamma per input channel (converged to about 0.6 to 0.65) lowered validation loss",
+        "Models whose F1 peak sits where precision strongly dominates recall were treated as overfit and dropped or given lower thresholds",
+        "Best single model 0.628 public and 0.553 private"
+      ],
+      "what_didnt_work": [
+        "Logistic regression, averaging, stacking and XGBoost over the models worked in abundant classes and overfit in the others",
+        "Multi-head attention over crop predictions",
+        "GapNet and feature pyramid on a ResNet18 backbone",
+        "2048x2048 training; the author only guesses that the batch was too small",
+        "Per-image adaptive gamma was unstable",
+        "The author did not know how to handle the rare classes and names this as the reason for his fall"
+      ],
+      "stack": ["resnet50", "densenet121", "bce", "sgd", "float16", "learned-gamma-correction", "per-class-expert-models", "imagehash", "multi-scale"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r15",
+      "rank": 15,
+      "team": "A team",
+      "medal": "silver",
+      "score": "0.55402",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/a-team-15th-place-solution-with-deep-supervision",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A weighted average of four deeply supervised models (SE-ResNeXt50/101 and InceptionV3/V4 at 512x512 RGB or RGBY) trained with plain BCE on 6 folds with HPAv18 added to every training part. The team missed gold by 0.00006. Stacking raised local F1 and lost on both leaderboards, and a teammate's post-processing, dropped for a slightly lower public score, would have given gold.",
+      "key_points": [
+        "Deep supervision: auxiliary heads (global pooling, BN, dense) on several blocks of decreasing resolution, losses summed equally, auxiliary and final predictions averaged at inference",
+        "Plain BCE with no resampling of rare classes; thresholds 0.5 for several frequent classes and 0.2 for the rest",
+        "External data added to the training part of each fold: about 100k train and 5k validation images",
+        "A post-processing step was dropped because its public score was slightly lower; the author says it would have given another gold medal"
+      ],
+      "what_didnt_work": [
+        "Stacking gave about 5% on local F1 and was worse on both the public and the private leaderboard",
+        "Focal loss",
+        "The dropped post-processing would have been worth gold on private"
+      ],
+      "stack": ["se-resnext50", "se-resnext101", "inceptionv3", "inceptionv4", "deep-supervision", "feature-pyramid", "bce", "hpav18-external-data"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r28",
+      "rank": 28,
+      "team": "zhangboshen",
+      "medal": "silver",
+      "score": "0.54471",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/zhangboshen-31st-place-solution-16th-in-public-lb",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The title says 31st place; the leaderboard read this session shows the team at rank 28."
+        }
+      ],
+      "summary": "More than 20 models on RGBY at 1024, 786 and 512 (SE-ResNet, SE-ResNeXt, ResNeXt, DPN, Inception variants, a self-designed dual-path RGB plus Y network and a reproduced MLFN) trained with weighted BCE. Ensemble weights and per-class thresholds were set from public leaderboard scores, and the team fell from 16th on public to 28th on private.",
+      "key_points": [
+        "Ensemble weighted 'totally according to the public lb performance'; public 16th, private 28th",
+        "A more evenly weighted ensemble of theirs scored 0.554 private (0.608 public), above the submission that counted (0.54471)",
+        "Per-class thresholds by class frequency tuned on the public leaderboard: about 0.21 for most classes and about 0.1 for scarce ones",
+        "Single models lost 0.06 to 0.07 from public to private: SE-ResNeXt101 0.572 to 0.515, the dual-path model 0.574 to 0.502",
+        "Y-channel convolution weights initialized from the red channel of the pretrained model"
+      ],
+      "what_didnt_work": [
+        "Focal loss",
+        "Oversampling",
+        "Scale, rotate and shift augmentation",
+        "DPN"
+      ],
+      "stack": ["se-resnext101", "se-resnet", "resnext", "dpn", "inception-resnet", "mlfn", "dual-path-network", "weighted-bce", "public-lb-weighted-ensemble"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r29",
+      "rank": 29,
+      "team": "Draw me a star",
+      "medal": "silver",
+      "score": "0.54463",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/draw-me-a-star-30-place-solution-writeup",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The title says 30th place; the leaderboard read this session shows the team at rank 29."
+        }
+      ],
+      "summary": "A weighted average of SE-ResNeXt50 (weight 3), SE-ResNet50, InceptionV3 and ResNet34 on 512x512 RGBY with HPAv18 resized to 512, rare classes upsampled to 450 images, and a fixed threshold of 0.2. The authors call it basic; their one trick was to alternate weighted BCE and F1 loss by epoch.",
+      "key_points": [
+        "Alternating losses: weighted BCE on even epochs and F1 loss on odd epochs, after being stuck at 0.577 public with weighted BCE alone; the authors report a 0.04 addition for each model and the ensemble",
+        "Only 512x512 inputs were affordable; HPAv18 was resized to 512 to save disk and loading time",
+        "Classes with fewer than 450 images upsampled to 450 with random rotation",
+        "Fixed threshold 0.2 and three-view TTA",
+        "Per-model public and private: SE-ResNeXt50 0.604 and 0.534, SE-ResNet50 0.599 and 0.534, InceptionV3 0.585 and 0.521, ResNet34 0.580 and 0.508"
+      ],
+      "what_didnt_work": ["Focal loss alone and F1 loss alone were not better than weighted BCE"],
+      "stack": ["se-resnext50", "se-resnet50", "inceptionv3", "resnet34", "weighted-bce", "f1-loss", "oversampling", "fixed-threshold", "tta", "hpav18-external-data", "pytorch"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/r171",
+      "rank": 171,
+      "team": "author of the bronze-medal slide deck (ymicky06)",
+      "medal": "bronze",
+      "score": "0.505 private, as the deck reports",
+      "sources": [
+        {
+          "url": "https://speakerdeck.com/ymicky06/get-bronze-medal-on-kaggle-competition",
+          "kind": "slides",
+          "access": "fetched",
+          "note": "Japanese slide deck. The rank (171st of 2,171) and the medal are the author's statement; the leaderboard row was not read."
+        }
+      ],
+      "summary": "Started from public InceptionV3 and Xception Keras kernels on 299x299 RGB (0.397 public) and moved to fastai ResNet34, SE-ResNet50 and SE-ResNeXt50 at 512x512 with HPAv18, focal loss or BCE, cyclical learning rates and 16x TTA. The final submission is a majority vote of five models with per-class thresholds found by brute-force search on validation.",
+      "key_points": [
+        "Public score steps: 0.397 kernel baseline, 0.420 with TTA, 0.442, then 0.496 with ResNet34 at 512x512 and a cyclical learning rate, 0.571 with the ensemble",
+        "Per-class thresholds by brute-force search to maximize the validation score",
+        "Seed averaging and majority voting over five models (ResNet34 at 256 and 512, SE-ResNet50 and SE-ResNeXt50 at 512, focal loss and BCE)",
+        "The author notes that macro F1 is sensitive to thresholds and that there seem to have been various good ways to set them"
+      ],
+      "what_didnt_work": [
+        "Focal loss gave little gain; the author suspects his implementation or parameters",
+        "Snapshot ensembling",
+        "Oversampling rare classes by duplicating them"
+      ],
+      "stack": ["resnet34", "se-resnet50", "se-resnext50", "inceptionv3", "xception", "fastai", "focal-loss", "bce", "cyclical-lr", "tta", "majority-voting", "threshold-search", "hpav18-external-data"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "human-protein-atlas-image-classification/i1",
+      "title": "A metric-learning model on antibody IDs transferred nearest-neighbour labels from train and HPAv18 onto about 1,000 test images",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 trained a separate ResNet50 with ArcFace loss, using the antibody ID of each image as the identity the way a face model uses a person, then searched train and the HPAv18 external images for the nearest neighbour of each test image and replaced the classifier's labels where the distance passed a threshold (about 1,000 to 1,300 test images). He first tried the features of the classification CNN for this search and found them not good enough.",
+      "field_did": "None of the other eleven write-ups read (ranks 3 to 171) has a retrieval or metric-learning component: all predict every test image with classifiers alone and use HPAv18 only as extra training images. Ranks 7 and 11 used image similarity only inside the test set, to average or replace near-duplicates.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Images stained with the same antibody show the same protein and so share labels, and HPAv18 is the public release of the atlas the test images were drawn from. The organizers found afterwards that the model 'mainly gained performance by pairing images in the test set' with HPAv18 images of the same sample, a batch effect they flag as a pitfall of the competition design. A direct match fixes exactly the rare-class images that a classifier with a few training examples gets wrong, and macro F1 pays for each of them.",
+      "impact": "0.03+ by the author's account; rank 1 scored 0.593 against 0.57152 for rank 2",
+      "transfer": "When items carry a group identity that implies the label (antibody, product, speaker, site) and labeled external data from the same source is allowed, train an embedding on that identity and copy labels from close neighbours before spending more on the classifier. Check first whether the gain is a batch effect that the host would treat as a leak.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109",
+          "quote": "I may treat the antibody-id as face id",
+          "note": "Section on metric learning; the 0.03+ gain is stated in the same section."
+        },
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109",
+          "quote": "Replacing 1000 samples in test set is almost the same score as replacing 1300 samples."
+        },
+        {
+          "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6976526/",
+          "quote": "the metric learning model mainly gained performance by pairing images in the test set",
+          "note": "Organizers' analysis of the rank 1 solution."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["metric learning", "arcface", "nearest neighbour", "knn label transfer", "antibody id", "batch effect", "retrieval", "external data matching"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/i2",
+      "title": "Checkpoints chosen by validation loss or by one frequent class, because validation macro F1 picked models that scored badly on the leaderboard",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 used focal loss over the whole validation set as his metric and took the epoch with the best focal loss. Rank 3 stopped training when the F1 of class 0 started to fall. Rank 5 selected models by loss instead of F1.",
+      "field_did": "The configuration without the idea is to keep the checkpoint with the best validation macro F1: rank 3 tried it and got poor leaderboard scores. No lower-ranked write-up read states its checkpoint criterion, so whether the field did this is not shown directly. What the lower ranks do show is other decisions taken on validation F1 that failed to transfer: rank 15 saw stacking gain about 5% on local F1 and lose on both leaderboards, and rank 171 searched per-class thresholds by brute force on the validation score.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Macro F1 gives a class with a handful of validation images the same weight as a class with thousands, and it depends on the thresholds, so the best-F1 epoch is mostly a draw of the rare classes. Loss, or the F1 of the largest class, changes smoothly with training and does not depend on thresholds.",
+      "impact": null,
+      "transfer": "When the metric is a thresholded macro average over classes with very few positives, select epochs, models and blends on a threshold-free quantity (log loss, focal loss, per-class AUC on the frequent classes) and apply thresholds as a separate last step.",
+      "ranks": [1, 3, 5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109",
+          "quote": "F1 is not a good metric as it’s sensitive to the threshold",
+          "note": "Section on validation; the apostrophe may be typographic in the source."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/pudae-3rd-place-solution-with-code",
+          "quote": "If I choose checkpoints that record best macro F1 score for the validation set, LB scores are poor."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/vpp-5th-place-solution",
+          "quote": "model selected based on loss (instead of F1 score)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/a-team-15th-place-solution-with-deep-supervision",
+          "quote": "Stacking gave a strong 5% boost on local F1 score yet sucked both in public and private LB."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["model selection", "early stopping", "checkpoint selection", "macro f1", "focal loss", "rare classes", "unstable cv"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/i3",
+      "title": "Thresholds set by matching the share of positive predictions to the class prior instead of searching for the F1 optimum",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 chose each class threshold so that the share of positive predictions on validation is close to the share of positive labels, after most threshold-search methods failed for him. Rank 1 submitted two versions of the predicted label ratios: one kept the public test set's ratios with rare classes held at train ratios, the other used the average of the train and public test ratios.",
+      "field_did": "Rank 28 (silver) tuned per-class thresholds on the public leaderboard (about 0.21, about 0.1 for scarce classes) and fell 12 places. Rank 171 (bronze) searched thresholds by brute force to maximize the validation score and notes that there seem to have been various good ways to set them. Rank 29 (silver) used a fixed 0.2. The gap is not clean: gold ranks 7 and 11 also used a fixed threshold near 0.2, rank 5 tuned per-class thresholds for F1 on validation, and rank 7 reports that lowering the rare-class thresholds hurt on both leaderboards.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With a few positives per rare class in a fold, the F1-optimal threshold is fitted to those few images and moves from fold to fold, and a threshold tuned on the 29% public split is fitted to its handful of rare images. A prior-matching threshold needs only the class frequency, which is estimated far more reliably than an F1 optimum.",
+      "impact": null,
+      "transfer": "When a macro F1 metric has rare classes and searched thresholds do not hold between folds, set each class threshold so the predicted positive rate equals the expected class frequency, and compare it against one global threshold before trusting any per-class search.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/pudae-3rd-place-solution-with-code",
+          "quote": "Because of rare classes, macro F1 score is very sensitive to thresholds.",
+          "note": "Section on thresholds: the share of positive predictions is matched to the share of positive examples."
+        },
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109",
+          "note": "Post-processing: one submission keeps the public test ratios with rare classes at train ratios, the other the average of the train and public test ratios."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/zhangboshen-31st-place-solution-16th-in-public-lb",
+          "quote": "Adjusting the threshold according to the public lb helps a lot."
+        },
+        {
+          "url": "https://speakerdeck.com/ymicky06/get-bronze-medal-on-kaggle-competition",
+          "note": "Slide on thresholds: brute-force search on validation, and the remark that there seem to have been various good ways."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/guanshuo-xu-7th-place-solution",
+          "quote": "optimal thresholds depends on the models, and luck."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["threshold", "class prior", "ratio matching", "prediction distribution matching", "macro f1", "rare classes", "lb probing"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/i4",
+      "title": "Teams that weighted ensembles and picked models by public leaderboard score gave away better private submissions",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 1 used the public leaderboard as another validation set next to validation focal loss, with class ratios set to the train set's. He saw that adding or removing 2 to 5 rare-class samples could raise the public score, called it a dangerous way, and used it only to estimate the possible shake-up. Rank 8 built a holdout of the 8K training samples most similar to the test set and judged it fit to trust, its gap to the leaderboard being stable with 0.01 precision.",
+      "field_did": "Rank 28 (silver) weighted its ensemble entirely by public scores and tuned thresholds on the public leaderboard; it was 16th on public and 28th on private, and its own more evenly weighted ensemble scored 0.554 private against 0.5447 for the submission that counted. Rank 15 (silver, 0.00006 below gold) dropped a post-processing step for a slightly lower public score that would have given gold. The habit reached into gold as well: rank 11 left out a single model with 0.562 private because its public score (0.606) was low, and finished at 0.557.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The public leaderboard was 29% of the test set, the organizers had taken most of the leaked rare-class images out of the private scoring set, and the rarest classes had only a few images on either side, so differences of 0.01 between submissions on public were noise from a few rare-class images. Models that report both scores moved 0.03 to 0.08 between public and private, and not in the same order.",
+      "impact": "Rank 28: public 16th to private 28th; its evenly weighted ensemble 0.554 private against 0.54471 final. Rank 11: excluded model 0.562 private against 0.55700 final.",
+      "transfer": "When the metric is dominated by classes with a handful of test images, do not set blend weights, thresholds or model inclusion from public scores. Weight models evenly or by out-of-fold loss, and use one of the two final submissions for the candidate that local validation prefers.",
+      "ranks": [1, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109",
+          "quote": "I used public LB as another validation set.",
+          "note": "Changing 2 to 5 rare-class samples to raise the public score is called a dangerous way, used only to evaluate the possible shake-up."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/one-more-layer-of-stacking-8-place-solution-writeu",
+          "quote": "The gap between the local validation and leader board was stable with 0.01 precision."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/zhangboshen-31st-place-solution-16th-in-public-lb",
+          "quote": "We ensemble our model totally according to the public lb performance."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/zhangboshen-31st-place-solution-16th-in-public-lb",
+          "quote": "This model ensembles models more evenly compared with our best model on public lb."
+        },
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/77289",
+          "note": "The SE-ResNeXt50 with F1 loss scored 0.562 private and 0.606 public and was left out of the final ensemble for its public score."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/a-team-15th-place-solution-with-deep-supervision",
+          "note": "The dropped post-processing submission would have given another gold medal."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["public lb overfitting", "shake-up", "ensemble weights", "submission selection", "trust cv", "rare classes", "macro f1"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/i5",
+      "title": "De-duplicating train and HPAv18 by image hash before splitting, and holding out the most test-like samples",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 removed about 6,000 duplicates from HPAv18 with the hash method that had exposed the test leak. Rank 3 used pHash and aHash to keep duplicate images out of different splits and kept a 1/10 holdout for ensembling. Rank 12 calls duplicate removal essential for a validation set that can set class thresholds. Rank 8 ranked training samples by similarity to the test set, held out the top 8K, tried to keep duplicates from straddling train and holdout, and saw a gap to the leaderboard that was stable with 0.01 precision.",
+      "field_did": "The silver and bronze write-ups read do not say that the team removed duplicates (the rank 171 deck mentions them only for the test leak and for another team's solution): rank 15 added the external images to the training part of every fold (about 100k train, 5k validation), rank 29 used a stratified k-fold over data with rare classes upsampled, rank 28 describes no validation and steered by the public leaderboard, and rank 171 searched thresholds on a validation set whose construction the deck does not describe. Whether they de-duplicated without saying so is not known.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "HPAv18 holds other fields of view and focal planes of the same samples as the competition images, so a random split puts near-copies on both sides and the validation score of rare classes becomes a memory test. Thresholds, stacking and model choice fitted on such a split are fitted to the copies.",
+      "impact": null,
+      "transfer": "When external data comes from the same source as the competition data, hash every channel, group near-duplicates and split by group before any other work, and check the holdout against the leaderboard once to see whether the gap is stable.",
+      "ranks": [1, 3, 8, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/arm-12th-place-solution",
+          "quote": "Removing duplicates was essential for improving your validation set"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/one-more-layer-of-stacking-8-place-solution-writeu",
+          "quote": "Our validation is a kind of an Adversarial Validation."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/pudae-3rd-place-solution-with-code",
+          "note": "Data split section: pHash and aHash keep duplicates in the same split."
+        },
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109",
+          "note": "External data section: about 6,000 duplicates removed by hash."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/a-team-15th-place-solution-with-deep-supervision",
+          "note": "External data added to the training part of each fold; no de-duplication is described."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["duplicates", "phash", "ahash", "imagehash", "adversarial validation", "group split", "external data leakage", "holdout"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/i6",
+      "title": "Training at 768 to 1024 pixels with a pooling head rebuilt for the larger feature map",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 trained on random 512 crops of 768 images and 1024 crops of 1536 images. Rank 3 trained 1024 models and replaced global average pooling, which did poorly at that size, with a learned weighted average of per-location logits. Rank 7 ran ResNet18 and ResNet34 at 1024 and 768 with attention-weighted, max and std pooling concatenated. Rank 5 fine-tuned at 650 and 800 after a 512 stage. Rank 12 trained ResNet50 at 1024 in float16.",
+      "field_did": "Rank 29 (silver) could afford only 512x512 and resized HPAv18 to 512; rank 15 (silver) resized everything to 512; rank 171 (bronze) trained at 512 and 256 after starting at 299. The gap is not clean: gold ranks 4, 8 and 11 also trained mostly at 512, silver rank 28 used 1024 and 786, and ranks 5 and 12 found that 1024 or 2048 forced batches too small to help.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Several classes differ in fine structures inside the cell that a 512 downscale blurs, and full-size originals were provided (rank 1 cropped from 1536 images, rank 12 tried 2048). The organizers note that several teams found larger inputs helped. Small backbones at high resolution fit one GPU, where a large backbone at 512 spends the same memory on depth.",
+      "impact": "Rank 3: 1024 InceptionV3 single fold private 0.549 (public 0.583) against the 512 ResNet34 5-fold ensemble private 0.500 (public 0.574); backbones differ, so this is not a clean ablation.",
+      "transfer": "When the classes are defined by small structures and full-resolution originals are provided, try a small backbone at two to four times the default resolution with crops before a larger backbone, and revisit the pooling layer when the final feature map grows.",
+      "ranks": [1, 3, 5, 7, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/pudae-3rd-place-solution-with-code",
+          "note": "Model table with public and private scores at 512 and 1024, and the note that global average pooling performed poorly at 1024."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/guanshuo-xu-7th-place-solution",
+          "quote": "all the statistics were 2D-plane-wise calculated, followed by two fc layers."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/draw-me-a-star-30-place-solution-writeup",
+          "quote": "We were only able to train with 512x512 images."
+        },
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/78109",
+          "note": "Augmentation section: random 512 crops from 768 images or 1024 crops from 1536 images."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["high resolution", "image size", "1024", "random crop", "pooling head", "attention pooling", "small backbone", "microscopy"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/i7",
+      "title": "Near-duplicate images inside the test set were paired, and their predictions averaged or the poorer image replaced",
+      "category": "data_understanding",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 7 found some of the easier duplicate test images by pair-wise correlation on the four channels separately and averaged their output probabilities; he believes the larger gain lies in the harder duplicates, which he does not report finding. Rank 11 selected about 300 pairs of similar test images and replaced the poor-quality images with the good-quality ones; the post does not say how the pairs were found.",
+      "field_did": "None of the silver and bronze write-ups read (ranks 15, 28, 29, 171) groups test images; each test image is predicted alone. The idea was public in a forum thread that rank 11 credits, so the lower teams could have used it. Gold ranks 3, 4, 5, 8 and 12 do not report it either.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The test set contains several fields of view or exposures of the same sample, and they must share labels. Pooling them removes disagreements on borderline classes, which matters most where one flipped rare-class image moves the class F1.",
+      "impact": "0.004 to 0.005 on the leaderboard for rank 7; about 0.002 for rank 11",
+      "transfer": "When test items can be grouped into repeats of the same underlying sample (hash, metadata, embedding distance), average predictions within the group. Search with a looser match than exact duplicates, because the loose matches are the ones whose predictions differ.",
+      "ranks": [7, 11],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/guanshuo-xu-7th-place-solution",
+          "quote": "Averaging the output probabilities of the duplicates boosts 0.004-0.005 LB, not 0.04-0.05"
+        },
+        {
+          "url": "https://www.kaggle.com/c/human-protein-atlas-image-classification/discussion/77289",
+          "quote": "we select about 300 pairs of similar images in test set, and replace poor quality images with good quality ones."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["test duplicates", "image correlation", "prediction averaging", "test-time grouping", "near-duplicate", "replicates"]
+    },
+    {
+      "id": "human-protein-atlas-image-classification/i8",
+      "title": "Stacking paid only on a test-like holdout with nested folds and linear models for the small classes",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 8 stacked 14 models class by class: LightGBM on the model probabilities plus image metadata (brightness, blurriness, size) for most classes in a folds-inside-folds scheme, and linear models with voting for classes with few positives, all fitted on a holdout of the 8K training samples most similar to the test set.",
+      "field_did": "Rank 15 (silver) stacked its models, gained about 5% on local F1, lost on both the public and the private leaderboard, and submitted a weighted average. Rank 28 (silver) weighted more than 20 models by public score. Gold rank 12 also found that logistic regression, averaging, stacking and XGBoost worked in abundant classes but overfit in the others, and fell back to expert models for specific classes.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A second-level model sees a few positives per rare class, and a flexible learner fits them exactly. A plain fold split also contains near-duplicates of training images, so its out-of-fold predictions are too confident. Restricting the learner by class size and fitting on data that resembles the test set limits both effects.",
+      "impact": "Rank 15: stacking about +5% local F1 and lower public and private scores. Rank 8 gives no number for its stacking.",
+      "transfer": "When some classes have only tens of positives, choose the second-level model per class by its positive count (linear or voting for small classes, trees for large ones), validate the stack with nested folds, and do not submit a stack whose local gain the leaderboard does not confirm.",
+      "ranks": [8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/one-more-layer-of-stacking-8-place-solution-writeu",
+          "quote": "Our solution is an ensemble of 14 models. Most of them were trained on 512x512 RGB with additional data.",
+          "note": "The stacking section describes LightGBM per class, folds inside folds, and linear stacks for small classes."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/a-team-15th-place-solution-with-deep-supervision",
+          "quote": "Stacking gave a strong 5% boost on local F1 score yet sucked both in public and private LB."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/human-protein-atlas-image-classification/writeups/arm-12th-place-solution",
+          "note": "Ensembling section: logistic regression, averaging, stacking and XGBoost overfit on rare classes."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["stacking", "lightgbm", "nested cv", "per-class stacking", "rare classes", "meta features", "overfitting"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "The leaderboard extract lacked the rows of ranks 1, 3 and 5 and the team total; their team names and three-decimal scores come from the organizers' paper, and the metric name and the team count (2,172) from the index row and the paper. The overview page was not fetched. Ranks 2, 6, 9, 10, 13 and 14 show no write-up. The write-ups titled 25th, 33rd, 35th (a GitHub repository) and 39th place were not read. Four write-up titles give a rank one to three places below the current leaderboard (25th, 31st, 30th, 33rd, 39th against ranks 24, 28, 29, 32, 38); the record uses the leaderboard ranks. Rank 1's score table is an image and was not read, so no public or private score of its single models is recorded. Rank 4 is covered by one member's part only. The bronze contrast (rank 171) rests on the author's slide deck for its rank, medal and scores, and that deck gives 0.520 and 0.571 as public scores without explaining the difference. Public kernels were not opened; the baseline comes from the organizers' survey of 56 teams and from write-ups. Silver and bronze cutoff scores were not read. Shake-up for the whole field was not established."
+  }
+}

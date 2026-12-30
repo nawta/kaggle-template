@@ -1,0 +1,563 @@
+{
+  "schema_version": 1,
+  "slug": "home-credit-default-risk",
+  "title": "Home Credit Default Risk",
+  "url": "https://www.kaggle.com/competitions/home-credit-default-risk",
+  "year": 2018,
+  "kind": "featured",
+  "domains": ["tabular", "finance"],
+  "task_types": ["binary_classification"],
+  "traits": [
+    "train_test_shift",
+    "cv_lb_mismatch",
+    "class_imbalance",
+    "multi_stage_pipeline"
+  ],
+  "metric": "area under the ROC curve (AUC)",
+  "n_teams": 7176,
+  "summary": "Predict whether a loan applicant will have payment difficulties from one application table plus six history tables (bureau, bureau_balance, previous_application, installments_payments, POS_CASH_balance, credit_card_balance) that hang off the applicant in one-to-many relations. The hard part was turning the history tables into applicant-level features. Train and test could be told apart with over 0.98 AUC, which a rank 2 member attributes to a time split, and the public leaderboard ran above CV for most teams.",
+  "baseline": "Public kernels joined min, max and mean aggregates of the history tables to the application table and trained LightGBM; rank 1 describes this public-kernel base set as about 700 features, and a commenter on the rank 7 write-up calls Aguiar's early LightGBM kernel the benchmark for many. The neptune/minerva open solution reached 0.806 public and 0.79804 private with stacking, which lies between the rank 49 score (0.79985, silver) and the rank 561 score (0.79506, bronze zone).",
+  "what_separated_top": "Gold teams went beyond whole-history aggregates: ranks 2, 5 and 10 predicted the loan term or interest rate that is absent from the current application, ranks 3 and 5 trained row-level sub-models on the history tables, and ranks 1 and 10 aggregated over recent time windows and over the latest or earliest records. Ranks 1, 3, 5 and 10 cut bulk-generated features to between about 240 and 3,000 with an explicit selection step, though rank 13 describes none, and ranks 3 and 7 trusted CV over the public leaderboard. Stack depth was not the margin: rank 1 states that a simple average of its three best base models would have won.",
+  "leaderboard_note": "Private AUC: rank 1 0.80570, rank 3 0.80511, gold cutoff (rank 24) 0.80110, rank 49 (silver, last row read) 0.79985. The rank 2 row was missing from the leaderboard extract; a search summary gives 0.80561. The bronze cutoff was not read; a rank 561 entry reports 0.79506. Public scores ran above private for most teams that report both: rank 3 0.80969 to 0.80511, rank 7 0.80871 to 0.80396, the open solution 0.806 to 0.79804; rank 32 is an exception (0.80014 to 0.80043). Rank 5 reports a best public score of 0.8150 and a best private score of 0.80550, from different models.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 and 3 to 49 came back from the reader proxy; rank 2 was missing."},
+    {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/overview", "kind": "index", "access": "fetched", "note": "Competition overview page: metric, dates, 7,176 teams. The queue index and one GitHub README give 7,198."},
+    {"url": "https://github.com/minerva-ml/open-solution-home-credit", "kind": "github", "access": "fetched", "note": "README of the neptune/minerva open solution, fetched from raw.githubusercontent.com: six versions with CV and LB scores."},
+    {"url": "https://deepsense.ai/blog/wait-so-loans-need-to-be-repaid-the-home-credit-risk-prediction-competition-on-kaggle/", "kind": "blog", "access": "search_summary", "note": "Rank 5 team's blog; the search summary says the team topped the public leaderboard and finished fifth on private."}
+  ],
+  "solutions": [
+    {
+      "id": "home-credit-default-risk/r1",
+      "rank": 1,
+      "team": "Home Aloan",
+      "medal": "gold",
+      "score": "0.80570",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/home-aloan-1st-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A team of six, with features contributed by several members on top of a public-kernel base of about 700 aggregate features, pooled more than 90 base predictions (LightGBM, XGBoost, CatBoost, FastRGF, linear models, and Michael Jahrer's DAE plus NN) into a three-level stack. The final prediction is an equal-weight blend of three stack outputs. The write-up states that feature engineering and selection mattered most and that the three best base models averaged would have been enough for first place.",
+      "key_points": [
+        "Features by member: aggregates over the last 3 and 5 and first 2 and 4 previous applications and over the last 60, 90, 180 and 365 days of installments; division of application features by EXT_SOURCE_3; a yearly interest rate feature that became one of the top features; time-weighted means",
+        "neighbors_target_mean_500, the mean TARGET of the 500 nearest neighbors on the three EXT_SOURCE features and the credit/annuity ratio, was the top feature by LightGBM gain in one member's set",
+        "Forward feature selection with Ridge cut over 1600 features to about 240 (287 after additions): CV about 0.7985, LB 0.802 to 0.803",
+        "Best single LightGBM CV 0.8039; best NN (DAE with swap noise 0.2 and rankGauss, then a 1000-1000 ReLU net) CV 0.794961, public 0.80059, private 0.79433; the author puts the DAE's gain over a plain NN at 'maybe +0.005' AUC",
+        "One level-3 ExtraTrees (not the final blend) on 7 level-2 models plus AMT_INCOME_TOTAL: CV 0.80665, public 0.80842, private 0.80565",
+        "StratifiedKFold with 5 folds; CV and LB became more correlated as the number of base predictions grew, and the NNs helped stabilize that relation",
+        "Train and test can be separated with over 0.98 AUC; the team found this late and did not exploit it"
+      ],
+      "what_didnt_work": [
+        "FFM reached only 0.76 AUC",
+        "CatBoost was slow and not that good, though it may have added diversity",
+        "Predictions from sub-models on the bureau and previous_application tables did not give the expected boost",
+        "Imputing EXT_SOURCE features helped neither CV nor the public leaderboard",
+        "More neurons in the DAE lowered AUC",
+        "Little was invested in hyperparameter tuning; one optimization script gave discouraging results"
+      ],
+      "stack": ["lightgbm", "xgboost", "catboost", "fastrgf", "denoising-autoencoder", "rankgauss", "neural-network", "extratrees", "hill-climbing", "stacking", "knn-target-mean", "ridge-forward-selection"]
+    },
+    {
+      "id": "home-credit-default-risk/r2",
+      "rank": 2,
+      "team": "ikiri_DS",
+      "medal": "gold",
+      "score": "0.80561 (from a search summary of the team's slides; the row was missing from the leaderboard extract)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/ikiri-ds-2nd-place-solution-team-ikiri-ds", "kind": "kaggle_writeup", "access": "fetched", "note": "Fetched through the old URL https://www.kaggle.com/c/home-credit-default-risk/discussion/64722."},
+        {"url": "https://www.kaggle.com/c/home-credit-default-risk/discussion/64784", "kind": "kaggle_discussion", "access": "fetched", "note": "A rank 2 team member's findings: interest rate, train/test time shift, residual correction."},
+        {"url": "https://speakerdeck.com/hoxomaxwell/home-credit-default-risk-2nd-place-solutions", "kind": "slides", "access": "search_summary"},
+        {"url": "https://github.com/KazukiOnodera/Home-Credit-Default-Risk", "kind": "github", "access": "not_accessed"}
+      ],
+      "summary": "A team of 12 with separate roles: one member only built features, others ran LightGBM, CatBoost and ExtraTrees, a dense NN with a DAE, and CNN and RNN models on time-ordered history tables. Stacking overfit (CV far above LB), so the final is a blend whose weights were fitted on train samples drawn in proportion to their adversarial-validation test-likeness.",
+      "key_points": [
+        "Interest rates were computed for previous and current applications; the current application lacks CNT_PAYMENT, so a model trained on previous applications predicts it. The member calls the interest rate feature really strong",
+        "Interest rates in train and test show a phase shift of about 150 to 200 days, which the member reads as a time split and as the reason adversarial validation separates train from test",
+        "Meta features on the application and bureau tables: +0.002 public, +0.003 private",
+        "Stochastic adversarial blending: blend weights optimized on samples drawn with adversarial-validation weights at a 30% ratio, repeated about 350 times and averaged, about +0.0002",
+        "Final blends were chosen to score well on both CV and the public leaderboard",
+        "NN with DAE: CV 0.799, public 0.804, private 0.796; RNN on time-ordered tables 0.795 public, 0.791 private; CNN 0.785 public, 0.782 private",
+        "LightGBM models fitted to the residual error of the NNs were used as a nonlinear ensemble; one member's model scored CV 0.80742, public 0.80779, private 0.80306"
+      ],
+      "what_didnt_work": [
+        "Stacking overfit, CV far above LB",
+        "Using the adversarial test-likeness as LightGBM sample weights",
+        "A 20% sampling ratio in adversarial blending was worse than 30%"
+      ],
+      "stack": ["lightgbm", "catboost", "extratrees", "denoising-autoencoder", "neural-network", "cnn", "rnn", "adversarial-validation", "blending", "genetic-programming", "target-encoding"]
+    },
+    {
+      "id": "home-credit-default-risk/r3",
+      "rank": 3,
+      "team": "alijs & Evgeny",
+      "medal": "gold",
+      "score": "0.80511",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/alijs-evgeny-3rd-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A two-person merge. Evgeny built a compact main model of 124 features that includes predictions of per-table sub-models trained on non-aggregated history rows; alijs ran about 50 models on statistical aggregates and kept the 7 least correlated. The final is a simple average of four second-level stackers, selected by CV.",
+      "key_points": [
+        "Sub-models on bureau and previous-application rows use the current application's target on each history row, and their predictions are averaged per applicant; these worked better in the main model than an aggregated version with a better individual score",
+        "Over 1000 features created, about 250 used across all models; the main model's 124 were selected one by one against local CV",
+        "Models that predict the EXT_SOURCE features; the predictions and their differences from the originals are features",
+        "Four stackers on about 15 first-level predictions plus selected raw features: LightGBM CV 0.808419, Random Forest 0.807978, Extra Trees 0.807539, Linear Regression 0.807291",
+        "Final: CV 0.80855, public 0.80969, private 0.80511. Of the two final submissions, the highest-CV one had the highest private score",
+        "After the merge the two swapped top features and both models improved",
+        "No leaks, duplicate rows or post-processing were used"
+      ],
+      "what_didnt_work": [
+        "An income prediction model",
+        "Searching for a validation subset that tracked the leaderboard better; the author returned to the full training data"
+      ],
+      "stack": ["lightgbm", "xgboost", "neural-network", "random-forest", "extratrees", "linear-regression", "stacking", "nested-models", "greedy-feature-selection"]
+    },
+    {
+      "id": "home-credit-default-risk/r5",
+      "rank": 5,
+      "team": "Kraków, Lublin i Zhabinka",
+      "medal": "gold",
+      "score": "0.80449",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "The team put everything into feature engineering: about 8,000 hand-crafted features cut to about 3,000 with a mechanism based on Olivier's work, plus about 60 features from nested models, a deep network over 96 months of history, and predicted interest rate and duration. The final is a weighted average of three LightGBM models; stacking was much worse than the best single model, and the best single model scored higher on private than the submission.",
+      "key_points": [
+        "About 60 features from the deep network, nested models and interest-rate prediction gave +0.005 CV and +0.010 LB together",
+        "Nested LightGBM models per history table (AUC 0.54 to 0.63 each), aggregated per applicant by min, max, mean and median: +0.002 CV, +0.004 LB",
+        "Interest rate (RMSE 0.02) and duration (RMSE 0.50) models trained on previous applications and applied to the current one: +0.002 CV, +0.004 LB",
+        "A 'user image' network (1-D convolution over consecutive months, bidirectional LSTM) on 96 months of history reached 0.72 AUC without application features: +0.001 CV, +0.001 LB",
+        "Best single model on private: 0.80550, which would have ranked 3rd; it had neither the team's best CV (0.8064) nor its best public score (0.8150). The submitted blend scored 0.80449",
+        "Feature selection with a mechanism based on Olivier's work; the page does not name the method, which this record reads as his public null-importance kernel"
+      ],
+      "what_didnt_work": [
+        "Stacking gave no improvement and was much worse than the best single model",
+        "A credit card balance change raised CV from 0.805 to 0.811 and was judged an overfit caused by different loan-type ratios in train and test",
+        "A nested model on bureau balance lowered CV",
+        "The model with the best private score had neither the best CV nor the best LB, so choosing it was not possible"
+      ],
+      "stack": ["lightgbm", "nested-models", "null-importance", "conv1d", "bilstm", "interest-rate-feature", "logit", "probit", "weighted-average"]
+    },
+    {
+      "id": "home-credit-default-risk/r7",
+      "rank": 7,
+      "team": "A.Assklou _ Aguiar",
+      "medal": "gold",
+      "score": "0.80396",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/a-assklou-aguiar-7th-solution-not-great-things-but", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Eleven LightGBM models on different data representations with Bayesian-searched parameters and two neural networks, for which the team credits a public kernel NN, stacked with LinearRegression. The features are more than 1,200 aggregations, over 500 of them new, and the team steered by CV alone.",
+      "key_points": [
+        "Stack of 13 models with LinearRegression: CV 0.8062, public 0.80871, private 0.80396; a logistic regression stacker reached CV 0.8049",
+        "LightGBM models ranged from CV 0.794 to 0.8036; two NNs, the first at CV 0.792 to 0.793, were added in the last four days",
+        "The team states that LightGBM models on different data representations alone would not reach gold, which is why the NNs were added",
+        "The team says it never looked at the public leaderboard and focused on CV",
+        "One shared LightGBM kernel (GOSS, 10 folds, about 630 features) scored 0.8005 public, 0.7986 private"
+      ],
+      "what_didnt_work": ["The NNs were weak and the authors had no time to improve them"],
+      "stack": ["lightgbm", "goss", "bayesian-optimization", "neural-network", "linear-regression-stacking", "aggregation-features"]
+    },
+    {
+      "id": "home-credit-default-risk/r10",
+      "rank": 10,
+      "team": "Best Friend Forever: CV",
+      "medal": "gold",
+      "score": "0.80354",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/best-friend-forever-cv-10th-place-writeup", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Five members with separate LightGBM models built on credit-domain features: late payment over the last 365 days, credit utilization over the last 2 months, debt ratio, interest-rate features with a predicted loan term, and filtered time-window aggregates. The final blends OOF-weighted models with a late stack.",
+      "key_points": [
+        "Interest-rate features, with the current loan's term predicted by LightGBM (RMSE about 2.78): about +0.0006 CV, several in the top 10 features",
+        "A cash-loan-only model blended with the main model: about +0.0006 CV, +0.0004 public and private",
+        "Feature selection with Olivier's script against gain importance: CV 0.80368 to 0.80500, private 0.80048 to 0.80207",
+        "Window choice per feature: late payment over the last 365 days beat the full history, credit utilization worked best on the last 2 months, debt ratio worked best on all data",
+        "Members did not share top features and each had a single model above 0.80 CV, which made the blend diverse",
+        "Final: CV 0.807420, public 0.80674, private 0.80354. Late in the competition CV rose to 0.807 while LB fell below 0.805"
+      ],
+      "what_didnt_work": [
+        "Early stopping during stacking, which ruins the second-level OOF score",
+        "Continuing to blend purely on OOF weights as CV rose while the leaderboard fell"
+      ],
+      "stack": ["lightgbm", "interest-rate-feature", "time-window-aggregates", "null-importance", "blending", "stacking"]
+    },
+    {
+      "id": "home-credit-default-risk/r13",
+      "rank": 13,
+      "team": "KazAnova&Dmitry [h2o.ai]",
+      "medal": "gold",
+      "score": "0.80325",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/kazanova-dmitry-h2o-ai-13th-place-time-series-feat", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Over 10,000 features: about 1,000 similar to the open solution plus thousands derived from about 60 monthly time series with 96 lags per applicant. About 100 LightGBM, XGBoost and NN models on two validation schemes were stacked.",
+      "key_points": [
+        "About 60 series such as the sum of bureau status, credit, credit-to-balance and installments per month, each summarized by moving averages, std, skewness, kurtosis and exponential smoothing",
+        "An earlier model had CV 0.7959 and public 0.806; the final stack had CV 0.803 and public 0.806, so the CV gain from stacking did not show on the public leaderboard",
+        "CV was out of line with the leaderboard for a long time, which the author attributes to the sparse target"
+      ],
+      "what_didnt_work": [
+        "Neural networks, CNNs and LSTMs on per-user time series did not exceed 0.794 to 0.795 on the public leaderboard",
+        "Stacking improved CV but not the public score"
+      ],
+      "stack": ["lightgbm", "xgboost", "neural-network", "cnn", "lstm", "time-series-features", "stacking"]
+    },
+    {
+      "id": "home-credit-default-risk/r27",
+      "rank": 27,
+      "team": "nyanp",
+      "medal": "silver",
+      "score": "0.80085",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/nyanp-pseudo-data-augmentation-27th-place-short-wr", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo LightGBM solution whose author calls most features not unique and shares one idea: define a default-like target on every previous loan from its installment days-past-due, train a model on previous loans, and predict that target for the current application as a new feature.",
+      "key_points": [
+        "The target on previous loans is built from installment DPD with two parameters found by brute-force search; the prediction on the current application is the feature PREDICTED_DPD",
+        "A second feature predicts the mean DPD with a regressor; the two features together raised CV by about 0.003",
+        "The author sees the feature as close to the nested models of ranks 5 and 17"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "pseudo-target", "nested-models"]
+    },
+    {
+      "id": "home-credit-default-risk/r32",
+      "rank": 32,
+      "team": "arnowaczynski",
+      "medal": "silver",
+      "score": "0.80043",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/arnowaczynski-story-behind-the-32nd-place-top-1-wi", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo entry with two submissions in total: 1003 hand-crafted features from every column of every table, LightGBM trained many times with random-search hyperparameters and random seeds in repeated CV, and a Ridge blend of the top 60 runs. CV, public and private scores agree within 0.001.",
+      "key_points": [
+        "Simple average of the top 30 runs: CV 0.80001, public 0.79924, private 0.80028",
+        "Ridge on the top 60 runs: CV 0.80084, public 0.80014, private 0.80043",
+        "Random search over short hand-made discrete spaces with num_boost_round fixed at 10000 and early stopping at 200 rounds",
+        "The write-up mentions no feature selection, no sub-models and no model family other than LightGBM"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "random-search", "repeated-cv", "ridge-blend"]
+    },
+    {
+      "id": "home-credit-default-risk/r48",
+      "rank": 48,
+      "team": "James Davis",
+      "medal": "silver",
+      "score": "0.79987",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/james-davis-simple-feature-that-made-public-kernel", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A short post titled as a simple feature that made public kernels top 50: predict the loan term of the current application, which is easy because terms are binned, and compute the implied real interest rate. The author stacked once with this feature and a few derivatives and rank averaged.",
+      "key_points": [
+        "The predicted loan term gives the interest rate of the current loan, which the author calls an obvious indicator of risk",
+        "Home Credit removed the loan term from the application data, which the author reads as an attempt to prevent this",
+        "The author was unsure whether other solutions used the idea and had learned cross validation two months earlier"
+      ],
+      "what_didnt_work": [],
+      "stack": ["interest-rate-feature", "public-kernel-features", "stacking", "rank-average"]
+    },
+    {
+      "id": "home-credit-default-risk/r561",
+      "rank": 561,
+      "team": "James Dellinger",
+      "medal": "bronze",
+      "score": "0.79506",
+      "sources": [
+        {"url": "https://github.com/jamesdellinger/kaggle_home_credit_default_risk_competition", "kind": "github", "access": "fetched", "note": "README fetched from raw.githubusercontent.com. Medal derived from rank 561 of about 7,200 teams (top 8%); the leaderboard row was not read."}
+      ],
+      "summary": "A solo LightGBM entry in the bronze zone. The README lists hand and intuition features, aggregations of the history tables, target encoding, and mean-rank blending, and reports no sub-models, interest-rate feature or feature selection.",
+      "key_points": [
+        "LightGBM on hand-made and aggregation features with target encoding",
+        "Mean rank prediction blending",
+        "Private 0.79506, rank 561 of 7,198 teams as the README counts them"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lightgbm", "aggregation-features", "target-encoding", "rank-average"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "home-credit-default-risk/i1",
+      "title": "Rebuilding the interest rate of the current loan by predicting its hidden term from previous applications",
+      "category": "feature_engineering",
+      "gap_type": "domain_insight",
+      "winners_did": "Ranks 2, 5 and 10 trained a model on previous applications to predict the term (ranks 2, 5 and 10) or the interest rate itself (rank 5) that is absent from the current application, and used the implied or predicted rate as a feature. Rank 10 derives the rate from credit, annuity and CNT_PAYMENT, and rank 2 also normalized it against a time-varying market rate. Rank 1 says a yearly interest rate became one of its highest-scoring features but does not describe how it filled in the missing term. Rank 48 predicted the term, computed the real interest rate, stacked once with this and a couple of derivative features, and rank averaged.",
+      "field_did": "The public-kernel feature sets were aggregates of the history tables plus simple ratios on the application such as credit to annuity. The rank 48 author presents the feature as what lifts public kernels into the top 50, and the rank 561 and rank 32 write-ups list hand-made and aggregation features without it.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The lender prices risk into the interest rate, so the rate works as a meta-feature from the host's own scoring model, which may have used data that was not released. The host removed the loan term from the current application, and the term is binned, so it can be predicted almost exactly and the rate recovered.",
+      "impact": "Rank 5: +0.002 CV and +0.004 LB. Rank 10: about +0.0006 CV.",
+      "transfer": "When the data describes a priced product (loan, insurance, bid) and the price or a term is missing for the scored rows but present in history rows, train a model on the history rows to reconstruct it and feed the reconstruction as a feature.",
+      "ranks": [1, 2, 5, 10, 48],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/c/home-credit-default-risk/discussion/64784",
+          "quote": "The interest rate feature is really strong.",
+          "note": "Also states that other top teams computed interest rates for both application tables"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/james-davis-simple-feature-that-made-public-kernel",
+          "quote": "predicts the loan term length (easy, since loan terms are binned) and computes real interest rates on the loans",
+          "note": "Title: simple feature that made public kernels top 50"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut",
+          "note": "Interest-rate and duration models, +0.002 CV / +0.004 LB"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/best-friend-forever-cv-10th-place-writeup",
+          "quote": "Interest rate seems to be an important feature in predicting loan default."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/home-aloan-1st-place-solution",
+          "note": "A yearly interest rate feature became one of the top-scoring features"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["interest rate", "loan term", "cnt_payment", "hidden variable reconstruction", "credit scoring", "domain knowledge", "magic feature", "meta feature"]
+    },
+    {
+      "id": "home-credit-default-risk/i2",
+      "title": "Row-level sub-models on the history tables, with their predictions aggregated per applicant, replaced plain groupby statistics",
+      "category": "feature_engineering",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 3 trained models on non-aggregated bureau and previous-application rows that carry the current application's target, then averaged the predictions per applicant. Rank 5 did the same per history table and aggregated OOF predictions by min, max, mean and median. Rank 27 built a default-like target on each previous loan from its own installment delays and predicted it for the current application.",
+      "field_did": "The public-kernel base set and the rank 7, rank 32 and rank 561 feature sets summarize each history table with min, max, mean and similar statistics per column. The idea did not help everyone who tried it: rank 1 reports that sub-model predictions on bureau and previous_application did not give the expected boost.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "A per-column aggregate loses the interaction between columns of one history row. A model trained on the rows learns which kinds of past loans are common among defaulters, even when each sub-model is weak alone (AUC 0.54 to 0.63 for rank 5), and that signal survives the aggregation.",
+      "impact": "Rank 5: +0.002 CV and +0.004 LB. Rank 27: about +0.003 CV for two such features.",
+      "transfer": "When the entity to score has a one-to-many history table, train an out-of-fold model on the history rows with the entity's label (or a label derived from the row's own outcome) and aggregate its predictions per entity, alongside the usual groupby statistics.",
+      "ranks": [3, 5, 27],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut",
+          "quote": "The point is to identify those few behaviors that are common across defaulters.",
+          "note": "Nested models section with per-table AUC and gains"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/alijs-evgeny-3rd-place-solution",
+          "note": "Sub-models on non-aggregated rows, predictions averaged by SK_ID_CURR"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/nyanp-pseudo-data-augmentation-27th-place-short-wr",
+          "quote": "These 2 variables boost my CV ~0.003."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/home-aloan-1st-place-solution",
+          "note": "Public-kernel base set of about 700 aggregate features; sub-model predictions gave no expected boost for one member"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["nested models", "sub-models", "oof meta features", "relational data", "one-to-many", "multi-table", "pseudo target", "row-level model"]
+    },
+    {
+      "id": "home-credit-default-risk/i3",
+      "title": "Aggregating history over recent windows and last-k records, with the window chosen per feature, instead of over the whole history",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 aggregated over the last 3 and 5 and first 2 and 4 previous applications and the last 60, 90, 180 and 365 days of installments. Rank 10 tested windows of 3 to 66 months and the latest or earliest 10% to 40% of records. Rank 13 built about 60 monthly series with 96 lags and derived features such as moving averages on different lags from them. Ranks 2 and 5 fed the time-ordered rows to CNN, RNN or LSTM models.",
+      "field_did": "The public-kernel base set aggregated each history table once over all of its rows. Rank 10 guesses that most competitors used installment delay as a feature, and reports that its 365-day version added much more value than the full-history version.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "Recent repayment behavior predicts default better than behavior from years ago for some features and worse for others (rank 10: late payment best on 365 days, credit utilization on 2 months, debt ratio on all data), so one whole-history aggregate blurs the signal.",
+      "impact": null,
+      "transfer": "When history tables have a time column, generate each behavioral feature over several windows and over the last k records, add trend statistics, and let CV pick the window per feature.",
+      "ranks": [1, 2, 5, 10, 13],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/best-friend-forever-cv-10th-place-writeup",
+          "note": "Late payment, credit utilization and debt ratio sections with the best window for each"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/kazanova-dmitry-h2o-ai-13th-place-time-series-feat",
+          "quote": "We constructed various 96-lag views for various attributes."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/home-aloan-1st-place-solution",
+          "note": "Per-member feature lists with last-k and day-window aggregates"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/ikiri-ds-2nd-place-solution-team-ikiri-ds",
+          "note": "CNN and RNN models on history tables sorted by days"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut",
+          "note": "1-D convolution over consecutive months and a bidirectional LSTM on 96 months of history"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["time window aggregates", "last k", "recency", "lag features", "trend features", "time series features", "installments", "groupby"]
+    },
+    {
+      "id": "home-credit-default-risk/i4",
+      "title": "Bulk-generated features were cut to between about 240 and 3,000 by an explicit selection step before modeling",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 cut over 1600 features to about 240 by forward selection with Ridge. Rank 3 used about 250 of more than 1000 created features across all its models, and the 124 features of its main model were selected one by one against local CV. Rank 5 cut about 8,000 to about 3,000 with a mechanism based on Olivier's work, and rank 10 used Olivier's script. Neither page names the method; this record reads it as his public null-importance kernel.",
+      "field_did": "Rank 32 trained on all 1003 hand-crafted features and describes no selection, and rank 7 names no explicit selection method. Selection was not a requirement for gold: rank 13 generated over 10,000 features and describes no selection step. The numbers under impact compare two selection methods, not selection against none.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Mass-produced aggregates contain many noise features that boosted trees still split on. With train and test drawn from different distributions, features that fit noise in train lower the private score, and a compact set also makes each new feature's effect on CV measurable.",
+      "impact": "Rank 10: CV 0.80368 to 0.80500 and private 0.80048 to 0.80207 when switching from gain importance to Olivier's script. Rank 1: 287 selected features gave CV about 0.7985 and LB 0.802 to 0.803.",
+      "transfer": "When features are generated in bulk from relational tables, run null-importance or forward selection against CV before tuning models, and re-run it when a batch of new features arrives.",
+      "ranks": [1, 3, 5, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/best-friend-forever-cv-10th-place-writeup",
+          "note": "Feature selection table: gain importance against Olivier's script"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/home-aloan-1st-place-solution",
+          "quote": "feature engineering and feature selection are still the most important step."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/alijs-evgeny-3rd-place-solution",
+          "quote": "I selected features by local cross validation one by one."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/arnowaczynski-story-behind-the-32nd-place-top-1-wi",
+          "note": "1003 features, no selection step described"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut",
+          "quote": "out of which we selected around 3.000 using mechanism based on Olivier's work"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["feature selection", "null importance", "forward selection", "ridge", "permutation", "feature pruning", "noise features"]
+    },
+    {
+      "id": "home-credit-default-risk/i5",
+      "title": "The submission chosen by CV won on private while the public leaderboard ran above CV and reordered on private",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 3 submitted its highest-LB and its highest-CV blends, and the highest-CV one had the highest private score. Rank 7 states it ignored the public leaderboard. Rank 2 chose blends that scored well on both CV and the public leaderboard and fitted blend weights on train samples weighted toward test-like rows. Rank 1 used a 5-fold stratified split and reports that CV and LB became more correlated as base predictions were added.",
+      "field_did": "Rank 5, which a search summary of its blog says led the public leaderboard, reports that the single model with its best private score (0.80550) had neither its best CV (0.8064) nor its best public score (0.8150), so it could not have picked it; the submitted blend scored 0.80449. Late in the competition, rank 10 kept raising CV with OOF-weighted blends while its LB fell. The open solution dropped from 0.806 public to 0.79804 private. How the wider field chose submissions is not documented in the sources read.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Train and test differ (adversarial AUC above 0.98, with a rank 2 member reading it as a time split), so the public score carried an offset over CV and public differences of 0.001 did not hold on private. The gold zone spans 0.0046 AUC, so one selection error moved a team several places.",
+      "impact": "Rank 5: best single model 0.80550 private (would be rank 3) against 0.80449 submitted (leaderboard score, not given in the write-up). Rank 3: CV 0.80855, public 0.80969, private 0.80511 for the CV-selected blend.",
+      "transfer": "When adversarial validation separates train from test and the public score runs above CV, pick one final submission by CV and one by leaderboard, distrust late blends whose CV rises while the leaderboard falls, and check stacking for a CV gain that the leaderboard does not confirm.",
+      "ranks": [1, 2, 3, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/alijs-evgeny-3rd-place-solution",
+          "quote": "That just confirms one more time - trust your CV."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/a-assklou-aguiar-7th-solution-not-great-things-but",
+          "quote": "We never care about Public LB but just focus in CV."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/home-aloan-1st-place-solution",
+          "quote": "it’s possible to predict train/test with over 0.98 AUC!"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut",
+          "note": "Best single model private 0.80550; it had neither the best CV (0.8064) nor the best public score (0.8150) among the team's models"
+        },
+        {
+          "url": "https://www.kaggle.com/c/home-credit-default-risk/discussion/64784",
+          "quote": "my hypothesis is that train and test is time split"
+        },
+        {
+          "url": "https://github.com/minerva-ml/open-solution-home-credit",
+          "note": "Version 6: CV 0.7975, LB 0.806, private 0.79804"
+        },
+        {
+          "url": "https://deepsense.ai/blog/wait-so-loans-need-to-be-repaid-the-home-credit-risk-prediction-competition-on-kaggle/",
+          "note": "Search summary only: the rank 5 team topped the public leaderboard"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["trust your cv", "public leaderboard", "adversarial validation", "train test shift", "submission selection", "shake-up", "time split", "cv lb gap"]
+    },
+    {
+      "id": "home-credit-default-risk/i6",
+      "title": "Blend diversity came from feature sets built independently by team members, and stack depth added little on top",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1, a team of six, pooled more than 90 base predictions, with features contributed by several members, and reports afterwards that its three best base models averaged would have been enough for first place. Rank 2 divided roles: one member did feature engineering, others built the NN and the CNN and RNN models, and one modeled his own feature set to generate diversity; some features were shared and others were not. Rank 3 swapped top features after merging and both models improved. Rank 10's members kept their features separate, each above 0.80 CV alone.",
+      "field_did": "Rank 32, solo, varied only hyperparameters and seeds of LightGBM on one feature set: 30 runs averaged scored 0.80028 private and a Ridge blend of 60 runs 0.80043. Rank 7 found that LightGBM variants on different data representations would not reach gold. Deeper stacking did not rescue weaker features: it overfit for rank 2, was worse than the best single model for rank 5, and raised CV without raising the public score for rank 13.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The signal was in how the history tables were turned into features, and different people found different transformations. Models that share one feature set are highly correlated, so blending them reduces variance only, while models on independently built features add information.",
+      "impact": "Rank 32: Ridge on 60 same-feature runs gained 0.00015 private over the average of 30 (0.80028 to 0.80043). Rank 1: best single LightGBM CV 0.8039, level-3 ExtraTrees stack CV 0.80665 (the write-up gives no CV for the final blend).",
+      "transfer": "When a tabular competition is decided by feature engineering, have team members build features separately before merging, measure blend gain by correlation between members' models, and stop adding seeds or stack levels once the leaderboard no longer confirms the CV gain.",
+      "ranks": [1, 2, 3, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/home-aloan-1st-place-solution",
+          "quote": "our top three base models would all have placed in top 10",
+          "note": "Also states that their simple average would have been enough for first place"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/arnowaczynski-story-behind-the-32nd-place-top-1-wi",
+          "note": "Scores of the top-30 average and the top-60 Ridge blend"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/best-friend-forever-cv-10th-place-writeup",
+          "quote": "I recommend you to team up with someone not only having a good single model score"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/ikiri-ds-2nd-place-solution-team-ikiri-ds",
+          "quote": "Stacking tended to overfit. CV >> LB. So we decided to use only blending."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/krak-w-lublin-i-zhabinka-overview-of-the-5th-solut",
+          "quote": "stacking gave us no improvement, and was much worse that the best single model"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/a-assklou-aguiar-7th-solution-not-great-things-but",
+          "quote": "We found that using LGBM models with the different data representation is not going to work for a Gold Medal"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/alijs-evgeny-3rd-place-solution",
+          "quote": "I took some top features from alijs models and he took some mine"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["team merge", "feature diversity", "stacking", "blending", "ensemble diversity", "seed averaging", "stack overfit", "division of work"]
+    },
+    {
+      "id": "home-credit-default-risk/i7",
+      "title": "Denoising-autoencoder neural networks, weaker than LightGBM alone, gave the top two teams a second model family for the blend",
+      "category": "model_architecture",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 trained a DAE with swap noise 0.2 on rankGauss-normalized features and a 1000-1000 ReLU network on its activations. Rank 2 combined per-table dense layers with a DAE and added CNN and RNN models on time-ordered history rows. Rank 1 reports that the NNs helped stabilize the relation between CV and the leaderboard in its stack.",
+      "field_did": "Rank 32 used LightGBM only. Rank 7 added two NNs in the last four days, crediting a public kernel NN, the first at CV 0.792 to 0.793, and says it is not proud of them. Rank 13's vanilla NNs, CNNs and LSTMs did not exceed 0.794 to 0.795 on the public leaderboard.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Rank 1's NN author could not reach 0.785 CV with an NN at the beginning. He puts the DAE's gain over a plain NN at 'maybe +0.005', which made the NN strong enough to add a model family with different errors to a blend that was otherwise all gradient boosting.",
+      "impact": "Rank 1: DAE 'maybe +0.005' AUC over a plain NN (the author's estimate); best NN CV 0.794961 and private 0.79433 against the best single LightGBM at CV 0.8039. Rank 2: NN with DAE private 0.796.",
+      "transfer": "When a tabular blend is all gradient boosting and a plain NN lags far behind, try rankGauss normalization and a swap-noise DAE before the supervised network, and budget weeks for it, since rank 7 could not make NNs work in four days.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/home-aloan-1st-place-solution",
+          "note": "Michael Jahrer's NN section: DAE settings, +0.005 over plain NN, CV 0.794961 / public 0.80059 / private 0.79433"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/ikiri-ds-2nd-place-solution-team-ikiri-ds",
+          "quote": "I apply dense layer by tables(app, prev.. etc) and DAE then, concatenate dense layers."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/a-assklou-aguiar-7th-solution-not-great-things-but",
+          "quote": "I'm not so proud of my NNs but we didn't have much time to work on them"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/home-credit-default-risk/writeups/kazanova-dmitry-h2o-ai-13th-place-time-series-feat",
+          "quote": "Even with these tricks though, our nns did not exceed 0.794-5 on (public) LB."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["dae", "denoising autoencoder", "swap noise", "rankgauss", "tabular neural network", "model diversity", "porto seguro", "jahrer"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The leaderboard extract returned ranks 1 and 3 to 49 only, so the rank 2 score comes from a search summary and the silver and bronze cutoffs are unknown. The only bronze-zone source is a short GitHub README (rank 561) that names techniques without detail; a silver-zone Medium post returned HTTP 403. The public kernels were not opened; the baseline is taken from the rank 1 and rank 7 write-ups and the open-solution README. Write-ups for ranks 4, 8, 9, 12, 14, 16, 17, 19, 24 and 31 were not read. The rank 2 write-up mentions a 'user id boost' post-processing and rank 3 says it used no duplicate-row tricks; that artifact was not investigated, so the leak_present trait is not set. Team counts differ between the overview page (7,176) and other sources (7,198). All page text was read through a small-model extraction, so quotes may differ in punctuation from the original."
+  }
+}

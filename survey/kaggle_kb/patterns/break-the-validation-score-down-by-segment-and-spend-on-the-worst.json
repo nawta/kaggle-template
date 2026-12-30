@@ -1,0 +1,55 @@
+{
+  "id": "break-the-validation-score-down-by-segment-and-spend-on-the-worst",
+  "title": "Break the validation score down by segment, and spend data and training on the segment that holds the error",
+  "statement": "When the data falls into named or easily identified segments (data families, taxa, buckets of history length), several top teams find the segments that hold most of the error, from a score per segment or from how a macro-averaged metric weights them, and give those segments more than an output weight: extra or oversampled data, completion of what they lack, further training on those segments alone, or a specialist with its own label space. Several lower-ranked write-ups describe models trained across segments, with the segment used only at the output or ignored.",
+  "applies_when": "A column, a file name or a reliable classifier assigns every sample to one of a few sub-populations, and either a per-segment breakdown shows that a few of them hold most of the error, or a macro-averaged metric gives a sparse group the same weight as a rich one. The segment can also be a property of the sample, such as the length of the target string under a metric that sums errors per character, or the scene type under a metric averaged over scenes. What the records show: in Waveform Inversion rank 1 trained its model further on the data of the four hard families only and substituted that version's predictions for those families, rank 5 weighted the hard families until one of them was over half of the training set, and rank 4 trained a third model focused on the Style families (about 2 better on Style_B). Lower-ranked teams there used the family only at the output: rank 45 found no gain from family-wise weighted means over a median, and rank 20's decoders routed by predicted family improved CV but not the leaderboard. In Amex Default Prediction rank 10 broke down fold 0 by history length and found the metric at 0.8214 for customers with all 13 statements and 0.6724 for the rest, then completed the short histories with a GRU; rank 2 trained a separate model for clients with at most 2 statements and calls its gain really tiny. In BirdCLEF 2025 rank 1 trained a separate model on 17,197 extra recordings of insects and amphibians and inserted only its target-species columns (+0.002 to +0.003 LB), and in BirdCLEF 2026 rank 2's Insecta specialist added 0.002 public and 0.004 with 5x upweighting, while a rank 1935 entry reports that class-wise weights overfit its 739 labeled windows. In VinBigData Chest X-ray the segment was the annotator: validation was high for the three radiologists who drew most training boxes and poor for the others, and rank 2 fine-tuned its detectors on the boxes of the rarely seen ones (public 0.246 to 0.264, 0.222 to 0.237 and 0.251 to 0.271 for three models). Gold ranks 4, 6 and 7 do not report such training, and rank 5 dropped a group of experiments involving two-stage training and radiologist-weighted WBF because public fell, although private rose. In Predicting Molecular Properties, scored by the mean of the log errors over eight coupling types, rank 2 fine-tuned shared models on the two troublesome types; the record gives no score before that step, and rank 4's fine-tuning per type did not help the JHN types. In Bristol-Myers Squibb Molecular Translation, scored by a mean edit distance, the segment was the length of the target string: rank 6 found that most validation errors came from strings longer than 150 characters and oversampled long InChIs at thresholds 100, 150, 200 and 250, rank 9 fine-tuned on InChIs longer than 180 characters only and predicted the 100k longest test InChIs with TTA (leaderboard 0.65 to 0.61 for the fine-tuning and the targeted ensemble together), and rank 7 fine-tuned one model on lengths above 150 (CV 1.09 to 0.99, not tested on the leaderboard). Rank 6 also reports that separate fine-tuned models for short and long strings did not work, while oversampling did. Rank 13 lists training on longer sequences only among its early experiments and gives no outcome, and the write-ups of ranks 24, 27 and 47 describe no training aimed at long strings. In Image Matching Challenge 2024 the score is a mean over scenes, and by the record's account a few scene types, transparent objects among them, scored near zero or far below the rest under the baseline. Rank 4 kept the matcher of the public starter without an ensemble and added a branch for transparent scenes (private 0.149 to 0.184), and rank 5 went from 0.147 to 0.19 private with its handling of transparent objects. Both tested adding matchers and dropped them (no local gain at rank 4, about -0.03 on the leaderboard for rank 5's SIFT ensemble). The record describes the silver teams at ranks 16, 28 and 39 as running their feature combinations identically on every scene; the verifier confirmed rank 16's features and did not read rank 28's source. In Plant Pathology 2020 - FGVC7, scored by a mean of per-class AUCs, the sparse segment was the multiple-diseases class. Rank 1 says that a wrong classification of one such sample has a significant impact on the result, rank 3 upsampled the class 5x, rank 5 oversampled to balance the classes and added focal loss, and rank 7 gave the class more weight and reports that without class balancing it could not learn that class properly. The record calls the evidence mixed and gives no score for the step. By its account of the other teams, which the verifier did not judge, rank 10 took gold without any imbalance handling, a top-26% entry did use weighted sampling, and rank 42 tried a weighted loss and focal loss and dropped both for lack of leaderboard gain. Sartorius shows the limit of splitting by segment (sartorius-cell-instance-segmentation/i6): ranks 3, 4 and 8 ran models per cell type, but rank 4 found that with the labeled train set alone training on all three types together was better, and the per-type split paid only once pseudo-labeled images were added; rank 6 won gold with 3-class models and class-wise thresholds. So make the breakdown first, and test a specialist when the weak segment has, or can be given, enough data of its own. Whether to split the model at all is the subject of the pattern train-one-shared-model-across-groups-then-test-specialists.",
+  "how_to_apply": [
+    "Break the validation score down by segment before anything else, and again after each large change: by family, class group, cell type, protocol, or bucket of history length.",
+    "If a few segments hold most of the error, give them data first: oversample them in generation and training, add outside recordings or samples of related classes, or fill in what they lack (missing steps of a short history).",
+    "Then try a specialist: continue training the main model on the hard segments only, or train a separate model with its own label space and settings, and substitute or merge only its outputs for those segments or classes.",
+    "Compare the specialist with the shared model on the segment's own score. Split the training data fully only when each segment has enough data, for example after pseudo-labeling.",
+    "Only then tune per-segment blend weights, thresholds and post-processing, and check that the labeled samples per segment can carry that many free parameters.",
+    "Check the labels of the worst segment before modeling it."
+  ],
+  "anti_pattern": "Training one model on all segments uniformly and using the segment only at the output: a class-wise threshold, one global blend weight, or family-wise ensemble weights on models that never saw more of the hard family. In Amex none of the silver write-ups read reports scoring short-history customers separately.",
+  "domains": [],
+  "categories": [
+    "data_understanding",
+    "validation_strategy",
+    "ensembling_stacking"
+  ],
+  "supporting_insights": [
+    "waveform-inversion/i4",
+    "amex-default-prediction/i7",
+    "birdclef-2025/i6",
+    "birdclef-2026/i6",
+    "vinbigdata-chest-xray-abnormalities-detection/i2",
+    "champs-scalar-coupling/i4",
+    "sartorius-cell-instance-segmentation/i6",
+    "bms-molecular-translation/i4",
+    "image-matching-challenge-2024/i2",
+    "birdclef-2022/i3",
+    "hpa-single-cell-image-classification/i6",
+    "plant-pathology-2020-fgvc7/i5"
+  ],
+  "evidence": [],
+  "tags": [
+    "per-segment validation",
+    "error breakdown",
+    "hard families",
+    "specialist model",
+    "oversampling hard classes",
+    "short history",
+    "rare classes",
+    "taxon-wise weights",
+    "per cell type",
+    "macro-averaged metric",
+    "error by target length",
+    "long sequences",
+    "failing scene type",
+    "rare class under mean per-class auc",
+    "regime",
+    "セグメント別評価",
+    "エラー分析"
+  ]
+}

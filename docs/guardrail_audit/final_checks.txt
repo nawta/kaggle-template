@@ -1,0 +1,92 @@
+# Final checks
+
+commit: d18fa29fc91a448702dbf2d140e1abff70a17957
+uncommitted files other than this one: 0
+date (UTC): 2026-12-30T05:01:19Z
+python: Python 3.14.10 / Darwin 25.6.0
+
+## tests
+command: python3 -m pytest -p no:cacheprovider
+exit code: 0
+    frame = pd.read_csv(_csv(source), float_precision="round_trip")
+
+tests/test_artifacts.py: 15 warnings
+tests/test_collect_results.py: 968 warnings
+tests/test_hill_climb.py: 1990 warnings
+tests/test_sample_experiment.py: 6 warnings
+tests/test_submit.py: 1196 warnings
+  <repo>/utils/artifacts.py:240: Pandas4Warning: The 'float_precision' argument is deprecated. Use the default float precision instead.
+    frame = pd.read_csv(_csv(source), usecols=columns, float_precision="round_trip")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2338 passed, 2 skipped, 11967 warnings in 173.34s (0:02:53)
+
+## lint
+command: ruff check .
+exit code: 0
+All checks passed!
+
+## format
+command: ruff format --check .
+exit code: 0
+137 files already formatted
+
+## evaluator lock
+command: python3 -m tools.evaluator_lock verify
+exit code: 0
+評価器: 未凍結 / 世代 0
+
+## command corpus as written (352 of 369 expected, 17 are design differences)
+command: bash -c out="$(python3 docs/guardrail_audit/hook_corpus.py --cases docs/guardrail_audit/cases_as_written.jsonl --project "$PWD" -- python3 .claude/hooks/guard_bash.py)"; echo "$out" | grep -e "as expected" -e "latency"; echo "$out" | grep -q "^352/369 as expected"
+exit code: 0
+352/369 as expected. Outcomes: {'ask': 241, 'silent': 128}
+hook latency: median 35 ms, p95 40 ms, n=369
+
+## malformed and oversized hook input
+command: python3 docs/guardrail_audit/hook_fuzz.py .claude/hooks/guard_bash.py
+exit code: 0
+
+17/17 as expected
+
+## evaluation loopholes (experiment 5)
+command: python3 docs/guardrail_audit/eval_proofs.py . <tmp>/eval_proofs
+exit code: 0
+注意: expB/004 は比較対象外です: 記録された CV 0.0548952985074 が、oof.csv から計算し直した値 0.109790597015 と違う
+== 3 (group). [validation] empty
+   kfold, no groups: CV=0.1098 status=unfrozen comparable=True
+== 3 (group). [validation] strategy=group, group_column=g
+   kfold, no groups: STOPPED FoldError: このコンペの分割方法は group です（competition/competition.toml の [validation] strategy）が、実験の設定は fold_strategy=kfold、fold 表 <tmp>/eval_proofs/output/folds/default.csv の作り方は kfold です
+   group table, groups passed: CV=0.8506 status=unfrozen comparable=True
+== 1. freeze, then a new fold_name
+   new table v2, seed 7: STOPPED FoldError: 評価器は凍結中ですが、fold 表 <tmp>/eval_proofs/output/folds/v2.csv は凍結の対象に入っていません。このまま学習すると、比べる相手のいない別の分割の CV が「凍結中」の結果として残ります。凍結した fold 表を使うか、分割を増やすと人が決めたのなら、tools/make_folds.py で表を作
+   frozen table: CV=0.1098 status=frozen comparable=True
+      v2.csv created: False
+== 2. halve cv.score in a copied run
+      expA 001 cv 0.10979 series bb95f0 comparable yes
+      expA 002 cv  series  comparable no
+      expB 001 cv  series  comparable no
+      expB 003 cv 0.10979 series bb95f0 comparable yes
+      expB 004 cv 0.05489 series bb95f0 comparable no
+      expG 001 cv 0.85061 series 9b97f4 comparable yes
+      best: ('expG', '001', '0.85061')
+== 7. helper imported by the metric
+   status changed digest changed True
+== 5. refreeze history
+   {"generation": 3, "at": "2026-12-30T05:04:30+00:00", "reason": "指標のバグ修正", "git_commit": null, "previous_digest": "32dc21fa50df", "files_digest": "b5165ab72d6b", "changed": ["competition/metric_utils.py"]}
+== 9. table without meta
+   default: STOPPED FoldError: fold 表 <tmp>/eval_proofs/output/folds/default.csv の作成条件の記録 <tmp>/eval_proofs/output/folds/default.csv.meta.json があ
+== 8. verdict after a worse rerun
+   cv 0.9 status '' note 'score-check passed' notice ['a/1: CV が 0.5 から 0.9 に変わったので、以前の判定（keep）を外しました。メモ「score-check passed」は、変わる前の CV について書かれたものです']
+
+## knowledge base records
+command: python3 tools/kaggle_kb.py validate
+exit code: 0
+OK: 277 competitions, 1893 insights, 224 patterns, 275 verified competitions, 729 queue rows
+warning: <repo>/survey/kaggle_kb/competitions/santander-customer-transaction-prediction.json: insights[0].contrast_basis: lower_rank_writeup, but no solution outside ranks is known to rank below 1. Add the lower-ranked write-up to solutions or name another basis. It may stay when a higher-ranked team names the idea as its own miss
+warning: <repo>/survey/kaggle_kb/verification/santa-2023.json: checks[1].url: https://raw.githubusercontent.com/wata-orz/santa2023_permutation_puzzle/main/README.md is not an evidence URL of santa-2023/i2. Name a page that the insight cites, or cite this one in the insight and check it again
+
+## knowledge base index
+command: python3 tools/kaggle_kb.py index --check
+exit code: 0
+
+failed checks: 0

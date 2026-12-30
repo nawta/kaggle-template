@@ -1,0 +1,714 @@
+{
+  "schema_version": 1,
+  "slug": "commonlit-evaluate-student-summaries",
+  "title": "CommonLit - Evaluate Student Summaries",
+  "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries",
+  "year": 2023,
+  "kind": "featured",
+  "domains": ["text_nlp"],
+  "task_types": ["regression"],
+  "traits": [
+    "small_data",
+    "group_structure",
+    "train_test_shift",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "long_sequences",
+    "code_competition",
+    "no_internet",
+    "inference_time_limit",
+    "external_data_allowed",
+    "llm_allowed"
+  ],
+  "metric": "MCRMSE (mean columnwise root mean squared error) over the two targets content and wording",
+  "n_teams": 2064,
+  "summary": "Predict two scores, content and wording, for summaries that students in grades 3 to 12 wrote about a source text. The training set held about 7,165 summaries of only 4 prompts, while the hidden test set held 122 prompts according to the rank 4 team, so every model had to generalise to unseen source texts. Submissions were notebooks with no internet and a 9-hour limit, which long inputs of summary plus source text nearly exhausted.",
+  "baseline": "The widely forked public notebooks (tsunotsuno's 'Debertav3+LGBM' series and Cody_Null's 'Tuned Debertav3+LGBM+autocorrect') fine-tuned DeBERTa-v3 and passed its predictions with hand-made text features to LightGBM; rank 1 says the open-source training code had to be changed to bring the prompt text into the model. The rank 219 author ran Cody_Null's notebook almost unchanged and reports public 0.45021 and private 0.48972 for it, which is just outside the bronze zone (bronze ends at rank 206 of 2,064).",
+  "what_separated_top": "The gold teams whose write-ups were read made DeBERTa-v3-large read the whole source text next to the summary at 1024 to 2048 tokens. Ranks 2, 3 and 9 and one of rank 4's models pooled over the summary tokens (rank 3 together with the CLS token), ranks 5, 8 and 9 grouped their CV folds by prompt_id, and rank 4 hedged across a best-CV, a best-LB and an insurance submission. Among the lower-ranked write-ups, ranks 24 and 98 kept the full source text out of the transformer and represented it through overlap features, the public notebooks and rank 83 added a GBDT stage on hand-made features, and rank 219 judged changes only by a public leaderboard that covered about 13% of the test set. Rank 1 added LLM-generated topics and summaries with meta pseudo labels to widen the 4 training prompts.",
+  "leaderboard_note": "Private scores (lower is better): rank 1 0.45181, rank 3 0.45427, rank 4 0.45515, rank 14 (last gold) 0.45845, rank 15 (first silver) also shown as 0.45845, rank 49 0.46994. Silver and bronze cutoff scores were not read; by Kaggle's medal rule silver ends at rank 103 and bronze at rank 206. Shake-up was large: rank 43 came from public 754, rank 24 fell from public 5, the rank 83 team fell from public 46, and rank 9's public score of 0.456 was worse than the 0.45021 of a forked public notebook that ended at private 0.48972. Rank 24 estimates that the public leaderboard held 13% of the test set.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "Read through the reader proxy with ?tab=private after two empty responses. The extract gave ranks 1 to 49 without ranks 2, 5 and 20 and without the team total."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric name MCRMSE, 2,064 teams, 9-hour notebook limit, internet off, public external data allowed, separate efficiency prize track."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list; gave the titles of the rank 98, 217 and 429 write-ups but few URLs."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found at offset 190000; 26 write-up links for ranks 1 to 49."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/yazhini-30th-place-solution",
+      "kind": "kaggle_writeup",
+      "access": "search_summary",
+      "note": "Search summary only: six deberta-v3-large models, most public-notebook features left out over overfitting worries, slipped 5 places."
+    },
+    {
+      "url": "https://www.linkedin.com/pulse/our-kaggle-winning-solution-recap-commonlit-evaluate-ivan-isaev--a4bgf",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Search summary only: rank 27 recap; second-stage GBDT stack over DeBERTa predictions and public-notebook features; extra feature engineering raised CV and lowered LB."
+    },
+    {
+      "url": "https://konumaru.org/202310/commonlit2023%E6%8C%AF%E3%82%8A%E8%BF%94%E3%82%8A/",
+      "kind": "blog",
+      "access": "not_accessed",
+      "note": "Third-party recap in Japanese; the server returned HTTP 522."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "commonlit-evaluate-student-summaries/r1",
+      "rank": 1,
+      "team": "Lucky shake",
+      "medal": "gold",
+      "score": "0.45181",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/lucky-shake-1st-a-brief-review-of-the-competition-",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A single 4-fold deberta-v3-large built on tsunotsuno's public pipeline with the prompt text added to the input. The team's own contribution was data: an LLM wrote new topics with topic texts and ten summaries of varying quality per topic, these were labeled with meta pseudo labels over 3 rounds, and the model was trained first on the pseudo-labeled data and then on the real training data.",
+      "key_points": [
+        "The training data holds only four topics, so the team generated new topics and topic texts with an LLM and ten summaries of different quality per topic",
+        "Meta pseudo labels for 3 rounds, named the most critical and time-consuming part",
+        "Two-stage training: pseudo-labeled data only for 2 epochs validated on the training data, then training data only for 2 to 3 epochs",
+        "Prompt text added to the model input by changing the preprocessing of the open-source training code; the author says most other good teams did the same",
+        "Final submission is one 4-fold deberta-v3-large; inputs sorted by length so that inference takes about 7 of the 9 hours",
+        "The write-up gives no CV or leaderboard score and no ablation; the team name and the text both credit luck"
+      ],
+      "what_didnt_work": [
+        "The team reports no failed experiments; it says it explored few training tricks and no architecture changes"
+      ],
+      "stack": ["deberta-v3-large", "llm-synthetic-data", "meta-pseudo-labels", "two-stage-training", "length-sorted-inference"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r2",
+      "rank": 2,
+      "team": "Ivan Aerlic",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/ivan-aerlic-2nd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Main post plus the author's replies in the comments."
+        }
+      ],
+      "summary": "A solo ensemble of five DeBERTa models that read an instruction prefix, the prompt question, the student text and the prompt text, with mean pooling restricted to the student text by a head mask. Auxiliary targets came from Feedback 3.0 models, prompt questions were paraphrased by an LLM, and pseudo labels let the models train at lengths up to 2048.",
+      "key_points": [
+        "Head mask: mean pooling uses only the tokens of the student's text while the model still attends to everything; the author calls it the biggest impact of all tricks, with gains in every fold and most on prompts 3b9047 and 814d6b",
+        "Pseudo labels on the training texts concatenated with the original labels (7165 x 2 rows) moved grouped CV from .4581 to .4476 and made deberta-v3-base trainable",
+        "Longer max length: 896 to 1280 at first, 1280 to 2048 in pseudo-label rounds, inference at 1792 (large) and 2048 (base); in a comment the author says this raised LB drastically while doing little for CV",
+        "Auxiliary loss on six Feedback 3.0 classes predicted for the student text, weighted 0.5 and applied every second step",
+        "An LLM wrote 10 variations of each prompt question for training; inference used the original question",
+        "Bottom 8 layers frozen, layer-wise LR decay, backbone dropout off, multisample dropout in the head; five models with CV .460 to .468",
+        "No feature engineering; in a comment the author ties his stable CV to LB relation to the prompt text, the head mask and the absence of hand-made features"
+      ],
+      "what_didnt_work": ["AWP", "SWA"],
+      "stack": ["deberta-v3-large", "deberta-v3-base", "deberta-large", "head-mask-pooling", "lstm-pooling", "pseudo-labeling", "auxiliary-targets", "feedback-3.0", "llm-augmentation", "layer-freezing", "llrd"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r3",
+      "rank": 3,
+      "team": "Dmitrii Krasnov",
+      "medal": "gold",
+      "score": "0.45427",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/dmitrii-krasnov-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo DeBERTa pipeline on prompt, question and text at inference length 1500, with EMA, differential learning rates, token_type_ids to separate the segments, and a head that concatenates the CLS token with mean pooling over the student's text. The submission averaged the 10 best checkpoints across folds.",
+      "key_points": [
+        "The author's order of importance: DeBERTa, EMA, augmentation, differential learning rates, custom pooling, token_type_ids, data cleaning",
+        "Pooling: concatenation of the CLS token and mean pooling over the student's text",
+        "EMA was needed for stable training",
+        "Inference max length 1500 beat 1024 and 2048",
+        "Near-duplicate essays found by Levenshtein similarity were merged",
+        "A 'reverse autocorrect' augmentation that replaces words with close analogues scored 0.453 private on fold 3 alone, better than the chosen blend; the author thinks it could have won"
+      ],
+      "what_didnt_work": [
+        "Decoder models such as Llama",
+        "AWP",
+        "FGM",
+        "Weight decay",
+        "Constant learning rate",
+        "Handcrafted features",
+        "GBT for stacking",
+        "Synthetic data from other CommonLit texts was considered and dropped over licence doubts"
+      ],
+      "stack": ["deberta-v3-large", "ema", "differential-lr", "token-type-ids", "cls-plus-summary-mean-pooling", "checkpoint-averaging"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r4",
+      "rank": 4,
+      "team": "kuromajin",
+      "medal": "gold",
+      "score": "0.45515",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/kuromajin-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A simple mean of 7 deberta-v3-large models (two of them squad2 variants), each retrained once on all data instead of per fold, four of them with inference max length longer than training length. Models were chosen by hill climbing on 4-fold CV, and the team hedged with three submissions: best public LB, best CV, and an insurance run without expanded inference.",
+      "key_points": [
+        "Three final submissions: best LB with GBDT (CV 0.4679, public 0.41991, private 0.45785, rank 11 equivalent), best CV without GBDT (CV 0.4639, public 0.42979, private 0.45515, rank 4), insurance without expanded inference (CV 0.4693, public 0.43855, private 0.45597, rank 6 equivalent)",
+        "Fulltrain: one model on all data replaces four fold models, which frees inference time for more models",
+        "Inference length above training length: a model trained at 850 went from CV 0.4984 at 850 to 0.4927 at 1024 and 0.4867 at 1500; fold 2 went from 0.5051 to 0.4614",
+        "The team expected a large shake-up because train has 4 prompts and test 122, and found the public LB very unstable",
+        "Model diversity from CLS, attention pooling and mean pooling over the text part only, freezing or layer-wise LR, an Arcface auxiliary loss on 38 classes, and squad2 weights",
+        "Simple mean with hill-climbing selection; Nelder-Mead and Optuna weights were avoided over overfitting concerns"
+      ],
+      "what_didnt_work": [
+        "MLM pretraining",
+        "AWP",
+        "SVR",
+        "Other backbones",
+        "Regression from a classification model",
+        "GBDT post-processing improved public LB but was not in the best private submission",
+        "Expanded inference length helped CV and public more than private; some models got worse with it"
+      ],
+      "stack": ["deberta-v3-large", "deberta-v3-large-squad2", "fulltrain", "long-inference-length", "hill-climbing", "arcface-auxiliary", "layer-freezing", "lightgbm", "catboost", "xgboost"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r5",
+      "rank": 5,
+      "team": "monnu",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/monnu-5th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A solo solution: one deberta-v3-large on summary, question, title and prompt_text at max length 1536 with the embeddings and first 18 layers frozen, blended with a LightGBM that uses mostly the public-notebook features. Blend weights were fitted with Nelder-Mead under GroupKFold by prompt_id.",
+      "key_points": [
+        "All four text fields in one input at max_len 1536; embeddings and the first 18 layers frozen, no dropout, 4 epochs, batch size 8, fits in 16 GiB",
+        "CV: deberta-v3-large 0.4816, LightGBM 0.5513, weighted average 0.4748",
+        "With prompt_text in the input, only deberta-v3-large worked; other models including deberta-v3-base were much worse",
+        "GroupKFold with prompt_id as the group",
+        "The author says he used no special technique and puts his rise down largely to luck"
+      ],
+      "what_didnt_work": [
+        "LLM-generated summaries on scraped prompt texts with pseudo labels did not improve the score",
+        "LightGBM stacking on DeBERTa out-of-fold predictions; replaced by a weighted average",
+        "Text preprocessing",
+        "Concatenating other summaries of the same prompt into the input",
+        "Backbones other than deberta-v3-large"
+      ],
+      "stack": ["deberta-v3-large", "lightgbm", "layer-freezing", "groupkfold", "nelder-mead", "long-max-length"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r8",
+      "rank": 8,
+      "team": "Adam Montgomerie",
+      "medal": "gold",
+      "score": "0.45706",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/adam-montgomerie-8th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Six deberta-v3-large models, two seeds for each of the three best CV experiments, retrained on 100% of the data and averaged without weights. The input uses learned section tokens in the order question, summary, prompt text, with training at 1024 tokens; inference at up to 1536 helped, but the write-up does not state the inference length of the final run.",
+      "key_points": [
+        "Adding prompt_text helped quite a bit, but only once max length was raised; prompt_question helped slightly",
+        "Special tokens <question>, <summary>, <text> replace [SEP]; the prompt text goes last so truncation cuts it first",
+        "Training gains stopped at 1024 tokens; inference at 1536 improved CV on prompt ebad26 and the LB, 2048 gave no consistent gain",
+        "Retrained on 100% of the data instead of submitting 4 fold models; a 4-fold mean at 1536 would have taken more than 6 hours",
+        "Batch size 1 with gradient accumulation of 16 on 16 GB GPUs; dropout off in the fully connected layers",
+        "Dropped abstractive summarization of the prompt text, which raised CV, because it hurt public LB and the generated summaries could not be validated on the private test data"
+      ],
+      "what_didnt_work": [
+        "prompt_title and a <title> token",
+        "Freezing embeddings or encoder layers",
+        "Mean, max and GeM pooling instead of the default ContextPooler",
+        "An extra attention head",
+        "MSE, SmoothL1 and a modified MarginRankingLoss",
+        "Separate models for content and wording",
+        "Training max length above 1024",
+        "deberta-v2-xlarge with LoRA",
+        "Spelling autocorrection",
+        "Linear or GBDT models on hand-made features, including the features of high-scoring public notebooks (no noticeable improvement; the author spent little time on them)",
+        "Abstractive summarization of prompt_text"
+      ],
+      "stack": ["deberta-v3-large", "special-tokens", "fulltrain", "long-inference-length", "gradient-accumulation", "seed-averaging"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r9",
+      "rank": 9,
+      "team": "[Rist]Takoi",
+      "medal": "gold",
+      "score": "0.45750",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/rist-takoi-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "One architecture in three seeds trained on all data: a deberta-v3-large reads the summary with the prompt question and prompt text, then a 6-layer deberta block and a BiLSTM run over the summary tokens only, and the output is mean pooled over the summary. Training length was 1680 and inference length 4200.",
+      "key_points": [
+        "Two-level model: full input through deberta-v3-large, then a second 6-layer deberta encoder and a BiLSTM on the summary_text positions, mean pooled over the summary tokens",
+        "Training max length 1680, inference max length 4200",
+        "CV 0.495 for the 3-seed ensemble (814d6b 0.605, ebad26 0.431, 3b9047 0.497, 39c16e 0.483), public 0.456, private 0.457",
+        "Two GroupKFold schemes, one leaving the atypical prompt 814d6b out of evaluation; three seeds because the CV moved with the seed alone",
+        "SmoothL1 loss, lr 8e-6, 3 epochs, EMA with decay 0.995 for stability",
+        "Final models trained on all data with three seeds"
+      ],
+      "what_didnt_work": [],
+      "stack": ["deberta-v3-large", "bilstm", "summary-only-pooling", "ema", "smoothl1", "fulltrain", "long-inference-length", "seed-averaging"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r24",
+      "rank": 24,
+      "team": "Jie&yyykrk",
+      "medal": "silver",
+      "score": "0.46315",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/jie-yyykrk-public-5th-private-24th-place-solution-",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Public rank 5, private rank 24. An ensemble of deberta-v3-large, electra-large and roberta-large models at max length 300 to 768 whose input was extended with words, n-grams and key phrases shared by prompt_text and summary rather than with the prompt text itself. Weights came from an out-of-fold ridge regression and the final picks were made by CV.",
+      "key_points": [
+        "Overlap words, 2- and 3-gram overlaps, overlap phrases and RAKE key phrases appended to the input in place of the full prompt text",
+        "Max length 300, 512 or 768",
+        "Heads that concatenate several poolings (CLS, mean, max, GeM, attention)",
+        "Weighted loss with weights 0.85 and 1.15 for content and wording",
+        "Back-translated summaries (English to Chinese and back) pseudo-labeled by a good model",
+        "Ridge with zero intercept and alpha 500, trained out of fold, for ensemble weights",
+        "Six-model ensemble: CV 0.45909, public 0.424, private 0.464; final picks 0.420 to 0.423 public and 0.463 private; the authors read CV as 0.13 x public + 0.87 x private and do not regard the drop as a real shake-down"
+      ],
+      "what_didnt_work": [
+        "LSTM head",
+        "Freezing the embeddings and some layers",
+        "AWP",
+        "MLM",
+        "30 degree rotated targets",
+        "Different max length between training and inference",
+        "Second-stage LightGBM stopped helping once the n-gram overlaps were in the input"
+      ],
+      "stack": ["deberta-v3-large", "electra-large", "roberta-large", "overlap-features-in-input", "rake", "back-translation", "pseudo-labeling", "ridge-ensemble", "gem-pooling"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r43",
+      "rank": 43,
+      "team": "stakahashi",
+      "medal": "silver",
+      "score": "0.46883",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/stakahashi-43th-place-solution-711-shake-up",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A mean of two 4-fold deberta-v3-large models that read summary, question and prompt text at 1024 tokens; one pools only inside the student summary, the other over the question and the summary. The author sat at rank 754 before the final leaderboard and rose 711 places.",
+      "key_points": [
+        "Pooling inside the student summary was the most influential change for CV; everything else brought small gains",
+        "Model 1: mean pooling between [START] and [END] around the summary; model 2: GeM pooling over question and summary with separate heads for content and wording",
+        "Group K-fold by prompt_id; CV 0.482 and 0.492 for the two models; 8 fold weights at inference",
+        "Dropout set to 0, gradient clipping at 10",
+        "Rank 754 during the competition; the author was ill for the last week and never tuned for the public leaderboard"
+      ],
+      "what_didnt_work": [
+        "BERT cross-attention between pooled summary and prompt_text",
+        "Stacked cross-attention and BERT layers",
+        "Encoding summary and prompt text separately and concatenating hidden states",
+        "Re-initializing layers",
+        "Freezing layers",
+        "Ensembling with deberta-large or longformer",
+        "Max length 4096"
+      ],
+      "stack": ["deberta-v3-large", "summary-only-pooling", "gem-pooling", "groupkfold", "special-tokens"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r83",
+      "rank": 83,
+      "team": "Aru (aruaru0) and a teammate",
+      "medal": "silver",
+      "score": "0.474",
+      "sources": [
+        {
+          "url": "https://tech.aru-zakki.com/commonlit-evaluate-student-summaries-challenge-results-2023/",
+          "kind": "blog",
+          "access": "fetched",
+          "note": "The team member's own blog post in Japanese. It gives the team count as 2,106 where the overview page gives 2,064. The rank is the author's statement; the leaderboard extract stops at rank 49."
+        }
+      ],
+      "summary": "Started from a public deberta-v3-base notebook one month before the deadline, moved to deberta-v3-large with the first 7 layers frozen, and stacked LightGBM on the DeBERTa outputs plus readability and cosine-similarity features. The team fell from public 46 to private 83 and did not select its best private model.",
+      "key_points": [
+        "Based on public code; a LightGBM on DeBERTa outputs plus textstat and py_readability_metrics features and cosine similarity",
+        "Freezing the first 7 layers of deberta-v3-large gave the best single model, public 0.433",
+        "Final ensemble public 0.431 and private 0.474; the team's best private model scored 0.469 and was not selected",
+        "Public rank 46 to private rank 83",
+        "Spelling correction raised CV and lowered LB; CV and LB often disagreed and the author found selection hard"
+      ],
+      "what_didnt_work": [
+        "Increasing max length had no effect",
+        "Spelling correction",
+        "BERT and RoBERTa instead of DeBERTa",
+        "CatBoost on top of the large model",
+        "The author says the rank 5 solution tried similar things with very different results and that he could not close that gap"
+      ],
+      "stack": ["deberta-v3-large", "deberta-v3-base", "lightgbm", "readability-features", "layer-freezing", "public-notebook-base"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r98",
+      "rank": 98,
+      "team": "sanseymysamba",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/sanseymysamba-98th-place-solution-overview",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A stack: out-of-fold predictions of several transformers with WeightedLayerPooling, combined with handcrafted features in a HuberRegressor meta model. The prompt was condensed by an extractive summarizer and compared with the student text through BARTScore, sentence encoders and n-gram intersections.",
+      "key_points": [
+        "Prompts condensed with an extraction-based summarizer before comparison with the essays",
+        "Handcrafted features: word and token statistics, readability, stop-word counts, n-gram intersections, sentence errors, BARTScore, reward-model outputs",
+        "A stack of BERT-family models with WeightedLayerPooling, out-of-fold predictions",
+        "HuberRegressor as the meta model, chosen for robustness to outliers and overfitting",
+        "The write-up reports no CV or leaderboard scores and no ablation"
+      ],
+      "what_didnt_work": [],
+      "stack": ["transformer-stack", "weighted-layer-pooling", "huber-regressor", "bartscore", "handcrafted-features", "extractive-summarization"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/r219",
+      "rank": 219,
+      "team": "Hiroshi Sakiyama",
+      "medal": "none",
+      "score": "0.48483",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/hiroshi-sakiyama-217th-place-solution-for-the-comm",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The title says 217th place. A search summary of the same page reports that Kaggle's rank badge reads 219th, and that number is used here; the leaderboard extract stops at rank 49, so the rank was not confirmed there."
+        }
+      ],
+      "summary": "Cody_Null's public notebook 'Tuned Debertav3+LGBM+autocorrect' with all seeds set to 0 and a different batch size. The author judged every change by the public score alone and says so as the lesson.",
+      "key_points": [
+        "Base notebook with batch size 12: public 0.45021, private 0.48972",
+        "Batch size 8: public 0.46446, private 0.48483; batch size 10: public 0.46992",
+        "The author saw only the public scores, concluded there was no improvement and stopped experimenting",
+        "No CV is reported"
+      ],
+      "what_didnt_work": [
+        "Batch size 16 ran out of memory",
+        "The author names looking only at public scores as the miss"
+      ],
+      "stack": ["deberta-v3", "lightgbm", "autocorrect", "public-notebook-fork"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "commonlit-evaluate-student-summaries/i1",
+      "title": "Feeding the whole prompt_text to deberta-v3-large at 1024 to 2048 tokens instead of describing the prompt through overlap features",
+      "category": "input_representation",
+      "gap_type": "better_execution",
+      "winners_did": "Ranks 1, 2, 3, 4, 5, 8 and 9 all put the source text itself into the model input beside the summary, and paid for the length: rank 5 ran max_len 1536 with 18 frozen layers, rank 8 trained at 1024 with batch size 1 and placed the prompt text last so truncation cuts it first, rank 2 trained up to 2048. Rank 1 says the idea was commonly mentioned in the discussions and that most good teams had it.",
+      "field_did": "The open-source training code that rank 1 started from did not pass the prompt text to the model, and the rank 219 author ran such a public DeBERTa-v3 + LightGBM notebook almost unchanged. Rank 24 (public 5) kept inputs at 300 to 768 tokens and appended only the words, n-grams and key phrases shared by prompt and summary. Rank 98 condensed the prompt with an extractive summarizer and compared it with the summary through hand-made features. The rank 83 author reports that a longer max length had no effect in his pipeline.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The content score asks how well a summary covers its source, and the test set held 122 prompts against 4 in training. A model that sees the source can compare the two texts on a prompt it has never seen, while overlap counts are a lossy stand-in tuned on 4 prompts. The idea only pays with long sequences and a large backbone: rank 8 saw the gain only after raising max length, and rank 5 found that with prompt_text in the input every backbone other than deberta-v3-large was much worse.",
+      "impact": null,
+      "transfer": "When each sample is judged against a reference document and the test documents are unseen, put the full reference into the encoder input and spend the memory budget on sequence length (freeze lower layers, batch size 1 with accumulation) before building overlap features.",
+      "ranks": [1, 2, 3, 4, 5, 8, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/lucky-shake-1st-a-brief-review-of-the-competition-",
+          "quote": "Change the data preprocessing in the open source training code to introduce prompt text into the model",
+          "note": "Followed by the remark that most other good teams have this key point"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/adam-montgomerie-8th-place-solution",
+          "quote": "I put the prompt text last to account for extremely long texts that would need to be truncated.",
+          "note": "The same section says prompt_text helped quite a bit once max length was increased; no number is given"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/monnu-5th-place-solution",
+          "quote": "Use a single deberta v3 large model, improved with longer max_len and freeze layer, etc."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/jie-yyykrk-public-5th-private-24th-place-solution-",
+          "note": "Input section: overlap words, n-grams and key phrases appended; max length 300, 512 or 768"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/sanseymysamba-98th-place-solution-overview",
+          "quote": "An extraction-based summarization technique was employed to distill the essence of the original prompts"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["prompt text", "source document in input", "long context", "max_len", "cross-encoder", "overlap features", "unseen prompts"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/i2",
+      "title": "Mean pooling over the student-summary tokens only (head mask) while the prompt text stays in the attention context",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 built a head mask with ones only on the student's text and used it for mean pooling, while the encoder kept the normal attention mask over question, text and prompt. Rank 3 concatenated the CLS token with mean pooling over the student's text, rank 4 had one model pooling over the text part only, and rank 9 ran a BiLSTM and pooled over the summary positions. Rank 43, a silver solution of only two models, pooled inside the summary in one of them (the other pooled over the question and the summary) and names summary-only pooling its largest CV gain.",
+      "field_did": "Rank 24 concatenated CLS, mean, max, GeM and attention pooling over its whole short input, and rank 98 used WeightedLayerPooling in a stack with hand-made features; neither separated the summary tokens from the rest. Rank 8 tried the mean and GeM pooling it attributes to public notebooks and found them no better than the default pooler. Not every gold team needed the mask: rank 8 kept the default CLS pooler and rank 1 did not use it and praises it as rank 2's idea.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With the prompt text in the input, the source text contributes most of the tokens, so a mean over the whole sequence is dominated by text that is identical for every summary of that prompt. Pooling only the summary positions keeps the representation about the student's writing, already contextualised against the source by attention. Rank 2 saw gains in every fold and most on the hard prompts 3b9047 and 814d6b.",
+      "impact": null,
+      "transfer": "When the input concatenates a short scored text with a long shared context, pool only over the scored text's token positions and let the context act through attention.",
+      "ranks": [2, 3, 4, 9, 43],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/ivan-aerlic-2nd-place-solution",
+          "quote": "I used a head mask that only had ones for the students' answer (text) portion of the input",
+          "note": "The same section says: This had the biggest impact out of all the tricks I used."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/dmitrii-krasnov-3rd-place-solution",
+          "quote": "the best option for me was to use concatenation of CLS token and student's text meanpooling."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/stakahashi-43th-place-solution-711-shake-up",
+          "quote": "Most influential part for CV score improvement is pooling inside student summary."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/jie-yyykrk-public-5th-private-24th-place-solution-",
+          "note": "Head section: concatenated pooling variants over the whole input, no summary-only pooling"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/adam-montgomerie-8th-place-solution",
+          "note": "Pooling section: default ContextPooler kept; mean and GeM pooling as in public notebooks were no better"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["head mask", "masked mean pooling", "span pooling", "pooling over target text", "custom pooling", "deberta"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/i3",
+      "title": "Running inference at a longer max length than training (768 to 1680 in training, 1024 to 4200 at inference)",
+      "category": "tta_inference",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4 ran four of its seven models at a longer inference length than training length (768 or 850 to 1500, 868 to 1024) and the other three at an equal or shorter one. Rank 8 trained at 1024 and gained from inference at up to 1536, and rank 9 trained at 1680 and inferred at 4200. Rank 2 did it in only one of five models (1280 to 1792); its other four trained at 2048 and inferred at 1792 or 2048. Rank 4 also kept one insurance submission with inference length equal to training length.",
+      "field_did": "Rank 24 lists a different max length between training and inference among the things that did not work, on inputs of 300 to 768 tokens that did not contain the full prompt text. The rank 83 author found that a longer max length had no effect. Rank 43 trained and inferred at 1024.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "GPU memory capped the training length near 1024 tokens on 16 GB cards, but hidden test prompts could be longer than the 4 training prompts, so a model that truncates at its training length loses source text exactly on the unseen long prompts. DeBERTa's relative position encoding lets a model read past its training length. The gain is uneven: rank 4 says it helped CV and public more than private and that some models degrade, and rank 2 saw a large LB gain with little CV change from raising max length in general.",
+      "impact": "Rank 4, one model trained at 850: CV 0.4984 at inference length 850, 0.4927 at 1024, 0.4867 at 1500 (fold 2: 0.5051 to 0.4614). At submission level rank 4's insurance run with equal lengths scored private 0.45597 against 0.45515 for the run with expanded inference, with different model sets.",
+      "transfer": "When memory limits training length and test documents may be longer than the training ones, evaluate each relative-position model at longer inference lengths per fold, and keep one submission without the trick as a hedge.",
+      "ranks": [2, 4, 8, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/kuromajin-4th-place-solution",
+          "quote": "Scores have been greatly improved by increasing the inference length over that of training.",
+          "note": "Table of fold scores for train length 850 at inference lengths 850, 1024 and 1500; submission table with sub3 as insurance"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/ivan-aerlic-2nd-place-solution",
+          "quote": "This increased LB drastically while not doing much for CV.",
+          "note": "Author's reply in the comments; 'this' is increasing the max length in general, not inference length above training length"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/rist-takoi-9th-place-solution",
+          "note": "Training max length 1680, inference max length 4200"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/jie-yyykrk-public-5th-private-24th-place-solution-",
+          "note": "'Different max length between training and inference' in the list of things that did not work"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["inference max length", "longer sequence at test time", "truncation", "relative position", "deberta", "train-test length mismatch"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/i4",
+      "title": "LLM-generated topics and summaries labeled by 3 rounds of meta pseudo labels to widen a 4-prompt training set",
+      "category": "synthetic_data_generation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 had an LLM write new topics with topic texts and ten summaries of different quality for each, labeled them with meta pseudo labels over 3 rounds, trained 2 epochs on the pseudo-labeled data alone with validation on the real training data, and then 2 to 3 epochs on the real data alone. The rest of the pipeline was a single 4-fold deberta-v3-large from public code.",
+      "field_did": "None of the silver or lower write-ups read (ranks 24, 43, 83, 98, 219) created summaries for new topics; rank 24 only back-translated the existing summaries. Among gold teams, rank 5 tried LLM-written summaries on scraped prompt texts with pseudo labels and saw no gain, rank 3 considered synthetic data from other CommonLit texts and stopped over licence doubts, and rank 2 used an LLM only to paraphrase prompt questions.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Rank 1 argues that the binding limit was topic diversity: the model must handle 122 test prompts after seeing 4. Synthetic topics show the model new source texts, and the two-stage order keeps the noisy pseudo labels from setting the final label distribution. The write-up gives no ablation and no score, and rank 5's failed attempt shows that the labeling and staging decide whether it works.",
+      "impact": null,
+      "transfer": "When the training set covers a handful of groups and the test set covers many unseen ones, generate inputs for new groups with an LLM, label them iteratively with the current model, and train on them in a first stage before finishing on the real labels.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/lucky-shake-1st-a-brief-review-of-the-competition-",
+          "quote": "WHY data? Because we found that the training data provided, only contains four topics",
+          "note": "Also: 'Meta pseudo label (3 rounds), the most critical and time-consuming part' and 'Use pseudo labeled data only for 2epoch and valid on train.'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/monnu-5th-place-solution",
+          "quote": "Created ground truth using pseudo labels and added to training, but it did not improve.",
+          "note": "Rank 5's failed version of the idea"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/dmitrii-krasnov-3rd-place-solution",
+          "note": "Synthetic data from other CommonLit texts considered and not completed over licence uncertainty"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["llm data generation", "synthetic data", "meta pseudo labels", "MPL", "topic diversity", "two-stage training", "few prompts"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/i5",
+      "title": "Choosing submissions by GroupKFold-by-prompt CV and robustness while the public leaderboard covered about 13% of an unseen-prompt test set",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Ranks 5, 8, 9 and 43 state that their folds were grouped by prompt_id, rank 2 reports a grouped k-fold without naming the group, and rank 4 ran 4-fold CV. Rank 4 submitted its best-CV ensemble next to its best-LB ensemble and an insurance run, and the best-CV one placed 4th. Rank 9 submitted a model with public 0.456, worse than a forked public notebook, and scored 0.457 on private. Rank 43 sat at public rank 754 with a CV-built model and rose 711 places. Rank 8 dropped abstractive summaries of the prompt text because they hurt its public score and it could not validate generated summaries on the private test data.",
+      "field_did": "The rank 219 author judged every change to a public notebook by the public score alone; the notebook scored 0.45021 on public and 0.48972 on private, and the author names this habit as the miss. The rank 83 team picked by a mix of CV and LB, fell from public 46 to private 83 and left its best private model (0.469 against the submitted 0.474) unselected. Rank 24, which did pick by CV, still fell from public 5 to 24 and reads the drop as the public score being a 13% sample.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With 4 training prompts and 122 test prompts, a score on a small public slice reflects a few prompts, and per-prompt error differs widely (rank 9's fold scores run from 0.431 to 0.605). Public gains from GBDT stages and feature tuning did not carry over, while models built for unseen prompts looked mediocre on public. Even CV was a noisy guide with only 4 folds, which is why rank 4 hedged across three differently built submissions.",
+      "impact": "Rank 4: best-CV submission public 0.42979, private 0.45515 (rank 4); best-LB submission public 0.41991, private 0.45785 (rank 11 equivalent). Public notebook as run by rank 219: public 0.45021, private 0.48972.",
+      "transfer": "When the test set consists of groups unseen in training and the public slice is small, validate with group folds, ignore public gains that CV does not confirm, and spread the final submissions across best CV, best LB and a conservative variant.",
+      "ranks": [2, 4, 5, 8, 9, 43],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/kuromajin-4th-place-solution",
+          "quote": "These things made us think that robustness is important, not only for cv.",
+          "note": "Submission table with CV, public and private for sub1, sub2, sub3; also 'the public lb was very unstable'"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/hiroshi-sakiyama-217th-place-solution-for-the-comm",
+          "quote": "I always tend to worry only about the public scores."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/jie-yyykrk-public-5th-private-24th-place-solution-",
+          "quote": "Our final solutions are purely based on best CVs.",
+          "note": "CV read as 0.420 x 0.13 (public) + 0.463 x 0.87 (private)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/stakahashi-43th-place-solution-711-shake-up",
+          "note": "Rank 754 before the final leaderboard; Group K-fold by prompt_id"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/rist-takoi-9th-place-solution",
+          "note": "CV 0.495 with per-prompt scores, public 0.456, private 0.457"
+        },
+        {
+          "url": "https://tech.aru-zakki.com/commonlit-evaluate-student-summaries-challenge-results-2023/",
+          "note": "Public 46 to private 83; best private model 0.469 not selected"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["groupkfold", "prompt_id", "trust cv", "shake-up", "public leaderboard overfitting", "submission selection", "unseen groups"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/i6",
+      "title": "Leaving out the hand-made-feature GBDT stage that the public notebooks were built around",
+      "category": "feature_engineering",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 4's best private submission was the NLP-only mean without GBDT post-processing, although the GBDT version had the best public score. Rank 2 used no feature engineering at all and links his stable CV to LB relation to that together with the prompt text and the head mask. Rank 3 lists handcrafted features and GBT stacking among the things that did not work. Rank 8 saw no noticeable improvement from linear or GBDT ensembling and found handcrafted features not very useful, though it spent little time on them. Rank 5 is the exception among the gold write-ups read: it blended a public-style LightGBM with its DeBERTa by weighted average (CV 0.4816 to 0.4748), after stacking failed.",
+      "field_did": "The forked public notebooks were DeBERTa-v3 plus LightGBM on hand-made features with spelling autocorrection, and the rank 219 author ran one as is (public 0.45021, private 0.48972). Rank 83 stacked LightGBM on DeBERTa outputs with readability and cosine-similarity features, and rank 98 combined transformer predictions with n-gram, readability and BARTScore features in a HuberRegressor. Search summaries of the rank 27 and rank 30 posts report the same doubt from the silver zone: extra features raised CV and lowered LB.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Overlap, readability and spelling features carry prompt-specific scales, and a tree model fitted on 4 prompts learns thresholds that do not hold on 122 others. The stage therefore improved the public slice for some teams and hurt on private. Once the encoder reads the prompt text directly, the features add little that the model does not already have.",
+      "impact": "Rank 4: with GBDT public 0.41991 and private 0.45785; NLP-only public 0.42979 and private 0.45515 (different model sets, 9 against 7 models).",
+      "transfer": "When features are computed relative to a few training groups and the test groups are new, treat a GBDT stage on those features as a public-leaderboard risk: require a group-fold CV gain, and keep one submission without it.",
+      "ranks": [2, 3, 4, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/kuromajin-4th-place-solution",
+          "quote": "The submission that produced the best private did not use post-processing with GBDT."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/ivan-aerlic-2nd-place-solution",
+          "quote": "One of the reasons why people were experiencing an unstable LB may have been due to feature engineering.",
+          "note": "Author's reply in the comments"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/dmitrii-krasnov-3rd-place-solution",
+          "note": "'Handcrafted features' and 'GBT for stacking' in the list of things that did not work"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/adam-montgomerie-8th-place-solution",
+          "note": "Linear or GBDT ensembles with hand-made features were not useful"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/hiroshi-sakiyama-217th-place-solution-for-the-comm",
+          "note": "Scores of the public Debertav3+LGBM+autocorrect notebook"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/sanseymysamba-98th-place-solution-overview",
+          "quote": "Given its resilience against overfitting and robustness to outliers, the HuberRegressor was chosen as the meta model."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/monnu-5th-place-solution",
+          "note": "Counter-example: DeBERTa plus LightGBM weighted average, CV 0.4816 to 0.4748"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["lightgbm", "gbdt stacking", "handcrafted features", "readability", "spelling autocorrect", "overfitting to prompts", "public notebook"]
+    },
+    {
+      "id": "commonlit-evaluate-student-summaries/i7",
+      "title": "Retraining each configuration once on all data so that more long-context models fit into the 9-hour limit",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 4 replaced the four fold models of each configuration with one full-data model and averaged 7 configurations. Rank 8 retrained its three best experiments on 100% of the data with two seeds each and averaged the 6 models without weights. Rank 9 trained its final model on all data with three seeds.",
+      "field_did": "Rank 43 submitted the fold weights of two configurations (8 weights) at 1024 tokens. Rank 24 fitted several backbones by keeping inputs at 300 to 768 tokens, which left the full prompt text out. Rank 1 is a gold counter-example: a single 4-fold model used about 7 of the 9 hours.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "One deberta-v3-large pass over the hidden test set took about 1.5 hours at 1536 tokens, so four fold models of one configuration would use more than 6 of the 9 hours. A full-data model sees 4 prompts instead of 3, which matters when prompts are the scarce resource, and it leaves time for different configurations or seeds. The cost is that the submitted weights have no out-of-fold score; rank 8 checked that full-data models tracked the fold models on the LB.",
+      "impact": null,
+      "transfer": "When long inputs make each model cost over an hour of a fixed inference budget and training groups are few, select configurations by group CV, then retrain each once on all data and spend the saved time on more configurations or seeds.",
+      "ranks": [4, 8, 9],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/kuromajin-4th-place-solution",
+          "quote": "compressing the information of 4kfold to 1fulltrain and ensemble more models"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/adam-montgomerie-8th-place-solution",
+          "quote": "Rather than submitting all 4 models for inference, I retrained on 100% of the training data.",
+          "note": "Compute section: about 1.5 hours per model at 1536 tokens, 6+ hours for a 4-fold mean"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/rist-takoi-9th-place-solution",
+          "note": "Final submission used models trained on all data with three seeds"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/commonlit-evaluate-student-summaries/writeups/stakahashi-43th-place-solution-711-shake-up",
+          "note": "Two models, 4 folds each, 8 weights at inference"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["fulltrain", "full-data retraining", "inference time limit", "9 hours", "seed ensemble", "long sequences"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-28",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 16,
+    "limitations": "The leaderboard extract stopped at rank 49 and lacked ranks 2, 5 and 20, so the scores of ranks 2 and 5 and the silver and bronze cutoff scores were not read; medals below rank 49 are derived from Kaggle's medal rule for 2,064 teams (gold to 14, silver to 103, bronze to 206). The ranks of the rank 83 team (own blog) and of the rank 219 author (title says 217th, a search summary says the badge reads 219th) were not confirmed on the leaderboard. The rank 1 write-up is brief and gives no score or ablation, so the weight of the LLM data against plain luck is the author's claim. What the public notebooks fed to the model rests on rank 1's statement and on the rank 219 write-up, not on a notebook read this session. Write-ups for ranks 7, 11, 12 and 14 and the 429th-place post were not read, the rank 27 and rank 30 posts only as search summaries, and one third-party recap returned HTTP 522. Page text was read through WebFetch's extraction model; quotes for ranks 1, 2 and 4 were checked in a second pass, the others were not."
+  }
+}

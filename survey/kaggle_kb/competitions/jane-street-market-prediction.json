@@ -1,0 +1,595 @@
+{
+  "schema_version": 1,
+  "slug": "jane-street-market-prediction",
+  "title": "Jane Street Market Prediction",
+  "url": "https://www.kaggle.com/competitions/jane-street-market-prediction",
+  "year": 2021,
+  "kind": "featured",
+  "domains": ["finance", "tabular", "time_series"],
+  "task_types": ["binary_classification"],
+  "traits": [
+    "low_signal_to_noise",
+    "anonymized_features",
+    "temporal_split",
+    "live_forecasting",
+    "code_competition",
+    "inference_time_limit",
+    "high_shakeup",
+    "cv_lb_mismatch",
+    "custom_metric",
+    "threshold_sensitive_metric"
+  ],
+  "metric": "Jane Street Trading (utility score)",
+  "n_teams": 4245,
+  "summary": "For each trading opportunity, described by 130 anonymized features and a weight, decide whether to accept it (action 1) or pass. Training data gives the return resp and four more returns over other horizons (resp_1 to resp_4), and the score is a utility built from weight times resp of the accepted trades. Models were frozen after a three-month building phase and rescored on future market data for about six months, the target is mostly noise, and the submission notebook has to predict inside a run-time limit.",
+  "baseline": "No public notebook was read, so the common approach is pieced together from the write-ups: an MLP or XGBoost classifier on the 130 raw features, trained on the five resp columns turned into actions and thresholded at 0.5. Rank 23 says that many others removed the first 85 days or the weight 0 rows. The write-ups name these public notebooks and models: a bottleneck autoencoder plus MLP that inspired the rank 1 model and whose encoder, according to the rank 1 author, was pre-trained before the CV split, a PyTorch ResNet starter (reused by rank 44), an XGBoost notebook (5557.170 on the public leaderboard according to rank 241), a treelite inference notebook (reused by rank 119), and a seed-1111 network that rank 241 calls the infamous overfit model. The rank 1 author says many overfit models scored 10000+ on the public leaderboard. The final rank of any public notebook was not established. Of the teams named here as reusing a part, ranks 44 and 119 won silver. Rank 241 (bronze) lists the seed-1111 network in one submission, while another section of its README says that the model was excluded.",
+  "what_separated_top": "Ranks 1 and 3 do not describe engineered features as their advantage: rank 1 used the 130 features, and rank 3 used them with 130 log features and almost no other feature engineering. What these two describe is control of leakage and noise. Rank 1 validated on a purged time-series split and trained its supervised autoencoder inside each fold, where the notebook that inspired it trained it before the split and may have leaked labels, and rank 3 averaged 15 deep MLPs from different seeds and reran its tests up to 8 times. Rank 10 took another route and replaced the classifier with a density model over the returns and a fitted drift. On the field side, the rank 1 author reports many overfit models with public scores above 10000, against 6476.594 for first place on live data, and rank 3 reports public models whose scores depended heavily on the seed. Three of the four silver write-ups read (ranks 23, 39, 44) describe similar care in validation, and ranks 23 and 39 also averaged many seeds, so the sources do not separate gold from silver by validation or seed averaging. Rank 2 named itself 'all luck no skill'.",
+  "leaderboard_note": "Final scores on live data: rank 1 6476.594 (from a search summary of the leaderboard; its row was missing from the extract), rank 2 5914.151, last gold row (rank 18) 4995.072, first silver row (rank 19) 4991.541, rank 49 4791.258, rank 241 (bronze) 4272.599 from its own README. The bronze cutoff score was not established. Shake-up was large: the rank 1 author says many overfit models scored 10000+ on the public leaderboard, a commenter reports an overfit model at 3718.025 that had 6842.609 on the previous leaderboard, rank 23 says both its submissions were in the bottom half of the public leaderboard, and rank 241 moved between rank 75 (Mar 17) and rank 359 (Aug 2) across the reruns.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "42 rows of the top 49 came back. Rows 1, 3, 10, 15, 23, 39 and 44 were missing, and no write-up link was shown."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Description only: no metric formula, no timeline dates, no team count."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry 451: 4,245 teams, metric 'Jane Street Trading', write-ups at ranks 1, 1, 3, 23, 39, 44."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/discussion?sort=published",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Discussion list. Eleven titled threads came back, among them write-ups at ranks 1, 3, 10, 24 (title), 119 and the rank 15 thanks post, plus nine entries without a title."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/discussion/272407",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Thread 'Public notebooks should be rerun against the private test set'. It says people still republished notebooks with 10k+ public scores and gives no private scores."
+    },
+    {
+      "url": "https://bullettech.github.io/BulletTech/Main_Course/Machine_Learning/2022-01-30-Kaggle-exp-s2/",
+      "kind": "blog",
+      "access": "fetched",
+      "note": "Third-party recap of the rank 1 solution only: decoder MSE plus two BCE terms, autoencoder and MLP optimized together."
+    },
+    {
+      "url": "https://github.com/Leo1998-Lu/Kaggle-Jane-Street-Market-Prediction-Silver-Medal-solution",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "Search summary only: rank 173 of 4245 (silver), an MLP plus XGBoost ensemble, offline AUC 0.5734, final utility 4369.344."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "jane-street-market-prediction/r1",
+      "rank": 1,
+      "team": "Cats Trading",
+      "medal": "gold",
+      "score": "6476.594",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/cats-trading-yirun-s-solution-1st-place-training-s",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/jane-street-market-prediction/discussion/224348. Written by Yirun Zhang (gogo827jz) about his half of the solution; the comments were read too."
+        },
+        {
+          "url": "https://github.com/MingjieWang0606/Kaggle-Jane-Street-AE-MLP-xgb-TOP1",
+          "kind": "github",
+          "access": "fetched",
+          "note": "The README is a stub that names one notebook (current-1th-jane-street-ae-mlp-xgb.ipynb) and links the write-up. The notebook itself was not read."
+        },
+        {
+          "url": "https://www.kaggle.com/c/jane-street-market-prediction/discussion/229623",
+          "kind": "kaggle_discussion",
+          "access": "not_accessed",
+          "note": "Listed by the index as the rank 1 code thread. Not fetched."
+        }
+      ],
+      "summary": "A supervised autoencoder and an MLP trained as one model inside each fold of a 5-fold purged group time-series split with a gap of 31, on the 130 features with the first 85 days removed. The five resp columns become five action labels, samples are weighted by the mean absolute resp, and the submitted networks are three seeds from the last two folds. The final submission blends this AE-MLP with a teammate's XGBoost; the AE-MLP alone scored 6022.202, which would still be first.",
+      "key_points": [
+        "Autoencoder and MLP trained together inside each CV split, because training the supervised autoencoder before the split lets it see part of the validation data and may cause label leakage",
+        "5-fold purged group time-series split with a gap of 31; first 85 days removed for their different feature variance; missing values forward-filled",
+        "All five resp targets converted to actions for multi-label classification, and the final probability is the mean of the five predicted actions",
+        "Sample weights are the mean of the absolute values of all resp targets, so that the model focuses on samples with large moves",
+        "The MLP takes the original features concatenated with the encoder output; Gaussian noise before the encoder, swish, batch normalisation and dropout; early stopping watches only the MLP's BCE loss",
+        "Hyperparameters searched with Hyperopt, which the author says 'improves the score a lot' (no number)",
+        "Three seeds averaged, using only models of the last two CV splits because they saw more data; single AE-MLP 6022.202 against 5914.151 for rank 2"
+      ],
+      "what_didnt_work": [
+        "Training the supervised autoencoder once before the CV split, as the public notebook that inspired it did: the author realised it may cause label leakage",
+        "The author's own earlier neural network starter used vanilla group CV and not a purged time-series split; he agreed with a critic that it leaked time information",
+        "Various more complex solutions were not submitted, so their performance is unknown"
+      ],
+      "stack": ["supervised-autoencoder", "ae-mlp", "mlp", "xgboost", "purged-group-time-series-split", "hyperopt", "swish", "gaussian-noise", "multi-label", "sample-weights", "seed-averaging", "keras"]
+    },
+    {
+      "id": "jane-street-market-prediction/r3",
+      "rank": 3,
+      "team": "author of the 3rd place write-up (Martin BB, handle maschwa)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/martin-bb-3rd-place-solution-ensembles-of-deep-49-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/jane-street-market-prediction/discussion/224713. The author's comments were read too."
+        }
+      ],
+      "summary": "An ensemble of 15 49-layer MLPs trained from different seeds, with skip connections from the first block to every later block, each with five sigmoid outputs for the five resp targets. The loss mixes binary cross-entropy with label smoothing and a utility-like term, and the models run as TensorFlow Lite interpreters so that all of them fit the submission. Validation was one time-ordered split with tests rerun up to 8 times, and the number of epochs was set by resubmitting to the public leaderboard.",
+      "key_points": [
+        "15 deep models from different seeds averaged over all 15x5 outputs and thresholded at 0.5, to counter the extreme dependence on the seed that the author saw in public models: 'fight randomness with randomness'",
+        "Models converted to TensorFlow Lite interpreters, which made the submission fast enough for that many deep models",
+        "Validation by one split, training on days 85-300 and validating on days 350-500, with tests rerun up to 8 times to reduce the impact of the seed; GroupKFold was tried and dropped",
+        "Number of epochs chosen by retraining and resubmitting against the public leaderboard, which the author considered legitimate with about 1 million public rows",
+        "NaN filled with the median conditioned on feature_0, which the author calls his best idea of the competition",
+        "49 layers: block 0 with 3 dense layers of 100 units, blocks 1-23 with 2 dense layers each, batchnorm, dropout 0.35 and Mish; batch size 30k, Adam at 1e-3, 200 epochs",
+        "Almost no feature engineering: 130 standard features plus 130 log features; first 85 days removed, weight 0 rows kept"
+      ],
+      "what_didnt_work": [
+        "Several further ideas based on feature_0 did not pan out, and models that ignored feature_0 still performed well",
+        "GroupKFold cross-validation was not satisfying and was abandoned",
+        "Standard skip connections were not tested for lack of time"
+      ],
+      "stack": ["mlp", "deep-mlp", "skip-connections", "mish", "batchnorm", "dropout", "label-smoothing", "utility-loss", "tensorflow-lite", "seed-averaging", "adam"]
+    },
+    {
+      "id": "jane-street-market-prediction/r10",
+      "rank": 10,
+      "team": "author of the 10th place write-up (Neil Hazra; the write-up address begins with 'float')",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/float-10th-place-solution-geometric-brownian-motio",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The comments did not come back with the page."
+        }
+      ],
+      "summary": "A regression solution in two stages. First, a geometric Brownian motion with drift is fitted by maximum likelihood to the returns resp_1 to resp_4 of each training asset, which gives a drift value. Second, a network predicts the mean vector and the Cholesky factor of a 6-dimensional normal distribution over resp_1, resp_2, resp_3, resp, resp_4 and the drift, trained with the negative log-likelihood. The trade is accepted when the mean of the predicted mean vector is positive.",
+      "key_points": [
+        "Regression on the returns instead of classification of the action, which the author believes was unique in the competition",
+        "Drift, volatility and time horizons fitted by maximum likelihood with Adam (lr 0.001, 15,000 iterations), adapted from a public notebook on time horizons and volatilities to a model with drift",
+        "The fitted drift is a sixth target next to the five returns; the author argues that drift is more fundamental to the stock than the realised return",
+        "Network: BatchNorm, four Linear+SiLU blocks with Dropout(0.3), heads for the mean vector and for the diagonal (via exp) and off-diagonal Cholesky terms; loss is the negative log-likelihood",
+        "Decision rule: trade when the mean of the predicted 6-vector of means is positive",
+        "The author's partner selected the model with k-fold purged cross-validation, and models of different folds were ensembled",
+        "The network was very difficult to train; dropout was tuned carefully to prevent overfitting and NaNs"
+      ],
+      "what_didnt_work": [
+        "Monte Carlo sampling from the fitted process to decide the trade: nothing worked better than the mean of the predicted mean vector",
+        "Expected return, drift and the probability of resp > 0 from the fit were all tried as targets, with no outcome reported for the single ones"
+      ],
+      "stack": ["mixture-density-network", "geometric-brownian-motion", "multivariate-normal-nll", "cholesky", "regression", "silu", "purged-kfold", "pytorch"]
+    },
+    {
+      "id": "jane-street-market-prediction/r15",
+      "rank": 15,
+      "team": "author of the write-up (Andy Wang, with Andre Ye; the write-up address begins with 'andy-andre')",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/andy-andre-thanks-becoming-perhaps-one-of-the-youn",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "A thanks post without a pipeline. It points to an external article for the solution."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/cats-trading-yirun-s-solution-1st-place-training-s",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "The author's comment under the rank 1 write-up, where his badge shows 15th: swap-noise denoising autoencoder."
+        },
+        {
+          "url": "https://towardsdatascience.com/my-journey-to-kaggle-master-at-the-age-of-14-e2c42b19c6f7",
+          "kind": "blog",
+          "access": "not_accessed",
+          "note": "The direct fetch returned HTTP 403. Not sent through the proxy."
+        }
+      ],
+      "summary": "The team's own post gives thanks and no pipeline, and the article it points to refused the fetch. What is known comes from the post and from the author's comment under the rank 1 write-up, where his badge shows 15th: a denoising autoencoder with swap noise worked better for them than the supervised autoencoder and added diversity to their ensemble.",
+      "key_points": [
+        "A swap-noise denoising autoencoder gave better results for this team and added diversity to its ensemble (the author's comment under the rank 1 write-up)",
+        "The author credits the right cross-validation scheme and a stable CV: with them 'the results were never too bad'",
+        "The author's summary of the solution is that simple solutions can go a long way"
+      ],
+      "what_didnt_work": [],
+      "stack": ["denoising-autoencoder", "swap-noise"]
+    },
+    {
+      "id": "jane-street-market-prediction/r23",
+      "rank": 23,
+      "team": "author of the '24th place solution' write-up (Paul Fornia)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/paul-fornia-24th-place-solution-couple-more-tricks",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "The title says 24th place. The index lists the write-up at rank 23, and row 23 is the gap in the leaderboard extract while row 24 is another team."
+        }
+      ],
+      "summary": "An ensemble of MLPs, DenseNets and ResNets, each a multi-target network over the five resp columns, trained on all data with labels smoothed by the size of the return. Rows with a high weight get 30 networks and the lowest-weight rows a single MLP. The two final submissions shift the 0.5 threshold in opposite directions depending on feature_0, as a hedge on the market of the live period.",
+      "key_points": [
+        "Dynamic label smoothing: the label is sigmoid(a * resp) with a tunable a, so that the size of resp controls the smoothing; a 'measurable benefit' to CV, no number",
+        "Weight-based triage at inference: rows with weight >= 30 (about 3% of rows, a third of the total weight) get 20 MLPs, 5 DenseNets and 5 ResNets, the lowest-weight rows a single MLP, which ran in 1/30th of the time on those rows",
+        "Two submissions with opposite thresholds: 0.49 when feature_0 is 0 and 0.51 when it is 1, and the reverse; the author calls this a cheating grey area that is not deployable",
+        "Internal CV utility computed with log-transformed weights, watched together with AUC; the public leaderboard was almost entirely ignored and both submissions were in its bottom half",
+        "MLPs with 3-4 layers, dropout, swish and very few epochs carry most of the ensemble weight; many random seeds averaged",
+        "Trained on all data, the first 85 days and the weight 0 rows included"
+      ],
+      "what_didnt_work": [
+        "Regression on the resp targets, tried early and replaced by classification with smoothed labels",
+        "Conservative risk-taking: the author found no evidence that it helped",
+        "Removing the first 85 days or the weight 0 rows, as many others did: the author saw no reason for it"
+      ],
+      "stack": ["mlp", "densenet", "resnet", "soft-labels", "label-smoothing", "swish", "seed-averaging", "threshold-hedging", "weight-based-triage"]
+    },
+    {
+      "id": "jane-street-market-prediction/r39",
+      "rank": 39,
+      "team": "author of the 39th place write-up (Dmitry Yudin, handle dmitryvyudin)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/dmitry-yudin-39th-place-solution-overview-code",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/jane-street-market-prediction/discussion/224029. Written before the final standing."
+        }
+      ],
+      "summary": "Fifty basic 3-layer MLPs (5 folds x 10 seeds) trained with LAMB and Lookahead on the raw features plus a few rolling and clock features. Each model casts five votes, one per target, and a trade is accepted only on a qualified majority that grows with the weight of the trade. Decisions were made on out-of-fold utility from GroupKFold over blocks of days, and the public leaderboard was used only to check that the code ran.",
+      "key_points": [
+        "Trusted the mean out-of-fold utility from GroupKFold with dates as groups (50-day groups) and used the public leaderboard only to see that the code runs and does not time out",
+        "50 models, 5 folds x 10 seeds, each casting 5 votes; a trade needs 66% agreement, and the required agreement rises with the weight of the trade",
+        "Kept the natural 0.5 threshold and did not tune it",
+        "Rolling lag features of feature_0 and clock features from feature_64 (before or after lunch, count of earlier suggested trades in the day, gradient of feature_64): a modest but noticeable CV gain",
+        "Dropped resp_4 and added the mean of resp, resp_1, resp_2 and resp_3 as an extra target, both for CV gains",
+        "Multi-label classification beat predicting resp alone"
+      ],
+      "what_didnt_work": [
+        "Random splits, which showed intraday leakage",
+        "Keeping resp_4 as a target (CV dropped)",
+        "Regression: L1 loss beat MSE but stayed below classification",
+        "Using weight or log(weight) in the loss",
+        "Adding noise to the targets",
+        "Knowledge distillation: promising, but a leak was found hours before the deadline and the author went back to simpler models",
+        "AdaHessian (LAMB was better) and TabNet (too slow)"
+      ],
+      "stack": ["mlp", "lamb", "lookahead", "groupkfold", "majority-voting", "seed-averaging", "lag-features", "clock-features", "multi-label", "tensorflow"]
+    },
+    {
+      "id": "jane-street-market-prediction/r44",
+      "rank": 44,
+      "team": "author of the 'Current 29th place approach' write-up (hedwig100)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/hedwig100-current-29th-place-approach",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/jane-street-market-prediction/discussion/227167. Written during the reruns at rank 29; the author's badge shows 44th."
+        }
+      ],
+      "summary": "A CV-weighted average of a simple NN, a CNN and a DenseNet, plus a PyTorch ResNet taken from a public notebook and retrained under the author's own PurgedGroupTimeSeriesSplit. Inputs differ by model: zero fill with feature neutralization, mean fill, or a denoising autoencoder. The author puts the placement down partly to luck.",
+      "key_points": [
+        "PurgedGroupTimeSeriesSplit with 5 folds and a gap of 20, each fold watched by AUC and utility, early stopping on validation AUC",
+        "Ensembling raised local CV, which the author attributes to more stable predictions; weights of the average were decided by CV",
+        "The second submission added the public PyTorch ResNet architecture to the three own models and scored higher than the first",
+        "For inference each model is used twice: with the last-fold weights and with weights trained on all data (weight 0 rows and the first 85 days excluded)",
+        "Preprocessing variants: NaN to 0 plus feature neutralization (p=0.25), NaN to the mean, and a denoising autoencoder",
+        "The author says the high placement may be luck"
+      ],
+      "what_didnt_work": [
+        "The author writes that leakage may have been caused when training the encoder"
+      ],
+      "stack": ["mlp", "cnn", "densenet", "resnet", "denoising-autoencoder", "feature-neutralization", "purged-group-time-series-split", "weighted-average", "pytorch"]
+    },
+    {
+      "id": "jane-street-market-prediction/r119",
+      "rank": 119,
+      "team": "author of the 'RANK 119 - Simple Solution' write-up (Arun, handle oldwine)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/oldwine-rank-119-simple-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "A short post. A search result lists the same title at https://www.kaggle.com/competitions/jane-street-market-prediction/discussion/237570."
+        }
+      ],
+      "summary": "Five XGBoost models, one per resp target, on a feature set pruned for collinearity, with hyperparameters from Optuna and inference through treelite. The author describes it as a simple solution and a first Kaggle competition. The post gives no validation scheme and no scores.",
+      "key_points": [
+        "Removed features with high collinearity and applied feature selection",
+        "Hyperparameters tuned with Optuna",
+        "Five XGBoost models on five targets",
+        "treelite for faster inference, taken from a public notebook: prediction finished in about 2:40 minutes"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "optuna", "treelite", "feature-selection"]
+    },
+    {
+      "id": "jane-street-market-prediction/r241",
+      "rank": 241,
+      "team": "Semper Augustus",
+      "medal": "bronze",
+      "score": "4272.599",
+      "sources": [
+        {
+          "url": "https://github.com/scaomath/kaggle-jane-street",
+          "kind": "github",
+          "access": "fetched",
+          "note": "README of the team's repository, with its rank and score at every rerun."
+        }
+      ],
+      "summary": "A bag of PyTorch and TensorFlow networks: an MLP with skip connections, a model with an embedding block, an autoencoder plus MLP (the README links a Kaggle notebook and credits a team member), and a residual MLP, combined by a trimmed mean, with different model sets for busy and regular days. The README records the rank across the reruns, which moved between 75 and 359 and was 241 at the end. The designated submission timed out, and the team fell back to a model that it calls overfit.",
+      "key_points": [
+        "Final rank 241 of 4245 with 4272.599 for the submission the README labels 'Overfit Ensemble' and 4144.837 for the one labelled 'Local Best CV'",
+        "Rank across the reruns: 99 (Mar 5), 75 (Mar 17, 5153.324), 252 (Mar 31, 3934.002), 152 (May 12), 359 (Aug 2), 241 (final)",
+        "The designated submission timed out because of a misjudged number of models in the ensemble; an overfit model of the first pipeline replaced it",
+        "One submission used all-data models with epochs chosen on the public leaderboard plus the seed-1111 model that the README calls the infamous overfit model (another section says that model was excluded from the final submission)",
+        "Validation on three time-ordered folds with a 10-day gap; the README says a stable CV-to-leaderboard strategy seemed 'somehow impossible'",
+        "The model with an embedding block for features with many common values had the best local CV and the best single-model leaderboard score",
+        "Torch models got a utility-function fine-tuning step every 10 epochs; the ensemble is the average of the middle 60% of the bag"
+      ],
+      "what_didnt_work": [
+        "Weighted cross-entropy with ln(1+w): local CV improved but the public leaderboard got worse",
+        "A de-noised target built from the five resp columns: 'CV too good but leaderboard bad'",
+        "Adding all lag-1 features: no improvement (5039.022)",
+        "Moving averages and exponentially weighted means did not help CV",
+        "Setting the weight of 40% of the weight 0 rows to 1e-7 reduced CV",
+        "A combined TF+S model was too slow for inference and was excluded",
+        "Inference on CPU; the authors found later that GPU was faster once more TensorFlow models were included"
+      ],
+      "stack": ["mlp", "skip-connections", "embedding", "autoencoder", "pytorch", "tensorflow", "utility-finetuning", "radam", "cosine-annealing", "trimmed-mean-ensemble"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "jane-street-market-prediction/i1",
+      "title": "Model choices rested on time-ordered validation with a gap, while leaderboard-fitted public models with public scores above 10000 did not hold on live data",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 tuned (with Hyperopt) and selected on a 5-fold purged group time-series split with a gap of 31, and its author agreed with a critic of his own earlier starter notebook, which used vanilla group CV. Rank 10's partner selected the model on k-fold purged cross-validation. Rank 15 credits the right cross-validation scheme and a stable CV, without describing the scheme. Rank 3 is an exception in method: it dropped group k-fold for one late holdout (train on days 85-300, validate on days 350-500, each test rerun up to 8 times) and set the number of epochs by resubmitting to the public leaderboard, which its author held legitimate with about 1 million public rows.",
+      "field_did": "The rank 1 author says many overfit models scored 10000+ on the public leaderboard, against 6476.594 for first place on live data, and a commenter under that write-up reports a self-described overfit classifier at 3718.025 that had 6842.609 on the previous leaderboard. Rank 241 (bronze) chose epochs for its all-data models on the public leaderboard, lists a seed-1111 model that it calls the infamous overfit model in one submission (another section of the same README says that model was excluded), and wrote that a stable CV-to-leaderboard strategy seemed impossible; its rank moved between 75 and 359 across the reruns. The silver write-ups read did what the gold ones did: rank 39 decided on out-of-fold utility and used the public board only to check that the code ran, and rank 23 almost entirely ignored the public board and reached rank 23 from its bottom half. So the gap is between the medal zone and leaderboard-fitted models, not between gold and silver. One fact cuts the other way: rank 241's leaderboard-fitted 'Overfit Ensemble' (4272.599) finished above its best-local-CV ensemble (4144.837).",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The ranking was decided on market data collected after the deadline, so no public score could be checked against it, and with a target that is mostly noise a choice of seed or epoch count could move a public score by thousands. Folds ordered in time with a gap keep neighbouring days out of training: rank 39 saw intraday leakage with random splits.",
+      "impact": "Overfit models at 10000+ public per the rank 1 author; one commenter's overfit model 6842.609 on the previous leaderboard and 3718.025 after it. Rank 241 went from rank 75 on Mar 17 to rank 241 at the end. No source gives an ablation of the validation scheme itself.",
+      "transfer": "When the final score is computed on data after the deadline and the target is mostly noise, choose models on time-ordered folds with a purge gap and over several seeds, use the public leaderboard only to check that the pipeline runs, and treat a public score far above what honest CV gives as overfit.",
+      "ranks": [1, 10, 15],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/cats-trading-yirun-s-solution-1st-place-training-s",
+          "note": "List of the solution's steps (5-fold 31-gap purged group time-series split) and the author's replies in the comments on the 10000+ public scores and on his earlier starter's group CV"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/andy-andre-thanks-becoming-perhaps-one-of-the-youn",
+          "quote": "With the right cross validation scheme and a stable CV, the results were never too bad"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/float-10th-place-solution-geometric-brownian-motio",
+          "quote": "My partner used k-fold purged cross validation to choose the best neural network model to select."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/martin-bb-3rd-place-solution-ensembles-of-deep-49-",
+          "quote": "As we have 1 million rows in the public set, this seems legit to me."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/dmitry-yudin-39th-place-solution-overview-code",
+          "quote": "the temptation to overfit the public LB would be too difficult to resist"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/paul-fornia-24th-place-solution-couple-more-tricks",
+          "quote": "I almost entirely ignored the public LB."
+        },
+        {
+          "url": "https://github.com/scaomath/kaggle-jane-street",
+          "note": "Leaderboard history table and the list of final submissions"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["purged group time series split", "PurgedGroupTimeSeriesSplit", "public leaderboard overfitting", "shake-up", "live data", "trust CV", "embargo"]
+    },
+    {
+      "id": "jane-street-market-prediction/i2",
+      "title": "The supervised autoencoder was trained together with the MLP inside each CV fold, where the public bottleneck-encoder notebook pre-trained it before the split",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 built one model from an autoencoder with a supervised head and an MLP that takes the original features concatenated with the encoder output, and trained all of it in each fold of the purged split, with Gaussian noise before the encoder and early stopping on the MLP's BCE loss only. The decoder is dropped at inference. This AE-MLP alone scored 6022.202, above rank 2's 5914.151.",
+      "field_did": "According to the rank 1 author, the public notebook that inspired the model ('Bottleneck encoder + MLP + Keras Tuner') trained the supervised autoencoder once before the CV split, which he says may cause label leakage because the autoencoder has seen part of the validation data. Rank 44 (silver) used a denoising autoencoder as one of its preprocessing variants and writes that leakage may have been caused when training the encoder. Rank 241 (bronze) also used an autoencoder plus MLP; its README links a Kaggle notebook for it and credits the baseline to a team member. Whether these two fitted the encoder inside the fold is not stated. Rank 3 finished third with no autoencoder, so the autoencoder itself was not required.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "A supervised encoder fitted before the split has been trained on validation rows, which can make every fold score optimistic, and the hyperparameter search and early stopping then select on leaked signal, which costs most where the true signal is weak. Training both parts in the fold avoids that, and the author adds target information to the autoencoder to force it to generate more relevant features.",
+      "impact": "Single AE-MLP 6022.202 on the final leaderboard against 5914.151 for rank 2. No ablation against the pre-trained variant.",
+      "transfer": "When a representation model (autoencoder, target encoder, embedding) is fitted with labels, fit it inside each fold together with the downstream model, and stop early on the downstream loss only.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/cats-trading-yirun-s-solution-1st-place-training-s",
+          "quote": "train the supervised autoencoder along with MLP in one model in each CV split"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/cats-trading-yirun-s-solution-1st-place-training-s",
+          "quote": "I have realised that this training may cause label leakage",
+          "note": "About the earlier approach that trained the autoencoder before the CV split"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/leaderboard",
+          "note": "Final standings: rank 2 'all luck no skill' 5914.151"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/hedwig100-current-29th-place-approach",
+          "note": "The author writes that leakage may have been caused when training the encoder"
+        },
+        {
+          "url": "https://bullettech.github.io/BulletTech/Main_Course/Machine_Learning/2022-01-30-Kaggle-exp-s2/",
+          "note": "Third-party recap: the loss adds a decoder MSE term and two BCE terms, optimized at the same time"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["supervised autoencoder", "AE-MLP", "bottleneck encoder", "label leakage", "fit inside fold", "denoising autoencoder", "joint training"]
+    },
+    {
+      "id": "jane-street-market-prediction/i3",
+      "title": "Networks trained from several seeds were averaged (ranks 1 and 3) and settings were tested over reruns (rank 3), where the scores of public models depended heavily on the seed",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 3 trained 15 49-layer MLPs from different seeds, averaged all 15x5 outputs, and reran its tests up to 8 times to reduce the impact of the seed. Rank 1 trained with three seeds, averaged them to reduce prediction variance, and used only the models from its last two folds.",
+      "field_did": "Rank 3 states that public models showed an extreme dependence on the seed. Rank 241 (bronze) describes the public seed-1111 network as the infamous overfit model and planned a variance test before using it; its best-local-CV submission was itself a several-seeded bag, with 10 models on regular days (3 + 3 + 3 + 1). Rank 119 (silver) describes five XGBoost models, one per target, and no seed averaging. Silver teams averaged seeds at the scale of the top: rank 39 used 50 models (5 folds x 10 seeds) and rank 23 gave high-weight rows 30 networks. So seed averaging does not separate gold from silver or bronze; the contrast is with the seed-dependent public models that rank 3 describes, and no source says how many seeds those used.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "With a target that is mostly noise, many predictions sit near the 0.5 threshold and flip with the seed, and the utility sums weight times resp over the accepted trades, so a few flips on heavy trades move the score. Averaging independent runs lowers that variance, and comparing settings on several reruns keeps seed luck from being read as an improvement.",
+      "impact": null,
+      "transfer": "When two runs of one configuration with different seeds differ by more than the change you are testing, compare settings on several reruns and submit an average of many seeds. Spend the inference budget on seeds before model variety.",
+      "ranks": [1, 3],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/martin-bb-3rd-place-solution-ensembles-of-deep-49-",
+          "quote": "We saw an extreme dependence of seeds for different public models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/martin-bb-3rd-place-solution-ensembles-of-deep-49-",
+          "quote": "Using many models trained from different seeds kinda solves this issue."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/cats-trading-yirun-s-solution-1st-place-training-s",
+          "quote": "Only use the models (with different seeds) trained in the last two CV splits since they have seen more data"
+        },
+        {
+          "url": "https://github.com/scaomath/kaggle-jane-street",
+          "note": "Notes on the seed-1111 model and the model counts of the final bag"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["seed averaging", "seed variance", "bagging", "reruns", "seed 1111", "low signal to noise", "many models"]
+    },
+    {
+      "id": "jane-street-market-prediction/i4",
+      "title": "Inference was engineered so that a large ensemble fit the run-time limit (TensorFlow Lite at rank 3, weight-based triage at rank 23), while a bronze team's designated submission timed out",
+      "category": "efficiency_engineering",
+      "gap_type": "engineering_under_constraints",
+      "winners_did": "Rank 3 converted its 15 deep models to TensorFlow Lite interpreters, which sped the submission up enough to run all of them. Rank 23 (silver) gave rows with weight >= 30, about 3% of the rows and a third of the total weight, 20 MLPs, 5 DenseNets and 5 ResNets, and gave the lowest-weight rows a single MLP, which ran in 1/30th of the time on those rows. Rank 119 (silver) converted its XGBoost models with treelite and predicted in about 2:40 minutes. Rank 1 needs only the encoder half of its autoencoder at prediction time.",
+      "field_did": "Rank 241 (bronze) ran a mixed PyTorch and TensorFlow bag on CPU, misjudged how many models fit, and its designated submission timed out; the team fell back to a model that it calls overfit, and found afterwards that GPU inference would have been faster. It had already excluded one model type as too slow. Rank 39 (silver) dropped TabNet for the same reason.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The submission notebook has to produce every prediction inside a run-time limit (the write-ups do not state the limit), so latency per row caps the size of the ensemble. Seed averaging was the main protection against noise here, so inference speed converted into ensemble size, and a timeout removes the submission altogether.",
+      "impact": "Rank 23: the lowest-weight rows ran in 1/30th of the time, and the whole submission stayed far below the allowed run time (no total given). Rank 119: prediction in about 2:40 minutes with treelite. Rank 241: the designated submission timed out. No source gives a score difference.",
+      "transfer": "When inference runs under a time limit, measure latency early, convert models to a light runtime (TensorFlow Lite, treelite), spend the large ensemble on the rows that carry most of the metric weight, and keep a timed dry run of the exact final submission.",
+      "ranks": [3, 23, 119],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/martin-bb-3rd-place-solution-ensembles-of-deep-49-",
+          "note": "Section on the submission: the models were converted to TensorFlow Lite interpreters to speed it up"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/paul-fornia-24th-place-solution-couple-more-tricks",
+          "quote": "obs with a weight of 30 or more only make up 3 % of the observations, but a third of the totalweight."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/oldwine-rank-119-simple-solution",
+          "quote": "Used tree-lite for faster inference (Was able to predict within 2:40 mins)"
+        },
+        {
+          "url": "https://github.com/scaomath/kaggle-jane-street",
+          "quote": "due to my poor judgement on the number of models to ensemble",
+          "note": "About the designated submission that timed out"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/cats-trading-yirun-s-solution-1st-place-training-s",
+          "quote": "You only need the encoder part of the autoencoder when predicting."
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["tflite", "tensorflow lite", "treelite", "inference speed", "timeout", "time limit", "model triage", "latency"]
+    },
+    {
+      "id": "jane-street-market-prediction/i5",
+      "title": "Rank 10 modelled the five returns and a fitted drift as one multivariate normal and traded on the predicted mean, where lower teams tried point regression and went back to classification",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 10 fitted a geometric Brownian motion with drift by maximum likelihood to the returns resp_1 to resp_4 of each training asset, added the fitted drift as a sixth target next to the five returns, and trained a network to output the mean vector and the Cholesky factor of a 6-dimensional normal distribution with the negative log-likelihood as loss. It accepted a trade when the mean of the predicted means was positive. The author believes regression was unique in the competition.",
+      "field_did": "The write-ups of ranks 1, 3, 23 and 39 describe classification with labels made from several resp columns; those of ranks 15 and 44 do not state the target. Two silver teams tried regression and dropped it: rank 23 early on, before moving to classification with smoothed labels, and rank 39 with L1 and MSE losses, of which L1 was better but still below classification. Neither describes predicting a distribution or adding a drift target. Ranks 1 and 3 placed higher with classifiers, so the density model was another route to the gold zone and not a requirement.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The author's stated reason is that the drift is more fundamental to the stock than the realised return, so it is a cleaner target. That a likelihood with a predicted covariance handles heavy noise better than a point loss, because large residuals can be explained by variance and the five horizons are fitted jointly, is the surveyor's reading. The write-up gives no ablation.",
+      "impact": null,
+      "transfer": "When classifying the sign of a noisy continuous target is the default and point regression fails, try predicting a distribution (mean and covariance under a negative log-likelihood) over the related targets, and add a de-noised target fitted from a simple generative model of the series.",
+      "ranks": [10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/float-10th-place-solution-geometric-brownian-motio",
+          "quote": "The drift in price however is much more fundamental to the particular stock than the return"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/float-10th-place-solution-geometric-brownian-motio",
+          "quote": "nothing worked better for me than taking the mean of the output mean vector from the neural network"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/dmitry-yudin-39th-place-solution-overview-code",
+          "note": "List of what did not work: regression with L1 and MSE losses"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/paul-fornia-24th-place-solution-couple-more-tricks",
+          "note": "The author tried regression on the resp targets early and moved to classification"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["mixture density network", "MDN", "geometric brownian motion", "GBM drift", "regression vs classification", "negative log-likelihood", "cholesky"]
+    },
+    {
+      "id": "jane-street-market-prediction/i6",
+      "title": "The size of the return entered training through |resp| sample weights (rank 1) or resp-scaled soft labels (rank 23), where lower teams put the trade weight into the loss and could not make it work (rank 39) or lost public score (rank 241)",
+      "category": "loss_function",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 weighted each sample by the mean of the absolute values of its five resp targets, so that the model focuses on samples with large moves. Rank 23 (silver) replaced the hard label with sigmoid(a * resp) for a tunable a, so that a small return gives a label near 0.5, and reports a measurable benefit to CV. Rank 3 mixed binary cross-entropy (label smoothing 0.1) with a utility-like loss.",
+      "field_did": "The default was a hard 0/1 label from resp > 0. Rank 39 (silver) tried weight and log(weight) in the loss and noise on the targets, and none helped. Rank 241 (bronze) weighted the cross-entropy with ln(1+w): local CV improved and the public score got worse; it also fine-tuned on the utility function, with no measured effect reported. These attempts used the trade weight, not the size of the return. Rank 23 is itself a silver team, so only rank 1 stands for the gold zone here.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A hard label treats a return just above zero like a large one, although the first is close to a coin flip and adds almost nothing to the utility. Scaling the training signal by the size of resp takes gradient away from such rows. The trade weight says how much a row counts in the score, not how reliable its label is. This mechanism is the surveyor's reading; rank 1 states only that the weights make the model focus on samples with large absolute resp.",
+      "impact": null,
+      "transfer": "When binary labels are thresholded from a noisy continuous target, weight samples or soften labels by the magnitude of that target before trying the metric's weights in the loss.",
+      "ranks": [1, 23],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/cats-trading-yirun-s-solution-1st-place-training-s",
+          "quote": "Use the mean of the absolute values of all resp targets as sample weights for training"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/paul-fornia-24th-place-solution-couple-more-tricks",
+          "quote": "I had the idea to use resp to control how much smoothing to do."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/martin-bb-3rd-place-solution-ensembles-of-deep-49-",
+          "note": "The loss is a mixture of BCE (label smoothing 0.1) and a utility-like loss"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/jane-street-market-prediction/writeups/dmitry-yudin-39th-place-solution-overview-code",
+          "note": "List of what did not work: weight or log(weight) in the loss, noise on the targets"
+        },
+        {
+          "url": "https://github.com/scaomath/kaggle-jane-street",
+          "note": "Weighted cross-entropy with ln(1+w): local CV improved, public leaderboard worse"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["sample weights", "soft labels", "dynamic label smoothing", "return magnitude", "abs resp", "weighted cross entropy"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "fable",
+    "sources_fetched": 16,
+    "limitations": "The leaderboard extract lacked rows 1, 3, 10, 15, 23, 39 and 44 and stopped at rank 49, so the team names at ranks 3, 10, 15, 23, 39, 44 and 119 are author handles or come from the write-up address, and their scores are not recorded. The rank 1 team name and score come from a search summary of the leaderboard and from the write-up address; the write-up page itself shows the authors and the name VECTOR. Medals of the missing rows are derived from the neighbouring rows (gold through rank 18, silver from rank 19), and those of ranks 119 and 241 from Kaggle's rule for 4245 teams. The overview page returned the description only, so the metric name and the team count are from the index row; two repository READMEs also say 4245. The leaderboard page ended with the text '50 - 4085', which may mean that the final leaderboard has fewer rows; this was not established. The metric formula was not read, and what the summary says about the utility comes from the write-ups. No write-up exists in the sources found for ranks 2 and 4 to 9, so rank 10 is the only further top-10 team read. The rank 15 solution is known only from a thanks post and one comment, because the article it points to (towardsdatascience.com) returned HTTP 403. The rank 1 write-up covers the AE-MLP half; the XGBoost model and the blend weights are not described, the repository README is a stub, and thread 229623 was not fetched. The rank 23 write-up is titled 24th place; rank 23 follows the index, the gap in the leaderboard extract and a search summary of the author's profile. The index lists https://www.kaggle.com/c/jane-street-market-prediction/discussion/224079 for it, which was not fetched under that address. The rank 44 write-up was written at rank 29 during the reruns, and the rank 10 write-up says the solution was number 2 after the second rerun. No public notebook was read: the baseline rests on what the write-ups say about them, and the final rank of public notebooks and the bronze cutoff score were not established. The rank 173 repository is known from a search summary only. Quotes passed through the small model of the fetch tool and may differ in punctuation. 21 fetch calls were made, searches and one refused call included."
+  }
+}

@@ -1,0 +1,682 @@
+{
+  "schema_version": 1,
+  "slug": "severstal-steel-defect-detection",
+  "title": "Severstal: Steel Defect Detection",
+  "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection",
+  "year": 2019,
+  "kind": "featured",
+  "domains": ["image"],
+  "task_types": ["segmentation", "multilabel_classification"],
+  "traits": [
+    "class_imbalance",
+    "noisy_labels",
+    "high_shakeup",
+    "code_competition",
+    "inference_time_limit",
+    "no_internet",
+    "custom_metric",
+    "threshold_sensitive_metric",
+    "multi_stage_pipeline",
+    "unlabeled_data_available"
+  ],
+  "metric": "Mean Dice coefficient over every (ImageId, ClassId) pair, with Dice defined as 1 when both the prediction and the ground truth are empty",
+  "n_teams": 2427,
+  "summary": "Localize and classify four types of surface defect on 256x1600 grayscale images of steel sheets. The score is the mean Dice over every (image, class) pair and an empty pair predicted as empty scores 1, so most of the score comes from deciding correctly that a pair has no defect, and one false-positive pixel on an empty pair turns a 1 into a 0. Inference was a kernel that reruns on the hidden test set within one hour without internet, the classes are imbalanced (class 2 is rare), several teams call the labels noisy, and the top 49 teams lie within 0.006 Dice.",
+  "baseline": "The common approach was two-stage: a ResNet34 image classifier shared on the forum by Heng CherKeng removes images without defects, and an ensemble of U-Nets from the public 'severstal mlcomp+catalyst infer' kernel by lightforever (0.90672 public in its title) segments the rest with one 4-channel output. The rank 57 team (silver) describes its solution as a small modification of that kernel plus Heng's classifier and one more U-Net. The rank 149 author added the same public kernel to his own ensemble and went from 0.913 to 0.915 public but from 0.905 to 0.900 private. Rank 4 says a simple fit_predict baseline could not reach the bronze zone. The public kernels themselves were not read; this is what the write-ups say about them.",
+  "what_separated_top": "Architecture did not separate the field: gold teams won with a classifier in front of the segmentation models (ranks 1, 9, 12), with segmentation models only (ranks 3, 5, 7) and with an ensemble for which two-headed training is listed among the things that worked (rank 4), on the same public libraries the field used. What five gold write-ups (ranks 1, 5, 7, 10 and 12) share is strict handling of the empty (image, class) pairs (label thresholds of 0.5 to 0.99 at ranks 1, 5 and 7, minimum-area cuts of 547 to 2959 pixels at ranks 1 and 5, no class 2 mask in the main submission at ranks 7 and 10). Two gold teams also say how they kept away from the public leaderboard: rank 10 kept a change only if it improved both cross-validation and the public score, and rank 4 chose its models by Dice on non-empty masks. The lower-ranked write-ups read name too-low thresholds, a single validation fold, pseudo labels that hurt on private, and an ensemble tuned to the public score as their misses (ranks 40 and 149), or reused the public kernel (rank 57).",
+  "leaderboard_note": "Private leaderboard: rank 1 0.90883 (from the rank 1 write-up; the leaderboard extract omitted the row), rank 2 0.90798, rank 3 0.90765, rank 10 0.90619, gold cutoff (rank 14) 0.90587, rank 15 0.90570, rank 49 0.90304. The extract stopped at rank 49, so the silver cutoff (rank 121 by Kaggle's rule for 2427 teams) and the bronze cutoff (rank 242) were not read. Chance played a visible part: rank 3 reports an unselected submission at 0.90934 private, above rank 1; rank 1 says 'We are lucky' about its thresholds; rank 31 says an unselected submission would have placed 16th; rank 40 fell from about 20th on public to 40th. Rank 149 submitted two versions of an ensemble with 0.915 public and 0.900 private, and left out one with 0.913 public and 0.905 private. A commenter in the rank 149 thread says about 33% of the test data was public.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The extract gave ranks 2 to 49 with medals (gold to rank 14, silver from rank 15) and omitted rank 1."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric, 2,427 teams, kernels-only with a one-hour limit on CPU or GPU, internet off, efficiency prize for the top 50."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry found in the chunk at offset 570000. It lists 2,431 teams; the overview page says 2,427."
+    },
+    {
+      "url": "https://github.com/kbrodt/severstal",
+      "kind": "github",
+      "access": "search_summary",
+      "note": "Search summary only: the rank 21 author (0.90517) calls the ranking a lottery because of the metric and noisy labels, and gives 0.90883 for first place."
+    },
+    {
+      "url": "https://diyago.github.io/2019/11/20/kaggle-severstal.html",
+      "kind": "blog",
+      "access": "search_summary",
+      "note": "Search summary only: blog version of the rank 31 write-up."
+    },
+    {
+      "url": "https://www.kaggle.com/lightforever/severstal-mlcomp-catalyst-infer-0-90672",
+      "kind": "kaggle_notebook",
+      "access": "not_accessed",
+      "note": "The public kernel that the rank 57 write-up names as its base."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "severstal-steel-defect-detection/r1",
+      "rank": 1,
+      "team": "R Guo, Yizhuo Yu, Hongbo Zhu (team name not read)",
+      "medal": "gold",
+      "score": "0.90883 private and 0.92124 public according to the write-up; the leaderboard extract omitted the row",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/1st-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/severstal-steel-defect-detection/discussion/114254"
+        }
+      ],
+      "summary": "A two-stage pipeline. Four multilabel classifiers (3x EfficientNet-b1, 1x ResNet34) screen out about half of the defect-free images, and nine U-Net and FPN models with EfficientNet-b3 backbones, three of them U-Nets from lightforever's public mlcomp+catalyst work, segment the rest. Two rounds of pseudo labels on the public test images, restricted to images where the classifiers are very confident and the segmentation models agree, gave the last 0.002 on private.",
+      "key_points": [
+        "Pseudo labels in two rounds from submissions at 0.916 and 0.91985 public: an image is used only if all classifier probabilities are above 0.95 or below 0.05 and the segmentation output agrees; 1,135 images added (the write-up does not say whether in one round or both); public 0.91985 to 0.92124, private 0.90663 to 0.90883",
+        "Empty-pair handling in three layers: classifier threshold 0.6 for all classes, label thresholds 0.7, 0.7, 0.6, 0.6 on the segmentation output, and the whole mask removed below 600, 600, 900, 2000 pixels; components under 150 pixels removed; pixel threshold 0.55",
+        "Defect blackout augmentation for the classifiers: the bounding box of a defect is set to zero during training and the label becomes 0 when every defect is blacked out; reported to work on local CV and public LB, mostly for class 1",
+        "Classifiers trained on random 224x1568 crops and inferred at full size; segmentation trained on 256x512 crops; TTA of none, HFlip, VFlip in both stages",
+        "The team says classifiers only slightly improve the score after 0.915 public and serve mainly to screen out about half of the images without defects",
+        "The three U-Nets from lightforever raised the score from 0.907 private to the final score (no exact split given)",
+        "Segmentation loss BCE with pos_weight (2.0, 2.0, 1.0, 1.5), or 0.75 BCE + 0.25 Dice for some models; Rectified Adam; gradient accumulation"
+      ],
+      "what_didnt_work": [
+        "The write-up lists no failed experiments. The authors say they did not have enough submissions left to tune the thresholds in the last days and call the result lucky"
+      ],
+      "stack": ["unet", "fpn", "efficientnet-b3", "efficientnet-b1", "resnet34", "segmentation-models-pytorch", "albumentations", "catalyst", "mlcomp", "pseudo-labeling", "radam", "sgd", "gradient-accumulation", "defect-blackout", "tta", "classifier-prefilter"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r3",
+      "rank": 3,
+      "team": "ChienYiChi",
+      "medal": "gold",
+      "score": "0.90765",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/chienyichi-3rd-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        },
+        {
+          "url": "https://github.com/PavelOstyakov/pipeline",
+          "kind": "github",
+          "access": "not_accessed",
+          "note": "The training pipeline the author built on. It is not the author's own repository."
+        }
+      ],
+      "summary": "A one-stage solution without a separate classifier and without TTA: the output probabilities of nine U-Net and FPN models with EfficientNet-b3 to b5 and SE-ResNeXt50 encoders are averaged. The models are based on the code that Heng CherKeng shared on the forum and were trained with focal loss and a weighted sampler on 256x800 crops, with inference at 256x1600.",
+      "key_points": [
+        "Nine deliberately different models averaged: FPN with EfficientNet-b5 and concatenated feature maps, FPN b4, U-Net b4 with and without pseudo-labeled data, heavy augmentation, an SCSE layer or Mish, U-Net b3 and U-Net SE-ResNeXt50",
+        "One-stage pipeline: no separately trained classification model, which the author says saved the tuning of many hyperparameters",
+        "Label thresholds 0.7, 0.7, 0.6, 0.6 and pixel thresholds 0.4 for all classes; no TTA",
+        "Focal loss, Adam at 0.0005, ReduceLROnPlateau (factor 0.5, patience 3), weighted sampler, only horizontal and vertical flips",
+        "Selected submission: public 0.91863, private 0.90765. Best unselected submission: public 0.91824, private 0.90934, which is above the rank 1 score"
+      ],
+      "what_didnt_work": [
+        "The author tried many model pipelines before settling on the one-stage one; no details given"
+      ],
+      "stack": ["unet", "fpn", "efficientnet-b3", "efficientnet-b4", "efficientnet-b5", "se-resnext50", "scse", "mish", "focal-loss", "weighted-sampler", "pseudo-labeling", "adam", "one-stage"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r4",
+      "rank": 4,
+      "team": "[ods.ai] Wonderbolts",
+      "medal": "gold",
+      "score": "0.90744",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-wonderbolts-4th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Nine networks on DenseNet201, EfficientNet-b5, ResNet34 and SE-ResNeXt50 encoders with FPN or U-Net decoders, with the logits averaged. The write-up lists two-headed training (a segmentation head and a classification head) among the things that worked, without saying that all nine use it. At inference the two heads are combined by soft gating, mask.sigmoid() * classifier.sigmoid(). Each member's own solution before the merge was at best at the end of the silver zone on public; the merged ensemble of different seeds, folds and encoders rose on private.",
+      "key_points": [
+        "Two-headed training for segmentation and classification, listed as something that worked and not as a property of all nine models; the heads are combined at inference by soft gating (mask probability times classifier probability), then binarized at 0.55 with masks under 256 pixels zeroed",
+        "The members' own solutions before the merge scored 0.89 to 0.90 private and reached at most the end of the silver zone on public (the write-up does not say whether they were single models or ensembles); the nine-model ensemble over seeds, folds and encoders scored 0.90744",
+        "Models were selected by Dice on non-empty masks only; empty masks were left to the classifier heads and the gating; the team says it did not overfit to the public LB",
+        "Focal loss or BCE + focal loss; grayscale input instead of gray replicated to RGB; FP16 training with Catalyst and Apex",
+        "3-flip TTA; the whole inference took about 30 minutes of the 60 allowed",
+        "One member trained single-fold models and the other 5-fold CV"
+      ],
+      "what_didnt_work": [
+        "Hard negative mining by resampling each epoch with weights inverse to per-image Dice: no difference",
+        "ArcFace on embeddings",
+        "Multi-stage network inspired by pose detectors: worse than single-stage",
+        "Label smoothing",
+        "Mixup and Poisson blending to create more defect images",
+        "Training on double-sized crops (256x512 crop resized to 512x1024)",
+        "Anisotropic segmentation output as an extra network input",
+        "HRNetV2 at full resolution: 22 hours on 8 V100 and no better than ResNet34",
+        "Heavier encoders performed about the same as a simple ResNet34"
+      ],
+      "stack": ["unet", "fpn", "densenet201", "efficientnet-b5", "resnet34", "se-resnext50", "two-head", "soft-gating", "focal-loss", "catalyst", "apex", "fp16", "tta"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r5",
+      "rank": 5,
+      "team": "Guanshuo Xu",
+      "medal": "gold",
+      "score": "0.90695",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/guanshuo-xu-5th-place-summary",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Eight U-Nets (two each of Inception-ResNet-v2, an EfficientNet written as 'efficientnet_v4', SE-ResNeXt50 and SE-ResNeXt101) trained and tested on full 256x1600 images, with no separate classifier. The maximum pixel probability, averaged over the eight models, serves as the image-level score for removing false positives, and on the test set that score is averaged over clusters of near-duplicate images found with k-means on encoder features.",
+      "key_points": [
+        "The author calls removing false positives the key to a high score and does it without a classifier: the max pixel probability averaged over 8 models is compared with per-class thresholds [0.6, 0.6, 0.5, 0.5]",
+        "Test images are clustered by k-means on EfficientNet-b4 bottleneck features to group duplicates, and the max probabilities are averaged within a cluster before thresholding",
+        "A mask that passes must also have more positive pixels (binarized at 0.5) than [547, 715, 1145, 2959], the 2% quantiles of the mask sizes in train",
+        "Full-size 256x1600 training; a 224x768 crop tried early was slightly worse on public LB",
+        "40 to 50 epochs with BCE, then a lower learning rate and Lovasz-hinge loss to convergence",
+        "Augmentation with a 100% random shift and cv2.BORDER_WRAP (circular fill), meant to simulate the manufacturing line; no rotation or shear; 4-variant flip TTA",
+        "10 epochs of pseudo labeling on the public test data helped a little; CV was much better than the public LB, which the author links to correlated labels among duplicate train images"
+      ],
+      "what_didnt_work": [
+        "Cropped training at 224x768 was slightly worse on public LB and gave no inference-speed benefit",
+        "Separate classifiers for false-positive removal were not trained because of the extra training and inference cost",
+        "The author reports failing in the efficiency competition"
+      ],
+      "stack": ["unet", "inception-resnet-v2", "efficientnet-b4", "se-resnext50", "se-resnext101", "segmentation-models-pytorch", "bce", "lovasz-hinge", "kmeans", "duplicate-clustering", "pseudo-labeling", "tta", "full-resolution"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r7",
+      "rank": 7,
+      "team": "DAInamite",
+      "medal": "gold",
+      "score": "0.90664",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/dainamite-7-th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A pure segmentation ensemble of EfficientNet U-Nets (two folds of b7, one of b4, two of b0) trained only on images that have masks, by a team that joined four to five weeks before the end and had no time to train a classifier. The models were trained at 256x384 with mixup and label smoothing and fine-tuned at full resolution, and empty pairs are handled by very high per-class thresholds.",
+      "key_points": [
+        "Per-class label thresholds [0.8, 0.99, 0.75, 0.75], minimum area 100, pixel threshold 0.3; the submission predicted 87, 0, 602 and 111 masks for classes 1 to 4, so class 2 was never predicted",
+        "The authors say predicting class 3 less seems to be a trick",
+        "Single folds: best b7 fold 0.91288 public; best b0 fold 0.91284 public and 0.89719 private, against 0.90664 for the team on the final leaderboard",
+        "The write-up lists a threshold submission at 0.92016 public and 0.90819 private; the extract does not settle whether that is the selected submission, since the leaderboard row shows 0.90664",
+        "Training only on images with masks, cross-entropy loss, AdamW with the Noam scheduler, random sampler",
+        "b7 models trained at 256x384 with mixup and label smoothing, then fine-tuned at 256x1600"
+      ],
+      "what_didnt_work": [
+        "SGD",
+        "SWA, which had worked well in the TGS salt competition, did not work at all here",
+        "Pseudo labeling",
+        "Training a classifier",
+        "Balanced sampler"
+      ],
+      "stack": ["unet", "efficientnet-b7", "efficientnet-b4", "efficientnet-b0", "cross-entropy", "adamw", "noam-scheduler", "mixup", "label-smoothing", "progressive-resizing", "threshold-tuning"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r9",
+      "rank": 9,
+      "team": "Jacek Poplawski",
+      "medal": "gold",
+      "score": "0.90641",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/jacek-poplawski-step-by-step-9th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Each (image, defect class) pair is treated as an independent task with its own models: a 4-fold ResNet34 classifier decides which images go on, and an FPN with EfficientNet-b2 per class segments them (five folds for classes 1, 3 and 4, one fold for class 2). The per-class segmentation training set is the images with a mask of that class plus the images the classifier scores above a threshold. Models are trained with BCE and then with Lovasz loss from the best BCE checkpoint, on crops of several widths with validation on full-size images.",
+      "key_points": [
+        "One set of models per defect class, because the score is computed separately for each image and each defect type; the author says many participants read the task as four masks from one image",
+        "Per-class training set: images with a mask plus images that the classifier scores above a threshold (2405, 949, 8398 and 1603 of 12568 images for classes 1 to 4)",
+        "BCE first, then Lovasz from the best BCE checkpoint (Adam 1e-3, then 1e-4); BCE alone plateaued",
+        "Crops of 256x256, 416x256 and 608x256 used together as augmentation, with validation on full-size images; fine-tuning on other input sizes had shown no improvement",
+        "Per-class thresholds: classifier 0.3, 0.3, 0.25, 0.1; segmentation 0.55, 0.7, 0.53, 0.5; minimum mask size 1000 pixels; the final kernel predicted 92, 9, 586 and 113 masks",
+        "A metric computed per image and per class replaced the default Keras metric that flattens batches and masks",
+        "The author's top two public submissions were also his top two private submissions"
+      ],
+      "what_didnt_work": [
+        "Default Keras metrics that flatten batches and masks",
+        "BCE alone: the metric plateaued while the loss rose",
+        "Predicting with a model trained on crops was worse than full-size prediction",
+        "Fine-tuning on a different input size",
+        "Gradient accumulation did not work correctly; smaller batches on a smaller local GPU caused overfitting",
+        "U-Net with ResNet34, ResNet50 and DenseNet encoders scored lower than FPN with EfficientNet"
+      ],
+      "stack": ["fpn", "efficientnet-b2", "resnet34", "bce", "lovasz-hinge", "per-class-models", "classifier-prefilter", "multi-scale-crops", "adam"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r10",
+      "rank": 10,
+      "team": "[ods.ai] Alexey Rozhkov",
+      "medal": "gold",
+      "score": "0.90619",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-alexey-rozhkov-10th-place-solution",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "Separate binary FPN models per defect class (SE-ResNeXt50 and EfficientNet-b3 encoders) trained on full-size images with 0.75 BCE + 0.25 Lovasz hinge. Validation is a 3-fold CV whose validation set is twice the size of the public test set, and a change was kept only if it improved both CV and the public score. Defect 2 is not predicted at all in the main submission, and pseudo labels are limited to confident test images.",
+      "key_points": [
+        "Separate models per defect, which lets architecture, pipeline and sampler differ by class, with no need to balance class losses",
+        "3-fold CV with a validation set twice the size of the public test set, plus RandAugment-style augmentation on validation to favour robust models; only changes that improved both CV and public LB were trusted",
+        "Defect 2 not predicted by default because predicting it consistently lowered public LB; a high-confidence defect 2 model was reserved for the second submission",
+        "Pseudo labels only for confident test images (count of pixels predicted below 0.2 or above 0.8 after growing the confident regions): public LB 0.917 to 0.919, mostly from defect 3",
+        "Full-size images; training on crops was inferior in all the author's experiments",
+        "Lovasz worked significantly better than Dice; loss 0.75 BCE + 0.25 Lovasz hinge",
+        "Adding more models to the ensemble lowered public LB, which the author read as a sign of having overfit the public LB"
+      ],
+      "what_didnt_work": [
+        "Training on crops",
+        "Predicting defect 2",
+        "Most augmentations, horizontal flip included, in a grid search with small models",
+        "U-Net and PSPNet with default settings; an FPN variant with all 5 encoder levels",
+        "Deep supervision",
+        "Classifiers for rejecting empty images, except a defect 1 classifier",
+        "Fine-tuning on predicted test negatives (did not help much), and training on all pseudo-labeled test images (a single model matched the ensemble on public LB, but no gain in the ensemble)",
+        "Pseudo labeling for defect 1"
+      ],
+      "stack": ["fpn", "se-resnext50", "efficientnet-b3", "segmentation-models-pytorch", "bce", "lovasz-hinge", "per-class-models", "randaugment", "pseudo-labeling", "catalyst", "albumentations", "dvc", "wandb", "full-resolution"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r12",
+      "rank": 12,
+      "team": "[ods.ai] DIP",
+      "medal": "gold",
+      "score": "0.90593",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-dip-12th-place-solution-overview",
+          "kind": "kaggle_writeup",
+          "access": "fetched"
+        }
+      ],
+      "summary": "A three-stage cascade. SENet154 multilabel classifiers with per-class thresholds exclude almost half of the images, multilabel PSPNet and FPN segmentation models then serve as a second false-positive filter, and binary segmentation models trained on non-empty masks of each class draw the final masks. Checkpoint weights, not predictions, are averaged within each model.",
+      "key_points": [
+        "Stage 1: best 3 of 5 folds of SENet154 on 128x800 images with BCE, per-class thresholds chosen to maximize F1, which excluded almost half of the images",
+        "Stage 2: multilabel PSPNet (SE-ResNeXt101) and custom FPN and PSPNet (SENet154), weak at pixel level but very effective at removing false positives left by stage 1; an image counts as defect-free when its positive-pixel sum is below a per-class minimum",
+        "Stage 3: binary segmentation per class on non-empty masks (2 U-Net and 2 FPN with SE-ResNeXt50, 1 U-Net with SENet154), SoftDice + binary focal loss, 256x768 crops",
+        "Averaging the weights of the five best checkpoints of a model improved every model by about 0.3 to 0.5 percentage points",
+        "Pretraining on 256x256 crops (batch 32), then fine-tuning on full-size images at 0.1x learning rate with gradient accumulation",
+        "The minimum pixel-sum post-processing raised the public score but the team notes it could cause overfit; default thresholds beat tuned ensemble thresholds",
+        "Pseudo labels for the classification stage from the most confident predictions of the previous submission"
+      ],
+      "what_didnt_work": [
+        "Binary classification in stage 1",
+        "Multilabel segmentation in stage 3",
+        "Multiclass segmentation with an auxiliary classification output",
+        "Gated multiclass segmentation (mask output times classification output) in training and inference",
+        "Conv + BatchNorm fusion gave only about 5% speedup for SE models"
+      ],
+      "stack": ["senet154", "se-resnext101", "se-resnext50", "pspnet", "fpn", "unet", "segmentation-models-pytorch", "albumentations", "checkpoint-weight-averaging", "cascade", "focal-loss", "soft-dice", "radam", "torch-jit", "pseudo-labeling", "gradient-accumulation"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r31",
+      "rank": 31,
+      "team": "[ods.ai] stainless",
+      "medal": "silver",
+      "score": "0.90412",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-stainless-31st-place-solution-with-github-c",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Old address: https://www.kaggle.com/c/severstal-steel-defect-detection/discussion/114383"
+        },
+        {
+          "url": "https://github.com/Diyago/Severstal-Steel-Defect-Detection",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A classifier followed by a simple average of FPN and U-Net models with different encoders (FPN with SE-ResNeXt50 was the best single model), applied only to images classified as defective. The team validated with 10-fold KFold, pseudo-labeled the test set twice from its best public submission, and reports that local, public and private scores correlated well.",
+      "key_points": [
+        "10-fold KFold; local, public and private scores correlated well despite the shake-up",
+        "Two rounds of pseudo labeling from the best public submission, validated on out-of-fold predictions, gave a large improvement; a third round did not work",
+        "Lovasz loss far outperformed BCE and BCE + Dice on validation and public score, but with the classification model in front BCE + Dice gave better results",
+        "The team's own ResNet34 + CBAM classifier had an unstable optimal threshold, so the classification shared on the forum was used instead",
+        "Post-processing: hole filling and removal of small masks by threshold",
+        "One unselected submission would have placed 16th"
+      ],
+      "what_didnt_work": [
+        "Focal loss, which the team attributes to imperfect labeling",
+        "LookAhead and Over9000 optimizers",
+        "Removing small objects by connected components",
+        "A third round of pseudo labeling",
+        "ResNet34 alone"
+      ],
+      "stack": ["fpn", "unet", "pspnet", "se-resnext50", "resnet34", "cbam", "segmentation-models-pytorch", "catalyst", "albumentations", "lovasz", "bce-dice", "radam", "pseudo-labeling", "classifier-prefilter"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r40",
+      "rank": 40,
+      "team": "Knowledge DiSteelation",
+      "medal": "silver",
+      "score": "0.90354",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/knowledge-disteelation-small-writeup-from-20th-to-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Title 'Small Writeup - From 20th to 40th'."
+        }
+      ],
+      "summary": "Two ResNet34 classifiers select the images that may have defects, and a voting ensemble of seven segmentation models (4x U-Net SE-ResNeXt50, 1x U-Net DenseNet169, 2x FPN EfficientNet), all trained on the first of five folds, segments them. The team climbed from about 300th to about 20th on public in the two weeks after merging and fell to 40th on private, which it attributes to thresholds that were too low, pseudo labeling, validation on one fold, and luck.",
+      "key_points": [
+        "All seven segmentation models were trained on one fold of five and the classifier on two, because there was no time for five folds; the team calls the validation not robust enough",
+        "Thresholds were too low, which the team names as a probable cause of the drop",
+        "Pseudo labeling was used, and the models without it scored slightly better on private",
+        "Lovasz loss (5 classes with softmax) plus BCE on a 4-class auxiliary classification head, which improved Dice during training",
+        "Progressive crop size 256x256, 512x256, 1024x256, then full resolution; black bars on one side as augmentation to imitate the plate edge",
+        "Only images that pass the classifiers go through the segmentation models, which keeps inference under one hour"
+      ],
+      "what_didnt_work": [
+        "Low thresholds, named as a probable cause of falling from about 20th to 40th",
+        "Pseudo labeling: models without it were slightly better on private",
+        "Validation on a single fold"
+      ],
+      "stack": ["unet", "fpn", "se-resnext50", "densenet169", "efficientnet", "resnet34", "lovasz", "auxiliary-classifier", "pseudo-labeling", "progressive-resizing", "voting-ensemble", "tta", "classifier-prefilter"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r57",
+      "rank": 57,
+      "team": "shiron8bit (team name not read)",
+      "medal": "silver",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/shiron8bit-silver-frankenstein-s-monster-57th-plac",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Title 'Silver frankenstein's monster (57th place)'. Old address: https://www.kaggle.com/c/severstal-steel-defect-detection/discussion/114517. The rank is from the title; the leaderboard extract stopped at rank 49."
+        },
+        {
+          "url": "https://www.kaggle.com/shiron8bit/silver-frankenstein",
+          "kind": "kaggle_notebook",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "A small modification of lightforever's public mlcomp+catalyst inference kernel: the author added the ResNet34 classifier that Heng CherKeng shared, taken from a public inference kernel, and one more U-Net with a ResNeXt50_32x4d encoder trained on one fold.",
+      "key_points": [
+        "Base: the public kernel 'severstal mlcomp+catalyst infer' by lightforever",
+        "Added Heng's ResNet34 classifier from a public inference kernel and one U-Net with a ResNeXt50_32x4d encoder (fold 3)",
+        "Variants with EfficientNet-b5 or VGG16 encoders, or with more ResNeXt50 models trained on other folds, scored higher on private but were not selected"
+      ],
+      "what_didnt_work": [
+        "Extra augmentations for classification (vertical and horizontal flip) and segmentation (vertical flip)",
+        "Thresholds higher than 0.5 (the post does not say on which score this was judged)"
+      ],
+      "stack": ["unet", "resnext50-32x4d", "resnet34", "catalyst", "mlcomp", "public-notebook-blend", "classifier-prefilter"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/r149",
+      "rank": 149,
+      "team": "Chris Deotte",
+      "medal": "bronze",
+      "score": "0.900 private and 0.915 public for the ensemble it submitted in two versions, according to the post; the ensemble it did not select had 0.905 private and 0.913 public",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/chris-deotte-lessons-learned-the-good-and-the-bad",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Post 'Lessons Learned - The Good and the Bad!'. The rank is from the post. The medal is derived from rank 149 of 2427 teams by Kaggle's rule; a commenter in the thread congratulates the author on a silver medal."
+        }
+      ],
+      "summary": "Three Keras segmentation models trained on small crops with defects oversampled (U-Net ResNet34 and FPN InceptionV3 at 256x256, FPN ResNet34 at 224x384) and predicting on full images, with three classifiers before and two after the segmentation to remove false positives. The author knowingly tuned to the public leaderboard, submitted two versions of the ensemble with the higher public score, and names this as his mistake.",
+      "key_points": [
+        "Both final submissions were versions of the ensemble with the higher public score, so a choice by public LB is implied but not stated; the author says one should always keep one final submission that is not overfit to the public LB",
+        "Adding the public 'mlcomp+catalyst infer' kernel to the ensemble moved public from 0.913 to 0.915 and private from 0.905 to 0.900",
+        "The author assumed the private test images would resemble the public test images more than the training images, and says many others believed the same",
+        "The author says his best CV would have achieved gold and that as a new Kaggler he found it hard to trust CV over the leaderboard",
+        "Segmentation trained on crops with defects oversampled (20% of crops each for no defect and for defect types 1 to 4); crop-trained weights are copied into a 256x1600 model for inference",
+        "A scanning crop classifier gives a score per column, and the mask is removed where that score is below 0.6",
+        "Only the private test images are predicted, to fit the one-hour limit"
+      ],
+      "what_didnt_work": [
+        "Tuning the ensemble to the public LB: small public gains came with large private drops",
+        "Submitting two versions of the ensemble with the higher public score and none of the other one"
+      ],
+      "stack": ["keras", "segmentation-models", "unet", "fpn", "resnet34", "inceptionv3", "xception", "efficientnet-b4", "bce-jaccard", "crop-training", "classifier-prefilter", "public-notebook-blend"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "severstal-steel-defect-detection/i1",
+      "title": "Gold teams decided empty (image, class) pairs with high label thresholds, large minimum-area cuts and almost no class 2 predictions",
+      "category": "postprocessing",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 stacked three filters: a classifier ensemble at 0.6, label thresholds of 0.7, 0.7, 0.6, 0.6 on the segmentation output, and removal of a whole mask below 600, 600, 900, 2000 pixels. Rank 5 compared the max pixel probability of 8 models with [0.6, 0.6, 0.5, 0.5] and then required more pixels than the 2% quantile of train mask sizes, [547, 715, 1145, 2959]. Rank 7 used label thresholds [0.8, 0.99, 0.75, 0.75], predicted no class 2 mask at all, and says predicting class 3 less seems to be a trick. Rank 10 did not predict defect 2 in its main submission. Rank 12 put two false-positive filters (a classifier, then multilabel segmentation models with a minimum pixel sum) in front of the models that draw the masks.",
+      "field_did": "The idea of removing false positives was common: rank 5 says many participants trained classifiers for it, and the public classifier from Heng CherKeng was widely reused. The lower-ranked teams ran it less strictly. Rank 40 says its thresholds were too low and names that as a probable cause of falling from about 20th on public to 40th on private. Rank 57 kept a threshold of 0.5 on top of the public kernel and lists higher thresholds as not working. A commenter in the rank 149 thread says a high threshold helped the private score and a lower one the public score.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The score averages Dice over every (image, class) pair and an empty pair predicted as empty scores 1. Most pairs are empty, so one false-positive blob on an empty pair costs a full point for that pair, while a small or doubtful true defect earns only a partial Dice even when it is found. Erring toward empty is therefore the better bet, and more so on the private set, where thresholds tuned to the public score did not hold.",
+      "impact": null,
+      "transfer": "When the metric gives full credit for a correctly empty prediction and most items are empty, set the presence threshold and the minimum-area cut per class on out-of-fold data, lean toward precision, and test dropping a rare class entirely before the final submission.",
+      "ranks": [1, 5, 7, 10, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/guanshuo-xu-5th-place-summary",
+          "quote": "removing false positives are the key to high score",
+          "note": "Section on the image-level score and the post-processing thresholds"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/dainamite-7-th-place-solution",
+          "quote": "So predicting the class3 less seems to be a trick.",
+          "note": "Threshold list [0.8, 0.99, 0.75, 0.75] and predicted class counts 87, 0, 602, 111"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/1st-place-solution",
+          "note": "Classifier threshold, label thresholds and minimum pixel counts in the segmentation section"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/knowledge-disteelation-small-writeup-from-20th-to-",
+          "note": "List of probable reasons for the drop: thresholds too low"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/shiron8bit-silver-frankenstein-s-monster-57th-plac",
+          "note": "Section 'What didn't work': thresholds higher than 0.5"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["empty mask", "false positive removal", "label threshold", "min area", "minimum pixel count", "dice empty = 1", "precision over recall", "rare class dropped"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/i2",
+      "title": "Rank 10 accepted a change only when CV agreed, and rank 4 chose models by Dice on non-empty masks, instead of following the public leaderboard",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 10 ran a 3-fold CV whose validation set was twice the size of the public test set, kept a change only if it improved both CV and public LB, read a public drop from adding models as a sign of overfitting to public, and reserved its second submission for a variant that predicts defect 2. Rank 4 selected models by Dice on non-empty masks and says it did not overfit to the public LB.",
+      "field_did": "Rank 149 knowingly tuned to the public LB and chose both final submissions by public score: adding the public kernel to the ensemble raised public from 0.913 to 0.915 and lowered private from 0.905 to 0.900, and the author says his best CV would have achieved gold. Rank 40 trained all segmentation models on one fold of five and calls its validation not robust enough. Rank 57 did not select the variants that scored higher on private.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The top 49 private scores lie within 0.006, and the score hinges on a few hundred empty-or-not decisions, so the public subset is a noisy guide to thresholds and ensemble members. A validation set larger than the public test set measures the same decisions with less noise.",
+      "impact": "Rank 149: public 0.913 to 0.915 and private 0.905 to 0.900 after tuning the ensemble to the public LB. The top teams give no number.",
+      "transfer": "When the leaderboard is tightly packed and the metric depends on hard per-item decisions, build a validation set larger than the public test set, accept a change only when CV agrees, and keep at least one final submission that was not tuned on the public score.",
+      "ranks": [4, 10],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-alexey-rozhkov-10th-place-solution",
+          "quote": "I was highly reluctant to base any decisions about my solution on the impact on public leaderboard score",
+          "note": "Validation section: 3-fold CV, validation set twice the size of the public test set"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-wonderbolts-4th-place-solution",
+          "quote": "We chose our models by the Dice score without empty masks."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/chris-deotte-lessons-learned-the-good-and-the-bad",
+          "quote": "Always submit one final submission that does not overfit public LB",
+          "note": "Scores of the two selected submissions"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/knowledge-disteelation-small-writeup-from-20th-to-",
+          "quote": "Not robust enough validation, we did not have the time to do 5 folds"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["trust cv", "public lb overfitting", "shake-up", "submission selection", "validation size", "hedge submission"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/i3",
+      "title": "Pseudo labels were restricted to test images where the models were confident and agreed",
+      "category": "pseudo_labeling",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 added a test image only when every classifier probability was above 0.95 or below 0.05 and the segmentation models made the same decision; it ran two rounds and reports 1,135 added images without saying whether that is one round or both. Rank 10 kept only test images with a high count of pixels predicted below 0.2 or above 0.8, after finding that fine-tuning on predicted negatives did not help much and that models trained on all pseudo-labeled test images gave no gain in the ensemble. Rank 12 took the most confident predictions of the previous submission for its classification stage.",
+      "field_did": "Rank 40 used pseudo labels (the write-up gives no selection rule) and reports that its models without them scored slightly better on private. Rank 31 pseudo-labeled from its best public submission and reports a large public gain for two rounds and none for a third. The gap is not uniform: gold rank 7 tried pseudo labeling and it did not help, and gold rank 5 says it helped a little.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The public test images come from the test distribution, but a wrong pseudo label on an empty pair teaches the model exactly the false positive that the metric punishes most. Keeping only images where independent models agree with high confidence adds data without adding that noise.",
+      "impact": "Rank 1: public 0.91985 to 0.92124 and private 0.90663 to 0.90883; by the final leaderboard 0.90663 would have been about rank 8. Rank 10: public 0.917 to 0.919, mostly from defect 3.",
+      "transfer": "When test images are available for training and labels are noisy, pseudo-label only the items on which a classifier and a segmentation model agree with high confidence, check the gain per class, and stop after the round that no longer helps on CV.",
+      "ranks": [1, 10, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/1st-place-solution",
+          "quote": "The pseudo labels are chosen if classifiers and segmentation networks make the same decisions.",
+          "note": "Pseudo label section, with the public and private scores before and after"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-alexey-rozhkov-10th-place-solution",
+          "note": "Pseudo-labeling section: confident test images only, pubLB 0.917 to 0.919"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/knowledge-disteelation-small-writeup-from-20th-to-",
+          "quote": "Models without it scored a bit better on private"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["pseudo labeling", "self-training", "confidence filtering", "model agreement", "test-set pseudo labels", "semi-supervised"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/i4",
+      "title": "Three gold teams trained separate binary models per defect class instead of one four-channel model",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 9 treated each (image, defect class) pair as its own task, with an FPN per class (five folds for classes 1, 3 and 4, one fold for class 2) and a per-class training set made of the images with that mask plus the images its classifier scored above a threshold. Rank 10 trained separate models per defect, because architecture, pipeline and sampler can then differ by class and class losses need no balancing, and left defect 2 out of its main submission. Rank 12 found multilabel segmentation not to work for its last stage and used binary models trained on the non-empty masks of each class.",
+      "field_did": "Rank 9 says many participants read the task as predicting four masks from one image. The public kernel that rank 57 built on, and the models of ranks 40 and 149, output all classes from one network. This framing is not what separates gold from the rest in general: gold ranks 1, 3, 4, 5 and 7 also used multi-class models.",
+      "contrast_basis": "winner_statement",
+      "why_it_mattered": "The metric scores each (image, class) pair on its own and the classes differ greatly in frequency and difficulty (rank 9 trains on 8398 images for class 3 and 949 for class 2). Separate models let each class have its own sampling, augmentation, checkpoint and threshold without balancing a joint loss.",
+      "impact": null,
+      "transfer": "When there are few classes, the metric is computed per class, and the classes differ strongly in frequency, compare one binary model per class against the joint model, and build each class's training set from its positives plus the negatives a classifier finds hard.",
+      "ranks": [9, 10, 12],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/jacek-poplawski-step-by-step-9th-place-solution",
+          "quote": "the goal was to predict mask for specific image and specific defect type",
+          "note": "The author's reading of the task and his remark on how many participants read it"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-alexey-rozhkov-10th-place-solution",
+          "quote": "Separate models for different defects (since the number of classes is small - it is feasible)"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-dip-12th-place-solution-overview",
+          "note": "Stage 3 binary segmentation; 'multilabel segmentation in stage 3' listed as not working"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["per-class models", "binary segmentation", "one-vs-rest", "task decomposition", "hard negatives"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/i5",
+      "title": "Gold ensembles averaged models that differed in encoder, decoder, fold, seed or training data, and two of them scored above their own parts",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 4 averaged the logits of nine models over DenseNet201, EfficientNet-b5, ResNet34 and SE-ResNeXt50 encoders, FPN and U-Net decoders, and different folds and seeds from two members. Rank 3 averaged nine models that each differ in encoder, decoder, extra layer, augmentation or pseudo-label data, and names diversity as a key. Rank 7 combined folds of EfficientNet-b7, b4 and b0 U-Nets.",
+      "field_did": "Without the final ensemble, two of these teams scored lower: the solutions that rank 4's members had before they merged scored 0.89 to 0.90 private and were at best at the end of the silver zone on public (the write-up does not say whether those were single models), and rank 7's best b0 fold scored 0.89719 private. The field ensembled too, so this is a difference of degree: rank 40 voted over seven models that were all trained on the same single fold, four of them the same U-Net SE-ResNeXt50, and rank 57 added one model to the public kernel's ensemble.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "With noisy labels and a score decided by borderline empty-or-not calls, single models disagree on exactly those calls. Averaging models trained on different folds and seeds smooths the image-level decision as well as the pixels, and that held up on the private set.",
+      "impact": "Rank 4: members' solutions before the merge 0.89 to 0.90 private, merged nine-model ensemble 0.90744. Rank 7: best b0 fold 0.89719 private, final ensemble 0.90664. Rank 3 gives no single-model score.",
+      "transfer": "When single models plateau and the labels are noisy, spend the inference budget on models that differ in fold and seed as well as in architecture, and check the ensemble on CV instead of adding members by public score.",
+      "ranks": [3, 4, 7],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/chienyichi-3rd-place-solution",
+          "quote": "make sure the diversity of models in ensemble"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/ods-ai-wonderbolts-4th-place-solution",
+          "note": "Private scores of 0.89 to 0.90 before the merge, and the nine-model ensemble after it"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/leaderboard",
+          "note": "Final scores of ranks 4 (0.90744) and 7 (0.90664), which their write-ups do not state"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/dainamite-7-th-place-solution",
+          "note": "Public and private scores of the best single folds"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/knowledge-disteelation-small-writeup-from-20th-to-",
+          "quote": "We went for a voting ensemble of 7 models trained on the first of our 5 folds"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["ensemble diversity", "fold diversity", "seed averaging", "logit averaging", "team merge"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/i6",
+      "title": "Rank 5 averaged the image-level defect score over clusters of near-duplicate test images",
+      "category": "postprocessing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 5 extracted EfficientNet-b4 bottleneck features of the test images, grouped duplicated images with k-means, and averaged the max pixel probabilities within each cluster before comparing them with the per-class thresholds.",
+      "field_did": "None of the other eleven write-ups read uses the duplicates at test time. Rank 5 reports that participants had pointed out duplicate and near-duplicate images in the training set, where they showed up as a problem that inflates CV.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Consecutive images of the same steel strip tend to carry the same defect labels. Pooling the image-level score over such a group makes the empty-or-not decision, which dominates the metric, less dependent on one image.",
+      "impact": null,
+      "transfer": "When the data contains near-duplicate or consecutive items whose labels are correlated, cluster the test items on model features and smooth the item-level prediction within a cluster, after confirming on train that labels within a cluster agree.",
+      "ranks": [5],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/guanshuo-xu-5th-place-summary",
+          "quote": "I then grouped the duplicated images into clusters by kmeans clustering the features of the test data.",
+          "note": "Post-processing section"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["near-duplicates", "test-time clustering", "kmeans", "label correlation", "prediction smoothing", "group structure"]
+    },
+    {
+      "id": "severstal-steel-defect-detection/i7",
+      "title": "Rank 1 trained its classifiers with defect blackout, erasing labeled defect boxes and flipping the label when none remained",
+      "category": "augmentation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 used the segmentation masks to augment the classifier: during training the bounding box of a defect is set to zero, and the image label becomes 0 when all defects are blacked out. The team reports that it works on local CV and public LB, mostly for class 1.",
+      "field_did": "The other write-ups read train their classifiers and classification heads with flips, crops and brightness changes (ranks 12, 31, 40), or reuse the public ResNet34 classifier as it is (rank 57). None uses the masks to create new negatives.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The classifier's job is to tell a defect-free image from one with a defect, and blackout produces pairs of the same image with and without the defect, so the label depends on the defect region alone and not on the background of the sheet.",
+      "impact": null,
+      "transfer": "When pixel-level labels exist and an image-level classifier is part of the pipeline, erase the labeled regions to synthesize negatives from positives and update the image label accordingly.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/severstal-steel-defect-detection/writeups/1st-place-solution",
+          "quote": "This augmentation indeed works on local CV and public LB.",
+          "note": "Classification section, defect blackout"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["defect blackout", "mask-guided augmentation", "cutout", "classifier augmentation", "synthetic negatives"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-29",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "Rank 2 (Milomilo) has no write-up on the leaderboard, and the write-ups at ranks 8, 13, 14, 24, 27, 29, 36 and 39 were not read. The leaderboard extract omitted rank 1 and stopped at rank 49, so the rank 1 score comes from its write-up, the ranks of 57 and 149 come from the posts, and the silver and bronze cutoffs were not read. The public kernels by lightforever and Heng CherKeng that define the baseline were not read; the baseline is taken from what ranks 1, 57 and 149 say about them. Only one write-up below the silver zone was found (rank 149), and its medal is derived by rule against a commenter who calls it silver. Most write-ups give no ablation, so the effect of thresholds is supported by statements and not by measured scores. The rank 7 write-up reports a submission at 0.90819 private while the leaderboard shows 0.90664, and the extract does not say which was selected. Quotes passed through the fetch tool's small model and may differ in punctuation."
+  }
+}

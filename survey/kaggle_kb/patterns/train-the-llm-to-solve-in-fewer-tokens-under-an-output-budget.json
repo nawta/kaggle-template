@@ -1,0 +1,25 @@
+{
+  "id": "train-the-llm-to-solve-in-fewer-tokens-under-an-output-budget",
+  "title": "When output tokens are the budget, train the model to solve in fewer tokens instead of cutting it off",
+  "statement": "When an LLM must write its reasoning out under a wall-time or output-length cap, some top teams reduce the tokens a correct solution needs: they fine-tune toward shorter correct solutions, move the training traces to a denser notation, or drop stronger models that generate too many tokens. Lower-ranked teams truncate the output, ask for brevity in the prompt, or delete reasoning steps from the traces.",
+  "applies_when": "Reasoning and puzzle competitions where a fine-tuned LLM generates a chain of thought, and either the run time (AIMO Progress Prize 2) or a hard output limit (7,680 tokens in the NVIDIA Nemotron challenge) decides how many answers finish. Signals: a stronger candidate model generates too many tokens to submit, or a share of outputs is cut off before the answer. It was not required for gold in AIMO 2, where the untrained gold solutions at ranks 3, 4, 5, 7 and 8 only set token limits (ai-mathematical-olympiad-progress-prize-2/i4). Shorter is not better by itself. In Nemotron, rank 158 shortened traces by removing steps (4,829 to 1,077 tokens for numeric problems) and its truncated outputs rose from 10% to 51% (nvidia-nemotron-model-reasoning-challenge/i3); the adapter trained on its clean 700-token solver traces barely moved, and about 40% of those traces asserted results without deriving them (nvidia-nemotron-model-reasoning-challenge/i4). Rank 7 there took the opposite notation, one token per bit, and also reached over 96% on the category, so an alphabet that the tokenizer splits consistently mattered more than hex as such.",
+  "how_to_apply": [
+    "Evaluate every checkpoint and every candidate model at the token budget and sample count the limit allows. AIMO 2 rank 1 chose which of its own models to submit partly by token count and dropped stronger models that generated too many tokens (ai-mathematical-olympiad-progress-prize-2/i4).",
+    "Build the fine-tuning set from short correct solutions: AIMO 2 rank 9 kept the shortest correct R1 trace per problem for SFT.",
+    "Add a training stage that prefers short correct outputs. Rank 2 ran DPO on pairs where the preferred response is correct and shorter than the rejected one, to undo the length growth that SFT had caused. Rank 9 ran GRPO with format, cosine-length and length rewards: public score 25 for the base model, 23 after SFT, 29 after SFT plus GRPO, and maj@32 at a 9,000-token budget 0.525, 0.550 and 0.625.",
+    "Where the model writes a computation out, shorten the notation before the logic. Nemotron rank 1 wrote bit strings of length 4 or more in HEX and cut the median generated tokens from 6,771 to 4,888; rank 3 reports about 25% fewer tokens (nvidia-nemotron-model-reasoning-challenge/i3).",
+    "Keep every emitted step derivable from text already on the page, and audit traces for that before scaling the data. Nemotron rank 4 rewrote the public bit-manipulation traces under principles such as no hidden compute and locality: about 82% accuracy with the original traces against over 95% with the refined ones at the same amount of training (nvidia-nemotron-model-reasoning-challenge/i4).",
+    "Spend the freed tokens on what the limit had excluded: more answers per problem (AIMO 2 rank 9 collected 18.5 answers per problem at 12,800 tokens against 15.7 after SFT alone), or transformations and searches that did not fit before (Nemotron ranks 1 and 3)."
+  ],
+  "anti_pattern": "Keeping the model's verbosity and working around it: a prompt line such as 'Avoid overthinking', a hard cut of the reasoning at 2,000 to 4,000 tokens with code forced from the fragment, or solver traces made short by asserting results without deriving them.",
+  "domains": ["llm", "math_reasoning"],
+  "categories": ["llm_prompting_finetuning", "efficiency_engineering", "input_representation"],
+  "supporting_insights": [
+    "ai-mathematical-olympiad-progress-prize-2/i4",
+    "nvidia-nemotron-model-reasoning-challenge/i3",
+    "nvidia-nemotron-model-reasoning-challenge/i4",
+    "nvidia-nemotron-model-reasoning-challenge/i2"
+  ],
+  "evidence": [],
+  "tags": ["output length", "token budget", "reasoning length", "chain of thought", "dpo", "grpo", "length reward", "shortest correct trace", "hex notation", "trace design", "learnable traces", "truncation", "max tokens", "aimo", "nemotron", "推論トークン", "出力長"]
+}

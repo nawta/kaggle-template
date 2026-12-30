@@ -1,0 +1,415 @@
+{
+  "schema_version": 1,
+  "slug": "novozymes-enzyme-stability-prediction",
+  "title": "Novozymes Enzyme Stability Prediction",
+  "url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction",
+  "year": 2023,
+  "kind": "featured",
+  "domains": ["bio_chem"],
+  "task_types": ["regression", "ranking_retrieval"],
+  "traits": ["small_data", "train_test_shift", "cv_lb_mismatch", "high_shakeup", "tiny_public_lb", "external_data_allowed", "leak_present"],
+  "metric": "Spearman correlation",
+  "n_teams": 2482,
+  "summary": "Rank the thermostability (melting temperature) of about 2,400 single-point variants of one enzyme, given its sequence and an AlphaFold2 structure. The supplied training table was a heterogeneous collection of melting temperatures of other proteins at mixed pH, so no validation set resembled the test protein, and public and private scores came from two disjoint halves of the same small protein.",
+  "baseline": "Public notebooks computed a per-mutation score from a biophysical or learned predictor (ThermoNet v2, Rosetta relaxed energies, DeepDDG, RaSP, DeMaSk, pLDDT difference) and blended them; the deletion-specific ensemble, which the shake-up analysis names as what late joiners started from, stood at public 0.603 and private 0.509, which was below the private score of the Difference Features notebook (public 0.592, private 0.523). On their own, the RaSP notebook scored private 0.357 and the DeepDDG notebook 0.429.",
+  "what_separated_top": "Ranks 1, 3, 8, 11 and 13 drew on structure- and physics-derived quantities: Rosetta energies at all five, FoldX energies at ranks 3, 11 and 13, solvent accessibility at ranks 3 and 11, and voxelized local geometry at rank 8. Ranks 1, 3, 8 and 11 blended them with public notebooks or public models. Rank 8 also ranked each Rosetta energy term before summing; the write-ups of ranks 1, 2 and 3 do not mention ranking components. Ranks 2, 3 and 11 set blend weights on the public leaderboard too, so that alone did not separate them. The public leader (967th on private) went furthest: it fitted blend weights, feature selections and the recovered public test labels to a leaderboard computed on the first half of the residues, and lost that fit on the second half.",
+  "leaderboard_note": "Private rank 1 scored 0.54541, gold cutoff (rank 14) 0.52864, silver cutoff near rank 49 around 0.52413; ranks 32-42 (11 teams of the 35 in the silver zone) are tied at 0.52417, which suggests a shared public blend. The shake-up was large: the public leader stood at 0.865 public, with a submission that was not a final selection, and finished 967th on private, and the author of the shake-up analysis puts Spearman noise at about 0.025 per side on roughly 100 residues per split.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Private leaderboard, ranks 1-49 with scores and the write-up link attached to ranks 1, 2, 3, 6, 8, 11, 21."},
+    {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/overview", "kind": "competition_page", "access": "fetched", "note": "Returned the goal and background only; no metric, team count, dates or external-data rule."},
+    {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread list; 9 of 20 rows carried a title and URL, the rest showed only vote and comment counts."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "kaggle-solutions index entry 525: 2,482 teams, Featured, 2023, prize $25,000, metric field blank; lists write-ups at ranks 2, 3, 6, 8, 11."},
+    {"url": "https://blog.ml6.eu/predicting-enzym-heat-stability-5d72666aa1df", "kind": "blog", "access": "not_accessed", "note": "Third-party recap; the direct fetch returned no data within 30 seconds and was not retried through the proxy."}
+  ],
+  "solutions": [
+    {
+      "id": "novozymes-enzyme-stability-prediction/r1",
+      "rank": 1,
+      "team": "Eggplanck",
+      "medal": "gold",
+      "score": "0.54541 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/eggplanck-1st-place-solution-protein-as-a-graph", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion/375920", "kind": "kaggle_discussion", "access": "fetched", "note": "The author's own thread announcing the win and the bug in the GNN training code, with replies from ranks 11, 20 and others."}
+      ],
+      "summary": "Represented the protein as a graph of residues, with an edge between residues closer than a distance threshold and ESM2 (esm2_t33_650M_UR50D) embeddings of the wild-type and mutant sequences as node features, and read out a 3-layer Graph Isomorphism Network with concatenated layer outputs into an MLP. The submitted entry was a weighted blend of four public signals plus this GNN: Rosetta scores (weight 2), ThermoNet v2, RMSD from molecular dynamics, pLDDT difference and the GNN (weight 1 each).",
+      "key_points": [
+        "Graph Isomorphism Network over a residue contact graph with ESM2 node features; the mutated node's features and a global readout feed the head",
+        "Final blend: Rosetta 2, ThermoNet v2 1, MD RMSD 1, pLDDT difference 1, GNN 1",
+        "The GNN in the blend carried two bugs (near-identical predictions inside each mini-batch; wild-type features passed twice at test time) and scored public 0.295 / private 0.222 on its own; rank 11 suspects in the winner's thread that the bug acted as diversity, and no score of the blend without the GNN is given",
+        "A separate idea: the inverse information centrality of the mutated node alone scored public 0.37 / private 0.425",
+        "Best single GNN variants: public 0.365 / private 0.368 and public 0.315 / private 0.49",
+        "The author states plainly that the solution is first place but not the best solution, and that many participants held higher private scores they could not select"
+      ],
+      "what_didnt_work": [
+        "The author found the bugs only later (the pages give no date); the author expected them to cause a shake-down and the opposite happened",
+        "The GNN did not beat the public physics notebooks on its own"
+      ],
+      "stack": ["graph-isomorphism-network", "gin", "esm2", "rosetta", "thermonet", "plddt", "molecular-dynamics-rmsd", "weighted-blend"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/r2",
+      "rank": 2,
+      "team": "Muhammad Ahmed",
+      "medal": "gold",
+      "score": "0.54395 private (the write-up title reports 0.577 for an unselected submission)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/muhammad-ahmed-2nd-place-solution-private-lb-0-577", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "A solo weighted ensemble of the public positive-weight methods, with one deliberate twist: the ensemble of learned ML models was subtracted from the main ensemble rather than added, as a smoothing step that pulls extreme predictions back toward the middle. Weights were set on the public leaderboard because no training data resembled the test protein.",
+      "key_points": [
+        "Subtractive smoothing: adding the ML models to the positive-weight block lowered the score, so their ensemble was subtracted instead (example given: 0.9 minus 0.6 gives 0.3, closer to a truth of 0.5)",
+        "Weights were tuned on the public leaderboard, which the author names as forced, not preferred: weights should come from CV scores, but there was no similar training data",
+        "The smoothing was meant to avoid a shake-up: the author places the private rows mostly at about row 500 to row 1,600, where values made extreme by the public score could drop",
+        "About 30 submissions scored between 0.545 and 0.577 private, all above the 0.54395 that counted; the author does not say when those scores were seen",
+        "The author reports about 80 percent of three months of daily experiments did not reach the final solution"
+      ],
+      "what_didnt_work": [
+        "Combining the ML models directly with the positive-weight block lowered the score",
+        "Training a neural network to decide where to smooth: rejected because the training data came from other distributions",
+        "A log transform of the predictions: rejected because it was unclear which predictions needed smoothing"
+      ],
+      "stack": ["weighted-blend", "public-notebook-blend"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/r3",
+      "rank": 3,
+      "team": "Rongchu",
+      "medal": "gold",
+      "score": "0.54278 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/rongchu-3rd-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Built three XGBoost models on cleaned external mutation datasets and a feature set centred on the local geometry of the mutation site, then blended them with the public physics notebooks by hand-tuned weights. The feature design is the distinctive part: the 21 residues nearest the mutated one with their relative distances and angles, plus SASA, B-factor, a sigmoid-adjusted BLOSUM62, DeMaSk and ESM features.",
+      "key_points": [
+        "Three cleaned training sets: a 4,000+ row public table reduced to 1,800+ rows, a second set of wild types and mutants reduced to 986 mutations from 30 same-source same-pH groups, and a 14,656-mutation set kept only for its destabilising mutations (6,000+ rows), on the ground that the wild type is more stable than most mutants",
+        "Spatial features alone: public 0.404 / private 0.432; adding SASA raised private to 0.489",
+        "Three targets across models: Tm rank (XGB_v1, 298 features, public 0.52132 / private 0.46642), and ddG as a target to enlarge the training set (private 0.43294)",
+        "Blend with the public notebooks (3D geometry, FoldX, ThermoNet v2, Rosetta, MD RMSD, pLDDT difference), weights raised by hand until the score stopped improving: 0.614 public / 0.542 private",
+        "Three Bio ProteinAnalysis features added about 0.005 public",
+        "DeMaSk was computed on the test wild type and reused for training, because per-wild-type DeMaSk was infeasible"
+      ],
+      "what_didnt_work": [
+        "A deletion-specific ensemble for deletion mutants gave about the same as setting deletions to the mean of substitutions",
+        "The model with the best public score (XGB_v1, 0.521) was among the weaker ones on private (0.466)",
+        "MSE and Spearman correlated weakly: best MSE was around 0.26 with little bearing on the ranking score"
+      ],
+      "stack": ["xgboost", "esm", "sasa", "blosum62", "demask", "foldx", "rosetta", "thermonet", "b-factor", "weighted-blend"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/r6",
+      "rank": 6,
+      "team": "Shujun",
+      "medal": "gold",
+      "score": "0.53265 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/shujun-my-incredibly-lucky-6th-place-solution-w-co", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "Joined four weeks before the deadline and put 0.8 of the weight on the public deletion-specific ensemble (public 0.603) and 0.2 on an 8-fold rotation-, translation- and permutation-equivariant network (e3nn) over the atoms within range 8 of the mutated residue, averaged over AlphaFold and Rosetta-relaxed structures. The author titles the write-up as lucky and says most of the ensemble is public work.",
+      "key_points": [
+        "e3nn over atom types and coordinates centred on the mutated residue, node features carrying residue type and a mutant/wild-type flag; the rest of the pipeline follows the ThermoNet notebook",
+        "Final blend: 0.8 public deletion-specific ensemble plus 0.2 e3nn (8 folds)",
+        "Predictions averaged over AlphaFold structures and Rosetta-relaxed structures",
+        "The standalone e3nn scored private 0.362 / public 0.346, below ThermoNet on both boards"
+      ],
+      "what_didnt_work": [
+        "The e3nn did not stand on its own; the author attributes this partly to never having used e3nn before",
+        "The rotation-equivariant model underperformed the plain 3D-convolution approach of ThermoNet"
+      ],
+      "stack": ["e3nn", "equivariant-network", "thermonet", "alphafold2", "rosetta-relax", "public-notebook-blend"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/r8",
+      "rank": 8,
+      "team": "QuData (synset, alexz0, kerrit, semenb)",
+      "medal": "gold",
+      "score": "0.532 private, 0.612 public",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/qudata-8-th-place-solution-avgp3-rosetta", "kind": "kaggle_writeup", "access": "fetched", "note": "Reached from the old address https://www.kaggle.com/c/novozymes-enzyme-stability-prediction/discussion/376070, which redirects here."}
+      ],
+      "summary": "Pruned a 3D ResNet over voxelized structure features down to a model with no learned parameters at all: average the input over the spatial axes and return the negated hydrogen-bond-donor channel. This AVGP3 reached public 0.482 against the ResNet's 0.488. They also turned the 20 Rosetta energy terms into 20 separate rankings combined by the pose-energy-table weights, and blended both with the public ensembles.",
+      "key_points": [
+        "Iterative pruning of a 3D ResNet (public 0.488) left `x.mean(axis=(2,3,4))` and the negated hbond_donor channel at public 0.477; molekulekit features at boxsize 16, voxelsize 0.5 raised it to 0.482",
+        "RankedRosetta: a prediction per Rosetta energy term, combined with the table's own weights, with the formula changed from rank of the weighted sum to the weighted sum of ranks (public 0.338 alone)",
+        "Rosetta plus AVGP3 at equal weight: public 0.590 / private 0.540, which would have been 4th; it was not selected",
+        "Submitted blend: 0.95*(0.9*(0.8*deletion-specific + 0.2*AVGP3) + 0.1*RankedRosetta) + 0.05*RaSP, public 0.616 / private 0.532",
+        "The team's conclusion is that thermostability here was driven by Rosetta energies across the whole molecule plus the averaged hydrogen-bond-donor signal near the mutation"
+      ],
+      "what_didnt_work": [
+        "The 3D ResNet gave no advantage over its own degenerate pruned form",
+        "RankedRosetta alone was weak (public 0.338) and helped only as a small blend component",
+        "The late RaSP addition contributed about 0.001 public",
+        "They did not select the Rosetta + AVGP3 blend that would have placed 4th on private"
+      ],
+      "stack": ["voxel-features", "molekulekit", "3d-resnet", "rosetta", "rasp", "rank-blending", "public-notebook-blend"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/r11",
+      "rank": 11,
+      "team": "Tilii",
+      "medal": "gold",
+      "score": "0.52967 private, 0.604 public",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/tilii-11th-place-solution", "kind": "kaggle_writeup", "access": "fetched"}
+      ],
+      "summary": "The most data-curation-heavy of the gold solutions: 2,964 measured dTm mutants assembled by hand with residue numbering checked and a physiologically relevant pH chosen, AlphaFold2 models built for the 2,964 train and 2,335 test mutants (about the last 300 models were unfinished when the write-up was posted), about 50 structural features, FoldX, ddg_monomer and pmut_scan energies, and ESM2 and ProtT5 embeddings differenced between mutant and wild type, fed to LightGBM and TabNet. The final submission was an equal-weight average of that blend with public single-signal models.",
+      "key_points": [
+        "Energy-based features (FoldX, ddg_monomer, pmut_scan) ranked highest in the LightGBM SHAP analysis, ahead of the PCA components of the language-model embeddings",
+        "pmut_scan alone scored public 0.499 and FoldX alone about 0.47, which the author gives as the reason to run the physics programs at all",
+        "Validation: dTm-stratified 75:25 split with 10-fold CV, CV about 0.6 and 0.65 on the held-out part, while the same models scored 0.45-0.5 public, so the CV did not transfer to this protein",
+        "Symmetrization by negating dTm and the paired quantities; structural features alone reached about 0.5 in 10-fold CV",
+        "5 LightGBM plus 2 TabNet blend: public 0.531 / private 0.511; final equal-weight blend with ThermoNet V3, pmut_scan (0.499), SASA (0.453) and residue depth (0.42) models: public 0.604 / private 0.529",
+        "The author states that pLDDT values and B-factors are not predictive of thermal stability"
+      ],
+      "what_didnt_work": [
+        "Models trained on general mutation data did not translate to this nuclease despite higher CV",
+        "Over 20 blends holding 2-3 TabNet models scored in the high 0.53s private but were not selected, because their public scores were lower",
+        "Blend weights had to be set on public LB scores alone, since no out-of-fold predictions existed for blending; the author says that blending always involves luck"
+      ],
+      "stack": ["lightgbm", "tabnet", "foldx", "rosetta-ddg-monomer", "pmut-scan", "esm2", "prott5", "alphafold2", "sasa", "residue-depth", "thermonet"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/r13",
+      "rank": 13,
+      "team": "The R&D Team (post by Robert Hatch, shown as 13th)",
+      "medal": "gold",
+      "score": "0.52890 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion/376700", "kind": "kaggle_discussion", "access": "fetched", "note": "Post-competition thread 'Rosetta and FoldX to predict single point mutations'; the rank badge on the author reads 13th, the leaderboard row for rank 13 reads 'The R&D Team'."}
+      ],
+      "summary": "Ran Rosetta and FoldX over the 2,335 substitution variants and published the per-run public and private scores, including the ensembling of several runs over slightly varied baseline PDB structures. In its Rosetta and its FoldX comparison, averaging runs scored higher on private and slightly lower on public than the chosen run; for Rosetta the author took the run that was better on public, not the mixture.",
+      "key_points": [
+        "Rosetta, the run chosen by public score: public 0.509 / private 0.446; a mixture of two-thirds that run and one-third a weaker earlier run: public 0.502 / private 0.454",
+        "FoldX, chosen run: public 0.475 / private 0.421; a four-run FoldX ensemble: public 0.474 / private 0.432, that is 11 private points for 1 public point",
+        "Only 2,336 values are real physics predictions (the wild type plus 2,335 substitutions); deletions would need a different technique",
+        "Answering a sceptic who argued the energy functions were built around single proteins and may not generalise, the author holds that Rosetta's relative ranking against random mutations is what the Spearman metric needs"
+      ],
+      "what_didnt_work": [
+        "Choosing the single best run by public score, which the author says is probably slightly overfit",
+        "FoldX is no longer reproducible for the author: the site was down and the licence expired"
+      ],
+      "stack": ["rosetta", "foldx"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/r21",
+      "rank": 21,
+      "team": "Novozymous (author handle elcaiseri)",
+      "medal": "silver",
+      "score": "0.52568 private, 0.59749 public",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/novozymous-21st-place-solution-representation-is-a", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://github.com/elcaiseri/Novozymes-Enzyme-Stability-Prediction", "kind": "github", "access": "not_accessed", "note": "Code repository linked from the write-up; not fetched."}
+      ],
+      "summary": "Joined 20 days before the deadline and built everything on top of the public ThermoNet v2 notebook: took the fully connected layers of that network as a representation, fed them to XGBoost, then ensembled that with the ThermoNet notebook itself and with a Difference Features notebook. The inference step applied np.exp to widen the narrow ddG range so that fewer predictions tie under Spearman.",
+      "key_points": [
+        "ThermoNet v2 baseline: single fold public 0.494, ten folds public 0.582",
+        "XGBoost on the network's FC-layer representation: single fold public 0.46987 / private 0.4455, ten folds public 0.49001 / private 0.45407, below the baseline on public",
+        "Ensemble with ThermoNet: public 0.5887 / private 0.5026; adding Difference Features: public 0.59749 / private 0.52441",
+        "np.exp on the predictions plus a 0.333 quantile filter to widen the range and reduce ties",
+        "No CV scores anywhere in the write-up, and no discussion of the shake-up"
+      ],
+      "what_didnt_work": [
+        "The write-up lists no failed approaches; the XGBoost representation stage scored below the baseline it was built on and the author does not address this"
+      ],
+      "stack": ["thermonet", "xgboost", "difference-features", "public-notebook-blend"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/r967",
+      "rank": 967,
+      "team": "Chris Deotte",
+      "medal": "none",
+      "score": "private 0.496 as submitted (0.520 with the ranking bug corrected), public 0.865",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/chris-deotte-1st-place-public-shakedown-to-967th-p", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion/376807", "kind": "kaggle_discussion", "access": "fetched", "note": "The same author's 'Shakeup Explained' thread, with the per-notebook public/private table and the noise analysis."}
+      ],
+      "summary": "First on the public leaderboard, 967th on private. The write-up is the competition's reference document: 41 single features with their public and private scores, the residue-position split between the public and private halves, the leaderboard probing that recovered public test labels, and the ranking bug that cost private score. The author's unselected random forest on 41 features would have won.",
+      "key_points": [
+        "The public test covers the first half of the residues and the private test the second half, about 100 residues and 1,200 mutations each; a submission with only 100 distinct per-residue values still scored public 0.720",
+        "Probing: an all-zero public submission errors without using quota, which exposes the split; an optimization over about 350 downloaded public-notebook submissions plus the author's own probing submissions (5 per day) recovered much of the public labels, reaching public 0.865. That submission served as a training target and was not a final selection",
+        "The public/private tables invert for whole families of features: SASA wt+mut public 0.420 / private 0.487 and SA backbone 0.297 / 0.420, against ESM 0.234 / 0.107, ESM mutation probability 0.210 / 0.065, continuous BLOSUM62 0.315 / 0.207, gemme 0.352 / 0.260, pLDDT 0.291 / 0.209",
+        "The simplest gold-level recipe named by the author: 50 percent Rosetta energy and 50 percent RSASA (wild type and mutant), public 0.556 / private 0.542, that is 3rd place",
+        "Blending normalized values instead of ranks worked for public and did not generalize to private; the rankdata fix, applied after the fact, moves the selected hill-climb submission from private 0.496 to 0.520",
+        "Unselected random forest with 41 features and default settings: private 0.546, above the winner; with depth 4, tried after the competition, 0.558. The two selected hill-climb submissions scored private 0.496 and 0.495; corrected, they would have placed 198th and 227th",
+        "Deletion rows were predicted as the minimum stability at that residue position",
+        "Per starting notebook: Difference Features private 0.523 / public 0.592, ThermoNet+Rosetta 0.517 / 0.582, Deletion Specific Ensemble 0.509 / 0.603; the author names the last as what late joiners started from",
+        "Methods scoring below about public 0.200 are noise (a random submission scored 0.215); blending them raises public and lowers private"
+      ],
+      "what_didnt_work": [
+        "Hill climbing on public LB with positive and negative weights: public 0.645, private 0.495 as submitted, 0.517 with the ranking bug corrected",
+        "Z-score normalization before ensembling, which worked for public and did not generalize",
+        "Group CV over residue bins ranked random forest and hill climbing as equal while their private scores differed widely; pre-selecting features by public LB made the CV leaky",
+        "The label probing produced noise for the private rows"
+      ],
+      "stack": ["hill-climbing", "random-forest", "rsasa", "sasa", "rosetta", "thermonet", "rasp", "demask", "esm", "lb-probing"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "novozymes-enzyme-stability-prediction/i1",
+      "title": "Rank each component before blending it, because Spearman only sees order and raw-value blending lets one scale dominate",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 8 changed its Rosetta combination from the rank of the weighted sum of the 20 energy terms to the weighted sum of the ranks of each term, and blended that with its other components (a weight of about 0.1 in the submitted blend).",
+      "field_did": "Rank 967, first on public, blended normalized values with the rule (tm - mean) / std; it names this as a bug, reports that this worked for public and did not generalize to private, and that converting every submission to ranks over the 2,413 rows moves its selected hill-climb submission from private 0.496 as submitted to 0.520. Rank 21 went the other way and applied np.exp to widen its prediction range, a value transform that Spearman is blind to except through ties.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric is Spearman, so only the order of the 2,413 predictions counts. Components here spanned very different scales (Rosetta energies, solvent accessibility in square angstroms, network logits), and an unranked blend hands the order to whichever component has the widest spread, usually the one with the heaviest tail rather than the one with the best signal.",
+      "impact": "Rank 967: private 0.496 to 0.520 from ranking before the blend, about three quarters of the gap between its submitted score and the gold cutoff of 0.52864. Rank 8 reports no score for the old formula next to the new one's public 0.338.",
+      "transfer": "Under a rank-correlation metric, convert every component to ranks before you weight it, and do not spend effort on monotone value transforms of the final prediction except to break ties.",
+      "ranks": [8],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/qudata-8-th-place-solution-avgp3-rosetta", "note": "RankedRosetta section: the formula changed from rank of the weighted sum to the weighted sum of ranks."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/chris-deotte-1st-place-public-shakedown-to-967th-p", "quote": "We needed to rank submissions before ensemble with `sub.tm = rankdata( sub.tm )`.", "note": "Bug section of the public-1st write-up."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/leaderboard", "note": "Gold cutoff: rank 14 at 0.52864."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["spearman", "rankdata", "rank averaging", "blending", "normalization", "ties"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/i2",
+      "title": "Physics energy functions and solvent accessibility carried the signal that survived the residue split, while sequence language-model scores collapsed on the private half",
+      "category": "domain_knowledge",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 11 modelled wild types and mutants with AlphaFold2, computed FoldX, Rosetta ddg_monomer and pmut_scan energies, and found the energy features highest in its SHAP ranking, ahead of the language-model embeddings; pmut_scan alone scored public 0.499. Rank 13 published Rosetta and FoldX runs at public 0.509 and 0.475 (private 0.446 and 0.421). Rank 8 reduced a 3D network to the averaged hydrogen-bond-donor channel of the voxelized structure (public 0.477) and blended it with its ranked Rosetta terms, at a weight of only about 0.1, and a public ensemble at about 0.7. Rank 3 added SASA to its spatial features and moved private from 0.432 to 0.489. Rank 1 gave Rosetta double the weight of every other component.",
+      "field_did": "Rank 21, silver, built its whole solution on a learned predictor's internal representation plus ThermoNet and difference features, names no physics energies in its write-up, and reached private 0.524. Rank 967's feature table shows what the sequence-only signals did across the split: ESM public 0.234 / private 0.107, ESM mutation probability 0.210 / 0.065, continuous BLOSUM62 0.315 / 0.207, gemme 0.352 / 0.260, against SASA wt+mut 0.420 / 0.487 and SA backbone 0.297 / 0.420.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test set is one protein split by residue position, so a feature only helps if it means the same thing on the second half of the chain as on the first. A free energy change computed from the structure is defined per residue and transfers; an evolutionary conservation score depends on how well the alignment covers that stretch of the sequence, and that coverage differs between the halves.",
+      "impact": "Rank 967: a 50/50 blend of Rosetta energy and relative SASA alone reaches public 0.556 / private 0.542, which was 3rd place. Rank 3: private 0.432 to 0.489 from adding SASA. Rank 11: pmut_scan alone public 0.499.",
+      "transfer": "When the target is a physical property of a single structure and the test set is one molecule, compute first-principles quantities (energies, accessibility, local packing) before reaching for a pretrained sequence model, and check each candidate feature's score on both halves of whatever split you have.",
+      "ranks": [11, 13, 8, 3, 1],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/tilii-11th-place-solution", "quote": "energy-based features (FoldX, ddg_monomer and pmut_scan scores) were most important", "note": "SHAP feature importance section."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion/376700", "note": "Per-run Rosetta and FoldX public and private scores."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/chris-deotte-1st-place-public-shakedown-to-967th-p", "note": "Single-feature table of public and private scores for 41 features."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/qudata-8-th-place-solution-avgp3-rosetta", "note": "Pruned hydrogen-bond-donor model and the submitted blend formula."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/rongchu-3rd-place-solution", "note": "Private 0.432 to 0.489 from adding SASA."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/eggplanck-1st-place-solution-protein-as-a-graph", "note": "Blend weights: Rosetta 2, every other component 1."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["rosetta", "foldx", "pmut_scan", "sasa", "rsasa", "ddg", "esm", "protein language model", "biophysics"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/i3",
+      "title": "The public leaderboard scored the first half of the protein's residues and the private the second, so weights fitted on it were fitted to a different sample",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 2 set weights on the public leaderboard but expected them to overfit: it places the private rows mostly at about row 500 to row 1,600, where values made extreme by the public score could drop, and subtracted its ML ensemble as smoothing to avoid a shake-up. Rank 11 states that blend weights had to come from public scores because no out-of-fold predictions existed, and says that blending always involves luck.",
+      "field_did": "Rank 967 recovered public test labels by optimizing over about 350 downloaded public-notebook submissions plus its own probing submissions, which reached public 0.865, and hill-climbed blend weights on the public side; its two selected submissions (public 0.609 and 0.645) scored private 0.496 and 0.495. Its experiment of hill-climbing from the deletion-specific notebook raised public from 0.603 to 0.618 while private moved only 0.509 to 0.522, below the 0.523 of the Difference Features notebook. Rank 13, a gold team, also took the Rosetta run that was better on public, and the mixture of runs it passed over was better on private (0.454 against 0.446).",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Each half holds about 100 distinct residues, so Spearman on either side fluctuates by roughly 0.025 by the shake-up analysis. A weight chosen because it adds 0.01 public is inside that noise, and worse, it is fitted to residues 16-123 while the score that counts comes from residues 124-221.",
+      "impact": "Rank 967: selected submissions at public 0.609 and 0.645 scored private 0.496 and 0.495 (0.520 and 0.517 with its ranking bug corrected); hill climbing moved public +0.015 for private +0.013 against a 0.523 alternative. Rank 11: 20+ unselected blends in the high 0.53s private against a selected 0.529.",
+      "transfer": "Before fitting anything to a public leaderboard, work out what the split separates; when it separates regions, time or groups rather than drawing at random, treat public score differences smaller than the metric's own noise as no information and prefer the component you can justify physically.",
+      "ranks": [2, 11],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/muhammad-ahmed-2nd-place-solution-private-lb-0-577", "quote": "even if we overfit the public LB, we might drop the private LB.", "note": "Section on why smoothing was added."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/tilii-11th-place-solution", "note": "Blending section: weights from public LB alone; blending described as always involving luck."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/chris-deotte-1st-place-public-shakedown-to-967th-p", "note": "Label probing, the two selected submissions with public and private scores, and the residue ranges 16-123 and 124-221."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion/376700", "quote": "On public the first was better, so I took that.", "note": "Rank 13 on its Rosetta run against the mixture of runs."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion/376807", "quote": "The main reason for the shakeup is small public test and small private test", "note": "Shakeup Explained, with the residue-position split and the per-notebook table."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["shake-up", "public leaderboard", "overfitting", "residue split", "lb probing", "validation"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/i4",
+      "title": "High cross-validation on general mutation data did not carry over to this one enzyme: rank 11 measured the gap, and rank 2 set its weights without CV",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 11 built a dTm-stratified 75:25 split with 10-fold CV over 2,964 curated mutants, measured CV about 0.6 and 0.65 on the held-out part, saw the same models score 0.45-0.5 on the public leaderboard, and concluded the general models did not translate to this protein; it used them as members of a blend with public single-signal models. Rank 2 says that weights should be set on CV scores, but that without similar training data it had to set them on the public leaderboard. Rank 3 notes separately that there was not much correlation between MSE and Spearman.",
+      "field_did": "Rank 967 tried Group 2 Fold and GroupKFold over residue bins; random forest and hill climbing scored alike in the GroupKFold runs (0.539-0.580 against 0.555-0.601) and differed widely on private (0.546 against 0.496 as submitted), and selecting features by their public score beforehand made the CV leaky. It summarizes the competition as a don't-overfit contest with no local validation.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The supplied training table mixed proteins, pH values, measurement sources and residue numbering conventions, so a cross-validated score measures how well a model interpolates that mixture, not how well it orders single mutations of one nuclease. A number that moves with neither the public nor the private score is worse than no number, because it invites you to keep the model that scores best on it.",
+      "impact": "Rank 11: CV 0.6 and held-out 0.65 against public 0.45-0.5 and a 0.511 private for the LightGBM plus TabNet blend. Rank 3: best MSE about 0.26, on data it does not name, with little relation to Spearman.",
+      "transfer": "When the test set is one entity and the training data is a pooled collection of other entities, hold out whole entities, and if the resulting score still fails to track the leaderboard, say so and fall back to signals you can justify without fitting, rather than selecting on a CV that measures a different task.",
+      "ranks": [11, 2, 3],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/tilii-11th-place-solution", "quote": "that didn't translate to Novozyme's protein", "note": "On the general-training LightGBM and TabNet models with higher CV."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/muhammad-ahmed-2nd-place-solution-private-lb-0-577", "quote": "we don't have similar training data so I had to set the weights based on public LB.", "note": "Validation section."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/chris-deotte-1st-place-public-shakedown-to-967th-p", "quote": "It was a \"don't overfit\" comp without any local validation", "note": "Group CV experiments section."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/rongchu-3rd-place-solution", "quote": "there's not much correlation between mse and Spearman's coefficient", "note": "Best MSE 0.26+."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["cv lb mismatch", "group kfold", "leaky feature selection", "no local validation", "spearman vs mse"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/i5",
+      "title": "Ranks 3 and 11 cleaned outside mutation data by source, pH and structure match before training on it, though neither measured what the cleaning gained",
+      "category": "external_data",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 3 took three public mutation collections and cut each one: 4,000+ rows to 1,800+ by dropping duplicates, deletions and rows that did not match the PDB and keeping groups with more than 20 mutations; a second set of wild types and mutants to 986 mutations from 30 groups of one source and one pH; and a 14,656-mutation set to 6,000+ rows by keeping only destabilising mutations, since the wild type is more stable than most mutants. Rank 11 assembled 2,964 measured dTm mutants by hand, checking residue numbering and choosing a physiologically relevant pH, and modelled wild types and mutants with AlphaFold2 (2,964 training and 2,335 test variants, with about the last 300 models unfinished when it posted).",
+      "field_did": "Rank 21 (silver) built on the public ThermoNet v2 notebook and its FC-layer representation, and its write-up does not say what data the model was trained on. Rank 6 trained its e3nn on the dataset compiled by the ThermoNet notebook, without curating data of its own, and states most of its ensemble comes from public notebooks, calling the result lucky. Rank 967 fitted its models to public test labels recovered by probing, on features and public outputs, and notes that no training data similar to the test data was supplied.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Melting temperatures pooled from different laboratories are not comparable: they shift with pH, buffer and measurement method, and the residue indices in the published tables often disagree with the structure files. Fitting a model to the raw pool teaches it the differences between experiments; restricting to groups that share a source and a pH, and regenerating structures consistently, leaves the part of the variance that is about the mutation.",
+      "impact": "Rank 3: spatial features alone public 0.404 / private 0.432, plus SASA private 0.489; its three XGB models blended with public notebooks reached private 0.542. Rank 11: structural features alone about 0.5 in 10-fold CV. Neither reports the score of the uncleaned pool.",
+      "transfer": "When outside measurements of the same quantity exist but come from many experiments, group them by their experimental conditions and keep only internally consistent groups, and regenerate the auxiliary inputs (here, structures) with one pipeline for train and test, before judging whether the external data helps.",
+      "ranks": [3, 11],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/rongchu-3rd-place-solution", "quote": "Since the wild type is more stable than most mutants, we kept only unstable mutations", "note": "Data cleaning section, D1 to D3."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/tilii-11th-place-solution", "note": "Training data section: 2964 curated mutants, residue numbering checked, pH chosen, AlphaFold2 models built for train and test."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/novozymous-21st-place-solution-representation-is-a", "note": "The silver solution's pipeline: the public ThermoNet notebook, XGBoost on its FC layers, and a Difference Features notebook."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/shujun-my-incredibly-lucky-6th-place-solution-w-co", "quote": "I used the same dataset compiled by the thermonet notebook", "note": "Training data of the rank 6 e3nn."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["external data", "data cleaning", "ph", "alphafold2", "residue numbering", "ddg", "dtm"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/i6",
+      "title": "Of the three common starting notebooks, the one with the best public score had the worst private score, and top teams blended it or its rivals with components of their own",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 3 and rank 1 blended the ThermoNet and Rosetta family of public outputs with their own models and reached private 0.542 and 0.545. Rank 8 blended the deletion-specific ensemble with its own AVGP3 and ranked Rosetta terms, and its unselected equal-weight Rosetta plus AVGP3 blend stood at private 0.540 against the submitted 0.532.",
+      "field_did": "The shake-up analysis by rank 967 gives the three common starting notebooks as Difference Features (public 0.592 / private 0.523), ThermoNet plus Rosetta energy (0.582 / 0.517) and the deletion-specific ensemble (0.603 / 0.509), and states that the late joiners began with the deletion-specific one, the best public notebook at the time. Ranks 32 to 42 of the final leaderboard, 11 silver places, are tied at 0.52417, which suggests a shared public blend. Rank 6 put 0.8 of its weight on the deletion-specific ensemble and titles its own write-up as incredibly lucky.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With no local validation, a public notebook is a prior that most of the field adopts wholesale, and the public score that makes one notebook popular is the quantity least related to the private half. A team whose components are all downstream of one such notebook inherits its private score and can only move within the noise around it.",
+      "impact": "Difference Features private 0.523 against Deletion Specific private 0.509, a gap larger than the whole silver zone's spread. Rank 8: private 0.540 unselected against 0.532 selected; rank 967: private 0.546 for an unselected random forest against 0.496 selected (0.520 with its ranking bug corrected).",
+      "transfer": "When you build on a public notebook under an unreliable leaderboard, keep at least one strong component that is independent of it, and when you choose final submissions prefer the one whose components disagree with each other over the one with the best public score.",
+      "ranks": [3, 1, 8],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion/376807", "note": "Table of the three starting notebooks with public and private scores and the note on what late joiners used."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/qudata-8-th-place-solution-avgp3-rosetta", "quote": "But unfortunately we didn't choose this result in the final submission.", "note": "On the Rosetta plus AVGP3 blend at private 0.540."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/rongchu-3rd-place-solution", "note": "Ensemble section listing the public components and their individual public and private scores."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/eggplanck-1st-place-solution-protein-as-a-graph", "note": "Rank 1's blend of public notebooks and its own GNN."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/chris-deotte-1st-place-public-shakedown-to-967th-p", "quote": "In retrospect, the random forest was the best and achieved private LB 546 first place.", "note": "Unselected random forest against the two selected hill-climb submissions."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/leaderboard", "note": "Rank 1 at 0.54541, the tie at 0.52417 over ranks 32-42, silver zone 0.52782 to 0.52413."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["public notebook", "submission selection", "shake-up", "starting point", "diversity"]
+    },
+    {
+      "id": "novozymes-enzyme-stability-prediction/i7",
+      "title": "Gold teams kept components that look weak alone; rank 11 credits them with diversity, but none of the write-ups gives the winning blend without its weak part",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 kept a graph network in the blend that scored public 0.295 and private 0.222 on its own, and later found it carried two training bugs; rank 11 replied in that thread that the bug likely supplied diversity and that its own 15 or more TabNet models scored only about 0.45-0.48 public yet helped its ensemble a great deal. Rank 8 kept RankedRosetta at public 0.338 as a 0.1 weight. Rank 6 added an 8-fold e3nn at private 0.362 to a public blend at 0.2 weight and finished 6th.",
+      "field_did": "Rank 967's hill climbing, driven by public score alone, pulled in many components with public 0.200 or higher and its author concludes afterwards that anything below about public 0.200 is noise that raises public and lowers private; the field had no way to separate a genuinely diverse weak component from a noisy one without a validation set, and eleven silver teams tied at 0.52417, which suggests a shared recipe.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Under Spearman on one protein, the strong components (Rosetta, ThermoNet, SASA) all read the same local structure and err together on the same residues. A component built from another representation entirely, even a weak or broken one, moves a different subset of pairs and the errors partly cancel; what distinguishes useful diversity from noise is whether the component clears the metric's noise floor at all.",
+      "impact": "Rank 1 won at private 0.545 with a component at private 0.222 inside the blend; the score of the blend without it is not reported. Rank 967: components under public 0.200 scored between -0.200 and 0.200 private, that is noise.",
+      "transfer": "Keep weak components whose representation differs from the rest of the ensemble, but set a floor from the metric's noise level (estimate it by scoring a random submission) and drop anything beneath it, instead of judging each component by its own leaderboard score.",
+      "ranks": [1, 11, 8, 6],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion/375920", "quote": "I suspect that this bug provided some model diversity.", "note": "Reply by the rank 11 author in the winner's thread, with the TabNet comparison."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/eggplanck-1st-place-solution-protein-as-a-graph", "note": "Blend weights and the public 0.295 / private 0.222 score of the bugged GNN."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/discussion/376807", "quote": "Methods that score less than about LB 200 are mostly pure noise.", "note": "Noise floor measured against a random submission at 0.215."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/qudata-8-th-place-solution-avgp3-rosetta", "note": "RankedRosetta at public 0.338 and its 0.1 weight in the submitted blend."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/writeups/shujun-my-incredibly-lucky-6th-place-solution-w-co", "note": "0.8 public notebook plus 0.2 e3nn; e3nn alone private 0.362 / public 0.346."},
+        {"url": "https://www.kaggle.com/competitions/novozymes-enzyme-stability-prediction/leaderboard", "note": "Rank 1 at 0.54541 and the tie at 0.52417."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["ensemble diversity", "weak learners", "noise floor", "hill climbing", "blending"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "fable",
+    "sources_fetched": 15,
+    "limitations": "The overview page returned only the goal and background, so the metric (Spearman correlation) comes from the write-ups and search summaries and the team count (2,482) from the kaggle-solutions index; neither could be confirmed on a Kaggle page. The leaderboard extract stopped at rank 49 and gave no team total. Ranks 4, 5, 7, 9, 10, 12 and 14 have no write-up linked from the leaderboard and were not read, so the gold zone is covered by ranks 1, 2, 3, 6, 8, 11 and 13. The rank 13 entry rests on a post-competition thread whose author shows a 13th-place badge; the leaderboard row for rank 13 reads 'The R&D Team', and whether the author posted for that team or ranked 13th separately could not be established. Team names for ranks 1, 6, 11 and 21 are the leaderboard entries, which are handles. A third-party recap (ML6 blog) did not answer a direct fetch and was not read. No lower-rank write-up between ranks 22 and 966 could be found, so the contrast outside the medal zone rests on the public-1st / private-967th write-up and its shake-up analysis, both by the same author."
+  }
+}
