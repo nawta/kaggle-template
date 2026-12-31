@@ -22,6 +22,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import statistics
 import subprocess
 import sys
@@ -63,6 +64,8 @@ class Waves:
     """waves.json. A wave is a list of slugs; its number is its place in `competitions`.
 
     A wave counts as updated once an update lists it. `seed_patterns` are patterns written outside any update.
+    `updates` are in the order in which they were accepted: the number of an update is its place, and the note of a
+    second pass names the waves of the updates that come after it.
     """
 
     competitions: list[list[str]]
@@ -426,11 +429,16 @@ def notes(view: View, rows: list[Row]) -> list[str]:
     return lines
 
 
+SECOND_PASS_NOTE = re.compile(r"# update \d+: a second pass .* earlier waves: (none|\d+(?:, \d+)*)$")
+
+
 def second_pass_notes(view: View) -> list[str]:
     """One line per second pass: what it created, which no row shows, and the waves that were updated after it.
 
-    A wave that is updated after a second pass can find a rule already written that its own update would have
-    created, so its created_rules do not compare with those of the waves before the pass.
+    A second pass changes more than its own count. It adds older citations to rules that exist, so a rule can move to
+    an earlier wave in a table printed after the pass. And a wave that is updated after it can find a rule already
+    written that its own update would have created or completed, so neither count of that wave compares with the
+    waves before the pass.
     """
     updates = view.waves.updates
     lines = []
@@ -440,11 +448,18 @@ def second_pass_notes(view: View) -> list[str]:
         later = sorted(wave for other in updates[number + 1 :] for wave in other.waves)
         lines.append(
             f"# update {number}: a second pass over insights of waves that earlier updates covered created "
-            f"{update.surviving(view.patterns)} rules; they are in no created_rules cell above, and new_rules counts "
-            f"them in the wave of their second competition; waves updated after it: "
+            f"{update.surviving(view.patterns)} rules (in no created_rules cell above; new_rules counts each one that "
+            f"cites checked insights of two competitions, in the wave of the second). It can also move an older rule "
+            f"to an earlier wave. Waves updated after it, whose rule counts do not compare with earlier waves: "
             f"{', '.join(map(str, later)) or 'none'}"
         )
     return lines
+
+
+def waves_after_a_second_pass(notes: list[str]) -> list[int]:
+    """The waves that the notes of second passes name as updated after one. kb_saturation_plot.py names them too."""
+    named = [match[1] for match in map(SECOND_PASS_NOTE.match, notes) if match and match[1] != "none"]
+    return sorted({int(wave) for waves in named for wave in waves.split(", ")})
 
 
 def size_note(rows: list[Row]) -> str:

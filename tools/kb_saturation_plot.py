@@ -6,7 +6,9 @@ Related: tools/kb_saturation.py prints the table and owns its format. This scrip
 copy, prints the same counts again with the code of kb_saturation.py and refuses the copy when a
 line differs, so the figure shows the numbers of the table that names its commit in the first line.
 It cannot tell whether that first line was swapped for another commit: it checks the table against
-itself, not against the repository.
+itself, not against the repository. For the same reason it takes the note of a second pass as it
+stands: the waves that the note names as updated after the pass are named above the lower panel,
+because their counts do not compare with the waves before it.
 
 Usage:
     python3 tools/kb_saturation_plot.py docs/kaggle_kb_saturation/series_<commit>.tsv docs/figs/kaggle_kb_saturation
@@ -62,6 +64,7 @@ PRINTED_AFTER_AN_UPDATE = ("update", "new_rules", "under_earlier_rule", "under_n
 class Series:
     commit: str
     rows: list[Row]
+    after_second_pass: tuple[int, ...] = ()  # waves that a note of the table names as updated after a second pass
 
 
 @dataclass(frozen=True)
@@ -188,7 +191,7 @@ def read_series(path: Path) -> Series:
         raise ValueError(f"{path}: the line about the size of the table is missing or differs; the table gives: {size}")
     if [note for note in notes if note.startswith(FIT_LINES)] != [fit]:
         raise ValueError(f"{path}: the line about the power law is missing or differs; the table gives: {fit}")
-    return Series(commits[0], rows)
+    return Series(commits[0], rows, tuple(kb_saturation.waves_after_a_second_pass(notes)))
 
 
 def wave_rate(row: Row) -> float | None:
@@ -272,7 +275,12 @@ def rate_plan(series: Series) -> RatePlan:
         for row in series.rows[:first]
         if row.update is not None
     ]
-    first_line = [f"not drawn: {', '.join(earlier)}" if earlier else "", waiting(series.rows)]
+    after = list(series.after_second_pass)
+    first_line = [
+        f"not drawn: {', '.join(earlier)}" if earlier else "",
+        waiting(series.rows),
+        f"{spans(after)} updated after a second pass: not comparable with earlier waves" if after else "",
+    ]
     return RatePlan(
         wave_runs=[[(wave, rate[wave]) for wave in piece] for piece in runs(shown)],
         wave_labels=[(wave, rate[wave]) for wave in shown[-2:]],
@@ -282,7 +290,7 @@ def rate_plan(series: Series) -> RatePlan:
         last_wave=series.rows[-1].wave,
         subtitles=(
             "; ".join(part for part in first_line if part),
-            f"each wave as counted at commit {series.commit[:7]}; a later pattern update can raise an earlier wave",
+            f"each wave as counted at commit {series.commit[:7]}; a later pattern update can change an earlier wave",
         ),
     )
 
