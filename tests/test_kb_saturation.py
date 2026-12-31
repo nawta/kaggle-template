@@ -4,6 +4,7 @@ Design doc: docs/kaggle_kb_saturation.md
 """
 
 import importlib.util
+import itertools
 import shutil
 import subprocess
 import sys
@@ -146,15 +147,14 @@ def test_a_second_pass_over_older_insights_reports_its_created_rules_in_a_note_a
     # Looking back, that rule still counts in the wave that brought its second competition.
     assert [row.new_rules for row in rows] == [0, 2, 1]
     lines = second_pass_notes(data)
-    assert len(lines) == 1 and lines[0].startswith("# update 2: ") and " created 1 rules (" in lines[0]
+    assert len(lines) == 1 and lines[0].startswith("# update 2: ")
+    assert " created 1 rules that still exist (" in lines[0]
     # The wave that was updated after the second pass is named: its update found one rule already written.
     assert lines[0].endswith("earlier waves: 2")
-    assert kb_saturation.waves_after_a_second_pass(kb_saturation.notes(data, rows)) == [2]
+    assert kb_saturation.waves_after_a_second_pass(rows) == [2]
     without = three_waves({"older": ["a/i1", "b/i1"]}, updates=[([0], []), ([1], ["older"]), ([2], [])])
     assert second_pass_notes(without) == []
-    assert (
-        kb_saturation.waves_after_a_second_pass(kb_saturation.notes(without, kb_saturation.indicators(without))) == []
-    )
+    assert kb_saturation.waves_after_a_second_pass(kb_saturation.indicators(without)) == []
 
 
 def test_every_second_pass_gets_its_own_note_also_when_it_created_nothing_that_still_exists():
@@ -164,10 +164,28 @@ def test_every_second_pass_gets_its_own_note_also_when_it_created_nothing_that_s
     )
     lines = second_pass_notes(data)
     assert [line.split(":")[0] for line in lines] == ["# update 2", "# update 3", "# update 5"]
-    assert all(" created 0 rules (" in line for line in lines)
+    assert all(" created 0 rules that still exist (" in line for line in lines)
     assert [line.rsplit(": ", 1)[1] for line in lines] == ["2", "2", "none"]
-    assert kb_saturation.waves_after_a_second_pass(lines) == [2]
     assert [cell["update"] for cell in cells_of(kb_saturation.indicators(data))] == ["0", "1", "4"]
+
+
+def test_the_update_column_alone_tells_which_waves_were_updated_after_a_second_pass():
+    """The figure has only the table. For every history of up to five updates over three waves, the update column
+    gives the waves that the note of the first second pass names."""
+    insights = {"a/i1": True, "b/i1": True, "c/i1": True}
+    kinds = set()
+    for length in range(1, 6):
+        for steps in itertools.product((0, 1, 2), repeat=length):  # the waves each update covers; 0 is a second pass
+            if steps[0] == 0 or sum(steps) > 3:
+                continue  # read_waves refuses a second pass before any wave, and there are three waves
+            starts = [sum(steps[:position]) for position in range(length)]
+            updates = [(list(range(start, start + taken)), []) for start, taken in zip(starts, steps, strict=True)]
+            data = view([["a"], ["b"], ["c"]], insights, {}, updates=updates)
+            named = [line.rsplit(": ", 1)[1] for line in second_pass_notes(data)]
+            expected = [int(number) for number in named[0].split(", ")] if named and named[0] != "none" else []
+            assert kb_saturation.waves_after_a_second_pass(kb_saturation.indicators(data)) == expected, updates
+            kinds.add((bool(named), bool(expected)))
+    assert kinds == {(False, False), (True, False), (True, True)}
 
 
 def test_the_note_of_a_second_pass_counts_a_rule_that_no_longer_has_two_checked_competitions():
@@ -177,7 +195,7 @@ def test_the_note_of_a_second_pass_counts_a_rule_that_no_longer_has_two_checked_
         updates=[([0], []), ([1], ["older"]), ([2], []), ([], ["one-checked"])],
     )
     # The file is there, so the pass created it. Looking back it is no rule yet: one of its two competitions is unchecked.
-    assert " created 1 rules (" in second_pass_notes(data)[0]
+    assert " created 1 rules that still exist (" in second_pass_notes(data)[0]
     assert [row.new_rules for row in kb_saturation.indicators(data)] == [0, 1, 0]
 
 
@@ -399,7 +417,8 @@ def test_command_accepts_a_second_pass_that_offers_no_wave_for_the_first_time(re
     assert [row["created_rules"] for row in rows] == ["0", "0"]
     assert [row["new_rules"] for row in rows] == ["0", "1"]
     assert [line for line in lines if line.startswith("# update ")] == [
-        "# update 2: a second pass over insights of waves that earlier updates covered created 1 rules "
+        "# update 2: a second pass over insights of waves that earlier updates covered created 1 rules that "
+        "still exist "
         "(in no created_rules cell above; new_rules counts each one that cites checked insights of two competitions, "
         "in the wave of the second). It can also move an older rule to an earlier wave. "
         "Waves updated after it, whose rule counts do not compare with earlier waves: none"

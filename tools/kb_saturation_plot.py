@@ -6,9 +6,9 @@ Related: tools/kb_saturation.py prints the table and owns its format. This scrip
 copy, prints the same counts again with the code of kb_saturation.py and refuses the copy when a
 line differs, so the figure shows the numbers of the table that names its commit in the first line.
 It cannot tell whether that first line was swapped for another commit: it checks the table against
-itself, not against the repository. For the same reason it takes the note of a second pass as it
-stands: the waves that the note names as updated after the pass are named above the lower panel,
-because their counts do not compare with the waves before it.
+itself, not against the repository. It does not read the note of a second pass. An update number
+that no row of the table carries is a second pass, and the waves with a higher number are named
+above the lower panel, because their counts do not compare with the waves before the pass.
 
 Usage:
     python3 tools/kb_saturation_plot.py docs/kaggle_kb_saturation/series_<commit>.tsv docs/figs/kaggle_kb_saturation
@@ -64,7 +64,6 @@ PRINTED_AFTER_AN_UPDATE = ("update", "new_rules", "under_earlier_rule", "under_n
 class Series:
     commit: str
     rows: list[Row]
-    after_second_pass: tuple[int, ...] = ()  # waves that a note of the table names as updated after a second pass
 
 
 @dataclass(frozen=True)
@@ -191,7 +190,7 @@ def read_series(path: Path) -> Series:
         raise ValueError(f"{path}: the line about the size of the table is missing or differs; the table gives: {size}")
     if [note for note in notes if note.startswith(FIT_LINES)] != [fit]:
         raise ValueError(f"{path}: the line about the power law is missing or differs; the table gives: {fit}")
-    return Series(commits[0], rows, tuple(kb_saturation.waves_after_a_second_pass(notes)))
+    return Series(commits[0], rows)
 
 
 def wave_rate(row: Row) -> float | None:
@@ -275,11 +274,11 @@ def rate_plan(series: Series) -> RatePlan:
         for row in series.rows[:first]
         if row.update is not None
     ]
-    after = list(series.after_second_pass)
+    after = kb_saturation.waves_after_a_second_pass(series.rows)
     first_line = [
         f"not drawn: {', '.join(earlier)}" if earlier else "",
         waiting(series.rows),
-        f"{spans(after)} updated after a second pass: not comparable with earlier waves" if after else "",
+        f"{spans(after)} updated after a second pass: not comparable" if after else "",
     ]
     return RatePlan(
         wave_runs=[[(wave, rate[wave]) for wave in piece] for piece in runs(shown)],

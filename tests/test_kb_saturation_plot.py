@@ -113,50 +113,30 @@ def test_every_saved_table_in_the_present_format_is_read(path):
     assert plot.growth_plan(series).points and plot.rate_plan(series).wave_runs
 
 
-def second_pass_note(waves_after):
-    """The note that kb_saturation.py prints for a second pass between the update of waves 0 to 3 and the later ones."""
-    later = [kb_saturation.Update(waves=[number], created_patterns=[]) for number in waves_after]
-    updates = [
-        kb_saturation.Update(waves=[0, 1, 2, 3], created_patterns=[]),
-        kb_saturation.Update(waves=[], created_patterns=["a-rule", "another-rule"]),
-        *later,
-    ]
-    view = kb_saturation.View(
-        waves=kb_saturation.Waves(
-            competitions=[[f"c{number}"] for number in range(5)], updates=updates, seed_patterns=[], pending_patterns=[]
-        ),
-        insights={},
-        patterns={"a-rule": [], "another-rule": []},
-        stacks={},
-    )
-    (note,) = kb_saturation.second_pass_notes(view)
-    return note
-
-
 def test_a_wave_that_was_updated_after_a_second_pass_is_named_above_the_rates(tmp_path):
+    """No row carries update 1, so it was a second pass, and wave 4 was updated after it. The note is not needed."""
     waves = [*FIVE_WAVES[:4], wave(4, 24, update=2, new_rules=8, created=6)]
     lines = printed(waves)
-    series = plot.read_series(write(tmp_path, text_of([*lines[:-1], second_pass_note([4]), lines[-1]])))
-    plan = plot.rate_plan(series)
+    note = "# update 1: a second pass over insights of waves that earlier updates covered created 2 rules ..."
+    for text in (text_of(lines), text_of([*lines[:-1], note, lines[-1]])):
+        series = plot.read_series(write(tmp_path, text))
+        plan = plot.rate_plan(series)
 
-    assert [row.update for row in series.rows] == [0, 0, 0, 0, 2]
-    assert series.after_second_pass == (4,)
-    assert "wave 4 updated after a second pass: not comparable with earlier waves" in plan.subtitles[0]
-    assert "can change an earlier wave" in plan.subtitles[1]
-    # The two rules of the second pass are in no update's rate.
-    assert [(update.waves, update.rate) for update in plot.update_rates(series.rows)] == [
-        ((0, 1, 2, 3), 48 / 96),
-        ((4,), 6 / 24),
-    ]
+        assert [row.update for row in series.rows] == [0, 0, 0, 0, 2]
+        assert plan.subtitles[0].endswith("wave 4 updated after a second pass: not comparable")
+        assert "can change an earlier wave" in plan.subtitles[1]
+        # The rules of the second pass are in no update's rate.
+        assert [(update.waves, update.rate) for update in plot.update_rates(series.rows)] == [
+            ((0, 1, 2, 3), 48 / 96),
+            ((4,), 6 / 24),
+        ]
 
 
-def test_a_second_pass_that_no_wave_followed_names_no_wave_above_the_rates(tmp_path):
+def test_a_table_whose_update_numbers_have_no_gap_names_no_wave_as_updated_after_a_second_pass(tmp_path):
     lines = printed(FIVE_WAVES)
-    series = plot.read_series(write(tmp_path, text_of([*lines[:-1], second_pass_note([]), lines[-1]])))
-
-    assert series.after_second_pass == ()
-    assert "second pass" not in plot.rate_plan(series).subtitles[0]
-    assert "second pass" not in plot.rate_plan(series_of(tmp_path, FIVE_WAVES)).subtitles[0]
+    note = "# update 2: a second pass over insights of waves that earlier updates covered created 2 rules ..."
+    for text in (text_of(lines), text_of([*lines[:-1], note, lines[-1]])):
+        assert "second pass" not in plot.rate_plan(plot.read_series(write(tmp_path, text))).subtitles[0]
 
 
 @pytest.mark.parametrize("path", OLDER_TABLES, ids=lambda path: path.name)

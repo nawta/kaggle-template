@@ -22,7 +22,6 @@ import argparse
 import hashlib
 import json
 import math
-import re
 import statistics
 import subprocess
 import sys
@@ -429,9 +428,6 @@ def notes(view: View, rows: list[Row]) -> list[str]:
     return lines
 
 
-SECOND_PASS_NOTE = re.compile(r"# update \d+: a second pass .* earlier waves: (none|\d+(?:, \d+)*)$")
-
-
 def second_pass_notes(view: View) -> list[str]:
     """One line per second pass: what it created, which no row shows, and the waves that were updated after it.
 
@@ -448,18 +444,23 @@ def second_pass_notes(view: View) -> list[str]:
         later = sorted(wave for other in updates[number + 1 :] for wave in other.waves)
         lines.append(
             f"# update {number}: a second pass over insights of waves that earlier updates covered created "
-            f"{update.surviving(view.patterns)} rules (in no created_rules cell above; new_rules counts each one that "
-            f"cites checked insights of two competitions, in the wave of the second). It can also move an older rule "
-            f"to an earlier wave. Waves updated after it, whose rule counts do not compare with earlier waves: "
-            f"{', '.join(map(str, later)) or 'none'}"
+            f"{update.surviving(view.patterns)} rules that still exist (in no created_rules cell above; new_rules "
+            f"counts each one that cites checked insights of two competitions, in the wave of the second). It can also "
+            f"move an older rule to an earlier wave. Waves updated after it, whose rule counts do not compare with "
+            f"earlier waves: {', '.join(map(str, later)) or 'none'}"
         )
     return lines
 
 
-def waves_after_a_second_pass(notes: list[str]) -> list[int]:
-    """The waves that the notes of second passes name as updated after one. kb_saturation_plot.py names them too."""
-    named = [match[1] for match in map(SECOND_PASS_NOTE.match, notes) if match and match[1] != "none"]
-    return sorted({int(wave) for waves in named for wave in waves.split(", ")})
+def waves_after_a_second_pass(rows: list[Row]) -> list[int]:
+    """The waves whose update came after a second pass, from the table alone, for kb_saturation_plot.py.
+
+    Every update but a second pass covers a wave, so an update number that no row carries is a second pass, and the
+    rows with a higher number were updated after it. A second pass after the last updated wave leaves no gap.
+    """
+    carried = {row.update for row in rows if row.update is not None}
+    first = next((number for number in range(max(carried, default=0)) if number not in carried), None)
+    return [] if first is None else [row.wave for row in rows if row.update is not None and row.update > first]
 
 
 def size_note(rows: list[Row]) -> str:
