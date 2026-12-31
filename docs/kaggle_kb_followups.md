@@ -4531,3 +4531,11 @@ PDF の出典は、第17波と同じ読み方がされた。21 のエージェ�
 
 - solutions r71 summary: 単語は「訓練ファイルの単語の数の表から選んだ」と書く。README には選び方が無い。スクリプト `FeatureSelection_Words.py` は、よく出る 100 語から Random Forest の重要度で 45 語を選んでいて、中身は合う。ただし欄の出典の注は「README とファイルの一覧」としか書いていないので、この記述がスクリプトから来たことはレコードから分からない。
 - solutions r71 team と medal: GitHub の名前と `unknown` と書く。リポジトリにはチーム名もメダルも無い。リーダーボードは見ていない。
+
+# PR 21 の検証者が、第18波のレコードで見つけた点
+
+作者ではない検証者（Opus）が、PR 21 の検証で、第18波のレコード 2 件（`stayalert` と `ultrasound-nerve-segmentation`）を、照合者の注と読み比べました（2026-12-31）。`stayalert` には食い違いが無いと報告しています。下は `ultrasound-nerve-segmentation` の 1 点です。保守者はレコードの該当する箇所を読んで、指摘のとおりであることを確かめました。出典のページは読み直していません。レコードは直していません（insight の文を変えると、照合をやり直す必要があるためです）。
+
+## ultrasound-nerve-segmentation
+
+- `what_separated_top`、insight `i1` の題、insight `i2` の `field_did`: 5 位と下位の差を「規則の調整」に置いている（「the tuning of the rule ... marks the step above that」）。5 位の +0.03（0.69342 から 0.72499）は、探索した値の規則と、規則なしを比べた数で、探索と固定の値を比べた数ではない。同じ insight は、固定の値で探索していない 31 位の規則に +4.5% を記している。`i1` の題は、5 位を 57 位の +0.004（調整なし）とだけ比べている。定石 `tune-decision-thresholds-on-oof-predictions` は、この限界を書いている（「the pair compares the rule with its searched parameters against no rule, not a search against fixed values」）。レコードには、その断りが無い。

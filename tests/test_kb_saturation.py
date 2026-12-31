@@ -428,6 +428,14 @@ def test_command_accepts_a_second_pass_that_offers_no_wave_for_the_first_time(re
     ]
 
 
+def test_command_counts_a_seed_pattern_as_listed_and_names_a_deleted_one(repo, capsys):
+    write_json(repo / "waves.json", waves_file(updates=[([0], []), ([1], [])], seed=[RULE, "deleted-seed"]))
+    commit(repo, "the rule was written before any update, beside one that was deleted since")
+    code, out, _ = run(repo, capsys)
+    assert code == 0
+    assert "# listed in waves.json and no longer a pattern, so not counted: deleted-seed" in out.splitlines()
+
+
 def test_command_refuses_a_folder_that_is_not_a_knowledge_base(tmp_path, capsys):
     code, out, err = run(tmp_path, capsys)
     assert (code, out) == (2, "") and "taxonomy.json" in err
