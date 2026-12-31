@@ -167,6 +167,9 @@ def test_every_second_pass_gets_its_own_note_also_when_it_created_nothing_that_s
     assert all(" created 0 rules that still exist (" in line for line in lines)
     assert [line.rsplit(": ", 1)[1] for line in lines] == ["2", "2", "none"]
     assert [cell["update"] for cell in cells_of(kb_saturation.indicators(data))] == ["0", "1", "4"]
+    # A rule that a second pass created and that was deleted since is named like the deleted rule of any other update.
+    gone = "# listed in waves.json and no longer a pattern, so not counted: deleted-since"
+    assert gone in kb_saturation.notes(data, kb_saturation.indicators(data))
 
 
 def test_the_update_column_alone_tells_which_waves_were_updated_after_a_second_pass():
@@ -476,6 +479,11 @@ CHANGES = {
     ),
     "pattern-listed-twice": (
         lambda root: write_json(root / "waves.json", waves_file(seed=[RULE])),
+        True,
+        f"pattern listed more than once: {RULE}",
+    ),
+    "pattern-listed-in-a-second-pass-and-in-the-update-of-a-wave": (
+        lambda root: write_json(root / "waves.json", waves_file(updates=[([0], []), ([1], [RULE]), ([], [RULE])])),
         True,
         f"pattern listed more than once: {RULE}",
     ),
