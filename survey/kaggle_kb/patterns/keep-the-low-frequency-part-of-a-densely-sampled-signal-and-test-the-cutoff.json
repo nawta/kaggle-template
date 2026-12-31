@@ -1,0 +1,51 @@
+{
+  "id": "keep-the-low-frequency-part-of-a-densely-sampled-signal-and-test-the-cutoff",
+  "title": "Reduce a densely sampled signal or spectrum to its low-frequency part with a filter in front of the reduction, and test the cutoff",
+  "statement": "When the input is a densely sampled signal or spectrum (3,578 spectral bands, EEG or MEG trials, sensor rows 0.1 seconds apart), several top teams in the records reduced it to its low-frequency part before modelling: a low-pass filter followed by decimation, wavelet approximation coefficients, a mean over seven data points, or only the low bins of the spectrum. The alternatives in the same records are every raw column, the full spectrum or the raw signal at the recorded rate, and thinning by every n-th point without a filter. How much to keep needs a test: in UPenn and Mayo Clinic's Seizure Detection Challenge rank 1 compared upper cutoffs and found 1-47 Hz best, while gold ranks 2 and 6 there kept bands up to 200 Hz, and in Grasp-and-Lift EEG Detection rank 2 applied no filter at all.",
+  "applies_when": "A sample has far more points than there are training samples, or the signal is recorded at a much higher rate than the part of it that the model uses, and a public script feeds every point. What the records show. In the Africa Soil Property Prediction Challenge the input is a spectrum of 3,578 bands, for about 1,158 samples by the record's count. Rank 1 fed most of its networks Haar discrete wavelet approximation coefficients at levels 3 to 5 (28 of its 32 blended networks; an 8- to 32-fold reduction), often combined with a first derivative, which was mostly taken after the wavelet step. Rank 2 low-pass filtered with a 16-tap Hamming filter and decimated by 8 to 391 features, and rank 14 used discrete wavelet transforms at levels 1 to 10 and averaged models across the levels. The public script passed all 3,578 raw columns to an SVR, and rank 75 took every other or every tenth column without a filter, so the difference the record shows is the smoothing before the reduction and not the reduction alone. The record gives no score for the step (afsis-soil-properties/i4). In DecMeg2014 - Decoding the Human Brain rank 1 band-passed at 1 to 20 Hz, and rank 2 decimated by 8 to 31.25 Hz as its only preprocessing, which also removed the 50 Hz interference. Both used the whole second after stimulus onset, where the organisers' benchmark kept the first 0.5 s, and the rank 59 author found that FFT, wavelet and Stockwell features did not beat the raw signal. No top team there reports a score for the shorter window, and the insight gives none for the filter or the decimation (decoding-the-human-brain/i5). In UPenn and Mayo Clinic's Seizure Detection Challenge, with 1-second clips of subjects recorded at 400 to 5000 Hz, rank 1 kept log10 FFT magnitudes from 1 to 47 Hz only, after comparing 1-63, 1-127, 1-191 Hz and the full range. Its cross-validation with 150 trees gave 0.96623 for the 1-48 slice, 0.95818, 0.96257, 0.96496 and 0.96151 for the slices up to 64, 96, 128 and 160, and 0.96069 for the full range. It also dropped the 0 Hz bin (private 0.94465 with the bin and 0.94847 without it). Rank 3 downsampled every clip to 100 Hz, which it found optimal for noise reduction. Rank 45 fed the raw signal at 200 to 250 Hz, and in another trial the whole FFT, to a network and writes that others had more success with a small frequency band. The low band was not the only route to gold there: rank 2 selected filters over 5-200 Hz per subject and rank 6 kept a 100-200 Hz band (seizure-detection/i4). In Stay Alert! The Ford Challenge, by a third-party slide summary, rank 3 averaged 7 data points, which reduced processing by 86% and raised his score by 0.01; the slide gives no score before or after. The forum there discussed thinning the rows by taking every n-th row instead, with no averaging: rank 115 suggested every other or third row and saw no change in training AUC down to 1k rows, and rank 1 posted a line of R for every third row (stayalert/i4). Grasp-and-Lift EEG Detection shows that the low frequencies carried signal and that a filter was not required: rank 1 used causal low-pass filters with cutoffs from 0.5 to 30 Hz as features and as CNN input and found that even features below 1 Hz did well, rank 5 low-pass filtered each electrode, rank 3 removed only very low and very high frequencies, and rank 2 applied no filter at all. The measured contrast there is with a band-pass and not with the unfiltered signal: rank 1's level-1 CNN scored 0.9075 in cross-validation on the 30 Hz low-pass and 0.7579 on the 7-30 Hz band (grasp-and-lift-eeg-detection/i6). For coarsening a signal so that a longer context fits into one input, see coarsen-the-signal-to-the-label-grid-to-afford-a-full-cycle.",
+  "how_to_apply": [
+    "Count the points per sample against the number of training samples, and check what the public script feeds: in the Africa Soil competition it passed all 3,578 raw columns to an SVR, for about 1,158 samples by the record's count.",
+    "Reduce with a filter in front of the reduction instead of dropping points: wavelet approximation coefficients (Africa Soil rank 1), a low-pass filter and decimation by 8 (Africa Soil rank 2), a mean over 7 data points (Stay Alert rank 3). DecMeg rank 2 decimated by 8 as well; the insight names no filter for it and says that the step also removed the 50 Hz interference.",
+    "For spectral features, sweep the upper frequency cutoff as a hyperparameter and test dropping the 0 Hz bin, as rank 1 of the seizure detection competition did.",
+    "Compare the result with the unfiltered input and with a band-pass on validation before you settle. In Grasp-and-Lift EEG Detection rank 2 applied no filter, and rank 1's CNN scored 0.7579 on the 7-30 Hz band against 0.9075 on the 30 Hz low-pass.",
+    "Use several reduction levels as ensemble members: Africa Soil rank 14 averaged models across wavelet levels 1 to 10."
+  ],
+  "anti_pattern": "Passing every raw column to the model, as the Africa Soil public SVR script did, or using the whole FFT or the raw signal at 200 to 250 Hz, as rank 45 of the seizure detection competition did in separate trials, or thinning the input by every n-th point without a filter, as Africa Soil rank 75 did with every other or every tenth column.",
+  "domains": [
+    "signal_sensor",
+    "time_series"
+  ],
+  "categories": [
+    "input_representation",
+    "feature_engineering"
+  ],
+  "supporting_insights": [
+    "afsis-soil-properties/i4",
+    "decoding-the-human-brain/i5",
+    "seizure-detection/i4",
+    "stayalert/i4",
+    "grasp-and-lift-eeg-detection/i6"
+  ],
+  "evidence": [],
+  "tags": [
+    "low-pass filter",
+    "decimation",
+    "downsampling",
+    "wavelet approximation coefficients",
+    "haar wavelet",
+    "band-pass",
+    "frequency cutoff",
+    "upper frequency cutoff sweep",
+    "0 Hz bin",
+    "dc bin",
+    "averaging consecutive samples",
+    "every n-th row",
+    "infrared spectrum",
+    "spectral bands",
+    "eeg",
+    "meg",
+    "noise reduction",
+    "more points than samples",
+    "ローパスフィルタ"
+  ]
+}

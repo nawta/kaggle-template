@@ -6,7 +6,9 @@ Related: tools/kb_saturation.py prints the table and owns its format. This scrip
 copy, prints the same counts again with the code of kb_saturation.py and refuses the copy when a
 line differs, so the figure shows the numbers of the table that names its commit in the first line.
 It cannot tell whether that first line was swapped for another commit: it checks the table against
-itself, not against the repository.
+itself, not against the repository. It does not read the note of a second pass. An update number
+that no row of the table carries is a second pass, and the waves with a higher number are named
+above the lower panel, because their counts do not compare with the waves before the pass.
 
 Usage:
     python3 tools/kb_saturation_plot.py docs/kaggle_kb_saturation/series_<commit>.tsv docs/figs/kaggle_kb_saturation
@@ -272,7 +274,12 @@ def rate_plan(series: Series) -> RatePlan:
         for row in series.rows[:first]
         if row.update is not None
     ]
-    first_line = [f"not drawn: {', '.join(earlier)}" if earlier else "", waiting(series.rows)]
+    after = kb_saturation.waves_after_a_second_pass(series.rows)
+    first_line = [
+        f"not drawn: {', '.join(earlier)}" if earlier else "",
+        waiting(series.rows),
+        f"{spans(after)} updated after a second pass: not comparable" if after else "",
+    ]
     return RatePlan(
         wave_runs=[[(wave, rate[wave]) for wave in piece] for piece in runs(shown)],
         wave_labels=[(wave, rate[wave]) for wave in shown[-2:]],
@@ -282,7 +289,7 @@ def rate_plan(series: Series) -> RatePlan:
         last_wave=series.rows[-1].wave,
         subtitles=(
             "; ".join(part for part in first_line if part),
-            f"each wave as counted at commit {series.commit[:7]}; a later pattern update can raise an earlier wave",
+            f"each wave as counted at commit {series.commit[:7]}; a later pattern update can change an earlier wave",
         ),
     )
 

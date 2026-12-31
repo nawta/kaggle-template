@@ -1,0 +1,45 @@
+{
+  "id": "restate-the-score-in-a-form-the-search-can-use-and-keep-its-optimum",
+  "title": "When the score as written is awkward to search (a maximum, a cubic of two sums, a non-convex penalty), restate it in a form that every move or an exact solver can use",
+  "statement": "In an optimization competition whose score, as written, hides gains from the search or is awkward to hand to a solver (the longer of two paths, the sum of the cubes of two sums, a non-convex penalty on the occupancies of neighbouring days), top teams in three Santa competitions worked on a restated objective. In the Traveling Santa Problem rank 1 worked on the average and rank 5 on the sum of the two path lengths, rank 2 let its other moves improve any path and not only the longer one, and each of the three evened out the lengths with moves of their own. In the Santa Gift Matching Challenge ranks 1 to 3 maximized a linear form of the type M * ANCH + ANSH with the first weight far larger than the second, and rank 3 proved that this order is exact for the instance. In Santa's Workshop Tour 2019 every team read that reached 68888.04 solved a MIP, and in the write-ups that describe the model a variable or arc for each pair of occupancies of neighbouring days makes the penalty a path or flow cost. The configurations without the idea in the records are a search on the longer path alone (rank 1's own earlier rounds in the Traveling Santa Problem), a linear form that treats the objective as depending mainly on the child side (a bronze blog in Santa Gift Matching), and in Workshop Tour a MIP on the preference cost only and caps on the day-to-day change.",
+  "applies_when": "The solution is found by heuristic search or by a solver, and the score has one of three forms. A maximum or minimum over parts of the solution, where value can be moved between the parts cheaply: in the Traveling Santa Problem (the length of the longer of two paths, lower is better) the record's reading is that a search on the score sees no gain in a move on the shorter path, and that length can be moved between the paths at almost no cost by exchanging edges. Rank 1 changed its target from the maximum to the average of the two lengths, let the paths drift a few thousand apart and closed the difference with Megaopt afterwards (6.545 million before its ILP stage and about 6.537 million after the ILP on the average; the posts give no number for the change of target alone); its first ILP had minimized the maximum, which left the shorter path unoptimized and ran slower than the ILP for the average. Rank 2 added an equalize() step that swaps pairs of edges between the paths, so that every other move could improve any path and not only the longer one, and says that it 'helped a lot', without a number. Rank 5 ran its rewiring twice with the roles of the paths swapped to minimize the sum and kept the moves that lengthen one path and shorten the other in a sorted tree for rebalancing. Balancing was not free in every hand: the unranked blog author exchanged chunks to turn (6.0M, 7.3M) into (6.7M, 6.7M), a larger sum than before. Rank 7 balanced after the fact with a multiplier that makes one path take nodes from the other, and among the lower entries no source states an objective of the sum. A nonlinear function of two sums whose scales differ by orders of magnitude: in the Santa Gift Matching Challenge (ANH = ANCH^3 + ANSH^3) rank 1 maximized 1,000,000 * ANCH + ANSH, rank 2 used a very large M, and rank 3 used weights such as 100000 and 1 and showed with runs at the weights 10000:2 and 100:1 and a bound on the gift side that no assignment with a lower child sum can make up the loss (child sum 1173959622, gift sum 1703388, score 0.936301547258160369437137474). By the record a linear objective puts the whole metric on the arcs of a flow network, the leaderboard was tied to five digits from rank 4 to rank 28, and only the gift side could separate assignments with the same child sum; rank 2's slides say that maximizing the child side alone was near-optimal and that the true optimum needed the combined objective. The field knew that the child term dominates: the public min-cost-flow notebook read valued an arc at int(a^3*4) plus int(b^3/4) and used only the first 42 wish-list entries, and the bronze blog approximated the metric by a linear form and treated the gift-side coefficient as tiny. Neither describes the gift side as a strict second priority, and no source gives the score of a child-only solution. A non-convex penalty that depends on pairs of neighbouring states: in Santa's Workshop Tour 2019 (preference cost plus accounting penalty, lower is better) the pair-of-days variables are confirmed in the write-ups of ranks 1, 2, 13 and 42, ranks 6, 26 and 39 point to hengck23's public formulation, and rank 29's model was not read. Approximations of the penalty fell short in the hands of teams that later switched: rank 31 scored 77,347.70 with a fixed limit of 30 on the day-to-day change, 73,338.75 with a piecewise-linear limit after one hour, and 68,888.04 with the flow MILP in 37 hours, and rank 48 stood in the 76,900s with such caps. The restatement did not separate gold from silver there: the exact formulation was public in the forum, and the silver teams at ranks 48, 51 and 79 used it too and ended 10 to 37 above the optimum. The exact solvers that such a restatement opens are the pattern try-exact-solvers-on-reduced-or-sub-problems. A penalty that is under-weighted on purpose during the run and tightened later, so that the searched objective is not the score until the end, is the pattern price-the-added-condition-as-a-penalty-and-tighten-it-during-the-search. The counterpart for model training is the pattern choose-the-route-from-metric-to-objective-first.",
+  "how_to_apply": [
+    "Write the score as a formula and list what a single move of your search can change in it. When minimizing a maximum over parts, reducing a smaller part alone leaves the maximum unchanged.",
+    "Look for a restatement that the search or a solver can use: the sum of the parts with a balancing move beside it, where value can be moved between the parts cheaply; M * A + B with a huge M, where the metric is a nonlinear function of two sums on very different scales; one variable or arc per pair of neighbouring states, where a penalty depends on such pairs.",
+    "Check that the restatement keeps the optimum instead of assuming it. Santa Gift Matching rank 3 ran other weight pairs (10000:2 and 100:1) and bounded the gift side; in the Traveling Santa Problem check first that the balancing move is cheap, since one blog author's exchange of chunks ended at a larger sum than before.",
+    "Keep the term that the restatement ranks second in the objective to the end. In Santa Gift Matching the leaderboard was tied to five digits from rank 4 to rank 28, and only the gift side could separate assignments with the same child sum.",
+    "Do not drop or cap the awkward term to make the problem fit a solver before you have tried to state it exactly: Workshop Tour rank 31 scored 77,347.70 and 73,338.75 with limits on the day-to-day change and 68,888.04 with the flow MILP that holds the penalty."
+  ],
+  "anti_pattern": "Searching on the score as written where its form hides gains, or leaving out the awkward term. In the Traveling Santa Problem rank 1's own first rounds optimized the longer path, and its first ILP minimized the maximum, which left the shorter path unoptimized. In the Santa Gift Matching Challenge the bronze blog approximated the metric by a linear form and treated the objective as depending mainly on child happiness. In Santa's Workshop Tour 2019 the bronze team read looped three public kernels, among them a MIP on the preference cost only, and ended at 69095 against 68888.04.",
+  "domains": [
+    "optimization"
+  ],
+  "categories": [
+    "metric_optimization",
+    "search_optimization",
+    "problem_framing"
+  ],
+  "supporting_insights": [
+    "traveling-santa-problem/i3",
+    "santa-gift-matching/i1",
+    "santa-workshop-tour-2019/i1"
+  ],
+  "evidence": [],
+  "tags": [
+    "surrogate objective",
+    "equivalent objective",
+    "reformulation",
+    "minimax",
+    "maximum of two paths",
+    "optimize the sum then balance",
+    "lexicographic objective",
+    "big M",
+    "linearization",
+    "non-convex penalty",
+    "pair variables",
+    "min-cost flow",
+    "santa",
+    "目的関数の言い換え",
+    "線形化"
+  ]
+}

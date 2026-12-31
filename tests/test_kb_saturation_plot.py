@@ -113,6 +113,32 @@ def test_every_saved_table_in_the_present_format_is_read(path):
     assert plot.growth_plan(series).points and plot.rate_plan(series).wave_runs
 
 
+def test_a_wave_that_was_updated_after_a_second_pass_is_named_above_the_rates(tmp_path):
+    """No row carries update 1, so it was a second pass, and wave 4 was updated after it. The note is not needed."""
+    waves = [*FIVE_WAVES[:4], wave(4, 24, update=2, new_rules=8, created=6)]
+    lines = printed(waves)
+    note = "# update 1: a second pass over insights of waves that earlier updates covered created 2 rules ..."
+    for text in (text_of(lines), text_of([*lines[:-1], note, lines[-1]])):
+        series = plot.read_series(write(tmp_path, text))
+        plan = plot.rate_plan(series)
+
+        assert [row.update for row in series.rows] == [0, 0, 0, 0, 2]
+        assert plan.subtitles[0].endswith("wave 4 updated after a second pass: not comparable")
+        assert "can change an earlier wave" in plan.subtitles[1]
+        # The rules of the second pass are in no update's rate.
+        assert [(update.waves, update.rate) for update in plot.update_rates(series.rows)] == [
+            ((0, 1, 2, 3), 48 / 96),
+            ((4,), 6 / 24),
+        ]
+
+
+def test_a_table_whose_update_numbers_have_no_gap_names_no_wave_as_updated_after_a_second_pass(tmp_path):
+    lines = printed(FIVE_WAVES)
+    note = "# update 2: a second pass over insights of waves that earlier updates covered created 2 rules ..."
+    for text in (text_of(lines), text_of([*lines[:-1], note, lines[-1]])):
+        assert "second pass" not in plot.rate_plan(plot.read_series(write(tmp_path, text))).subtitles[0]
+
+
 @pytest.mark.parametrize("path", OLDER_TABLES, ids=lambda path: path.name)
 def test_a_saved_table_from_before_the_size_line_is_refused_with_that_reason(path):
     with pytest.raises(ValueError, match="the second line|the size of the table"):

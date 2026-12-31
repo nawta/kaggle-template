@@ -1,0 +1,706 @@
+{
+  "schema_version": 1,
+  "slug": "youtube8m",
+  "title": "Google Cloud & YouTube-8M Video Understanding Challenge",
+  "url": "https://www.kaggle.com/competitions/youtube8m",
+  "year": 2017,
+  "kind": "featured",
+  "domains": ["video", "audio", "multimodal"],
+  "task_types": ["multilabel_classification"],
+  "traits": [
+    "large_data",
+    "noisy_labels",
+    "class_imbalance",
+    "many_targets",
+    "long_sequences",
+    "custom_metric",
+    "multi_stage_pipeline"
+  ],
+  "metric": "GoogleGlobalAP (Global Average Precision over the top 20 predictions per video, GAP@20)",
+  "n_teams": 655,
+  "summary": "Assign video-level labels from a vocabulary of 4,716 classes (about 3.4 labels per video) to 0.7 million test videos of the YouTube-8M V2 dataset. Raw video was not given: each video came as pre-extracted, PCA-reduced features, 1024-d Inception visual and 128-d audio per second for up to 300 frames, plus their per-video means. The hard parts were the scale (4.9M training and 1.4M validation videos, days of training per frame-level model on one GPU), machine-generated labels that are incomplete and partly wrong, and a metric that ranks all predictions of all videos in one global list.",
+  "baseline": "The host's TensorFlow starter code (google/youtube-8m) shipped logistic regression and Mixture-of-Experts (MoE) on the mean features and Deep Bag-of-Frames (DBoF) and LSTM on the frame features. The Kaggle benchmark (logistic regression on mean_rgb + mean_audio) scored 0.74711 public / 0.74714 private. Rank 2 re-ran the four starter models on its hold-out: 0.7577, 0.7957, 0.7845 and 0.8131 GAP. A plain average of six such models (two MoE, two DBoF, two LSTM) scored 0.8274 and placed 22nd (silver), and the rank 22 paper lists the rank 100 team at 80.37.",
+  "what_separated_top": "Ranks 1 to 3 went beyond the starter code's frame aggregation with architectures of their own (learnable NetVLAD/NetFV pooling at rank 1, a multi-scale CNN-LSTM at rank 2, a 7-layer fast-forward LSTM at rank 3), and ranks 1 and 2 also let the label scores interact in the classifier head (Context Gating at rank 1, Chaining at rank 2). The three teams then built ensembles of 25 (rank 1), 74 (rank 2) and 57 (rank 3) varied models. Rank 1 chose its members on a 20K-video hold-out, and rank 2 trained a stacking network on 1.27M held-out videos. The rank 22 team averaged six models from three stock families, and the rank 10 team only tried ensembling on the last day and used the public leaderboard as its validation set.",
+  "leaderboard_note": "Rank 1 WILLOW 84.97 GAP (as quoted in the rank 22 paper; the WILLOW paper rounds it to 85.0), rank 2 0.84590, rank 3 0.84542, rank 5 0.84185, rank 6 0.84080, rank 10 0.83662, gold cutoff (rank 11) 0.83565, rank 22 0.82743, rank 49 0.81529, rank 100 80.37 (rank 22 paper). The bronze cutoff was not established. At ranks 5 and 10 the public and private scores of the same submission differ only in the fourth or fifth decimal (rank 5: 0.84192 public, 0.84185 private; rank 10: 0.83670 and 0.83662).",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/youtube8m/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The extract showed ranks 6 to 49 only. Ranks 1 to 5 and the write-up links were missing. The medal column of the extract showed silver down to rank 49, which does not match Kaggle's medal rule for 655 teams, so medals in this record are derived from the rule."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/youtube8m/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Returned the description only (dataset size, 4,716 classes, starter code link, Google Cloud credits). Metric and team count are from the index row."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/youtube8m/discussion?sort=published",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Discussion list. 18 threads, 8 with a title in the extract. The only solution thread shown was the rank 3 write-up."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Entry read at offset 760000. Lists ranks 1, 2, 5 and one unranked repository (baidu/Youtube-8M), which the rank 3 write-up names as its own code."
+    },
+    {
+      "url": "https://arxiv.org/abs/1707.03296",
+      "kind": "paper",
+      "access": "fetched",
+      "note": "Abstract page only. Tang et al., 'Hierarchical Deep Recurrent Architecture for Video Understanding': Pooling-, Hierarchical- and Random-LSTM, attention pooling, hierarchical MoE and classifier chains, ensemble of 18 sub-models, best submission 0.84346 public / 0.84333 private. The page gives no rank or team name, so it is not a solution entry."
+    },
+    {
+      "url": "https://static.googleusercontent.com/media/research.google.com/en//youtube8m/workshop2017/c03.pdf",
+      "kind": "paper",
+      "access": "search_summary",
+      "note": "Rank 4 paper (Chen et al., 'Aggregating Frame-level Features for Large-Scale Video Classification'). The search summary gave 4th of 650 teams and 0.84198 public / 0.84193 private. The WILLOW paper's Table 4 gives its ensemble size as 134 models."
+    },
+    {
+      "url": "https://research.google.com/youtube8m/workshop2017/index.html",
+      "kind": "blog",
+      "access": "not_accessed",
+      "note": "The CVPR 2017 workshop page now redirects to a Google Research blog post about the 2018 challenge. The redirect was not followed."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "youtube8m/r1",
+      "rank": 1,
+      "team": "WILLOW",
+      "medal": "gold",
+      "score": "84.97 GAP private as quoted in the rank 22 paper (85.0 in the team's own paper)",
+      "sources": [
+        {
+          "url": "https://arxiv.org/pdf/1706.06905",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Miech, Laptev, Sivic, 'Learnable pooling with Context Gating for video classification', v2. Read in full."
+        },
+        {
+          "url": "https://www.kaggle.com/c/youtube8m/discussion/35063",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Thread '1st Place approach (WILLOW)' with its comments. The extract reported no /writeups/ address, so the address fetched is recorded."
+        },
+        {
+          "url": "https://github.com/antoine77340/Youtube-8M-WILLOW",
+          "kind": "github",
+          "access": "not_accessed"
+        },
+        {
+          "url": "https://github.com/antoine77340/LOUPE",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Orderless, clustering-based learnable pooling of the frame features (NetVLAD, NetFV, NetRVLAD, soft bag-of-words) in a two-stream audio/visual network, followed by a Context Gating layer, an MoE classifier and a second Context Gating layer on the label scores. The final submission averaged 25 models chosen greedily on a 20K-video hold-out; seven of them were already enough for first place.",
+      "key_points": [
+        "Learnable pooling beat the recurrent models at equal 1024-d output on the hold-out: NetVLAD (256 clusters) 82.4, NetRVLAD 82.3, NetFV 82.2 against GRU 82.0 and LSTM 81.7, while the soft bag-of-words (4096 clusters) stayed at 81.6 without gating; average pooling + logistic regression 71.4",
+        "Context Gating, y = sigmoid(Wx + b) * x, after pooling and again after the MoE added 0.8 GAP (82.2 to 83.0 on NetVLAD-128); best single model Gated NetVLAD-256 at 83.2",
+        "Frames were sampled at random with replacement, and LSTM/GRU trained on shuffled frames scored about the same as on ordered frames, so the team treated the task as set aggregation, not sequence modeling",
+        "Trained on train plus validation and kept about 20K videos for validation; the hold-out score ran a steady 0.2 to 0.3 above the Kaggle test score",
+        "Greedy ensemble selection on the hold-out: 7 models (4 gated poolings, BoW-8000, GRU, LSTM) reached 84.688 private, 25 models 85.0, against 57 to 134 models in the ensembles of ranks 2 to 5",
+        "Late fusion of the audio and visual streams helped the clustering poolings (NetVLAD 81.9 early to 82.4 late) but not GRU or LSTM",
+        "Each model trained on a single 12 GB TITAN X with Adam, batch of about 100 videos, learning rate 0.0002 decayed by 0.8 every 4M samples; the only augmentation was the random frame sampling"
+      ],
+      "what_didnt_work": [
+        "Context Gating on top of GRU and LSTM lowered the score",
+        "Gated Linear Unit in place of Context Gating after pooling: 82.4 against 82.7",
+        "Outer-product fusion of audio and video, and multi-modal compact bilinear pooling, which underfit",
+        "k-means initialization of the NetVLAD codebook gave no improvement",
+        "Early concatenation of audio and video for NetVLAD (81.9) and NetFV (81.2)"
+      ],
+      "stack": [
+        "netvlad",
+        "netfv",
+        "netrvlad",
+        "soft-bag-of-words-pooling",
+        "context-gating",
+        "mixture-of-experts",
+        "gru",
+        "lstm",
+        "late-fusion",
+        "greedy-ensemble-selection",
+        "adam",
+        "tensorflow"
+      ]
+    },
+    {
+      "id": "youtube8m/r2",
+      "rank": 2,
+      "team": "monkeytyping",
+      "medal": "gold",
+      "score": "0.84590 GAP private",
+      "sources": [
+        {
+          "url": "https://arxiv.org/pdf/1706.05150",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Wang, Zhang, Wu, 'The Monkeytyping Solution to the YouTube-8M Video Understanding Challenge'. Read in full with the appendix of all 80 models."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/youtube8m/writeups/monkeytyping-monkeytyping-s-solution-sharing",
+          "kind": "kaggle_writeup",
+          "access": "search_summary",
+          "note": "The search summary says the post holds two links, to the paper and to the code."
+        },
+        {
+          "url": "https://github.com/wangheda/youtube-8m",
+          "kind": "github",
+          "access": "search_summary"
+        }
+      ],
+      "summary": "A system of 74 sub-models built on LSTM, CNN and MoE with three own ideas: a Chaining structure that feeds projected label predictions into later MoE stages, temporal multi-scale models, and multiple attention pooling. Bagging, boosting, cascade and distillation variants were added, and everything was merged by an attention weighted stacking network trained on a split of the validation set that the single models never saw.",
+      "key_points": [
+        "Chaining (stages of MoE that take earlier predictions as input, with auxiliary losses of 10 to 20% weight) at equal parameter count: MoE 0.7965 to 0.8106, LSTM 0.8131 to 0.8172, CNN 0.7904 to 0.8179",
+        "Best single model: multi-scale CNN-LSTM at 0.8204 against vanilla LSTM 0.8131; multiple attention pooling with positional embedding 0.8169",
+        "Distillation with the predictions of a 4-model ensemble as a soft target lifted single models by 0.5 to 1.2 GAP (Chaining LSTM 0.8172 to 0.8291), often more than bagging 8 copies (+0.6 to +1.2)",
+        "Five-part data division by file name: train1 (4.9M) for single models, validate1 (21,918) for early stopping, train2 (1.27M) to train the stackers, validate2 (109,498) for early stopping and evaluation of the stackers",
+        "Stacking on the 74 models, private GAP: simple averaging 0.8436, linear weights 0.8449, class-wise weights 0.8453, attention weighted stacking 0.8458",
+        "Road map on private: 27 single models 0.8425, +11 bagging and boosting 0.8435, +8 distillation 0.8437, +11 cascade 0.8451, +17 more cascade 0.8453; final 0.84590",
+        "No data augmentation and no hyperparameter search; every model fits an 8 GB or 11 GB GPU"
+      ],
+      "what_didnt_work": [
+        "Temporal-pooling LSTM (0.8085) and temporal-segment LSTM (0.8122) scored below the vanilla LSTM (0.8131)",
+        "Local attention pooling over the input features: 0.8133 against 0.8131",
+        "Cascading several levels deep degraded: 0.8181, then 0.7989, 0.7849, 0.7753",
+        "Boosting without clipping the example weights at 5: 0.8198 against 0.8218",
+        "Maximum as consensus function in the multi-scale CNN-LSTM made convergence difficult",
+        "The team says its data division limited single models to the 4.9M training videos and may have cost single-model performance"
+      ],
+      "stack": [
+        "lstm",
+        "cnn-lstm",
+        "chaining",
+        "mixture-of-experts",
+        "attention-pooling",
+        "bagging",
+        "boosting",
+        "cascade",
+        "distillation",
+        "stacking",
+        "attention-weighted-stacking",
+        "adam",
+        "tensorflow"
+      ]
+    },
+    {
+      "id": "youtube8m/r3",
+      "rank": 3,
+      "team": "offline (name from the write-up title and URL; the leaderboard extract did not show this row)",
+      "medal": "gold",
+      "score": "0.84542 GAP",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/youtube8m/writeups/offline-offline-solution-rank-3rd-single-model-82-",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Short post with links to the paper and the code. Old URL: https://www.kaggle.com/c/youtube8m/discussion/36541"
+        },
+        {
+          "url": "https://arxiv.org/html/1707.04555",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Li, Gan et al. (Baidu IDL and Tsinghua), 'Temporal Modeling Approaches for Large-scale Youtube-8M Video Understanding'."
+        },
+        {
+          "url": "https://github.com/baidu/Youtube-8M",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Three families of temporal models: two-stream bidirectional LSTM/GRU with attention for RGB and audio, a 7-layer bidirectional LSTM with fast-forward connections, and a temporal residual CNN feeding a bidirectional LSTM. An ensemble of 57 models with different hidden sizes and depths scored 0.84542.",
+      "key_points": [
+        "Fast-forward LSTM of depth 7 was the best single model at 0.82750, about 0.5 GAP over the shallow sequence models",
+        "Two-stream GRU 0.82366 and two-stream LSTM 0.82172, against video-level average pooling 0.80824",
+        "Ensemble of 57 models: 0.82750 to 0.84542",
+        "Kept 60K videos of the official validation set for validation and trained on the rest of it together with the training set"
+      ],
+      "what_didnt_work": [
+        "Naively stacking more LSTM or GRU layers led to overfitting and optimization difficulties",
+        "VLAD with 256 cluster centers and an MLP (0.80423) scored below video-level average pooling (0.80824)",
+        "Temporal CNN alone (0.80889) barely beat average pooling"
+      ],
+      "stack": [
+        "fast-forward-lstm",
+        "bidirectional-lstm",
+        "gru",
+        "two-stream",
+        "attention",
+        "temporal-resnet",
+        "ensemble"
+      ]
+    },
+    {
+      "id": "youtube8m/r5",
+      "rank": 5,
+      "team": "You8M (name from the write-up URL; authors Miha Skalic, Marcin Pekalski, Xingguo E. Pan)",
+      "medal": "gold",
+      "score": "0.84185 GAP private (0.84192 public)",
+      "sources": [
+        {
+          "url": "https://arxiv.org/pdf/1706.04572",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Skalic, Pekalski, Pan, 'Deep Learning Methods for Efficient Large Scale Video Labeling'. Read in full."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/youtube8m/writeups/you8m-5th-place-solution-write-up",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed",
+          "note": "The page came back with the citation and three comments but without the body of the post. Old URL: https://www.kaggle.com/c/youtube8m/discussion/34751"
+        },
+        {
+          "url": "https://github.com/mpekalski/Y8M",
+          "kind": "github",
+          "access": "not_accessed"
+        }
+      ],
+      "summary": "Three model families close to the starter code: wide multi-layer MoE networks (MoNN) on engineered video-level features, bidirectional LSTMs, and GRUs. The gain came from data and variance reduction: validation merged into training, each video also used as two halves, five folds times about five checkpoints for the MoNN and GRU models, three models times three checkpoints for the LSTM, and EMA weights for the LSTM and part of the MoNN models. A weighted sum of the three families (0.40, 0.36, 0.24) scored 0.84185.",
+      "key_points": [
+        "Each family reached about 0.834 alone (MoNNs 0.83496, LSTMs 0.83482, GRUs 0.83349 private); the weighted ensemble added 0.007",
+        "MoNN on video-level features: one fold and one checkpoint 0.822, four checkpoints of one fold 0.824, five folds times four checkpoints 0.831",
+        "Merged the 1.4M validation videos into the 4.9M training videos (29% more data) and, for the MoNN and GRU models, split the result into five folds by taking every fifth file; the LSTM models were trained on all the data",
+        "Video-level features built from the frame data: mean, standard deviation and third moment of rgb and audio, plus num_frames; each video also entered as first half and second half",
+        "EMA of the weights: +0.006 for a single MoNN checkpoint and +0.004 for a single LSTM, but only +0.0015 once the MoNN family was ensembled",
+        "Run-time validation of the video-level models on a random hold-out every 10 to 50 steps, to stop when over-fitting starts; MoNN was best between 2.5 and 4 epochs",
+        "Ensemble weights set by hand from single-model GAP and a cosine correlation of the prediction vectors (MoNN-LSTM 0.9588, MoNN-GRU 0.9611, LSTM-GRU 0.9772)"
+      ],
+      "what_didnt_work": [
+        "Dropout gave mixed results and was left out",
+        "Models on a truncated vocabulary (top 3100 labels): 0.80082 public, no value in the ensemble",
+        "Batch or global L2 normalization of the inputs; the models did better without it",
+        "Top-5 ordinal statistics as features",
+        "A DBoF ensemble of 5 folds and 6 checkpoints (0.82144) did not improve the blend with the RNNs and MoNNs",
+        "LSTM aggregation with an MoNN classifier (0.81523) and a 1D-convolution aggregator (training GAP stuck near 0.72)",
+        "Splitting each video into three parts gave no gain over two",
+        "A boosting network on the residuals helped a logistic base model but not a large one"
+      ],
+      "stack": [
+        "mixture-of-experts",
+        "monn",
+        "lstm",
+        "gru",
+        "bidirectional-rnn",
+        "ema",
+        "5-fold-bagging",
+        "checkpoint-ensemble",
+        "video-splitting-augmentation",
+        "weighted-average",
+        "tensorflow"
+      ]
+    },
+    {
+      "id": "youtube8m/r10",
+      "rank": 10,
+      "team": "Samaritan",
+      "medal": "gold",
+      "score": "0.83662 GAP private (0.83670 public)",
+      "sources": [
+        {
+          "url": "https://arxiv.org/html/1706.09274v2",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Zou, Xu, Li, Zhu (Tsinghua), 'The YouTube-8M Kaggle Competition: Challenges and Methods'. The paper does not name the team; the leaderboard row at rank 10 (Samaritan, 0.83662) matches its score."
+        }
+      ],
+      "summary": "A team that joined for less than one month and made 31 submissions. It started from the starter-code stacked LSTM, added a bidirectional layer, layer normalization, a simple attention step and late fusion, and trained on cropped inputs of 45 frames. With no local hold-out it used the public leaderboard as validation, and it ran its first ensemble on the final day: a uniform average of 36 predictions from a few models and crop offsets.",
+      "key_points": [
+        "Single models stayed near 0.81 (BiLSTM+MoE on full videos 0.81401 public); the uniform average of 16 predictions gave 0.83477 and of 36 predictions 0.83670",
+        "Cropping to 225 frames and taking every fifth frame (45 frames) cost almost nothing (0.80204 against 0.80224) and raised training speed from about 40 to about 100 examples per second",
+        "Several predictions from one model by shifting the start index of the crop, averaged uniformly",
+        "Trained on training plus validation data with the public leaderboard as the only validation signal; the authors write that a hold-out of about 20K videos, as the top two teams used, would have been better",
+        "On an 8,000-video subset the machine labels had 78.8% precision and 14.5% recall against manual labels"
+      ],
+      "what_didnt_work": [
+        "No ensemble until the final day; the authors write that its gain surprised even them",
+        "Ignoring negative labels with predicted confidence below 0.15 lowered GAP",
+        "Training longer than 5 epochs gave worse public GAP",
+        "One LSTM per meta-task (25 LSTMs) ran at 15 examples per second and was dropped",
+        "No checkpoint ensembles, which the authors say other teams used"
+      ],
+      "stack": [
+        "lstm",
+        "bilstm",
+        "mixture-of-experts",
+        "layer-normalization",
+        "attention",
+        "late-fusion",
+        "multi-crop-inference",
+        "uniform-averaging",
+        "tensorflow"
+      ]
+    },
+    {
+      "id": "youtube8m/r22",
+      "rank": 22,
+      "team": "DL2.0",
+      "medal": "silver",
+      "score": "0.82743 GAP",
+      "sources": [
+        {
+          "url": "https://arxiv.org/html/1706.05461v3",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Wang et al., 'Truly Multi-modal YouTube-8M Video Classification with Video, Audio, and Text'. Table 4 of the paper gives the team as DL2.0 at rank 22 with 82.74. The abstract says top 3% of 650, and 22 of 650 is 3.4%. The text features of the paper were not part of the Kaggle submission."
+        }
+      ],
+      "summary": "The Kaggle submission averaged six independent models of the three families described in the YouTube-8M paper: two MoE on video-level features, two DBoF and two LSTM on frame-level features. The rest of the paper adds title and keyword text, which lies outside the competition data.",
+      "key_points": [
+        "Single models on the Kaggle test set: MoE 79.44 and 79.76, DBoF 79.27 and 80.18, LSTM 80.22 and 79.30",
+        "Plain averaging of the six models gave 82.74, about 2.5 points over the best single model",
+        "Split the official training set into 3.905M training and 1.000M development videos; the paper ties this split to its text models and does not say what the Kaggle models were trained on",
+        "Audio added to visual features in MoE: 74.17 visual only to 78.18"
+      ],
+      "what_didnt_work": [
+        "Max pooling over the six models (81.56) and a random forest with 1000 trees as stacker (78.35)",
+        "A deeper LSTM with more experts (4 layers of 512 cells, 4 experts) scored 79.30 against 80.22",
+        "Audio features alone: 45.17"
+      ],
+      "stack": [
+        "mixture-of-experts",
+        "dbof",
+        "lstm",
+        "average-ensemble"
+      ]
+    },
+    {
+      "id": "youtube8m/u1",
+      "rank": null,
+      "team": "authors of a workshop paper (Manuk Akopyan, Eshsou Khashba); team name and rank not stated",
+      "medal": "unknown",
+      "score": "best reported GAP 0.79 for a single model; the paper does not say on which split",
+      "sources": [
+        {
+          "url": "https://arxiv.org/pdf/1706.04488",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Akopyan and Khashba, 'Large-Scale YouTube-8M Video Understanding with Deep Neural Networks'. Read in full. It states that the models were used in the challenge but gives no leaderboard score or rank. A GAP of 0.79 is below the rank 49 score (0.81529) and below the 80.37 that the rank 22 paper lists for rank 100."
+        },
+        {
+          "url": "https://arxiv.org/abs/1706.04488",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Abstract page of the same paper."
+        }
+      ],
+      "summary": "Three single models on the frame-level features cut to 90 frames: a max-pooling bag-of-frames network, stacked LSTMs of 2 or 3 layers with a position-weighted sum of the outputs, and an LSTM with a sparsely gated MoE layer between its two layers. Each configuration took 2 to 13 days on one GPU, and the paper reports no ensemble. A loss that penalizes errors on rare labels was tried against the label imbalance.",
+      "key_points": [
+        "Best single model: 3-layer LSTM with 2048 units, GAP 0.79 after 80k steps and 13 days on a Tesla K40; 2-layer 2048 LSTM 0.77 in 8 days; max-pooling bag-of-frames 0.66",
+        "Skipping the first 20 frames of every video improved the metrics by about 0.6%",
+        "No ensemble, no checkpoint averaging and no use of the video-level features are reported",
+        "Label counts are heavily skewed: the most frequent label has about 8.6k times the examples of the rarest, and 1,834 labels cover 95% of all label occurrences"
+      ],
+      "what_didnt_work": [
+        "A loss that penalizes false negatives in inverse proportion to label frequency lowered GAP from 0.79 to 0.61 (3-layer LSTM) and from 0.76 to 0.32 (LSTM with MoE layer)",
+        "Training 100k more steps gave no essential improvement; every configuration plateaued",
+        "LSTM with residual connections: 0.75 after 200k steps and 7 days",
+        "The LSTM with a sparsely gated MoE layer (64 experts, 4 active) used too much memory for more than a few experiments: 0.76"
+      ],
+      "stack": [
+        "lstm",
+        "bag-of-frames",
+        "max-pooling",
+        "sparsely-gated-mixture-of-experts",
+        "rmsprop",
+        "tensorflow"
+      ]
+    }
+  ],
+  "insights": [
+    {
+      "id": "youtube8m/i1",
+      "title": "End-to-end learnable clustering pooling (NetVLAD, NetRVLAD, NetFV) on shuffled frames beat two-layer LSTM and GRU as frame aggregator",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 dropped temporal order: it sampled frames at random with replacement and aggregated them with clustering-based pooling layers whose codebooks are trained by backpropagation (NetVLAD, NetFV, NetRVLAD, soft bag-of-words), one stream for visual and one for audio features. It had found that LSTM and GRU scored about the same on shuffled frames as on ordered ones.",
+      "field_did": "The rank 22 team used the MoE, DBoF and LSTM models of the YouTube-8M paper as they were (best single model 80.22). The rank 10 team kept the starter-code LSTM and added a bidirectional layer and attention (best single model 0.814). Rank 3, also gold, tried a VLAD layer with 256 centers and got 0.80423, below plain average pooling, and stayed with deep recurrent models.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The frame features come from an ImageNet-trained Inception network, so almost all the signal is static appearance and audio, and the job of the aggregator is to remember many distinct cues from up to 300 frames. A soft-assignment codebook does that in parallel and, by rank 1's data-size study, generalizes better than an LSTM from fewer samples, while recurrent models took days to train.",
+      "impact": "Hold-out GAP at 1024-d output: NetVLAD-256 82.4, NetRVLAD-256 82.3, NetFV-128 82.2, GRU 82.0, LSTM 81.7, average pooling + MoE + Context Gating 74.1",
+      "transfer": "When the input is a long sequence of frozen per-frame embeddings and the labels describe the whole item, first test whether shuffling the frames hurts a recurrent model. If it does not, use an orderless learnable pooling layer (NetVLAD, NetFV, attention pooling) trained end to end, not a fixed codebook.",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://arxiv.org/pdf/1706.06905",
+          "quote": "the NetVLAD and NetFV representations based on the temporally-shuffled feature pooling outperforms the temporal models",
+          "note": "Section 5.3 and Table 1"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.05461v3",
+          "note": "Table 2: the six single models of rank 22 and their scores"
+        },
+        {
+          "url": "https://arxiv.org/html/1707.04555",
+          "note": "Table 1: VLAD 0.80423 against average pooling 0.80824 at rank 3"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["netvlad", "netfv", "learnable pooling", "loupe", "orderless aggregation", "frame-level features", "temporal aggregation", "bag of words"]
+    },
+    {
+      "id": "youtube8m/i2",
+      "title": "Modeling label co-occurrence inside the classifier head (Context Gating, Chaining) where the field predicted 4,716 labels independently",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 put a Context Gating layer, y = sigmoid(Wx + b) * x, after the pooled feature and again on the output scores of the MoE, so that the score of one label can be raised or suppressed by the scores of the others. Rank 2 built Chaining: a chain of MoE stages in which each stage receives a low-dimensional projection of the predictions of the earlier stages, trained with auxiliary losses.",
+      "field_did": "The starter-code heads (logistic regression and MoE) score each label on its own. The rank 22 team used them unchanged, and the rank 10 team describes its model as 4,716 one-vs-all binary tasks with a logistic or MoE head. The rank 10 paper names Context Gating and classifier chaining as what the top two teams had.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The labels are tags that an annotation system attached to a video, about 3.4 per video out of 4,716, and they co-occur strongly and follow annotation habits: a skiing video is tagged Ski and Snow but not Tree. A head that sees the other label scores can learn this prior over the output space, which the global ranking of GAP rewards.",
+      "impact": "Rank 1: 82.2 to 83.0 on NetVLAD-128 with both gating layers. Rank 2 at equal parameter count: MoE 0.7965 to 0.8106, LSTM 0.8131 to 0.8172, CNN 0.7904 to 0.8179",
+      "transfer": "In multi-label problems with a large vocabulary of correlated, human- or machine-assigned tags, add a cheap layer that lets label scores interact (a gating layer on the logits, or a second stage fed with first-stage predictions) before adding more backbone capacity.",
+      "ranks": [1, 2],
+      "evidence": [
+        {
+          "url": "https://arxiv.org/pdf/1706.06905",
+          "quote": "we use CG after the classification layer to capture the prior structure of the output label space",
+          "note": "Section 3.1 and Table 2"
+        },
+        {
+          "url": "https://arxiv.org/pdf/1706.05150",
+          "quote": "We propose a network structure called Chaining that can better capture the interactions between labels.",
+          "note": "Abstract, Section 3 and Table 5"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.09274v2",
+          "note": "The rank 10 paper's review of what the top two teams used"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["context gating", "classifier chain", "chaining", "label correlation", "label dependency", "squeeze-and-excitation", "multi-label head", "mixture of experts"]
+    },
+    {
+      "id": "youtube8m/i3",
+      "title": "Ensembles of 25 to 75 varied models, selected or stacked on held-out data at ranks 1 and 2, where the field averaged a handful of starter models",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 trained many pooling variants (gated and non-gated, different cluster counts and output sizes, plus GRU and LSTM) and added them greedily by hold-out GAP, ending with 25 models. Rank 2 combined 74 models from eight groups (video-level, LSTM baselines and variants, multi-scale, Chaining, attention, bagging and boosting, distillation, cascade) with a stacking network trained on a separate 1.27M-video split. Rank 3 ensembled 57 models of different depths and widths; its paper does not say how they were combined. Rank 5 blended three families with hand-set weights informed by a correlation matrix.",
+      "field_did": "The rank 22 team took a plain average of six models from three stock families and tried max pooling and a random forest stacker, which were worse. The rank 10 team did not ensemble at all until the final day and then averaged 36 predictions uniformly; the authors call the ensemble a fundamental improvement and its size a surprise even to themselves. A workshop paper from a team of unknown rank reports only single models (a bag-of-frames network and LSTM variants) that took 2 to 13 days each, with a best GAP of 0.79 and no ensemble.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The best single models of the ranked teams read here sat between about 0.80 and 0.83, while the ensembles of ranks 1 to 5 reached 0.84 to 0.85, so the ensemble step was worth more than Context Gating (+0.8 GAP at rank 1) or Chaining on an LSTM (+0.4 at rank 2). With labels that are incomplete and partly wrong, averaging also smooths label noise. Rank 1 shows that diversity and single-model strength count more than the number of models: its 7-model ensemble (84.688) beat ensembles of 57 to 134 models.",
+      "impact": "Rank 1: best single 83.2 on hold-out, 7 models 84.688 private, 25 models 85.0. Rank 2: 27 single models 0.8425 to 74 models 0.8458 private. Rank 3: 0.82750 to 0.84542. Rank 10: about 0.814 to 0.8367. Rank 22: 80.22 to 82.74",
+      "transfer": "When single models plateau within a point of each other and the public score tracks the private one, plan the ensemble from the first week: vary the aggregation family, not only seeds, keep a hold-out to select or weight models, and check after each addition whether it still helps.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {
+          "url": "https://arxiv.org/pdf/1706.06905",
+          "quote": "A seven models ensemble is enough to reach the first place with a GAP on the private test set of 84.688",
+          "note": "Section 5.7 and Table 4 with the ensemble sizes of ranks 1 to 5"
+        },
+        {
+          "url": "https://arxiv.org/pdf/1706.05150",
+          "note": "Tables 10 and 12 and Appendix A"
+        },
+        {
+          "url": "https://arxiv.org/html/1707.04555",
+          "note": "Table 1: ensemble of 57 models"
+        },
+        {
+          "url": "https://arxiv.org/pdf/1706.04572",
+          "note": "Section 3.5, Tables 4 and 5"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.09274v2",
+          "quote": "Fundamental improvement is achieved from ensemble of the different predictions and models we've trained",
+          "note": "Rank 10: results table and the remark that no ensemble was run until the final day"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.05461v3",
+          "quote": "average pooling strategy performs best than the other two ensembling methods.",
+          "note": "Rank 22: Table 2"
+        },
+        {
+          "url": "https://arxiv.org/pdf/1706.04488",
+          "note": "Team of unknown rank: Table 1 with single-model results and training times in Section 5"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["ensemble", "greedy selection", "stacking", "model diversity", "attention weighted stacking", "class-wise weights", "blend"]
+    },
+    {
+      "id": "youtube8m/i4",
+      "title": "Folding the 1.4M-video validation set into training, with a hold-out of only 20K to 60K videos at ranks 1 and 3",
+      "category": "validation_strategy",
+      "gap_type": "data_advantage",
+      "winners_did": "Rank 1 trained on training plus validation data and kept about 20K videos for validation. Rank 3 kept 60K. Rank 5 merged both sets (29% more data). It trained its MoNN and GRU models on five folds, each on 80% of the merged data, which gave both a hold-out and five models to average, and its LSTM models on all the available data.",
+      "field_did": "No write-up read here shows a lower-ranked team losing score by leaving the validation set out. The rank 22 paper splits the official training set into 3.905M training and 1.000M development videos and uses the validation set to evaluate text representations, but it ties that split to its text models and does not say what its Kaggle models were trained on. The rank 10 team trained on both sets. Rank 2 itself trained single models on the 4.9M training videos only and says in its paper that this may have cost single-model performance.",
+      "contrast_basis": "inferred",
+      "why_it_mattered": "The data is well shuffled and homogeneous, so a hold-out of 20K videos already measures GAP reliably (rank 1 saw a steady 0.2 to 0.3 offset to the test score), and a 1.4M validation set is far more than evaluation needs. Rank 1's data-size study shows GAP still rising with the number of training samples for every model.",
+      "impact": null,
+      "transfer": "When the official validation split is hundreds of times larger than what a stable metric needs and comes from the same distribution as train, move most of it into training and keep a small fixed hold-out, or train folds over the union.",
+      "ranks": [1, 3, 5],
+      "evidence": [
+        {
+          "url": "https://arxiv.org/pdf/1706.06905",
+          "quote": "This choice was made to obtain a larger training set and to decrease the validation time.",
+          "note": "Section 5.1; Figure 4 for GAP against training-set size"
+        },
+        {
+          "url": "https://arxiv.org/pdf/1706.04572",
+          "quote": "we decided to integrate validation set with the training data set",
+          "note": "Section 2.2"
+        },
+        {
+          "url": "https://arxiv.org/html/1707.04555",
+          "note": "Data section: 60K validation videos kept, the rest added to training, reported as a slight improvement"
+        },
+        {
+          "url": "https://arxiv.org/pdf/1706.05150",
+          "quote": "This data division strategy may not be optimal, since it limit the amount of data used in single model training",
+          "note": "Section 1, rank 2 on its own split"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.05461v3",
+          "note": "Rank 22: Table 1 with the 3.905M / 1.000M split of the training set"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["train on validation", "holdout size", "more data", "data split", "5-fold", "homogeneous data"]
+    },
+    {
+      "id": "youtube8m/i5",
+      "title": "A small local hold-out for early stopping and ensemble fitting, where a gold-edge team used the public leaderboard as its validation set",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 chose every ensemble member by GAP on its 20K hold-out. Rank 2 reserved 21,918 videos for early stopping of single models, 1.27M to train the stacking models and 109,498 for early stopping and evaluation of the stackers. When training its video-level models, rank 5 evaluated a random hold-out every 10 to 50 steps, which let it stop when a model entered over-fitting.",
+      "field_did": "The rank 10 team held nothing out: it trained on training plus validation data and read the public leaderboard as its validation score, which limited it to 31 submissions' worth of feedback. Its authors write that a hold-out of about 20K videos, as the top two teams had, would have been better. Evaluating on the full validation set took them about 10 hours.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Public and private scores agreed to the fourth decimal, so the leaderboard was trustworthy, but it was slow and rationed. A local hold-out gave these teams unlimited, fast feedback for stopping (ranks 2 and 5), for choosing ensemble members (rank 1) and for fitting a stacker (rank 2, +0.0022 over simple averaging).",
+      "impact": "Rank 2 stacking fitted on held-out data against simple averaging: 0.8436 to 0.8458 private. Rank 10 public / private: 0.83670 / 0.83662",
+      "transfer": "Even when the public leaderboard is reliable, keep a local hold-out that is small enough to evaluate in minutes, and reserve a second split that base models never see if you plan to train a stacker.",
+      "ranks": [1, 2, 5],
+      "evidence": [
+        {
+          "url": "https://arxiv.org/pdf/1706.05150",
+          "quote": "Ensemble models are trained on the set train2, which have no intersection with the training set of single models.",
+          "note": "Section 1 and Table 1"
+        },
+        {
+          "url": "https://arxiv.org/pdf/1706.04572",
+          "quote": "one of the most helpful techniques we have introduced was the run-time validation",
+          "note": "Section 4.1"
+        },
+        {
+          "url": "https://arxiv.org/pdf/1706.06905",
+          "quote": "we keep around 20K videos for the validation",
+          "note": "Sections 5.1 and 5.7"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.09274v2",
+          "note": "Rank 10 on using the public score as validation and on the 20K hold-out of the top two teams"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["local validation", "holdout", "public leaderboard as validation", "early stopping", "stacking split", "cv vs lb"]
+    },
+    {
+      "id": "youtube8m/i6",
+      "title": "Training single models on the soft predictions of an ensemble (distillation) and feeding ensemble predictions back as inputs (cascade)",
+      "category": "knowledge_distillation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 retrained its models with a loss that mixes the cross-entropy against the true labels with the cross-entropy against the predictions of a 4-model ensemble, and trained cascade models that take the averaged predictions of an ensemble as an extra input. It added 8 distillation and 28 cascade models to its final ensemble.",
+      "field_did": "No other write-up read here, at ranks 1, 3, 5, 10 or 22, describes soft targets or ensemble predictions as a model input. The nearest thing is at rank 5, which tried a boosting network trained on the errors of a base model and saw no clear added value when the base model was large.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "The labels are machine-generated, incomplete and partly wrong (the rank 10 team measured 78.8% precision and 14.5% recall against manual labels on a subset), so an ensemble's soft prediction is a cleaner and denser target than the label itself. For the final ensemble the cascade models, which differ from what is already there, added more than the distilled ones.",
+      "impact": "Single models with distillation: Chaining LSTM 0.8172 to 0.8291, Chaining CNN 0.8179 to 0.8266, parallel LSTM 0.8160 to 0.8237. In the ensemble on private: +8 distillation models 0.8435 to 0.8437, +28 cascade models 0.8437 to 0.8453",
+      "transfer": "When labels are known to be incomplete or noisy and you already have an ensemble, retrain the strongest architectures on a mix of hard labels and ensemble predictions. Expect a large single-model gain and a small ensemble gain, so it pays most when the deliverable is one model or when inference cost is limited.",
+      "ranks": [2],
+      "evidence": [
+        {
+          "url": "https://arxiv.org/pdf/1706.05150",
+          "quote": "distillation can greatly boost single model performance (often better than Bagging)",
+          "note": "Sections 7 and 9, Tables 11 and 12"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.09274v2",
+          "quote": "Ensemble is shown to be one of the solutions to noisy labels",
+          "note": "Rank 10 on label noise"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["distillation", "soft targets", "dark knowledge", "cascade", "label noise", "self-distillation", "born-again"]
+    },
+    {
+      "id": "youtube8m/i7",
+      "title": "Averaging folds or re-trained models, checkpoints and EMA weights lifted model families close to the starter code from 0.81-0.82 to about 0.834 each",
+      "category": "ensembling_stacking",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 5 kept architectures close to the starter code (MoE-style networks, LSTM, GRU) and averaged several versions of each. The MoNN and GRU models were trained on five folds of the merged data, with about five checkpoints half an epoch apart per fold. The LSTM family was three models trained on all the data from different initializations, with three checkpoints each. The LSTM family and part of the MoNN models predicted with an exponential moving average of the weights. Rank 2 bagged and boosted eight copies of four of its models.",
+      "field_did": "The rank 10 team used one checkpoint per model and writes that it did not use checkpoint ensembles although other teams did; it varied the crop offset at inference instead. The rank 22 team averaged six independently trained models with no folds, checkpoints or weight averaging mentioned.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Averaging removes variance, and checkpoints of a model that is already training are nearly free, while each fold costs another run (about 10 hours for a MoNN and about 3 days for a GRU at rank 5). Each rank 5 family reached about 0.834 this way, and the weighted blend of the three reached 0.84185. The team's own note is that EMA and ensembling overlap, so the gains do not add up.",
+      "impact": "Rank 5 MoNN: 0.822 single, 0.824 with 4 checkpoints, 0.831 with 5 folds x 4 checkpoints; frame-level models gain about 0.02; EMA +0.006 (MoNN) and +0.004 (LSTM) on one checkpoint but +0.0015 after ensembling. Rank 2 bagging: +0.6 to +1.2 GAP",
+      "transfer": "When each training run is expensive and labels are noisy, save checkpoints through the plateau, keep an EMA of the weights and train folds, and average all of them before spending time on new architectures.",
+      "ranks": [2, 5],
+      "evidence": [
+        {
+          "url": "https://arxiv.org/pdf/1706.04572",
+          "quote": "In total we saw a GAP gain close to 0.01 from a single prediction to model ensemble.",
+          "note": "Sections 3.1 to 3.5 and 4.4, Tables 1 to 3"
+        },
+        {
+          "url": "https://arxiv.org/pdf/1706.05150",
+          "note": "Section 6, Tables 8 and 9"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.09274v2",
+          "note": "Rank 10: no checkpoint ensembles, multi-crop predictions instead"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.05461v3",
+          "note": "Rank 22: six independent models"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["checkpoint ensemble", "snapshot ensemble", "ema", "exponential moving average", "bagging", "folds", "variance reduction"]
+    },
+    {
+      "id": "youtube8m/i8",
+      "title": "Video-level models on engineered moment features and half-video copies matched frame-level RNNs, at about 10 hours per fold against 3 days per RNN run",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 5 rebuilt the video-level input from the frame data: mean, standard deviation and third moment of the rgb and audio features plus the number of frames. It also computed the same features for the first half and the second half of every video, which tripled the number of training examples, and trained wide three-layer MoE networks on them at about 10 hours per fold.",
+      "field_did": "The rank 22 team and the Kaggle benchmark fed the provided mean_rgb and mean_audio to logistic regression or MoE and got 0.747 (benchmark) and 79.44 to 79.76 (rank 22 MoE). Ranks 1 and 3 report average-pooled video-level models only as their weak baselines (74.1 and 0.80824) and put all further work into frame-level models.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The mean throws away the spread of the frame features, and second and third moments put part of it back at no modeling cost. Because the features are PCA-whitened static descriptors, half a video carries nearly the same labels as the whole, so the half-video copies act as augmentation. The cheap family trains in hours and is less correlated with the two RNN families (0.96) than they are with each other (0.98), and the three-family blend added 0.007 over the best family.",
+      "impact": "Rank 5 MoNN family 0.83496 private against its LSTM family 0.83482 and GRU family 0.83349; single MoNN checkpoint 0.822 against stock MoE at 0.794 to 0.798 on mean features",
+      "transfer": "When frame-level training takes days, build a fast model on richer per-item statistics (moments, counts, sub-clip statistics) of the same frozen features and use sub-clips as extra examples. It gives quick iteration and a diverse ensemble member.",
+      "ranks": [5],
+      "evidence": [
+        {
+          "url": "https://arxiv.org/pdf/1706.04572",
+          "quote": "We found that both video level and frame level models can achieve GAP at 0.834 level",
+          "note": "Sections 2.1, 2.2, 3.1 and 5, Table 4"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.05461v3",
+          "note": "Rank 22: Table 2, MoE on video-level features 79.44 and 79.76"
+        },
+        {
+          "url": "https://arxiv.org/html/1706.09274v2",
+          "note": "Rank 10 baseline table (0.74711) and its remark that some teams got similar gains from video-level MLPs with feature engineering"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["video-level features", "moments", "statistics pooling", "video splitting", "sub-clip augmentation", "monn", "mixture of experts", "cheap model"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-31",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The leaderboard extract showed ranks 6 to 49 only, so the ranks and scores of the top five are taken from the teams' own papers and from tables in other teams' papers, and the team names at ranks 3 and 5 come from the write-up titles and URLs. The metric and the team count (655) are from the index row; the overview page returned the description only. The medal column of the extract did not match Kaggle's rule, so medals are derived from the rule, and the bronze cutoff was not established. The Kaggle posts for ranks 1, 2, 3 and 5 are short pointers to papers, so the content comes from the arXiv papers; the body of the rank 5 post was not returned and the rank 2 post was seen only as a search summary. Rank 4 (FDT, 134 models) was seen only as a search summary and has no solution entry. Only one write-up with a known rank below the gold zone was found (rank 22, silver). The other contrast sources are the rank 10 team, the last but one gold place, whose paper says that a local hold-out would have been better, and a workshop paper (entry u1) that gives neither rank nor leaderboard score; its best GAP of 0.79 suggests a place outside the medals, but that is not established. The searches returned no third-party recap. One more paper (Tang et al.) was seen as an abstract only and could not be tied to a leaderboard row. The rank 3 paper leaves the training recipe to a later report. Quotes from the three papers read as HTML (ranks 3, 10 and 22) came through an extraction model and may differ in punctuation."
+  }
+}

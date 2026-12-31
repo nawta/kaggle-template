@@ -4,6 +4,7 @@ Design doc: docs/kaggle_kb_saturation.md
 """
 
 import importlib.util
+import itertools
 import shutil
 import subprocess
 import sys
@@ -52,6 +53,10 @@ def three_waves(patterns, extra=None, updates=None):
 def cells_of(rows):
     lines = [line.split("\t") for line in kb_saturation.render(rows).splitlines()]
     return [dict(zip(lines[0], line, strict=True)) for line in lines[1:]]
+
+
+def second_pass_notes(data):
+    return [line for line in kb_saturation.notes(data, kb_saturation.indicators(data)) if line.startswith("# update ")]
 
 
 def test_a_rule_counts_in_the_wave_that_brings_its_second_competition():
@@ -127,6 +132,81 @@ def test_an_update_over_two_waves_reports_its_new_rules_once_for_both():
     assert [cell["created_rules"] for cell in cells] == ["", "1", "1"]
     # One new rule for the three competitions of waves 0 and 1 together, not none for wave 0 and one for wave 1.
     assert [cell["created_per_competition"] for cell in cells] == ["", "0.33", "1.00"]
+
+
+def test_a_second_pass_over_older_insights_reports_its_created_rules_in_a_note_and_in_no_row():
+    data = three_waves(
+        {"older": ["a/i1", "b/i1"], "late": ["a/i1", "c/i1"], "from-the-second-pass": ["a/i2", "b/i1"]},
+        updates=[([0], []), ([1], ["older"]), ([], ["from-the-second-pass", "deleted-since"]), ([2], ["late"])],
+    )
+    rows = kb_saturation.indicators(data)
+    cells = cells_of(rows)
+    # No wave's update takes the rule that the second pass created, and the update numbers keep their place in the file.
+    assert [cell["created_rules"] for cell in cells] == ["0", "1", "1"]
+    assert [cell["update"] for cell in cells] == ["0", "1", "3"]
+    # Looking back, that rule still counts in the wave that brought its second competition.
+    assert [row.new_rules for row in rows] == [0, 2, 1]
+    lines = second_pass_notes(data)
+    assert len(lines) == 1 and lines[0].startswith("# update 2: ")
+    assert " created 1 rules that still exist (" in lines[0]
+    # The wave that was updated after the second pass is named: its update found one rule already written.
+    assert lines[0].endswith("earlier waves: 2")
+    assert kb_saturation.waves_after_a_second_pass(rows) == [2]
+    without = three_waves({"older": ["a/i1", "b/i1"]}, updates=[([0], []), ([1], ["older"]), ([2], [])])
+    assert second_pass_notes(without) == []
+    assert kb_saturation.waves_after_a_second_pass(kb_saturation.indicators(without)) == []
+
+
+def test_every_second_pass_gets_its_own_note_also_when_it_created_nothing_that_still_exists():
+    data = three_waves(
+        {"older": ["a/i1", "b/i1"]},
+        updates=[([0], []), ([1], ["older"]), ([], []), ([], ["deleted-since"]), ([2], []), ([], [])],
+    )
+    lines = second_pass_notes(data)
+    assert [line.split(":")[0] for line in lines] == ["# update 2", "# update 3", "# update 5"]
+    assert all(" created 0 rules that still exist (" in line for line in lines)
+    assert [line.rsplit(": ", 1)[1] for line in lines] == ["2", "2", "none"]
+    assert [cell["update"] for cell in cells_of(kb_saturation.indicators(data))] == ["0", "1", "4"]
+    # A rule that a second pass created and that was deleted since is named like the deleted rule of any other update.
+    gone = "# listed in waves.json and no longer a pattern, so not counted: deleted-since"
+    assert gone in kb_saturation.notes(data, kb_saturation.indicators(data))
+
+
+def test_the_update_column_alone_tells_which_waves_were_updated_after_a_second_pass():
+    """The figure has only the table. For every history of up to five updates over three waves, the update column
+    gives the waves that the note of the first second pass names."""
+    insights = {"a/i1": True, "b/i1": True, "c/i1": True}
+    kinds = set()
+    for length in range(1, 6):
+        for steps in itertools.product((0, 1, 2), repeat=length):  # the waves each update covers; 0 is a second pass
+            if steps[0] == 0 or sum(steps) > 3:
+                continue  # read_waves refuses a second pass before any wave, and there are three waves
+            starts = [sum(steps[:position]) for position in range(length)]
+            updates = [(list(range(start, start + taken)), []) for start, taken in zip(starts, steps, strict=True)]
+            data = view([["a"], ["b"], ["c"]], insights, {}, updates=updates)
+            named = [line.rsplit(": ", 1)[1] for line in second_pass_notes(data)]
+            expected = [int(number) for number in named[0].split(", ")] if named and named[0] != "none" else []
+            assert kb_saturation.waves_after_a_second_pass(kb_saturation.indicators(data)) == expected, updates
+            kinds.add((bool(named), bool(expected)))
+    assert kinds == {(False, False), (True, False), (True, True)}
+
+
+def test_the_note_of_a_second_pass_counts_a_rule_that_no_longer_has_two_checked_competitions():
+    data = three_waves(
+        {"older": ["a/i1", "b/i1"], "one-checked": ["a/i2", "b/i2"]},
+        extra={"b/i2": False},
+        updates=[([0], []), ([1], ["older"]), ([2], []), ([], ["one-checked"])],
+    )
+    # The file is there, so the pass created it. Looking back it is no rule yet: one of its two competitions is unchecked.
+    assert " created 1 rules that still exist (" in second_pass_notes(data)[0]
+    assert [row.new_rules for row in kb_saturation.indicators(data)] == [0, 1, 0]
+
+
+def test_an_older_citation_that_a_second_pass_adds_moves_a_rule_to_an_earlier_wave():
+    before = three_waves({"late": ["a/i1", "c/i1"]})
+    after = three_waves({"late": ["a/i1", "b/i1", "c/i1"]})
+    assert [row.new_rules for row in kb_saturation.indicators(before)] == [0, 0, 1]
+    assert [row.new_rules for row in kb_saturation.indicators(after)] == [0, 1, 0]
 
 
 def test_rates_divide_by_the_competitions_that_have_a_checked_insight():
@@ -257,7 +337,10 @@ def waves_file(
         "waves": [{"competitions": list(slugs)} for slugs in waves],
         "seed_patterns": list(seed),
         "pending_patterns": list(pending),
-        "updates": [{"waves": numbers, "created_patterns": created} for numbers, created in updates],
+        "updates": [
+            {"waves": numbers, "created_patterns": created, **({} if numbers else {"second_pass": True})}
+            for numbers, created in updates
+        ],
     }
 
 
@@ -327,6 +410,38 @@ def test_command_prints_the_commit_one_row_per_wave_and_the_notes(repo, capsys):
     assert lines[-1].startswith("# no power law")
 
 
+def test_command_accepts_a_second_pass_that_offers_no_wave_for_the_first_time(repo, capsys):
+    write_json(repo / "waves.json", waves_file(updates=[([0], []), ([1], []), ([], [RULE])]))
+    commit(repo, "the rule came from a second pass over the insights of both waves")
+    code, out, _ = run(repo, capsys)
+    lines = out.strip().splitlines()
+    rows = [dict(zip(lines[2].split("\t"), line.split("\t"), strict=True)) for line in lines[3:5]]
+    assert code == 0
+    assert [row["created_rules"] for row in rows] == ["0", "0"]
+    assert [row["new_rules"] for row in rows] == ["0", "1"]
+    assert [line for line in lines if line.startswith("# update ")] == [
+        "# update 2: a second pass over insights of waves that earlier updates covered created 1 rules that "
+        "still exist "
+        "(in no created_rules cell above; new_rules counts each one that cites checked insights of two competitions, "
+        "in the wave of the second). It can also move an older rule to an earlier wave. "
+        "Waves updated after it, whose rule counts do not compare with earlier waves: none"
+    ]
+
+
+def test_command_counts_a_seed_pattern_as_listed_and_names_a_deleted_one(repo, capsys):
+    write_json(repo / "waves.json", waves_file(updates=[([0], []), ([1], [])], seed=[RULE, "deleted-seed"]))
+    commit(repo, "the rule was written before any update, beside one that was deleted since")
+    code, out, _ = run(repo, capsys)
+    lines = out.strip().splitlines()
+    rows = [dict(zip(lines[2].split("\t"), line.split("\t"), strict=True)) for line in lines[3:5]]
+    assert code == 0
+    # The seed rule counts like any other rule, in the wave of its second competition, and no update created it.
+    assert [row["new_rules"] for row in rows] == ["0", "1"]
+    assert [row["cum_rules"] for row in rows] == ["0", "1"]
+    assert [row["created_rules"] for row in rows] == ["0", "0"]
+    assert "# listed in waves.json and no longer a pattern, so not counted: deleted-seed" in lines
+
+
 def test_command_refuses_a_folder_that_is_not_a_knowledge_base(tmp_path, capsys):
     code, out, err = run(tmp_path, capsys)
     assert (code, out) == (2, "") and "taxonomy.json" in err
@@ -381,6 +496,11 @@ CHANGES = {
         True,
         f"pattern listed more than once: {RULE}",
     ),
+    "pattern-listed-in-a-second-pass-and-in-the-update-of-a-wave": (
+        lambda root: write_json(root / "waves.json", waves_file(updates=[([0], []), ([1], [RULE]), ([], [RULE])])),
+        True,
+        f"pattern listed more than once: {RULE}",
+    ),
     "wave-in-two-updates": (
         lambda root: write_json(root / "waves.json", waves_file(updates=[([0, 1], []), ([1], [RULE])])),
         True,
@@ -390,6 +510,58 @@ CHANGES = {
         lambda root: write_json(root / "waves.json", waves_file(updates=[([0], []), ([2], [RULE])])),
         True,
         "updates[1].waves",
+    ),
+    "update-without-a-list-of-waves": (
+        lambda root: write_json(
+            root / "waves.json",
+            {**waves_file(), "updates": [{"waves": [0, 1], "created_patterns": []}, {"created_patterns": [RULE]}]},
+        ),
+        True,
+        "updates[1].waves",
+    ),
+    "update-without-waves-that-is-not-marked-as-a-second-pass": (
+        lambda root: write_json(
+            root / "waves.json",
+            {
+                **waves_file(),
+                "updates": [{"waves": [0, 1], "created_patterns": []}, {"waves": [], "created_patterns": [RULE]}],
+            },
+        ),
+        True,
+        'updates[1]: an update without waves needs "second_pass": true',
+    ),
+    "second-pass-mark-that-is-not-the-value-true": (
+        lambda root: write_json(
+            root / "waves.json",
+            {
+                **waves_file(),
+                "updates": [
+                    {"waves": [0, 1], "created_patterns": []},
+                    {"waves": [], "created_patterns": [RULE], "second_pass": "true"},
+                ],
+            },
+        ),
+        True,
+        'updates[1]: an update without waves needs "second_pass": true',
+    ),
+    "second-pass-mark-on-an-update-with-waves": (
+        lambda root: write_json(
+            root / "waves.json",
+            {
+                **waves_file(),
+                "updates": [
+                    {"waves": [0], "created_patterns": []},
+                    {"waves": [1], "created_patterns": [RULE], "second_pass": True},
+                ],
+            },
+        ),
+        True,
+        'updates[1]: "second_pass" is true only for an update without waves',
+    ),
+    "second-pass-before-any-update-of-a-wave": (
+        lambda root: write_json(root / "waves.json", waves_file(updates=[([], [RULE]), ([0, 1], [])])),
+        True,
+        "updates[0]: a second pass needs an earlier update that covers a wave",
     ),
     "no-waves": (
         lambda root: write_json(root / "waves.json", {"waves": [], "seed_patterns": [], "updates": []}),

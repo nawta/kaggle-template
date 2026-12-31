@@ -1,0 +1,101 @@
+# Mutation check of the second-pass change in tools/kb_saturation.py and tools/kb_saturation_plot.py
+
+Two batches of deliberate breakages, each made alone. Each batch says below which test files were run after
+a breakage. A breakage is caught when a test fails.
+
+## Batch 1: 15 breakages by the independent verifier of pull request 21, at commit b8e89f6 (2026-12-31)
+
+The verifier (an agent that did not write the change) made each breakage in a temporary copy, ran
+tests/test_kb_saturation.py and tests/test_kb_saturation_plot.py (121 tests pass without a breakage), and
+reverted it. Result: 13 of 15 caught. The list below is the verifier's own account of what it changed. The
+temporary copy and its script are deleted and the maintainer did not rerun entries 1 to 10, 12, 14 and 15.
+Where a breakage failed several tests, one is named with the total. "Refusal test" stands for
+test_command_prints_no_table_when_the_files_do_not_add_up_to_one_commit, with the case in brackets.
+
+tools/kb_saturation.py
+
+1. Update.surviving: returned len(self.created_patterns), so deleted patterns still counted.
+   Failed: test_created_rules_are_the_patterns_of_an_update_that_still_exist (3 failed).
+2. read_waves, check that an update without waves has the mark: condition replaced by False, so an unmarked
+   empty list was accepted.
+   Failed: refusal test [update-without-waves-that-is-not-marked-as-a-second-pass] (2 failed).
+3. read_waves, check on the mark for an update with waves: condition replaced by False, so the mark was
+   accepted there.
+   Failed: refusal test [second-pass-mark-on-an-update-with-waves] (1 failed).
+4. read_waves, check that a second pass follows an update with a wave: condition replaced by False, so a
+   second pass could come first.
+   Failed: refusal test [second-pass-before-any-update-of-a-wave] (1 failed).
+5. second_pass_notes, later: updates[number + 1 :] became updates, so the note named the waves of all updates
+   and not only the later ones.
+   Failed: test_a_second_pass_over_older_insights_reports_its_created_rules_in_a_note_and_in_no_row (4 failed).
+6. waves_after_a_second_pass, last line: row.update > first became row.update > first + 1, so the first update
+   after the pass was missed.
+   Failed: test_the_update_column_alone_tells_which_waves_were_updated_after_a_second_pass (3 failed).
+7. waves_after_a_second_pass, search for the missing number: range(max(carried, default=0)) became range(0),
+   so no second pass was ever found.
+   Failed: test_the_update_column_alone_tells_which_waves_were_updated_after_a_second_pass (3 failed).
+8. second_pass_notes, start of the note: {number} became {number + 1}, so the note gave the wrong update number.
+   Failed: test_every_second_pass_gets_its_own_note_also_when_it_created_nothing_that_still_exists (3 failed).
+9. indicators, closes_update: dropped "and number == max(update.waves)", so created_rules appeared on every
+   wave of an update and not only the last.
+   Failed: test_an_update_over_two_waves_reports_its_new_rules_once_for_both (2 failed).
+10. read_waves, same check as entry 2: entry.get("second_pass") is not True became
+    not entry.get("second_pass"), so any truthy value, such as the string "true", was accepted.
+    Failed: refusal test [second-pass-mark-that-is-not-the-value-true] (1 failed).
+11. read_waves, check for ids listed more than once: added "if update.waves" to the list of created patterns,
+    so an id listed in a second pass and again elsewhere was not refused.
+    NO TEST FAILED at b8e89f6.
+12. problems, listed: added "if update.waves", so patterns created by a second pass were reported as listed
+    nowhere.
+    Failed: test_command_accepts_a_second_pass_that_offers_no_wave_for_the_first_time (1 failed).
+13. notes, listed: added "if update.waves", so deleted patterns of a second pass were left out of the
+    "no longer a pattern" note.
+    NO TEST FAILED at b8e89f6.
+
+tools/kb_saturation_plot.py
+
+14. rate_plan, first subtitle line: "if after else" became "if False else", so the notice "updated after a
+    second pass: not comparable" was never shown.
+    Failed: test_a_wave_that_was_updated_after_a_second_pass_is_named_above_the_rates (1 failed).
+15. rate_plan, second subtitle line: "can change an earlier wave" became "can raise an earlier wave", the old
+    wording.
+    Failed: test_a_wave_that_was_updated_after_a_second_pass_is_named_above_the_rates (1 failed).
+
+Entry 9 is about updates that cover several waves, not about the second pass. Entry 1 also affects ordinary
+updates.
+
+## Batch 2: 5 breakages by the maintainer, after tests were added for the gaps (2026-12-31)
+
+The maintainer made each breakage in the working tree, ran tests/test_kb_saturation.py (the first four) or both
+test files (the fifth), and restored the file with git checkout. Result: 5 of 5 caught.
+
+- Entry 11 above, again, after the refusal case
+  pattern-listed-in-a-second-pass-and-in-the-update-of-a-wave was added (commit 7b24bca).
+    '+ [name for update in updates for name in update.created_patterns],'
+    -> '+ [name for update in updates if update.waves for name in update.created_patterns],'
+  Failed: refusal test [pattern-listed-in-a-second-pass-and-in-the-update-of-a-wave] (1 failed, 50 passed).
+- Entry 13 above, again, after an assertion on the note was added to
+  test_every_second_pass_gets_its_own_note_also_when_it_created_nothing_that_still_exists (commit 7b24bca).
+    'listed = view.waves.seed_patterns + [name for update in view.waves.updates for name in update.created_patterns]'
+    -> 'listed = view.waves.seed_patterns + [name for update in view.waves.updates if update.waves for name in update.created_patterns]'
+  Failed: that test (1 failed, 50 passed).
+- Seed patterns left out of the note on deleted patterns. Two reviewers of commit 7b24bca read that no test
+  would catch it; the gap is older than the second-pass change. Run after
+  test_command_counts_a_seed_pattern_as_listed_and_names_a_deleted_one was added.
+    'listed = view.waves.seed_patterns + [name for update in view.waves.updates for name in update.created_patterns]'
+    -> 'listed = [name for update in view.waves.updates for name in update.created_patterns]'
+  Failed: that test (1 failed, 51 passed).
+- Seed patterns left out of the check that every pattern is listed (problems). Same reviewers, same new test.
+    'listed = set(waves.seed_patterns + waves.pending_patterns).union('
+    -> 'listed = set(waves.pending_patterns).union('
+  Failed: that test (1 failed, 51 passed).
+
+With the new test deselected, each of these two breakages passes the other 122 tests of the two files
+(measured by the maintainer), so the gap that the two reviewers read was real.
+
+- Seed rules left out of new_rules. A reviewer of commit 0f37133 reported that the new test did not catch it.
+  Run after assertions on new_rules, cum_rules and created_rules were added to that test.
+    'new_rules=sum(1 for entered in rule_wave.values() if entered == number),'
+    -> 'new_rules=sum(1 for name, entered in rule_wave.items() if entered == number and name not in view.waves.seed_patterns),'
+  Failed: that test (1 failed, 122 passed, both files). The maintainer did not run this breakage before the
+  assertions existed.
