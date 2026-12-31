@@ -2945,3 +2945,634 @@
 # 第12波の定石の読み手（Codex）の指摘から分かった、レコードの側の点
 
 - `iwildcam-2020-fgvc7` の i1（判定は `supported`）は、2 位が「every animal crop above 0.3」を分類したと書いている。同じレコードの i2 の照合者の注は、0.3 を超えた切り抜きのうち、小さすぎるものと確信度がずっと低いものを 2 位が捨てたことを確かめている。定石（`crop-to-the-region-with-a-purpose-built-localizer-and-keep-a-wider-view`）の文からは「every」を外したが、i1 は直していない。直すと i1 の判定が「古い」になり、`seal` のやり直しが要る。未確認（出典は読み直していない）。
+
+# 第14波で残った記述
+
+2026-12-30（UTC の 07:11 から 09:06）に、第14波の 24 コンペを調査して照合した（実行 `wf_9fe584e3-32f`）。調査を止めたあとで利用者の指示により足した波である（`docs/kaggle_kb_saturation.md` の実験3）。照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。下は、そのとき直せずに残された記述（22 コンペ、46 件）。`flavours-of-physics` と `nips-2017-non-targeted-adversarial-attack` には残された記述が無い。
+上の一覧と同じく、報告をそのまま載せている。Web の取得はしていないので、どれも未確認。
+46 件のうち 18 件は、解法の `stack` の語についての報告である（第12波は初めに載せた 43 件のうち 13 件）。内訳は、最後の提出で使ったかどうかがレコードから分からない語が 9 件、レコードのほかの場所に支えが無い語が 4 件、調査者の読みか名前の付け方にとどまる語が 4 件、途中の手順については正しいが最終のモデルと読まれかねない語が 1 件である。この分類は保守者が報告の文から付けた。`santa-2021` の 30 位の `mtz-constraints` は、同じ解法の欄の `what_didnt_work` にも出てくる。縮めたあとのモデルがそれを残したかどうかを、レコードは書いていない。保守者は 1 件も外していない。
+
+## avito-context-ad-clicks
+
+- solutions r56 summary: 'loaded with pandas because the data did not fit in memory' gives an odd reason. i3 and the key points say that online FTRL was chosen because the data did not fit in RAM. The record does not show what the README says about pandas, so the sentence was left as it is.
+
+## bnp-paribas-cardif-claims-management
+
+- solutions r2 score: the field holds 0.42079 as the score, while the check of i4 says the README gives it as a minimum log loss without a public or private label. The field is not among those this pass may rewrite.
+- solutions r9 summary: says he finished in gold 'with XGBoost on combinations of factors'. The record knows this only from his public script, whose code was not read, and from a comment that his XGBoost was fast. It does not show whether his final submission used it.
+- solutions r5 stack: 'gradient-boosting' and 'extratrees' appear in the entry only as a comparison and in an opinion of Gert. The record does not show whether the final solution of the team used them.
+- solutions r111 stack: 'conditional-inference-forest' and 'extratrees' are not explained by any key point. A source note mentions only a comment that compares ExtraTrees and XGBoost, so the record does not show whether the 0.44493 model used them.
+
+## covid19-global-forecasting-week-4
+
+- survey.limitations says the team names of ranks 4 and 11 are unknown, while the solution entry of rank 11 names the team as PDD. The record does not show whether PDD is the leaderboard name, and this pass may not edit the team field.
+
+## diabetic-retinopathy-detection
+
+- solutions r20 summary, 'the eyes were treated independently': the verifier's note on i1 says that the post does not state in so many words that each image was predicted on its own. The insight i1, checked as supported, still says it, so the statement was left as it is.
+
+## ga-customer-revenue-prediction
+
+- r23 summary and key point (also i4 winners_did): they say the features of the validation frame run from February to August 2018. The page quote in the i4 check gives only 'For validation - just period from 2018/02/01 to 2018/08/01', and that six-month span does not match the five-month feature windows of the same solution. The record does not show whether the period is the feature window or the whole frame.
+
+## galaxy-zoo-the-galaxy-challenge
+
+- solutions r75 summary and first key point: they say the 48 features come from the central 210x210 greyscale region, while the last key point lists the colour difference G-B among the most important features. The record and the notes do not show which wording is right
+
+## imaterialist-challenge-fashion-2018
+
+- insights i3 impact (not editable in this pass): says rank 7 used 'per-label thresholds on one model', while i3 field_did, the check note and solution r7 say only that he optimized thresholds for F1. The record does not show whether they were per label.
+
+## inclusive-images-challenge
+
+- survey.limitations: calls the rank 19 README 'the only entry read from a confirmed lower medal tier', and says in the same sentence that its link to the rank 19 team was not confirmed. The record does not show whether the README belongs to that team, so the sentence was left as it is.
+- leaderboard_note: 'Rank 3 says its selected model was around 10th on the Stage 1 leaderboard' and 'rank 2 says the rank 9 author made a big jump from the Stage 1 leaderboard' appear in no insight, solution entry or verifier note. They could not be checked without the pages and were left as they are.
+
+## jpx-tokyo-stock-exchange-prediction
+
+- sources note of https://github.com/J-Quants/JPXTokyoStockExchangePrediction: says the repository holds the models and explanatory materials of ranks 1 to 10, while the note of the review deck says rank 9 handed in no materials. The rank 9 folder was not opened, so the record does not show which is right.
+- survey.limitations: says the discussion list returned half of its titles in both address forms, while the sources note says 10 of 20 entries lacked a title in one form and 12 of 20 in the other. No check covers this, so it was left as it is.
+
+## kkbox-music-recommendation-challenge
+
+- leaderboard_note: calls the leaderboard scores private. The verifier's note on i1 says that the page text does not label the table private or public, but insights i1 and i5 still say private, so the record does not settle it.
+- leaderboard_note: the 0.00094 gap between rank 2 and the winner, and the rank 1 score near 0.7479 derived from it, come from a search summary of the rank 2 paper, which cannot be read. The text says that the score was not read on the leaderboard. No check covers the number, and the verifier removed other numbers from the same summary.
+
+## march-machine-learning-mania-2023
+
+- solutions r6 key_points: 'adds the most predictive one at each step'. The i6 check says the page's step process is 'not one at a time' and quotes only the review and removal of variables, so the record does not show whether the adding part is right.
+- solutions r6 stack: token 'logistic-regression'. The record says only 'stepwise regression' and never names the regression type; no check removed the token.
+- solutions r9 stack: token 'massey-ratings'. The record names Sagarin, Pomeroy, Moore, 538 and 'other rating systems' for rank 9, not Massey; no check removed the token.
+- solutions r2 stack: token 'elastic-net'. The i6 check says the write-up does not state that the final four models are elastic nets, only that they did very well in AutoML; it does not say they were not submitted.
+
+## mens-march-mania-2022
+
+- solutions r593 summary: states as raddar's own words that the 2018 seeding was the most accurate long-term ranking of the teams, while key_points of the same entry gives it 'as the thread's author reports it'; no insight or check settles whether raddar's own comment says it
+
+## otto-group-product-classification-challenge
+
+- solutions r6: key_points says the neural-network ensembler gained even from models that score about 0.58 alone, while what_didnt_work says linear SGD models (local CV about 0.58) were not useful in the ensemble. The check confirms only the first, and the record does not show how the two fit together.
+- sources note of github.com/apex51/kaggle-otto-group: it gives only a two-level stacked ensemble at 0.4192 private, while i3 field_did says that two lower-ranked repositories known from a search summary report little payoff from feature engineering. Only the cavaunpeu note says that. Neither repository was read, and this pass may not edit insights.
+- survey.limitations: it lists ranks 7, 9 to 11 and 13 to 15 as not read and does not mention rank 17, which is inside the gold zone (gold cutoff at rank 17) and has no solution entry. The record does not say whether it was looked for.
+
+## outbrain-click-prediction
+
+- solutions r19 summary and stack token 'ranklib': the summary says RankLib was among the first-level models blended by the XGBoost, while key_points say the blender took the top 6 model predictions and list seven scores above RankLib's 0.65 to 0.66. The record does not show whether RankLib was in the blend.
+
+## plant-pathology-2021-fgvc8
+
+- insights i2 title: says 'the same number of 2021 images' while its winners_did says 'a similar number' and the verifier quotes 'in the same ballpark'. This pass may not edit insights.
+- summary: '18,632 training images' is given 'by two participants' READMEs', while a correction to i2 says that the rank 292 README also gives other totals. The record does not state those totals, so the sentence was left as it is.
+
+## santa-2021
+
+- solutions r2 stack 'constructive-generator': the verifier notes that the post gives no method and the notebook body was not read, so the record neither supports nor contradicts 'constructive'.
+- solutions r21 stack 'gurobi' and 'atsp': nothing else in the record says how rank 21 used them.
+- solutions r21 stack 'minmax-ctsp' and 'wildcard-dp': both stalled (2441 to 2442, and 2439), and the final 2428 came from a teammate's 2440_2440_2440 solution and another teammate's wildcard placement. The record does not say whether either method was part of that submission.
+- solutions r30 stack 'mtz-constraints': listed under what_didnt_work, but the record does not say whether the reduced model that reached 2440 still used MTZ ranks.
+- baseline and solutions r43: the baseline text and rank 21 say the public 2500 notebook split the 5906 superpermutation, while r43, by the same author and described as keeping that notebook, starts from the 5913 one. The length did not come back from the notebook page, so the record does not settle it.
+
+## santa-2022
+
+- solutions r4 what_didnt_work, 'Converting the solution of the pure TSP directly into configurations': the record gives the reason why this cannot work, but neither the record nor the verifier's notes show whether rank 4 reports it as a trial that failed or only as an explanation
+
+## seizure-prediction
+
+- baseline: 'There were no public notebooks in 2014.' No source note, insight or solution entry in the record supports or contradicts it.
+- solutions r3 stack: the token 'percentile-alignment' stands for what the source calls a 'percentage projection'. The record does not show whether percentiles were used, and this pass may not rename a token.
+- solutions r10 summary and first key point: features come from one-minute windows, while the second key point says the 11 CNNs differ in window size. The record does not show how the two fit together. Insights i5 and i6 carry the same two statements.
+
+## tensorflow-speech-recognition-challenge
+
+- solutions r1 what_didnt_work, 'Pseudo labeling without the acceptance check': the record gives Heng's warning about overfitting but does not show that he tried it without the check, so it may not belong in this list. Only his remark that the test can be relaxed was added.
+- solutions r4 stack, 'tta': no key point, insight or verifier note mentions test-time augmentation for rank 4, but no check removed it either.
+- solutions r4 stack, 'silence-heuristic': the key point says a semi-supervised silence model later replaced the heuristic; the record does not say whether a final submission still used it.
+- solutions r10 summary: says the networks were trained with SGD and ReduceLROnPlateau for 70 epochs, while the key point says 'most networks'. No check covers it, and step 4 does not cover solution entries.
+- solutions r479 summary: 'about the level top teams report for the tuned tutorial baseline' rests on rank 1 only (See 82 to 83%, Heng 0.82), and 80.8% is slightly below it. No check covers it, and step 4 does not cover solution entries.
+
+## traveling-santa-2018-prime-paths
+
+- solutions r1 stack 'lkh-3': the record infers it only from the archive names PM-LKH-3a.tgz and PM-LKH-3b.tgz, which were not opened, and says that no source read documents the method. No check removed it, so the token stays.
+- solutions r16 stack 'pyconcorde': the key point says the post does not name the solver; the token is inferred from the TSPSolver.from_data call. No check removed it, so the token stays.
+
+## walmart-recruiting-trip-type-classification
+
+- solutions r17 stack token 'visit-order-day-features': the check of i6 found that rank 17 only describes how these features could be derived and does not say outright that he used them. The note says his next sentence suggests that he did, so the record does not settle whether the token belongs there.
+- solutions r24 stack token 'lasagne': the key point says he started with Lasagne and moved to Keras. The record does not say whether any of the nets in the submitted ensemble were still built with Lasagne.
+
+## womens-march-mania-2022
+
+- solutions r4 stack, token 'xgboost': the verifier's note says rank 4 does not name the final model and mentions XGBoost only for SHAP feature selection. The token is true for that step, but a search for it may suggest that the final model was XGBoost. Kept, because the record still states the XGBoost use.
+
+# 第14波の照合者が、直さずに報告した点
+
+第14波の照合者（Opus）は、直さなかった点を作業の報告に書いた（24 コンペ、107 件）。照合者がページを読んだうえでの指摘と、「このページは読んでいない」という断りである（「読んでいない」「確かめていない」にあたる語を含むものは 45 件。語で数えた）。照合者は指摘の先の記述を直していないが、そのあとの突き合わせが直したものが混じっている。どれが直ったかは数えていない。拾う前に、レコードの今の記述を見る。別の読み手は確かめていない。報告の該当する部分をそのまま載せている。
+
+24 コンペの insight 151 件には、すべて判定が付いた（`supported` 62 件、`partial` 89 件。`unsupported`、`unverifiable`、未照合は 0 件）。取得の上限（16 回）を超えた照合者はいない。仕上げの照合は走っていない。安全フィルターが止めた応答は無い。
+
+調査者 4 人は、出典の網羅が足りないとして `ISSUES` を返した（`mens-march-mania-2022`、`jpx-tokyo-stock-exchange-prediction`、`inclusive-images-challenge`、`kkbox-music-recommendation-challenge`）。どれもレコードは書かれていて、足りない点はレコードの `limitations` にある。
+
+**PDF の読み方が、調査の手順書に無い。** 出典が PDF のとき、取得の道具は中身を返さず、ファイルをセッションの作業フォルダ（リポジトリの外）に保存する。14 のエージェントが、その保存されたファイルを Read で 50 回読んだ。読んだのは自分の取得が保存したファイルだけで、ほかの場所のファイルは読んでいない（保守者がエージェントの記録から数えた。ワークツリーの外への書き込みは 0 件）。手順書はこの場合を書いていないので、調査者は「手順の問題」として報告している（`logs/kaggle_kb_recipe_problems_2026-12-30.tsv` の 11 行）。手順書は直していない。
+
+## avito-context-ad-clicks
+
+- solutions r56 what_didnt_work: says the author names the missing validation scheme and the slow pipeline as the main regrets. The README names code organization skill and slow iteration as the biggest issues, and mentions the missing validation without calling it a regret.
+- solutions r56 summary: says the data were loaded with pandas because they did not fit in memory. The README gives a different reason for pandas (its Python was not built with sqlite3). The memory limit is its reason for online learning.
+- i5 why_it_mattered: says the task statement describes the host's own model as ignoring individual user behavior. Not checked, the competition page was not fetched.
+- i5 transfer: advises looking at auxiliary behavior tables only after the log's own history. Rank 1 says VisitStream gave many useful features and rank 3 used both tables, so the order is the surveyor's advice and not a source's finding.
+
+## bnp-paribas-cardif-claims-management
+
+- solutions r2 summary: says XGBoost was the main model of the three-layer ensemble. Neither the write-up text nor the README names a main model; the README only lists Xgboost first.
+- what_separated_top: says ranks 2 and 3 did not find the panel structure. KazAnova confirms this for rank 3 only. The rank 2 write-up says no more than that the team did not invest much time in EDA.
+- i1 field_did and solutions r1 what_didnt_work: say raddar posted the denominators during the competition. The thread shows only 'Posted 11 years ago', so the date was not confirmed.
+- i3 field_did and solutions r9: say rank 9 published his script during the competition. The publication date was not checked.
+- i2 field_did: says a student repository discarded v22 for its number of levels. This comes from a search summary and was not checked.
+- summary and i3 why_it_mattered: say v22 has more than 10,000 levels. This comes from a search summary; no page read here states it.
+- leaderboard_note: says the private leaderboard uses about 67% of the test data. The leaderboard page read here carries no such label, and the other form of the address was not fetched.
+- solutions r1 key points: the detailed list of stack models (RGF, count:poisson, t-SNE, kNN) and the half hour on a 12-thread CPU were not checked.
+
+## covid19-global-forecasting-week-4
+
+- solutions r2 summary and sources note: say the Lockdown post is signed by / by Russ Wolfinger and Funda Gunes. The page extract shows no signature in the body and an empty Authors section; the two names come from the page's citation line.
+- baseline and solutions r2 key_points: quote the Lockdown post calling OsciiArt's notebook 'a great benchmark for all four weeks'. Not confirmed: when asked for the sentence on the notebook, the page extract gave 'OsciiArt in particular put together a very nice notebook showing how to use lightgbm effectively', and the 'great benchmark' wording was not asked for separately.
+
+## diabetic-retinopathy-detection
+
+- i1 field_did: says rank 20 predicted each image on its own. The rank 20 post does not say so in so many words. It only lists sharing parameters between left and right images as something he would have liked to try.
+- baseline and leaderboard_note: the scores of ranks 4, 11, 20, 46 and 49 come from the leaderboard, which was not read in this check. Not checked.
+- solutions r20 and r46 key_points: the gains of rank 20 from flips, minibatch proportions and averaging, and the whole rank 46 entry, are repeated by no insight. Not checked.
+
+## flavours-of-physics
+
+- insights i3 field_did: says no silver or lower write-up read optimized the three numbers directly; the record's own rank 29 key point says that team chose its blend weights with a brute-force search filtered by KS and CvM. I did not check the brute-force search on the blog.
+- solutions r1 key_points and insights i1 winners_did: say an XGBoost predicts the error of new_mass, as the PDF states; as extracted, the team's notebook trains that regressor (2800 trees) on the target 'mass' itself.
+- solutions r2 key_points: scale_pos_weight=5 and the remark that giving out the agreement and correlation datasets was probably a bad idea were not checked.
+- solutions r29 key_points and what_didnt_work: the +0.0003 AUC of the extra selection features, the +0.0005 AUC of the neural network, and the results for binned SPDhits, CDF and DCA features were not checked.
+- solutions r14 key_points: the training cut at IPSig=5 and VertexChi2=4 and the UGBC parameter values were not checked.
+
+## ga-customer-revenue-prediction
+
+- baseline and sources: the all-zeros score of about 0.325 against 0.322 (discussion 71427) and the 193 teams with a zero score (discussion 72017) come from search summaries; I did not check them.
+- n_teams: the record says 3,611 from the overview page; the leaderboard page read again reports 1,084 teams. The record already names this conflict; I did not re-read the overview page.
+- solutions r12 key_points: 'chosen because it was more stable than boosting and good enough'. The page confirms that boosting was unstable; I did not check the words 'good enough'.
+
+## galaxy-zoo-the-galaxy-challenge
+
+- solutions r3 summary and key point on the blend: say that the eight variants are blended by 37 small nets, one per output. The report says so too, but adds that for the outcomes that are easy to learn (1, 2, 4, 5, 6, 8, 14-19, 24, 26, 28, 33) no net was trained and the outputs were simply averaged.
+- solutions r3 what_didnt_work: names rotations by plus or minus 45 degrees. The report lists the set as plus or minus 45 and 90 degrees, although 90 degrees is also in the augmentation it used.
+- solutions r5 key point: says the loss was used 'without the decision tree'. The comment never mentions the decision tree, so this is inferred.
+- solutions r58 summary and key points (44x44x3 input, two convolutional layers, no GPU, a week for 2,000 epochs, the 0.10 limit): credited to ChenglongChen. In the thread they stand in a block quoted from the user yr, and the page does not say that this is the same person. The README of ChenglongChen confirms only a CNN followed by an MLP in Theano and the score 0.10494.
+- solutions r12 key point: says that a ridge regression on the predictions and their cross products gave about 0.003. Not checked.
+- n_teams: says 326. The rank 2 report says 329 teams, and the README of the rank 58 poster says 331. The overview page behind the 326 was not read.
+
+## imaterialist-challenge-fashion-2018
+
+- solutions r3 key_points (models): lists ResNet50 once, which adds up to 13 models; the write-up lists it twice, which gives the 14 that the summary states.
+- solutions r2 key_points: names ReduceLROnPlateau; the write-up only describes the behavior (factor 0.2 if val_loss does not decrease after 1 epoch) and does not name the callback, as far as the extract shows.
+- sources note on the fast.ai thread: 'Participants of unknown rank report F1 near 0.10 from a wrong F1 function'; the page shows two such participants, and only one of them names a wrong F1 function.
+- baseline, last sentence: 'a single fine-tuned CNN placed from about rank 6 downwards' is an inference from scores; no page read states the method of rank 6 or of ranks 8 to 12. Not checked further.
+- traits: 'noisy_labels'; the dataset paper does not call the training labels noisy, but says human tagging may leave errors that QA missed.
+- solutions r1 key_points and what_didnt_work: the $1.5 per round, the 7 minutes for the optimization, the rules argument on pseudo labels and the separate model per label were not checked.
+- solutions r2 key_points and what_didnt_work: the filter counts, the 15,185,140 parameters, the 192 to 299 pixel inputs and the skmultilearn result were not checked.
+
+## inclusive-images-challenge
+
+- what_separated_top: says ranks 1 to 4 'also bet that Stage 2 would resemble Stage 1'. The pages of ranks 1 and 3 state this. The rank 4 page says only that parameters were tuned on Stage 1 leaderboard scores, and whether ranks 2 and 4 state the expectation was not checked.
+- insights i3 title: applies the same bet to rank 4, which is in ranks. Whether the rank 4 write-up states any expectation about Stage 2 was not checked.
+- insights i3 why_it_mattered: says both test sets were drawn away from the North America and Western Europe lean of Open Images. The competition overview was not read again, so this was not checked.
+- leaderboard_note: says rank 2 reports that the rank 9 author made a big jump from the Stage 1 leaderboard, and that the rank 9 author calls the shake-up not huge. Neither statement was checked.
+
+## jpx-tokyo-stock-exchange-prediction
+
+- solutions r7 key_points: says the authors' idea was inspired by the solution of flat831's team (rank 4); the write-up says 'This post is inspired by @flat831 who posted his team solution earlier', so the post was inspired and not the method
+- i2 field_did: says the participant who finished 627th sets the simple top solutions against the AE-MLP and 1D-CNN models; discussion 359475 makes that comparison in its opening post, but the fetched text did not name the opening post's author and showed the '627th in this Competition' label on a comment by xxxxyyyy80008. Whether they are the same person was not established, and 359475 is not in the evidence of i2
+
+## kkbox-music-recommendation-challenge
+
+- solutions r2, sources note of the WSDM Cup paper: says the rank 1 write-up credits the Magic Recommenders' feature engineering. The page congratulates @mchahhot and @Nima from that team; the fetch answer found no explicit credit for their feature engineering.
+- solutions r2, sources note of the WSDM Cup paper: still reports, labelled as search summaries, truncated-SVD embeddings as the most valuable features at nearly 0.07 AUC. Not checked: the host no longer resolves and the fetch tool refuses web.archive.org. The same claim was removed from i5 and from the r2 summary and key point.
+- leaderboard_note: a search summary of the rank 2 paper says 0.00094 separated that team from the winner, putting rank 1 near 0.7479. Not checked: the paper could not be read and the leaderboard extract has no rank 1 row.
+- leaderboard_note and i1/i5 impact: call the leaderboard scores private. The scores match, but the fetched page text does not label the table private or public.
+- summary: about 7 million training pairs and 2.5 million test pairs per the policyreview article. Not checked: that page was read, but not asked about these counts.
+
+## march-machine-learning-mania-2023
+
+- i1 field_did: says a participant quoted in a search summary was 25th with six games to go and finished 150th. Not checked: neither discussion 399645 nor the leaderboard extract (ranks 10 to 49) shows it, and the record cites no page for it.
+- solutions r1 score and leaderboard_note: give 0.17371 for rank 1, labelled as from a search summary. Not confirmed: the leaderboard extract hides ranks 1 to 9, and the rank 1 write-up and discussion 397987 do not state it.
+- solutions r6 key_points: says stepwise selection starts with no variables and adds the most predictive one at each step. The answer from the page confirmed only a step process that also reviews the variables in the model and removes them, and said that 'one at a time' is not stated. The start and the adding order were not checked separately.
+- solutions r8 key_points: says equal weighting was chosen to avoid overfitting to the prior year's results. The page says 'I decided to use equal weighting to avoid overfitting this year', and separately that weights from the prior year's competition did not work well.
+- solutions r5 key_points: gives feature importances (win ratio 0.327, seed 0.052 and others). Not checked.
+
+## mens-march-mania-2022
+
+- solutions r6 key_points: says the extract does not say whether the GNN is part of the submitted model; the page lists the GNN under 'Future work'.
+- solutions r17 summary and key_points: say the second submission was the logarithmic mean of official rankings; the page says 'My other submission also used the logarithmic mean of the official rankings', so it may have been one component and not the whole submission.
+
+## nips-2017-non-targeted-adversarial-attack
+
+- solutions r5 key_points: says the author states that more models or more iterations would strengthen the attack, given more compute. The rank 5 write-up does not discuss it; the README was not asked about it, so this is not checked.
+- solutions r5 key_points: says smoothing did not lower the success of the non-targeted attack compared with the direct attack. Not checked.
+- solutions r11 what_didnt_work: says median-filtered variants reached a 20 to 50% adversarial ratio. The post confirms that they harm speed and adversarial ratio; the range itself was not checked.
+- solutions r18 key_points: gives local table sums for mark3 (5377 and 9720 against 2422 and 4148 for FGSM). Not checked.
+- solutions r4 key_points: says the attack images cancel fine textures and add jigsaw-like patterns. Not checked; the PageRank-style analysis by another participant is confirmed by the blog.
+
+## otto-group-product-classification-challenge
+
+- leaderboard_note: says the rank 4 table shows public and private within about 0.002 for its strong models. The README.pdf table gives nnb 0.43945 public and 0.44261 private, a gap of 0.0032; whether nnb counts as strong is a judgement.
+- solutions r4 summary and key_points, and i2 winners_did: say 'three linear models'. The README.pdf names linear1 to linear3, but describes linear1 as 'Gradient Boosting Logistic Regression' in xgboost with max_depth 12.
+- solutions r8 summary: says stage 2 uses the geometric mean of the stage-1 outputs. By the page extract, the author's own post says 'the mean of rbf svm, rf, and gbm', and 'geometric mean' comes from a commenter.
+- i3 field_did: says two lower-ranked repositories known from a search summary report little payoff from feature engineering. Not checked: neither repository was read. In the record's own source notes only cavaunpeu/kaggle-otto says this, not apex51/kaggle-otto-group.
+
+## outbrain-click-prediction
+
+- what_separated_top: says of the silver teams at ranks 13 and 19 that 'their best FFM stayed near 0.679'. The rank 19 text gives 0.67932 for its LibFFM. The answers from the rank 13 README, slides and blog showed no FFM score for rank 13, and the record itself notes 'no scores' for the README and the slides.
+- solutions r4 summary and key_points, and the stack token 'smoothed-ctr': call the CTR features 'smoothed'. According to the fetch answer, the rank 4 post lists CTR features by publisher, country, state, county and time window but never calls them smoothed.
+- solutions r13 key_points: says two folds, each split again into two subfolds, for the XGBoost leaf features. The README confirms two folds. The slides do not describe the subfolds, and the README was not asked about them, so this was not checked.
+- i3 impact: gives +0.002, +0.002 and +0.001 without saying CV or LB. The rank 3 page does not say which it is either. No contradiction, noted in the check.
+
+## plant-pathology-2021-fgvc8
+
+- summary: says the test set 'was found to hold images from the 2020 edition's training data until the hosts removed some pictures from scoring'. Thread 234332 only asks whether it is contaminated, no reply confirms what the removed pictures were, and the removal is reported by a participant (57th), not by a staff post. The rank 2 write-up does call it a leak that was fixed.
+- what_separated_top: says the top entries used 'the same ResNet50-class backbones as public notebooks'. The rank 2 write-up says only that its method 'isn't that different from those published in the top scoring notebooks'. The backbones of the public notebooks were not checked.
+- summary: gives 18,632 training images by two participants' READMEs. The rank 292 README gives 18,632 as its total sample count, 80% of it used for training, and also gives 3,651 and about 23,000 elsewhere.
+- solutions u1 stack: has the token 'ensemble-average'. The post says 'ensemble (serx50+swint), no tta, no weight' and does not say that the predictions were averaged.
+- solutions r9 summary: says 'the threshold was not tuned'. The write-up reports a threshold-tuned submission that gained 0.2 on private and was not selected, as key_points of the same entry says.
+
+## santa-2021
+
+- survey.limitations: says the public notebooks were not read and that scores of public notebooks are from search summaries; the page of the public baseline notebook (cdeotte) has now been read and shows a private score of 2507.
+- i4 transfer: advises fixing the partition first, also from regularities seen in a first solution; the rank 30 page says that starts, ends and arcs inside truncated 2-cycles were fixed, and does not say that the assignment to strings was fixed before the solve.
+- i2 field_did: says the public wildcard notebooks show 2430 in search summaries; not checked, those notebooks were not read.
+- baseline: the private score 2489 of the kostyaatarik notebook comes from a search summary; not checked, that notebook was not read.
+- solutions r2 key_points: the stages 2480, 2440, 2430, 2429 and 2428 from the notebook's section headings; not checked, the notebook was not fetched, and the rank 2 post gives no method.
+
+## santa-2022
+
+- what_separated_top: says ranks 1, 2, 4 and 8 worked 'inside solvers they could modify to price the path-dependent conditions'; the rank 4 page describes no penalties and eliminates invalid tours outright, and the rank 8 page describes frozen edges, not priced conditions
+- what_separated_top: says 'the field ran stock LKH'; the rank 87 blog put its rules into LKH's distance_special.c, and slide 42 of rank 19 describes its own cost function with infinite cost beyond 9 squares
+- i3 field_did: says every silver and bronze team read ran LKH as the only tour optimizer; the r87 solution entry of the same record lists a 2-opt pass that gave 5 to 10 points. Not checked on the page
+- i2, i3 and i5 field_did, statements about rank 140: not checked, the Qiita article was not read
+
+## seizure-prediction
+
+- solutions r2 key_points (held-out data): says the bagged SVM scored 0.76, '0.91% lower' than private. Table 3 of the organizers' paper prints 0.91 without a minus sign, while every other row has one, so it is a rise of 0.91%.
+- solutions r1 what_didnt_work: says the author states that he did not test KNN and tree-based methods. As read through the extraction model, the post only calls it his intuition that they 'couldn't work good enough' and does not say whether he tested them.
+- solutions r13 key_points: credits the rank 13 member with the statement that the unit graded becomes 60 minutes and not 10. In the thread as read, udibr speaks of 'the last hour (6 segments)', and the 60-minute chunk wording is in a comment of Aindriú.
+
+## tensorflow-speech-recognition-challenge
+
+- what_separated_top: counts rank 7 among 'the teams at 0.909 and above'. The leaderboard gives rank 7 0.90790; 0.90908 is its best private submission, which was not the selected one.
+- i2 why_it_mattered: says that the test speakers are not the training speakers. Rank 2's write-up does not say this; not checked on another page.
+- i7 field_did and baseline: put the unmodified Google baseline near 70% by a search summary of the rank 6 team's Medium post. Not checked; the page refused the surveyor's direct fetch with HTTP 403.
+- solutions r1 what_didnt_work: says that Heng calls pseudo labeling without the acceptance check a risk of overfitting. Not checked.
+- solutions r1 summary and key_points, and i2 why_it_mattered: say that the winning ensemble had about 30 models. Not checked.
+- survey.limitations: says that the extract does not show which setting the '12%' and '8%' gaps belong to. The rank 1 page gives them as one range: 'the gap between validation score and LB score is large (12% to 8%)'.
+
+## traveling-santa-2018-prime-paths
+
+- what_separated_top: says all four gold teams (ranks 2, 3, 5 and 8) escape the local optimum with kicks limited to a region; the rank 5 write-up, as read, describes EAX on random sub-tours of 500 to 1000 cities and no kick.
+- what_separated_top: says the silver, bronze and no-medal entries read worked from public starting tours or on short windows; the rank 43 post says he started from his own best LKH tour, and the rank 140 post says he restarted from a good tour found with LKH.
+- survey.limitations: says the comments under the write-ups of ranks 2, 3, 5 and 8 did not come back; in this check comments under the rank 8 write-up did come back (marcv81, fsguzi, a reply by Kha Vo).
+- solutions r1 (PMtest1 kernel page metadata, archive names on William Cook's site): not checked, these two pages were not fetched.
+
+## walmart-recruiting-trip-type-classification
+
+- solutions r15 sources note and survey.limitations: both say the rank 15 README does not name the order of its two scores per file. The README names it in the label 'scores(Public, Private)'.
+- solutions r13 key_points: says how the three UPC selection criteria combine was not established. The script shows it: UPCs with more than 10 rows and a maximum class share above 0.60, in union with the 500 most frequent UPCs.
+- solutions u1 key_points and summary (also i1 why_it_mattered): give 0.590 as the score of the final blend of the stack. The README calls the 0.590 model 'the strongest model from my final ensemble', so a wider ensemble may exist whose score is not given.
+- solutions r81 key_points: lists TF-IDF of the department descriptions. The README says 'TFIDF of position, department descriptions' and does not define 'position'.
+- i2 title: reads as if adaptive optimizers and one branch per feature type held for all three ranks. winners_did credits both to rank 24 only. Not contradicted by a page, so not changed.
+- baseline: the 0.847 at about the top 25% (kaslemr blog) rests on a search summary. Not checked.
+
+## womens-march-mania-2022
+
+- baseline, what_separated_top, leaderboard context and i1/i4: rank 2's base of 0.42217 is given as about 31st, which is the author's own estimate; the final leaderboard has 0.42207 at rank 32 and 0.42218 at rank 33, so the score would fall at about rank 33.
+- i5 winners_did: calls UConn a 2 seed; not checked, no answer from the pages read confirmed the seed.
+- baseline: lists rank 40's 0.42439 under 'a model submitted as it came out', but the rank 40 thread describes clipping and a weighted moving target in the submissions.
+- survey.limitations and solutions r383 key_points: say that the write-ups of ranks 2, 6 and 7 give Baylor and Iowa as 2 seeds beaten in round 2; rank 7's page names the two losses without their seeds, and rank 2's page was only seen to name Baylor.
+- insights i2 and i6 and solutions r3 what_didnt_work: date the 0.74286 men's score to 2022; rank 3's page says only 'the men's tournament' without a year.
+
+# 第14波の保守者の抜き取りで見つけた点
+
+保守者が `avito-context-ad-clicks` の 56 位の解法の欄を、出典の GitHub の README と 18 項目で見比べた（2026-12-30 の 09:10Z ごろ。記録は `docs/guardrail_audit/spot_check_wave14_avito_r56.md`）。16 項目は合った（うち 2 項目は、取得の道具の小さいモデルの要約で合っただけである）。1 項目は README に無い（もう 1 つの出典のスレッドの内容で、取得していない）。残る 1 項目は README と食い違っていたので、直した。README の文は取得の道具の小さいモデルが抜き出したもので、保守者が全文を読んだのではない。
+
+## avito-context-ad-clicks
+
+- solutions r56 summary（直した）: データを pandas で読んだ理由を「メモリに入らないから」と書いていた。README は「サーバーの Python が sqlite3 なしで作られていたから」と書く。メモリに入らないことは、オンライン学習を選んだ理由である。照合者も同じ食い違いを報告していた（上の節の `avito-context-ad-clicks` の 2 件め）。突き合わせ役は「README が何と言っているかはレコードから分からない」として残していた。2 つの読みが一致したので、保守者が要約の文を直した。insight は直していないので、判定は変わらない。
+- solutions r56 what_didnt_work: 「main regrets」と書く。README の語は「the biggest issues」である。言い方の違いで、直していない。
+
+# 第15波で残った記述
+
+2026-12-30（UTC の 09:09 から 11:00）に、第15波の 24 コンペを調査して照合した（実行 `wf_dc822317-866`）。実験3 の 2 つ目の波である。照合のあとで別のエージェント（Opus）が、要約と訂正後の insight を突き合わせた。下は、そのとき直せずに残された記述（22 コンペ、41 件）。`nomad2018-predict-transparent-conductors` と `freesound-audio-tagging` には残された記述が無い。
+上の一覧と同じく、報告をそのまま載せている。Web の取得はしていないので、どれも未確認。
+41 件のうち 16 件は、解法の `stack` の語についての報告である（第14波は 46 件のうち 18 件）。内訳は、最後の提出で使ったかどうかがレコードから分からない語が 9 件、レコードのほかの場所に支えが無い語が 4 件、検索の要約だけに基づく語が 2 件、名前の付け方にとどまる語が 1 件である。この分類は保守者が報告の文から付けた。`imaterialist-challenge-furniture-2018` の 4 位の `dpn107` と `xception` は、レコードが名前を挙げるチェックポイントが最後の平均から外されている。同じ構造のほかのチェックポイントが入っていたかどうかを、レコードは書いていない。保守者は 1 件も外していない。
+
+## ai-mathematical-olympiad-progress-prize-3
+
+- insights i1 (field_did), i2 (field_did), i3-i6 where used: i1, i2 and i5 still call the unranked author u1 'public 45', although the verifier noted that the page does not name the leaderboard of the 45/50. Insights may not be edited in this pass.
+- insight i1 title: says that verifier stages 'finished level or lower', but the final rank and private score of u1, one of the two entries that tested them, are not established. Insights may not be edited in this pass.
+
+## airbnb-recruiting-new-user-bookings
+
+- solutions r3 summary: says the first-level models use 'user and session features', while survey.limitations says that his features were not read. Neither the insights nor the verifier's notes show which inputs he used, so the statement was left as it is.
+
+## crowdflower-search-relevance
+
+- solutions r3 stack: token 'levenshtein' has no support in the record beyond a script named kagg_distance.py. The record does not show which distance was used, so the token was left in place.
+
+## dunnhumbychallenge
+
+- solutions r3 stack ('weighted-kernel-density-estimation', 'mode-estimate'): the verifier took the rank 3 claim out of i1 because the interview answered HTTP 403. The entry still states the method and labels it as known from a search summary only. The notes show that it was not read, not that it is wrong, so the tokens stay.
+- solutions r1 stack ('matlab') and the key point 'Plain MATLAB without extra libraries, per a search summary': the verifier took MATLAB out of i6 because the interview was not read. The key point names its search-summary source and nothing contradicts it, so both stay.
+
+## hotel-id-2021-fgvc8
+
+- solutions r11 summary: says 'the advanced methods' were much better on local validation and worse on the leaderboard, right after a list that includes room/bathroom grouping, perspective grouping and dataset cleaning. i6 and the verifier's note name only ArcMargin loss, triplet loss, multi-head architectures and k-means instance grouping, followed by 'etc.', so the record does not show whether the reversal covers the other three. No check corrected this, and step 4 does not cover solution entries.
+
+## hotel-id-to-combat-human-trafficking-2022-fgvc9
+
+- survey.limitations says 'No write-up exists below rank 3' and the note of the discussion-list source says 'The only solution threads are those of ranks 1, 2 and 3', but the record also says that four threads of that list came back without a title. The record does not show whether one of them is a solution thread.
+- solutions r41, note of the discussion/317922 source: it says that he downloaded Hotels-50K, while i2 and the r41 key points say only about 900k external hotel photos. The record does not show whether that set was Hotels-50K.
+
+## icdm-2015-drawbridge-cross-device-connections
+
+- r14 score 0.83206: the verifier removed this number from i1 because no page it could read shows it. The score field still carries it, and only the source note and survey.limitations say that it comes from a search summary. The record does not show a confirmed value.
+- r1 stack token negative-downsampling: the record says only that cellular IP addresses were downsampled heavily, not that negatives were sampled. No check addressed the token, so it was left.
+
+## imaterialist-challenge-furniture-2018
+
+- solutions r4 stack, tokens 'dpn107' and 'xception': the only checkpoints the record names for these models (dpn107_ck5, xception_ck2) were excluded from the final average. The record does not say whether other checkpoints of the same architectures were in it, so the tokens were kept.
+- solutions r4 stack, tokens 'caffe', 'se-resnext50', 'resnet101' and 'inceptionresnetv2': the record names these only as the first Caffe models, which overfit easily and led to the move to PyTorch. It does not say whether they were part of the final average, so the tokens were kept.
+
+## kdd-cup-2013-author-disambiguation
+
+- survey.limitations: says that ranks 1, 2 and 6 used public nickname and surname lists. For rank 6 the solution entry says only that the author shared a public nickname CSV in the thread, not that the author used it.
+- solutions r6 stack: the token 'nickname-dictionary' has the same problem. The entry says that rank 6 shared a nickname CSV, not that it was used. No check removed it, so it stays.
+- solutions r53 stack: the token 'rule-based-matching' has no support in the entry, whose summary says that the comment gives no matching rules. No check removed it, so it stays.
+- baseline: says that there were no public notebooks in 2013. No source note, insight or solution entry in the record states this.
+
+## malware-classification
+
+- solutions r2 key_points[1]: 'By the search summary of the interview, Marios's roughly 65K features from the bytes files lost to Gert's set of under 300 features with simpler models'. The verifier removed this comparison from i1 because the interview page answers HTTP 403. The key point names its source as a search summary, and the record does not show whether the numbers are right.
+- solutions r2 stack token 'punctuation-counts': the i1 correction replaced 'punctuation counts' with 'meta-features on the punctuation'. The record does not say whether those meta-features are counts, so the token was kept.
+- solutions r6 summary and key_points[1]: 'code sections, which obfuscated families rename' and 'the renamed sections mark the obfuscated families' speak of several families, while i1, i7 and key_points[0] name only class 5. No check corrected this and step 4 does not cover solution entries, so it was left.
+
+## open-images-2019-instance-segmentation
+
+- solution r5 stack, tokens 'keras' and 'resnet101': the record names both only for the Keras Mask R-CNN ensemble, which was not part of the best submission. It does not say whether the submitted UNET/FPN or the Tensorpack and MMDetection models also used them, so the tokens were kept.
+- solution r5 summary: it says that only the FPN receives the box class as an extra input, while the key point gives the UNET 0.5142 public with the label input against 0.4947 without. The record does not say whether the submitted UNET used the label input.
+
+## open-images-2019-object-detection
+
+- solutions r7 summary and stack: the listed detectors (RetinaNet, Mask R-CNN, Cascade R-CNN, HTC, Faster R-CNN) are presented as the team's ensemble, but the record only shows them as models in the WBF paper's experiments. It does not say whether they are the models of the 7th place submission.
+- solutions r3 stack: 'resnext152' is recorded only as the ablation baseline and as a comparison for EfficientNet-B7. The record does not say whether it was among the 12 models of the final ensemble.
+
+## pkdd-15-taxi-trip-time-prediction-ii
+
+- solutions r31 stack: the tokens xgboost, per-snapshot-models, per-call-type-models and snapshot-matched-training-set describe the 0.51734 approach, on which the team did not finish. The record does not show whether that approach was submitted before the deadline, or what the two final submissions used, so the tokens were kept.
+
+## planttraits2024
+
+- solutions r188 summary: calls him 'the author of the most influential public material'. The record shows only that the rank 9 author names his thread as inspiration and that rank 1 used his species-grouping notebook. No check corrected it, and step 4 does not cover solution entries.
+- survey.limitations: says 'Write-ups exist only for ranks 1, 6 and 9' and 'No write-up below rank 9 exists', but also that eight rows of the discussion list had no title or URL and may include further solution threads. The same absolute wording is in the r15 summary ('No write-up exists') and in what_separated_top and i1 for ranks 2 to 5. The record does not show whether more write-ups exist.
+
+## rsna-pneumonia-detection-challenge
+
+- survey.limitations: says 'The write-up pages came back without their comment threads', while the note on the rank 4 write-up source says that page came back with its comments and without its body. No check corrected this, so it was left unchanged.
+- sources, note on discussion 64723: says 'Ranks 1, 3 and 18 cite it'. The insights and verifier notes confirm the citation for ranks 1 and 3 only; for rank 18 the record shows only that the author explains the threshold difference by the three-reader test labels. survey.limitations still names rank 18 on the same basis.
+
+## santa-gift-matching
+
+- solutions r7 summary: the first sentence (network cut from over 1 billion edges to about 12 million, twin constraint in a MILP) does not say that it describes the first instance only, as i2, i3 and the source note do. No check corrected it and step 4 does not cover solution entries, so it was left unchanged
+- solutions u1 stack: the token 'or-tools' rests only on an OR-Tools SimpleMinCostFlow demo in the blog post. The record does not say whether the author's submission used it
+
+## santander-product-recommendation
+
+- baseline: it says the public recipe used 'last month's ownership and a few lags as features'. The insights and checks confirm only the June 2015 training rows of customers who added a product, and the forum post was not fetched, so the feature part is not confirmed.
+- what_separated_top: the closing sentence on a rank 21 commenter who summed up the top solutions as training data selection and product ownership history. No insight or check repeats it. The rank 9 source note only shows that a poster shown as 21st commented there.
+- solutions r9 stack: the token 'xgboost' is not backed by anything in the rank 9 entry, the insights or the checks, which name no library for that team. No check removed it, so it was kept.
+
+## sorghum-id-fgvc-9
+
+- leaderboard_note, solutions r3 score and survey.limitations call rank 3's 0.957 the sum of its ablation table, while the r3 key point says the increments add up to 0.96 and the total is about 0.957. The record does not show whether 0.957 is a total printed in the write-up, so the wording was left.
+
+## state-farm-distracted-driver-detection
+
+- solutions r3, r5 and r10 `score`: each still reads 'public per the rank 188 author's README', although the README does not label the numbers as public. The `score` field is not on the list of fields for this pass, so it was not edited.
+- survey.limitations: 'The rank 1 page came back without comments, and its figure of about 40% for KNN averaging was not clear as to its base'. The only 40% figure elsewhere in the record is a quote from the rank 47 blog (i1 evidence), and the record does not show whether the rank 1 page gives one too.
+
+## the-allen-ai-science-challenge
+
+- solutions r2 summary: 'built the largest index among the winners in Elasticsearch'. The record gives 100GB of disk or 180GB after indexing for rank 2 but no index size for rank 1 or rank 3, and no check covers the comparison, so the record does not show whether it is right.
+
+## walmart-recruiting-sales-in-stormy-weather
+
+- baseline: the statements about the participants labelled 25th (could not get a significantly better model than rank 30's) and 428th (stuck at 0.41) appear in no insight, solution entry or verifier note, so the record alone cannot confirm them. Left unchanged.
+
+## yelp-restaurant-photo-classification
+
+- solutions r1 stack, token 'classifier-chains': the record says the multi-output network beat Ensemble of Classifier Chains networks and that the repository has classifier_chain.py, but not whether the logistic regression or XGBoost models in the final blend used chains. Token kept.
+- solutions r2 key_points, 'a multi-label problem has no standard stratified split': neither an insight nor the verifier's note confirms that rank 2 says this. Kept as a separate clause and no longer given as his reason that validation was hard.
+
+# 第15波の照合者が、直さずに報告した点
+
+第15波の照合者（Opus）は、直さなかった点を作業の報告に書いた（24 コンペ、102 件）。照合者がページを読んだうえでの指摘と、「このページは読んでいない」という断りである（「読んでいない」「確かめていない」にあたる語を含むものは 47 件。語で数えた）。照合者は指摘の先の記述を直していないが、そのあとの突き合わせが直したものが混じっている。どれが直ったかは数えていない。拾う前に、レコードの今の記述を見る。別の読み手は確かめていない。報告の該当する部分をそのまま載せている。
+
+24 コンペの insight 157 件には、すべて判定が付いた（`supported` 73 件、`partial` 84 件。`unsupported`、`unverifiable`、未照合は 0 件）。取得の上限（16 回）を超えた照合者はいない。仕上げの照合は走っていない。安全フィルターが止めた応答は無い。
+
+調査者 5 人は、出典の網羅が足りないとして `ISSUES` を返した（`the-allen-ai-science-challenge`、`crowdflower-search-relevance`、`icdm-2015-drawbridge-cross-device-connections`、`dunnhumbychallenge`、`sorghum-id-fgvc-9`）。どれもレコードは書かれていて、足りない点はレコードの `limitations` にある。`hotel-id-to-combat-human-trafficking-2022-fgvc9` の調査者の記録には、下位の解法を探す検索が見当たらない。調査者は `PASS` を返し、飛ばした手順は無いと報告している（監査の記録 `docs/guardrail_audit/wave15_transcript_audit.txt`）。保守者は確かめ直していない。
+
+PDF の出典は、第14波と同じ読み方がされた。23 のエージェントが、取得の道具が保存したファイルを Read で 64 回読んだ。ほかの場所のファイルは読んでいない（保守者がエージェントの記録から数えた。ワークツリーの外への書き込みは 0 件）。手順の問題として報告された行は 20 行である（`logs/kaggle_kb_recipe_problems_2026-12-30.tsv`）。
+
+## ai-mathematical-olympiad-progress-prize-3
+
+- i1 why_it_mattered, baseline, leaderboard_note: private 41.5 at rank 546 comes from a search summary; I did not check it.
+- i1 field_did and solution r2682: work on serving backends and a dropped step-back phase; I did not read the rank 2682 write-up.
+- i1, i2 and i5 field_did, leaderboard_note, solution u1 key points: call the 'Less prompting, more trust' author's 45/50 a public score; the page gives 45/50 without naming the leaderboard and says 'public' only for the base notebook's 40/50. Context suggests public, so I kept the label.
+- solution u3 key_points: Cascade 2 voting local mean 34.7; one summary table on the page prints 34.6, while the three shuffles (36, 34, 34) average 34.67 and later sections use 34.7.
+- solutions r2 and r7 summary: say 'stock' gpt-oss-120b; both pages state no fine-tuning but never say in words that the weights are unmodified.
+
+## airbnb-recruiting-new-user-bookings
+
+- summary: says the silver zone that was read lies within 0.0004 NDCG@5; the leaderboard gives 0.88643 at rank 13 and 0.88595 at rank 49, a gap of 0.00048, so 0.0005 when rounded
+- survey.limitations: says the first-level models and validation split of rank 3 were not read; code_xgboost.py was read in this check. It trains one XGBClassifier configuration, takes a ready-made validation set for early stopping, and refits on train plus validation. How the split is made was not seen
+- baseline and solutions u1 score: give 0.88509 private from the README of David Gasquez; his comment under the rank 2 write-up says 0.88590 private. The record already names this in survey.limitations
+- solutions u1 key_points: credits the statement 'single XGBoost with no ensembling' to the README; the README names xgboost and the scikit-learn gradient boosting classifier without saying which one was submitted. The single XGBoost comes from his comment under the rank 2 write-up
+- solutions r2 key_points: gives the exact lag bins as the author's; on the page they appear only in a commenter's question, and the author says only 'rough' categories
+- solutions r3 key_points: says the validation branch scores models with NDCG@5 and log loss over StratifiedKFold with 5 folds; the page was read but this point was not checked
+- solutions r2 sources and i5 why_it_mattered: the statement that test users are the last three months of sign-ups rests on a search summary; not checked
+
+## crowdflower-search-relevance
+
+- baseline: says the keyword-match model scored 0.4161 'and less for the host's Python benchmark'. Thread 14159 only says that the script of RG 'does beat the python benchmark' and does not say whose benchmark it is.
+- solutions r3 key_points 1 and 2 (product-name similarities from error analysis, binary n-gram flags): not checked. They rest on a search summary, and the Medium interview returned HTTP 403.
+- solutions r7 stack: contains the token 'boruta'. The thread shows Boruta only as attached R example code and does not say what it was used for.
+- i7 winners_did: says the outline of the rank 1 PDF has a feature selection section. Not checked, the PDF was not fetched again.
+- i6 winners_did: says the outline of the rank 1 PDF lists a query id feature. Not checked, the PDF was not fetched again.
+- i7 field_did: calls Mark Nagelberg the name of the rank 42 team, silver. The rank 7 thread shows the handle marknagelberg without a rank, and the leaderboard was not read again. Not checked.
+- sources, CSDN repost note (train and test share an identical query set): not checked. The page returned HTTP 521 twice. The rank 2 utility.py assigns extended queries to train and test rows by query, which is consistent with it.
+- survey.limitations: says rank 2 rests on two scripts. A third one, utility.py, is now read and cited.
+
+## dunnhumbychallenge
+
+- i3 field_did: says that a search summary of rank 2's thread gives a final date that maximized a combined probability. Neither address of his write-up (/writeups/ and /c/.../discussion/922) mentions it, and no comments or attachments were returned. The source of the summary was not found, so the statement is not checked.
+- solutions r2 sources note: says that a search summary adds a combined probability and attached SAS and R code. Discussion/922 returned no comments and no attachments.
+- i6 field_did: says that a slide deck names zoo, arima and forecast as R tooling. The deck was not checked.
+- solutions r3 (summary, key_points, stack): the weighted KDE mode and the joint optimisation rest on a search summary. The Medium interview answered HTTP 403, so they are not checked.
+- solutions r3 sources note: says that the interview 'was not tried'. This check tried it directly once and got HTTP 403.
+- solutions r1 key_points and stack: MATLAB rests on a search summary of the interview, which the survey found to answer HTTP 403. Not checked.
+- i4 why_it_mattered: uses about 100,000 training customers. The blog post that gives the 12,146,637 rows does not state a number of customers, and the source of the 100,000 was not checked.
+
+## freesound-audio-tagging
+
+- solutions r5 key_points: says a clip joins the training set when the top prediction equals its label with probability above 0.5, up to 8,039 clips. The report says that iteration 4 used a threshold of 0.1 (569 of 576 clips added) and that 152 more clips were relabeled at probability above 0.5.
+- solutions r4 key_points: says three input types (raw signal, log-mel, MFCC), as the write-up does. The DCASE results page lists only log-mel energies for both systems of this team.
+- i6 field_did: says the 0.9081 team built on fine-tuned AudioSet features. The DCASE table lists 'Google AudioSet VGGish model' as external data. Whether it was fine-tuned was not checked.
+- survey.limitations: says the statement that rank 2 chose its final entry on local folds has no verbatim quote. The page says: 'I did not rely on the public Kaggle-Leaderboard but on the average performance on my local 4-fold cross-validation setup'.
+
+## hotel-id-2021-fgvc8
+
+- baseline: says the leaderboard rows with the names of the first two paper authors sit at ranks 30 (0.151) and 35 (0.046). The leaderboard page shows 'anjrash' at rank 30 and 'Eugene Hu' at rank 35, and none of the names Kamath, Rolwes, Black or Stylianou in the rows it returned.
+- baseline: says the participants at ranks 11 and 14 submitted ImageNet-pretrained classifiers trained on competition images only. Rank 14's page says 'No external data.' Rank 11's two posts, as read, name EfficientNet-B2 and do not mention external data; whether his model was ImageNet-pretrained was not checked.
+
+## hotel-id-to-combat-human-trafficking-2022-fgvc9
+
+- i5 field_did: says a similarity-search notebook by the rank 8 participant also existed. Not confirmed: threads 314862 and 318260 and the discussion list do not mention one, and the public notebooks were not opened.
+- what_separated_top: says the posts of ranks 8 and 41 describe models trained 'on competition data alone'. In thread 317922 rank 41 also reports training a SwAV model on just over 900k external photos and fine-tuning it, without improvement.
+- solutions r3 key_points: says occlusion masks 'for training' were created with albumentations. The page has only 'I create mask using albumentations', in reply to a question whether masks were generated for training or removed in test.
+
+## icdm-2015-drawbridge-cross-device-connections
+
+- what_separated_top: says all of the top three returned every cookie of the best handle. The rank 2 page says only that he generated candidate pairs from all cookies of the top N most similar handles; the parts read do not say how he chose the submitted cookies.
+- solutions r14 score: says 0.83206. Neither the rank 14 write-up nor the leaderboard (both address forms, row 14 missing) shows it. It comes from a search summary, as the source note and survey.limitations say.
+- solutions r10 what_didnt_work: says the gap model was tuned on leaderboard feedback only. The paper says it had no validation data, 'so our only measurable result was leaderboard improvement', and does not mention tuning.
+- solutions r182 stack: has the token entropy-features. The comment says only that he got lots of ideas for entropy features, not that he used them.
+- i3 field_did: says ranking beat standard binary classifiers, from the abstract of rank 1's paper (search summary). Not checked; the page was not fetched.
+- i1 field_did: says a public script loaded only known-handle cookies (search summary). Not checked; the script was not fetched.
+
+## imaterialist-challenge-furniture-2018
+
+- i1 field_did: says the README of rank 31 (github.com/pedrodiamel/kaggle-imaterialist) describes no class-balance correction. Not checked, the page was not read again.
+- i5 field_did: names rank 31 among the sources that do not mention pseudo labels. Not checked for rank 31, the page was not read again.
+- i4 field_did: says the commenter shown as 377th used ResNet50. The page confirms 50% validation accuracy and the rank, but the fetch answers did not confirm the model name. Not checked further.
+
+## kdd-cup-2013-author-disambiguation
+
+- what_separated_top, first sentence: says everyone who scored well left authors without papers unmatched. The pages read state this for ranks 1, 4, 6, 53 and the thread author. Rank 2's paper does not mention it, and the parts of rank 3's comment that were read do not either.
+- survey.limitations: says the columns of rank 1's comparison table could not be assigned, so only its prose was used. The table (Table 8 of the JMLR paper) is readable in the PDF. It ticks a topic model and a bibliographic graph for the 4th place, while the prose of Section 9 says ranks 1 and 4 built no graph.
+- solutions r4 (summary, key_points): describe rank 4 without a topic model or a graph. Table 8 of rank 1's paper ticks both for the 4th place and its prose contradicts the graph. Rank 4's own paper was not read, so this is not settled.
+- leaderboard_note and baseline: the leaderboard scores (0.99157, 0.99099, 0.98543, 0.96240, 0.95974) were not checked, because no insight's winners_did or impact rests on them and the leaderboard page was not fetched.
+
+## malware-classification
+
+- what_separated_top: says 'the top teams' used opcode n-grams over a vocabulary taken from the data, the asm file read as an image, and byte n-grams in XGBoost models. In the pages read, the asm image is rank 1 only, the selected opcode n-grams are ranks 1 and 6, and rank 7 used a random forest on 25 features.
+- solutions r3 summary: says the final blend was a mean 'over models on feature subsets'. Dmitry's comment in thread 13490 gives only mean(Z, X, Y, XY*4, XYZ*4) and does not define the terms, and the rank 3 write-up does not describe the mix.
+- solutions r2 key_points: the comparison of about 65K byte features with under 300 features by Gert, attributed there to the search summary of the interview, was not checked. The Medium page answered HTTP 403 again.
+- solutions r2 key_points: the 60% / 40% mix of XGBoost and ExtraTrees and the rerun score of 0.0030 against 0.0032 were not checked.
+
+## nomad2018-predict-transparent-conductors
+
+- solutions r3 stack: has the token 'seed-averaging'; the paper says only that the final predictions were 'based on 200 independently trained NNs' and does not say they were averaged.
+- what_separated_top: says the field 'stayed on the CSV columns or on coarse distance statistics and scored 0.060 to 0.070'; the write-ups of ranks 5, 9 and 17 (0.0547 to 0.0573) show GRUs on raw coordinates, radial and angular features, and PointNet/VoxNet, so the sentence does not cover them.
+- solutions r1 key_points: gives public 0.0514 and per-target RMSLE 0.0222 and 0.0806 from a search summary of the paper; not confirmed, because the paper text that was read gives RMSLE values for the second-place model only.
+- baseline and leaderboard_note: the median (0.069) and top-100 (0.065) lines, the missing ranking points and medals, and the rank 17 CV-to-private comparison as a rule for 'every team' come from search summaries or several pages; not checked, apart from the rank 9 and rank 17 figures, which their write-ups and the leaderboard confirm.
+
+## open-images-2019-instance-segmentation
+
+- solutions r20 summary: says the outputs of the two models are concatenated. The extraction of the write-up gives no description of how they are combined; the GitHub README was not read, so this was not checked.
+- insights i7 why_it_mattered: says up to 1000 masks per class. No page read for this check gives that number; not checked.
+- insights i1 why_it_mattered: says the teams already had detection-track ensembles above 0.6 mAP. Read for ranks 1 (68% public) and 5 (above 0.6) only; the record itself gives rank 11 0.597 private on the detection track, which was not checked.
+- leaderboard_note: says rank 4's xgboost variant was chosen on the public score. The report says only that it looked improved on public and dropped on private; the choice is an inference from the matching 0.5098.
+
+## open-images-2019-object-detection
+
+- i4 transfer and solutions r2 what_didnt_work: say that rank 2's Objects365-pretrained model was fine-tuned briefly or cut short. The paper says 'the model is just trained 10^6 minibatches because of the time limit' (rendered as '106'), against 1.5M for the baseline, and does not say plainly whether the pretraining or the fine-tuning was cut.
+- i8 impact and why_it_mattered, solutions r1 key_points: give 2.9 and 3.6 points over the naive ensemble. The paper's sentence has two pairs (2.9%, 3.6% and 1.2%, 1.0%), and I could not settle whether both pairs use the naive ensemble as the baseline.
+- what_separated_top, second sentence: says the silver and bronze write-ups merged 'a handful of models'. Rank 24's page describes six own models plus five pretrained ones from a teammate, which is about eleven.
+- solutions r24 summary: batch size 64. Not checked.
+
+## pkdd-15-taxi-trip-time-prediction-ii
+
+- solutions r31 summary: says each of the 15 XGBoost regressions was trained on about 20,000 trips. The page (discussion/15019) says each of the five snapshot sets has about 20,000 trips (about half that for 4:00 am), and each set is then split by call type into three.
+- i4 field_did: says the silver write-ups read do not state their target precisely. Not checked against the pages of ranks 24 and 31. The record's own r24 entry says rank 24 averages log(polyline length).
+
+## planttraits2024
+
+- solutions u1 summary and key_points: say the EfficientNetB3 image features are concatenated with the ancillary columns and passed to XGBoost. The fetch of the blog reported that the page never says so outright, only that image features are turned into tabular data for XGBoost.
+- baseline and i3 field_did: the private scores 0.27915 (EfficientNet image-plus-tabular notebook) and, in baseline only, 0.16007 (XGBoost notebook) come from search summaries. I did not check them.
+
+## rsna-pneumonia-detection-challenge
+
+- solutions r4 key_points: says 15 detectors, 10 Mask R-CNN, 3 YOLOv3 and 2 Faster R-CNN (per a search summary). The team's PDF gives ten Mask R-CNN models plus YOLOv3 and Faster R-CNN, with no count for the last two.
+- solutions r4 key_points: says box merging chose between a smaller intersection box and a larger averaged box. The PDF says the coordinates of the two boxes were re-weighted 3:1 (intersection to average), so it is a blend and not a choice.
+- insights i2 transfer and field_did: advise keeping model selection on local validation and call the leaderboard a poor guide for model choices (the surveyor's own reading). The rank 4 PDF says the team submitted the models that performed best on the stage 1 public leaderboard, because the training and test labels differed.
+- insights i5 field_did: says rank 18 took the bounding rectangle of each mask region. The extract of the page said only that boxes are generated from the predicted mask; the exact step was not confirmed.
+- insights i5 title: says that among the segmentation approaches only the edge-predicting one reached gold. Not checked: the solutions of ranks 5, 7, 8, 9, 12 and 13 were not read.
+- what_separated_top: says the baseline trained a detector on positive images and tuned a confidence threshold. Not checked for the public kernel; the rank 159 README was not asked whether it trained on positive images only.
+
+## santa-gift-matching
+
+- sources, note on the overview page: says the competition ran from December 12, 2017. Rank 2's slides show December 13 as the start on their timeline (possibly Japan time). The overview page was not read again.
+- baseline: the scores in the titles of the other public notebooks (0.9337, 0.9349606576, 0.9372 to 0.94092) and which instance they belong to. Not checked: the notebook list was not read again. Only the ZFTurbo 0.9267 title was confirmed.
+- baseline and i2 field_did: say that discussion 45857 dates from before the relaunch. The page shows no date and no author, so this was not confirmed.
+
+## santander-product-recommendation
+
+- solutions r3 summary: says 'One XGBoost binary model per product for 20 products'. The answer read from the rank 3 page found no such statement by the author. It says that the 18 other products were each predicted from six monthly snapshots, plus a separate model on 2015-12-28 to 2016-04-28, so there are several models per product.
+- sources note of the rank 21 blog and survey.limitations: say that the last 27,044 characters of the post were not read. This check read them. They hold model code, the averaging over seeds and the top-7 step, and describe no calibration.
+- baseline: says that rank 21 reached 'just over 0.03 on public' with ownership lags of 2 to 5 months, and gives two different places for it. The blog does not label its 0.0304 score as public. Whether it labels this earlier score was not checked.
+- baseline: says that the forum post's recipe used 'last month's ownership and a few lags as features'. Rank 2's blog, as read, only says that the post restricts training to new product records in June 2015. The features were not checked.
+- what_separated_top: says that the silver and lower write-ups used one set of months for all products, at most five lags, or hand multipliers. Read as a list that fits each of them, it conflicts with rank 21 (lags 1 to 11) and rank 15 (trending products scored as May 2016).
+
+## sorghum-id-fgvc-9
+
+- what_separated_top: says all three top teams trained at about the full 1024 px resolution. The rank 1 write-up states no image size (i1 already says so); only ranks 2 and 3 are documented.
+- what_separated_top: says the field sources show no pseudo labels, which presents the step as a separator. An article by a rank 3 team member (developer.volcengine.com) says everyone uses TTA and pseudo labels. i2 field_did now carries this.
+- solutions r3 key_points: says the Kaggle write-up describes the 480x480 FGVC8 images as resized to 1024x1024. The write-up's wording is 'we spelled 1024x1024', and the team member's article says stitched ('拼成').
+- baseline, i1 field_did and i6 field_did: scores and titles of public notebooks (0.532, 0.732, 0.526) come from search summaries. Not checked.
+
+## state-farm-distracted-driver-detection
+
+- solutions r64 key_points: says he describes teams that rebuilt test videos or used semi-supervised learning as indirectly over-fitting the test data; as the fetch reported it, the blog says this of rebuilding test videos and mentions semi-supervised learning only as something he did not use.
+- solutions r64 summary and key_points: say 'no costly annotation'; the blog says 'we did not do some costly annotations'.
+- i3 field_did and baseline: the driver folds and the 0.206 LB score of ZFTurbo's public starter scripts rest on a search summary; not checked, the repository was not read.
+- solutions r47 summary: each VGG model as a geometric mean over 5 folds, and test-time augmentation; not checked.
+- solutions u1 and u2 (the top-29% repository and the Chinese article), also named in the field_did of i1, i2 and i4 and in baseline: not checked, the pages were not read.
+
+## the-allen-ai-science-challenge
+
+- what_separated_top: says the top four let a supervised model trained on the 2,500 questions combine retrieval scores with question-form features. The organizers' paper shows such a model for ranks 1 to 3 and names question-form features for ranks 1 and 3 only. Rank 4's README uses the training set as validation set and does not say how its ensemble combines the models.
+- solutions r1 key_points: says the seven Lucene index sets each pair a group of corpora with one stemmer (Porter, Lancaster, or English). The code-reading gist says 'seven different ways' but spells out only three of the seven.
+- i8 field_did: says the model had to be frozen and uploaded before the final test set was released. Not checked, because the overview page was not read. The organizers' paper says only that the final test set was provided a week before the end of the competition.
+- solutions r4 key_points: says the team did not upload its model and did not pay much attention to the rules about datasets and services. Not checked.
+
+## walmart-recruiting-sales-in-stormy-weather
+
+- leaderboard_note: says Kaggle staff answered that the split is random, 30% public and 70% private. On discussion 14077 the reply is only 'It is random.'; the 30%/70% sizes come from the question by Jose M. The page shows the account wcukierski without a staff label.
+- i5 field_did: says the participant labelled 16th asked during the competition. Discussion 14077 shows only a relative date ('12 years ago'), so the timing was not checked.
+- leaderboard_note, solutions[].score and the insights: call the leaderboard scores private. The leaderboard page as returned does not say whether it is the private board. Ranks 19 and 30 match the private ranks those authors state in the thread.
+
+## yelp-restaurant-photo-classification
+
+- solutions r4 summary: says 'The only team read that fine-tuned'; the record's own entry for the course report (u1) says that its CaffeNet classifiers were fine-tuned from AlexNet weights, and the report describes transfer learning from AlexNet weights.
+- solutions r4 key_points: says the fine-tuned pipeline was 'top 10 at the time'; the README confirms a public score around 0.81, but the 'top 10 at the time' part was not checked.
+- insights i7 why_it_mattered: says a mean F1 over 2,000 restaurants moves by more than 0.004 when the fold split or a threshold changes; no page read was found to give such a figure, and the pages were not asked for one, so this was not checked.
+
+# 第15波の保守者の抜き取りで見つけた点
+
+保守者が `state-farm-distracted-driver-detection` の 188 位の解法の欄を、出典の GitHub の README と 21 項目で見比べた（2026-12-30 の 11:05Z ごろ。記録は `docs/guardrail_audit/spot_check_wave15_statefarm_r188.md`）。18 項目は合った。残る 3 項目は中身は合うが、README に無い語がレコードにある。食い違いは無い。直していない。README の文は取得の道具の小さいモデルが抜き出したもので、保守者が全文を読んだのではない。
+
+## state-farm-distracted-driver-detection
+
+- solutions r188 summary: 3 つのネットワークを「fine-tuned」と書く。README は、VGG-16 と ResNet について ImageNet で事前学習した重みを挙げ、一から学習したものは収束しなかったと書く。「fine-tuned」の語は無く、VGG-19 の事前学習の重みは挙げていない。
+- solutions r188 summary と i4 の field_did: 「whole images」と書く。README はサイズの変更（640x480 から 224x224）だけを書き、切り抜きには触れていない。「whole」の語は無い。
+- solutions r188 key_points: CAM を「for visualisation only」と書く。README は可視化の見出しの下に載せているだけで、「only」はレコードの語である。
+
+# PR 19 の検証者（Opus）がレコードについて挙げた点
+
+main へ入れる前に、この変更を書いていないエージェント（Opus）が、第14波と第15波のレコード 2 件と新設の定石 3 件を、引用する insight と照合者の注に突き合わせて読んだ（2026-12-30、Web の取得なし。全文は PR 19 のコメント）。定石 3 件に言い過ぎは見つからなかった。レコードについて 1 件を挙げた。直していない。insight を直すと照合の判定が「古い」になり、`seal` のやり直しが要る。
+
+## santa-gift-matching
+
+- i5 の題: 「With a reachable optimum the order at the top was the order of arrival」と、上位の順が到着の順だったことを事実として書く。同じ insight の `field_did` は、同点が提出の時刻で並べられたことは 2 位の説明からの推定で、規則のページは読んでいないと書いている。照合者の注が確かめたのは 2 つの時刻で、同点の決め方ではない。この insight を引用する定石（`race-to-the-best-value-when-many-teams-will-tie-on-it`）の本文は、到着の順を「推定」と書いている。

@@ -1,0 +1,46 @@
+{
+  "id": "compute-comparison-features-between-the-two-sides-of-a-pair",
+  "title": "When the label is a relation between the two sides of a row, compute comparison features between the sides and do not stop at describing each side or their concatenation",
+  "statement": "When each scored row pairs two things and the label is a relation between them (a search query and a product, two ads that may be duplicates, a device and a cookie that may belong to one user), top teams in three competitions gave their models features computed between the two sides: counts of shared words, Jaccard coefficients and Dice distances (Crowdflower Search Results Relevance rank 1), edit and compression distance (rank 2 there), ratios of IP attributes over the IPs common to device and cookie against all IPs of the cookie (ICDM 2015: Drawbridge Cross-Device Connections rank 10), cosine and Jaccard similarity between the two as documents of IPs (rank 2 there), and in Avito Duplicate Ads Detection 587 features on the pair after pruning at rank 2 and 505 in the best single XGBoost of rank 4. In the first two competitions the configurations without the idea are a concatenation of the query, title and description (Crowdflower rank 428 and the public script, which applied TF-IDF, SVD and an SVM and scored 0.54 to 0.57+ on the public leaderboard) and a model on the attributes of each side (ICDM rank 10 before its relative IP features: 0.6438, against 0.7053 with them).",
+  "applies_when": "Signals: one row is a pair, and the label says how its two sides relate (relevance, sameness, the same owner); the starting point describes the sides and not the relation (one bag of words over the joined text, the attributes of each side). The three records are competitions of 2015 and 2016 and describe hand-built features. For a transformer that reads the serialized pair and takes numeric features beside it, see give-the-network-the-numeric-signal-beside-its-image-or-text. What the records show, with the limit each one states. In Crowdflower Search Results Relevance rank 1 calls the correlation or distance between the query and the title or description the most important signal and built interset word counts, Jaccard coefficients, Dice distances and cooccurrence TF-IDF features. Rank 2 added lengths, edit distance, word overlap and a normalized compression distance with LZMA between query and title. The rank 3 repository lists scripts for n-gram matches, an Okapi score, product-name extraction and distances, without describing them. The public script joined query, title and description with a space into one sentence and ran TF-IDF, SVD and an SVM on it, for 0.54 to 0.57+ on the public leaderboard. The rank 428 solution kept that concatenation without further manipulation, and its author names the query-to-document similarity features as among the most useful features of the winners. The insight gives no score for the match features alone, and its reason is its own reading: with about 10,000 training rows a model cannot learn from sparse word columns whether the words of the query occur in the title (crowdflower-search-relevance/i2). In ICDM 2015: Drawbridge Cross-Device Connections the pair is a device and a cookie, and the comparison runs over the IPs that both were seen on. Rank 10's most useful family was the ratio of IP attributes over the IPs common to device and cookie against all IPs of the cookie: 0.6438 to 0.7053, with a correlation with the target of 0.447 to 0.504 against 0.322 for the next best feature. Rank 7 used the cookie's frequency on the IP divided by the cookie's maximum frequency and reports 77% on the leaderboard from an IP count filter and that ratio with no model, without saying how much each of the two gives. Rank 2 treated the device and the cookie as documents with IPs as words and computed cosine and Jaccard similarity, and rank 1 ranked the cookies within a device by IP attributes. Limits there: ranks 2 and 10 tried similarity on properties (websites and apps) and dropped it, so not every comparison family paid, and rank 14 also used IP frequency ratios (icdm-2015-drawbridge-cross-device-connections/i4). In Avito Duplicate Ads Detection the lower entries built pair features too, so the contrast there is how much of the pair the features covered and not the idea. Rank 2 kept 587 features after pruning (categories, price, location, text n-grams and distances, character ratios, image features, JSON attributes, clusters) and says that a single model on them would have been enough for second place, and the best single XGBoost of rank 4 used 505 features, more than 100 of them from the attribute JSON. Rank 14 trained one XGBoost on 290 features, of which the 110 vector-space text features added little, rank 47 worked from the image intersection count, letter counts and categorical histograms, rank 53 had 37 features, and rank 13 writes that its features were similar to those of the top solutions and 'obviously a subset'. Private AUC by entry: 0.92482 at rank 47, 0.93938 at rank 14, 0.94693 at rank 4 and 0.95294 at rank 2; the entries differ in more than the number of features, so this is not an ablation. Rank 5 shows the limit of volume: it computed more features than fit into RAM, sampled 100 to 150 per model, and its slides say that a lot of features is not always good (avito-duplicate-ads-detection/i4).",
+  "how_to_apply": [
+    "Check whether the starting model sees the relation at all: the Crowdflower public script ran TF-IDF, SVD and an SVM on the query, title and description joined into one string.",
+    "For two text fields, compute counts of shared words, Jaccard coefficients and Dice distances (Crowdflower rank 1), and an edit distance and a normalized compression distance between them (rank 2), in addition to the TF-IDF of the text.",
+    "Where the two sides are linked through shared context such as IPs, set the shared part against one side's whole history: the IPs common to device and cookie against all IPs of the cookie (ICDM rank 10), the cookie's frequency on the IP divided by its maximum frequency (rank 7), or cosine and Jaccard similarity with the IPs as the words of a document (rank 2).",
+    "Add a family of comparison features for each table and modality and prune afterwards: Avito rank 2 kept 587 features after pruning, over categories, price, location, text n-grams and distances, character ratios, image features, JSON attributes and clusters.",
+    "Test each family and drop what does not pay: ICDM ranks 2 and 10 dropped their similarity on websites and apps, the 110 vector-space text features of Avito rank 14 added little, and Avito rank 5 concludes that a lot of features is not always good."
+  ],
+  "anti_pattern": "Giving the model the two sides without the comparison: the query, title and description joined into one string (Crowdflower rank 428 and the public script, which applied TF-IDF to that string), or the attributes of the device and of the cookie (the model of ICDM rank 10 that scored 0.6438 and stood at rank 43 before the relative IP features).",
+  "domains": [],
+  "categories": [
+    "feature_engineering"
+  ],
+  "supporting_insights": [
+    "crowdflower-search-relevance/i2",
+    "icdm-2015-drawbridge-cross-device-connections/i4",
+    "avito-duplicate-ads-detection/i4"
+  ],
+  "evidence": [],
+  "tags": [
+    "pair features",
+    "pairwise features",
+    "match features",
+    "similarity features",
+    "query document similarity",
+    "word overlap",
+    "jaccard",
+    "dice",
+    "edit distance",
+    "compression distance",
+    "cosine similarity",
+    "shared ip ratio",
+    "relative to the entity's history",
+    "search relevance",
+    "duplicate detection",
+    "entity matching",
+    "cross-device linking",
+    "concatenated text tf-idf",
+    "ペア特徴量",
+    "類似度特徴量"
+  ]
+}

@@ -47,7 +47,7 @@ python3 tools/kaggle_kb.py show birdclef-2024/i1
 ## 読むときの注意
 
 - `contrast_basis` が `inferred` の insight と、`evidence_level` が `memory` の insight は、裏の取れていない仮説として扱う。
-- `verifier: not checked` の insight は、出典と照合していない（照合したものには `verifier: supported on winners_did, impact, ranks` のような判定が付く）。考え方は当たっていても、数値や順位の細部はずれていることがある。数値を根拠にするときは、`show <insight の id>` が表示する根拠の URL を読む。`survey/kaggle_kb/queue/blocked.jsonl` に載っているコンペの insight も `not checked` と出る。そのコンペは照合を止めてあるので、照合ファイルを書いたり照合をやり直したりするのは、利用者が決めたときだけにする。
+- `verifier: not checked` の insight は、出典と照合していない（照合したものには `verifier: supported on winners_did, impact, ranks` のような判定が付く）。考え方は当たっていても、数値や順位の細部はずれていることがある。数値を根拠にするときは、`show <insight の id>` が表示する根拠の URL を読む。`survey/kaggle_kb/queue/blocked.jsonl` には、照合を止めたコンペ（`stanford-ribonanza-rna-folding` と `leash-BELKA`）が載っていて、その insight も `not checked` と出る。同じ一覧の `novozymes-enzyme-stability-prediction` は照合済みで、判定が付いている。調査の途中で安全フィルターが応答を 1 つ止めたので、一覧に載せてある。一覧にあるコンペの調査や照合をやり直したり、照合ファイルを書いたりするのは、利用者が決めたときだけにする。
 - 判定が及ぶのは、表示に並んだフィールドだけ。`field_did`（それ以外がやったこと）は、検証メモに書いてあるときだけ照合済み。
 - `verifier: stale` は、照合のあとで insight か、`ranks` が指すチームが書き換えられたという印。照合していない insight と同じに扱う。
 - 判定が付くのは insight だけ。`similar` と `show` が先に出す要約（`what_separated_top`、`baseline`、`leaderboard_note`）と `solutions` は照合の範囲外で、判定で訂正された主張が残っていることがある。仮説の根拠には、要約ではなく insight を使う。`sql` で引く `competitions` の要約の列、`solutions`、`solution_points` も同じで、`sql` の結果には範囲外の印が出ない。

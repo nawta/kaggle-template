@@ -1,0 +1,47 @@
+{
+  "id": "train-on-the-most-specific-labels-and-copy-predictions-to-their-ancestors",
+  "title": "When the metric also scores the parent classes of a label hierarchy, write each prediction again under its ancestors after inference, and test parent-expanded training labels against that",
+  "statement": "When the metric of a detection or instance segmentation task also scores the parent classes of a label hierarchy (the Open Images challenges of 2018 and 2019), several top teams produced the parent classes from their predictions for more specific classes. Several teams expanded predicted boxes or masks to parent classes at or after inference: ranks 3 and 8 of the 2018 detection track, ranks 1, 6 and 10 of Open Images 2019 - Object Detection, and rank 7 of Open Images 2019 - Instance Segmentation, which trained leaf models. Rank 2 of that track trained on the 275 leaf classes and built the remaining classes from the hierarchy by heuristics. The other route in the same records puts the parents into the training labels under a per-class sigmoid loss (2018 rank 2, and the verified labels at rank 3 of the 2019 instance segmentation track). 2019 detection rank 6 reports, without a number, better AP from parent boxes added after inference than from what it calls multi-class training.",
+  "applies_when": "Signals: the classes form a hierarchy; the evaluation, by the records' reading, counts an instance of a child class for each ancestor class as well, so that a prediction under the leaf label alone earns nothing for the parent class; and the first model has one flat head over leaf and parent classes. All three records are Open Images challenges (detection in 2018 and 2019, instance segmentation in 2019), so they do not show the rule on another hierarchy or another metric. What the records show, with the limit each one states. In Open Images 2019 - Object Detection rank 6 added the parent boxes after inference and reports that this gave better AP than what it calls 'multi-class training', which the record reads as training on parent-expanded labels; the team names no classification loss and gives no number. Rank 10 expanded parents on every prediction after inference for about +0.01 public, and rank 1 expands the parent class of each box at inference. Rank 3 kept a softmax and spread the target over the k labels of a box with 1/k each (55.59 to 56.43 public), and reports that focal loss was still worse than the standard softmax loss. Rank 31 took the other route in its own Faster R-CNN, a sigmoid cross-entropy per class on ground truth with the parents expanded. That model scored 0.37634 public with a ResNet50 backbone and a sampler that also held it back, so the loss choice is not isolated, and the same author gained from expanding parents after inference on a public model (0.45250 to 0.46226 public) (open-images-2019-object-detection/i6). In Open Images 2019 - Instance Segmentation rank 2 trained on the 275 leaf classes and built the remaining classes from the hierarchy by heuristics. Rank 7 trained leaf models and a separate model for 23 parent classes, expanded the leaf predictions to parents and grandparents, and merged the two with an NMS on mask IoU: the 25 parent and grandparent classes contributed 0.0330 private from the expanded leaf predictions alone and 0.0370 after the merge, out of a total of 0.4918. Rank 3 expanded the verified labels through the hierarchy inside a per-category sigmoid loss, and rank 20 trained one model for the depth 0 classes and one for the deeper classes. Rank 49 trained one Mask R-CNN with 301 flat classes; its README lists the hierarchy file among the inputs and describes no use of it, and the record has no other source for what the rest of the field did (open-images-2019-instance-segmentation/i4). In Google AI Open Images - Object Detection Track (2018) the step was in use down to rank 26. Rank 3 expanded each predicted box to all ancestor labels with the same score before NMS and let suppressed boxes vote 30% of their score to the kept box (54.9 to 56.9 public, a figure that includes the score voting), rank 8 expanded its predicted boxes to the superclasses for about +0.5% mAP, and ranks 17 and 26 expanded their predictions to the parent classes. Rank 2 expanded the ground truth to all ancestors during training with a sigmoid loss per class. Rank 15 merged the best models of all hierarchy levels and names generating the parent boxes from its level 1 model as an option, which it puts, from memory, at about 0.01 to 0.02 lower. The rank 19 author does not believe that he expanded the labels before training, adds that he might be wrong, says nothing about inference, and writes that doing something reasonable with the hierarchy should improve the result further (google-ai-open-images-object-detection-track/i4). So in 2018 the copy to the ancestors was known down to rank 26 and was not a mark of the top, and at one team, 2019 instance segmentation rank 7, a model trained for the parent classes added to it (0.0330 to 0.0370 private on the parent and grandparent classes). For hierarchical multi-label targets on which top teams trained each label conditional on its parent, see train-each-label-conditional-on-its-parent-when-labels-form-a-hierarchy; for the general rule of building the output for what the metric credits, see decode-to-what-the-metric-pays-for.",
+  "how_to_apply": [
+    "Read how the evaluation treats the hierarchy before you choose the label set: by the reading of the Open Images records it counts an instance of a child class for each ancestor class too.",
+    "Train on the most specific labels first (the 275 leaf classes at rank 2 of the 2019 instance segmentation track) and write each prediction again under all its ancestors; 2018 rank 3 copied its predicted boxes with the same score and before NMS.",
+    "Measure the expansion as a step of its own: about +0.01 public at 2019 detection rank 10, about +0.5% mAP at 2018 rank 8, and 0.45250 to 0.46226 public on a public model at 2019 detection rank 31.",
+    "Test a model trained for the parent classes and merge it with the expanded leaf predictions: 2019 instance segmentation rank 7 merged the two with an NMS on mask IoU, and the parent and grandparent classes went from 0.0330 to 0.0370 private.",
+    "Run parent-expanded training labels with a per-class sigmoid loss as the comparison: 2019 detection rank 6 found parents added after inference better than what it calls multi-class training, without naming its loss, while 2018 rank 2 trained on expanded ground truth and 2019 instance segmentation rank 3 on expanded verified labels.",
+    "Where a box carries several labels and the detector keeps a softmax, test a target spread over the k labels with 1/k each (2019 detection rank 3: 55.59 to 56.43 public)."
+  ],
+  "anti_pattern": "A solution that makes no described use of the hierarchy: 2019 instance segmentation rank 49 trained one Mask R-CNN with 301 flat classes and its README describes no use of the hierarchy file, and the 2018 rank 19 author writes that doing something reasonable with the hierarchy should improve the result further. The records give no score for what this cost either of them.",
+  "domains": [
+    "image"
+  ],
+  "categories": [
+    "target_engineering",
+    "postprocessing",
+    "metric_optimization"
+  ],
+  "supporting_insights": [
+    "open-images-2019-object-detection/i6",
+    "open-images-2019-instance-segmentation/i4",
+    "google-ai-open-images-object-detection-track/i4"
+  ],
+  "evidence": [],
+  "tags": [
+    "label hierarchy",
+    "class hierarchy",
+    "parent classes",
+    "ancestor expansion",
+    "expand predictions to parents",
+    "leaf classes",
+    "parent-expanded labels",
+    "per-class sigmoid",
+    "distributed softmax",
+    "hierarchical nms",
+    "separate parent model",
+    "open images",
+    "object detection",
+    "instance segmentation",
+    "階層ラベル",
+    "親クラスへの展開"
+  ]
+}
