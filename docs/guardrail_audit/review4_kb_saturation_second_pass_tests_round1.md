@@ -140,9 +140,9 @@ def test_command_counts_a_seed_pattern_as_listed_and_names_a_deleted_one(repo, c
 
 ### Good
 
-- **`tests/test_kb_saturation.py:170–172`**  
+- **`tests/test_kb_saturation.py:170–172`**
   渡し直し（second pass）で作成され、その後削除された定石が注記に含まれることを検証しています。集計対象から外れた理由を追跡でき、集計の再現性を守れます。
-- **`tests/test_kb_saturation.py:485–489, 561–569`**  
+- **`tests/test_kb_saturation.py:485–489, 561–569`**
   通常更新と渡し直しに同じ定石が登録されたケースを追加しています。終了コード `1`、標準出力が空であること、具体的な重複エラーを検証しており、不正な集計表の出力を防ぐ回帰テストとして適切です。
 
 ### 検証結果

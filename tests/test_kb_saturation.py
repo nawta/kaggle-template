@@ -432,8 +432,14 @@ def test_command_counts_a_seed_pattern_as_listed_and_names_a_deleted_one(repo, c
     write_json(repo / "waves.json", waves_file(updates=[([0], []), ([1], [])], seed=[RULE, "deleted-seed"]))
     commit(repo, "the rule was written before any update, beside one that was deleted since")
     code, out, _ = run(repo, capsys)
+    lines = out.strip().splitlines()
+    rows = [dict(zip(lines[2].split("\t"), line.split("\t"), strict=True)) for line in lines[3:5]]
     assert code == 0
-    assert "# listed in waves.json and no longer a pattern, so not counted: deleted-seed" in out.splitlines()
+    # The seed rule counts like any other rule, in the wave of its second competition, and no update created it.
+    assert [row["new_rules"] for row in rows] == ["0", "1"]
+    assert [row["cum_rules"] for row in rows] == ["0", "1"]
+    assert [row["created_rules"] for row in rows] == ["0", "0"]
+    assert "# listed in waves.json and no longer a pattern, so not counted: deleted-seed" in lines
 
 
 def test_command_refuses_a_folder_that_is_not_a_knowledge_base(tmp_path, capsys):
