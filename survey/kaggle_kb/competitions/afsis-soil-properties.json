@@ -1,0 +1,440 @@
+{
+  "schema_version": 1,
+  "slug": "afsis-soil-properties",
+  "title": "Africa Soil Property Prediction Challenge",
+  "url": "https://www.kaggle.com/competitions/afsis-soil-properties",
+  "year": 2014,
+  "kind": "research",
+  "domains": ["signal_sensor", "tabular"],
+  "task_types": ["regression"],
+  "traits": ["small_data", "group_structure", "train_test_shift", "high_shakeup", "cv_lb_mismatch", "tiny_public_lb", "many_targets"],
+  "metric": "Mean Columnwise Root Mean Squared Error (MCRMSE)",
+  "n_teams": 1231,
+  "summary": "Predict five soil properties (Ca, P, pH, SOC, Sand) from a mid-infrared diffuse reflectance spectrum of 3,578 bands plus a few spatial covariates and a topsoil/subsoil flag. There are only about 1,158 training and 727 test samples, the samples cluster by sentinel landscape, the test landscapes do not appear in training, and the phosphorus target has extreme outliers, so K-fold cross-validation that ignored the landscapes and the small public leaderboard both misled lower-ranked authors.",
+  "baseline": "Abhishek Thakur's forum script 'Beating the Benchmark' fed the raw spectral columns (no spatial features) to one SVR per target with C=10,000 and scored 0.43621 on the public leaderboard. The authors at ranks 339 and 705 started from it. On the private leaderboard two participants' SVR submissions with C=10,000 scored 0.48319 and 0.52086 (rank 1 scored 0.46892), and the rank 705 author, who tuned the script, reports that the unchanged benchmark code scored better than his submission.",
+  "what_separated_top": "Ranks 1, 2 and 11 bought stability through averaging: ranks 1 and 2 compressed the spectra with wavelets or low-pass decimation and averaged many very small neural networks (rank 1 with SVM, GP and PLS models beside them), and rank 11 averaged 50 larger dropout networks with an SVM. The lower-ranked authors read (ranks 339 and 705, and one who fell from public rank 9) relied on SVRs tuned by CV. Rank 75 held a 4th-place-level submission but did not select it because its public score was poor, and rank 339 held an 11th-place-level one but chose submissions with better CV scores.",
+  "leaderboard_note": "Private: rank 1 0.46892, rank 2 0.46916, rank 3 0.47016 (CodiLime.com), gold cutoff (rank 12) 0.48502, rank 49 0.49400. The silver and bronze cutoffs were not in the extract. Shake-up was severe: per a participant's blog the private top three came from public ranks 14, 428 and 42, while public ranks 1, 3 and 5 fell to 515, 484 and 517. Public 2nd (Dmitry & Abhishek) finished 7th.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Rows 1 to 49 with scores and medals. No team total."},
+    {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/overview", "kind": "competition_page", "access": "fetched", "note": "Metric formula, dates, and 1,231 teams."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry number 129 lists write-ups for ranks 1, 2 and 3 and gives 1,233 teams."},
+    {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Discussion list. Eleven thread titles came back, nine more rows came back without title or URL."},
+    {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/codilime-com-3rd-place-solution-codilime-com", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL https://www.kaggle.com/c/afsis-soil-properties/discussion/10831. The post of the 3rd place team holds only a link to a Dropbox folder with code and documentation (https://www.dropbox.com/sh/hvocwmamojjx20l/AADgzEZ6bp8nlv2jKreK2kUna?dl=0), which returned a page shell without a file list."},
+    {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/discussion/10690", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'So why did this not overfit ? (going under the hood)' by Run2, with comments by participants ranked 23rd to 818th."},
+    {"url": "http://yagays.github.io/blog/2014/10/23/kaggle-africa-soil-property-prediction-challenge/", "kind": "blog", "access": "fetched", "note": "Japanese post-mortem by yag_ays with the public and private ranks of the top five of each leaderboard."}
+  ],
+  "solutions": [
+    {
+      "id": "afsis-soil-properties/r1",
+      "rank": 1,
+      "team": "Yasser Tabandeh",
+      "medal": "gold",
+      "score": "0.46892",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/yasser-tabandeh-code-and-documentation-for-winning", "kind": "kaggle_writeup", "access": "fetched", "note": "Old URL https://www.kaggle.com/c/afsis-soil-properties/discussion/10825. The post links the code and says the documentation is attached. The attachment was not in the page text."},
+        {"url": "https://github.com/Yasssser/AFSIS2014", "kind": "github", "access": "fetched", "note": "README: files main.r and CrossValidation.r, run time about 25 minutes on a Core i5 with 4 GB."},
+        {"url": "https://raw.githubusercontent.com/Yasssser/AFSIS2014/master/main.r", "kind": "github", "access": "fetched", "note": "The R script of the final blend. Model list, preprocessing and weights below come from a summary of this file, with the network sizes, wavelet levels and derivative order corrected by the verifier from the script."}
+      ],
+      "summary": "A weighted average of 59 R models over the five targets (18 for Ca, 10 for P, 7 for pH, 8 for SOC, 16 for Sand): small monmlp neural networks, e1071 SVMs with cost 1,000 to 10,000, kernlab Gaussian processes, PLS (mvr) and nnet. Each model sees a different compressed view of the spectrum, mostly Haar discrete wavelet approximations at levels 1 to 9 combined with Savitzky-Golay smoothing, first derivatives, multiplicative scatter correction or selection of the highest-variance bands. Blend weights were set by hand from the quality of each model in repeated cross-validation.",
+      "key_points": [
+        "Haar discrete wavelet transform (approximation coefficients, levels 2 to 7 for the networks, mostly 3 to 5) shrinks the 3,578 bands before the neural networks, often combined with a first derivative (mostly taken after the wavelet step) or a Savitzky-Golay filter (for example p=3, w=11)",
+        "Small monmlp networks, 28 of the 32 with two hidden layers of 3 to 5 units (three have one hidden layer, one has 3 and 20 units), 50 to 200 iterations, 10 to 30 fits averaged per network, carry 62% to 77% of the blend weight on every target (computed from the weights in main.r)",
+        "SVMs on the unscaled original or smoothed spectra with cost 1,000 to 10,000, plus Gaussian process (rbfdot, polydot), PLS with 100 to 200 components and nnet as low-weight members",
+        "P target is capped at 6 and log(1+x) transformed, and every final prediction is clipped to the minimum and maximum of the training target",
+        "Some models are fitted separately for topsoil and subsoil (split on Depth), and a few spatial covariates are appended to the compressed spectrum",
+        "Weights come from single-model quality in repeated cross-validation, and the author says they are not optimal",
+        "Public rank 14 to private rank 1 (third-party blog)"
+      ],
+      "what_didnt_work": ["One P network (MLP2) is trained in the script but left out of the final blend"],
+      "stack": ["r", "monmlp", "mlp", "e1071", "svm", "kernlab", "gaussian-process", "pls", "nnet", "haar-dwt", "savitzky-golay", "msc", "first-derivative", "continuum-removal", "prospectr", "log1p-target", "prediction-clipping", "weighted-average"]
+    },
+    {
+      "id": "afsis-soil-properties/r2",
+      "rank": 2,
+      "team": "Charly B.",
+      "medal": "gold",
+      "score": "0.46916",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/charly-b-2nd-place-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "The post holds only the link to the repository."},
+        {"url": "https://github.com/CharlyBi/Soil-Prediction", "kind": "github", "access": "fetched", "note": "README with the method. MATLAB code in code/soil.m."}
+      ],
+      "summary": "One model type only: a MATLAB neural network with two hidden layers of 4 units trained with Levenberg-Marquardt (trainlm) on a spectrum that was low-pass filtered with a 16-tap Hamming filter and decimated by 8 to 391 features. The network is trained in 5-fold cross-validation repeated 20 times and the 100 resulting models are averaged.",
+      "key_points": [
+        "Decimation by 8 after a 16-tap Hamming low-pass filter, with features 41 to 99 dropped, leaves 391 features from 3,578 bands",
+        "For Ca, P, pH and SOC: first difference of the decimated spectrum (390 features), centered, each feature multiplied by its standard deviation scaled to 0-1 to emphasize high-variance bands. For Sand: the 391 decimated features, linearly normalized",
+        "A 1-4-4-1 network per target, 5-fold CV repeated 20 times, 100 models averaged 'to get reasonably stable error'",
+        "The author found cross-validation noisy for every model tried and treated overfitting as the main risk with 1,158 training and 727 test samples",
+        "Public rank 428 to private rank 2 (third-party blog)"
+      ],
+      "what_didnt_work": ["SVM, KNN and neural networks on the unreduced data were tried first and gave a noisy cross-validation", "The decimation ignores the sample type (topsoil or subsoil), which the author names as a known coarseness"],
+      "stack": ["matlab", "neural-network", "levenberg-marquardt", "trainlm", "hamming-low-pass", "decimation", "first-difference", "repeated-kfold", "bagging", "model-averaging"]
+    },
+    {
+      "id": "afsis-soil-properties/r5",
+      "rank": 5,
+      "team": "UK calling Africa",
+      "medal": "gold",
+      "score": "0.47637",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Comments by KazAnova and Bluefool, who both show 5th place, and the pipeline of their teammate ACS69 quoted by Bluefool."},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/vielauge-how-to-drop-more-than-500-places", "kind": "kaggle_discussion", "access": "fetched", "note": "Comments by Bluefool on ensembling."}
+      ],
+      "summary": "A 50/50 blend of two independent pipelines. KazAnova stacked bagged RBF and polynomial SVRs, ridge on log(y+7.5), gradient boosting and neural networks, validated with 20- or 50-fold CV. ACS69 averaged BayesTree (BART), Bayesian ridge and GBM models on first-derivative, gap-derivative and Savitzky-Golay spectra with the CO2 band removed, with and without the non-spectral columns.",
+      "key_points": [
+        "ACS69: 'Ensemble by straight averaging regardless of individual leaderboard results'",
+        "ACS69: first derivative, gap derivative and Savitzky-Golay transforms, CO2 band removed, BayesTree, Bayesian ridge and GBM",
+        "KazAnova: bagged RBF and polynomial SVRs, ridge on log(y+7.5), GBR, stacking, a linear SVR on every 20th column, Encog neural networks",
+        "The two halves were blended 50/50",
+        "Bluefool: a GBM at 0.44 and an SVM at 0.40 on first-derivative data are worth blending even when one is clearly weaker. Public rank 88 to private rank 5 (third-party blog)"
+      ],
+      "what_didnt_work": ["KazAnova: several of the stacked models worked in CV but 'not so much on public leaderboard'"],
+      "stack": ["svr", "ridge", "gbm", "bart", "bayestree", "bayesian-ridge", "stacking", "bagging", "first-derivative", "savitzky-golay", "co2-band-removal", "scikit-learn", "libsvm", "encog", "simple-average"]
+    },
+    {
+      "id": "afsis-soil-properties/r6",
+      "rank": 6,
+      "team": "Chris H.",
+      "medal": "gold",
+      "score": "0.47731",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by Chris H. (hurlburt)."}
+      ],
+      "summary": "Per-target blends of two or three models chosen by hill climbing on CV and the public leaderboard, drawn from SVR, gradient boosting and ridge on several feature sets (raw, scaled, spectra, differences, 60 PLS components).",
+      "key_points": [
+        "Ca: GBR on differences plus SVR on scaled data. P: GBR on PLS components plus a ridge on the log target. pH: GBR plus two SVRs. SOC: two SVRs on the log target. Sand: GBR plus two SVRs",
+        "P had the worst mismatch between CV and the leaderboard",
+        "Noticed that the targets were standardized, so adding the training means back would have gained 0.00250 and one place. He did not use it because it rests on a data leak"
+      ],
+      "what_didnt_work": ["His own preprocessing ideas for the spectra did not work"],
+      "stack": ["svr", "gbr", "ridge", "pls", "log-target", "hill-climbing", "per-target-blend"]
+    },
+    {
+      "id": "afsis-soil-properties/r7",
+      "rank": 7,
+      "team": "Dmitry & Abhishek",
+      "medal": "gold",
+      "score": "0.48045",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_writeup", "access": "fetched", "note": "Original post of the thread 'Solutions sharing' by Dmitry Efimov."},
+        {"url": "https://www.kaggle.com/c/afsis-soil-properties/discussion/10351", "kind": "kaggle_discussion", "access": "fetched", "note": "Abhishek Thakur's thread 'Beating the Benchmark ;)' with the public SVR script (public 0.43621) and 108 comments."}
+      ],
+      "summary": "An R SVM on spectral features with per-target feature selection by grid search, an R GBM on derivative and spatial features that helped only in the ensemble, and Abhishek's neural network added after the team merge. Cross-validation folds followed the sentinel landscapes. The team was 2nd on the public leaderboard and 7th on the private one.",
+      "key_points": [
+        "CV scores were computed on folds by landscape, a scheme credited to BreakfastPirate",
+        "The stated aim was a simple and robust model: SVM with per-target feature selection",
+        "Multiplying the predictions by a constant improved the score, 1.02 by CV and 1.08 by the public leaderboard. The two final submissions used one constant each",
+        "The neural network was best on CV while the SVM was better on the leaderboard",
+        "Abhishek's public script (SVR on spectral columns only) scored 0.43621 public and became the field's starting point"
+      ],
+      "what_didnt_work": ["The GBM on derivative and spatial features was weak alone and useful only in the blend"],
+      "stack": ["r", "svm", "svr", "gbm", "neural-network", "landscape-group-cv", "feature-selection", "prediction-scaling", "scikit-learn"]
+    },
+    {
+      "id": "afsis-soil-properties/r11",
+      "rank": 11,
+      "team": "TDeVries",
+      "medal": "gold",
+      "score": "0.48420",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by TDeVries (tdevries)."}
+      ],
+      "summary": "A Theano neural network with five outputs trained on the spectra with the CO2 band removed, averaged over 50 trainings with different data permutations and seeds, then averaged with an SVM whose C was grid searched. The author reports rank 344 on the public leaderboard and rank 11 on the private one.",
+      "key_points": [
+        "Network with three hidden layers (250, 250, 100), ReLU on the first two, 20% dropout on the first two hidden layers, one output per target",
+        "50 networks trained with different permutations of the data and new random seeds, then averaged",
+        "Averaged with an SVM tuned on C only",
+        "344th public to 11th private"
+      ],
+      "what_didnt_work": [],
+      "stack": ["theano", "neural-network", "dropout", "relu", "multi-output", "seed-averaging", "svm", "co2-band-removal"]
+    },
+    {
+      "id": "afsis-soil-properties/r14",
+      "rank": 14,
+      "team": "saket kunwar",
+      "medal": "silver",
+      "score": "0.48563",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by Saket Kunwar."}
+      ],
+      "summary": "Discrete wavelet transform of the spectra at levels 1 to 10, feature selection with a multi-output ExtraTrees model, one bartMachine model per wavelet level, averaged across levels and then averaged with an SVR.",
+      "key_points": [
+        "Discrete wavelet transform at levels 1 to 10 as the input representation",
+        "ExtraTrees multi-output feature selection, then bartMachine per level",
+        "Averaging across wavelet levels and then with SVR. The author reports that each step lowered the RMSE"
+      ],
+      "what_didnt_work": [],
+      "stack": ["dwt", "wavelet", "extratrees", "bartmachine", "bart", "svr", "simple-average"]
+    },
+    {
+      "id": "afsis-soil-properties/r15",
+      "rank": 15,
+      "team": "mlandry",
+      "medal": "silver",
+      "score": "0.48666",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by mlandry, with a link to github.com/mlandry22/kaggle/blob/master/ASIS_Soil_SVM.R (not fetched)."},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/vielauge-how-to-drop-more-than-500-places", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by mlandry on why random CV was dangerous here."}
+      ],
+      "summary": "Five R SVMs on spectral columns 2200 to 3579 plus one-column differences, with second-layer SVMs trained on the out-of-fold outputs. Validation used 10 contiguous folds so that neighbouring samples stay together. Rank 65 on the public leaderboard, 15 on the private one.",
+      "key_points": [
+        "10-fold contiguous CV (first 10% of rows in fold 1, next 10% in fold 2, and so on) because the data is ordered by location and the test set shares no location with training",
+        "All final predictions truncated to the range of the training target, plus a cap of 1 on P",
+        "Only spectral columns 2200 to 3579 and their one-column differences. Scans of 150-column windows found the best ranges starting at 2600 (Ca, pH), 3100 (SOC) and 3200 (Sand)",
+        "Second-layer SVMs on out-of-sample first-layer outputs"
+      ],
+      "what_didnt_work": ["Tree models could not match the SVM in CV", "No column window was useful for P"],
+      "stack": ["r", "svm", "e1071", "stacking", "contiguous-kfold", "band-selection", "first-difference", "prediction-clipping"]
+    },
+    {
+      "id": "afsis-soil-properties/r29",
+      "rank": 29,
+      "team": "Gert",
+      "medal": "silver",
+      "score": "0.49062",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by Gert (gertjac)."}
+      ],
+      "summary": "Spectra only: ridge regressions with a separate alpha per target and RBF SVRs on 300 PCA components, with derivatives (C=500) and without the CO2 band (C=10000), plus log-target variants for Ca, P and SOC. Rank 272 on the public leaderboard, 29 on the private one.",
+      "key_points": [
+        "Ridge with per-target alpha (2, 200, 0.01, 0.7, 1) and RBF SVRs on PCA-300",
+        "Used no spatial columns",
+        "Believes many participants overfitted the landscapes with easier soil types, because an averaged RMSE understates the hard landscapes",
+        "272nd public to 29th private"
+      ],
+      "what_didnt_work": ["Log-target variants for Ca, P and SOC did not help on the private leaderboard"],
+      "stack": ["ridge", "svr", "pca", "first-derivative", "co2-band-removal", "log-target"]
+    },
+    {
+      "id": "afsis-soil-properties/r34",
+      "rank": 34,
+      "team": "demarco (comment author who shows 34th place; the leaderboard row at rank 34 reads 'John 3:16')",
+      "medal": "silver",
+      "score": "0.49160",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by demarco."}
+      ],
+      "summary": "First differences of the mean-centered spectra plus the non-spectral columns, random-forest feature selection inside each of five folds that keep sentinel landscapes whole, a tuned SVM per fold, and the median of the five fold models as the submission. Rank 244 on the public leaderboard, 34 on the private one.",
+      "key_points": [
+        "Five folds 'keeping integrity of sentinel landscapes'",
+        "Feature selection with a random forest inside each fold, then a tuned SVM",
+        "The median of the five fold predictions beat their mean on both leaderboards",
+        "244th public to 34th private"
+      ],
+      "what_didnt_work": [],
+      "stack": ["svm", "random-forest-feature-selection", "landscape-group-cv", "first-difference", "median-ensemble"]
+    },
+    {
+      "id": "afsis-soil-properties/r75",
+      "rank": 75,
+      "team": "Giba (comment author, handle titericz; leaderboard row not seen)",
+      "medal": "bronze",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by Giba with public and private scores of four models."}
+      ],
+      "summary": "Four models with their public and private scores. Three were SVR or scikit-learn blends on subsampled spectral columns that looked good on the public leaderboard. The fourth, a bag of 10 tiny neural networks per target, was the best on private by a wide margin but was not selected because its public score was poor.",
+      "key_points": [
+        "Model 4, a bag of 10 MATLAB neural networks per target with one hidden layer of 3 neurons, validated on 37 folds: local CV 0.40, public 0.57362, private 0.47021, which would have been 4th",
+        "Model 1, SVR with C=100000 on every other feature: public 0.42278, private 0.49602 (68th level)",
+        "Model 2, nine scikit-learn models on a 1/10 feature subset blended with Nelder-Mead on 20-fold CV (CV 0.4140): public 0.43940, private 0.49115 (32nd level)",
+        "Model 3, average over three interleaved feature subsets: public 0.44298, private 0.49343 (44th level)"
+      ],
+      "what_didnt_work": ["Did not select Model 4 because its public score of 0.57362 'was not satisfactory', and finished 75th with a 4th-place model in hand"],
+      "stack": ["svr", "scikit-learn", "nelder-mead-blend", "feature-subsampling", "matlab", "neural-network", "bagging"]
+    },
+    {
+      "id": "afsis-soil-properties/r339",
+      "rank": 339,
+      "team": "Run2 (author handle, profile rightfit; leaderboard row not seen)",
+      "medal": "none",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/discussion/10690", "kind": "kaggle_discussion", "access": "fetched", "note": "Run2's own thread 'So why did this not overfit ? (going under the hood)'."},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by Run2 with the same account."}
+      ],
+      "summary": "Started from the public SVR script. An early experiment (SVR with C=10000, and for P a degree-3 polynomial kernel with C=150000 on log(1+P)) scored 0.56416 public (934th) and 0.48319 private, which would have been 11th. The final picks were SVRs tuned to C between 10 and 100 with a separate P model for outliers. They had much better scores in 10- and 12-fold CV, which the author ran both shuffled and unshuffled, and finished 339th.",
+      "key_points": [
+        "The unselected naive submission scored private 0.48319 (11th level) with public 0.56416 (934th)",
+        "On Ca, the tuned low-C SVR (C=100) had CV mean 0.2595 against 0.3214 for C=10000, yet scored worse on private (0.48667 against 0.48319 for the full submissions)",
+        "CV was 10- and 12-fold on rows, both shuffled and unshuffled. Shuffling spreads each sentinel landscape over the folds, which the author did on purpose",
+        "Another participant in the thread measured benchmark-type code at 0.59 to 0.61 with leave-one-sentinel-out CV"
+      ],
+      "what_didnt_work": ["Tuning C downward on row-level K-fold CV","A separate P model for outliers"],
+      "stack": ["svr", "scikit-learn", "shuffled-kfold", "log1p-target", "polynomial-kernel"]
+    },
+    {
+      "id": "afsis-soil-properties/r705",
+      "rank": 705,
+      "team": "Vielauge (author handle; leaderboard row not seen)",
+      "medal": "none",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/vielauge-how-to-drop-more-than-500-places", "kind": "kaggle_writeup", "access": "fetched", "note": "Thread 'How to drop more than 500 places!', labeled as the 705th place write-up."}
+      ],
+      "summary": "The public SVR script ported to R and tuned per target with caret (svmRadial, tuneLength=10, 5-fold CV repeated twice), with the untransformed satellite columns added and, in the second final submission, a random forest ensembled in for P. The author was near rank 350 on the public leaderboard, felt 'relatively secure due to the cross validation', and finished 705th, behind the unchanged public script.",
+      "key_points": [
+        "Random repeated 5-fold CV gave RMSE of roughly 0.3 to 0.4 on most targets and 0.841 on P, far below any leaderboard score",
+        "The author relied on that CV for safety. The post does not say how the two final submissions were chosen",
+        "About 350th public to 705th private. 'The mass with unchanged benchmark code scored better than me.'",
+        "Names as misses: trusting CV, adding the satellite columns, and not removing the CO2 band and other variables"
+      ],
+      "what_didnt_work": ["Per-target SVM tuning with caret on random folds", "Adding untransformed satellite features", "A random forest for P (CV RMSE 0.8893)"],
+      "stack": ["r", "caret", "svm", "svmradial", "random-forest", "repeated-kfold"]
+    },
+    {
+      "id": "afsis-soil-properties/u1",
+      "rank": null,
+      "team": "yag_ays",
+      "medal": "none",
+      "sources": [
+        {"url": "http://yagays.github.io/blog/2014/10/23/kaggle-africa-soil-property-prediction-challenge/", "kind": "blog", "access": "fetched", "note": "The post gives the private rank only as 'in the 600s'."}
+      ],
+      "summary": "Nearly the same approach as the public SVR script, with several preprocessing steps and hyperparameters tuned by scikit-learn grid search. The author reached rank 9 on the public leaderboard, then finished in the 600s on the private one, below the host's BART benchmark.",
+      "key_points": [
+        "SVR was the best of SVR, gradient boosting, random forest and the forum's H2O deep learning script",
+        "The public score was far from the local score, which the author noticed and set aside because grid search with CV was in place",
+        "The author's best private scores were early, plain SVR submissions, not the tuned final pick",
+        "Public rank 9 at the peak to the 600s on private"
+      ],
+      "what_didnt_work": ["Grid-search tuning and extra preprocessing on top of the public SVR"],
+      "stack": ["svr", "scikit-learn", "grid-search"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "afsis-soil-properties/i1",
+      "title": "Validation folds that keep sentinel landscapes or neighbouring rows together, where lower-ranked authors tuned SVRs on K-fold CV that ignored the landscape",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 7 computed CV on folds by landscape (a scheme credited to BreakfastPirate), rank 34 used five folds that keep sentinel landscapes intact, and rank 15 used 10 contiguous folds on the location-ordered rows. The rank 1 post and the rank 2 README do not describe a grouped split. Rank 1 set its blend weights from repeated CV, and rank 2 repeated 5-fold CV 20 times, averaged the models, and states that CV was noisy for every model.",
+      "field_did": "The rank 705 author tuned an SVM per target with caret's 5-fold CV repeated twice and felt 'relatively secure' because of it. The rank 339 author ran 10- and 12-fold CV both shuffled and unshuffled, shuffling on purpose to spread similar landscapes, and picked final submissions with C between 10 and 100 instead of 10000 because their CV was better and a high C looked like overfitting. A participant in the same thread tuned C between 0.1 and 100 and scored 0.59115 private against 0.52086 for C=10,000. In the benchmark thread a participant's grid search picked per-target C values (P: 1, Sand: 100) that worsened the public score from about 0.43 to about 0.48.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Samples from one sentinel landscape are near-duplicates in soil type, and the test landscapes do not appear in training. A shuffled fold therefore measures interpolation inside a landscape and rewards strong regularization choices and extra features that do not carry to a new landscape. Leave-one-sentinel-out CV put benchmark-type code at 0.59 to 0.61, against 0.436 for the public script on the public leaderboard.",
+      "impact": "Rank 339: CV-preferred finals placed 339th while the unselected C=10000 submission scored private 0.48319 (11th level). Another participant: C tuned to 0.1-100 private 0.59115 vs C=10,000 private 0.52086. Rank 705: about 350th public to 705th.",
+      "transfer": "When samples come in spatial or site clusters and the test set holds unseen clusters, build folds by cluster (or contiguous blocks when the rows are ordered by site) before tuning anything, and distrust any hyperparameter that only wins on shuffled folds.",
+      "ranks": [7, 15, 34],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "quote": "that's why I used Landscapes (thanks to BreakfastPirate for it!) for CV score calculations.", "note": "Original post by Dmitry Efimov (rank 7). The comments of mlandry ('10-fold continuous CV') and demarco ('keeping integrity of sentinel landscapes') are in the same thread."},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/vielauge-how-to-drop-more-than-500-places", "quote": "I thought I am relatively secure due to the cross validation.", "note": "Original post by the rank 705 author. mlandry answers that random CV can be dangerous in this competition because the test set shares no location with training."},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/discussion/10690", "quote": "I shuffled because I thought having too many similar landscapes in the test fold is not a good idea.", "note": "Run2 (rank 339). Nathan Hammes reports leave-one-sentinel-out CV of about .59 to .61 and JoostvdL the private scores for tuned and untuned C."},
+        {"url": "https://www.kaggle.com/c/afsis-soil-properties/discussion/10351", "note": "Comment by Michael Anuzis on per-target C from GridSearchCV and the resulting leaderboard score."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["group k-fold", "GroupKFold", "leave-one-site-out", "sentinel landscape", "spatial cross-validation", "shuffled CV leak", "SVR C tuning", "spatial autocorrelation"]
+    },
+    {
+      "id": "afsis-soil-properties/i2",
+      "title": "Averaged or hedged final submissions kept despite the public leaderboard, where the rank 75 author discarded a 4th-place-level model because its public score was 0.57",
+      "category": "submission_selection_risk",
+      "gap_type": "risk_management",
+      "winners_did": "Rank 2 finished from public rank 428 with a 100-model average that its README justifies by the stability of the error, not by a leaderboard score. Rank 11 reports 344th public and 11th private with an average of 50 networks and an SVM. Rank 7 hedged: one final submission used the scaling constant that CV preferred (1.02) and one the constant that the public leaderboard preferred (1.08). In the rank 5 team, ACS69's half of the final blend was a straight average of models 'regardless of individual leaderboard results'.",
+      "field_did": "The rank 75 author had a bag of tiny neural networks with private 0.47021 (4th-place level) and did not select it because its public score was 0.57362, against 0.42 to 0.44 for his three other listed models, which scored 0.491 to 0.496 on private. The rank 339 author had an early submission with private 0.48319 (11th level) that sat at 934th on public with 0.56416, and chose others because their CV scores were better. The author who peaked at public rank 9 finished in the 600s by the title of his post and found that his best private scores were early plain SVRs.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "By a participant's remark the public leaderboard held roughly as many rows as one twelfth of the training set, so it ranked models on a small sample of the test landscapes. Models that were best on the private set could look 0.13 worse on public than the popular SVR script. Public ranks 1, 3 and 5 fell to 515, 484 and 517.",
+      "impact": "Rank 75: unselected model private 0.47021 (public 0.57362) vs his three other listed models private 0.491-0.496 (public 0.42-0.44). Rank 339: unselected submission private 0.48319 at public rank 934.",
+      "transfer": "When the public leaderboard is a few dozen to a hundred rows from a handful of groups, treat it as one more noisy fold: keep one final pick that is the most heavily averaged model by a grouped CV, even when its public score is poor, and never drop a model family on the public score alone.",
+      "ranks": [2, 5, 7, 11],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "quote": "I didn't choose that model because his performance (0.57362) was not satisfactory", "note": "Comment by Giba (rank 75) on his Model 4. Efimov's two constants and TDeVries's 344th to 11th are in the same thread."},
+        {"url": "https://github.com/CharlyBi/Soil-Prediction", "quote": "it was clear that overfitting is a big issue here", "note": "README of the rank 2 solution"},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/discussion/10690", "note": "Run2 (rank 339): the third submission, public 0.56416 and 934th, would have been 11th on private"},
+        {"url": "http://yagays.github.io/blog/2014/10/23/kaggle-africa-soil-property-prediction-challenge/", "note": "Public and private ranks of the top five of each leaderboard, and the author's own fall from public rank 9"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["shake-up", "public leaderboard overfitting", "final submission selection", "hedging", "small public test", "trust CV"]
+    },
+    {
+      "id": "afsis-soil-properties/i3",
+      "title": "Averages of many neural networks, very small ones on reduced spectra at ranks 1 and 2, where lower-ranked authors ran one SVR per target",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 averaged 100 networks with two hidden layers of 4 units (5-fold CV repeated 20 times). Rank 1 gave 62% to 77% of each target's blend weight to 32 monmlp networks, 28 of them with two hidden layers of 3 to 5 units (three have one hidden layer, one has 3 and 20 units), each an average of 10 to 30 fits. Rank 11 averaged 50 dropout networks (250, 250, 100 hidden units) over data permutations and seeds.",
+      "field_did": "The public script and the lower-ranked write-ups read (ranks 339 and 705, and the author who fell from public rank 9) used SVRs, in one case with a random forest beside the SVM for P. The rank 75 author did build a bag of 10 three-neuron networks per target, and it was the best on private of the four models he lists, but he did not select it because of its public score.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With about 1,158 samples from few landscapes, any single fit has high variance, and the networks' error depends strongly on the seed and the fold. Very small hidden layers bound the capacity, and averaging dozens of fits removes the seed variance, which gave a smoother extrapolation to unseen landscapes than an SVR with C=10000 that fits the training landscapes closely.",
+      "impact": "Rank 75's own comparison: bag of 10 three-neuron networks private 0.47021 vs SVR with C=100000 private 0.49602. Rank 1 scored 0.46892 and rank 2 0.46916.",
+      "transfer": "On a small spectroscopy or other high-dimensional regression set with a shifted test set, try networks with only a few hidden units on a strongly reduced input and average at least 50 fits over folds and seeds before concluding that kernel methods are better.",
+      "ranks": [1, 2, 11],
+      "evidence": [
+        {"url": "https://github.com/CharlyBi/Soil-Prediction", "quote": "We ended up with 100 models to get reasonably stable error.", "note": "README of the rank 2 solution"},
+        {"url": "https://raw.githubusercontent.com/Yasssser/AFSIS2014/master/main.r", "note": "Model list and blend weights per target. The weight shares of the monmlp models were computed from the weights in the script."},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "quote": "I trained 50 NNs using different permutations of the data and new random seeds each time", "note": "Comment by TDeVries (rank 11). Giba's scores for Model 1 and Model 4 are in the same thread."},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/leaderboard", "note": "Scores of ranks 1 and 2"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["bagged neural networks", "seed averaging", "small MLP", "monmlp", "Levenberg-Marquardt", "variance reduction", "spectroscopy", "chemometrics"]
+    },
+    {
+      "id": "afsis-soil-properties/i4",
+      "title": "Low-pass compression of the 3,578-band spectrum (Haar wavelet approximations or Hamming-filtered decimation by 8) before modeling",
+      "category": "input_representation",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 fed most of its networks Haar discrete wavelet approximation coefficients at levels 3 to 5 (an 8- to 32-fold reduction), often combined with a first derivative (mostly taken after the wavelet step), Savitzky-Golay smoothing or selection of the 2,500 or 3,000 highest-variance bands (450 in two networks). Rank 2 low-pass filtered with a 16-tap Hamming filter, decimated by 8 to 391 features, and, for every target except Sand, took first differences weighted by each feature's standard deviation. Rank 14 used discrete wavelet transforms at levels 1 to 10 and averaged models across levels.",
+      "field_did": "The public script passed all 3,578 raw spectral columns to the SVR. The rank 705 author started from it, added satellite columns and afterwards named not removing the CO2 band and other variables as a miss. Derivatives and CO2-band removal were common among the gold and silver teams read. Plain column subsampling without a filter was also used below the top (rank 75 took every other or every tenth column), so the difference is the smoothing before the reduction, not the reduction alone.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "Neighbouring bands of an infrared spectrum are almost perfectly correlated, so 3,578 inputs for about 1,158 samples invite fitting instrument noise. A low-pass filter before decimation keeps the broad absorption features and discards band-level noise, and it makes the input small enough for tiny networks that can then be trained hundreds of times.",
+      "impact": null,
+      "transfer": "When the input is a densely sampled smooth signal (spectra, curves) with far more points than samples, reduce it with wavelet approximation coefficients or filtered decimation, and feed several reduction levels and derivative variants to different ensemble members.",
+      "ranks": [1, 2, 14],
+      "evidence": [
+        {"url": "https://raw.githubusercontent.com/Yasssser/AFSIS2014/master/main.r", "note": "HaarTransform levels and the Savitzky-Golay, MSC and derivative variants per model"},
+        {"url": "https://github.com/CharlyBi/Soil-Prediction", "quote": "This decimation is coarse and ignores data with different type", "note": "README, preprocessing section: 16-tap Hamming low-pass filter, decimation by 8, 391 features"},
+        {"url": "https://www.kaggle.com/c/afsis-soil-properties/discussion/10351", "quote": "I have included only the spectral features in the benchmark code ;)", "note": "Abhishek Thakur on the public script, which slices the raw spectral columns"},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "note": "Comment by Saket Kunwar (rank 14) on wavelet levels 1 to 10. Yasser Tabandeh confirms in the same thread that Haar means the discrete wavelet transform."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["Haar DWT", "discrete wavelet transform", "decimation", "low-pass filter", "Savitzky-Golay", "first derivative", "MSC", "dimensionality reduction", "infrared spectroscopy", "MIR"]
+    },
+    {
+      "id": "afsis-soil-properties/i5",
+      "title": "Blend every model family with fixed or CV-quality weights instead of keeping only the model with the best CV",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 blended 59 models from five families (small MLPs, SVM, Gaussian process, PLS, nnet) on different views of the spectrum with weights from repeated-CV quality. Rank 5 blended two independent pipelines 50/50, one of them a straight average of BART, Bayesian ridge and GBM on several transforms, 'regardless of individual leaderboard results'. Rank 6 used two or three models per target from SVR, gradient boosting and ridge, of different types for every target except SOC, which had two SVRs.",
+      "field_did": "An 83rd-place participant dismissed options like GBM because their CV scores were below the SVM's, and afterwards called that a mistake and wished for broader ensembles rather than tuning. The rank 705 author submitted tuned SVMs, with a random forest ensembled in for P in one of the two final submissions. The author who fell from public rank 9 names only SVR as submitted, with several preprocessing steps and grid search in the final pick.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With noisy CV and a misleading public score, no single model could be identified as best, and the errors of kernel, tree, linear and network models on unseen landscapes differ. Averaging across families removed the risk of having picked the one model that suited only the training landscapes.",
+      "impact": null,
+      "transfer": "When validation is too noisy to rank models, stop tuning the best one and average all reasonable model families with equal or coarse weights, weaker ones included.",
+      "ranks": [1, 5, 6],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/vielauge-how-to-drop-more-than-500-places", "quote": "I think I made the mistake of dismissing options like gbm", "note": "Comment by lewis (83rd). Bluefool of the rank 5 team answers: 'rule of data analysis - ensemble in everything'."},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "quote": "Ensemble by straight averaging regardless of individual leaderboard results", "note": "ACS69's pipeline (rank 5 team) as quoted by Bluefool"},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/yasser-tabandeh-code-and-documentation-for-winning", "note": "Rank 1 on the blend weights: based on the quality of single models in repeated cross-validation, and not optimal"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["model averaging", "blending", "heterogeneous ensemble", "equal weights", "BART", "SVR", "GBM"]
+    },
+    {
+      "id": "afsis-soil-properties/i6",
+      "title": "Phosphorus handled as a heavy-tailed target: capped and log-transformed for training, with all predictions clipped to the training range",
+      "category": "target_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 capped P at 6 and trained on log(1+P), and clipped every final prediction to the minimum and maximum of the training target. Rank 15 truncated all predictions to the training range and capped P predictions at 1. Rank 6 used a ridge on the log target for P.",
+      "field_did": "The public script fitted the same SVR to raw P as to the other targets. A 12-fold CV of it posted in the benchmark thread gave P errors between 0.26 and 2.2 across folds, and the rank 705 author's P model had CV RMSE 0.841 against 0.3 to 0.4 for the other targets. A log target was not exclusive to the top: the rank 339 author's best private submission used log(1+P), and rank 29 reports that log variants did not help on private.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "The metric averages five RMSEs, and a few extreme P values dominate the P column: one participant found that about 5% of the points produced about 40% of the MCRMSE. A cap and a log transform keep the fit from chasing those points, and clipping stops extrapolation on unseen landscapes from producing values outside anything observed.",
+      "impact": null,
+      "transfer": "When one of several averaged RMSE targets has rare extreme values, winsorize and log-transform that target for training and clip predictions to the observed range, and check the effect on grouped folds because the gain is not guaranteed.",
+      "ranks": [1, 6, 15],
+      "evidence": [
+        {"url": "https://raw.githubusercontent.com/Yasssser/AFSIS2014/master/main.r", "quote": "MyTarget=ifelse(MyTarget>6,6,MyTarget)", "note": "Code comment 'Saturation and log transform for P target', and the clipping of predictions to the training minimum and maximum"},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/writeups/dmitry-abhishek-solutions-sharing", "quote": "Truncating all final predictions to the range of the train, plus a cap of 1 on P.", "note": "Comment by mlandry (rank 15). Gert (rank 29) reports in the same thread that log variants did not help on private."},
+        {"url": "https://www.kaggle.com/c/afsis-soil-properties/discussion/10351", "note": "Comment by a participant (author name not readable in the extract): 12-fold CV of the public script, P error from 0.26 to 2.2"},
+        {"url": "https://www.kaggle.com/competitions/afsis-soil-properties/discussion/10690", "note": "Neil Summers: about 5% of the points contributed about 40% of the MCRMSE"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["outliers", "winsorize", "log1p", "clipping", "phosphorus", "heavy tail", "MCRMSE", "multi-target RMSE"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-31",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The 3rd place team (CodiLime.com) published its code and documentation only in a Dropbox folder that returned a page shell, so its method is not in this record. Rank 4 (seewaters) has no write-up. The rank 1 documentation attached to the Kaggle post was not in the page text, so the rank 1 method comes from a small-model summary of main.r: the verifier checked the model counts, network sizes, wavelet levels and the networks' weight shares against the script, the other parameters and weights are as that summary gave them, and CrossValidation.r was not read. The team count 1,231 is from the overview page, while the index row says 1,233. The leaderboard extract stops at rank 49, so the rows of ranks 75, 339 and 705 were not seen: those ranks come from the rank each author shows in the threads, their team names are author handles, and their medals follow Kaggle's rule for 1,231 teams. The rank 34 row reads 'John 3:16' while the comment author is demarco. The exact private rank of yag_ays is unknown (in the 600s). No host page read states the size of the public split: the trait tiny_public_lb rests on a participant's remark that one of 12 folds of the training set is about the size of the public test set. Public ranks of the winners come from a third-party blog. The private score of the unchanged public script was not found. Training and test sizes are from the rank 2 README."
+  }
+}

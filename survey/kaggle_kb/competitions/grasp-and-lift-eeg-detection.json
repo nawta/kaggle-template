@@ -1,0 +1,357 @@
+{
+  "schema_version": 1,
+  "slug": "grasp-and-lift-eeg-detection",
+  "title": "Grasp-and-Lift EEG Detection",
+  "url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection",
+  "year": 2015,
+  "kind": "research",
+  "domains": ["signal_sensor", "time_series"],
+  "task_types": ["event_detection", "multilabel_classification"],
+  "traits": ["group_structure", "temporal_split", "class_imbalance", "long_sequences", "large_data", "multi_stage_pipeline", "compute_heavy"],
+  "metric": "Mean Columnwise Area Under Receiver Operating Characteristic Curve",
+  "n_teams": 378,
+  "summary": "Predict, for every 2 ms sample of 32-channel EEG sampled at 500 Hz, the probability of six hand-movement events (HandStart, FirstDigitTouch, BothStartLoadPhase, LiftOff, Replace, BothReleased) in grasp-and-lift trials of 12 subjects. Series 1 to 8 of each subject are the training set and series 9 and 10 the test set, an event is positive within 150 ms of its time, and a prediction may use no data from the future of its sample. The AUC is computed per event column over all subjects together, so the scores of different subjects have to be on one scale.",
+  "baseline": "Two public scripts serve as the baseline here:Elena Cuoco's scikit-learn script (per-subject linear models on low-pass filtered electrodes, which rank 5 calls the benchmark code) and Tim Hochberg's neural net script (a small per-subject convnet). Teams that ran or lightly modified the net script report 0.89 to 0.91 (the unranked NYC Data Science Academy team), 0.943 (the forum user messels) and about 0.95 (the rank 1 team's tuned copy, its best level-1 model). The last silver row of the leaderboard extract, rank 49, scored 0.94108, so scores of 0.943 to 0.95 fall around ranks 30 to 50 and 0.89 to 0.91 falls below rank 49.",
+  "what_separated_top": "Ranks 1, 2, 3 and 5 did not stop at one per-subject model on a short window. Rank 1 stacked RNN and XGBoost models on several seconds of first-level predictions for all six events, and rank 5 stacked XGBoost on the predictions of the six events in the past 100 to 1000 frames. Ranks 2 and 3 trained convolutional nets across all subjects, rank 2 on multi-second raw windows and rank 3 on lightly filtered signal, and averaged 36 and 34 of them. The lower-ranked and unranked accounts read here describe single nets: the public net script (0.89 to 0.943), a simple LSTM (0.84 to 0.86, experiments of rank 47) and one CNN trained on all subjects (0.94921, rank 31).",
+  "leaderboard_note": "Rank 1 Cat & Dog 0.98109 private (from the team's README; the rank 1 row was missing from the leaderboard extract and search summaries give 0.98108), rank 2 0.98028, rank 3 0.97996, rank 10 (last gold row) 0.97577, rank 11 (first silver row) 0.97439, rank 49 (last row of the extract, shown as silver) 0.94108. Public and private scores agreed closely: the three candidate submissions of rank 1 moved by at most 0.0002 between public and private, and the single models that ranks 2 and 3 report moved by at most 0.002.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "The extract showed ranks 2 to 49 with medals. Rank 1 and the team total were missing."},
+    {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/overview", "kind": "competition_page", "access": "fetched", "note": "Metric, dates, 378 teams, 4,399 submissions."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry 165 lists code repositories for ranks 1, 3 and 5 and gives 379 teams."},
+    {"url": "http://blog.kaggle.com/2015/10/12/grasp-and-lift-eeg-winners-interview-1st-place-cat-dog/", "kind": "blog", "access": "not_accessed", "note": "Kaggle blog interview with the rank 1 team. Only the address came from a search."},
+    {"url": "http://blog.kaggle.com/2015/09/29/grasp-and-lift-eeg-detection-winners-interview-2nd-place-daheimao/", "kind": "blog", "access": "not_accessed", "note": "Kaggle blog interview with the rank 2 team, linked from the rank 2 write-up."},
+    {"url": "http://alexandre.barachant.org/challenges/03-kaggle-Grasp-and-lift/", "kind": "blog", "access": "search_summary", "note": "Barachant's own page on the challenge. The search summary says three stacking tiers and more than 50 models."}
+  ],
+  "solutions": [
+    {
+      "id": "grasp-and-lift-eeg-detection/r1",
+      "rank": 1,
+      "team": "Cat & Dog",
+      "medal": "gold",
+      "score": "0.98109 private, 0.98128 public (YOLO submission, from the team's README)",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/cat-dog-cat-dog-solution", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://github.com/alexandrebarachant/Grasp-and-lift-EEG-challenge", "kind": "github", "access": "fetched", "note": "README with the score table of every level-1 and level-2 model."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16098", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'Single Model Performance'. Comments by rafalcycon and Alexandre Barachant of this team."}
+      ],
+      "summary": "Three levels of stacking by Alexandre Barachant and Rafal Cycon. About 50 level-1 models were trained per subject, mostly per event, on a low-pass filter bank, Riemannian covariance features, ERP features and CNNs. About 30 level-2 models (XGBoost, GRU RNN, small NN, CNN) were trained on all subjects together on several seconds of level-1 predictions. Level 3 averaged level-2 models with weights optimized for AUC.",
+      "key_points": [
+        "Level 2 carried the score: the best level-1 model scored 0.94910 private (2D CNN on a 30 Hz low-pass filter bank) and most scored 0.90 to 0.91, while the best level-2 model, a GRU RNN on 8 s of subsampled level-1 predictions, scored 0.97946 not bagged and 0.98013 private when bagged over subsets of level-1 models",
+        "One split for every model: level 1 trains on series 1 to 6 and predicts series 7 and 8, level 2 runs a 2-fold cross-validation by series on those predictions, and for the test set level 1 trains on series 1 to 8 and level 2 on series 7 and 8",
+        "Level-1 features: low-pass Butterworth filter bank with cutoffs from 0.5 to 30 Hz, the same with 2 s of delayed samples, covariance matrices on a 500-sample window in bands 1-15, 7-30, 20-35, 70-150 Hz and below 35 Hz turned into Riemannian distances to class centroids, and ERP covariances with Xdawn",
+        "Level-2 XGBoost was trained per event with the subject ID as a feature and with the time course of the level-1 predictions of all six events, which beat using the predictions of its own event only. Heavy subsampling of the input reduced overfitting",
+        "Bagging over random subsets of level-1 models gave the best level-2 models. About 15 bags were enough",
+        "Every filter was causal (scipy lfilter) and every window was zero-padded on the left, to keep the rule against future data",
+        "Final choice: Safe1 for its very stable cross-validation AUC and YOLO for the highest one. Safe1 (CV 0.97831, SD 0.000014, private 0.98095) and YOLO (CV 0.97881, SD 0.000143, private 0.98109). The unselected Safe2 scored 0.98111 private"
+      ],
+      "what_didnt_work": [
+        "Semi-supervised adaptation to the test series gave no gain. The authors believe the signals were stable across series",
+        "RNNs on level-1 features: the level-1 GRU on a filter bank reached CV 0.8577 and 0.91427 private and was not pursued because of its cost",
+        "One-hot subject IDs did not improve the NN-based level-2 models",
+        "A level-1 CNN on a 7-30 Hz band scored CV 0.7579 against 0.9075 for the same CNN on the 30 Hz low-pass input",
+        "The authors call YOLO slightly overfit and say that Safe1 or Safe2 reach nearly the same private score at lower cost"
+      ],
+      "stack": ["stacking", "xgboost", "gru", "rnn", "cnn", "logistic-regression", "lda", "riemannian-geometry", "covariance-features", "xdawn", "filter-bank", "pyriemann", "mne", "lasagne", "keras", "theano", "bagging", "hyperopt"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/r2",
+      "rank": 2,
+      "team": "daheimao",
+      "medal": "gold",
+      "score": "0.98028 (leaderboard); the README gives 0.98049 public / 0.98029 private",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/daheimao-team-daheimao-solution", "kind": "kaggle_writeup", "access": "fetched", "note": "Old address, seen in a search result with the same title: https://www.kaggle.com/c/grasp-and-lift-eeg-detection/discussion/16617"},
+        {"url": "https://github.com/stupiding/kaggle_EEG", "kind": "github", "access": "fetched", "note": "README with the architecture table, the validation splits and the account of the mistake."}
+      ],
+      "summary": "A solo entry built on recurrent convolutional neural networks (RCNN) with no EEG-specific change. One model takes 3584 raw samples of all 32 channels from any subject, with only the mean removed, and outputs six probabilities. 36 models chosen per event by greedy forward selection on 4-fold validation were retrained on all data and averaged.",
+      "key_points": [
+        "Best single RCNN 0.97652 public / 0.97661 private. Best plain CNN 0.97136 public / 0.97297 private, which the author calls significantly lower",
+        "Architecture: one 1x9 convolution with 256 filters, then four recurrent convolutional layers (256 1x1 feed-forward and 256 1x9 recurrent filters, 3 iterations), each followed by max pooling, then a sigmoid layer with six outputs. Loss is the mean of six binary cross-entropy terms",
+        "The model is neither subject-specific nor event-specific, and no filtering is applied, so the rule against future data is met by left zero-padding alone",
+        "Validation by series pairs (01, 23, 45, 67). Greedy forward selection runs once per event and stops when the AUC stops improving. Its results matched the leaderboard while the splits were fixed",
+        "Augmentation for some models: crop and resize the input length by a factor of 0.7 to 1.3, and bootstrapping. Batch size 64 with a positive-sample ratio of 0.35 in the example model",
+        "Final ensemble 0.98049 public / 0.98029 private, a gain of about 0.004 over the best single model"
+      ],
+      "what_didnt_work": [
+        "After some models were wrongly trained three days before the deadline, new models used random validation splits. Models that did not complement each other then looked complementary because they had seen different training data, and the leaderboard score fell with each model added. The author found the cause after the final submission",
+        "Plain CNNs scored below RCNNs"
+      ],
+      "stack": ["rcnn", "recurrent-convolutional-layer", "cnn", "lasagne", "theano", "batch-normalization", "greedy-forward-selection", "averaging", "cross-subject-model"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/r3",
+      "rank": 3,
+      "team": "HEDJ",
+      "medal": "gold",
+      "score": "0.97996",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/hedj-team-hedj-solution", "kind": "kaggle_writeup", "access": "fetched"},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16288", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'Structure of our best net (HEDJ)' by Tim Hochberg."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16098", "kind": "kaggle_discussion", "access": "fetched", "note": "Comments by Tim Hochberg, Deep and Elena Cuoco of this team."},
+        {"url": "https://github.com/bitsofbits/kaggle_grasp_and_lift_eeg_detection", "kind": "github", "access": "fetched", "note": "The README covers setup and reruns only, with no modelling detail."}
+      ],
+      "summary": "A weighted average of 34 variations of one convolutional net, by Deep, Elena Cuoco, Jing and Tim Hochberg, the authors of the two public scripts that most of the field started from. The nets were not trained per subject, used only light filtering, and there was no second-level model.",
+      "key_points": [
+        "Best single net 0.97117 public / 0.97088 private. The ensemble of 34 nets scored 0.97996",
+        "Nets expected to score above 0.97 on the public leaderboard got higher weights and nets around 0.963 were dropped",
+        "The net starts with linear pre-filtering and downsampling instead of ReLU units, and ends with a drastic max pooling against overfitting plus a path for the most recent time points that skips that pooling",
+        "Very leaky ReLU, max(0.3*a, a), and untied biases on some convolutional layers",
+        "Only very low and very high frequencies were removed. Tim Hochberg attributes the gains to neural-net tricks and tuning",
+        "Training the nets for longer generally raised scores, most of all with the validation setup the team improved near the end"
+      ],
+      "what_didnt_work": [
+        "Many nets were undertrained, which the team found only near the end",
+        "Untied biases on every convolutional layer overfitted",
+        "A multi-class objective made the more interesting nets unstable, and a softmax over the about 12 observed event combinations gave only so-so results",
+        "Elena Cuoco's work on artifact removal and anti-aliasing did not give strong results before the convnet approach",
+        "Parameters of some early nets were not recorded, so those nets could not be reproduced exactly"
+      ],
+      "stack": ["cnn", "1d-convolution", "very-leaky-relu", "untied-biases", "lasagne", "nolearn", "theano", "weighted-average", "cross-subject-model"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/r5",
+      "rank": 5,
+      "team": "Bag of EEG",
+      "medal": "gold",
+      "score": "0.97930",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16098", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'Single Model Performance', opened by Jiwei Liu of this team, with a comment by his teammate SRK."},
+        {"url": "https://github.com/daxiongshu/Grasp-and-Lift", "kind": "github", "access": "fetched", "note": "The README says 5th place and names the teammate. It does not describe the method."}
+      ],
+      "summary": "Jiwei Liu and SRK stacked twice per subject. 32 x 6 x 6 linear models (32 electrodes, 6 classifiers, 6 events) on low-pass filtered single electrodes, built from the public scikit-learn script, feed an XGBoost model (spatial stacking), and a second XGBoost model reads the predictions of all six events over the past 100 to 1000 frames (temporal stacking).",
+      "key_points": [
+        "The best 'single' model, the spatial plus temporal stack, scored 0.970",
+        "Base models are per subject: for each of 32 electrodes, 6 classifiers for each of the 6 events on the low-pass filtered signal",
+        "Temporal meta-features are the predictions of the six events over the past 100 to 1000 frames, stacked with XGBoost",
+        "Jiwei Liu found RNNs effective on meta-features and too heavy on raw data"
+      ],
+      "what_didnt_work": ["RNNs on raw data were computationally too heavy"],
+      "stack": ["stacking", "xgboost", "logistic-regression", "low-pass-filter", "temporal-stacking", "per-subject-model"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/r31",
+      "rank": 31,
+      "team": "Tokoloshe",
+      "medal": "silver",
+      "score": "0.94921",
+      "sources": [
+        {"url": "https://hjweide.github.io/kaggle-grasp-and-lift", "kind": "blog", "access": "fetched", "note": "Blog post by Hendrik J. Weideman of this team, 28 Nov 2015."}
+      ],
+      "summary": "One convolutional net trained across all subjects and events: 8 one-dimensional convolution layers, 4 max-pooling layers and 3 dense layers on a 4 s window subsampled to 200 steps, with binary cross-entropy on six sigmoid outputs. The post mentions no ensembling and no second-level model.",
+      "key_points": [
+        "Window of 2000 time steps (4 s) labelled by its last step, subsampled to 200 steps, which cut the cost and reduced overfitting",
+        "Scaling each window to the range 0 to 1 after global standardization 'greatly improved generalization'",
+        "One model for all subjects did better than subject-specific models",
+        "Validation held out two series per subject and trained on the other six"
+      ],
+      "what_didnt_work": [
+        "Subject-specific models scored worse than the model trained on all subjects",
+        "Subsampling from random start offsets as augmentation had no effect",
+        "Duplicating positive examples with Gaussian noise did not help"
+      ],
+      "stack": ["cnn", "1d-convolution", "lasagne", "theano", "window-normalization", "subsampling", "cross-subject-model"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/r47",
+      "rank": 47,
+      "team": "ptrblck",
+      "medal": "silver",
+      "score": "0.94152",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16365", "kind": "kaggle_discussion", "access": "fetched", "note": "Comment by ptrblck in the thread 'RNN approach'."}
+      ],
+      "summary": "ptrblck reports LSTM experiments built on Tim Hochberg's public script. They scored far below his final leaderboard score, and the comment does not say which model produced that score.",
+      "key_points": [
+        "LSTM with 10 units on a modified copy of the public net script: 0.84157 public / 0.84085 private",
+        "LSTM with 100 units: 0.85611 public / 0.85841 private",
+        "The final score of 0.94152 is in the range that modified copies of the public convnet script reached, and the comment does not describe that submission"
+      ],
+      "what_didnt_work": ["A simple LSTM built from the modified public script stayed near 0.85, about 0.09 below the team's final score"],
+      "stack": ["lstm", "public-script"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/u1",
+      "rank": null,
+      "team": "NYC Data Science Academy bootcamp team (Schoell, Venezia, Ismail, Russo, Jaimes); team name and rank not stated",
+      "medal": "unknown",
+      "score": "0.91 AUC reported in the post",
+      "sources": [
+        {"url": "https://nycdatascience.com/team-oriented-grasp-and-lift-eeg-kaggle-competition/", "kind": "blog", "access": "fetched", "note": "Posted 28 Aug 2015, before the final leaderboard."}
+      ],
+      "summary": "A bootcamp team that first followed the textbook motor-imagery pipeline (7-30 Hz band-pass, common spatial patterns down to 4 features, logistic regression or SVM) and then ran Tim Hochberg's public net script per subject on the raw channels, which became its final model at 0.91.",
+      "key_points": [
+        "Public net script on raw 32 channels, downsampled by 10, per subject: 0.89. With all data per subject: 0.91, at about 6 hours on a laptop",
+        "A neural net on CSP-preprocessed 7-30 Hz data: 0.53 (the post does not say whether it was the same net)",
+        "Per-subject logistic regression on the 4 CSP features: 0.7",
+        "No ensembling, and no model across subjects apart from a logistic regression that scored lower than the per-subject ones"
+      ],
+      "what_didnt_work": [
+        "Band-pass 7-30 Hz plus CSP as input to a neural net (0.53)",
+        "Logistic regression trained on all subjects together scored lower than per-subject models",
+        "Spark MLlib logistic regression always predicted zero and could not output probabilities"
+      ],
+      "stack": ["cnn", "public-script", "csp", "logistic-regression", "per-subject-model"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/u2",
+      "rank": null,
+      "team": "apaszke (author of the thread 'RNN approach'; missed the first-submission deadline and has no final rank)",
+      "medal": "unknown",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16365", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'RNN approach', original post."}
+      ],
+      "summary": "A two-layer LSTM with 128 units per layer, written in Torch and trained mainly on raw features, by an entrant with little EEG or signal-processing background. No leaderboard score exists because the first-submission deadline was missed.",
+      "key_points": [
+        "LSTM with two layers of 128 units on raw features or on the low-pass filter of a public script",
+        "Results per subject ranged from AUC above 0.95 on the first run to about 0.75",
+        "The author did little signal processing and expects that more would help"
+      ],
+      "what_didnt_work": ["Some subjects stayed near 0.75 AUC with the raw-input LSTM"],
+      "stack": ["lstm", "torch"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "grasp-and-lift-eeg-detection/i1",
+      "title": "Second-level RNN and XGBoost models read several seconds of first-level predictions for all six events and lifted the best model from 0.95 to 0.98",
+      "category": "ensembling_stacking",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 trained about 50 per-subject level-1 models on series 1 to 6, predicted series 7 and 8, and trained about 30 level-2 models on those predictions for all subjects together. Its best level-2 model was a GRU RNN on 8 s of subsampled predictions. Rank 5 did the same in a smaller form: per-subject XGBoost over 32 x 6 x 6 linear models (32 electrodes, 6 classifiers, 6 events), then a second XGBoost over the predictions of the six events in the past 100 to 1000 frames.",
+      "field_did": "Without the second level, rank 1's best model scored 0.94910 private and most of its level-1 models 0.90 to 0.91. The sources show that others did not stack over time: rank 3 says it had no second-level model and averaged 34 nets with weights, rank 2 averaged 36 nets, and the rank 31 post describes one CNN and no ensemble. Deep of rank 3 proposed after the deadline to test two-level stacking on his team's models.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The six events follow each other in a fixed order within a trial, and the positive label is a 300 ms frame with no physiological meaning. A sequence model over the predictions of all events learns the order and sharpens the edges of the frames, which per-sample models on EEG features cannot do. Training the second level on all subjects also put the predictions of 12 per-subject models on one scale, which the column-wise AUC needs.",
+      "impact": "rank 1: best level-1 model 0.94910 private, best level-2 RNN 0.97946 not bagged and 0.98013 bagged, final 0.98109 private; rank 5: 0.970 for the stacked model",
+      "transfer": "When a prediction is due for every time step and the events follow a known order, train a second-stage sequence model (an RNN, or a GBDT on lagged values) on out-of-fold first-stage predictions of all targets over a few seconds of history before adding more first-stage models.",
+      "ranks": [1, 5],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/cat-dog-cat-dog-solution", "quote": "RNNs turns out to be very effective on lvl2 ensembling, they were able to catch sequential structure of the events."},
+        {"url": "https://github.com/alexandrebarachant/Grasp-and-lift-EEG-challenge", "note": "Score tables of level-1 and level-2 models in the README."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16098", "quote": "Our best \"single\" model is 0.970, which uses spatial and temporal stacking.", "note": "Opening post by Jiwei Liu (rank 5). rafalcycon gives the RNN scores in the same thread."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/hedj-team-hedj-solution", "quote": "we didn't really have a second level model"}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["stacking", "temporal stacking", "meta-features", "level 2 RNN", "GRU", "xgboost on lagged predictions", "sequence model on predictions", "event order"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/i2",
+      "title": "One network trained on all 12 subjects over a multi-second causal window replaced the per-subject, per-event models of the public scripts",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 fed 3584 raw samples (about 7 s) from any subject to one RCNN with six outputs and reached 0.97661 private with a single model. Rank 3's nets were not trained per subject either, and its best single net scored 0.97088 private. Rank 31 also trained one CNN on all subjects, on a 4 s window, and measured that subject-specific models were worse. Rank 1 kept its level-1 models per subject but trained level 2 on all subjects, with the subject ID as an XGBoost feature.",
+      "field_did": "The two public scripts trained one model per subject, and teams that ran them kept that: the unranked NYC team ran the net script per subject for 0.91 and found that logistic regression on aggregated subjects scored lower, and rank 1's per-subject copy of the same script reached about 0.95. Deep of rank 3 comments under the rank 2 write-up that the organizers were content with per-subject and per-event training.",
+      "contrast_basis": "public_baseline",
+      "why_it_mattered": "A net with enough capacity for a 4 to 7 s window overfits on one subject's eight series, and twelve subjects give it twelve times the data, which the rank 31 author suspects acts as a regularizer. The metric is computed over all subjects in one column, so one model also avoids the mismatch of score scales between per-subject models. The comparison is confounded by architecture and window length: the cross-subject nets were also deeper and saw longer windows.",
+      "impact": "single cross-subject nets: 0.97661 private (rank 2) and 0.97088 private (rank 3); per-subject runs of the public net script: 0.91 (unranked team) and about 0.95 (rank 1's level-1 CNN)",
+      "transfer": "When data comes from a few subjects and the metric pools them, train one high-capacity model on all subjects first and compare it with per-subject models on held-out series, instead of taking per-subject training from the starter script as given.",
+      "ranks": [2, 3, 31],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/daheimao-team-daheimao-solution", "quote": "A model receives the data of any subject as input, and outputs six predictions."},
+        {"url": "https://github.com/stupiding/kaggle_EEG", "note": "Input length of 3584 samples in the README's architecture table."},
+        {"url": "https://github.com/alexandrebarachant/Grasp-and-lift-EEG-challenge", "note": "Level-1 models are subject-specific, level-2 models are global with the subject ID as an XGBoost feature."},
+        {"url": "https://hjweide.github.io/kaggle-grasp-and-lift", "quote": "We also experimented with subject-specific models, but achieved worse performance."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16098", "note": "Deep (rank 3) says the team's models were not trained per subject."},
+        {"url": "https://nycdatascience.com/team-oriented-grasp-and-lift-eeg-kaggle-competition/", "quote": "scores were lower when all of the subjects' data was aggregated to train the model."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["cross-subject model", "subject-independent", "global model", "per-subject model", "long window", "pooled training"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/i3",
+      "title": "Recurrent convolutional layers on unfiltered 7-second windows gave the best single model, 0.004 above the same author's plain CNN",
+      "category": "model_architecture",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 2 took the RCNN from image recognition unchanged: one 1x9 convolution, then four recurrent convolutional layers (256 filters, 3 iterations each) with max pooling between them, on 3584 samples of 32 channels with only the mean removed.",
+      "field_did": "The configuration without the idea is a plain CNN: rank 2's own best CNN scored 0.97297 private. Every other net on the signal read here was a plain convnet, an LSTM or a GRU: rank 3's best single net scored 0.97088 private, rank 31's CNN 0.94921, rank 1's level-1 GRU on a filter bank 0.91427, and ptrblck's (rank 47) simple LSTMs, built from a modified public script, 0.84 to 0.86. No other source describes recurrent convolutional layers.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "Unrolling a recurrent convolution for three iterations gives paths of several depths and a wide receptive field at a fixed number of parameters, which suits a long window in which the relevant pattern can lie seconds before the predicted sample. Because the net needed no filtering, the rule against future data was met by left padding alone.",
+      "impact": "best single RCNN 0.97652 public / 0.97661 private against best CNN 0.97136 public / 0.97297 private",
+      "transfer": "When a 1D convnet on raw multichannel signal is already the strongest single model, try recurrent convolutional layers with shared weights before making the net deeper or adding hand-made filters.",
+      "ranks": [2],
+      "evidence": [
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/daheimao-team-daheimao-solution", "quote": "RCNN also performs well for EEG data."},
+        {"url": "https://github.com/stupiding/kaggle_EEG", "quote": "Without any domain knowledge related modification", "note": "Architecture table and the CNN and RCNN scores in the README."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16365", "note": "LSTM scores of ptrblck (rank 47)."},
+        {"url": "https://github.com/alexandrebarachant/Grasp-and-lift-EEG-challenge", "note": "Row RNN_FB_delay4000 of the level-1 table, 0.91427 private."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/leaderboard", "note": "Tokoloshe, rank 31, 0.94921."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["RCNN", "recurrent convolutional neural network", "RCL", "raw EEG", "no filtering", "end-to-end", "single model"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/i4",
+      "title": "Fixed series-wise folds shared by every model kept stacking honest, and a switch to random splits stalled the rank 2 ensemble three days before the deadline",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 used one split for all of its roughly 80 models (level 1 trains on series 1 to 6 and predicts series 7 and 8, level 2 is cross-validated in 2 folds by series) and submitted one ensemble picked for a very stable cross-validation AUC (Safe1) and the one with the highest cross-validation AUC (YOLO). Its three candidates lay within 0.0005 of each other in cross-validation and within 0.0002 on the public and on the private leaderboard.",
+      "field_did": "Rank 2 began with fixed splits by series pairs, and its greedy forward selection then agreed with the leaderboard. After some models were wrongly trained it moved new models to random splits. Models then looked complementary only because they had seen different training data, the leaderboard score fell with each model added, and the author found the cause after the final submission. Rank 3 weighted its nets by the public score it expected of them and improved its validation setup only near the end.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Greedy selection and stacking compare out-of-fold predictions of different models on the same rows. When the folds differ per model, part of each model's validation rows were training rows for another model, so the selection rewards leakage and not complementarity. Ranks 1 and 2 ended 0.0008 apart, so a stalled ensemble in the last three days may have decided the order.",
+      "impact": "rank 2: ensemble 0.98029 private, only about 0.004 above its best single model (0.97661); rank 1: 0.98109 private",
+      "transfer": "When models will be stacked or picked by forward selection, fix the fold assignment by recording session once and retrain a broken model on the same folds, even late in the competition, instead of drawing new splits.",
+      "ranks": [1],
+      "evidence": [
+        {"url": "https://github.com/alexandrebarachant/Grasp-and-lift-EEG-challenge", "note": "Sections on validation mode and on the submissions Safe1, Safe2 and YOLO in the README."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/cat-dog-cat-dog-solution", "quote": "With such a high level of ensembling, a main concern was overfitting."},
+        {"url": "https://github.com/stupiding/kaggle_EEG", "quote": "After this change, the LB scores always decrease with more new models."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/daheimao-team-daheimao-solution", "quote": "However, I made some mistakes when there were 3 days before the deadline."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/hedj-team-hedj-solution", "note": "Rank 3's weighting by expected public score and its late improvement of the validation setup."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["fixed folds", "consistent cv splits", "out-of-fold", "greedy forward selection", "stacking leakage", "series split", "submission selection"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/i5",
+      "title": "About 50 weak level-1 models from four feature families fed the stacker, where the other ensembles read were variations of one net",
+      "category": "ensembling_stacking",
+      "gap_type": "ensemble_diversity",
+      "winners_did": "Rank 1 built its level-1 set from different views of the signal: a low-pass filter bank, Riemannian distances of covariance matrices in five frequency bands, ERP covariances with Xdawn, and 1D and 2D CNNs, each per subject and mostly per event, with logistic regression, LDA and neural nets on top. Single models scored 0.74 to 0.93 in cross-validation, and the team found it very difficult to build one that scored uniformly over the six events.",
+      "field_did": "The other ensembles read here came from one model family. Rank 3 averaged 34 variations of one net that scored 0.971 alone and reached 0.97996. Rank 2 averaged 36 convolutional models selected from a set that was mostly RCNNs and gained about 0.004 over its best single model, and Deep of rank 3 guessed in a comment that those models were not diverse. The rank 31 post and the two unranked accounts describe a single net with no covariance or ERP features. Ranks 2 and 3 are gold teams, so against them this is a difference inside the top.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "Some events are labelled at the start of a movement and others at its end, and the low-frequency waveform, the band power and the high-frequency activity each mark different events well. A second-level model can only combine what the first level sees differently, so feature families with different errors were worth more to it than more copies of the strongest net.",
+      "impact": "rank 1 level-2 XGBoost, cross-validation AUC: 0.9598 on covariance models only, 0.9707 without covariance models, 0.9725 to 0.9762 for the other variants (the README does not mark a matched comparison)",
+      "transfer": "When a stacker sits on top, spend first-level effort on feature families with different physics (time-domain waveform, band-power covariance, event-related averages) and keep weak ones, instead of tuning many copies of the best net.",
+      "ranks": [1],
+      "evidence": [
+        {"url": "https://github.com/alexandrebarachant/Grasp-and-lift-EEG-challenge", "note": "Level-1 feature list and the rows xgb_onlyCovs and xgb_noCovs of the level-2 table in the README."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/cat-dog-cat-dog-solution", "quote": "The key of this challenge was ensembling."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/hedj-team-hedj-solution", "note": "34 variations of one net, weighted average."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/daheimao-team-daheimao-solution", "note": "Comment by Deep on the small gain of the rank 2 ensemble."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["model diversity", "riemannian geometry", "covariance matrices", "xdawn", "ERP", "filter bank", "weak learners", "pyriemann"]
+    },
+    {
+      "id": "grasp-and-lift-eeg-detection/i6",
+      "title": "Low-pass or raw time-domain input carried much of the usable signal, and nets fed the textbook 7-30 Hz band-pass scored far lower",
+      "category": "data_understanding",
+      "gap_type": "domain_insight",
+      "winners_did": "Rank 1 used causal low-pass filters with cutoffs from 0.5 to 30 Hz as features and as CNN input, and found that even features below 1 Hz did well. Rank 2 applied no filter at all, rank 3 removed only very low and very high frequencies, and rank 5 low-pass filtered each electrode.",
+      "field_did": "The configuration without the idea is a 7-30 Hz band-pass: rank 1's level-1 CNN fell from 0.9075 to 0.7579 in cross-validation on that band. One source shows a field team using it: the unranked NYC team band-passed at 7-30 Hz and reduced the channels with common spatial patterns to 4 features, which gave 0.53 with a neural net and 0.7 with logistic regression, against 0.89 for a neural net on raw channels (the post does not say whether the two nets were identical). Elena Cuoco of rank 3 says that her early work on artifact removal and anti-aliasing brought no strong result.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The standard motor pipeline keeps the mu and beta band power and discards slow potentials. Here the events are locked to a movement that the subject executes, and the slow waveform carried much of the timing information. The 7-30 Hz band was not empty: rank 1's covariance models on it scored 0.868 to 0.879 in cross-validation, about as high as those on 1-15 Hz. Rank 1 is cautious about the cause: it suspects baseline shifts from torso movement or grounding below 1 Hz and task-related EMG in the 70-150 Hz band, so part of the signal may not be brain activity.",
+      "impact": "rank 1 cross-validation AUC: CNN on 30 Hz low-pass 0.9075 against CNN on the 7-30 Hz band 0.7579; unranked team: 0.53 for a neural net on CSP features against 0.89 for one on raw channels",
+      "transfer": "When events are tied to executed movement or stimulus onset, test raw and causally low-passed time-domain input against the field's standard band-power pipeline in the first week, and let validation decide which frequencies to keep.",
+      "ranks": [1, 2, 3, 5],
+      "evidence": [
+        {"url": "https://github.com/alexandrebarachant/Grasp-and-lift-EEG-challenge", "note": "Rows CNN_1D_FB30 and CNN_1D_FB7-30 of the level-1 table, and the discussion of features below 1 Hz and at 70-150 Hz."},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/writeups/daheimao-team-daheimao-solution", "quote": "The pre-processing is very simple, just removing the mean of each input sample"},
+        {"url": "https://www.kaggle.com/competitions/grasp-and-lift-eeg-detection/discussion/16098", "quote": "I was so concentrated in preprocessing the data, remove artifact, avoid aliasing and so on", "note": "Elena Cuoco (rank 3). Tim Hochberg reports light filtering only in the same thread."},
+        {"url": "https://nycdatascience.com/team-oriented-grasp-and-lift-eeg-kaggle-competition/", "note": "Score table: 0.53 on CSP-preprocessed data, 0.89 on raw data."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["low-pass filter", "raw EEG", "common spatial patterns", "CSP", "band-pass", "slow potentials", "preprocessing", "EMG contamination", "causal filter"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-31",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The leaderboard extract showed ranks 2 to 49 only, so the rank 1 score comes from the team's README. The team count of 378 is from the overview page; the index row says 379. Medals are as the leaderboard extract shows them (gold to rank 10, silver from rank 11 to at least rank 49), which is wider than the present medal rule gives for 378 teams. No write-up was found for rank 4 (Yair Carmon) or ranks 6 to 10. Rank 5 is known from one forum post and a README without method detail, and the rank 3 repository README has no modelling detail either. The two Kaggle blog interviews were not read, and only the first of three pages of the discussion list was read. The scores of the two public scripts were not read from the scripts themselves; the baseline is set from what teams that ran them report. The team name and rank of the NYC Data Science Academy team are unknown, apaszke has no final score, and the team of the forum user songgc (best single model 0.964) was not identified. The rank 47 comment describes LSTM experiments and not the submission behind the final score."
+  }
+}
