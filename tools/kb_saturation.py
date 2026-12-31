@@ -10,8 +10,10 @@ Standard library only, like tools/kaggle_kb.py.
 
 Two counts of new rules. `new_rules` is retrospective: it takes the patterns as they are now and asks in which wave
 each one first had two competitions behind it. `created_rules` is what happened: the patterns that one accepted
-pattern update created and that still exist. The table describes one commit, so the command prints none when the
-files it reads differ from the commit. Usage: python3 tools/kb_saturation.py [--root DIR]
+pattern update created and that still exist. An update that offers no wave for the first time (a second pass over
+insights of waves that earlier updates covered) belongs to no row, so a note under the table gives its count.
+The table describes one commit, so the command prints none when the files it reads differ from the commit.
+Usage: python3 tools/kb_saturation.py [--root DIR]
 """
 
 from __future__ import annotations
@@ -42,10 +44,18 @@ MEASURED = (
 
 @dataclass(frozen=True)
 class Update:
-    """One accepted pattern update: the waves whose insights it was offered, and the ids of the patterns it created."""
+    """One accepted pattern update: the waves whose insights it was offered first, and the ids of the patterns it created.
+
+    `waves` is empty for a second pass: an update that was offered only insights of waves that earlier updates covered.
+    waves.json marks such an entry with `"second_pass": true`, and read_waves() refuses one that comes before any wave.
+    """
 
     waves: list[int]
     created_patterns: list[str]
+
+    def surviving(self, patterns: dict[str, list[str]]) -> int:
+        """How many of the patterns that this update created still exist."""
+        return len(set(self.created_patterns) & set(patterns))
 
 
 @dataclass(frozen=True)
@@ -149,11 +159,7 @@ def indicators(view: View) -> list[Row]:
                 checked=len(checked),
                 update=update_of.get(number),
                 new_rules=sum(1 for entered in rule_wave.values() if entered == number),
-                created_rules=(
-                    sum(1 for pattern_id in set(update.created_patterns) if pattern_id in view.patterns)
-                    if closes_update
-                    else None
-                ),
+                created_rules=update.surviving(view.patterns) if closes_update else None,
                 update_competitions=(
                     len(with_a_check & {slug for wave in update.waves for slug in view.waves.competitions[wave]})
                     if update
@@ -213,14 +219,17 @@ def read_waves(root: Path) -> tuple[Waves, list[str]]:
     updates = []
     for number, entry in enumerate(data.get("updates") if isinstance(data.get("updates"), list) else [None]):
         waves = entry.get("waves") if isinstance(entry, dict) else None
-        if not (
-            isinstance(waves, list)
-            and waves
-            and all(type(wave) is int and 0 <= wave < len(competitions) for wave in waves)
-        ):
+        if not (isinstance(waves, list) and all(type(wave) is int and 0 <= wave < len(competitions) for wave in waves)):
             errors.append(f"{path}: updates[{number}].waves: expected a list of wave numbers below {len(competitions)}")
         elif not strings(entry.get("created_patterns")):
             errors.append(f"{path}: updates[{number}].created_patterns: expected a list of pattern ids")
+        # A second pass says so in the file: an empty list alone could be a wave number that was left out.
+        elif not waves and entry.get("second_pass") is not True:
+            errors.append(f'{path}: updates[{number}]: an update without waves needs "second_pass": true')
+        elif waves and entry.get("second_pass", False) is not False:
+            errors.append(f'{path}: updates[{number}]: "second_pass" is true only for an update without waves')
+        elif not waves and not any(update.waves for update in updates):
+            errors.append(f"{path}: updates[{number}]: a second pass needs an earlier update that covers a wave")
         else:
             updates.append(Update(waves=waves, created_patterns=entry["created_patterns"]))
     if errors:
@@ -402,7 +411,7 @@ def problems(kb: kaggle_kb.Kb, waves: Waves, wave_errors: list[str]) -> list[str
 
 def notes(view: View, rows: list[Row]) -> list[str]:
     """Comment lines for the table: what a reader of the counts has to know and cannot see in them."""
-    lines = [size_note(rows)]
+    lines = [size_note(rows), *second_pass_notes(view)]
     listed = view.waves.seed_patterns + [name for update in view.waves.updates for name in update.created_patterns]
     gone = sorted(set(listed) - set(view.patterns))
     if gone:
@@ -414,6 +423,27 @@ def notes(view: View, rows: list[Row]) -> list[str]:
             parts = ", ".join(f"{slug} {unchecked[slug]}" for slug in sorted(slugs))
             lines.append(f"# wave {row.wave}: insights without a supported or partial verdict, not counted: {parts}")
     lines.append(fit_note(rows))
+    return lines
+
+
+def second_pass_notes(view: View) -> list[str]:
+    """One line per second pass: what it created, which no row shows, and the waves that were updated after it.
+
+    A wave that is updated after a second pass can find a rule already written that its own update would have
+    created, so its created_rules do not compare with those of the waves before the pass.
+    """
+    updates = view.waves.updates
+    lines = []
+    for number, update in enumerate(updates):
+        if update.waves:
+            continue
+        later = sorted(wave for other in updates[number + 1 :] for wave in other.waves)
+        lines.append(
+            f"# update {number}: a second pass over insights of waves that earlier updates covered created "
+            f"{update.surviving(view.patterns)} rules; they are in no created_rules cell above, and new_rules counts "
+            f"them in the wave of their second competition; waves updated after it: "
+            f"{', '.join(map(str, later)) or 'none'}"
+        )
     return lines
 
 

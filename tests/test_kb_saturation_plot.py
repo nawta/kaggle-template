@@ -113,6 +113,16 @@ def test_every_saved_table_in_the_present_format_is_read(path):
     assert plot.growth_plan(series).points and plot.rate_plan(series).wave_runs
 
 
+def test_a_table_with_the_note_of_a_second_pass_is_read_and_its_update_number_is_skipped(tmp_path):
+    waves = [*FIVE_WAVES[:4], wave(4, 24, update=2, new_rules=8, created=6)]
+    lines = printed(waves)
+    note = "# update 1: a second pass over insights of waves that earlier updates covered created 9 rules; ..."
+    series = plot.read_series(write(tmp_path, text_of([*lines[:-1], note, lines[-1]])))
+
+    assert [row.update for row in series.rows] == [0, 0, 0, 0, 2]
+    assert plot.rate_plan(series).wave_runs
+
+
 @pytest.mark.parametrize("path", OLDER_TABLES, ids=lambda path: path.name)
 def test_a_saved_table_from_before_the_size_line_is_refused_with_that_reason(path):
     with pytest.raises(ValueError, match="the second line|the size of the table"):
