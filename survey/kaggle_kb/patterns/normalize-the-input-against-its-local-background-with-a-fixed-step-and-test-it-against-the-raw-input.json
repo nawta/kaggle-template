@@ -1,0 +1,49 @@
+{
+  "id": "normalize-the-input-against-its-local-background-with-a-fixed-step-and-test-it-against-the-raw-input",
+  "title": "When lighting, noise level or haze varies between samples, test a fixed local normalization or restoration of the input against the raw input",
+  "statement": "When lighting, noise level or haze varies between samples (lighting and camera variation between fundus photographs, noise that is sometimes much louder than the call in a spectrogram, haze over satellite chips), some top teams reduce it with a fixed, untrained step before any feature or network: they subtract a local average (Diabetic Retinopathy Detection rank 1, The Marinexplore and Cornell University Whale Detection Challenge rank 1), apply local contrast normalisation (rank 8 of the whale competition), or run a haze-removal method on the images (Planet: Understanding the Amazon from Space rank 1). None of the three insights gives a score with and without the step, and it did not hold everywhere: Diabetic Retinopathy Detection rank 2 cropped the background, resized, standardized each channel and applied no other preprocessing, in APTOS 2019 Blindness Detection rank 7 tested four preprocessing steps and found that none beat the images as they are, and in the MLSP 2013 Bird Classification Challenge rank 4's network scored 0.01 private lower on the host's noise-reduced spectrograms than on the non-filtered ones.",
+  "applies_when": "Signals: the samples differ in lighting, loudness or haze, and the pipeline at hand feeds the raw input, a single channel or a generic denoising filter. What the three supporting records show. The Marinexplore and Cornell University Whale Detection Challenge (AUC): rank 1 clipped each spectrogram to the mean plus or minus 1.5 standard deviations and subtracted a local mean taken over a window of 64 bins along frequency or 32 bins along time that leaves out the 3 inner bins, and ran its template matching on both results. Rank 8 downsampled by 2, applied log(1 + C x) with C tuned by random search, and then local contrast normalisation, because the noise was sometimes much louder than the call. In the forum, the rank 64 and rank 118 authors used the output of plt.specgram or the FFT magnitude as it came, the second only rescaled by 1/4000; the rank 62 author tried wavelet denoising and called it trash, suggested a Gaussian filter and Wiener filtering on the spectrogram, and reported that denoising accounted for about half of a 0.04 gain of spectrogram over FFT features. No post read there describes a normalisation relative to the local neighbourhood of each time-frequency bin, and the insight gives no score for the step (whale-detection-challenge/i3). Diabetic Retinopathy Detection (quadratic weighted kappa): rank 1 kept all three colour channels and removed lighting and camera variation by rescaling each eye to a common radius, subtracting the local average colour and clipping to 90% of the radius. The same record holds the other choice at the top and a histogram normalization that hurt: rank 2 cropped the background, resized, standardized each channel and applied no other preprocessing, relying on colour augmentation instead, and rank 20 found that histogram normalization slightly hurt on colour images. Rank 82 converted the images to one channel (the green channel at kappa about 0.5, a charcoal edge filter at 0.42, the green channel with histogram equalization at 0.4) and names ignoring colour information as a possible mistake. The insight gives no score for rank 1's step (diabetic-retinopathy-detection/i7). Planet: Understanding the Amazon from Space (mean F2): rank 1 ran Single Image Haze Removal using Dark Channel Prior on the images before training, calls it very useful without a number, and found the step good for every label type and most for road, water and habitation. No other write-up read there (ranks 3, 13, 14, 16, 23 and 58) mentions haze removal. The four single models that he lists scored local CV F2 of 0.932307 to 0.933014, but the post does not say which of them were trained on dehazed images, and the CV figures of the other teams (.928 to .931 at rank 14, about 0.931 for the best single model at rank 13) come from other splits (planet-understanding-the-amazon-from-space/i2). Two counterexamples, in which a fixed preprocessing step did not beat the raw input. In APTOS 2019 Blindness Detection, on fundus photographs as in Diabetic Retinopathy Detection, rank 7 tested Ben's preprocessing, CLAHE, dropping the red channel and spherical unwarping and found that none beat the images as they are, rank 2 found no boost from Ben's color preprocessing, rank 1 used a plain resize without testing any preprocessing, and rank 5 only cropped the black background; rank 4 still took gold with two models on Ben's-preprocessed data (aptos2019-blindness-detection/i4). In the MLSP 2013 Bird Classification Challenge the noise reduction came from the host, and the insight does not describe its method: rank 4's convolutional network scored 0.03 public and 0.01 private lower on the filtered (noise-reduced) spectrograms than on the non-filtered ones (mlsp-2013-birds/i6). No supporting insight gives an ablation and each rests on one or two teams, so the step is a candidate to test on one model and not a default. For an inherited step that deletes part of the input, see audit-what-preprocessing-and-the-tokenizer-remove, and for the choice between a fixed scale and a normalization per recording, see decide-signal-normalization-by-what-the-absolute-level-carries.",
+  "how_to_apply": [
+    "For a spectrogram with a thin target ridge and a background level that varies between recordings, compress or clip the amplitude and subtract a local mean along time and along frequency, with the window sizes as settings to tune: whale detection rank 1 clipped to the mean plus or minus 1.5 standard deviations and used windows of 64 bins along frequency and 32 bins along time that leave out the 3 inner bins, and rank 8 tuned C in log(1 + C x) by random search before its local contrast normalisation.",
+    "For a photograph with uneven lighting, bring the object to a common scale first and then subtract a local average colour: Diabetic Retinopathy Detection rank 1 rescaled each eye to a common radius, subtracted the local average colour and clipped to 90% of the radius, on all three channels.",
+    "Where a known physical degradation obscures fine structure that the labels depend on, try a classical restoration method before training: Planet rank 1 ran dark channel prior haze removal on the images.",
+    "Compare the step with the raw input on one model and one split, per label where the labels differ, before you keep it. Planet rank 1 hesitated over the weather labels and then found the step good for every label type. APTOS 2019 rank 7 ran the comparison for four preprocessing steps, found that none beat the images as they are, and used a border crop padded to a square, and MLSP 2013 rank 4 measured 0.03 public and 0.01 private in favour of the non-filtered spectrograms.",
+    "Where the normalization has more than one setting, more than one version can be kept as input: whale detection rank 1 ran its template matching on the results of both local-mean windows, the one along frequency and the one along time."
+  ],
+  "anti_pattern": "Feeding the spectrogram directly or the FFT magnitude with only a 1/4000 rescaling, as the rank 64 and rank 118 authors respectively did in the whale detection forum, or reaching for a generic filter such as the wavelet denoising that the rank 62 author there tried and called trash; or reducing a colour photograph to one channel with histogram equalization, as Diabetic Retinopathy Detection rank 82 did (kappa 0.4). The insights do not show that the missing step is what placed these authors where they finished.",
+  "domains": [
+    "image",
+    "medical_imaging",
+    "audio",
+    "geospatial"
+  ],
+  "categories": [
+    "input_representation",
+    "domain_knowledge"
+  ],
+  "supporting_insights": [
+    "whale-detection-challenge/i3",
+    "diabetic-retinopathy-detection/i7",
+    "planet-understanding-the-amazon-from-space/i2",
+    "aptos2019-blindness-detection/i4",
+    "mlsp-2013-birds/i6"
+  ],
+  "evidence": [],
+  "tags": [
+    "local contrast normalization",
+    "local mean subtraction",
+    "subtract local average colour",
+    "haze removal",
+    "dark channel prior",
+    "dehazing",
+    "spectrogram normalization",
+    "background level",
+    "uneven illumination",
+    "lighting normalization",
+    "classical restoration before training",
+    "raw input as control",
+    "clahe",
+    "noise reduction",
+    "前処理"
+  ]
+}

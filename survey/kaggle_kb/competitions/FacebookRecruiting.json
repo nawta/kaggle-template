@@ -1,0 +1,563 @@
+{
+  "schema_version": 1,
+  "slug": "FacebookRecruiting",
+  "title": "Facebook Recruiting Competition",
+  "url": "https://www.kaggle.com/competitions/FacebookRecruiting",
+  "year": 2012,
+  "kind": "recruitment",
+  "domains": ["graph", "recsys"],
+  "task_types": ["ranking_retrieval", "recommendation"],
+  "traits": ["external_data_banned", "train_test_shift", "multi_stage_pipeline"],
+  "metric": "Mean Average Precision @ 10 (MAP@10)",
+  "n_teams": 418,
+  "summary": "Given an anonymized directed social graph from which some edges were deleted, rank up to 10 users that each node of test.csv follows. No labels and no validation split are provided: a competitor has to make training pairs and a local score himself from the graph (ranks 1 and 8 deleted known edges for training labels, ranks 5, 6 and 8 for a local score), and the test nodes are not a uniform sample of the graph (one competitor observed that they seem to have more edges than other nodes). Everyone competed alone and only the provided data was allowed.",
+  "baseline": "Three lower-ranked authors (ranks 17, 46 and 92) relied on unsupervised scores, each with a form of PageRank around the test node among his methods. Python code for an unsupervised score propagation (1,000,000 credits split over forward and backward links, each receiver keeps half, backward links keep nothing, 3 rounds) was posted in the forum during the competition with a leaderboard score of 0.711 (the file is named score71130.py). On the final leaderboard ranks 34 to 49 lie between 0.71374 and 0.71356, just above that score, and rank 46 says his own unsupervised methods never beat it.",
+  "what_separated_top": "Four of the five gold-zone authors who described a solution (ranks 1, 4, 5 and 8) ranked (source, candidate) pairs with a tree ensemble on direction-aware neighbourhood features. Ranks 1, 5 and 8 used propagation scores both to cut the candidates and as features, and ranks 1 and 8 deleted known edges themselves to label the training pairs (rank 5 deleted edges for his validation set, and rank 4 does not say how his pairs were labeled). The fifth (rank 6) used no learner and tuned four direction and path-length weights on MAP@10 of a held-out set of deleted edges. Among the lower-ranked authors, ranks 17, 46 and 92 relied on unsupervised scores, ranks 17 and 46 did not get a supervised training set to work, rank 51 trained a supervised model and blamed the construction of his training set, and ranks 70 and 122 wrote during the competition that they could judge a change only by submitting it.",
+  "leaderboard_note": "Rank 1 scored 0.72985, rank 2 0.72923, rank 3 0.72626, the gold cutoff (rank 10) 0.71965, and rank 49 (the last silver row shown) 0.71356. The bronze cutoff (rank 100) was not in the extract. The page does not say whether the scores are public or private and no source discusses shake-up.",
+  "sources": [
+    {
+      "url": "https://www.kaggle.com/competitions/FacebookRecruiting/leaderboard",
+      "kind": "leaderboard",
+      "access": "fetched",
+      "note": "The extract shows ranks 1 to 49 without ranks 5 and 8. The address https://www.kaggle.com/c/FacebookRecruiting/leaderboard returned the same rows."
+    },
+    {
+      "url": "https://www.kaggle.com/competitions/FacebookRecruiting/overview",
+      "kind": "competition_page",
+      "access": "fetched",
+      "note": "Metric, dates (June 5 to July 10, 2012), 418 teams, 3,550 submissions, the rule that only the provided data may be used."
+    },
+    {
+      "url": "https://www.kaggle.com/c/FacebookRecruiting/discussion/2082",
+      "kind": "kaggle_discussion",
+      "access": "fetched",
+      "note": "Thread '0.711 is the new 0' by Den Souleo: the propagation code shared during the competition, with comments by competitors ranked 12, 39, 70, 86, 87 and 199."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml",
+      "kind": "index",
+      "access": "fetched",
+      "note": "Lists write-ups at ranks 5, 8 and 17. It is the only source for rank 5 of the author of the 'My solution' post."
+    }
+  ],
+  "solutions": [
+    {
+      "id": "FacebookRecruiting/r1",
+      "rank": 1,
+      "team": "Akulov Yaroslav",
+      "medal": "gold",
+      "score": "0.72985",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Akulov Yaroslav's comment in the thread of the 8th place author. Old URL: https://www.kaggle.com/c/FacebookRecruiting/discussion/2162"
+        }
+      ],
+      "summary": "Supervised reranking of candidate pairs. He deleted 4% of random edges, built a candidate list for every user who lost an edge, labeled the deleted edges 1 and the other candidates 0, and trained a classifier on pair features. The test candidates were scored with the learned formula and ranked. The best model was Yandex's MatrixNet, a boosted-tree learner that is not public.",
+      "key_points": [
+        "Training labels from the graph itself: 4% of random edges deleted, candidates generated for each affected user, real edges labeled 1 and the rest 0, the 0 class cut down at random to about 400k rows per class",
+        "Candidates: the top 30 per user from two EdgeRank-style propagation scores",
+        "Features: a flag for whether the candidate already follows the user, four EdgeRank versions, common friends, common followers and common neighbours normalized in several ways (by A, by B, as Jaccard and others), aggregates of these similarities over three groups of neighbours, and average path weights",
+        "Same features, three learners: MatrixNet classification 0.72985, R gbm classification 0.72627, R randomForest regression 0.71618. 0.72985 equals his leaderboard score. The post does not say on which set the other two were measured",
+        "The rank 3 competitor (Owen, team QT&C, 0.72626) answered that his R gbm result was very similar to the 0.72627 and that MatrixNet is not available outside Yandex"
+      ],
+      "what_didnt_work": [
+        "R randomForest regression on the same features scored 0.71618, about 0.010 to 0.014 below the two boosted models"
+      ],
+      "stack": ["matrixnet", "gbm", "r", "edgerank", "candidate-generation", "negative-downsampling", "jaccard-similarity", "common-neighbors"]
+    },
+    {
+      "id": "FacebookRecruiting/r4",
+      "rank": 4,
+      "team": "Glen",
+      "medal": "gold",
+      "score": "0.72561",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Glen Koundry's comments in the thread of the 8th place author. Old URL: https://www.kaggle.com/c/FacebookRecruiting/discussion/2162"
+        }
+      ],
+      "summary": "A random forest on about 29 count and ratio features of a (node, candidate) pair. The training data are all nodes one or two hops from the node being predicted, and the classifier decides which of them are connected. He names no propagation score among his features and says random walk, nearest neighbour and EdgeRank approaches did not perform as well for him.",
+      "key_points": [
+        "Training rows: every node one or two hops from the node being predicted. He does not say how the positive label was made. Only around 5% of them are connected, and resampling to 10% connected worked better",
+        "Features: a flag for the reverse link, nine counts of link-direction pairs (forward, reverse, bidirectional) between the two nodes, the common-neighbour count and its share of all neighbours, in and out link counts and ratios for both nodes, ratios of three-link paths by path type, two average path lengths",
+        "Random forest with MTRY 7",
+        "Normalizing the counts helped only slightly"
+      ],
+      "what_didnt_work": [
+        "Random walk, nearest neighbour and EdgeRank approaches did not perform as well for him",
+        "Adding features that are good predictors on their own reduced accuracy",
+        "A random forest that compares pairs of candidates (a pairwise ranking setup) did not work as well as the pointwise classifier"
+      ],
+      "stack": ["random-forest", "pointwise-ranking", "motif-counts", "common-neighbors", "class-resampling"]
+    },
+    {
+      "id": "FacebookRecruiting/r5",
+      "rank": 5,
+      "team": "author of the 5th place write-up (Edwin Chen)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://github.com/echen/link-prediction",
+          "kind": "github",
+          "access": "fetched",
+          "note": "The README is the text of the author's blog post. The repository holds the Scala feature and scoring code and predict_links.py."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/12278-my-solution",
+          "kind": "kaggle_writeup",
+          "access": "not_accessed",
+          "note": "Fetched twice. The page came back with the title, the author's name and one comment by another user, without the body of the post. Old URL: https://www.kaggle.com/c/FacebookRecruiting/discussion/2301"
+        },
+        {
+          "url": "http://blog.echen.me/2012/07/31/edge-prediction-in-a-social-graph-my-solution-to-facebooks-user-recommendation-contest-on-kaggle/",
+          "kind": "blog",
+          "access": "not_accessed",
+          "note": "The direct fetch failed with a TLS error. The same text was read from the README of the repository."
+        }
+      ],
+      "summary": "Two stages: personalized PageRank and the propagation score from the forum prune the candidate destinations of each source node, then a scikit-learn random forest with 500 trees scores each (source, destination) pair on about 30 features. Training pairs are equal numbers of true and false edges sampled from the output of the pruning step. The validation set comes from deleting random edges of the training graph. He started with unsupervised scores combined by hand and moved to the learned model.",
+      "key_points": [
+        "Candidate pruning by two random-walk scores: personalized PageRank (restart probability 0.5, about 3 iterations, edges walked in both directions) and a propagation score taken from another contestant's forum proposal",
+        "About 30 pair features: whether the destination already follows the source, Jaccard and cosine similarity on followers, followees or mixed sets, summed follower-based similarity between the destination and the nodes the source follows, follower and followee counts and their ratio, both random-walk scores normalized and unnormalized, common followers, triangle-closing features",
+        "Random forest importance: the personalized PageRank scores first, then whether the destination already follows the source, then the follower-based similarity features",
+        "Random forests consistently outperformed L1 and L2 logistic regression",
+        "Validation set made by deleting random edges of the full training graph. He notes that the test users have relatively more users with zero followees and fewer with zero followers than the training set, and that a set mimicking the test distribution would be better, which he did not build"
+      ],
+      "what_didnt_work": [
+        "Weighting followers and followees differently in the walks: the natural defaults performed best",
+        "Logistic regression with L1 or L2 penalty was consistently behind the random forest",
+        "Not done for lack of time: gradient boosted trees, regularized (shrunken) Jaccard similarity, more parameter tuning, a validation set matched to the test distribution"
+      ],
+      "stack": ["random-forest", "scikit-learn", "scala", "personalized-pagerank", "propagation-score", "candidate-generation", "jaccard-similarity", "cosine-similarity"]
+    },
+    {
+      "id": "FacebookRecruiting/r6",
+      "rank": 6,
+      "team": "Miguel",
+      "medal": "gold",
+      "score": "0.72257",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Miguel's comment in the thread of the 8th place author. Old URL: https://www.kaggle.com/c/FacebookRecruiting/discussion/2162"
+        }
+      ],
+      "summary": "No feature extraction and no supervised learner: the score of a candidate is a weighted sum of the probabilities of random walks of length 1 to 3 on the graph taken as undirected, with a separate weight for arriving over a forward or a backward link at each length. Four weights were tuned on MAP@10 of a validation set made by removing outgoing edges from nodes outside the test set. It runs in about 10 minutes on a laptop.",
+      "key_points": [
+        "score(i,j) = sum over L = 1..3 of wf(L) * p(j, forward | i, L) + wb(L) * p(j, backward | i, L), with wf(1) = wb(1) = 1 fixed and wf(2), wb(2), wf(3), wb(3) tuned",
+        "Weights chosen by computing MAP@10 on a separate validation set built by randomly removing outgoing edges from nodes that are not in the test set",
+        "A universal sink node linked to every node, with about 10 links (the average degree)",
+        "Empty slots are filled by a 4th level of the walk and then by the 10 most linked-to nodes, with little effect",
+        "About 10 minutes on a 2.5 GHz MacBook Pro with 4 GB"
+      ],
+      "what_didnt_work": [
+        "Linear classifiers on the walk probabilities were worse than choosing the weights directly on MAP@10",
+        "He says he wasted too much time on more complex solutions and supervised learning",
+        "The weight search has at least two local optima and a gradient search is impractical. He says a more careful parameter selection would have given better results"
+      ],
+      "stack": ["random-walk", "weighted-path-counts", "map-at-k-tuning", "holdout-edge-removal"]
+    },
+    {
+      "id": "FacebookRecruiting/r8",
+      "rank": 8,
+      "team": "author of the 8th place write-up (Brady Benware)",
+      "medal": "gold",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Thread 'Curious minds want to know...'. Old URL: https://www.kaggle.com/c/FacebookRecruiting/discussion/2162"
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/2954/Predicting%20missing%20connections%20in%20a%20directed%20graph.pdf",
+          "kind": "paper",
+          "access": "fetched",
+          "note": "Four-page description attached to the thread: 'Predicting missing connections in a directed graph'."
+        }
+      ],
+      "summary": "A random forest ranks the top 50 candidate edges of each node. The training set comes from an edge-removal procedure that he reverse engineered until the follower and leader counts of his own test nodes matched those of the real test nodes almost perfectly. The out-of-bag predictions give a local MAP@10. Features are averaged probabilities that the node follows the recommendations of 13 kinds of recommender in its local network.",
+      "key_points": [
+        "Edge removal copied from the organizers: draw a random node A until 262,588 nodes are collected, skip A if it is a real test node, skip A if it has 0 followers or 0 leaders, pick a random edge attached to A in either direction, start over if the node at the other end has only one edge, otherwise delete the edge",
+        "He says the difference between a close and a perfect match of the sampling was about 0.002",
+        "Excluding the real test nodes from the training sample is marked as very important: otherwise the learner is trained to call the real missing edges fake",
+        "13 recommender features (F, LL, LF, FL, FF and the eight three-step types): for each recommender, the share of its recommendations that A already follows, summed per candidate B and averaged over the recommenders, plus 'connect back' probabilities of how often nodes in A's relation to B follow B",
+        "Candidates cut to the top 50 by a preliminary ranking. Replacing his weighted average with the propagation score from the forum as that ranking was worth about 0.001 on the leaderboard",
+        "Random forest with Mtry 2, tuned by hand on MAP@10. Out-of-bag probabilities ranked his own missing edges for an expected MAP@10",
+        "About 5 hours on an EC2 m2.4xlarge (8 CPU, 64 GB), about $0.70 per submission on a spot instance"
+      ],
+      "what_didnt_work": [
+        "Adding the connection count of node A as a feature always had a negative effect",
+        "A bug left the Lcb feature (probability that the leaders of B follow B) out of the model. He thinks it would have been worth thousandths of a point",
+        "Before the removal procedure was reverse engineered, the local MAP@10 was usable only as a relative figure"
+      ],
+      "stack": ["random-forest", "oob-validation", "edge-removal-replication", "candidate-generation", "propagation-score", "ec2"]
+    },
+    {
+      "id": "FacebookRecruiting/r17",
+      "rank": 17,
+      "team": "Bing Xu",
+      "medal": "silver",
+      "score": "0.71841",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/bing-xu-it-seems-supervised-learning-always-got-be",
+          "kind": "kaggle_writeup",
+          "access": "fetched",
+          "note": "Thread 'It seems supervised learning always got better scores.' Old URL: https://www.kaggle.com/c/FacebookRecruiting/discussion/2173"
+        }
+      ],
+      "summary": "Unsupervised methods only: user-based and item-based collaborative filtering, a local PageRank and others. A single local PageRank scored 0.71644. The author observes that supervised learning got better scores and asks how the others divided positive and negative pairs so that the training data follows the original distribution.",
+      "key_points": [
+        "Unsupervised scores from UserCF, ItemCF, local PageRank and other methods",
+        "A single local PageRank reaches 0.71644, and the final score was 0.71841",
+        "Did not build a supervised training set: he says there is no obvious sign that shows whether a sampling of positive and negative pairs is correct"
+      ],
+      "what_didnt_work": [
+        "The author names the missing supervised step as the difference from the higher scores and did not know how to sample the training pairs"
+      ],
+      "stack": ["local-pagerank", "user-based-cf", "item-based-cf", "unsupervised"]
+    },
+    {
+      "id": "FacebookRecruiting/r46",
+      "rank": 46,
+      "team": "vgoklani",
+      "medal": "silver",
+      "score": "0.71360",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "vgoklani's comment in the thread of the 8th place author. Old URL: https://www.kaggle.com/c/FacebookRecruiting/discussion/2162"
+        },
+        {
+          "url": "https://www.kaggle.com/c/FacebookRecruiting/discussion/2042",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Thread 'Best way of defining your training / validation / test set', opened by vgoklani during the competition, with replies by Omar Wu Gui and by a competitor ranked 70."
+        }
+      ],
+      "summary": "Unsupervised localized weighted PageRank and randomized SVD/PCA of the adjacency matrix, which never beat the score of the propagation code shared in the forum. A supervised attempt similar to the 8th place approach had little success. During the competition he sampled 25,000 existing edges and 25,000 non-edges as a training set and asked in the forum how to make it resemble the real problem.",
+      "key_points": [
+        "Localized weighted PageRank and randomized SVD/PCA, unsupervised, never beat the MAP@10 of the shared propagation code",
+        "Supervised attempt with 25,000 random edges as positives and 25,000 random non-edges as negatives. He wrote that this in no way resembles the true distribution of the adjacency matrix",
+        "His explanation after the deadline: ranking the ten deleted links of a node is a different task from recommending new connections, which may be why the supervised models did so much better"
+      ],
+      "what_didnt_work": [
+        "Localized PageRank and SVD never beat the shared propagation score",
+        "The supervised attempt had little success. He suspects the difference was in the features"
+      ],
+      "stack": ["localized-pagerank", "randomized-svd", "pca", "unsupervised"]
+    },
+    {
+      "id": "FacebookRecruiting/r51",
+      "rank": 51,
+      "team": "OnTheFly (forum name)",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "OnTheFly's comment in the thread of the 8th place author. Old URL: https://www.kaggle.com/c/FacebookRecruiting/discussion/2162"
+        }
+      ],
+      "summary": "A supervised approach whose training nodes are the nodes 2 to 3 hops away from the test nodes, with about 30% of their edges removed so that their neighbourhoods would look like those of the test nodes. The author compares this with the winner's 4% deletion and says he was unlucky at this step.",
+      "key_points": [
+        "Training nodes taken 2 to 3 hops away from the test nodes",
+        "About 30% of the edges of those nodes removed, to give the training data a neighbour distribution similar to the test data",
+        "The author names the training-set construction as the step where he lost against the winner"
+      ],
+      "what_didnt_work": [
+        "The 30% edge removal around the test nodes: the author calls himself unlucky at this step after reading the winner's 4% random deletion"
+      ],
+      "stack": ["supervised-link-prediction", "edge-removal-sampling"]
+    },
+    {
+      "id": "FacebookRecruiting/r92",
+      "rank": 92,
+      "team": "Axel (forum name)",
+      "medal": "bronze",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Axel's comment in the thread of the 8th place author. Old URL: https://www.kaggle.com/c/FacebookRecruiting/discussion/2162"
+        }
+      ],
+      "summary": "A rooted PageRank with a stochastic matrix modified to walk in both directions, about 15 hours of work in total. It scored slightly below the propagation code shared in the forum, and its parameters and the handling of dangling links hardly changed the result.",
+      "key_points": [
+        "Rooted PageRank variant, unsupervised, slightly worse than the shared 0.7113 propagation code",
+        "Parameter choices and the handling of dangling links did not matter in practice",
+        "His conclusion: all the effort of the top teams adds only about 0.02 over a naive 100-line Python script, so something must be wrong with the data"
+      ],
+      "what_didnt_work": [
+        "Rooted PageRank performed slightly worse than the shared propagation code"
+      ],
+      "stack": ["rooted-pagerank", "unsupervised"]
+    },
+    {
+      "id": "FacebookRecruiting/r122",
+      "rank": 122,
+      "team": "quidity (forum name)",
+      "medal": "none",
+      "sources": [
+        {
+          "url": "https://www.kaggle.com/c/FacebookRecruiting/discussion/2068",
+          "kind": "kaggle_discussion",
+          "access": "fetched",
+          "note": "Thread 'Some thoughts and some statistics', written during the competition, with comments by competitors ranked 139 and 179."
+        }
+      ],
+      "summary": "A mid-competition post by an author who combined a couple of simple neighbourhood ideas. He found that candidate graphs of 40 to 50 members cover about 90% of the nodes, held that machine learning approaches were only getting close to brute-force ones, and wrote that the only way to iterate on a solution was to submit it because no part of the correct graph is given.",
+      "key_points": [
+        "About 90% of the nodes can be handled with candidate graphs of 40 or 50 members",
+        "An early local-modularity scoring reached about 0.3 against 0.09 for breadth-first search",
+        "No local validation: the post says the only way to iterate is to submit, and calls that frustrating",
+        "Expected the gain to come from a better ordering of the candidates, not from machine learning"
+      ],
+      "what_didnt_work": [],
+      "stack": ["neighbourhood-heuristics", "unsupervised"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "FacebookRecruiting/i1",
+      "title": "Four gold teams ranked candidate pairs with a tree ensemble, three of them with propagation scores as candidate cut and feature, where three lower-ranked authors relied on unsupervised scores",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Ranks 1, 4, 5 and 8 cast the task as binary classification of (node, candidate) pairs and ranked the candidates of each test node by the output of a tree ensemble (MatrixNet at rank 1, random forests at ranks 4, 5 and 8). Ranks 1 and 8 deleted known edges to obtain positives and took the other candidates as negatives. Rank 5 trained on an equal split of true and false edges sampled from the output of his pruning step and deleted random edges for his validation set. Rank 4 trained on all nodes within two hops of the node being predicted and does not say how he labeled them. Rank 1 took the top 30 candidates from two EdgeRank-style scores, rank 8 the top 50 by a preliminary ranking, rank 5 the output of personalized PageRank and of the forum's propagation score, and ranks 1, 5 and 8 also used such scores as features.",
+      "field_did": "Three lower-ranked authors relied on unsupervised scores, while rank 51 trained a supervised model and blamed the construction of his training set. Rank 17 used UserCF, ItemCF and local PageRank (a single local PageRank gave 0.71644), rank 46 localized PageRank and SVD that never beat the shared code, rank 92 a rooted PageRank that scored slightly below the shared code. The propagation code posted in the forum scored 0.711, and ranks 34 to 49 of the final leaderboard lie about 0.0025 above it at 0.71356 to 0.71374, which suggests that much of the silver zone ran that code with small changes (this last reading is the surveyor's, the write-ups do not state it). Ranks 17 and 46 knew that supervised models scored higher and did not get a training set to work.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "A propagation score fixes by hand how much a forward link, a backward link and a longer path count. The reranker learns those trade-offs and their interactions from deleted edges, and it can combine several scores that each capture one part of the neighbourhood. Because the task is to recover edges that existed, the deleted edges of the same graph are exact examples of the target, as rank 46 concluded after the deadline.",
+      "impact": "Leaderboard: shared propagation code 0.711, rank 46 0.71360, rank 17 0.71841, supervised rerankers 0.72561 (rank 4) and 0.72985 (rank 1). Rank 8 gained about 0.001 by using the forum's propagation score as its preliminary candidate ranking.",
+      "transfer": "When a strong heuristic score becomes public in a link prediction or recommendation task, do not tune it as the final ranking. Use it to cut each query to 30 to 50 candidates, hide known positives to label those candidates, and train a tree ensemble on the heuristic scores plus pair features.",
+      "ranks": [1, 4, 5, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "quote": "For supervised learning we want to generate a list of \"good\" and \"bad\" user pairs (X, Y).",
+          "note": "Comment by Akulov Yaroslav (rank 1). The same thread holds the comments of ranks 4, 46 and 92."
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/2954/Predicting%20missing%20connections%20in%20a%20directed%20graph.pdf",
+          "quote": "Best I can tell this accounts for about 0.001 difference in my leader board score.",
+          "note": "Section 'Rank' of the 8th place description, on using the forum's propagation score as the preliminary ranking"
+        },
+        {
+          "url": "https://github.com/echen/link-prediction",
+          "note": "README of the 5th place author: candidate pruning by random-walk scores, then a random forest on about 30 features"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/bing-xu-it-seems-supervised-learning-always-got-be",
+          "quote": "a single local PageRank can achieve a score of 0.71644",
+          "note": "Rank 17, unsupervised only"
+        },
+        {
+          "url": "https://www.kaggle.com/c/FacebookRecruiting/discussion/2082",
+          "quote": "The code below gives a score of 0.711. So its the new 0!",
+          "note": "Opening post of the thread with the shared propagation code"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/leaderboard",
+          "note": "Scores of ranks 1, 4, 17, 34 to 49"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["link prediction", "learning to rank", "two-stage", "candidate generation", "reranker", "personalized pagerank", "edgerank", "public baseline as feature", "pointwise ranking", "missing edges"]
+    },
+    {
+      "id": "FacebookRecruiting/i2",
+      "title": "Ranks 6 and 8 made their own held-out set by deleting edges from non-test nodes and scored MAP@10 locally, while two lower-ranked competitors wrote that they could only judge a change by submitting it",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 6 removed outgoing edges at random from nodes outside the test set and chose his four weights by MAP@10 on that set. Rank 8 deleted edges from non-test nodes and computed an expected MAP@10 from the out-of-bag predictions of his random forest, and tuned Mtry by hand on MAP@10. Rank 5 deleted random edges of the training graph to form a validation set on which he compared his models. Rank 1 deleted 4% of random edges and used them as training labels, and does not describe a local score.",
+      "field_did": "A competitor who finished 70th wrote during the competition that he had no test set and no trustworthy way to measure his model without submitting. Rank 122 wrote that the only way to iterate on a solution was to submit it. Rank 46 sampled 25,000 existing edges and 25,000 non-edges, saw that this does not resemble the real distribution, and asked the forum how to build the sets. Rank 17 wrote that nothing shows whether a sampling is correct.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The competition gives no labels at all, only a graph with holes. A competitor without a local score has the limited daily submissions as his only feedback, so he cannot tune weights, select features or train a learner. Deleting edges from nodes that are not test nodes gives both the labels and a score, and it keeps the real missing edges from being used as negatives.",
+      "impact": null,
+      "transfer": "When a competition provides no labels and the test items were made by hiding part of the data, apply your own hiding step to items outside the test set before any modelling, and use the hidden part as both validation target and training labels.",
+      "ranks": [1, 5, 6, 8],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "quote": "Parameters were selected by computing the MAP@10 on a separate validation set,",
+          "note": "Comment by Miguel (rank 6)"
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/2954/Predicting%20missing%20connections%20in%20a%20directed%20graph.pdf",
+          "quote": "This expected MAP@10 depended greatly on the sampling procedure used for edge removal.",
+          "note": "Section 'Random Forest' of the 8th place description"
+        },
+        {
+          "url": "https://www.kaggle.com/c/FacebookRecruiting/discussion/2042",
+          "quote": "Didn figure yet a thurstable way to measure my model performance without submiting.",
+          "note": "Reply by Leustagos (rank 70) to the question of rank 46"
+        },
+        {
+          "url": "https://www.kaggle.com/c/FacebookRecruiting/discussion/2068",
+          "note": "Rank 122: no subset of the correct graph is given, so the only way to iterate is to submit"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/bing-xu-it-seems-supervised-learning-always-got-be",
+          "quote": "there are no obvious sign to show whether your sampling is correct or not.",
+          "note": "Rank 17"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["local validation", "holdout", "edge removal", "no labels", "self-supervised labels", "map@10", "out-of-bag", "oob"]
+    },
+    {
+      "id": "FacebookRecruiting/i3",
+      "title": "The 8th place author reverse engineered the organizers' edge-removal rules until his sampled nodes matched the test nodes' degree distribution, where others deleted edges by a guessed rule",
+      "category": "data_understanding",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 8 compared the follower and leader counts of the test nodes with those of his own sampled nodes and adjusted the sampling until they matched almost perfectly: draw a random node, reject it if it is a test node or has 0 followers or 0 leaders, pick one of its edges in either direction at random, reject if the other end has only one edge, and repeat until 262,588 nodes are collected. He did this because adding the node's connection count as a feature always hurt, so the training rows had to come from the same distribution instead.",
+      "field_did": "Rank 51 took nodes 2 to 3 hops from the test nodes and removed about 30% of their edges, and said he was unlucky at this step. Rank 46 sampled random edges and random non-edges. Rank 17 did not know how to split positives and negatives. Among the gold teams, rank 1 deleted 4% of edges at random and rank 5 deleted random edges and wrote that a set mimicking the test distribution would have been better, so the exact replication is one team's extra step, not a common trait of the top.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The test nodes are not a uniform sample: one competitor observed that they seem to have more edges than other nodes, and rank 5 found relatively more users with zero followees among them. The accuracy of the prediction falls with the number of connections of a node, so a training set with another degree mix teaches the ranker the wrong trade-offs. Rank 8 reports that before the match his local MAP@10 was usable only as a relative figure.",
+      "impact": "About 0.002 MAP@10 between a close and a perfect match of the sampling, by the author's own estimate (he does not say on which set). His leaderboard row is missing from the extract: his score lies between 0.72027 (rank 9) and 0.72198 (rank 7), at most 0.0026 above rank 11.",
+      "transfer": "When the organizers made the test set by a hidden sampling or masking step, compare simple statistics of the test items (degree, history length, counts) with those of your own simulated items and change your procedure until the distributions match, and keep the real test items out of the simulated set.",
+      "ranks": [8],
+      "evidence": [
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/2954/Predicting%20missing%20connections%20in%20a%20directed%20graph.pdf",
+          "quote": "it would be critical to try to replicate the same edge removal process that was used by the competition administrators",
+          "note": "Section 'Edge Removal', with the full list of rules a to g"
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/2954/Predicting%20missing%20connections%20in%20a%20directed%20graph.pdf",
+          "quote": "your learner will be trying to classify the real final missing edges as fake",
+          "note": "Rule b of the edge removal: test nodes are excluded from the sampled nodes"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "quote": "I figured that if I could not introduce the connection count then I better be working from the same distribution.",
+          "note": "Brady Benware's reply in his thread, where he also gives the 0.002 estimate. OnTheFly (rank 51) describes his 30% removal in the same thread."
+        },
+        {
+          "url": "https://github.com/echen/link-prediction",
+          "note": "The 5th place author notes the different share of zero-followee and zero-follower users among the test nodes and says he did not build a matched validation set"
+        },
+        {
+          "url": "https://www.kaggle.com/c/FacebookRecruiting/discussion/2042",
+          "quote": "It's interesting that the vertices in test.csv seem to have more edges than vertices not in test.csv.",
+          "note": "Reply by Omar Wu Gui during the competition"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["reverse engineering", "test set construction", "sampling", "degree distribution", "adversarial validation", "distribution matching", "edge removal", "train test shift"]
+    },
+    {
+      "id": "FacebookRecruiting/i4",
+      "title": "Gold-zone feature sets kept link direction and path type apart (a follow-back flag, counts per direction pattern), where the unsupervised scores folded direction into one fixed rule",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 used a flag for whether the candidate already follows the user and computed common friends, common followers and common neighbours separately, normalized in several ways (by A, by B, as Jaccard and others). Rank 4 used a reverse-link flag, nine counts of link-direction pairs (forward, reverse, bidirectional) between the two nodes and ratios of three-step paths by type. Rank 8 built one feature per recommender type (F, LL, LF, FL, FF and eight three-step types), each normalized inside the local network. Rank 5 reports that the follow-back flag worked well on its own and came second in the random forest's importance after the PageRank scores. Rank 6 gave forward and backward arrivals their own weight at each path length.",
+      "field_did": "The shared propagation code treats direction with one hand-set rule (a node reached over a backward link passes its credit on and keeps none, any other node keeps half). Rank 92's rooted PageRank walked both directions through one modified transition matrix and rank 46 used a localized PageRank and an SVD of the adjacency matrix. None of the lower-ranked posts read describes separate features or weights per direction pattern.",
+      "contrast_basis": "cross_writeup_absence",
+      "why_it_mattered": "In a follower graph the two directions mean different things: a user who is followed by the candidate, or who shares followers with it, is related to it in another way than one who follows the same accounts. One mixed score has to fix the relative value of these patterns in advance. Separate counts let the learner, or a tuned weight, find how strongly each pattern predicts a deleted edge.",
+      "impact": null,
+      "transfer": "When the graph of a link prediction task is directed, compute neighbourhood overlap and path counts once per direction pattern (in-in, in-out, out-in, out-out, and the reciprocal edge as its own flag) instead of on the undirected graph, and let the model weigh them.",
+      "ranks": [1, 4, 5, 6, 8],
+      "evidence": [
+        {
+          "url": "https://github.com/echen/link-prediction",
+          "quote": "one feature that worked quite well on its own was whether the destination node already follows the source.",
+          "note": "README of the 5th place author, with the feature list and the importance ranking"
+        },
+        {
+          "url": "https://storage.googleapis.com/kaggle-forum-message-attachments/2954/Predicting%20missing%20connections%20in%20a%20directed%20graph.pdf",
+          "note": "Section 'Feature Extraction': the 13 recommender types and the connect-back probabilities"
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "note": "Feature lists in the comments of Akulov Yaroslav (rank 1) and Glen Koundry (rank 4), the score formula of Miguel (rank 6), and the rooted PageRank of rank 92"
+        },
+        {
+          "url": "https://www.kaggle.com/c/FacebookRecruiting/discussion/2082",
+          "note": "The propagation rule of the shared code"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["directed graph", "follow back", "reciprocity", "triadic closure", "common neighbors", "motif counts", "jaccard", "path features", "followers", "followees"]
+    },
+    {
+      "id": "FacebookRecruiting/i5",
+      "title": "An unsupervised random walk reached rank 6 with four direction and length weights tuned on MAP@10 of a held-out set, where the shared propagation code used constants set by hand",
+      "category": "metric_optimization",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 6 scored each candidate by a weighted sum of the probabilities of walks of length 1 to 3, with separate weights for a forward and a backward last step, fixed the two weights of length 1 at 1 and searched the other four for the best MAP@10 on his validation set of removed outgoing edges. He found that linear classifiers fitted on the same probabilities were worse than this direct search.",
+      "field_did": "The shared code used constants set by hand (keep half, three rounds) and scored 0.711. Rank 92 reports that the parameters of his rooted PageRank barely changed the result and that he had no time to prepare good training and validation data. Rank 17's single local PageRank scored 0.71644. Rank 5, a gold team, tried other follower and followee weights in the walk and kept the defaults, but used the walk only as an input to a random forest.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "With a local MAP@10 the relative value of a two-step and a three-step path in each direction can be measured instead of assumed, and a search over only four numbers on the competition metric leaves little room to overfit the held-out set. It shows that most of the gap between the shared code and the gold zone was in how the path types were weighted, not in the learner: the method ran in 10 minutes on a laptop and beat every other unsupervised entry read.",
+      "impact": "Leaderboard 0.72257 for rank 6, against 0.711 for the shared propagation code and 0.71841 for rank 17, who names only unsupervised methods. The methods differ in more than the tuning, so the difference is not an ablation.",
+      "transfer": "When a heuristic ranking has a handful of free weights and the metric is a ranking metric such as MAP@K, search the weights directly on the metric over a held-out set before building a learned model, and restart the search from several points because the surface has local optima.",
+      "ranks": [6],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "quote": "The ranking is based on a weighted sum of random walks on the graph, with lengths ranging from 1 to 3.",
+          "note": "Comment by Miguel (rank 6), which also says that linear classifiers were worse than the direct search on MAP@10. Axel (rank 92) writes in the same thread."
+        },
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/bing-xu-it-seems-supervised-learning-always-got-be",
+          "note": "Rank 17: single local PageRank 0.71644"
+        },
+        {
+          "url": "https://www.kaggle.com/c/FacebookRecruiting/discussion/2082",
+          "note": "Constants of the shared propagation code and its score"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["random walk", "weight tuning", "direct metric optimization", "map@k", "unsupervised", "path weights", "katz-like", "simple model"]
+    },
+    {
+      "id": "FacebookRecruiting/i6",
+      "title": "On the winner's features boosted trees scored about 0.010 to 0.014 above a random forest, the learner that three other gold teams used",
+      "category": "model_architecture",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 1 trained three learners on the same candidate pairs and features: MatrixNet classification (Yandex's boosted trees), R gbm classification, and R randomForest regression. The rank 3 competitor confirmed in the same thread that R gbm gave him a very similar score, 0.72626, which is his leaderboard score.",
+      "field_did": "The configuration without the idea is the random forest on the same features, at 0.71618. Ranks 4, 5 and 8 submitted random forests, and rank 5 says he did not try gradient boosted trees for lack of time. No lower-ranked post that was read used a boosted model, and none used a random forest either, so the sources show this choice only inside the gold zone.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The features are correlated counts and scores of one neighbourhood, and the classes are heavily imbalanced before resampling. The winner gives no explanation for the difference. Ranks 4 and 8 reached 0.7256 and about 0.72 with random forests on other features, so the result is specific to his feature set and his use of the forest in regression mode.",
+      "impact": "MatrixNet 0.72985, R gbm 0.72627, R randomForest regression 0.71618 on the same features. 0.72985 equals rank 1's leaderboard score. The post does not say on which set the other two were measured.",
+      "transfer": "When a reranker on engineered pair features is a random forest, train a gradient boosted model on the same rows before adding features: here the difference between R gbm and the random forest (0.0101) was as large as the distance between rank 1 and rank 10 (0.0102).",
+      "ranks": [1],
+      "evidence": [
+        {
+          "url": "https://www.kaggle.com/competitions/FacebookRecruiting/writeups/brady-benware-curious-minds-want-to-know",
+          "note": "Comment by Akulov Yaroslav (rank 1) with the three scores, and the reply by Owen (rank 3) on R gbm at 0.72626"
+        },
+        {
+          "url": "https://github.com/echen/link-prediction",
+          "note": "The 5th place author lists gradient boosted trees among the things he did not try"
+        }
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["gbm", "gradient boosting", "matrixnet", "random forest", "model comparison", "reranker"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-31",
+    "model": "fable",
+    "sources_fetched": 10,
+    "limitations": "The leaderboard extract stops at rank 49 and leaves out ranks 5 and 8, so those two teams' names and scores are not confirmed there. Rank 8 is the author's own statement. Rank 5 of the 'My solution' post comes only from the index entry, its author's README says no more than that he won one of the prizes, and the body of his Kaggle post did not load (the README of his repository, which is the text of his blog post, was read instead). Ranks 2, 3, 7, 9 and 10 have no write-up. Rank 3 left only two sentences about R gbm, which are recorded under rank 1. The ranks of the forum authors at 51, 70, 92 and 122 are the labels that the forum pages show next to their names, and their scores are unknown. The leaderboard page does not say whether its scores are public or private, and the bronze cutoff was not visible. The scores quoted for the shared propagation code and for single methods are the authors' own figures, and the posts do not say on which leaderboard they were read. Team count and metric are from the overview page and agree with the index row. Two web searches found no third-party recap and no further write-up of this competition."
+  }
+}

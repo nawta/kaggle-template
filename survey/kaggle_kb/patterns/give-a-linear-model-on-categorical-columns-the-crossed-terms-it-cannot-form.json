@@ -1,0 +1,49 @@
+{
+  "id": "give-a-linear-model-on-categorical-columns-the-crossed-terms-it-cannot-form",
+  "title": "When the learner is linear on categorical columns, give it the crossed terms it cannot form: pairs of fields, or an attribute crossed with the entity ID",
+  "statement": "When the learner is a linear or additive model on categorical columns (a hashed online logistic regression on click logs, a bias model for a user-package matrix, one pooled linear model on the residuals of many store-item series), some top entries added crossed terms, so that the weight of one field's value can differ with the value of another: degree-2 conjunctions of the fields in the Display Advertising Challenge (0.46282 to 0.45007 public for the single online logistic regression of rank 5, and 0.46224 to 0.44956 private between the linear model and Poly2 in the paper of rank 1), one learned weight per user and package group in R Package Recommendation Engine (rank 2), and calendar indicators crossed with item and with store in Walmart Recruiting II: Sales in Stormy Weather (rank 1). The configurations without the idea are single hashed values with no conjunctions (the Display Advertising public script, 0.46902 public) and one coefficient shared by all users (the baseline regression of the R competition). The crossed terms did not work for everyone who added them: in the Display Advertising Challenge a commenter saw severe overfitting over 3 epochs and rank 40 reports that quadratic features did not help his Vowpal Wabbit model.",
+  "applies_when": "Signals: the model is linear or additive in indicator columns, so it has one weight per value of a field; the effect of a field plausibly depends on another field (which ad on which site, which subject area for which user, which weekday for which product); the baseline has no crossed terms or one coefficient shared across all entities. What the records show, with the limit each one states. In the Display Advertising Challenge (Criteo) rank 5 added poly-2 features to his online logistic regression and went from 0.46282 to 0.45007 public with one model. Rank 3 generated quadratic and polynomial features for Vowpal Wabbit inside feature groups and made no joins among collinear features. The paper of rank 1 measures the same step on its features: 0.46224 private for the linear model and 0.44956 for Poly2. The public script hashed single strings of value plus column with no conjunctions and scored 0.46902 public. Adding the terms was not enough by itself: a commenter in the script's thread who added pairwise conjunctions reports severe overfitting over 3 epochs, rank 40 reports that quadratic features did not help his VW model, and a participant at 0.46x reports little gain. The team at rank 14, which the insight calls a silver team, did get quadratic and cubic terms to work (0.452 single), so by the insight the gap is against the public script and the teams below the silver zone. A repository built on the public script reports 0.46881 to 0.45308 private after several changes together (Adagrad, quadratic interactions, count-based features and different hashing), which does not isolate the conjunctions (criteo-display-ad-challenge/i3). In the paper of rank 1, on the same simplified features as the linear model and Poly2, the field-aware factorization machine, which was rank 1's main model, scored 0.44603 private, better than Poly2 (criteo-display-ad-challenge/i1). Click-Through Rate Prediction (Avazu) shows both sides: at rank 3 an FTRL with 82 selected interactions scored 0.38153 private against 0.38166 for its field-aware factorization machine on the same engineered features, while rank 2 notes that its factorization machine beat Vowpal Wabbit with manually built 2-way interactions, and rank 105 reports that interactions or quadratic features, which had worked for him on Criteo, generalized poorly there (avazu-ctr-prediction/i1). In R Package Recommendation Engine, where by the insight there are 52 users, the crossed term joins the user with a group of packages. Models 3 and 4 of rank 2 add to the bias model one learned weight for each pair of user and LDA topic of the package and for each pair of user and CRAN task view of the package, with an 'unknown' group for packages without one. Rank 4 computed one maintainer affinity per user and maintainer, which its slide defines as 'the installed package percent of a given maintainer for an user', and added it to the kNN score with weight 0.25; that is a computed share and not a learned weight. In the training file task views and maintainers appear as numbers per package, and the baseline regression (rank 2's model 1) takes the logs of the two counts with one coefficient shared by all users and leaves the Maintainer column out of its formula. The insight gives no score for the step, and whether teams below rank 4 crossed these attributes with the user is not established (R/i4). In Walmart Recruiting II: Sales in Stormy Weather the crossed terms join the calendar with the series: the residual model of rank 1, which the insight describes as one pooled linear model, has weekday, weekend, holiday and their combinations crossed with item and with store, date parts (year, month, day) crossed with item and with store, and seven Black Friday indicators (-3 to +3 days) crossed with item and with store, and its author names weekday as the most important feature. Lower down, rank 30's kNN on the date has no weekday or holiday term, the participant labelled 53rd used year, month and day in a random forest, and the participant labelled 68th had weekday dummies and store x weekend in a forest per item, so nothing shared across items. Two teams that the insight calls silver had part of it: rank 19 used day of week and an early or late in month flag, and rank 11 added a weekday ratio late (about 0.00125) and corrected Christmas and Thanksgiving by hand. None of them describes holiday or Black Friday offsets crossed with item and store, and the insight gives no score for the crossed terms (walmart-recruiting-sales-in-stormy-weather/i6). For interaction columns given to a GBDT, see build-interaction-columns-of-order-two-to-four-for-the-gbdt-on-anonymized-columns-and-select-among-them; for a model family that learns the pairwise terms of hashed fields itself, see test-ffm-and-gbdt-on-click-rate-features-against-the-hashed-linear-model-on-click-logs; and for rare levels of the crossed columns, pool-the-rare-levels-of-a-categorical-before-encoding-it.",
+  "how_to_apply": [
+    "Score the model on the single fields first as the control: the Display Advertising public script hashed single strings of value plus column and scored 0.46902 public, and the linear model in the paper of rank 1 scored 0.46224 private.",
+    "Add the pairwise crosses and choose which fields to join: Display Advertising rank 3 generated quadratic and polynomial features inside feature groups and made no joins among collinear features.",
+    "Where each entity has many labelled rows, cross the entity ID with a grouping of the items so that the entity gets its own weight per group: one weight per user and LDA topic and per user and task view at R rank 2, with an 'unknown' group for packages that have none.",
+    "For many series in one pooled linear model on the residual of a per-series level, cross the calendar indicators with the series keys: weekday, weekend and holiday, date parts and seven Black Friday indicators from -3 to +3 days, each crossed with item and with store, at Walmart Sales in Stormy Weather rank 1.",
+    "Do not read one failed run as the answer in either direction: on the Display Advertising data a commenter in the public script's thread who added pairwise conjunctions reports severe overfitting over 3 epochs and rank 40 reports that quadratic features did not help his VW model, while rank 5 went from 0.46282 to 0.45007 public with poly-2 on his own online logistic regression."
+  ],
+  "anti_pattern": "A linear model with one weight per single value and no crossed term (the Display Advertising public script, 0.46902 public), or one coefficient shared by all users for an attribute of the item (the logs of the task-view and maintainer counts in the baseline regression of the R competition). In Walmart Sales in Stormy Weather the participant labelled 68th had weekday dummies and store x weekend in a forest per item, so nothing was shared across items, and rank 30's kNN on the date has no weekday or holiday term.",
+  "domains": [
+    "tabular",
+    "recsys",
+    "time_series"
+  ],
+  "categories": [
+    "feature_engineering"
+  ],
+  "supporting_insights": [
+    "criteo-display-ad-challenge/i3",
+    "R/i4",
+    "walmart-recruiting-sales-in-stormy-weather/i6",
+    "avazu-ctr-prediction/i1",
+    "criteo-display-ad-challenge/i1"
+  ],
+  "evidence": [],
+  "tags": [
+    "crossed terms",
+    "feature crosses",
+    "conjunctions",
+    "poly-2",
+    "quadratic features",
+    "hashed logistic regression",
+    "online logistic regression",
+    "vowpal wabbit",
+    "user by category weight",
+    "user-specific coefficient",
+    "calendar crossed with item and store",
+    "pooled linear model",
+    "bias model",
+    "click-through rate",
+    "interaction terms for linear models",
+    "交差特徴量",
+    "線形モデル"
+  ]
+}

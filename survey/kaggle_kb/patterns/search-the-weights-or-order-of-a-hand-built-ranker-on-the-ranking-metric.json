@@ -1,0 +1,39 @@
+{
+  "id": "search-the-weights-or-order-of-a-hand-built-ranker-on-the-ranking-metric",
+  "title": "When a ranking is assembled from a few hand-built scores, search their weights or their order on the ranking metric over a held-out set instead of setting them by hand",
+  "statement": "When the submitted ranking is assembled by a rule from a few hand-built scores (walk probabilities per path type, count tables per key) and the metric is MAP@K, two entries in the records searched the free part of that rule against held-out data: Facebook Recruiting Competition rank 6 searched four weights of a random walk for the best MAP@10 on his validation set, and Expedia Hotel Recommendations rank 6 evolved the order and repetition of 27 count-table entries on validation. The shared code in both competitions set them by hand: constants in the shared propagation code, four hand-picked keys with fixed weights in the public script. Neither record isolates the search, because the two entries differ from the shared code in more than the tuning.",
+  "applies_when": "Signals: the ranking comes from a handful of scores or lookup tables that a rule combines, the rule has a few free numbers or an order (a weight per path type, which table fills the next slot), and a held-out set can be scored locally with the competition's MAP@K. Facebook Recruiting Competition (MAP@10): rank 6 scored each candidate by a weighted sum of the probabilities of walks of length 1 to 3, with separate weights for a forward and a backward last step, fixed the two weights of length 1 at 1 and searched the other four for the best MAP@10 on his validation set of removed outgoing edges. He found that the weights of linear machines fitted on the same probabilities were not as good as this direct search. The leaderboard has 0.72257 for rank 6, against 0.711 for the shared propagation code, whose constants were set by hand (keep half, three rounds), and 0.71841 for rank 17, whose post names only unsupervised methods; the methods differ in more than the tuning, so the difference is not an ablation. Two accounts of the same record stand on the other side: rank 92 reports that the parameters of his rooted PageRank barely changed the result, and also that he had no time to prepare good training and validation data, and rank 5 tried other follower and followee weights in the walk and kept the defaults, but used the walk only as an input to a random forest (FacebookRecruiting/i5). Expedia Hotel Recommendations (MAP@5): rank 6 scored every group-by counter on validation and then evolved an ordered list of 27 counter entries in which a counter may repeat (the leak counter 4 times) and each entry adds only the first of its candidates that is not yet among the five guesses of that search. The public script used four hand-picked keys with fixed weights, and each key filled as many of the five slots as it could before the next key was asked. Rank 6 says that his results jump significantly after the one-candidate rule and gives no number; his posted list scored 0.45776 on full validation and about 0.50395 on public, and he says it was not his best run. Rank 590 built a similar, shorter counter list with similar single-counter scores and got about 0.38 on the public leaderboard when he combined them, without the one-candidate rule. Expedia rank 46 is a counterexample to the one-candidate rule: he stacked 28 layers of counter models and reports that one vote per layer scored worse in his ladder (expedia-hotel-recommendations/i5).",
+  "how_to_apply": [
+    "Build a held-out set (in Facebook Recruiting rank 6 validated on removed outgoing edges) and score the competition's MAP@K on it locally.",
+    "Score each component on that set alone first, as Expedia rank 6 did with every group-by counter, so that you know what each one gives before you combine them.",
+    "List the free numbers of the combination rule and reduce them by fixing a scale (the two length-1 weights at 1 at Facebook Recruiting rank 6), then search the rest on the metric itself.",
+    "Where the output is a list of K different guesses, let the search also decide the order in which the components fill the slots and whether a component may come back, and test a rule under which each component adds one new candidate per pass against letting it fill every slot it can.",
+    "Compare the searched rule with a model fitted on the same scores on the same held-out set (at Facebook Recruiting rank 6 the weights of linear machines were not as good), and restart the search from several starting points."
+  ],
+  "anti_pattern": "Taking the constants or the key priorities of the shared code as given. In Facebook Recruiting Competition the shared propagation code used constants set by hand and scored 0.711. In Expedia Hotel Recommendations the public script used four hand-picked keys with fixed weights and let each key fill as many of the five slots as it could. The records do not show how many teams kept these settings.",
+  "domains": [],
+  "categories": [
+    "metric_optimization",
+    "retrieval_candidates"
+  ],
+  "supporting_insights": [
+    "FacebookRecruiting/i5",
+    "expedia-hotel-recommendations/i5"
+  ],
+  "evidence": [],
+  "tags": [
+    "map@k",
+    "map@10",
+    "map@5",
+    "direct search on the metric",
+    "hand-set weights",
+    "count tables",
+    "counter order",
+    "random walk weights",
+    "heuristic ranker",
+    "evolutionary search",
+    "held-out set",
+    "one candidate per pass",
+    "評価指標の直接最適化"
+  ]
+}

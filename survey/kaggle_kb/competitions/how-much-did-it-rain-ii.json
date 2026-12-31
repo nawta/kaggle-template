@@ -1,0 +1,367 @@
+{
+  "schema_version": 1,
+  "slug": "how-much-did-it-rain-ii",
+  "title": "How Much Did It Rain? II",
+  "url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii",
+  "year": 2015,
+  "kind": "research",
+  "domains": ["signal_sensor", "time_series", "tabular"],
+  "task_types": ["regression"],
+  "traits": ["noisy_labels", "low_signal_to_noise", "temporal_split", "cv_lb_mismatch"],
+  "metric": "Mean Absolute Error",
+  "n_teams": 587,
+  "summary": "Predict the hourly total of a rain gauge from the 1 to 19 polarimetric radar scans taken at irregular minutes of that hour over the gauge (22 radar columns per scan, about 1.18 million gauge-hours in train). Many gauge labels are physically impossible (clogged gauges, values of metres of rain), about 38% of the rows have no reflectivity reading (rank 339's figure), and the MAE is dominated by those labels: a constant prediction scores about 24.16 on the public leaderboard and the best scores reported there are near 23.69. Train holds the first 20 days of each month and test the remaining days.",
+  "baseline": "The benchmark was the Marshall-Palmer estimate: rain rates computed from reflectivity and summed over the hour (a search summary names the host's sample script as its source). Two participants who rebuilt it report 24.069 (the USC report) and 24.01167 (rank 339, 377th place at that time), against 24.1578 for the constant 1.27. On top of it, rank 339 dropped gauge-hours above an outlier cutoff, collapsed each hour to one row of area-under-the-curve values after Marshall-Palmer conversion, and reached 23.93 with GBM. Ranks 25 and 30 fitted tree ensembles to summary statistics per hour. A public repository of a participant of unknown rank reports 23.78 to 23.82 for xgboost, without saying public or private. Rank 11 names a public script by Mark Landry that partitioned outliers from non-outliers. That script was not read.",
+  "what_separated_top": "Ranks 1 and 2 fed each hour's sequence of radar scans, not collapsed to one row, to a recurrent network (a 5-layer bidirectional RNN on the raw columns with dropin augmentation averaged over 61 test-time copies at rank 1, an LSTM on scans with Marshall-Palmer conversion in the code attributed to rank 2), while the other ranked teams whose solutions were read (ranks 4, 7, 11, 25, 30 and 339) fed per-hour features to tree models. Among these, ranks 4, 7 and 11 built richer features than the mean, std, min and max that ranks 25 and 30 describe, and rank 4 gained six places with a negative-weight blend.",
+  "leaderboard_note": "Private MAE: rank 1 24.70287, rank 2 24.70999, rank 4 24.71707, rank 11 24.73053 (last gold row in the extract), rank 49 24.76655, so the top 49 lie within 0.064. At rank 4 the same submission scores about 1.0 lower on public than on private (23.69622 public, 24.71707 private). That the outlier labels in each split set this level is the surveyor's reading. Rank 4 was 4th on both leaderboards. No source read reports a shake-up.",
+  "sources": [
+    {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/leaderboard", "kind": "leaderboard", "access": "fetched", "note": "Ranks 1 to 49 with scores. No write-up links and no team total were shown."},
+    {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/overview", "kind": "competition_page", "access": "fetched", "note": "Description only: no metric name, team count or timeline was returned."},
+    {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "kind": "index", "access": "fetched", "note": "Entry found at offset 760000: 587 teams, Mean Absolute Error, links for ranks 1, 2 and 11."},
+    {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion?sort=published", "kind": "kaggle_discussion", "access": "fetched", "note": "Discussion list. The only thread with solutions is 'Congratulations everyone!' (17766)."},
+    {"url": "https://github.com/lenguyenthedat/kaggle-for-fun", "kind": "github", "access": "fetched", "note": "A participant of unknown rank: xgboost versions at MAE 23.81617, 23.78276 and 23.77988. The README does not say public or private."}
+  ],
+  "solutions": [
+    {
+      "id": "how-much-did-it-rain-ii/r1",
+      "rank": 1,
+      "team": "PuPa",
+      "medal": "gold",
+      "score": "24.70287",
+      "sources": [
+        {"url": "https://simaaron.github.io/Estimating-rainfall-from-weather-radar-readings-using-recurrent-neural-networks/", "kind": "blog", "access": "fetched", "note": "Aaron Sim's own write-up. Fetched twice, the second time for the passages on validation and outliers."},
+        {"url": "https://github.com/simaaron/kaggle-Rain", "kind": "github", "access": "fetched", "note": "README of the winning code."},
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion/17766", "kind": "kaggle_discussion", "access": "fetched", "note": "Thread 'Congratulations everyone!', opened by PuPa."},
+        {"url": "https://medium.com/kaggle-blog/how-much-did-it-rain-ii-winners-interview-1st-place-pupa-aka-aaron-sim-48c9c24473c1", "kind": "blog", "access": "search_summary", "note": "Winner's interview. The direct fetch returned HTTP 403, so only the search summary was read."}
+      ],
+      "summary": "Aaron Sim treated each gauge-hour as a variable-length sequence of raw radar scans and trained stacked bidirectional vanilla RNNs end to end, with no feature engineering. Sequences were lengthened to a fixed length by duplicating scans at random time points ('dropin'), and each test prediction is the mean over 61 such augmentations. The winning submission is a weighted average of 30 models.",
+      "key_points": [
+        "5-layer stacked bidirectional vanilla RNN with ReLU units and dense layers after each stack, hidden sizes 64, 128, 256, 128, 64 from bottom to top. The output is the mean over all time steps of a one-unit ReLU layer",
+        "No feature engineering: the 22 raw columns of each scan, minutes past the hour included, linearly reduced to 16, with missing values set to zero",
+        "Dropin augmentation: sequences of 1 to 19 scans lengthened to a fixed length (19, 21, 24 and 32 tried, underfitting beyond 21) by duplicating vectors at random time points",
+        "Test-time mean over 61 dropin augmentations gave about 0.03 on the public leaderboard",
+        "Weighted average of 30 models, weights from public scores and prediction correlations. The best single model scored 23.6971 on public, which he puts at fifth place, and the worst in the ensemble 23.7123. The README says v1 and v2 alone would place 2nd or 3rd and their straight average 1st",
+        "Dropped his 20% holdout, stratified by the number of radar observations, trained on the full training set and validated on the public leaderboard with two submissions a day",
+        "Gauge-hours above 70mm excluded from training. Cutoffs from 53mm to 73mm were tried, and removing the filter had very little effect"
+      ],
+      "what_didnt_work": [
+        "Dropout at several rates and positions gave consistently poorer results",
+        "Temporal convolution and pooling layers performed worse than taking the mean over time steps",
+        "Mini-batches of 128 and more performed consistently worse than 64",
+        "LSTM units were no better than vanilla RNN units and slower to train",
+        "Dropin lengths above 21 time steps underfit",
+        "The local holdout: he came to distrust it during the competition"
+      ],
+      "stack": ["bidirectional-rnn", "vanilla-rnn", "relu", "dropin-augmentation", "tta", "adadelta", "theano", "lasagne", "weighted-average"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/r2",
+      "rank": 2,
+      "team": "author of the 2nd place code (luisandresilva); the leaderboard row shows a deleted account",
+      "medal": "gold",
+      "score": "24.70999",
+      "sources": [
+        {"url": "https://raw.githubusercontent.com/luisandresilva/Kaggle/master/Rain-II/rain_train.py", "kind": "github", "access": "fetched", "note": "Training script, dated 18 September 2015 in its header. It may predate the final submission."},
+        {"url": "https://github.com/luisandresilva/Kaggle/tree/master/Rain-II", "kind": "github", "access": "fetched", "note": "Folder listing: rain_cv.py, rain_test.py, rain_train.py. Only rain_train.py was read."},
+        {"url": "https://github.com/luisandresilva/Kaggle", "kind": "github", "access": "fetched", "note": "Repository page. The README says nothing about this competition."}
+      ],
+      "summary": "No write-up exists, so this entry is read from the training script that the solutions index attributes to rank 2. The script zero-pads each gauge-hour to 30 time steps of 24 features, converts reflectivity to Marshall-Palmer rain rates per scan, and trains one LSTM layer of 35 units with a linear output directly on mean absolute error. It runs a 50-fold loop that saves one checkpoint per fold.",
+      "key_points": [
+        "Sequence input of 30 time steps by 24 features per gauge-hour, zero-padded at the end, with no collapse to summary statistics",
+        "Per-scan domain transforms: (10^(dBZ/10)/200)^0.625 on the reflectivity columns and a dB-to-linear conversion on four more columns, plus the number of scans and the row mean as extra features",
+        "One LSTM layer of 35 units (sigmoid activation) and a linear dense output, loss mean absolute error, RMSprop, batch size 256, up to 100 epochs with early stopping at patience 5",
+        "The script applies no outlier cutoff to the gauge label. It only skips gauge-hours whose reflectivity is missing in every scan",
+        "50-fold KFold without shuffling: the same model object continues from fold to fold and the best weights of each fold are saved, 50 checkpoints in all"
+      ],
+      "what_didnt_work": [],
+      "stack": ["lstm", "keras", "mae-loss", "rmsprop", "marshall-palmer", "kfold-checkpoints", "zero-padding"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/r4",
+      "rank": 4,
+      "team": "S & A",
+      "medal": "gold",
+      "score": "24.71707",
+      "sources": [
+        {"url": "https://studio.m-anage.com/ams/96Annual/webprogram/Paper294204.html", "kind": "paper", "access": "fetched", "note": "Abstract of the talk at the 96th AMS Annual Meeting by Shize Su and A. Jacobs. Reached by the redirect from https://ams.confex.com/ams/96Annual/webprogram/Paper294204.html."}
+      ],
+      "summary": "Several xgboost models on more than 60 engineered features, blended with two deliberately weak Lasso models that carry negative weights. The xgboost ensemble alone would have been 10th on private, and the negative-weight blend moved it to 4th.",
+      "key_points": [
+        "Final blend = 1.19 * xgb ensemble - 0.065 * badLassoModelA - 0.125 * badLassoModelB: private 24.72996 (10th) to 24.71707 (4th), public 23.71083 to 23.69622 (4th)",
+        "The two Lasso models use 5 raw features and under 20% of the training data, train in under a minute, and score 24.1539 public and 25.16316 private alone, worse than the sample submission",
+        "Alex engineered 60+ features from the raw data. A single xgboost on them scored 23.71706 public and 24.73612 private",
+        "An ensemble of xgboost variants with slightly different features and parameters scored 23.71083 public and 24.72996 private",
+        "The authors credit the result mainly to the feature engineering, named first together with xgboost tuning, and to the blend trick, which they say earlier Kaggle competitions had already verified"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "lasso", "negative-weight-blending", "feature-engineering"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/r7",
+      "rank": 7,
+      "team": "Pedro Lima",
+      "medal": "gold",
+      "score": "24.72531",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion/17766", "kind": "kaggle_discussion", "access": "fetched", "note": "A short comment by Pedro Lima (pvlima) in the thread 'Congratulations everyone!'."}
+      ],
+      "summary": "A conventional xgboost solution built on spline-interpolated profiles of the radar readings over the hour. He reports that removing outliers and duplicates improved the result a lot, and that the winner's neural network was better by some distance.",
+      "key_points": [
+        "xgboost on spline-interpolated profiles of the readings within the hour",
+        "Removing outliers and duplicates 'improved a lot'",
+        "He wonders whether a neural network can learn to ignore the outliers, which his tree model could not do without the filter"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "spline-interpolation", "outlier-removal", "deduplication"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/r11",
+      "rank": 11,
+      "team": "Mike Kim",
+      "medal": "gold",
+      "score": "24.73053",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion/17766", "kind": "kaggle_discussion", "access": "fetched", "note": "Mike Kim's comment with attached code. The index lists it as https://www.kaggle.com/c/how-much-did-it-rain-ii/discussion/17766#100517."}
+      ],
+      "summary": "Ten xgboost models bagged over random seeds on a wide set of hand-built features taken from text and sequence tricks. The outlier gauge-hours were not thrown away: models trained on them predicted onto the non-outlier train and test rows to make meta-features.",
+      "key_points": [
+        "Bag of 10 xgboost models with different random seeds. He wanted to ensemble more and ran out of time",
+        "Outlier and non-outlier partition after Mark Landry's public code, with the outliers used as out-of-bag data whose predictions on the non-outlier train and test rows become meta-features",
+        "Missing-value pattern as signal: summary statistics of the NA indicator (NA = 1, non-NA = 0)",
+        "Cross Pearson correlations between columns on pairwise complete cases, and median, mean and SD summaries",
+        "TF-IDF followed by SVD and word-count-type features, adapted from public Crowdflower scripts",
+        "First and last values in time of the full feature vector"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "seed-bagging", "tfidf", "svd", "meta-features", "na-pattern-features"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/r25",
+      "rank": 25,
+      "team": "Artem",
+      "medal": "silver",
+      "score": "24.74266",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion/17766", "kind": "kaggle_discussion", "access": "fetched", "note": "One-sentence comment by rushter, who states rank 25. The leaderboard row at rank 25 is 'Artem'."}
+      ],
+      "summary": "By his own account a simple solution: many statistical features per gauge-hour, trained with extremely randomized trees.",
+      "key_points": [
+        "Each gauge-hour collapsed to statistical features such as mean, std and var",
+        "Extremely randomized trees as the only model named",
+        "He calls the solution simple and names no sequence model, no elaborate features and no blend"
+      ],
+      "what_didnt_work": [],
+      "stack": ["extra-trees", "summary-statistics"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/r30",
+      "rank": 30,
+      "team": "PietRohan",
+      "medal": "silver",
+      "score": "24.75017",
+      "sources": [
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion/17766", "kind": "kaggle_discussion", "access": "fetched", "note": "Short comment by Vopani (rohanrao) in the thread 'Congratulations everyone!'."},
+        {"url": "https://github.com/rohanrao91/Kaggle_Rain2", "kind": "github", "access": "not_accessed", "note": "Code link given in the comment. The fetch returned HTTP 404."}
+      ],
+      "summary": "xgboost on a few important variables with an H2O random forest on top, fed with many min, max, mean and SD aggregates per gauge-hour. The author sums it up as nothing fancy.",
+      "key_points": [
+        "xgboost on a few important variables",
+        "H2O random forest on top of the xgboost output",
+        "Many min, max, mean and SD variables per gauge-hour, and in his words 'Nothing fancy'"
+      ],
+      "what_didnt_work": [],
+      "stack": ["xgboost", "h2o", "random-forest", "summary-statistics", "stacking"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/r339",
+      "rank": 339,
+      "team": "Tyler Byers",
+      "medal": "none",
+      "sources": [
+        {"url": "https://raw.githubusercontent.com/tybyers/kaggle_howmuchdiditrain/master/kaggle_final_writeup.Rmd", "kind": "github", "access": "fetched", "note": "Final write-up of a course project, with every local and leaderboard score."},
+        {"url": "https://github.com/tybyers/kaggle_howmuchdiditrain", "kind": "github", "access": "fetched", "note": "Repository page: file list and the course context."},
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion/17766", "kind": "kaggle_discussion", "access": "fetched", "note": "The thread shows rank 339 next to his comment, which has no technical content."}
+      ],
+      "summary": "A solo course project with this recipe: drop gauge-hours above a cutoff and those without reflectivity, convert reflectivity with Marshall-Palmer, integrate the reflectivity columns and the main RhoHV, Zdr and Kdp columns over the hour by area under the curve, and fit CART and GBM on log(Expected + 1) with 10-fold CV. His CART and GBM scores on the leaderboard stayed near 23.93, for CART about 0.6 above its CV, and he finished in the bottom half.",
+      "key_points": [
+        "Each gauge-hour reduced to one row by the linear area under the curve of the reflectivity columns and the main RhoHV, Zdr and Kdp columns over the 60 minutes, after Marshall-Palmer conversion of reflectivity",
+        "Training excluded gauge-hours with Expected above 250 (in the code, while the text says 350) and those with no reflectivity, about 38% of the data",
+        "Reference points on the leaderboard: constant 1.27 scored 24.1578, Marshall-Palmer on mean reflectivity 24.01167 (377th place then), CART on the log target 23.93418, GBM with 500 trees and depth 4 23.93359",
+        "10-fold CV gave 23.30 for CART where the leaderboard gave 23.93, and the private score 'dropped considerably' while his position stayed about the same",
+        "Target log(Expected + 1) improved CART, and Gaussian GBM on the log target replaced Laplace GBM on the raw target"
+      ],
+      "what_didnt_work": [
+        "Spline integration over the hour was unbounded and was dropped (local MAE 36.883 for one variant)",
+        "Random forest was abandoned because a few trees took hours",
+        "A squared-distance term and more AUC terms in CART changed the CV by less than 0.005",
+        "He did not set the random seed per CV call and names this as a mistake",
+        "He lists as missed: starting earlier, using more of the polarimetric variables, filtering bad values with RhoHV, another way of flattening the hour, and more GBM tuning"
+      ],
+      "stack": ["gbm", "cart", "rpart", "marshall-palmer", "auc-aggregation", "log-target", "r"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/u1",
+      "rank": null,
+      "team": "Nitin Kamra and James Preiss (USC report, rank not stated)",
+      "medal": "unknown",
+      "sources": [
+        {"url": "https://nitinkamra1992.github.io/pdf/rain.pdf", "kind": "paper", "access": "fetched", "note": "Six-page report 'Predicting Rainfall with Polarimetric Radar Data'. It gives test MAE and no leaderboard rank."}
+      ],
+      "summary": "A report that filters outliers at the 95th percentile of the gauge label, converts every scan to nine physical rain-rate estimates (Marshall-Palmer and the Brandes Z, KDP and ZDR relations), sums them over the hour with time weights, and trains ridge regression and a 4-layer feedforward network on mean squared error. The network reached 23.897 on the test set against 24.069 for Marshall-Palmer, and the authors blame the summarization for the small gain.",
+      "key_points": [
+        "Each hour summarized to one row of 44 columns by a time-weighted sum of per-scan rain-rate estimates. The minutes column was discarded after that step and the RhoHV columns were not used",
+        "Feedforward network with hidden layers of 500, 100, 100 and 10 units trained on MSE 'since it is differentiable', with 5% held out: test MAE 23.897, Marshall-Palmer 24.069",
+        "Gauge-hours above the 95th percentile of the label and those with more than 20% of observations missing were removed from training",
+        "Ridge regression over 972 settings of Marshall-Palmer constants, outlier cutoffs and regularization moved the CV MAE by only about 0.08 (mean 23.945)",
+        "Models trained on the lower 85% of labels score 1 to 2 mm MAE there and 23.5 to 24.5 mm on the full data",
+        "The conclusion proposes feeding raw rain rates and times to a recurrent network as the next step"
+      ],
+      "what_didnt_work": [
+        "Logistic regression models to predict which gauge-hours are outliers, multiclass in 5-percentile bins and single-class at several thresholds, did not reach good accuracy",
+        "More than 48 hours of network training with random restarts did not generalize better"
+      ],
+      "stack": ["feedforward-nn", "ridge-regression", "marshall-palmer", "mse-loss", "matlab", "time-weighted-sum"]
+    }
+  ],
+  "insights": [
+    {
+      "id": "how-much-did-it-rain-ii/i1",
+      "title": "Ranks 1 and 2 fed the raw sequence of radar scans to a recurrent network, and the field collapsed each hour into summary statistics for tree models",
+      "category": "problem_framing",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 trained 5-layer bidirectional vanilla RNNs on the 22 raw columns of each scan, the minute stamp included, with no feature engineering, and read the answer as the mean of the per-step outputs. The code attributed to rank 2 pads each hour to 30 steps of 24 features and trains an LSTM of 35 units. The split runs inside the gold zone too: ranks 4, 7 and 11 used xgboost on per-hour features.",
+      "field_did": "Rank 25 built mean, std and var per hour for extremely randomized trees. Rank 30 built min, max, mean and SD for xgboost and an H2O random forest. Rank 339 integrated the reflectivity columns and the main RhoHV, Zdr and Kdp columns over the hour by area under the curve for CART and GBM. The USC report summed rain-rate estimates with time weights into one row, discarded the minutes column, and wrote that few learning algorithms can take variable-length data.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The gauge total is the integral of an unknown rain rate over an hour that the radar samples at irregular minutes. A fixed summary decides in advance how scans are weighted and combined. A recurrent network learns the rate from the polarimetric values and the integration over the gaps together, which the winner describes as an integration machine. The USC authors attribute their small gain over Marshall-Palmer to the summarization step and propose a recurrent network as the fix.",
+      "impact": "No ablation. Private MAE 24.70287 (rank 1) and 24.70999 (rank 2) against 24.72996 for the xgboost ensemble of rank 4 before its blend trick. On public the best single RNN of rank 1 scored 23.6971 against 23.71706 for the single xgboost of rank 4.",
+      "transfer": "When each sample is a short, irregularly timed sequence of sensor readings and the target is an accumulation over that window, train a sequence model on the raw readings with the time stamp as an input before investing in per-window aggregates, and keep the aggregate models for the blend.",
+      "ranks": [1, 2],
+      "evidence": [
+        {"url": "https://simaaron.github.io/Estimating-rainfall-from-weather-radar-readings-using-recurrent-neural-networks/", "quote": "I did not bother to implement any feature engineering.", "note": "Also: 'The RNN basically functions as an integration machine and is employed in a many-to-one fashion.'"},
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion/17766", "quote": "I used bidirectional (vanilla) recurrent neural networks exclusively (no xgboost).", "note": "PuPa's opening post. The comments of ranks 25 and 30 in the same thread describe the aggregate features."},
+        {"url": "https://raw.githubusercontent.com/luisandresilva/Kaggle/master/Rain-II/rain_train.py", "note": "get_samples builds arrays of shape (30, 24) per gauge-hour, and the model is LSTM(24, 35) followed by Dense(35, 1)."},
+        {"url": "https://nitinkamra1992.github.io/pdf/rain.pdf", "quote": "we need to summarize readings for each hour (ID) into one single fixed-length row", "note": "Section 3.4, and section 5 for the proposal of a recurrent network."},
+        {"url": "https://raw.githubusercontent.com/tybyers/kaggle_howmuchdiditrain/master/kaggle_final_writeup.Rmd", "note": "Area under the curve per Id, then CART and GBM."},
+        {"url": "https://studio.m-anage.com/ams/96Annual/webprogram/Paper294204.html", "note": "Rank 4: the scores 24.72996 (xgboost ensemble, private) and 23.71706 (single xgboost, public) used in impact."},
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/leaderboard", "note": "Final scores of ranks 1 and 2 used in impact."},
+        {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "note": "The index gives rank 2 to the repository luisandresilva/Kaggle. The script itself states no rank."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["rnn", "lstm", "bidirectional", "end-to-end", "variable-length sequence", "irregular sampling", "aggregation", "summary statistics", "radar", "gradient boosting"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/i2",
+      "title": "Dropin augmentation with a mean over 61 test-time copies was worth about 0.03 MAE to the winner, as much as separates rank 1 from rank 13",
+      "category": "augmentation",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 1 lengthened every sequence to a fixed length (19, 21, 24 and 32 steps were tried, and lengths beyond 21 underfit) by duplicating scans at random time points, trained on those random copies, and predicted each test gauge-hour as the mean over 61 different dropin copies. Models were then averaged again across 30 networks.",
+      "field_did": "Without the test-time mean the winner's own public score was about 0.03 worse. No other source read augments the sequences: the code attributed to rank 2 pads with zeros to 30 steps and trains on each hour once, rank 11 varied random seeds, rank 4 varied features and parameters, and the comments of ranks 25 and 30 mention no augmentation.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The winner presents dropin as loosely the opposite of input dropout and suggests that it could force the network to factor in the time intervals between scans, by teaching it to ignore readings whose interval is zero. The rest is the surveyor's reading. Sequences have 1 to 19 scans and the hour totals are noisy, so a deep network can memorize the few scan patterns of short sequences. Duplicating scans at random positions keeps the physical content of the hour and changes the path through the network, which regularized where dropout failed (dropout gave consistently poorer results), and the 61-fold mean removes the variance that the random copies add at test time.",
+      "impact": "About 0.03 on the public leaderboard (rank 1's statement). On the private leaderboard 0.03 above the winning 24.70287 falls between rank 12 (24.73091) and rank 13 (24.73308), by the surveyor's reading of the leaderboard.",
+      "transfer": "When inputs are short variable-length sequences that must be brought to a fixed length, lengthen them by duplicating random steps in place of zero padding, treat each random copy as an augmentation, and average many copies at test time. Check sequence lengths one at a time, because the winner underfit beyond 21 steps.",
+      "ranks": [1],
+      "evidence": [
+        {"url": "https://simaaron.github.io/Estimating-rainfall-from-weather-radar-readings-using-recurrent-neural-networks/", "quote": "Implementing this procedure led to a large improvement (~0.03) in the public leaderboard score.", "note": "Section on test-time augmentation. Also: 'I took the mean of 61 separate rain gauge predictions'."},
+        {"url": "https://github.com/simaaron/kaggle-Rain", "quote": "This creates 61 randomly augmented copies of the preprocessed training and test data sets", "note": "README, augmentation step."},
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/leaderboard", "note": "Private scores of ranks 1, 12 and 13 for the comparison in impact."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["dropin", "test-time augmentation", "tta", "sequence augmentation", "padding", "regularization", "dropout alternative"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/i3",
+      "title": "The winner gave up his local holdout because the data hide calendar time and location, so no holdout can be made independent, trained on all data and validated on the public leaderboard",
+      "category": "validation_strategy",
+      "gap_type": "robust_validation",
+      "winners_did": "Rank 1 started with a 20% holdout stratified by the number of radar observations, came to distrust it during the competition, and by the end trained every model on the entire training set and chose models and ensemble weights from public leaderboard scores at two submissions a day. He notes that this is what one is usually told not to do.",
+      "field_did": "Rank 339 kept a 10-fold CV over gauge-hours with the outliers filtered out. For CART it read 23.30 where the leaderboard read 23.93. Further CART terms moved the CV only in the third decimal, and his GBM scored 23.93359 with 'no real improvement in leaderboard'. The USC report used 4-fold CV for its ridge grid search and a 5% holdout for early stopping of its network. No source read shows a team that lost places by trusting such a CV, and the rank 4 abstract does not state its validation.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Train is the first 20 days of each month and test the remaining days, which the winner calls more or less independent. Calendar time and location are omitted from the data, and for that reason he concludes that no local holdout can be truly independent of the rest of train. The surveyor's reading of the consequence: a random holdout shares days, and so storms, with its training part, so it cannot tell a model that generalizes to other days from one that memorizes the days it has, and the outlier labels make any small holdout noisy. The public leaderboard was drawn from the true test days, so it measured the right thing even at the price of a few bits of overfitting.",
+      "impact": null,
+      "transfer": "When the test set is a different block of time at the same sites and a local holdout cannot be made independent, find out how the split was made, check early whether holdout gains repeat on the leaderboard, and if they do not, spend the data on training and use a few disciplined submissions as the validation set.",
+      "ranks": [1],
+      "evidence": [
+        {"url": "https://simaaron.github.io/Estimating-rainfall-from-weather-radar-readings-using-recurrent-neural-networks/", "quote": "it is impossible to construct a local validation holdout subset that is truly independent", "note": "Validation section. Also: 'By the end of the competition I was training my models using the entire training set'."},
+        {"url": "https://raw.githubusercontent.com/tybyers/kaggle_howmuchdiditrain/master/kaggle_final_writeup.Rmd", "note": "10-fold CV scores next to the leaderboard scores: CART 23.3009 against 23.93418."},
+        {"url": "https://nitinkamra1992.github.io/pdf/rain.pdf", "note": "Sections 4.2 and 4.3: 4-fold CV and a 5% holdout."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["holdout", "public leaderboard as validation", "train on full data", "interleaved split", "days of month", "cv lb gap", "non-independent split"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/i4",
+      "title": "Rank 4 moved from 10th to 4th by blending two deliberately weak Lasso models with negative weights into its xgboost ensemble",
+      "category": "ensembling_stacking",
+      "gap_type": "novel_idea",
+      "winners_did": "Rank 4 submitted 1.19 * xgb ensemble - 0.065 * badLassoModelA - 0.125 * badLassoModelB. The Lasso models use 5 raw features and under 20% of the training data and score worse than the sample submission alone.",
+      "field_did": "Without the two Lasso terms the same xgboost ensemble scored 24.72996 on private, which is 10th. No other source read reports negative weights: rank 11 averaged 10 xgboost seeds, rank 30 stacked a random forest on xgboost, and rank 1 used a weighted average of 30 networks without stating the sign of the weights.",
+      "contrast_basis": "ablation",
+      "why_it_mattered": "The abstract gives no mechanism. The surveyor's reading: the weights sum to 1.0, so the blend pushes the xgboost prediction further away from a crude linear estimate, which amplifies the non-linear part that the trees learned and that shrinkage and averaging had damped. On a target where the absolute error is set by a heavy tail, that extrapolation paid off on both leaderboards.",
+      "impact": "Private 24.72996 to 24.71707 (10th to 4th). Public 23.71083 to 23.69622.",
+      "transfer": "When a blend of strong models has stalled, fit an unconstrained linear blend on out-of-fold predictions that includes a few cheap, biased models and allow negative weights, then confirm the gain on held-out data before trusting it.",
+      "ranks": [4],
+      "evidence": [
+        {"url": "https://studio.m-anage.com/ams/96Annual/webprogram/Paper294204.html", "quote": "these two bad Lasso models provided significant boosting to the ensemble score from 10th place to 4th place", "note": "The blend formula and all four scores are in the abstract."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "high",
+      "tags": ["negative weights", "blending", "bad model", "lasso", "xgboost", "extrapolation", "linear blend"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/i5",
+      "title": "Xgboost teams at ranks 4, 7 and 11 built 60+ features, spline profiles, or missingness and correlation features, where ranks 25 and 30 describe only mean, std, min and max",
+      "category": "feature_engineering",
+      "gap_type": "better_execution",
+      "winners_did": "Rank 4 engineered more than 60 features and names that effort first among its reasons for success. Rank 7 fed xgboost spline-interpolated profiles of the hour. Rank 11 added statistics of the missing-value pattern, cross-correlations between columns on complete pairs, first and last values in time, TF-IDF with SVD, and meta-features from models trained on the outlier gauge-hours.",
+      "field_did": "Rank 25 used mean, std and var with extremely randomized trees and calls it a simple solution. Rank 30 used min, max, mean and SD with xgboost and a random forest and calls it nothing fancy. Rank 339 used one area-under-the-curve value per column and found that extra terms changed his CV by less than 0.005.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "Moments of the scan values discard the order and timing of the scans and the pattern of missing readings, and both carry information about how long and how hard it rained and about whether the radar saw the gauge at all. Features that keep the shape of the hour recover part of what the sequence models of ranks 1 and 2 learned directly. The whole top 49 lies within 0.064 MAE, so such second-order information decides the medal tier.",
+      "impact": "No ablation. Private MAE 24.72996 for the xgboost ensemble of rank 4 before its blend, 24.72531 (rank 7) and 24.73053 (rank 11), against 24.74266 (rank 25) and 24.75017 (rank 30).",
+      "transfer": "When rows are aggregates of a short irregular sequence with many missing readings, add features of the shape over time (interpolated profile, first and last values), of the missingness pattern and of the correlations between channels before tuning the model on plain moments.",
+      "ranks": [4, 7, 11],
+      "evidence": [
+        {"url": "https://studio.m-anage.com/ams/96Annual/webprogram/Paper294204.html", "quote": "Alex developed 60+ awesome engineered features from the given raw data set", "note": "Abstract of the rank 4 talk."},
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion/17766", "quote": "XGBoost on few important variables and h2o-randomforest on top of that", "note": "Comments of rank 7 (spline profiles), rank 11 (feature list), rank 25 and rank 30 in the same thread."},
+        {"url": "https://raw.githubusercontent.com/tybyers/kaggle_howmuchdiditrain/master/kaggle_final_writeup.Rmd", "note": "CART variants with more terms: 23.3009, 23.3027, 23.3034, 23.2984 in 10-fold CV."},
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/leaderboard", "note": "Final scores of ranks 7, 11, 25 and 30 used in impact, and of ranks 1 and 49 for the spread."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "medium",
+      "tags": ["feature engineering", "spline interpolation", "missingness features", "na pattern", "cross-correlation", "tfidf svd", "summary statistics", "xgboost"]
+    },
+    {
+      "id": "how-much-did-it-rain-ii/i6",
+      "title": "The recurrent nets of ranks 1 and 2 did not depend on filtering the impossible gauge labels, while the USC squared-error network and the tree models of ranks 7 and 339 were trained with them cut",
+      "category": "loss_function",
+      "gap_type": "better_execution",
+      "winners_did": "The training script attributed to rank 2 optimizes mean absolute error directly and applies no cutoff to the gauge label. Rank 1 excluded gauge-hours above 70mm, tried cutoffs from 53mm to 73mm, and found that removing the filter had very little effect in either direction. The loss of rank 1 was not established from the pages read.",
+      "field_did": "The USC report minimized mean squared error because it is differentiable, found its models dominated by outliers, cut the labels at the 95th percentile, and then failed to train classifiers that predict the outliers. Rank 339 dropped labels above 250 in his code (his text says 350) and moved to a log target. Rank 7, in the gold zone with xgboost, reports that removing outliers and duplicates improved a lot and wonders whether a neural network can learn to ignore the outliers.",
+      "contrast_basis": "lower_rank_writeup",
+      "why_it_mattered": "The metric is an absolute error, whose optimum is a conditional median. Labels of metres of rain from clogged gauges do not move a median, so a model trained on absolute error can leave them in. A squared-error objective chases them, and the cutoff then becomes one more hyperparameter that changes what the model predicts for honest heavy rain. The USC ridge experiment shows how little the cutoff itself carries: 972 settings moved the CV MAE by about 0.08.",
+      "impact": null,
+      "transfer": "When the metric is MAE and the labels contain gross errors, train on the absolute error or another loss with a median optimum and test whether the outlier filter still changes anything, before spending time on tuning the cutoff or on predicting which labels are outliers.",
+      "ranks": [1, 2],
+      "evidence": [
+        {"url": "https://raw.githubusercontent.com/luisandresilva/Kaggle/master/Rain-II/rain_train.py", "note": "The model is compiled with the mean absolute error loss and RMSprop, and get_samples takes the label as it is. The script is dated September 2015 and may predate the final submission."},
+        {"url": "https://simaaron.github.io/Estimating-rainfall-from-weather-radar-readings-using-recurrent-neural-networks/", "quote": "this had very little effect on the performance of the model (positive or negative)", "note": "Preprocessing section, on the 70mm filter."},
+        {"url": "https://nitinkamra1992.github.io/pdf/rain.pdf", "quote": "Initial experiments revealed that MAE score of models is dominated by outliers.", "note": "Section 4.4, and section 4.3 for the MSE objective."},
+        {"url": "https://www.kaggle.com/competitions/how-much-did-it-rain-ii/discussion/17766", "quote": "removing outliers and duplicates improved a lot", "note": "Comment of rank 7."},
+        {"url": "https://raw.githubusercontent.com/tybyers/kaggle_howmuchdiditrain/master/kaggle_final_writeup.Rmd", "note": "Rank 339: the training code filters Expected above 250 while the prose says 350, and the target is log(Expected + 1)."},
+        {"url": "https://raw.githubusercontent.com/faridrashidi/kaggle-solutions/main/data/competitions.yml", "note": "The index gives rank 2 to the repository luisandresilva/Kaggle. The script itself states no rank."}
+      ],
+      "evidence_level": "primary",
+      "confidence": "low",
+      "tags": ["mae loss", "l1 loss", "label noise", "outliers", "clogged gauges", "outlier cutoff", "median regression", "mse", "robust loss"]
+    }
+  ],
+  "survey": {
+    "date": "2026-12-30",
+    "model": "claude-fable-5-2",
+    "sources_fetched": 15,
+    "limitations": "The metric and the team count (587) come from the index row, because the overview page returned the description only. Rank 3 has no write-up that the index, the discussion list or the searches found. Rank 2 has no write-up: the entry is read from one training script dated September 2015 that the index attributes to rank 2, the leaderboard row shows a deleted account, and rain_cv.py and rain_test.py were not read, so the final ensemble of rank 2 is unknown. Ranks 7, 25 and 30 are known only from comments of one to three sentences, and the code repository of rank 30 returned 404. The winner's interview on Medium returned 403 and was read as a search summary only. Mark Landry's public script, which rank 11 names as the source of the outlier partition, was not read. Rank 339 is the rank the thread shows next to Tyler Byers, and his write-up gives no final score. The USC report gives no leaderboard rank, and its test MAE is taken to be a leaderboard score without the report saying which. Medals follow the leaderboard extract, which marks ranks 1 to 11 gold and ranks 12 to 49 silver. Kaggle's rule applied to 587 teams would end silver at rank 29 and make rank 30 bronze. The 0.03 comparison in i2 mixes a public gain with private scores. The mechanisms in i2, i3, i4 and i6 are in part the surveyor's reading and not statements of the teams. i2, i3 and i4 say so where it applies, and i6 does not mark it."
+  }
+}
