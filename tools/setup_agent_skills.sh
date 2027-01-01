@@ -19,10 +19,13 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILLS_DIR="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
-DISCUSSION_REPO="${KAGGLE_DISCUSSION_SKILL_REPO:-git@github.com:nawta/Kaggle_Discussion_MCP.git}"
-WRITEUP_REPO="${KAGGLE_WRITEUP_SKILL_REPO:-git@github.com:nawta/Kaggle_WriteUp_SKILL.git}"
-MODEL_REPO="${KAGGLE_MODEL_SKILL_REPO:-git@github.com:nawta/Kaggle_Models_SKILL.git}"
-LEAKSCAN_REPO="${KAGGLE_LEAKSCAN_SKILL_REPO:-git@github.com:nawta/Kaggle_LeakScan_SKILL.git}"
+# 外部スキルの一覧: <スキル名>=<clone 元>
+EXTERNAL_SKILLS=(
+  "kaggle-discussion-sync=${KAGGLE_DISCUSSION_SKILL_REPO:-git@github.com:nawta/Kaggle_Discussion_MCP.git}"
+  "kaggle-writeup-fetch=${KAGGLE_WRITEUP_SKILL_REPO:-git@github.com:nawta/Kaggle_WriteUp_SKILL.git}"
+  "kaggle-model-sync=${KAGGLE_MODEL_SKILL_REPO:-git@github.com:nawta/Kaggle_Models_SKILL.git}"
+  "kaggle-model-leak-scan=${KAGGLE_LEAKSCAN_SKILL_REPO:-git@github.com:nawta/Kaggle_LeakScan_SKILL.git}"
+)
 NSTACK_REPO="${NSTACK_REPO:-https://github.com/nawta/nstack.git}"
 NSTACK_DIR="${NSTACK_DIR:-$HOME/src/nstack}"
 
@@ -30,18 +33,43 @@ mark() {
   if [[ -e "$1" ]]; then echo "あり  "; else echo "なし  "; fi
 }
 
+# アドレスの認証情報（https://user:token@host の user:token@）を消す。git@github.com:owner/repo.git はそのまま残る
+hide_userinfo() {
+  LC_ALL=C sed 's#://[^/[:space:]]*@#://#g'
+}
+
+# git のエラーにもアドレスが出るので、出力ごと通す（終了コードは pipefail で git のものが返る）
+run_git() {
+  git "$@" 2>&1 | hide_userinfo
+}
+
+# clone または更新する。失敗したら、理由を PROBLEM に入れて 1 を返す
 clone_or_pull() {
   local repo="$1" dest="$2"
+  PROBLEM=""
   if [[ -d "$dest/.git" ]]; then
     echo "更新: $dest"
-    git -C "$dest" pull --ff-only
+    run_git -C "$dest" pull --ff-only || PROBLEM="git pull に失敗しました"
   elif [[ -e "$dest" ]]; then
     echo "スキップ: $dest は既にあり、git リポジトリではありません（上書きしません）"
   else
-    echo "clone: $repo -> $dest"
-    mkdir -p "$(dirname "$dest")"
-    git clone "$repo" "$dest"
+    echo "clone: $(printf '%s' "$repo" | hide_userinfo) -> $dest"
+    { mkdir -p "$(dirname "$dest")" && run_git clone "$repo" "$dest"; } || PROBLEM="git clone に失敗しました"
   fi
+  if [[ -z "$PROBLEM" && ! -f "$dest/SKILL.md" ]]; then PROBLEM="$dest に SKILL.md がありません"; fi
+  [[ -z "$PROBLEM" ]]
+}
+
+# 外部スキルの有無と版を1行で表示する
+skill_line() {
+  local name="$1" dest="$SKILLS_DIR/$1" version="版は不明"
+  if [[ ! -f "$dest/SKILL.md" ]]; then
+    echo "なし  $name"
+    return
+  fi
+  # .git が無いフォルダで git を呼ぶと、親フォルダのリポジトリの版が返ってしまう
+  if [[ -d "$dest/.git" ]]; then version="$(git -C "$dest" rev-parse --short HEAD 2>/dev/null)" || version="版は不明"; fi
+  echo "あり  $name ($version)"
 }
 
 cmd_status() {
@@ -51,10 +79,10 @@ cmd_status() {
     [[ -f "$d/SKILL.md" ]] && echo "  $(basename "$d")"
   done
   echo "== 外部スキル（${SKILLS_DIR}）"
-  echo "  $(mark "$SKILLS_DIR/kaggle-discussion-sync/SKILL.md")kaggle-discussion-sync"
-  echo "  $(mark "$SKILLS_DIR/kaggle-writeup-fetch/SKILL.md")kaggle-writeup-fetch"
-  echo "  $(mark "$SKILLS_DIR/kaggle-model-sync/SKILL.md")kaggle-model-sync"
-  echo "  $(mark "$SKILLS_DIR/kaggle-model-leak-scan/SKILL.md")kaggle-model-leak-scan"
+  local entry
+  for entry in "${EXTERNAL_SKILLS[@]}"; do
+    echo "  $(skill_line "${entry%%=*}")"
+  done
   if [[ -e "$SKILLS_DIR/review4" ]]; then
     echo "  注意: $SKILLS_DIR/review4 があります。同名スキルは personal 側が優先されるので、"
     echo "        このリポジトリの review4 を使うなら personal 側を消すか別名にしてください"
@@ -75,16 +103,26 @@ cmd_status() {
 }
 
 cmd_kaggle_skills() {
-  clone_or_pull "$DISCUSSION_REPO" "$SKILLS_DIR/kaggle-discussion-sync"
-  clone_or_pull "$WRITEUP_REPO" "$SKILLS_DIR/kaggle-writeup-fetch"
-  clone_or_pull "$MODEL_REPO" "$SKILLS_DIR/kaggle-model-sync"
-  clone_or_pull "$LEAKSCAN_REPO" "$SKILLS_DIR/kaggle-model-leak-scan"
+  local entry name report="" usable="" failed=0
+  for entry in "${EXTERNAL_SKILLS[@]}"; do
+    name="${entry%%=*}"
+    clone_or_pull "${entry#*=}" "$SKILLS_DIR/$name" || failed=1
+    report+="  $(skill_line "$name")${PROBLEM:+: $PROBLEM}"$'\n'
+    if [[ -f "$SKILLS_DIR/$name/SKILL.md" ]]; then usable+=" /$name"; fi
+  done
   echo
-  echo "4つのスキルのスクリプトは python3 で直接動きます。必要なパッケージ: requests pyyaml python-dotenv"
+  echo "スキルのスクリプトは python3 で直接動きます。必要なパッケージは各スキルの scripts/requirements.txt にあります（requests、pyyaml、python-dotenv、urllib3 2.3 以上）"
   echo "モデル一覧と公開モデルの調査は Python 3.11 以上、Discussion 同期は 3.10 以上が要ります（python3 --version で確認）。"
   echo "Writeup 取得は ~/.kaggle/kaggle.json を読みます。Discussion 同期は認証があれば使い、無くても動きます。"
   echo "モデル一覧と公開モデルの調査は認証を使いません。"
-  echo "Claude Code を再起動すると /kaggle-discussion-sync /kaggle-writeup-fetch /kaggle-model-sync /kaggle-model-leak-scan が使えます"
+  echo
+  echo "== 結果（${SKILLS_DIR}。括弧の中は入っている版のコミット）"
+  printf '%s' "$report"
+  if [[ -n "$usable" ]]; then echo "Claude Code を再起動すると${usable} が使えます"; fi
+  if [[ "$failed" == "1" ]]; then
+    echo "導入または更新できなかったスキルがあります。上の理由を直してから、もう一度実行してください" >&2
+    return 1
+  fi
 }
 
 cmd_nstack() {
@@ -93,14 +131,14 @@ cmd_nstack() {
     if [[ "$arg" == "--dry-run" ]]; then dry_run=1; fi
   done
   if [[ ! -x "$NSTACK_DIR/bin/nstack" ]]; then
-    echo "clone: $NSTACK_REPO -> $NSTACK_DIR"
+    echo "clone: $(printf '%s' "$NSTACK_REPO" | hide_userinfo) -> $NSTACK_DIR"
     if [[ "$dry_run" == "1" ]]; then
       # --dry-run では何も変更しない。clone していないと install.sh の dry-run も実行できないので、ここで終わる
       echo "dry-run: clone していません。--dry-run を外すと、clone してからこのプロジェクトにスキルを入れます"
       return 0
     fi
     mkdir -p "$(dirname "$NSTACK_DIR")"
-    git clone "$NSTACK_REPO" "$NSTACK_DIR"
+    run_git clone "$NSTACK_REPO" "$NSTACK_DIR"
   fi
   # /nstack と RStack スキルを、このプロジェクトの .claude/skills/ と .agents/skills/ に入れる
   # （生成物は絶対パスを含むので .gitignore 済み）

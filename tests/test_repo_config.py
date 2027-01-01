@@ -43,6 +43,8 @@ DOCS = (
             "kernel/README.md",
             "survey/discussion/README.md",
             "survey/writeups/README.md",
+            "survey/models/README.md",
+            "survey/leak_scan/README.md",
         )
     ]
     + [d / "SKILL.md" for d in SKILLS]
@@ -80,7 +82,14 @@ GENERATED = {
     "survey/discussion/discussion_insights.md",
     "logs/Log_2026-04-18.md",
 }
-EXTERNAL_SKILLS = {"kaggle-discussion-sync", "kaggle-writeup-fetch", "kaggle-model-sync", "kaggle-model-leak-scan"}
+# clone 元を上書きする環境変数: (スキル名, 既定の clone 元)
+EXTERNAL_SKILL_REPOS = {
+    "KAGGLE_DISCUSSION_SKILL_REPO": ("kaggle-discussion-sync", "git@github.com:nawta/Kaggle_Discussion_MCP.git"),
+    "KAGGLE_WRITEUP_SKILL_REPO": ("kaggle-writeup-fetch", "git@github.com:nawta/Kaggle_WriteUp_SKILL.git"),
+    "KAGGLE_MODEL_SKILL_REPO": ("kaggle-model-sync", "git@github.com:nawta/Kaggle_Models_SKILL.git"),
+    "KAGGLE_LEAKSCAN_SKILL_REPO": ("kaggle-model-leak-scan", "git@github.com:nawta/Kaggle_LeakScan_SKILL.git"),
+}
+EXTERNAL_SKILLS = {name for name, _ in EXTERNAL_SKILL_REPOS.values()}
 
 
 def frontmatter(path: Path) -> tuple[dict, str]:
@@ -680,15 +689,172 @@ def test_skills_mentioned_in_docs_exist():
     assert set(re.findall(r"\| `([\w-]+)` \|", table)) == {d.name for d in SKILLS}
 
 
-def test_setup_script_installs_and_reports_every_external_skill():
-    """文書に出てくる外部スキルは、導入スクリプトが clone し、status が有無を表示する。"""
-    script = (ROOT / "tools/setup_agent_skills.sh").read_text(encoding="utf-8")
-    cloned = re.findall(r'clone_or_pull "\$\w+" "\$SKILLS_DIR/([\w-]+)"', script)
-    shown = re.findall(r'mark "\$SKILLS_DIR/([\w-]+)/SKILL\.md"', script)
-    assert sorted(cloned) == sorted(EXTERNAL_SKILLS)
-    assert sorted(shown) == sorted(EXTERNAL_SKILLS)
-    table = (ROOT / "docs/agentic_kaggle.md").read_text(encoding="utf-8").split("## 外部スキルとの関係", 1)[1]
+# 本物の git の代わり。clone した版は、clone 元の末尾（https://example.com/me/<版>）で表す。
+# FAKE_GIT_FAIL を含む引数で呼ばれると、渡された引数を画面に出して失敗する
+FAKE_GIT = r"""#!/bin/bash
+echo "$*" >> "$FAKE_GIT_LOG"
+case "$*" in
+  *rev-parse*) ;;
+  *"${FAKE_GIT_FAIL:-no-failure}"*) echo "fatal: unable to access '$*'" >&2; exit 128 ;;
+esac
+if [ "$1" = clone ]; then
+  echo "Cloning from $2" >&2
+  mkdir -p "$3/.git" && touch "$3/SKILL.md" && basename "$2" > "$3/.git/version"
+elif [ "$3" = rev-parse ]; then
+  cat "$2/.git/version" 2>/dev/null || echo version-of-parent-repository
+fi
+"""
+FAKE_VERSIONS = {
+    "kaggle-discussion-sync": "aaa1111",
+    "kaggle-writeup-fetch": "bbb2222",
+    "kaggle-model-sync": "ccc3333",
+    "kaggle-model-leak-scan": "ddd4444",
+}
+
+
+@pytest.fixture
+def setup_skills(tmp_path):
+    """導入スクリプトを、偽の git と tmp_path の中のスキル置き場で実際に動かす。"""
+    fake = tmp_path / "bin" / "git"
+    fake.parent.mkdir()
+    fake.write_text(FAKE_GIT)
+    fake.chmod(0o755)
+    log = tmp_path / "git.log"
+    inherited = {k: v for k, v in os.environ.items() if k not in EXTERNAL_SKILL_REPOS}
+
+    def run(*args, **env):
+        log.write_text("")
+        done = subprocess.run(
+            ["bash", str(ROOT / "tools/setup_agent_skills.sh"), *args],
+            capture_output=True,
+            text=True,
+            env=inherited
+            | {
+                "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}",
+                "HOME": str(tmp_path / "home"),
+                "CLAUDE_SKILLS_DIR": str(tmp_path / "skills"),
+                "NSTACK_DIR": str(tmp_path / "nstack"),
+                "FAKE_GIT_LOG": str(log),
+            }
+            | env,
+        )
+        clones = [line.split()[1:] for line in log.read_text().splitlines() if line.startswith("clone ")]
+        return done, {repo: Path(dest).relative_to(tmp_path / "skills").as_posix() for repo, dest in clones}
+
+    return run
+
+
+def fake_repos(prefix: str = "https://example.com/me/") -> dict[str, str]:
+    return {var: prefix + FAKE_VERSIONS[name] for var, (name, _) in EXTERNAL_SKILL_REPOS.items()}
+
+
+def reported(stdout: str) -> dict[str, str]:
+    """「あり / なし」の行を {スキル名: 行} で返す。"""
+    return {m[2]: m[1] for m in re.finditer(r"^  ((?:あり|なし)  (kaggle-[\w-]+).*)$", stdout, re.M)}
+
+
+def offered(stdout: str) -> set[str]:
+    """再起動すると使える、と案内されたスキル。"""
+    lines = [line for line in stdout.splitlines() if "再起動" in line]
+    return {name for line in lines for name in re.findall(r"/(kaggle-[\w-]+)", line)}
+
+
+def test_setup_script_installs_and_reports_every_external_skill(setup_skills):
+    """文書に出てくる外部スキルは、導入スクリプトが既定の clone 元から入れ、status が有無を表示する。"""
+    done, clones = setup_skills("kaggle-skills")
+    assert done.returncode == 0, done.stderr
+    assert clones == {repo: name for name, repo in EXTERNAL_SKILL_REPOS.values()}
+    status, _ = setup_skills("status")
+    assert set(reported(status.stdout)) == EXTERNAL_SKILLS
+    doc = (ROOT / "docs/agentic_kaggle.md").read_text(encoding="utf-8")
+    table = doc.split("## 外部スキルとの関係", 1)[1].split("\n## ", 1)[0]
     assert EXTERNAL_SKILLS <= set(re.findall(r"\| `([\w-]+)` \|", table))
+
+
+def test_setup_script_clones_each_overridden_address_to_its_own_folder(setup_skills):
+    done, clones = setup_skills("kaggle-skills", **fake_repos())
+    assert done.returncode == 0, done.stderr
+    assert clones == {repo: EXTERNAL_SKILL_REPOS[var][0] for var, repo in fake_repos().items()}
+    assert reported(done.stdout) == {name: f"あり  {name} ({version})" for name, version in FAKE_VERSIONS.items()}
+    assert offered(done.stdout) == EXTERNAL_SKILLS
+    again, clones = setup_skills("kaggle-skills", **fake_repos())  # 2回目は更新だけ
+    assert again.returncode == 0 and clones == {} and offered(again.stdout) == EXTERNAL_SKILLS
+
+
+@pytest.mark.parametrize("failing", sorted(EXTERNAL_SKILLS))
+def test_setup_script_installs_the_others_when_one_clone_fails(setup_skills, tmp_path, failing):
+    done, _ = setup_skills("kaggle-skills", **fake_repos(), FAKE_GIT_FAIL=FAKE_VERSIONS[failing])
+    assert done.returncode != 0
+    installed = {p.parent.name for p in (tmp_path / "skills").glob("*/SKILL.md")}
+    assert installed == EXTERNAL_SKILLS - {failing} == offered(done.stdout)
+    lines = reported(done.stdout)
+    assert lines[failing].startswith("なし") and "git clone" in lines[failing]
+    assert all(lines[name].startswith("あり") for name in installed)
+
+
+def test_setup_script_offers_nothing_when_every_clone_fails(setup_skills):
+    done, _ = setup_skills("kaggle-skills", **fake_repos(), FAKE_GIT_FAIL="example.com")
+    assert done.returncode != 0 and offered(done.stdout) == set()
+    assert {line[:2] for line in reported(done.stdout).values()} == {"なし"}
+    assert set(reported(done.stdout)) == EXTERNAL_SKILLS
+
+
+def test_setup_script_says_when_an_installed_skill_could_not_be_updated(setup_skills):
+    setup_skills("kaggle-skills", **fake_repos())
+    done, _ = setup_skills("kaggle-skills", FAKE_GIT_FAIL="skills/kaggle-discussion-sync pull")
+    assert done.returncode != 0  # 更新できていないのに成功と言わない
+    line = reported(done.stdout)["kaggle-discussion-sync"]
+    assert line.startswith("あり  kaggle-discussion-sync (aaa1111)") and "git pull" in line
+    assert offered(done.stdout) == EXTERNAL_SKILLS  # 前の版は使える
+
+
+def test_setup_script_reports_a_plain_folder_without_a_skill_as_not_installed(setup_skills, tmp_path):
+    plain = tmp_path / "skills" / "kaggle-model-sync"
+    plain.mkdir(parents=True)
+    (plain / "memo.txt").write_text("mine")
+    done, clones = setup_skills("kaggle-skills", **fake_repos())
+    assert done.returncode != 0 and "kaggle-model-sync" not in clones.values()
+    assert reported(done.stdout)["kaggle-model-sync"].startswith("なし")
+    assert offered(done.stdout) == EXTERNAL_SKILLS - {"kaggle-model-sync"}
+    assert [p.name for p in plain.iterdir()] == ["memo.txt"]  # 利用者のフォルダには触らない
+
+
+def test_setup_script_does_not_name_a_version_for_a_skill_copied_by_hand(setup_skills, tmp_path):
+    # git リポジトリでないフォルダで rev-parse すると、親フォルダのリポジトリの版が返る
+    copied = tmp_path / "skills" / "kaggle-model-sync"
+    copied.mkdir(parents=True)
+    (copied / "SKILL.md").touch()
+    done, _ = setup_skills("kaggle-skills", **fake_repos())
+    assert done.returncode == 0 and "version-of-parent-repository" not in done.stdout
+    assert reported(done.stdout)["kaggle-model-sync"].startswith("あり") and offered(done.stdout) == EXTERNAL_SKILLS
+
+
+@pytest.mark.parametrize("userinfo", ["user:token@", "token@", "user:to@ken@"])
+def test_setup_script_never_prints_the_user_info_of_an_address(setup_skills, userinfo):
+    repos = fake_repos(f"https://{userinfo}example.com/me/")
+    done, clones = setup_skills("kaggle-skills", **repos, FAKE_GIT_FAIL="ccc3333")
+    output = done.stdout + done.stderr
+    assert "ken@" not in output and "user:" not in output
+    assert "https://example.com/me/aaa1111" in output  # どこから取ったかは分かる
+    assert "unable to access" in output  # git の失敗の理由は消さない
+    assert set(clones) == set(repos.values())  # git には認証つきのまま渡す
+    nstack, _ = setup_skills("nstack", "--dry-run", NSTACK_REPO=repos["KAGGLE_MODEL_SKILL_REPO"])
+    assert "https://example.com/me/ccc3333" in nstack.stdout and "ken@" not in nstack.stdout + nstack.stderr
+
+
+def test_setup_script_prints_an_ssh_address_as_it_is(setup_skills):
+    done, _ = setup_skills("kaggle-skills")
+    for _, repo in EXTERNAL_SKILL_REPOS.values():
+        assert repo in done.stdout
+
+
+def test_setup_script_status_shows_installed_versions_and_missing_skills(setup_skills, tmp_path):
+    setup_skills("kaggle-skills", **fake_repos(), FAKE_GIT_FAIL="ccc3333")
+    done, clones = setup_skills("status")
+    assert done.returncode == 0, done.stderr
+    expected = {name: f"あり  {name} ({version})" for name, version in FAKE_VERSIONS.items()}
+    assert reported(done.stdout) == expected | {"kaggle-model-sync": "なし  kaggle-model-sync"}
+    assert clones == {} and not (tmp_path / "skills" / "kaggle-model-sync").exists()  # status は何も変えない
 
 
 def test_tools_mentioned_in_docs_exist():
