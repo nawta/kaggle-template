@@ -87,7 +87,7 @@ Claude Code では、同じ流れをスキルで進めます: `/kaggle-experimen
 │   ├── anti_patterns.md      # 効かなかった施策
 │   └── review4.md            # レビュースキルの説明
 │
-├── survey/                   # 調査蓄積（papers / discussion / writeups）
+├── survey/                   # 調査蓄積（papers / discussion / writeups / models / leak_scan / kaggle_kb）
 ├── input/                    # 入力データ（Git 管理外・読み取り専用）
 ├── output/                   # 実験出力（Git 管理外）
 ├── logs/                     # 開発ログ、ジョブのログ
@@ -211,4 +211,6 @@ tools/setup_agent_skills.sh pstack         # pstack プラグインの入れ方�
 | `competition/overview.md` | EDA・データ概要テンプレート |
 | `survey/papers/README.md` | 論文調査ガイド |
 | `survey/discussion/README.md` | ディスカッション定点観測ガイド |
+| `survey/models/README.md` | コンペで使われているモデルの定点観測 |
+| `survey/leak_scan/README.md` | コンペ向けに外で公開されたモデル・データの調査 |
 | `survey/writeups/README.md` | 上位解法のまとめ方 |

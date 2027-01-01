@@ -81,6 +81,7 @@ cmd_kaggle_skills() {
   clone_or_pull "$LEAKSCAN_REPO" "$SKILLS_DIR/kaggle-model-leak-scan"
   echo
   echo "4つのスキルのスクリプトは python3 で直接動きます。必要なパッケージ: requests pyyaml python-dotenv"
+  echo "モデル一覧と公開モデルの調査は Python 3.11 以上、Discussion 同期は 3.10 以上が要ります（python3 --version で確認）。"
   echo "Writeup 取得は ~/.kaggle/kaggle.json を読みます。Discussion 同期は認証があれば使い、無くても動きます。"
   echo "モデル一覧と公開モデルの調査は認証を使いません。"
   echo "Claude Code を再起動すると /kaggle-discussion-sync /kaggle-writeup-fetch /kaggle-model-sync /kaggle-model-leak-scan が使えます"
