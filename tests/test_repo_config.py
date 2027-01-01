@@ -80,7 +80,7 @@ GENERATED = {
     "survey/discussion/discussion_insights.md",
     "logs/Log_2026-04-18.md",
 }
-EXTERNAL_SKILLS = {"kaggle-discussion-sync", "kaggle-writeup-fetch"}
+EXTERNAL_SKILLS = {"kaggle-discussion-sync", "kaggle-writeup-fetch", "kaggle-model-sync", "kaggle-model-leak-scan"}
 
 
 def frontmatter(path: Path) -> tuple[dict, str]:
@@ -678,6 +678,17 @@ def test_skills_mentioned_in_docs_exist():
             assert name.rstrip("-") in known, f"{doc.relative_to(ROOT)}: /{name} というスキルはありません"
     table = (ROOT / "AGENTS.md").read_text().split("## 作業の手順（スキル）", 1)[1].split("\n## ", 1)[0]
     assert set(re.findall(r"\| `([\w-]+)` \|", table)) == {d.name for d in SKILLS}
+
+
+def test_setup_script_installs_and_reports_every_external_skill():
+    """文書に出てくる外部スキルは、導入スクリプトが clone し、status が有無を表示する。"""
+    script = (ROOT / "tools/setup_agent_skills.sh").read_text(encoding="utf-8")
+    cloned = re.findall(r'clone_or_pull "\$\w+" "\$SKILLS_DIR/([\w-]+)"', script)
+    shown = re.findall(r'mark "\$SKILLS_DIR/([\w-]+)/SKILL\.md"', script)
+    assert sorted(cloned) == sorted(EXTERNAL_SKILLS)
+    assert sorted(shown) == sorted(EXTERNAL_SKILLS)
+    table = (ROOT / "docs/agentic_kaggle.md").read_text(encoding="utf-8").split("## 外部スキルとの関係", 1)[1]
+    assert EXTERNAL_SKILLS <= set(re.findall(r"\| `([\w-]+)` \|", table))
 
 
 def test_tools_mentioned_in_docs_exist():

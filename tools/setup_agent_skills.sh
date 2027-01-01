@@ -6,20 +6,23 @@
 #
 # 使い方（リポジトリのルートで）:
 #   tools/setup_agent_skills.sh status          何が入っているかを表示する（何も変更しない）
-#   tools/setup_agent_skills.sh kaggle-skills   Discussion 同期 / Writeup 取得スキルを clone または更新する
+#   tools/setup_agent_skills.sh kaggle-skills   Discussion 同期 / Writeup 取得 / モデル一覧 / 公開モデルの調査スキルを clone または更新する
 #   tools/setup_agent_skills.sh nstack [--dry-run]
 #                                               nstack を clone し、このプロジェクトに /nstack と RStack スキルを入れる
 #   tools/setup_agent_skills.sh mcp             user スコープの MCP サーバーの登録コマンドを表示する
 #   tools/setup_agent_skills.sh pstack          pstack プラグインの入れ方を表示する
 #
 # 別リポジトリで管理しているスキルのコードは、このテンプレートにコピーしない。clone 先は ~/.claude/skills/（Git 管理外）。
-# 環境変数で上書きできる: KAGGLE_DISCUSSION_SKILL_REPO, KAGGLE_WRITEUP_SKILL_REPO, NSTACK_REPO, NSTACK_DIR, CLAUDE_SKILLS_DIR
+# 環境変数で上書きできる: KAGGLE_DISCUSSION_SKILL_REPO, KAGGLE_WRITEUP_SKILL_REPO, KAGGLE_MODEL_SKILL_REPO,
+# KAGGLE_LEAKSCAN_SKILL_REPO, NSTACK_REPO, NSTACK_DIR, CLAUDE_SKILLS_DIR
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SKILLS_DIR="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
 DISCUSSION_REPO="${KAGGLE_DISCUSSION_SKILL_REPO:-git@github.com:nawta/Kaggle_Discussion_MCP.git}"
 WRITEUP_REPO="${KAGGLE_WRITEUP_SKILL_REPO:-git@github.com:nawta/Kaggle_WriteUp_SKILL.git}"
+MODEL_REPO="${KAGGLE_MODEL_SKILL_REPO:-git@github.com:nawta/Kaggle_Models_SKILL.git}"
+LEAKSCAN_REPO="${KAGGLE_LEAKSCAN_SKILL_REPO:-git@github.com:nawta/Kaggle_LeakScan_SKILL.git}"
 NSTACK_REPO="${NSTACK_REPO:-https://github.com/nawta/nstack.git}"
 NSTACK_DIR="${NSTACK_DIR:-$HOME/src/nstack}"
 
@@ -50,6 +53,8 @@ cmd_status() {
   echo "== 外部スキル（${SKILLS_DIR}）"
   echo "  $(mark "$SKILLS_DIR/kaggle-discussion-sync/SKILL.md")kaggle-discussion-sync"
   echo "  $(mark "$SKILLS_DIR/kaggle-writeup-fetch/SKILL.md")kaggle-writeup-fetch"
+  echo "  $(mark "$SKILLS_DIR/kaggle-model-sync/SKILL.md")kaggle-model-sync"
+  echo "  $(mark "$SKILLS_DIR/kaggle-model-leak-scan/SKILL.md")kaggle-model-leak-scan"
   if [[ -e "$SKILLS_DIR/review4" ]]; then
     echo "  注意: $SKILLS_DIR/review4 があります。同名スキルは personal 側が優先されるので、"
     echo "        このリポジトリの review4 を使うなら personal 側を消すか別名にしてください"
@@ -66,15 +71,19 @@ cmd_status() {
   echo "== Kaggle の認証"
   if [[ -n "${KAGGLE_API_TOKEN:-}" ]]; then echo "  あり  環境変数 KAGGLE_API_TOKEN"; fi
   echo "  $(mark "$HOME/.kaggle/access_token")~/.kaggle/access_token"
-  echo "  $(mark "$HOME/.kaggle/kaggle.json")~/.kaggle/kaggle.json（Discussion / Writeup スキルはこちらを使う）"
+  echo "  $(mark "$HOME/.kaggle/kaggle.json")~/.kaggle/kaggle.json（Writeup スキルはこちらを使う。ほかの 3 つは無くても動く）"
 }
 
 cmd_kaggle_skills() {
   clone_or_pull "$DISCUSSION_REPO" "$SKILLS_DIR/kaggle-discussion-sync"
   clone_or_pull "$WRITEUP_REPO" "$SKILLS_DIR/kaggle-writeup-fetch"
+  clone_or_pull "$MODEL_REPO" "$SKILLS_DIR/kaggle-model-sync"
+  clone_or_pull "$LEAKSCAN_REPO" "$SKILLS_DIR/kaggle-model-leak-scan"
   echo
-  echo "2つのスキルのスクリプトは python3 で直接動きます。必要なパッケージ: requests pyyaml python-dotenv"
-  echo "認証は ~/.kaggle/kaggle.json を読みます。Claude Code を再起動すると /kaggle-discussion-sync と /kaggle-writeup-fetch が使えます"
+  echo "4つのスキルのスクリプトは python3 で直接動きます。必要なパッケージ: requests pyyaml python-dotenv"
+  echo "Writeup 取得は ~/.kaggle/kaggle.json を読みます。Discussion 同期は認証があれば使い、無くても動きます。"
+  echo "モデル一覧と公開モデルの調査は認証を使いません。"
+  echo "Claude Code を再起動すると /kaggle-discussion-sync /kaggle-writeup-fetch /kaggle-model-sync /kaggle-model-leak-scan が使えます"
 }
 
 cmd_nstack() {

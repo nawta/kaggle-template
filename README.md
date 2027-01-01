@@ -185,11 +185,11 @@ python -m experiments.exp000_sample.run exp=001 exp.seed=1       # 設定を上�
 
 ## エージェント用の外部スキル
 
-Discussion 同期・上位解法の取得スキル、nstack、pstack はこのリポジトリに入れていません。次で確認・導入します。
+Discussion 同期・上位解法の取得・モデル一覧・公開モデルの調査のスキル、nstack、pstack はこのリポジトリに入れていません。次で確認・導入します。
 
 ```sh
 tools/setup_agent_skills.sh status         # スキル・CLI・認証の状況
-tools/setup_agent_skills.sh kaggle-skills  # kaggle-discussion-sync / kaggle-writeup-fetch
+tools/setup_agent_skills.sh kaggle-skills  # kaggle-discussion-sync / kaggle-writeup-fetch / kaggle-model-sync / kaggle-model-leak-scan
 tools/setup_agent_skills.sh nstack         # nstack（/nstack と RStack スキル）
 tools/setup_agent_skills.sh pstack         # pstack プラグインの入れ方を表示
 ```

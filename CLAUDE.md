@@ -64,6 +64,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **論文・サーベイ調査時**: `paper-search-mcp` を使用する（arXiv, Semantic Scholar, OpenAlex など横断検索）
 - **外部リポジトリの内部調査時**: `deepwiki` MCP または `gh` (GitHub CLI) を活用する
 - **Kaggle の Discussion・上位解法**: `/kaggle-discussion-sync` と `/kaggle-writeup-fetch`（入っていなければ `tools/setup_agent_skills.sh kaggle-skills`）。使い方は `/kaggle-research`
+- **コンペで使われているモデルと、外に公開されたモデル**: `/kaggle-model-sync` と `/kaggle-model-leak-scan`（入れ方は同じ）。見つけたものを使うかどうかは人が決める
 
 ## コンペ固有の設定
 

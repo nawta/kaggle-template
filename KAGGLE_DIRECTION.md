@@ -56,6 +56,7 @@
 1. 類似コンペの上位解法を調査 → `competition/related_competitions.md`、`survey/writeups/`
 2. 関連論文を調査 → `survey/papers/`
 3. Kaggle Discussion を定期的に確認 → `survey/discussion/`。`/kaggle-discussion-sync` スキルを利用（使い方は `survey/discussion/README.md`）
+   - 公開ノートブックが使うモデルは `/kaggle-model-sync` で `survey/models/`、コンペ向けに外で公開されたモデルやデータは `/kaggle-model-leak-scan` で `survey/leak_scan/` に出す。使うかどうかは、Rules を確かめて人が決める
 4. 調べたことを仮説に変換 → `docs/hypotheses.md`
 
 ### 3. 改善サイクル（`/kaggle-experiment`）

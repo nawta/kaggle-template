@@ -19,7 +19,8 @@ Kaggle コンペティションの Discussion を定期的に収集し、重要�
 ```
 
 - competition id: e.g, ai-mathematical-olympiad-progress-prize-3
-- Vote 順で上位 N 件を取得（デフォルト10件）
+- Vote 順で上位 N 件を取得（デフォルト10件）。`--sort-by` で並びを変えられる（`top`、`hot`、`new`、`recent`、`active`）。`--all` で全件
+- ホスト、スタッフ、審査員の投稿には、名前のあとに `[host]`、`[staff]`、`[judge]` が付く。最初に読むのはここ
 - `scraped_discussions/` に個別 Markdown ファイルとして保存
 - 差分検知: コメント数・投票数の変化があったものだけ再取得
 
@@ -57,9 +58,10 @@ discussion/
 
 ### スキルの仕組み
 
-1. **データ収集**: Kaggle MCP サーバー (`https://www.kaggle.com/mcp`) に JSON-RPC で通信
-2. **認証**: `~/.kaggle/kaggle.json` の Basic Auth（ブラウザ/SSO 不要）
+1. **データ収集**: Kaggle の公式 MCP エンドポイント (`https://www.kaggle.com/mcp`) に JSON-RPC で通信。一覧は `list_competition_topics`（そのコンペのトピックだけを返す）、本文とコメントは `get_forum_topic`（Markdown で返る）
+2. **認証**: 無くても動く。`KAGGLE_API_TOKEN` か `~/.kaggle/access_token`、または `~/.kaggle/kaggle.json` があれば使う（ブラウザ/SSO 不要）
 3. **差分検知**: `comment_count` / `vote_count` の変化で再取得を判断
+   - コメントが多くて読み込めなかった分は、件数を front matter の `comments_missing` と実行の要約に出す（空のコメントとしては書かない）
 4. **知見抽出**: Python で key_points + notable_comments を compact record に圧縮
 5. **サマリー生成**: Claude が compact records を読んで構造化サマリーを作成
 
