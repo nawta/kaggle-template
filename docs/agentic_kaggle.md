@@ -363,7 +363,7 @@ Claude Code のフック（`.claude/settings.json`、`.claude/hooks/`）で、�
 | [nstack](https://github.com/nawta/nstack) | 依頼を種類ごとの進め方に振り分ける。research の進め方は、評価器の凍結・試行の記録・予算の管理を持つ | `tools/setup_agent_skills.sh nstack`。設定は `.nstack/config.toml` |
 | [pstack](https://github.com/cursor/plugins/tree/main/pstack) | エンジニアリングの手順集（Claude Code のプラグイン） | `tools/setup_agent_skills.sh pstack` に表示される手順 |
 
-4つの Kaggle スキルは別のリポジトリで管理しているため、コードはこのテンプレートにコピーしていません。`/kaggle-research` がそれらを呼びます。無いときの代わりはスキルごとに違います。Discussion とモデル一覧は公式 CLI で一部を代用でき、公開モデルの調査（Hugging Face）には代わりが無いので「未実行」と報告します（`/kaggle-research` の「情報源と道具」）。
+4つの Kaggle スキルは別のリポジトリで管理しているため、コードはこのテンプレートにコピーしていません。`/kaggle-research` がそれらを呼びます。無いときの代わりはスキルごとに違います。Discussion と上位解法は公式 CLI の `kaggle competitions topics list` と `topics show` で、モデル一覧は `kaggle kernels list` と `kernels pull -m` で、一部を代用できます。公開モデルの調査（Hugging Face）には代わりが無いので「未実行」と報告します（`/kaggle-research` の「情報源と道具」）。
 
 この表の 3 つの取得スキル（`kaggle-discussion-sync`、`kaggle-model-sync`、`kaggle-model-leak-scan`）は、公式の口を使います。Kaggle の側は Kaggle の MCP エンドポイント、Hugging Face の側は公開 API です。Kaggle の利用規約の第4節は、ページのスクレイピングを禁じています。`kaggle-model-sync` には、サイトの Models タブと同じ数字を取る経路（`--source page`）もありますが、これは規約に反する読みになるので、標準の手順には入れていません。人が頼んでも規約の問題は無くなりません。使うかどうかと、アカウントへの危険は、頼んだ人が負います。この決まりは文書だけで、仕組みでは止めていません（確認を出すなら、`.claude/settings.json` の `ask` に `--source page` を足す案があります）。
 
@@ -375,7 +375,7 @@ Claude Code のフック（`.claude/settings.json`、`.claude/hooks/`）で、�
 
 **公開されたモデルは、こちらの検証 fold の行を学習していることがあります**。コンペ向けに学習や調整をしたモデルは、学習データの全部を見ているのが普通です。予測、埋め込み、初期値、教師のどれに使っても、OOF は楽観的になります（過去の例は `survey/kaggle_kb/patterns/keep-validation-rows-out-of-every-upstream-step.json`）。検証 fold の行を見た重みは、初期値・特徴（埋め込み）・教師のどれにも使いません。fold ごとに微調整し直しても、重みは検証行のラベルを覚えたままです。作り直すなら、コンペの学習データを見ていない事前学習モデルから始め、検証 fold の行を除いて fold ごとに学習します。できないとき、または何で学習されたかを確かめられないときは、その実行の CV を比較とアンサンブルの重み探しに使いません。これは仕組みでは止めていません。台帳はその実行を比較できるものとして扱い、ベストにも選びます。すでに実行したものは、台帳に印を付けて外します（`python -m tools.collect_results --mark <exp>/<run> --status discard --note "公開モデル X: 検証行を学習（または未確認）。CV の比較とアンサンブルに使わない"`。学習し直して CV が変わったら、付け直します）。`/kaggle-ensemble` は、この印のある実行を候補に入れません。
 
-取得スキルの説明は、`tools/setup_agent_skills.sh kaggle-skills` が入れる版のものです。`kaggle-discussion-sync` は、`--all` と `--sort-by` を持つ版（2027-01 以降）が前提です。`python3 ~/.claude/skills/kaggle-discussion-sync/scripts/sync_kaggle_discussions.py --help` に `--all` が出なければ古い版なので、更新します。改良版がスキルのリポジトリの既定のブランチに入るまでは、更新しても古い版のままです（`tools/setup_agent_skills.sh status` が版のコミットを表示します）。古い版では、必ず `--include-comments` を付け（付けないと本文が保存されません）、`[host]` の印と `author_role` は無いものとして読みます。
+取得スキルの説明は、`tools/setup_agent_skills.sh kaggle-skills` が入れる版のものです。`kaggle-discussion-sync` は、`--all` と `--sort-by` を持つ版（2027-01 以降）が前提です。`python3 ~/.claude/skills/kaggle-discussion-sync/scripts/sync_kaggle_discussions.py --help` に `--all` が出なければ古い版なので、更新します。改良版がスキルのリポジトリの既定のブランチに入るまでは、更新しても古い版のままです（`tools/setup_agent_skills.sh status` が版のコミットを表示します）。古い版では、`~/.kaggle/kaggle.json` の認証が要ります。必ず `--include-comments` を付け（付けないと本文が保存されません）、`[host]` の印と `author_role` は無いものとして読みます。
 
 過去のコンペで上位とそれ以外を分けた要因のデータベース（`survey/kaggle_kb/`）は、このリポジトリに入っています。ネットワークなしで `python3 tools/kaggle_kb.py` から検索でき、`/kaggle-kickoff` と `/kaggle-research` が最初に引きます。使い方は `/kaggle-kb` と `survey/kaggle_kb/README.md`、設計は [kaggle_kb.md](kaggle_kb.md) にあります。
 

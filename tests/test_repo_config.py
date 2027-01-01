@@ -933,6 +933,9 @@ def test_setup_script_does_not_name_a_version_for_a_skill_copied_by_hand(setup_s
         ("", "?token=dummy"),
         ("", "#dummy"),
         ("user:pa/dummy@", "?token=dummy#dummy"),
+        ("", "?token=a@dummy"),
+        ("", "#a@dummy"),
+        ("user:dummy@", "?next=a@dummy"),
     ],
 )
 def test_setup_script_never_prints_the_credentials_of_an_address(setup_skills, userinfo, query):
@@ -940,13 +943,50 @@ def test_setup_script_never_prints_the_credentials_of_an_address(setup_skills, u
     done, clones = setup_skills("kaggle-skills", **repos, FAKE_GIT_FAIL="ccc3333")
     output = done.stdout + done.stderr
     assert "dummy" not in output and "user:" not in output
-    assert "https://example.com/me/aaa1111" in output  # どこから取ったかは分かる
+    # @ と、? か # の両方があるアドレスは、どこまでが認証情報かを決められないので、丸ごと伏せる
+    whole = "@" in userinfo + query and any(mark in userinfo + query for mark in "?#")
+    assert ("https://example.com/me/aaa1111" in output) is not whole  # 伏せないときは、どこから取ったかが分かる
+    assert "https://***" in output or not whole
     assert "unable to access" in output  # git の失敗の理由は消さない
     assert set(clones) == set(repos.values())  # git には認証つきのまま渡す
     assert "credential helper" in done.stdout  # clone の設定に残ることを知らせる
     nstack, _ = setup_skills("nstack", "--dry-run", NSTACK_REPO=repos["KAGGLE_MODEL_SKILL_REPO"])
-    assert "https://example.com/me/ccc3333" in nstack.stdout and "credential helper" in nstack.stdout
+    assert ("https://example.com/me/ccc3333" in nstack.stdout) is not whole and "credential helper" in nstack.stdout
     assert "dummy" not in nstack.stdout + nstack.stderr and "user:" not in nstack.stdout
+
+
+FAKE_MKDIR = r"""#!/bin/bash
+# 本物の mkdir。ただし MKDIR_RACE のフォルダは、作る直前に、利用者のファイルつきで先に現れる
+last="${!#}"
+if [ "$last" = "${MKDIR_RACE:-}" ] && [ "$1" != "-p" ]; then /bin/mkdir -p "$last" && echo mine > "$last/notes.txt"; fi
+exec /bin/mkdir "$@"
+"""
+
+
+def test_setup_script_deletes_no_folder_that_appeared_while_it_ran(setup_skills, tmp_path):
+    """確かめたあと、作る前に現れたフォルダは、この実行が作ったものではないので、消さない。"""
+    setup_skills("status")  # 偽の git と同じ場所に、偽の mkdir を置く
+    fake = tmp_path / "bin" / "mkdir"
+    fake.write_text(FAKE_MKDIR)
+    fake.chmod(0o755)
+    theirs = tmp_path / "skills" / "kaggle-model-sync"
+    done, clones = setup_skills("kaggle-skills", **fake_repos(), MKDIR_RACE=str(theirs))
+    assert (theirs / "notes.txt").read_text() == "mine\n"
+    assert sorted(path.name for path in theirs.iterdir()) == ["notes.txt"]  # clone もしていない
+    assert "kaggle-model-sync" not in clones.values()
+    assert done.returncode != 0 and reported(done.stdout)["kaggle-model-sync"].startswith("なし")
+    assert offered(done.stdout) == EXTERNAL_SKILLS - {"kaggle-model-sync"}
+
+
+def test_setup_script_updates_without_merging_and_keeps_the_token_to_itself(setup_skills, tmp_path):
+    setup_skills("kaggle-skills", **fake_repos())
+    setup_skills("kaggle-skills", **fake_repos())
+    calls = [line.split("\x1f")[:-1] for line in (tmp_path / "git.log").read_text().split("\n")[:-1]]
+    pulls = [call for call in calls if "pull" in call]
+    assert len(pulls) == len(EXTERNAL_SKILLS) and all(call[-2:] == ["pull", "--ff-only"] for call in pulls)
+    status, _ = setup_skills("status", KAGGLE_API_TOKEN="KGAT_dummyvalue")
+    assert "KAGGLE_API_TOKEN" in status.stdout  # あることは伝える
+    assert "dummyvalue" not in status.stdout + status.stderr  # 値は出さない
 
 
 def test_setup_script_prints_an_ssh_address_as_it_is(setup_skills):

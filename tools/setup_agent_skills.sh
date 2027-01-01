@@ -34,9 +34,15 @@ mark() {
 }
 
 # アドレスの認証情報（https://user:token@host の user:token@）と、? や # から後ろを消す。
-# パスワードに / や ? が入っていても漏らさないよう、最後の @ までを消す。git@github.com:owner/repo.git はそのまま残る
+# パスワードに / や ? が入っていても漏らさないよう、最後の @ までを消す。git@github.com:owner/repo.git はそのまま残る。
+# @ と、? か # の両方があるアドレスは、どこまでが認証情報かを決められない（パスワードの中の ? か、クエリの中の @ か）。
+# どちらに読んでも漏れないよう、スキームだけを残して丸ごと伏せる
 hide_userinfo() {
-  LC_ALL=C sed -E -e 's,://[^[:space:]]*@,://,g' -e 's,(://[^[:space:]?#]*)[?#][^[:space:]]*,\1,g'
+  LC_ALL=C sed -E \
+    -e 's,([A-Za-z][A-Za-z0-9+.-]*)://[^[:space:]]*@[^[:space:]]*[?#][^[:space:]]*,\1://***,g' \
+    -e 's,([A-Za-z][A-Za-z0-9+.-]*)://[^[:space:]]*[?#][^[:space:]]*@[^[:space:]]*,\1://***,g' \
+    -e 's,://[^[:space:]]*@,://,g' \
+    -e 's,(://[^[:space:]?#]*)[?#][^[:space:]]*,\1,g'
 }
 
 # 認証情報を含むアドレスは、画面では隠しても clone の中に残る（ssh://git@host の git は秘密ではない）
@@ -137,7 +143,7 @@ cmd_status() {
   echo "== Kaggle の認証"
   if [[ -n "${KAGGLE_API_TOKEN:-}" ]]; then echo "  あり  環境変数 KAGGLE_API_TOKEN"; fi
   echo "  $(mark "$HOME/.kaggle/access_token")~/.kaggle/access_token"
-  echo "  $(mark "$HOME/.kaggle/kaggle.json")~/.kaggle/kaggle.json（Writeup スキルはこちらを使う。ほかの 3 つは無くても動く）"
+  echo "  $(mark "$HOME/.kaggle/kaggle.json")~/.kaggle/kaggle.json（Writeup スキルと、古い版の Discussion 同期はこちらを使う。モデル一覧、公開モデルの調査、改良版の Discussion 同期は無くても動く）"
 }
 
 # スキルのスクリプトを動かす python3 に足りないものがあれば、注意を表示する
@@ -169,7 +175,7 @@ cmd_kaggle_skills() {
   echo
   echo "スキルのスクリプトは python3 で直接動きます。必要なパッケージは各スキルの scripts/requirements.txt にあります（requests、pyyaml、python-dotenv、urllib3 2.3 以上）"
   echo "モデル一覧と公開モデルの調査は Python 3.11 以上、Discussion 同期は 3.10 以上が要ります（python3 --version で確認）。"
-  echo "Writeup 取得は ~/.kaggle/kaggle.json を読みます。Discussion 同期は認証があれば使い、無くても動きます。"
+  echo "Writeup 取得は ~/.kaggle/kaggle.json を読みます。Discussion 同期は、--all を持つ改良版なら認証が無くても動きます（古い版は ~/.kaggle/kaggle.json が要ります）。"
   echo "モデル一覧と公開モデルの調査は認証を使いません。"
   echo
   echo "== 結果（${SKILLS_DIR}。括弧の中は入っている版のコミット）"
