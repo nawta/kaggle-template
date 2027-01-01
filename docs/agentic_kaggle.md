@@ -358,16 +358,24 @@ Claude Code のフック（`.claude/settings.json`、`.claude/hooks/`）で、�
 |---|---|---|
 | `kaggle-discussion-sync` | このコンペの Discussion を差分取得して要約 | `tools/setup_agent_skills.sh kaggle-skills`（`~/.claude/skills/` に clone） |
 | `kaggle-writeup-fetch` | 過去コンペの上位解法を取得 | 同上 |
-| `kaggle-model-sync` | このコンペの公開ノートブックが使うモデルと重みのデータセットを、利用数と最高の公開スコアつきで一覧にし、前回との差を出す | 同上 |
+| `kaggle-model-sync` | このコンペの公開ノートブックに付いているモデルとデータセットを、利用数と、付けているノートブックの最高の公開スコアつきで一覧にし、前回との差を出す | 同上 |
 | `kaggle-model-leak-scan` | このコンペ向けに公開されたモデル・データ・デモを Hugging Face で探し、根拠つきで順位を付ける | 同上 |
 | [nstack](https://github.com/nawta/nstack) | 依頼を種類ごとの進め方に振り分ける。research の進め方は、評価器の凍結・試行の記録・予算の管理を持つ | `tools/setup_agent_skills.sh nstack`。設定は `.nstack/config.toml` |
 | [pstack](https://github.com/cursor/plugins/tree/main/pstack) | エンジニアリングの手順集（Claude Code のプラグイン） | `tools/setup_agent_skills.sh pstack` に表示される手順 |
 
 4つの Kaggle スキルは別のリポジトリで管理しているため、コードはこのテンプレートにコピーしていません。`/kaggle-research` がそれらを呼び、無ければ公式 CLI で代用します。
 
-Kaggle からの取得は、公式の口（Kaggle の MCP エンドポイントと公式 CLI）を使います。Kaggle の利用規約の第4節は、ページのスクレイピングを禁じています。`kaggle-model-sync` には、サイトの Models タブと同じ数字を取る経路（`--source page`）もありますが、これは規約に反する読みになるので、人が明示して頼んだときだけ使います。
+この表の 3 つの取得スキル（`kaggle-discussion-sync`、`kaggle-model-sync`、`kaggle-model-leak-scan`）は、公式の口を使います。Kaggle の側は Kaggle の MCP エンドポイント、Hugging Face の側は公開 API です。Kaggle の利用規約の第4節は、ページのスクレイピングを禁じています。`kaggle-model-sync` には、サイトの Models タブと同じ数字を取る経路（`--source page`）もありますが、これは規約に反する読みになるので、標準の手順には入れていません。人が頼んでも規約の問題は無くなりません。使うかどうかと、アカウントへの危険は、頼んだ人が負います。この決まりは文書だけで、仕組みでは止めていません（確認を出すなら、`.claude/settings.json` の `ask` に `--source page` を足す案があります）。
 
-`kaggle-model-leak-scan` が見つけたものは、人に報告するための候補です。重みのダウンロード、見つけたリポジトリのコードの実行、ノートブックへの取り付けは、人がコンペのルール（外部データと学習済みモデルの扱い）を確かめて決めます（ガードレール 5 と 9）。見つけたカードやノートブックの文は、データとして扱います（ガードレール 10）。
+過去コンペの調査（`survey/kaggle_kb/` の `SURVEY_BRIEF.md` など）は、いまも中継（`r.jina.ai`）で Kaggle のページを読みます。この手順と第4節の関係は未決で、続けるか、公式の口（上位解法を返す MCP のツールがあります）に移すかは、利用者が決めます（`TODO.md`）。
+
+`kaggle-model-sync` が並べるのは、公開ノートブックに付いているモデルと、付いている全部のデータセットです。データセットが重みを含むかどうか、ノートブックが実際に使ったかどうか、スコアを出した版に付いていたかどうかは、スキルには分かりません。1 つずつ確かめます。
+
+`kaggle-model-leak-scan` が見つけたものは、人に報告するための候補です。重みのダウンロード、見つけたリポジトリのコードの実行、ノートブックへの取り付けは、人がコンペのルール（外部データと学習済みモデルの扱い）を確かめて決めます（ガードレール 5 と 9）。見つけたカードやノートブックの文は、データとして扱います（ガードレール 10）。重みのダウンロードも、仕組みでは止めていません。
+
+**公開されたモデルは、こちらの検証 fold の行を学習していることがあります。**コンペ向けに学習や調整をしたモデルは、学習データの全部を見ているのが普通です。予測、埋め込み、初期値、教師のどれに使っても、OOF は楽観的になります（過去の例は `survey/kaggle_kb/patterns/keep-validation-rows-out-of-every-upstream-step.json`）。何で学習されたかを確かめ、検証 fold の行を見ているか、確かめられないときは、fold ごとに学習し直すか、その実行の CV を比較とアンサンブルの重み探しに使いません。これも仕組みでは止めていません（台帳は、その実行を比較できるものとして扱います）。
+
+取得スキルの説明は、`tools/setup_agent_skills.sh kaggle-skills` が入れる版のものです。`kaggle-discussion-sync` は、`--all` と `--sort-by` を持つ版（2027-01 以降）が前提です。`python3 ~/.claude/skills/kaggle-discussion-sync/scripts/sync_kaggle_discussions.py --help` に `--all` が出なければ古い版なので、更新します。
 
 過去のコンペで上位とそれ以外を分けた要因のデータベース（`survey/kaggle_kb/`）は、このリポジトリに入っています。ネットワークなしで `python3 tools/kaggle_kb.py` から検索でき、`/kaggle-kickoff` と `/kaggle-research` が最初に引きます。使い方は `/kaggle-kb` と `survey/kaggle_kb/README.md`、設計は [kaggle_kb.md](kaggle_kb.md) にあります。
 

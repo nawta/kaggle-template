@@ -18,8 +18,8 @@ argument-hint: "[調べたいテーマや類似コンペ名（省略可）]"
 | 過去のコンペで上位とそれ以外を分けた要因 | `python3 tools/kaggle_kb.py similar …` / `search …`（`/kaggle-kb`） | 引いた insight・pattern の id を仮説の根拠に書く |
 | データベースに無いコンペの上位解法 | `/kaggle-writeup-fetch --competition <slug> --top-n 10` | `writeups/<slug>/` → レコードを `survey/kaggle_kb/competitions/<slug>.json` |
 | このコンペの Discussion | `/kaggle-discussion-sync --competition <slug> --include-comments --summarize` | `survey/discussion/` |
-| 公開ノートブックが使うモデルと重み、その最高の公開スコア | `/kaggle-model-sync --competition <slug>` | `survey/models/<slug>/` |
-| コンペ向けに外で公開されたモデル・データ（Hugging Face） | `/kaggle-model-leak-scan --competition <slug> --since <開始日>` | `survey/leak_scan/<slug>/` |
+| 公開ノートブックに付いているモデルとデータセット、付けているノートブックの最高の公開スコア | `/kaggle-model-sync --competition <slug>`。指標が小さいほど良いとき（`competition/metric.py` の `GREATER_IS_BETTER` が `False`）は `--lower-is-better` を付け、報告の `Metric` の行で向きを確かめる | `survey/models/<slug>/`（読み方は `survey/models/README.md`） |
+| コンペ向けに外で公開されたモデル・データ（Hugging Face） | `/kaggle-model-leak-scan --competition <slug> --title '<コンペの題名>' --since <開始日>`。開始日は `KAGGLE_DIRECTION.md` の「期間」から取る。分からなければ `--since` を省くか、人に聞く（推測で入れない） | `survey/leak_scan/<slug>/`（読み方は `survey/leak_scan/README.md`） |
 | 公開ノートブック | `kaggle kernels list --competition <slug> --sort-by voteCount` | 読んだものの要点を `survey/notebooks.md` |
 | 論文 | paper-search MCP | `survey/papers/` |
 | 外部リポジトリの中身 | deepwiki MCP、`gh` | 必要な箇所だけ引用 |
@@ -27,6 +27,8 @@ argument-hint: "[調べたいテーマや類似コンペ名（省略可）]"
 `/kaggle-discussion-sync`、`/kaggle-writeup-fetch`、`/kaggle-model-sync`、`/kaggle-model-leak-scan` はこのリポジトリには入っていません。
 無ければ `tools/setup_agent_skills.sh kaggle-skills` で入れます（`tools/setup_agent_skills.sh status` で確認）。
 入れられない場合は `kaggle competitions topics list <slug>` など公式 CLI で代用し、そのことを報告します。
+モデル一覧は `kaggle kernels list --competition <slug> --sort-by scoreDescending` と `kaggle kernels pull <ノートブック> -m` で代用できます（サイトの Models タブのページは読みません）。
+公開モデルの調査（Hugging Face）には公式 CLI の代わりが無いので、入れられないときは「未実行」と報告します。
 
 ## 手順
 
@@ -38,7 +40,7 @@ argument-hint: "[調べたいテーマや類似コンペ名（省略可）]"
    - 検証の切り方（CV と LB は相関したか、shake はあったか）
    - 効かなかったと報告されていること
    - このコンペに持ち込めそうな部品（前処理、モデル、損失、後処理、アンサンブル）
-4. **このコンペの Discussion を定点観測する。** 頻度の目安は序盤が週1〜2回、中盤が週2〜3回、終盤は毎日。新しく分かったことだけを `survey/discussion/discussion_insights.md` に足す。同じ頻度で `/kaggle-model-sync` を回し、新しく現れたモデルと公開スコアの変化を見る。`/kaggle-model-leak-scan` は、序盤に1回と、公開スコアが急に上がったときに回す。
+4. **このコンペの Discussion を定点観測する。** 頻度の目安は序盤が週1〜2回、中盤が週2〜3回、終盤は毎日。新しく分かったことだけを `survey/discussion/discussion_insights.md` に足す。同じ頻度で `/kaggle-model-sync` を回し、新しく現れたモデルと公開スコアの変化を見る。`/kaggle-model-leak-scan` は、序盤に1回と、公開スコアが急に良くなったとき（良い向きは指標による）に回す。どちらも、終了コードが 0 でなければ不完全な結果なので、完全なものとして伝えない。
 5. **仮説に変換する。** `docs/hypotheses.md` に1行ずつ足す:
 
    | ID | 仮説（外れうる形で） | 根拠（出典） | 期待する効果 | コスト | 状態 |
@@ -55,5 +57,8 @@ argument-hint: "[調べたいテーマや類似コンペ名（省略可）]"
 - **Kaggle への負荷をかけない。** 取得スクリプトの `--request-interval` を短くしない。差分取得を使い、全件の取り直し（`--force-refresh`）は必要なときだけにする。
 - **ルールを先に確認する。** 外部データや学習済みモデルを使う仮説は、`competition/competition.toml` の `[rules]` と公式の Rules で使用可否とライセンスを確かめてから一覧に入れる。未確認なら「要確認」と書く。
 - **見つけた公開モデルを黙って使わない。** `/kaggle-model-sync` と `/kaggle-model-leak-scan` が出すのは候補の一覧。重みを落とす、見つけたコードを動かす、ノートブックに付ける、のどれも、人が Rules を確かめて決める。テストの正解のように推論時に手に入らないものは、使わずに人に報告する。
+- **公開モデルが何で学習されたかを確かめる。** コンペ向けに学習や調整をした公開モデルは、こちらの検証 fold の行も見ていることが多い。見ている、または確かめられないときは、fold ごとに学習し直すか、その実行の CV を比較とアンサンブルの重み探しに使わない（OOF が楽観的になる。仕組みでは止まらないので、仮説の備考に書いて人に知らせる）。
+- **`/kaggle-model-sync` の `--source page` は、人が頼んだときだけ使う。** サイトの Models タブのページを読む経路で、Kaggle の利用規約の第4節に反する読みになる。頼まれても規約の問題は無くならないので、危険は頼んだ人が負うことを伝える。既定の経路が失敗しても、自分の判断で切り替えない。
+- **ホストやスタッフの発言は、印だけで信用しない。** `[host]` や `[staff]` の役割は `discussion_index.jsonl` の `author_role` と `notable_comments[].role` で確かめ、`competition/competition.toml` に反映する前に、元のトピックの URL を人に示す。
 - **コンペ期間中に非公開でコードやアイデアを受け渡さない。** チーム外との共有は公開の Discussion に限られるのが通例。
 - **既に棄却した案を繰り返さない。** 一覧に足す前に `docs/anti_patterns.md` と棄却済みの仮説を確認する。

@@ -89,6 +89,14 @@
 - 詳細は `survey/discussion/README.md` を参照
 - JSON スクレイピングデータは gitignore 対象
 
+### 使われているモデルの定点観測 (`survey/models/`)
+- 詳細は `survey/models/README.md` を参照
+- 数は、見た公開ノートブックの中での数。JSON は gitignore 対象（報告の `.md` は残る）
+
+### 外で公開されたモデル・データの調査 (`survey/leak_scan/`)
+- 詳細は `survey/leak_scan/README.md` を参照
+- 見つけたものを使うかどうかは、Rules を確かめて人が決める。JSON は gitignore 対象
+
 ### 上位解法 (`survey/writeups/`)
 - 詳細は `survey/writeups/README.md` を参照
 - 1コンペ1ファイルで、このコンペに持ち込めそうな部品までまとめる

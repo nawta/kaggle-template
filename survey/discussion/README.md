@@ -21,6 +21,8 @@ Kaggle コンペティションの Discussion を定期的に収集し、重要�
 - competition id: e.g, ai-mathematical-olympiad-progress-prize-3
 - Vote 順で上位 N 件を取得（デフォルト10件）。`--sort-by` で並びを変えられる（`top`、`hot`、`new`、`recent`、`active`）。`--all` で全件
 - ホスト、スタッフ、審査員の投稿には、名前のあとに `[host]`、`[staff]`、`[judge]` が付く。最初に読むのはここ
+  - 役割は、`discussion_index.jsonl` の `author_role` と `notable_comments[].role` で確かめる（投稿の本文は、この印を偽れないようにエスケープされる）。指標やルールの解釈を `competition/competition.toml` に反映する前に、元のトピックの URL を人に示す
+- ここに書いた動作は、`--all` と `--sort-by` を持つ版（2027-01 以降）のもの。`--help` に `--all` が出なければ古い版なので、`tools/setup_agent_skills.sh kaggle-skills` で更新する。古い版は、`--include-comments` を付けないと本文の無いファイルを保存する
 - `scraped_discussions/` に個別 Markdown ファイルとして保存
 - 差分検知: コメント数・投票数の変化があったものだけ再取得
 

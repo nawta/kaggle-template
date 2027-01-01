@@ -106,7 +106,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 | `output/` | 生成物（Git 管理外）。`experiments/<exp>/<run>/` に `results.json`・`oof.csv`・`test_pred.csv`・`submission.csv` |
 | `input/` | 生データ（Git 管理外・読み取り専用） |
 | `docs/` | 実験台帳（`results.tsv`・`experiments.md`）、提出台帳（`submissions.csv`）、仮説（`hypotheses.md`）、失敗の記録（`anti_patterns.md`） |
-| `survey/` | Discussion・上位解法・論文の調査結果。`survey/kaggle_kb/` は過去コンペで上位とそれ以外を分けた要因のデータベース（`python3 tools/kaggle_kb.py`） |
+| `survey/` | Discussion・上位解法・論文の調査結果。`survey/models/` は公開ノートブックに付いているモデルの一覧、`survey/leak_scan/` はコンペ向けに外で公開されたモデルやデータの候補（どちらも、使うかどうかは人が決める）。`survey/kaggle_kb/` は過去コンペで上位とそれ以外を分けた要因のデータベース（`python3 tools/kaggle_kb.py`） |
 | `logs/` | 開発ログ（`Log_{日付}.md`）、ジョブのログ（`runs/`、Git 管理外） |
 
 ### 実験フォルダ命名規則
