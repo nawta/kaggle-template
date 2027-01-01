@@ -56,6 +56,7 @@
 1. 類似コンペの上位解法を調査 → `competition/related_competitions.md`、`survey/writeups/`
 2. 関連論文を調査 → `survey/papers/`
 3. Kaggle Discussion を定期的に確認 → `survey/discussion/`。`/kaggle-discussion-sync` スキルを利用（使い方は `survey/discussion/README.md`）
+   - 公開ノートブックが使うモデルは `/kaggle-model-sync` で `survey/models/`、コンペ向けに外で公開されたモデルやデータは `/kaggle-model-leak-scan` で `survey/leak_scan/` に出す。使うかどうかは、Rules を確かめて人が決める
 4. 調べたことを仮説に変換 → `docs/hypotheses.md`
 
 ### 3. 改善サイクル（`/kaggle-experiment`）
@@ -87,6 +88,14 @@
 ### ディスカッション定点観測 (`survey/discussion/`)
 - 詳細は `survey/discussion/README.md` を参照
 - JSON スクレイピングデータは gitignore 対象
+
+### 使われているモデルの定点観測 (`survey/models/`)
+- 詳細は `survey/models/README.md` を参照
+- 数は、見た公開ノートブックの中での数。JSON は gitignore 対象（報告の `.md` は残る）
+
+### 外で公開されたモデル・データの調査 (`survey/leak_scan/`)
+- 詳細は `survey/leak_scan/README.md` を参照
+- 見つけたものを使うかどうかは、Rules を確かめて人が決める。JSON は gitignore 対象
 
 ### 上位解法 (`survey/writeups/`)
 - 詳細は `survey/writeups/README.md` を参照

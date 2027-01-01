@@ -106,7 +106,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 | `output/` | 生成物（Git 管理外）。`experiments/<exp>/<run>/` に `results.json`・`oof.csv`・`test_pred.csv`・`submission.csv` |
 | `input/` | 生データ（Git 管理外・読み取り専用） |
 | `docs/` | 実験台帳（`results.tsv`・`experiments.md`）、提出台帳（`submissions.csv`）、仮説（`hypotheses.md`）、失敗の記録（`anti_patterns.md`） |
-| `survey/` | Discussion・上位解法・論文の調査結果。`survey/kaggle_kb/` は過去コンペで上位とそれ以外を分けた要因のデータベース（`python3 tools/kaggle_kb.py`） |
+| `survey/` | Discussion・上位解法・論文の調査結果。`survey/models/` は公開ノートブックに付いているモデルの一覧、`survey/leak_scan/` はコンペ向けに外で公開されたモデルやデータの候補（どちらも、使うかどうかは人が決める）。`survey/kaggle_kb/` は過去コンペで上位とそれ以外を分けた要因のデータベース（`python3 tools/kaggle_kb.py`） |
 | `logs/` | 開発ログ（`Log_{日付}.md`）、ジョブのログ（`runs/`、Git 管理外） |
 
 ### 実験フォルダ命名規則
@@ -173,7 +173,7 @@ TODO.mdを参照および適宜更新を行いながら開発する．開発ロ�
 
 ## Code Review Rules
 
-- **リーク**: 標準化・エンコーディング・補完・特徴選択・次元削減が、検証データやテストデータを含めて fit されていないか。target を使う特徴（target encoding、集約）が fold の内側で計算されているか。
+- **リーク**: 標準化・エンコーディング・補完・特徴選択・次元削減が、検証データやテストデータを含めて fit されていないか。target を使う特徴（target encoding、集約）が fold の内側で計算されているか。外から持ち込んだ学習済みモデル（公開の重み、埋め込み、教師）が、検証 fold の行を学習に見ていないか。
 - **分割**: 同じグループ（患者・ユーザー・動画など）や未来の時刻の行が、学習側と検証側にまたがっていないか。共有 fold（`utils/folds.py`）を使い、実験の中で分割を作り直していないか。
 - **指標**: 評価に `competition/metric.py` を使っているか。学習中の評価・early stopping・モデル選択の指標がそれと食い違っていないか。early stopping やしきい値の調整に、採点と同じ検証 fold を使っていないか。
 - **OOF**: 行数と並びが学習データと一致するか。フィルタ・`dropna`・inner join・例外の握りつぶしで行が落ちていないか。行を絞ったあとで fold や予測の添字がずれていないか。
