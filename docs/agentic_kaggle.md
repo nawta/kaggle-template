@@ -365,6 +365,8 @@ Claude Code のフック（`.claude/settings.json`、`.claude/hooks/`）で、�
 
 4つの Kaggle スキルは別のリポジトリで管理しているため、コードはこのテンプレートにコピーしていません。`/kaggle-research` がそれらを呼びます。無いときの代わりはスキルごとに違います。Discussion と上位解法は公式 CLI の `kaggle competitions topics list` と `topics show` で、モデル一覧は `kaggle kernels list` と `kernels pull -m` で、一部を代用できます。公開モデルの調査（Hugging Face）には代わりが無いので「未実行」と報告します（`/kaggle-research` の「情報源と道具」）。
 
+nstack（2027-01-02 以降の版）には、この 4 つを順に呼ぶ作業の型 `kaggle-survey` があります。手順は Discussion、上位解法、モデル一覧、公開モデルの調査、まとめの 5 つで、まとめは読むだけです。依頼文からこの型が選ばれることは無いので、`nstack plan "<依頼>" --type kaggle-survey` のように型を指定します。スキルが入っていない端末では、計画が導入のコマンドを表示します。`.nstack/config.toml` の変更は要りません（提供元 `kstack` は既定で有効です）。
+
 この表の 3 つの取得スキル（`kaggle-discussion-sync`、`kaggle-model-sync`、`kaggle-model-leak-scan`）は、公式の口を使います。Kaggle の側は Kaggle の MCP エンドポイント、Hugging Face の側は公開 API です。Kaggle の利用規約の第4節は、ページのスクレイピングを禁じています。`kaggle-model-sync` には、サイトの Models タブと同じ数字を取る経路（`--source page`）もありますが、これは規約に反する読みになるので、標準の手順には入れていません。人が頼んでも規約の問題は無くなりません。使うかどうかと、アカウントへの危険は、頼んだ人が負います。この決まりは文書だけで、仕組みでは止めていません（確認を出すなら、`.claude/settings.json` の `ask` に `--source page` を足す案があります）。
 
 過去コンペの調査（`survey/kaggle_kb/` の `SURVEY_BRIEF.md` など）は、いまも中継（`r.jina.ai`）で Kaggle のページを読みます。この手順と第4節の関係は未決で、続けるか、公式の口（上位解法を返す MCP のツールがあります）に移すかは、利用者が決めます（`TODO.md`）。
