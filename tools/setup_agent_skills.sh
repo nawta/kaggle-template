@@ -7,6 +7,8 @@
 # 使い方（リポジトリのルートで）:
 #   tools/setup_agent_skills.sh status          何が入っているかを表示する（何も変更しない）
 #   tools/setup_agent_skills.sh kaggle-skills   Discussion 同期 / Writeup 取得 / モデル一覧 / 公開モデルの調査スキルを clone または更新する
+#   tools/setup_agent_skills.sh kaggle-env [--python PATH]
+#                                               スキル用の仮想環境を作り、必要なライブラリを PyPI から入れる（python3 が古い端末向け）
 #   tools/setup_agent_skills.sh nstack [--dry-run]
 #                                               nstack を clone し、このプロジェクトに /nstack と RStack スキルを入れる
 #   tools/setup_agent_skills.sh mcp             user スコープの MCP サーバーの登録コマンドを表示する
@@ -164,6 +166,30 @@ print(", ".join(missing))
   fi
 }
 
+# 起動部（scripts/skill_env.py）を持つ版のスキルか。起動部は、python3 が古くても、使える Python を自分で探す
+has_launcher() {
+  [[ -f "$SKILLS_DIR/$1/scripts/skill_env.py" ]]
+}
+
+# 導入済みのスキルを動かす Python があるかを確かめて、足りなければ注意を表示する（何も入れない）
+check_python_for_skills() {
+  local entry name unready="" without_launcher=0
+  for entry in "${EXTERNAL_SKILLS[@]}"; do
+    name="${entry%%=*}"
+    [[ -f "$SKILLS_DIR/$name/SKILL.md" ]] || continue
+    if has_launcher "$name"; then
+      python3 "$SKILLS_DIR/$name/scripts/skill_env.py" status >/dev/null 2>&1 || unready+=" $name"
+    else
+      without_launcher=1
+    fi
+  done
+  if [[ -n "$unready" ]]; then
+    echo "注意: 使える Python が見つからないスキルがあります:${unready}。tools/setup_agent_skills.sh kaggle-env で、スキル用の仮想環境を作れます（requests などを PyPI から入れます）"
+  fi
+  # 起動部の無い版は python3 をそのまま使うので、python3 自体に足りないものを知らせる
+  if [[ "$without_launcher" == "1" ]]; then check_python; fi
+}
+
 cmd_kaggle_skills() {
   local entry name report="" usable="" failed=0
   for entry in "${EXTERNAL_SKILLS[@]}"; do
@@ -173,17 +199,84 @@ cmd_kaggle_skills() {
     if [[ -f "$SKILLS_DIR/$name/SKILL.md" ]]; then usable+=" /$name"; fi
   done
   echo
-  echo "スキルのスクリプトは python3 で直接動きます。必要なパッケージは各スキルの scripts/requirements.txt にあります（requests、pyyaml、python-dotenv、urllib3 2.3 以上）"
-  echo "モデル一覧と公開モデルの調査は Python 3.11 以上、Discussion 同期は 3.10 以上が要ります（python3 --version で確認）。"
+  echo "スキルのスクリプトは python3 <スクリプト> で動かします。必要なパッケージは各スキルの scripts/requirements.txt にあります（requests、pyyaml、python-dotenv、urllib3 2.3 以上）"
+  echo "モデル一覧と公開モデルの調査は Python 3.11 以上、Discussion 同期は 3.10 以上が要ります。"
+  echo "起動部（scripts/skill_env.py）のある版は、python3 が古くても、スキル用の仮想環境か PATH の新しい Python を自分で探します。"
   echo "Writeup 取得は ~/.kaggle/kaggle.json を読みます。Discussion 同期は、--all を持つ改良版なら認証が無くても動きます（古い版は ~/.kaggle/kaggle.json が要ります）。"
   echo "モデル一覧と公開モデルの調査は認証を使いません。"
   echo
   echo "== 結果（${SKILLS_DIR}。括弧の中は入っている版のコミット）"
   printf '%s' "$report"
   if [[ -n "$usable" ]]; then echo "Claude Code を再起動すると${usable} が使えます"; fi
-  check_python
+  check_python_for_skills
   if [[ "$failed" == "1" ]]; then
     echo "導入または更新できなかったスキルがあります。上の理由を直してから、もう一度実行してください" >&2
+    return 1
+  fi
+}
+
+# 起動部を持つ導入済みのスキルごとに、スキル用の仮想環境を用意する。ライブラリを PyPI から入れるので、
+# kaggle-skills とは別のコマンドにしてある。環境の場所と中身は、各スキルの scripts/skill_env.py が決める
+cmd_kaggle_env() {
+  local base=()
+  if [[ $# -gt 0 ]]; then
+    if [[ "$1" != "--python" ]]; then
+      echo "kaggle-env: 知らない引数です: $1（使えるのは --python PATH だけ）" >&2
+      return 2
+    fi
+    if [[ $# -lt 2 || -z "$2" ]]; then
+      echo "kaggle-env: --python には、環境の元にする Python のパスが要ります" >&2
+      return 2
+    fi
+    if [[ $# -gt 2 ]]; then
+      echo "kaggle-env: 知らない引数です: $3（使えるのは --python PATH だけ）" >&2
+      return 2
+    fi
+    base=(--python "$2")
+  fi
+  local entry name dest installed=0 with_launcher=0
+  for entry in "${EXTERNAL_SKILLS[@]}"; do
+    name="${entry%%=*}"
+    [[ -f "$SKILLS_DIR/$name/SKILL.md" ]] || continue
+    installed=1
+    if has_launcher "$name"; then with_launcher=1; fi
+  done
+  if [[ "$installed" == "0" ]]; then
+    echo "外部スキルが入っていません。先に tools/setup_agent_skills.sh kaggle-skills を実行してください" >&2
+    return 1
+  fi
+  if [[ "$with_launcher" == "0" ]]; then
+    echo "入っているスキルは、どれも起動部（scripts/skill_env.py）の無い版です。tools/setup_agent_skills.sh kaggle-skills で更新してください" >&2
+    return 1
+  fi
+  local report="" failed=0 code
+  for entry in "${EXTERNAL_SKILLS[@]}"; do
+    name="${entry%%=*}"
+    dest="$SKILLS_DIR/$name"
+    if [[ ! -f "$dest/SKILL.md" ]]; then
+      report+="  なし    $name"$'\n'
+      continue
+    fi
+    if ! has_launcher "$name"; then
+      report+="  対象外  ${name}（起動部 scripts/skill_env.py の無い版。python3 に必要なものを直接入れてください）"$'\n'
+      continue
+    fi
+    echo "== $name"
+    code=0
+    # bash 3.2 は、空の配列をそのまま展開すると set -u で止まる
+    python3 "$dest/scripts/skill_env.py" setup ${base[@]+"${base[@]}"} || code=$?
+    if [[ "$code" == "0" ]]; then
+      report+="  できた  $name"$'\n'
+    else
+      report+="  失敗    ${name}（終了コード ${code}）"$'\n'
+      failed=1
+    fi
+  done
+  echo
+  echo "== 結果（スキル用の仮想環境。場所は上の各スキルの出力にあります）"
+  printf '%s' "$report"
+  if [[ "$failed" == "1" ]]; then
+    echo "環境を用意できなかったスキルがあります。上の出力を読んで直してから、もう一度実行してください" >&2
     return 1
   fi
 }
@@ -238,6 +331,10 @@ EOF
 case "${1:-}" in
   status) cmd_status ;;
   kaggle-skills) cmd_kaggle_skills ;;
+  kaggle-env)
+    shift
+    cmd_kaggle_env "$@"
+    ;;
   nstack)
     shift
     cmd_nstack "$@"
@@ -245,7 +342,7 @@ case "${1:-}" in
   mcp) cmd_mcp ;;
   pstack) cmd_pstack ;;
   *)
-    sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

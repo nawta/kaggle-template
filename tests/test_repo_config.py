@@ -1026,6 +1026,121 @@ def test_setup_script_warns_when_python3_cannot_run_the_skills(setup_skills, tmp
     assert all("python3" in line and all(word in line for word in missing) for line in warnings)
 
 
+# スキルの起動部（scripts/skill_env.py）の代わり。呼ばれた引数を記録し、同じフォルダの exit_<コマンド> に書かれた終了コードで終わる
+FAKE_LAUNCHER = """import pathlib, sys
+here = pathlib.Path(__file__).parent
+with open(here.parent.parent / "env.log", "a") as log:
+    log.write(" ".join([here.parent.name, *sys.argv[1:]]) + "\\n")
+code = here / ("exit_" + sys.argv[1])
+sys.exit(int(code.read_text()) if code.exists() else 0)
+"""
+
+
+def give_launchers(skills: Path, names, **exit_codes: int) -> None:
+    """導入済みのスキルに偽の起動部を置く。exit_codes は {"status": 3} のように、コマンドごとの終了コード。"""
+    for name in names:
+        scripts = skills / name / "scripts"
+        scripts.mkdir(exist_ok=True)
+        (scripts / "skill_env.py").write_text(FAKE_LAUNCHER)
+        for command, code in exit_codes.items():
+            (scripts / f"exit_{command}").write_text(str(code))
+
+
+def launcher_calls(skills: Path) -> list[str]:
+    log = skills / "env.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def test_setup_script_makes_the_python_environment_of_each_skill_that_has_a_launcher(setup_skills, tmp_path):
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    with_launcher = ["kaggle-discussion-sync", "kaggle-model-sync", "kaggle-model-leak-scan"]
+    give_launchers(skills, with_launcher)
+    done, clones = setup_skills("kaggle-env")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert launcher_calls(skills) == [f"{name} setup" for name in with_launcher]
+    assert clones == {}  # 環境を作るだけで、スキルは clone も更新もしない
+    skipped = [line for line in done.stdout.splitlines() if "kaggle-writeup-fetch" in line]
+    assert skipped and all("skill_env.py" in line for line in skipped)  # 起動部の無い版は、対象外だと分かる
+
+
+def test_setup_script_passes_the_base_python_to_every_environment_setup(setup_skills, tmp_path):
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    give_launchers(skills, ["kaggle-model-sync", "kaggle-model-leak-scan"])
+    done, _ = setup_skills("kaggle-env", "--python", "/opt/some where/python3.12")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert launcher_calls(skills) == [
+        "kaggle-model-sync setup --python /opt/some where/python3.12",
+        "kaggle-model-leak-scan setup --python /opt/some where/python3.12",
+    ]
+
+
+@pytest.mark.parametrize("args", [["--upgrade"], ["--python"], ["--python", "/x", "extra"]])
+def test_setup_script_rejects_an_unknown_environment_option_before_it_runs_anything(setup_skills, tmp_path, args):
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    give_launchers(skills, ["kaggle-model-sync"])
+    done, _ = setup_skills("kaggle-env", *args)
+    assert done.returncode == 2
+    assert args[-1] in done.stderr or "--python" in done.stderr  # どの引数が悪いかを言う
+    assert launcher_calls(skills) == []
+
+
+def test_setup_script_runs_the_other_environment_setups_when_one_fails(setup_skills, tmp_path):
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    give_launchers(skills, ["kaggle-discussion-sync", "kaggle-model-leak-scan"])
+    give_launchers(skills, ["kaggle-model-sync"], setup=3)
+    done, _ = setup_skills("kaggle-env")
+    assert done.returncode == 1
+    assert len(launcher_calls(skills)) == 3  # 失敗したスキルの後ろも実行する
+    failed = [line for line in done.stdout.split("== 結果", 1)[1].splitlines() if "失敗" in line]
+    assert len(failed) == 1 and "kaggle-model-sync" in failed[0] and "3" in failed[0]
+
+
+def test_setup_script_makes_no_environment_when_no_installed_skill_has_a_launcher(setup_skills, tmp_path):
+    none, _ = setup_skills("kaggle-env")  # スキルが 1 つも入っていない
+    assert none.returncode == 1 and "kaggle-skills" in none.stderr
+    assert not (tmp_path / "skills").exists()  # 何も作らない
+    setup_skills("kaggle-skills", **fake_repos())
+    old, _ = setup_skills("kaggle-env")  # 入っているが、どれも起動部の無い版
+    assert old.returncode == 1 and "skill_env.py" in old.stderr
+
+
+def test_setup_script_points_to_the_environment_setup_when_a_skill_finds_no_python(setup_skills, tmp_path):
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    every = list(FAKE_VERSIONS)
+    give_launchers(skills, every)
+    ready, _ = setup_skills("kaggle-skills", **fake_repos())
+    assert ready.returncode == 0 and not [line for line in ready.stdout.splitlines() if line.startswith("注意: ")]
+    give_launchers(skills, ["kaggle-model-sync", "kaggle-model-leak-scan"], status=3)
+    done, _ = setup_skills("kaggle-skills", **fake_repos())
+    assert done.returncode == 0  # スキル自体は入っている
+    warnings = [line for line in done.stdout.split("== 結果", 1)[1].splitlines() if line.startswith("注意: ")]
+    assert len(warnings) == 1 and "kaggle-env" in warnings[0]
+    assert "kaggle-model-sync" in warnings[0] and "kaggle-model-leak-scan" in warnings[0]
+    assert "kaggle-discussion-sync" not in warnings[0]
+    # 確かめるだけで、何も入れない
+    assert all(call.endswith(" status") for call in launcher_calls(skills))
+
+
+def test_setup_script_keeps_the_python3_warning_for_a_skill_without_a_launcher(setup_skills, tmp_path):
+    """起動部の無い版は python3 をそのまま使うので、python3 に足りないものの注意は、その版が 1 つでもあれば出す。"""
+    skills = tmp_path / "skills"
+    python = tmp_path / "bin" / "python3"
+    python.write_text("#!/bin/sh\nexit 127\n")  # 起動しない python3
+    python.chmod(0o755)
+    setup_skills("kaggle-skills", **fake_repos())
+    some, _ = setup_skills("kaggle-skills", **fake_repos())
+    assert [line for line in some.stdout.splitlines() if line.startswith("注意: ") and "python3" in line]
+    python.unlink()
+    give_launchers(skills, list(FAKE_VERSIONS))
+    every, _ = setup_skills("kaggle-skills", **fake_repos())
+    assert not [line for line in every.stdout.splitlines() if line.startswith("注意: ")]
+
+
 def test_setup_script_status_shows_installed_versions_and_missing_skills(setup_skills, tmp_path):
     setup_skills("kaggle-skills", **fake_repos(), FAKE_GIT_FAIL="ccc3333")
     done, clones = setup_skills("status")
