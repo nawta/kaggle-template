@@ -162,30 +162,44 @@ python3_starts() {
   python3 -c '' >/dev/null 2>&1
 }
 
-# 起動部の無い版のスキル（引数）が使う python3 に足りないものがあれば、注意を表示する
-check_python() {
-  local names="$*" name need minimum=0 modules="" missing
-  for name in "$@"; do
-    for need in "${PLAIN_PYTHON_NEEDS[@]}"; do
-      [[ "${need%%=*}" == "$name" ]] || continue
-      need="${need#*=}"
-      if (( ${need%%:*} > minimum )); then minimum="${need%%:*}"; fi
-      modules+=",${need#*:}"
-    done
-  done
-  missing="$(python3 -c '
+# python3 が起動しない理由（エラーの 1 行目。何も出なければ「理由は不明」）
+python3_error() {
+  local error
+  error="$(python3 -c '' 2>&1 >/dev/null | head -n 1)" || true
+  echo "${error:-理由は不明}"
+}
+
+# 起動部の無い版のスキル（引数）が python3 に求めるもののうち、足りないものを「, 」区切りで出す（無ければ何も出さない）。
+# スキルのコードは実行しない。確かめるのは、Python の版と PLAIN_PYTHON_NEEDS のモジュールだけ
+python3_lacks() {
+  local need
+  for need in "${PLAIN_PYTHON_NEEDS[@]}"; do
+    [[ "${need%%=*}" == "$1" ]] || continue
+    need="${need#*=}"
+    # スキルのスクリプトは自分のフォルダから import する。いまのフォルダのファイルを読まないよう、/ で確かめる
+    (cd / && python3 -c '
 import sys
 minimum = int(sys.argv[1])
 missing = [] if sys.version_info >= (3, minimum) else ["Python 3.%d+ (now %d.%d)" % ((minimum,) + tuple(sys.version_info[:2]))]
-for name in sorted(set(filter(None, sys.argv[2].split(",")))):
+for name in sys.argv[2].split(","):
     try:
         __import__(name)
     except Exception:
         missing.append(name)
 print(", ".join(missing))
-' "$minimum" "$modules" 2>/dev/null)" || missing="python3 (does not start)"
-  if [[ -n "$missing" ]]; then
-    echo "注意: 起動部の無い版のスキル（${names}）は python3 をそのまま使いますが、この環境には足りないものがあります: ${missing}。入れるまで動きません"
+' "${need%%:*}" "${need#*:}" 2>/dev/null) || echo "確認のコードが失敗した"
+  done
+}
+
+# 起動部の無い版のスキル（引数）のうち、python3 に足りないものがあるスキルを、足りないものと一緒に知らせる
+check_python() {
+  local name missing lines=""
+  for name in "$@"; do
+    missing="$(python3_lacks "$name")"
+    if [[ -n "$missing" ]]; then lines+=" ${name}（${missing}）"; fi
+  done
+  if [[ -n "$lines" ]]; then
+    echo "注意: 起動部の無い版のスキルは python3 をそのまま使います。次のスキルは、括弧の中のものが足りないので、入れるまで動きません:${lines}"
   fi
 }
 
@@ -205,7 +219,7 @@ check_python_for_skills() {
   done
   if [[ -z "$with" && ${#without[@]} -eq 0 ]]; then return 0; fi
   if ! python3_starts; then
-    echo "注意: python3 が起動しません。スキルのコマンドは python3 <スクリプト> で始まるので、python3 を PATH に置くまで、どのスキルも動きません"
+    echo "注意: python3 が起動しません（$(python3_error)）。スキルのコマンドは python3 <スクリプト> で始まるので、python3 が起動するようになるまで、どのスキルも動きません"
     return 0
   fi
   if [[ -n "$with" ]]; then
@@ -239,12 +253,16 @@ cmd_kaggle_skills() {
   fi
 }
 
-# 導入済みのスキルの clone 元と版（どのコードを実行するのかを、実行の前に見せる）
+# 導入済みのスキルの clone 元と版（どのコードを実行するのかを、実行の前に見せる）。
+# 実行するのはフォルダにあるファイルなので、コミットと違うところがあれば、そのことも言う
 skill_source() {
   local dest="$SKILLS_DIR/$1" origin="" version=""
   if is_repo "$dest"; then
     origin="$(git -C "$dest" config --get remote.origin.url 2>/dev/null | hide_userinfo)" || origin=""
     version="$(git -C "$dest" rev-parse --short HEAD 2>/dev/null)" || version=""
+    if [[ -n "$version" && -n "$(git -C "$dest" status --porcelain 2>/dev/null)" ]]; then
+      version+="（未コミットの変更か、追跡していないファイルがあります）"
+    fi
   fi
   echo "clone 元: ${origin:-不明}、版: ${version:-不明}"
 }
@@ -254,11 +272,11 @@ skill_source() {
 # PyPI から入れるので、kaggle-skills とは別のコマンドにしてある。環境の場所と中身は、各スキルの起動部が決める。
 # 起動部の終了コード: status は、使える Python があれば 0、無ければ 3。setup は、環境ができれば 0、できなければ 3
 cmd_kaggle_env() {
-  local action="setup" base=()
+  local action="setup" base=() resolved
   if [[ "${1:-}" == "--check" ]]; then
     action="status"
     if [[ $# -gt 1 ]]; then
-      echo "kaggle-env: --check と一緒には使えない引数です: $2" >&2
+      echo "kaggle-env: --check は、ほかの引数と一緒には使えません: $2" >&2
       return 2
     fi
   elif [[ $# -gt 0 ]]; then
@@ -270,15 +288,23 @@ cmd_kaggle_env() {
       echo "kaggle-env: --python には、環境の元にする Python のパスが要ります" >&2
       return 2
     fi
+    if [[ $# -gt 2 && "$3" == "--check" ]]; then
+      echo "kaggle-env: --check は、ほかの引数と一緒には使えません: $1" >&2
+      return 2
+    fi
     if [[ $# -gt 2 ]]; then
       echo "kaggle-env: 知らない引数です: $3（使えるのは --check か --python PATH）" >&2
       return 2
     fi
-    if ! command -v -- "$2" >/dev/null 2>&1; then
-      echo "kaggle-env: --python の Python が見つからないか、実行できません: $2" >&2
+    # command -v は、シェルの組み込みや関数にも成功する。PATH のファイルに解決して、Python 3 として起動するかを見る。
+    # 版が足りるかは、スキルごとに違うので、各スキルの起動部が確かめる
+    resolved="$(type -P -- "$2")" || resolved=""
+    if [[ -z "$resolved" || ! -x "$resolved" ]] ||
+      ! "$resolved" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
+      echo "kaggle-env: --python に渡されたものは、起動する Python 3 ではありません: $2" >&2
       return 2
     fi
-    base=(--python "$2")
+    base=(--python "$resolved")
   fi
   local entry name dest installed=0 with_launcher=0
   for entry in "${EXTERNAL_SKILLS[@]}"; do
@@ -291,15 +317,15 @@ cmd_kaggle_env() {
     echo "外部スキルが入っていません。先に tools/setup_agent_skills.sh kaggle-skills を実行してください" >&2
     return 1
   fi
-  if [[ "$with_launcher" == "0" ]]; then
+  if [[ "$with_launcher" == "0" && "$action" == "setup" ]]; then
     echo "入っているスキルは、どれも起動部（scripts/skill_env.py）の無い版です。tools/setup_agent_skills.sh kaggle-skills で更新してください" >&2
     return 1
   fi
   if ! python3_starts; then
-    echo "kaggle-env: python3 が起動しません。スキルの起動部もコマンドも python3 で始まるので、先に python3 を PATH に置いてください（--python は、環境の元にする Python を選ぶだけです）" >&2
+    echo "kaggle-env: python3 が起動しません（$(python3_error)）。スキルの起動部もコマンドも python3 で始まるので、先に python3 が起動するようにしてください（--python は、環境の元にする Python を選ぶだけです）" >&2
     return 1
   fi
-  local report="" failed=0 code
+  local report="" failed=0 code missing
   for entry in "${EXTERNAL_SKILLS[@]}"; do
     name="${entry%%=*}"
     dest="$SKILLS_DIR/$name"
@@ -308,7 +334,16 @@ cmd_kaggle_env() {
       continue
     fi
     if ! has_launcher "$name"; then
-      report+="  対象外  ${name}（起動部 scripts/skill_env.py の無い版。まず tools/setup_agent_skills.sh kaggle-skills で更新し、それでも無ければ、python3 に必要なものを直接入れてください）"$'\n'
+      missing=""
+      if [[ "$action" == "status" ]]; then missing="$(python3_lacks "$name")"; fi
+      if [[ -n "$missing" ]]; then
+        report+="  まだ    ${name}（起動部 scripts/skill_env.py の無い版。python3 に足りないもの: ${missing}）"$'\n'
+        failed=1
+      elif [[ "$action" == "status" ]]; then
+        report+="  対象外  ${name}（起動部 scripts/skill_env.py の無い版。python3 の版と requests などの不足は見つからないが、ほかは確かめていない）"$'\n'
+      else
+        report+="  対象外  ${name}（起動部 scripts/skill_env.py の無い版。まず tools/setup_agent_skills.sh kaggle-skills で更新し、それでも無ければ、python3 に必要なものを直接入れてください）"$'\n'
+      fi
       continue
     fi
     echo "== ${name}（$(skill_source "$name")）"

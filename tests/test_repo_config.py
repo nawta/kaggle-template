@@ -721,6 +721,7 @@ case "$3 $4" in
   "rev-parse --show-toplevel") if [ -f "$store/version" ]; then pwd -P; else dirname "$(pwd -P)"; fi ;;
   rev-parse*) cat "$store/version" 2>/dev/null || echo version-of-parent-repository ;;
   config*) cat "$store/origin" ;;
+  status*) cat "$store/dirty" 2>/dev/null ;;
   pull*) echo "Already up to date." ;;
 esac
 """
@@ -1010,26 +1011,23 @@ def test_setup_script_prints_an_ssh_address_as_it_is(setup_skills):
     ids=["ready", "no-requests", "no-yaml", "old-python", "python-does-not-start"],
 )
 def test_setup_script_warns_when_python3_cannot_run_the_skills(setup_skills, tmp_path, stubs, missing):
-    """本物の Python に、足りないモジュールや古い版のふりをさせて、PATH の先頭に置く。"""
-    lib = tmp_path / "lib"
-    lib.mkdir()
-    for name, body in ({"requests.py": "", "yaml.py": ""} | (stubs or {})).items():
-        (lib / name).write_text(body)
-    python = tmp_path / "bin" / "python3"
-    start = "exit 127" if stubs is None else f"PYTHONPATH='{lib}' exec '{sys.executable}' \"$@\""
-    python.write_text(f"#!/bin/sh\n{start}\n")
-    python.chmod(0o755)
+    """起動部の無い版だけが入っているとき。python3 に足りないものを、1 行の注意で言う。"""
+    if stubs is None:
+        fake_python3(tmp_path, "exit 127")
+    else:
+        python3_with(tmp_path, **{name.removesuffix(".py"): body for name, body in stubs.items()})
     done, _ = setup_skills("kaggle-skills", **fake_repos())
     assert done.returncode == 0  # スキル自体は入っている
-    warnings = [line for line in done.stdout.split("== 結果", 1)[1].splitlines() if line.startswith("注意: ")]
+    warnings = notices(done.stdout.split("== 結果", 1)[1])
     assert len(warnings) == bool(missing)
     assert all("python3" in line and all(word in line for word in missing) for line in warnings)
 
 
-# スキルの起動部（scripts/skill_env.py）の代わり。呼ばれた引数を 1 行の JSON で記録し、
+# スキルの起動部（scripts/skill_env.py）の代わり。動き始めたことを画面に出し、呼ばれた引数を 1 行の JSON で記録して、
 # 同じフォルダの exit_<コマンド> に書かれた終了コードで終わる
 FAKE_LAUNCHER = """import json, pathlib, sys
 here = pathlib.Path(__file__).parent
+print("launcher of", here.parent.name, "runs", flush=True)
 with open(here.parent.parent / "env.log", "a") as log:
     log.write(json.dumps([here.parent.name, *sys.argv[1:]]) + "\\n")
 code = here / ("exit_" + sys.argv[1])
@@ -1057,12 +1055,34 @@ def notices(stdout: str) -> list[str]:
     return [line for line in stdout.splitlines() if line.startswith("注意: ")]
 
 
+def env_results(stdout: str) -> dict[str, str]:
+    """kaggle-env の「== 結果」の {スキル名: 先頭の語}。"""
+    return {m[2]: m[1] for m in re.finditer(r"^  (\S+)\s+(kaggle-[\w-]+)", stdout.split("== 結果", 1)[1], re.M)}
+
+
 def fake_python3(tmp_path: Path, script: str) -> Path:
     """PATH の先頭の python3 を、この内容のシェルスクリプトにする。"""
     python = tmp_path / "bin" / "python3"
     python.write_text(f"#!/bin/sh\n{script}\n")
     python.chmod(0o755)
     return python
+
+
+def python3_with(tmp_path: Path, **stubs: str) -> Path:
+    """本物の Python に、足りないモジュールや古い版のふりをさせて、PATH の先頭の python3 にする。
+
+    requests と yaml は有るものとして置く。stubs で、同じ名前のファイルの中身を差し替える
+    （"raise ImportError" なら無いふり、sitecustomize なら版のふり）。
+    """
+    lib = tmp_path / "lib"
+    lib.mkdir(exist_ok=True)
+    for name, body in ({"requests": "", "yaml": ""} | stubs).items():
+        (lib / f"{name}.py").write_text(body)
+    return fake_python3(tmp_path, f"PYTHONPATH='{lib}' exec '{sys.executable}' \"$@\"")
+
+
+def pretend_version(*version: int) -> str:
+    return f"import sys; sys.version_info = {(*version, 'final', 0)!r}"
 
 
 def test_setup_script_makes_the_python_environment_of_each_skill_that_has_a_launcher(setup_skills, tmp_path):
@@ -1076,9 +1096,32 @@ def test_setup_script_makes_the_python_environment_of_each_skill_that_has_a_laun
     assert clones == {}  # 環境を作るだけで、スキルは clone も更新もしない
     skipped = [line for line in done.stdout.splitlines() if "kaggle-writeup-fetch" in line]
     assert skipped and all("skill_env.py" in line for line in skipped)  # 起動部の無い版は、対象外だと分かる
-    # どのコードを実行するのかを、実行の前に見せる
-    shown = done.stdout.index("ccc3333")
-    assert "https://example.com/me/ccc3333" in done.stdout and shown < done.stdout.index("== 結果")
+    assert env_results(done.stdout) == dict.fromkeys(with_launcher, "できた") | {"kaggle-writeup-fetch": "対象外"}
+    # どのコードを実行するのかを、そのスキルの起動部が動く前に見せる
+    for name in with_launcher:
+        source = f"clone 元: https://example.com/me/{FAKE_VERSIONS[name]}、版: {FAKE_VERSIONS[name]}"
+        assert 0 <= done.stdout.find(source) < done.stdout.index(f"launcher of {name} runs")
+
+
+def test_setup_script_says_when_the_files_it_runs_differ_from_the_commit_it_names(setup_skills, tmp_path):
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    give_launchers(skills, ["kaggle-model-sync", "kaggle-model-leak-scan"])
+    (skills / "kaggle-model-sync" / ".git" / "dirty").write_text(" M scripts/skill_env.py\n")
+    done, _ = setup_skills("kaggle-env", "--check")
+    [changed] = [line for line in done.stdout.splitlines() if "未コミット" in line]
+    assert changed.startswith("== kaggle-model-sync") and "ccc3333" in changed
+
+
+def test_setup_script_hides_the_credentials_of_an_origin_when_it_runs_a_launcher(setup_skills, tmp_path):
+    setup_skills("kaggle-skills", **fake_repos("https://user:dummy@example.com/me/"))
+    give_launchers(tmp_path / "skills", list(FAKE_VERSIONS))
+    for args in (["kaggle-env"], ["kaggle-env", "--check"]):
+        done, _ = setup_skills(*args)
+        output = done.stdout + done.stderr
+        assert done.returncode == 0, output
+        assert "dummy" not in output and "user:" not in output
+        assert "clone 元: https://example.com/me/ccc3333" in output
 
 
 def test_setup_script_passes_the_base_python_to_every_environment_setup(setup_skills, tmp_path):
@@ -1087,7 +1130,7 @@ def test_setup_script_passes_the_base_python_to_every_environment_setup(setup_sk
     give_launchers(skills, ["kaggle-model-sync", "kaggle-model-leak-scan"])
     base = tmp_path / "some where" / "python3.12"  # 空白のあるパスも、1 つの引数のまま渡す
     base.parent.mkdir()
-    base.write_text("#!/bin/sh\n")
+    base.write_text(f"#!/bin/sh\nexec '{sys.executable}' \"$@\"\n")
     base.chmod(0o755)
     done, _ = setup_skills("kaggle-env", "--python", str(base))
     assert done.returncode == 0, done.stdout + done.stderr
@@ -1105,8 +1148,13 @@ def test_setup_script_passes_the_base_python_to_every_environment_setup(setup_sk
         (["--python", ""], "--python"),
         (["--python", "--upgrade"], "--upgrade"),
         (["--python", "/no/such/python3"], "/no/such/python3"),
-        (["--python", "sh", "extra"], "extra"),
-        (["--check", "--python"], "--python"),
+        (["--python", "sh"], "sh"),  # 実行できるが、Python ではない
+        (["--python", "cd"], "cd"),  # シェルの組み込み
+        (["--python", "if"], "if"),  # シェルの予約語
+        (["--python", "mark"], "mark"),  # 導入スクリプトの中の関数
+        (["--python", sys.executable, "extra"], "extra"),
+        (["--python", sys.executable, "--check"], "--check"),
+        (["--check", "--python"], "--check"),
     ],
 )
 def test_setup_script_rejects_a_bad_environment_option_before_it_runs_anything(setup_skills, tmp_path, args, named):
@@ -1115,7 +1163,7 @@ def test_setup_script_rejects_a_bad_environment_option_before_it_runs_anything(s
     give_launchers(skills, ["kaggle-model-sync"])
     done, _ = setup_skills("kaggle-env", *args)
     assert done.returncode == 2
-    assert named in done.stderr  # どの引数が悪いかを言う
+    assert f": {named}" in done.stderr or named == "--python"  # どの引数が悪いかを、文の終わりで言う
     assert launcher_calls(skills) == []
 
 
@@ -1151,6 +1199,7 @@ def test_setup_script_runs_no_code_of_a_skill_when_it_only_installs(setup_skills
     assert "kaggle-env --check" in done.stdout.split("== 結果", 1)[1]
     assert notices(done.stdout) == []
     status, _ = setup_skills("status")
+    assert status.returncode == 0, status.stderr
     assert launcher_calls(skills) == []
 
 
@@ -1160,6 +1209,7 @@ def test_setup_script_checks_whether_each_skill_finds_a_python_and_installs_noth
     give_launchers(skills, ["kaggle-discussion-sync"])
     give_launchers(skills, ["kaggle-model-sync"], status=3)
     give_launchers(skills, ["kaggle-model-leak-scan"], status=1)
+    python3_with(tmp_path)
     done, clones = setup_skills("kaggle-env", "--check")
     assert done.returncode == 1  # 動かせないスキルがあるうちは、成功にしない
     assert launcher_calls(skills) == [
@@ -1168,10 +1218,9 @@ def test_setup_script_checks_whether_each_skill_finds_a_python_and_installs_noth
         ["kaggle-model-leak-scan", "status"],
     ]
     assert clones == {}
-    lines = {m[2]: m[1] for m in re.finditer(r"^  (\S+)\s+(kaggle-[\w-]+)", done.stdout.split("== 結果", 1)[1], re.M)}
-    assert lines == {
+    assert env_results(done.stdout) == {
         "kaggle-discussion-sync": "使える",
-        "kaggle-writeup-fetch": "対象外",
+        "kaggle-writeup-fetch": "対象外",  # 起動部の無い版。python3 に不足は見つからないが、使えるとは言わない
         "kaggle-model-sync": "まだ",  # 終了コード 3 は、使える Python が無い
         "kaggle-model-leak-scan": "不明",  # ほかの終了コードは、起動部が確かめられなかった
     }
@@ -1180,19 +1229,46 @@ def test_setup_script_checks_whether_each_skill_finds_a_python_and_installs_noth
     assert ready.returncode == 0, ready.stdout + ready.stderr
 
 
+def test_setup_script_check_fails_for_a_skill_without_a_launcher_that_python3_cannot_run(setup_skills, tmp_path):
+    """起動部の無い版は、python3 に足りないものがあれば「まだ」。確かめるのに、そのスキルのコードは実行しない。"""
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    give_launchers(skills, ["kaggle-model-sync", "kaggle-model-leak-scan", "kaggle-discussion-sync"])
+    python3_with(tmp_path, yaml="raise ImportError")
+    done, _ = setup_skills("kaggle-env", "--check")
+    assert done.returncode == 1
+    assert env_results(done.stdout)["kaggle-writeup-fetch"] == "まだ"
+    [line] = [line for line in done.stdout.splitlines() if line.startswith("  まだ")]
+    assert "yaml" in line and "requests" not in line
+    # どれも起動部の無い版でも、--check は python3 を確かめて結果を出す
+    for name in FAKE_VERSIONS:
+        (skills / name / "scripts" / "skill_env.py").unlink(missing_ok=True)
+    old, _ = setup_skills("kaggle-env", "--check")
+    assert old.returncode == 1 and launcher_calls(skills)[3:] == []
+    assert env_results(old.stdout) == {
+        "kaggle-discussion-sync": "まだ",
+        "kaggle-writeup-fetch": "まだ",
+        "kaggle-model-sync": "対象外",  # yaml を使わない
+        "kaggle-model-leak-scan": "対象外",
+    }
+
+
 def test_setup_script_says_that_python3_does_not_start_and_runs_no_launcher(setup_skills, tmp_path):
     """python3 が起動しないと、起動部もスキルも動かない。環境を作る案内は出さず、原因を言う。"""
     skills = tmp_path / "skills"
     setup_skills("kaggle-skills", **fake_repos())
     give_launchers(skills, list(FAKE_VERSIONS))
-    fake_python3(tmp_path, "exit 127")
+    fake_python3(tmp_path, "echo 'pyenv: python3: command not found' >&2; exit 127")
     installed, _ = setup_skills("kaggle-skills", **fake_repos())
     assert installed.returncode == 0  # スキル自体は入っている
     [notice] = notices(installed.stdout)
     assert "python3" in notice and "kaggle-env" not in notice
-    for args in (["kaggle-env"], ["kaggle-env", "--check"], ["kaggle-env", "--python", "sh"]):
+    assert "pyenv: python3: command not found" in notice  # 直し方は原因で変わるので、python3 の言ったことを見せる
+    for args in (["kaggle-env"], ["kaggle-env", "--check"], ["kaggle-env", "--python", sys.executable]):
         done, _ = setup_skills(*args)
-        assert done.returncode == 1 and "python3" in done.stderr, args
+        assert done.returncode == 1 and "pyenv: python3: command not found" in done.stderr, args
+        # スキルごとに同じ失敗を並べず、原因を 1 回だけ言って止まる
+        assert "python3 が起動しません" in done.stderr and "== 結果" not in done.stdout, args
     assert launcher_calls(skills) == []
 
 
@@ -1200,48 +1276,87 @@ def test_setup_script_says_that_python3_does_not_start_and_runs_no_launcher(setu
     ("without_launcher", "stubs", "expected"),
     [
         # Writeup 取得は、必要な Python の版を文書にしていないので、版では注意を出さない
-        (["kaggle-writeup-fetch"], {"sitecustomize.py": "import sys; sys.version_info = (3, 9, 6, 'final', 0)"}, None),
-        (["kaggle-writeup-fetch"], {"yaml.py": "raise ImportError"}, ["kaggle-writeup-fetch", "yaml"]),
-        (["kaggle-model-sync"], {"yaml.py": "raise ImportError"}, None),  # モデル一覧は yaml を使わない
+        (["kaggle-writeup-fetch"], {"sitecustomize": pretend_version(3, 9, 6)}, {}),
+        (["kaggle-writeup-fetch"], {"yaml": "raise ImportError"}, {"kaggle-writeup-fetch": ["yaml"]}),
+        (["kaggle-model-sync"], {"yaml": "raise ImportError"}, {}),  # モデル一覧は yaml を使わない
         (
             ["kaggle-model-sync"],
-            {"sitecustomize.py": "import sys; sys.version_info = (3, 10, 9, 'final', 0)"},
-            ["kaggle-model-sync", "3.11", "3.10"],
+            {"sitecustomize": pretend_version(3, 10, 9)},
+            {"kaggle-model-sync": ["3.11", "3.10"]},
         ),
-        (
-            ["kaggle-discussion-sync"],
-            {"sitecustomize.py": "import sys; sys.version_info = (3, 10, 9, 'final', 0)"},
-            None,
-        ),
+        (["kaggle-discussion-sync"], {"sitecustomize": pretend_version(3, 10, 9)}, {}),
+        # 2 つのうち、足りないもののあるスキルだけを名指しする
         (
             ["kaggle-discussion-sync", "kaggle-writeup-fetch"],
-            {"sitecustomize.py": "import sys; sys.version_info = (3, 9, 6, 'final', 0)"},
-            ["kaggle-discussion-sync", "kaggle-writeup-fetch", "3.10", "3.9"],
+            {"sitecustomize": pretend_version(3, 9, 6)},
+            {"kaggle-discussion-sync": ["3.10", "3.9"]},
+        ),
+        (
+            ["kaggle-model-sync", "kaggle-writeup-fetch"],
+            {"yaml": "raise ImportError"},
+            {"kaggle-writeup-fetch": ["yaml"]},
+        ),
+        (
+            ["kaggle-model-sync", "kaggle-discussion-sync"],
+            {"sitecustomize": pretend_version(3, 10, 9), "yaml": "raise ImportError"},
+            {"kaggle-model-sync": ["3.11", "3.10"], "kaggle-discussion-sync": ["yaml"]},
         ),
     ],
-    ids=["writeup-old", "writeup-no-yaml", "models-no-yaml", "models-old", "discussion-3.10", "two-old"],
+    ids=[
+        "writeup-old",
+        "writeup-no-yaml",
+        "models-no-yaml",
+        "models-old",
+        "discussion-3.10",
+        "one-of-two-old",
+        "one-of-two-no-yaml",
+        "two-for-different-reasons",
+    ],
 )
-def test_setup_script_warns_about_python3_only_for_the_skills_without_a_launcher(
+def test_setup_script_warns_about_python3_only_for_the_skills_that_it_cannot_run(
     setup_skills, tmp_path, without_launcher, stubs, expected
 ):
-    """起動部の無い版は python3 をそのまま使う。注意は、その版の名前と、その版に足りないものだけを言う。"""
+    """起動部の無い版は python3 をそのまま使う。注意は、足りないもののあるスキルと、そのスキルに足りないものだけを言う。"""
     skills = tmp_path / "skills"
     setup_skills("kaggle-skills", **fake_repos())
     give_launchers(skills, [name for name in FAKE_VERSIONS if name not in without_launcher])
-    lib = tmp_path / "lib"
-    lib.mkdir()
-    for name, body in ({"requests.py": "", "yaml.py": ""} | stubs).items():
-        (lib / name).write_text(body)
-    fake_python3(tmp_path, f"PYTHONPATH='{lib}' exec '{sys.executable}' \"$@\"")
+    python3_with(tmp_path, **stubs)
     done, _ = setup_skills("kaggle-skills", **fake_repos())
     assert done.returncode == 0
-    if expected is None:
+    if not expected:
         assert notices(done.stdout) == []
         return
     [notice] = notices(done.stdout)
-    assert all(word in notice for word in expected)
-    with_launcher = [name for name in FAKE_VERSIONS if name not in without_launcher]
-    assert not any(name in notice for name in with_launcher)
+    # 「 スキル名（足りないもの）」の並びを {スキル名: 足りないもの} にする
+    named = dict(re.findall(r" (kaggle-[\w-]+)（([^）]*)）", notice.split(":", 2)[2]))
+    assert set(named) == set(expected)
+    for name, words in expected.items():
+        assert all(word in named[name] for word in words)
+        assert "yaml" in words or "yaml" not in named[name]
+
+
+def test_setup_script_checks_python3_without_reading_modules_of_the_current_folder(setup_skills, tmp_path):
+    """python3 -c は、いまのフォルダのファイルを import する。スキルは自分のフォルダから動くので、確認もそこを読まない。"""
+    setup_skills("kaggle-skills", **fake_repos())
+    python3_with(tmp_path, yaml="raise ImportError")
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "yaml.py").write_text("open('imported.txt', 'w').close()\n")
+    done = subprocess.run(
+        ["bash", str(ROOT / "tools/setup_agent_skills.sh"), "kaggle-env", "--check"],
+        capture_output=True,
+        text=True,
+        cwd=project,
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
+            "HOME": str(tmp_path / "home"),
+            "CLAUDE_SKILLS_DIR": str(tmp_path / "skills"),
+            "FAKE_GIT_LOG": str(tmp_path / "git.log"),
+        },
+    )
+    assert env_results(done.stdout)["kaggle-writeup-fetch"] == "まだ"  # いまのフォルダの yaml.py を、有るものに数えない
+    assert not (project / "imported.txt").exists()
 
 
 def test_setup_script_prints_its_usage_and_nothing_of_its_code(setup_skills):
