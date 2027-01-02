@@ -18,6 +18,7 @@
 # 別リポジトリで管理しているスキルのコードは、このテンプレートにコピーしない。clone 先は ~/.claude/skills/（Git 管理外）。
 # 環境変数で上書きできる: KAGGLE_DISCUSSION_SKILL_REPO, KAGGLE_WRITEUP_SKILL_REPO, KAGGLE_MODEL_SKILL_REPO,
 # KAGGLE_LEAKSCAN_SKILL_REPO, NSTACK_REPO, NSTACK_DIR, CLAUDE_SKILLS_DIR
+# スキル用の仮想環境の場所は、各スキルの起動部が KAGGLE_SKILLS_VENV から読む（既定は ~/.local/share/kaggle-skills/venv）
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -151,8 +152,8 @@ cmd_status() {
 
 # 起動部の無い版のスキルが python3 に求めるもの: <スキル名>=<Python 3 の最小の minor（文書に無ければ 0）>:<モジュール,...>
 PLAIN_PYTHON_NEEDS=(
-  "kaggle-discussion-sync=10:requests,yaml"
-  "kaggle-writeup-fetch=0:requests,yaml"
+  "kaggle-discussion-sync=10:requests,yaml,dotenv"
+  "kaggle-writeup-fetch=0:requests,yaml,dotenv"
   "kaggle-model-sync=11:requests"
   "kaggle-model-leak-scan=11:requests"
 )
@@ -253,6 +254,25 @@ cmd_kaggle_skills() {
   fi
 }
 
+# 起動部のある導入済みのスキルを、「<必要な Python 3 の minor> <スキル名>」の行で出す。環境を作るとき（setup）は、
+# minor の大きい順に並べる（同じ minor は一覧の順）。minor は起動部の設定 scripts/skill_env.json から読み、
+# 読めなければ 0 とする。スキルのコードは実行しない
+launcher_queue() {
+  local entry name
+  for entry in "${EXTERNAL_SKILLS[@]}"; do
+    name="${entry%%=*}"
+    if [[ -f "$SKILLS_DIR/$name/SKILL.md" ]] && has_launcher "$name"; then
+      echo "$(python3 -c '
+import json, sys
+try:
+    print(int(json.load(open(sys.argv[1], encoding="utf-8"))["python"][1]))
+except Exception:
+    print(0)
+' "$SKILLS_DIR/$name/scripts/skill_env.json" 2>/dev/null || echo 0) $name"
+    fi
+  done | if [[ "$1" == "setup" ]]; then sort -s -rn -k1,1; else cat; fi
+}
+
 # 導入済みのスキルの clone 元と版（どのコードを実行するのかを、実行の前に見せる）。
 # 実行するのはフォルダにあるファイルなので、コミットと違うところがあれば、そのことも言う
 skill_source() {
@@ -299,8 +319,9 @@ cmd_kaggle_env() {
     # command -v は、シェルの組み込みや関数にも成功する。PATH のファイルに解決して、Python 3 として起動するかを見る。
     # 版が足りるかは、スキルごとに違うので、各スキルの起動部が確かめる
     resolved="$(type -P -- "$2")" || resolved=""
+    # 終了コードだけでは、何も実行せずに 0 で終わるプログラムを見分けられないので、答えを読む
     if [[ -z "$resolved" || ! -x "$resolved" ]] ||
-      ! "$resolved" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
+      [[ "$("$resolved" -c 'import sys; print("python", sys.version_info[0])' 2>/dev/null)" != "python 3" ]]; then
       echo "kaggle-env: --python に渡されたものは、起動する Python 3 ではありません: $2" >&2
       return 2
     fi
@@ -325,7 +346,8 @@ cmd_kaggle_env() {
     echo "kaggle-env: python3 が起動しません（$(python3_error)）。スキルの起動部もコマンドも python3 で始まるので、先に python3 が起動するようにしてください（--python は、環境の元にする Python を選ぶだけです）" >&2
     return 1
   fi
-  local report="" failed=0 code missing
+  local report="" failed=0 code missing minimum blocked_minimum=0 blocked_by=""
+  # 入っていないスキルと、起動部の無い版を、先に結果に入れる
   for entry in "${EXTERNAL_SKILLS[@]}"; do
     name="${entry%%=*}"
     dest="$SKILLS_DIR/$name"
@@ -333,32 +355,47 @@ cmd_kaggle_env() {
       report+="  なし    $name"$'\n'
       continue
     fi
-    if ! has_launcher "$name"; then
-      missing=""
-      if [[ "$action" == "status" ]]; then missing="$(python3_lacks "$name")"; fi
-      if [[ -n "$missing" ]]; then
-        report+="  まだ    ${name}（起動部 scripts/skill_env.py の無い版。python3 に足りないもの: ${missing}）"$'\n'
-        failed=1
-      elif [[ "$action" == "status" ]]; then
-        report+="  対象外  ${name}（起動部 scripts/skill_env.py の無い版。python3 の版と requests などの不足は見つからないが、ほかは確かめていない）"$'\n'
-      else
-        report+="  対象外  ${name}（起動部 scripts/skill_env.py の無い版。まず tools/setup_agent_skills.sh kaggle-skills で更新し、それでも無ければ、python3 に必要なものを直接入れてください）"$'\n'
-      fi
+    if has_launcher "$name"; then continue; fi
+    missing=""
+    if [[ "$action" == "status" ]]; then missing="$(python3_lacks "$name")"; fi
+    if [[ -n "$missing" ]]; then
+      report+="  まだ    ${name}（起動部 scripts/skill_env.py の無い版。python3 に足りないもの: ${missing}）"$'\n'
+      failed=1
+    elif [[ "$action" == "status" ]]; then
+      report+="  対象外  ${name}（起動部 scripts/skill_env.py の無い版。python3 の版と requests などの不足は見つからないが、ほかは確かめていない）"$'\n'
+    else
+      report+="  対象外  ${name}（起動部 scripts/skill_env.py の無い版。まず tools/setup_agent_skills.sh kaggle-skills で更新し、それでも無ければ、python3 に必要なものを直接入れてください）"$'\n'
+    fi
+  done
+  # 起動部のある版。環境は共用なので、作るときは、必要な Python の版が高いスキルから始める。
+  # そのスキルが失敗したら、それより低い版で足りるスキルには作らせない（古い Python の環境ができて、失敗したスキルが使えなくなる）
+  while read -r minimum name <&3; do
+    [[ -n "$name" ]] || continue
+    dest="$SKILLS_DIR/$name"
+    if [[ "$action" == "setup" && "$minimum" -lt "$blocked_minimum" ]]; then
+      report+="  飛ばした ${name}（${blocked_by} の準備が失敗したので、実行していません。${blocked_by} は Python 3.${blocked_minimum} 以上が要り、ここで環境を作ると、それより古い Python の環境になることがあります。上の ${blocked_by} の出力を直してから、もう一度実行してください）"$'\n'
+      failed=1
       continue
     fi
     echo "== ${name}（$(skill_source "$name")）"
     code=0
     # bash 3.2 は、空の配列をそのまま展開すると set -u で止まる
-    python3 "$dest/scripts/skill_env.py" "$action" ${base[@]+"${base[@]}"} || code=$?
-    if [[ "$code" != "0" ]]; then failed=1; fi
+    python3 "$dest/scripts/skill_env.py" "$action" ${base[@]+"${base[@]}"} </dev/null || code=$?
+    if [[ "$code" != "0" ]]; then
+      failed=1
+      if [[ "$action" == "setup" && "$minimum" -gt "$blocked_minimum" ]]; then
+        blocked_minimum="$minimum"
+        blocked_by="$name"
+      fi
+    fi
     case "$action:$code" in
       setup:0) report+="  できた  $name"$'\n' ;;
       setup:*) report+="  失敗    ${name}（終了コード ${code}）"$'\n' ;;
       status:0) report+="  使える  $name"$'\n' ;;
-      status:3) report+="  まだ    ${name}（使える Python がありません。tools/setup_agent_skills.sh kaggle-env で環境を作れます）"$'\n' ;;
+      status:3) report+="  まだ    ${name}（使える Python がありません。試した Python と理由は、上のこのスキルの出力にあります。環境がまだ無いときは tools/setup_agent_skills.sh kaggle-env で作れます）"$'\n' ;;
       status:*) report+="  不明    ${name}（scripts/skill_env.py status が終了コード ${code} で終わりました。上の出力を読んでください）"$'\n' ;;
     esac
-  done
+  done 3<<<"$(launcher_queue "$action")"
   echo
   if [[ "$action" == "status" ]]; then
     echo "== 結果（各スキルを動かす Python。何も入れていません）"

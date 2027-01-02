@@ -1024,8 +1024,10 @@ def test_setup_script_warns_when_python3_cannot_run_the_skills(setup_skills, tmp
 
 
 # スキルの起動部（scripts/skill_env.py）の代わり。動き始めたことを画面に出し、呼ばれた引数を 1 行の JSON で記録して、
-# 同じフォルダの exit_<コマンド> に書かれた終了コードで終わる
+# 同じフォルダの exit_<コマンド> に書かれた終了コードで終わる。標準入力を読み切るので、導入スクリプトが
+# 「次に実行するスキルの一覧」を標準入力として渡してしまうと、後ろのスキルが実行されなくなる
 FAKE_LAUNCHER = """import json, pathlib, sys
+sys.stdin.read()
 here = pathlib.Path(__file__).parent
 print("launcher of", here.parent.name, "runs", flush=True)
 with open(here.parent.parent / "env.log", "a") as log:
@@ -1035,12 +1037,17 @@ sys.exit(int(code.read_text()) if code.exists() else 0)
 """
 
 
-def give_launchers(skills: Path, names, **exit_codes: int) -> None:
-    """導入済みのスキルに偽の起動部を置く。exit_codes は {"status": 3} のように、コマンドごとの終了コード。"""
+def give_launchers(skills: Path, names, minimum: int | None = None, **exit_codes: int) -> None:
+    """導入済みのスキルに偽の起動部を置く。exit_codes は {"status": 3} のように、コマンドごとの終了コード。
+
+    minimum は、そのスキルが要る Python 3 の minor（起動部の設定 skill_env.json に書く）。
+    """
     for name in names:
         scripts = skills / name / "scripts"
         scripts.mkdir(exist_ok=True)
         (scripts / "skill_env.py").write_text(FAKE_LAUNCHER)
+        if minimum is not None:
+            (scripts / "skill_env.json").write_text(json.dumps({"python": [3, minimum]}))
         for command, code in exit_codes.items():
             (scripts / f"exit_{command}").write_text(str(code))
 
@@ -1071,12 +1078,12 @@ def fake_python3(tmp_path: Path, script: str) -> Path:
 def python3_with(tmp_path: Path, **stubs: str) -> Path:
     """本物の Python に、足りないモジュールや古い版のふりをさせて、PATH の先頭の python3 にする。
 
-    requests と yaml は有るものとして置く。stubs で、同じ名前のファイルの中身を差し替える
+    requests、yaml、dotenv は有るものとして置く。stubs で、同じ名前のファイルの中身を差し替える
     （"raise ImportError" なら無いふり、sitecustomize なら版のふり）。
     """
     lib = tmp_path / "lib"
     lib.mkdir(exist_ok=True)
-    for name, body in ({"requests": "", "yaml": ""} | stubs).items():
+    for name, body in ({"requests": "", "yaml": "", "dotenv": ""} | stubs).items():
         (lib / f"{name}.py").write_text(body)
     return fake_python3(tmp_path, f"PYTHONPATH='{lib}' exec '{sys.executable}' \"$@\"")
 
@@ -1149,6 +1156,7 @@ def test_setup_script_passes_the_base_python_to_every_environment_setup(setup_sk
         (["--python", "--upgrade"], "--upgrade"),
         (["--python", "/no/such/python3"], "/no/such/python3"),
         (["--python", "sh"], "sh"),  # 実行できるが、Python ではない
+        (["--python", "true"], "true"),  # 何も実行せずに、終了コード 0 で終わる
         (["--python", "cd"], "cd"),  # シェルの組み込み
         (["--python", "if"], "if"),  # シェルの予約語
         (["--python", "mark"], "mark"),  # 導入スクリプトの中の関数
@@ -1177,6 +1185,82 @@ def test_setup_script_runs_the_other_environment_setups_when_one_fails(setup_ski
     assert len(launcher_calls(skills)) == 3  # 失敗したスキルの後ろも実行する
     failed = [line for line in done.stdout.split("== 結果", 1)[1].splitlines() if "失敗" in line]
     assert len(failed) == 1 and "kaggle-model-sync" in failed[0] and "3" in failed[0]
+
+
+MINIMUMS = {
+    "kaggle-discussion-sync": 10,
+    "kaggle-writeup-fetch": 9,
+    "kaggle-model-sync": 11,
+    "kaggle-model-leak-scan": 11,
+}
+
+
+def give_real_minimums(skills: Path, **exit_codes_by_skill: int) -> None:
+    """4 つのスキルに、本物と同じ「必要な Python の版」を持つ偽の起動部を置く。値は、その setup の終了コード。"""
+    for name, minimum in MINIMUMS.items():
+        give_launchers(skills, [name], minimum=minimum, setup=exit_codes_by_skill.get(name.replace("-", "_"), 0))
+
+
+def test_setup_script_starts_the_shared_environment_with_the_skill_that_needs_the_newest_python(setup_skills, tmp_path):
+    """環境は 4 つで共用する。古い Python で足りるスキルから作ると、新しい Python が要るスキルが使えない環境になる。"""
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    give_real_minimums(skills)
+    done, _ = setup_skills("kaggle-env")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert [call[0] for call in launcher_calls(skills)] == [
+        "kaggle-model-sync",
+        "kaggle-model-leak-scan",
+        "kaggle-discussion-sync",
+        "kaggle-writeup-fetch",
+    ]
+    check, _ = setup_skills("kaggle-env", "--check")  # 確かめるだけのときは、一覧の順のまま
+    assert [call[0] for call in launcher_calls(skills)[4:]] == list(FAKE_VERSIONS)
+
+
+@pytest.mark.parametrize(
+    ("failing", "ran", "skipped"),
+    [
+        # 3.11 が要るスキルが失敗したら、3.10 や 3.9 で足りるスキルには環境を作らせない。同じ 3.11 のスキルは試す
+        (
+            "kaggle_model_sync",
+            ["kaggle-model-sync", "kaggle-model-leak-scan"],
+            ["kaggle-discussion-sync", "kaggle-writeup-fetch"],
+        ),
+        (
+            "kaggle_discussion_sync",
+            ["kaggle-model-sync", "kaggle-model-leak-scan", "kaggle-discussion-sync"],
+            ["kaggle-writeup-fetch"],
+        ),
+        ("kaggle_writeup_fetch", list(MINIMUMS), []),
+    ],
+    ids=["needs-3.11", "needs-3.10", "needs-3.9"],
+)
+def test_setup_script_lets_no_skill_with_a_lower_minimum_make_the_environment_after_a_failure(
+    setup_skills, tmp_path, failing, ran, skipped
+):
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    give_real_minimums(skills, **{failing: 3})
+    done, _ = setup_skills("kaggle-env")
+    assert done.returncode == 1
+    assert sorted(call[0] for call in launcher_calls(skills)) == sorted(ran)
+    results = env_results(done.stdout)
+    assert [name for name, word in results.items() if word == "飛ばした"] == skipped
+    assert results[failing.replace("_", "-")] == "失敗"
+    for line in done.stdout.split("== 結果", 1)[1].splitlines():
+        if "飛ばした" in line:
+            assert failing.replace("_", "-") in line  # どのスキルを直せばよいかを言う
+
+
+def test_setup_script_runs_a_skill_last_whose_needs_it_cannot_read(setup_skills, tmp_path):
+    skills = tmp_path / "skills"
+    setup_skills("kaggle-skills", **fake_repos())
+    give_real_minimums(skills)
+    (skills / "kaggle-model-sync" / "scripts" / "skill_env.json").write_text("{")
+    done, _ = setup_skills("kaggle-env")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert [call[0] for call in launcher_calls(skills)][-1] == "kaggle-model-sync"
 
 
 def test_setup_script_makes_no_environment_when_no_installed_skill_has_a_launcher(setup_skills, tmp_path):
@@ -1224,6 +1308,9 @@ def test_setup_script_checks_whether_each_skill_finds_a_python_and_installs_noth
         "kaggle-model-sync": "まだ",  # 終了コード 3 は、使える Python が無い
         "kaggle-model-leak-scan": "不明",  # ほかの終了コードは、起動部が確かめられなかった
     }
+    # 環境がすでにあって使えないときは、kaggle-env では直らない。理由はスキルの出力にあるので、そこを指す
+    [not_ready] = [line for line in done.stdout.splitlines() if line.startswith("  まだ    kaggle-model-sync")]
+    assert "上のこのスキルの出力" in not_ready and "環境がまだ無いとき" in not_ready
     give_launchers(skills, ["kaggle-model-sync", "kaggle-model-leak-scan"], status=0)
     ready, _ = setup_skills("kaggle-env", "--check")
     assert ready.returncode == 0, ready.stdout + ready.stderr
@@ -1234,12 +1321,13 @@ def test_setup_script_check_fails_for_a_skill_without_a_launcher_that_python3_ca
     skills = tmp_path / "skills"
     setup_skills("kaggle-skills", **fake_repos())
     give_launchers(skills, ["kaggle-model-sync", "kaggle-model-leak-scan", "kaggle-discussion-sync"])
-    python3_with(tmp_path, yaml="raise ImportError")
+    python3_with(tmp_path, dotenv="raise ImportError")  # requests と yaml はあるが、dotenv が無い
     done, _ = setup_skills("kaggle-env", "--check")
     assert done.returncode == 1
     assert env_results(done.stdout)["kaggle-writeup-fetch"] == "まだ"
     [line] = [line for line in done.stdout.splitlines() if line.startswith("  まだ")]
-    assert "yaml" in line and "requests" not in line
+    assert "dotenv" in line and "requests" not in line and "yaml" not in line
+    python3_with(tmp_path, yaml="raise ImportError")
     # どれも起動部の無い版でも、--check は python3 を確かめて結果を出す
     for name in FAKE_VERSIONS:
         (skills / name / "scripts" / "skill_env.py").unlink(missing_ok=True)
