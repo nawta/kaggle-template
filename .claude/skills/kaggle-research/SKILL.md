@@ -26,6 +26,7 @@ argument-hint: "[調べたいテーマや類似コンペ名（省略可）]"
 
 `/kaggle-discussion-sync`、`/kaggle-writeup-fetch`、`/kaggle-model-sync`、`/kaggle-model-leak-scan` はこのリポジトリには入っていません。
 無ければ `tools/setup_agent_skills.sh kaggle-skills` で入れます（`tools/setup_agent_skills.sh status` で確認）。
+スキルのコマンドが終了コード 3 で終わり、標準エラーに `needs Python` と出たら、そのスキルを動かせる Python がありません（リクエストもファイルの書き込みもしていません）。`tools/setup_agent_skills.sh kaggle-env --check` で全部のスキルの状況を確かめ、人に確認してから `tools/setup_agent_skills.sh kaggle-env` でスキル用の仮想環境を作ります（ライブラリを PyPI から入れる操作です）。そのあとで、同じコマンドをもう一度実行します。
 入れられない場合は `kaggle competitions topics list <slug>` など公式 CLI で代用し、そのことを報告します。
 モデル一覧は `kaggle kernels list --competition <slug> --sort-by scoreDescending`（指標が小さいほど良いときは `scoreAscending`。先頭の数件のスコアを見て向きを確かめる）と `kaggle kernels pull <ノートブック> -m` で、一部を代用できます。この代わりで分かるのは、候補のノートブックと、それに付いているモデルだけです。公開スコアの数値、モデルごとの最高値、前回との差は出ないので、そのことを報告します（サイトの Models タブのページは読みません）。
 公開モデルの調査（Hugging Face）には公式 CLI の代わりが無いので、入れられないときは「未実行」と報告します。
