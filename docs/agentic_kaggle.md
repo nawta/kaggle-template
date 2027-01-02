@@ -365,6 +365,8 @@ Claude Code のフック（`.claude/settings.json`、`.claude/hooks/`）で、�
 
 4つの Kaggle スキルは別のリポジトリで管理しているため、コードはこのテンプレートにコピーしていません。`/kaggle-research` がそれらを呼びます。無いときの代わりはスキルごとに違います。Discussion と上位解法は公式 CLI の `kaggle competitions topics list` と `topics show` で、モデル一覧は `kaggle kernels list` と `kernels pull -m` で、一部を代用できます。公開モデルの調査（Hugging Face）には代わりが無いので「未実行」と報告します（`/kaggle-research` の「情報源と道具」）。
 
+nstack（2027-01-02 以降の版）には、この 4 つを順に呼ぶ作業の型 `kaggle-survey` があります。手順は Discussion、上位解法、モデル一覧、公開モデルの調査、まとめの 5 つで、まとめは読むだけです。依頼文からこの型が選ばれることは無いので、`nstack plan "<依頼>" --type kaggle-survey` のように型を指定します。スキルが入っていない端末では、計画が導入のコマンドを表示します。`.nstack/config.toml` の変更は要りません（提供元 `kstack` は既定で有効です）。
+
 この表の 3 つの取得スキル（`kaggle-discussion-sync`、`kaggle-model-sync`、`kaggle-model-leak-scan`）は、公式の口を使います。Kaggle の側は Kaggle の MCP エンドポイント、Hugging Face の側は公開 API です。Kaggle の利用規約の第4節は、ページのスクレイピングを禁じています。`kaggle-model-sync` には、サイトの Models タブと同じ数字を取る経路（`--source page`）もありますが、これは規約に反する読みになるので、標準の手順には入れていません。人が頼んでも規約の問題は無くなりません。使うかどうかと、アカウントへの危険は、頼んだ人が負います。この決まりは文書だけで、仕組みでは止めていません（確認を出すなら、`.claude/settings.json` の `ask` に `--source page` を足す案があります）。
 
 過去コンペの調査（`survey/kaggle_kb/` の `SURVEY_BRIEF.md` など）は、いまも中継（`r.jina.ai`）で Kaggle のページを読みます。この手順と第4節の関係は未決で、続けるか、公式の口（上位解法を返す MCP のツールがあります）に移すかは、利用者が決めます（`TODO.md`）。
@@ -375,7 +377,16 @@ Claude Code のフック（`.claude/settings.json`、`.claude/hooks/`）で、�
 
 **公開されたモデルは、こちらの検証 fold の行を学習していることがあります**。コンペ向けに学習や調整をしたモデルは、学習データの全部を見ているのが普通です。予測、埋め込み、初期値、教師のどれに使っても、OOF は楽観的になります（過去の例は `survey/kaggle_kb/patterns/keep-validation-rows-out-of-every-upstream-step.json`）。検証 fold の行を見た重みは、初期値・特徴（埋め込み）・教師のどれにも使いません。fold ごとに微調整し直しても、重みは検証行のラベルを覚えたままです。作り直すなら、コンペの学習データを見ていない事前学習モデルから始め、検証 fold の行を除いて fold ごとに学習します。できないとき、または何で学習されたかを確かめられないときは、その実行の CV を比較とアンサンブルの重み探しに使いません。これは仕組みでは止めていません。台帳はその実行を比較できるものとして扱い、ベストにも選びます。すでに実行したものは、台帳に印を付けて外します（`python -m tools.collect_results --mark <exp>/<run> --status discard --note "公開モデル X: 検証行を学習（または未確認）。CV の比較とアンサンブルに使わない"`。学習し直して CV が変わったら、付け直します）。`/kaggle-ensemble` は、この印のある実行を候補に入れません。
 
-取得スキルの説明は、`tools/setup_agent_skills.sh kaggle-skills` が入れる版のものです。`kaggle-discussion-sync` は、`--all` と `--sort-by` を持つ版（2027-01 以降）が前提です。`python3 ~/.claude/skills/kaggle-discussion-sync/scripts/sync_kaggle_discussions.py --help` に `--all` が出なければ古い版なので、更新します。改良版がスキルのリポジトリの既定のブランチに入るまでは、更新しても古い版のままです（`tools/setup_agent_skills.sh status` が版のコミットを表示します）。古い版では、`~/.kaggle/kaggle.json` の認証が要ります。必ず `--include-comments` を付け（付けないと本文が保存されません）、`[host]` の印と `author_role` は無いものとして読みます。
+取得スキルの説明は、`tools/setup_agent_skills.sh kaggle-skills` が入れる版のものです。`kaggle-discussion-sync` は、`--all` と `--sort-by` を持つ版が前提です（スキルのリポジトリの既定のブランチには、2027-01-01 に入りました）。`python3 ~/.claude/skills/kaggle-discussion-sync/scripts/sync_kaggle_discussions.py --help` が使い方を表示して、そこに `--all` が無ければ古い版なので、`tools/setup_agent_skills.sh kaggle-skills` で更新します（`tools/setup_agent_skills.sh status` が版のコミットを表示します）。`--help` が使い方を出さずに終了コード 3 で終わり、`needs Python` と出たときは、版ではなく Python の問題です（次の段落）。古い版では、`~/.kaggle/kaggle.json` の認証が要ります。必ず `--include-comments` を付け（付けないと本文が保存されません）、`[host]` の印と `author_role` は無いものとして読みます。
+
+**スキルを動かす Python。** スキルのコマンドは `python3 <スクリプト>` で始まります。モデル一覧と公開モデルの調査は Python 3.11 以上、Discussion 同期は 3.10 以上と、`requests` などのライブラリが要ります。起動部（各スキルの `~/.claude/skills/<スキル名>/scripts/skill_env.py`）のある版は、`python3` が 3.9 以上なら、足りる Python を自分で探して動き直します。探す先は、スキル用の仮想環境（既定では `~/.local/share/kaggle-skills/venv`。4 つのスキルで共用。環境変数 `KAGGLE_SKILLS_VENV` に絶対パスを入れると、場所を変えられます）と、`PATH` の `python3.N` です。見つからないときは、リクエストもファイルの書き込みもせずに終了コード 3 で終わり、環境を作るコマンドを表示します。
+
+- `tools/setup_agent_skills.sh kaggle-env --check` は、スキルごとに、動かせる Python があるかを表示します。何も入れません。動かせないスキルがあれば、終了コード 1 で終わります。
+- `tools/setup_agent_skills.sh kaggle-env` は、スキル用の仮想環境を作り、各スキルの `scripts/requirements.txt` のライブラリを PyPI から入れます。`--python PATH` で、環境の元にする Python を選べます。ライブラリを入れる操作なので、エージェントは人に確認してから実行します。
+- 環境は 4 つで共用するので、`kaggle-env` は、必要な Python の版が高いスキルから順に準備します（モデル一覧と公開モデルの調査、Discussion 同期、Writeup 取得の順）。あるスキルの準備が失敗すると、それより低い版で足りるスキルの準備は実行しません。古い Python の環境ができて、失敗したスキルが使えなくなるのを防ぐためです。すでにある環境が古すぎるとき、または起動部が作ったものでないときは、起動部は何も変えずに断ります。そのフォルダを消すかどうかは、人が決めます。
+- どちらも、導入済みのスキルの起動部（取得したコード）を実行します。実行の前に、clone 元と版のコミットを表示します。`kaggle-skills`（clone と更新）と `status` は、スキルのコードを実行しません。
+- 起動部の無い版のスキルは、`python3` をそのまま使います。足りないものがあれば、`kaggle-skills` がスキルの名前と一緒に知らせます（確かめるのは Python の版と、`requests`、`yaml`、`dotenv` が読み込めるかだけです。`urllib3` の版などは見ません）。
+- 環境を作り直す条件、`PATH` の探し方、確かめていないこと（Windows など）は、各スキルのリポジトリの設計文書（docs フォルダの `design.md`）にあります。
 
 過去のコンペで上位とそれ以外を分けた要因のデータベース（`survey/kaggle_kb/`）は、このリポジトリに入っています。ネットワークなしで `python3 tools/kaggle_kb.py` から検索でき、`/kaggle-kickoff` と `/kaggle-research` が最初に引きます。使い方は `/kaggle-kb` と `survey/kaggle_kb/README.md`、設計は [kaggle_kb.md](kaggle_kb.md) にあります。
 

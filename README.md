@@ -190,6 +190,8 @@ Discussion 同期・上位解法の取得・モデル一覧・公開モデルの
 ```sh
 tools/setup_agent_skills.sh status         # スキル・CLI・認証の状況
 tools/setup_agent_skills.sh kaggle-skills  # kaggle-discussion-sync / kaggle-writeup-fetch / kaggle-model-sync / kaggle-model-leak-scan
+tools/setup_agent_skills.sh kaggle-env --check  # 各スキルを動かせる Python があるかを確かめる（何も入れない）
+tools/setup_agent_skills.sh kaggle-env     # 無ければ、スキル用の仮想環境を作る（requests などを PyPI から入れる）
 tools/setup_agent_skills.sh nstack         # nstack（/nstack と RStack スキル）
 tools/setup_agent_skills.sh pstack         # pstack プラグインの入れ方を表示
 ```
