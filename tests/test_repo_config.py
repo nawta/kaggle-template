@@ -1447,6 +1447,35 @@ def test_setup_script_checks_python3_without_reading_modules_of_the_current_fold
     assert not (project / "imported.txt").exists()
 
 
+def test_setup_script_checks_the_python3_of_the_folder_it_is_called_from(setup_skills, tmp_path):
+    """python3 がフォルダごとに決まる環境（相対パスの PATH など）では、スキルを動かすときと同じ python3 を確かめる。"""
+    setup_skills("kaggle-skills", **fake_repos())
+    python3_with(tmp_path, yaml="raise ImportError")  # PATH の絶対パスの側の python3 には yaml が無い
+    project = tmp_path / "project"
+    local = project / "localbin"
+    local.mkdir(parents=True)
+    full = tmp_path / "full"
+    full.mkdir()
+    for name in ("requests", "yaml", "dotenv"):
+        (full / f"{name}.py").write_text("")
+    (local / "python3").write_text(f"#!/bin/sh\nPYTHONPATH='{full}' exec '{sys.executable}' \"$@\"\n")
+    (local / "python3").chmod(0o755)
+    done = subprocess.run(
+        ["bash", str(ROOT / "tools/setup_agent_skills.sh"), "kaggle-env", "--check"],
+        capture_output=True,
+        text=True,
+        cwd=project,
+        env=os.environ
+        | {
+            "PATH": f"localbin{os.pathsep}{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
+            "HOME": str(tmp_path / "home"),
+            "CLAUDE_SKILLS_DIR": str(tmp_path / "skills"),
+            "FAKE_GIT_LOG": str(tmp_path / "git.log"),
+        },
+    )
+    assert env_results(done.stdout)["kaggle-writeup-fetch"] == "対象外", done.stdout + done.stderr
+
+
 def test_setup_script_prints_its_usage_and_nothing_of_its_code(setup_skills):
     done, _ = setup_skills()
     assert done.returncode == 2

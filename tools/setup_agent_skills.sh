@@ -177,9 +177,12 @@ python3_lacks() {
   for need in "${PLAIN_PYTHON_NEEDS[@]}"; do
     [[ "${need%%=*}" == "$1" ]] || continue
     need="${need#*=}"
-    # スキルのスクリプトは自分のフォルダから import する。いまのフォルダのファイルを読まないよう、/ で確かめる
-    (cd / && python3 -c '
+    # スキルのスクリプトは自分のフォルダから import するので、いまのフォルダのファイルは読ませない（python3 -c は
+    # いまのフォルダを検索先の先頭に足す）。フォルダは移らない。python3 がフォルダごとに決まる環境（相対パスの PATH、
+    # フォルダごとに版を選ぶ仕組み）で、スキルを動かすときと同じ python3 を確かめるため
+    (python3 -c '
 import sys
+sys.path[:] = [folder for folder in sys.path if folder != ""]
 minimum = int(sys.argv[1])
 missing = [] if sys.version_info >= (3, minimum) else ["Python 3.%d+ (now %d.%d)" % ((minimum,) + tuple(sys.version_info[:2]))]
 for name in sys.argv[2].split(","):
